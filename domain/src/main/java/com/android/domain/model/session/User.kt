@@ -1,0 +1,13 @@
+package com.android.domain.model.session
+
+data class User(
+    val emailVerified: Boolean?,
+    val image: String?,
+    val secondaryEmail: String?,
+    val permissions: List<String?>?,
+    val roles: List<String?>?,
+    val name: String?,
+    val active: Boolean?,
+    val id: String?,
+    val email: String?,
+)

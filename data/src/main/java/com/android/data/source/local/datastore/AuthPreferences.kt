@@ -1,0 +1,128 @@
+package com.android.data.source.local.datastore
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+class AuthPreferences(
+    private val dataStore: DataStore<Preferences>
+) {
+    companion object {
+        private val TOKEN_KEY = stringPreferencesKey("session_token")
+        private val SESSION_DATA_KEY = stringPreferencesKey("session_data")
+        private val USER_ID_KEY = stringPreferencesKey("user_id")
+        private val USER_NAME_KEY = stringPreferencesKey("user_name")
+        private val USER_EMAIL_KEY = stringPreferencesKey("user_email")
+        private val USER_PROFILE_KEY = stringPreferencesKey("user_profile")
+    }
+
+    // Token operations
+    suspend fun saveToken(token: String) {
+        dataStore.edit { prefs ->
+            prefs[TOKEN_KEY] = token
+        }
+    }
+
+    suspend fun getToken(): String? {
+        val prefs = dataStore.data.first()
+        return prefs[TOKEN_KEY]
+    }
+
+    fun getTokenFlow(): Flow<String?> {
+        return dataStore.data.map { prefs ->
+            prefs[TOKEN_KEY]
+        }
+    }
+
+    // Session data operations
+    suspend fun saveSessionData(sessionData: String) {
+        dataStore.edit { prefs ->
+            prefs[SESSION_DATA_KEY] = sessionData
+        }
+    }
+
+    suspend fun getSessionData(): String? {
+        val prefs = dataStore.data.first()
+        return prefs[SESSION_DATA_KEY]
+    }
+
+    // User operations
+    suspend fun saveUserId(userId: String) {
+        dataStore.edit { prefs ->
+            prefs[USER_ID_KEY] = userId
+        }
+    }
+
+    suspend fun getUserId(): String? {
+        val prefs = dataStore.data.first()
+        return prefs[USER_ID_KEY]
+    }
+
+    suspend fun saveUserName(name: String) {
+        dataStore.edit { prefs ->
+            prefs[USER_NAME_KEY] = name
+        }
+    }
+
+    suspend fun getUserName(): String? {
+        val prefs = dataStore.data.first()
+        return prefs[USER_NAME_KEY]
+    }
+
+    suspend fun saveUserEmail(email: String) {
+        dataStore.edit { prefs ->
+            prefs[USER_EMAIL_KEY] = email
+        }
+    }
+
+    suspend fun getUserEmail(): String? {
+        val prefs = dataStore.data.first()
+        return prefs[USER_EMAIL_KEY]
+    }
+
+    suspend fun saveUserProfile(profile: String) {
+        dataStore.edit { prefs ->
+            prefs[USER_PROFILE_KEY] = profile
+        }
+    }
+
+    suspend fun getUserProfile(): String? {
+        val prefs = dataStore.data.first()
+        return prefs[USER_PROFILE_KEY]
+    }
+
+    // Save all session info at once
+    suspend fun saveSession(
+        token: String,
+        sessionData: String? = null,
+        userId: String? = null,
+        userName: String? = null,
+        userEmail: String? = null,
+        userProfile: String? = null
+    ) {
+        dataStore.edit { prefs ->
+            prefs[TOKEN_KEY] = token
+            sessionData?.let { prefs[SESSION_DATA_KEY] = it }
+            userId?.let { prefs[USER_ID_KEY] = it }
+            userName?.let { prefs[USER_NAME_KEY] = it }
+            userEmail?.let { prefs[USER_EMAIL_KEY] = it }
+            userProfile?.let { prefs[USER_PROFILE_KEY] = it }
+        }
+    }
+
+    // Check if user is logged in
+    suspend fun isLoggedIn(): Boolean {
+        return getToken()?.isNotEmpty() == true
+    }
+
+    // Clear all session data
+    suspend fun clear() {
+        dataStore.edit { prefs ->
+            prefs.clear()
+        }
+    }
+}
