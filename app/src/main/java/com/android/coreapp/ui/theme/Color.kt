@@ -49,7 +49,7 @@ val SecondaryAmber = Color(0xFFFFC107)
 val SecondaryIndigo = Color(0xFF3F51B5)
 
 // Neutral Colors
-val NeutralBackground = Color(0xFFF5F7FA)
+val WhiteBackground = Color(0xFFF4F5FA)
 val NeutralCard = Color(0xFFFFFFFF)
 val NeutralBorder = Color(0xFFE0E6ED)
 val NeutralTextPrimary = Color(0xFF1A1D21)

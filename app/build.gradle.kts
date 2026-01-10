@@ -57,7 +57,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
 
     // Material Icons Extended
-    implementation("androidx.compose.material:material-icons-extended:1.7.6")
+    implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.compose.foundation.layout)
     implementation(libs.androidx.webkit)
 
@@ -77,5 +77,8 @@ dependencies {
     // Coil
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
+
+    // Lottie
+    implementation(libs.lottie.compose)
 
 }

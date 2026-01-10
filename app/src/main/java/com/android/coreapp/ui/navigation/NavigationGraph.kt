@@ -12,6 +12,7 @@ import androidx.navigation.compose.rememberNavController
 import com.android.coreapp.ui.screen.login.LoginScreen
 import com.android.coreapp.ui.screen.splash.SplashScreen
 import com.android.coreapp.ui.screen.home.HomeScreen
+import com.android.coreapp.ui.screen.letter.LetterListScreen
 
 
 @Composable
@@ -21,6 +22,7 @@ fun NavigationGraph(startDestination: String) {
     NavHost(navController = navController, startDestination = startDestination) {
         authNavigation(navController = navController)
         dashboardNavigation(navController = navController)
+        letterNavigation(navController = navController)
     }
 }
 
@@ -58,5 +60,19 @@ private fun NavGraphBuilder.dashboardNavigation(navController: NavController){
         }
     ) {
         HomeScreen(navController = navController)
+    }
+}
+
+private fun NavGraphBuilder.letterNavigation(navController: NavController){
+    composable(
+        route = Screen.LetterList.route,
+        enterTransition = {
+            fadeIn(animationSpec = tween(400))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(300))
+        }
+    ){
+        LetterListScreen(navController = navController)
     }
 }

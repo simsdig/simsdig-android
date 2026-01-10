@@ -3,15 +3,12 @@ package com.android.coreapp.ui.screen.login
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -30,6 +27,7 @@ import com.android.coreapp.ui.navigation.Screen
 import com.android.domain.common.Constant
 import org.koin.androidx.compose.koinViewModel
 import androidx.core.net.toUri
+import com.android.coreapp.ui.components.LoadingAnimation
 
 @Composable
 fun LoginScreen(
@@ -42,7 +40,6 @@ fun LoginScreen(
 
     LaunchedEffect(uiState.isLoggedIn) {
         if (uiState.isLoggedIn) {
-            Log.d("LoginScreen", "Login successful, navigating to home")
             navController.navigate(Screen.Home.route) {
                 popUpTo(Screen.Login.route) { inclusive = true }
             }
@@ -73,9 +70,6 @@ fun LoginScreen(
                     modifier = Modifier.fillMaxSize(),
                     url = loginUrl,
                     onSessionTokenReceived = { token, data ->
-                        Log.d("LoginScreen", ">>> Session token received from cookie!")
-                        Log.d("LoginScreen", "Token: ${token.take(20)}...")
-
                         viewModel.saveSessionFromCookie(token, data)
                         navController.navigate(Screen.Home.route) {
                             popUpTo(Screen.Login.route) { inclusive = true }
@@ -102,18 +96,10 @@ fun LoginScreen(
                             .background(Color(0xFFF4F5FA)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(48.dp),
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                            Text(
-                                text = "Memproses login...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                        LoadingAnimation(
+                            modifier = Modifier.size(300.dp),
+                            shouldFadeOut = false
+                        )
                     }
                 }
             }

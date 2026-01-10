@@ -21,7 +21,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.Grade
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material3.Card
@@ -40,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.White
@@ -59,13 +57,10 @@ import com.android.coreapp.ui.components.TopBar
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.NeutralBackground
 import com.android.coreapp.ui.theme.NeutralTextPrimary
-import com.android.coreapp.ui.theme.PrimaryBlue
 import com.android.coreapp.ui.theme.PrimaryBlueGradientEnd
 import com.android.coreapp.ui.theme.PrimaryBlueGradientStart
 import com.android.coreapp.ui.theme.SecondaryGreen
-import com.android.coreapp.ui.theme.SecondaryIndigo
 import com.android.coreapp.ui.theme.SecondaryOrange
 import com.android.coreapp.ui.theme.SecondaryPink
 import com.android.coreapp.ui.theme.SecondaryPurple
@@ -93,7 +88,7 @@ fun HomeScreen(
     LaunchedEffect(Unit) {
         viewModel.checkSession()
     }
-    
+
     LaunchedEffect(uiState.shouldNavigateToLogin) {
         if (uiState.shouldNavigateToLogin) {
             clearSessionCookies(Constant.BASE_URL)
@@ -114,7 +109,6 @@ fun HomeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(NeutralBackground)
     ) {
         Box(
             modifier = Modifier
@@ -131,8 +125,6 @@ fun HomeScreen(
         Scaffold(
             topBar = {
                 TopBar(
-                    userName = uiState.userName ?: "User",
-                    onProfileClick = {},
                     onNotificationClick = {},
                     onLogoutClick = {
                         clearSessionCookies(Constant.BASE_URL)
@@ -148,25 +140,29 @@ fun HomeScreen(
                     .padding(paddingValues = paddingValues)
                     .verticalScroll(scrollState)
             ) {
+                Spacer(modifier = Modifier.height(8.dp))
+
                 WelcomeCard(
                     userName = uiState.userName ?: "User",
                     userEmail = uiState.userEmail,
                     userPhotoUrl = uiState.userProfile
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(28.dp))
 
                 MenuGridSection(
                     modifier = Modifier,
                     onMenuClick = { menuItem ->
-                        navController.navigate(menuItem.route)
+                        navController.navigate(menuItem.route) {
+                            launchSingleTop = true
+                        }
                     },
                     onFeatureComingSoon = {
                         showToast = true
                     }
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(32.dp))
             }
         }
 
@@ -195,28 +191,24 @@ fun WelcomeCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp)
-            .shadow(
-                elevation = 8.dp,
-                shape = RoundedCornerShape(20.dp),
-                spotColor = PrimaryBlue.copy(alpha = 0.15f)
-            ),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = White)
+            .padding(horizontal = 20.dp),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
+            // Profile Avatar
             if (!userPhotoUrl.isNullOrEmpty()) {
                 AsyncImage(
                     model = userPhotoUrl,
                     contentDescription = "Profile Avatar",
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(50.dp)
                         .clip(CircleShape),
                     contentScale = ContentScale.Crop
                 )
@@ -224,29 +216,33 @@ fun WelcomeCard(
                 ProfileAvatar(
                     name = userName,
                     photoUrl = null,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(60.dp)
                 )
             }
 
             Spacer(modifier = Modifier.width(16.dp))
 
+            // User Info
             Column(
                 modifier = Modifier.weight(1f)
             ) {
                 Text(
                     text = userName,
                     fontFamily = CustomFontFamily,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = NeutralTextPrimary
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = NeutralTextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 if (!userEmail.isNullOrEmpty()) {
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = userEmail,
                         fontFamily = CustomFontFamily,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Normal,
-                        color = NeutralTextPrimary.copy(alpha = 0.6f),
+                        color = NeutralTextPrimary.copy(alpha = 0.5f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -266,7 +262,7 @@ fun MenuGridSection(
         MenuItem(Icons.Outlined.Mail, "Surat", SecondaryOrange, Screen.LetterList.route),
         MenuItem(Icons.AutoMirrored.Outlined.Assignment, "Absen", SecondaryGreen, ""),
         MenuItem(Icons.Outlined.Grade, "Nilai", SecondaryPurple, ""),
-        MenuItem(Icons.Filled.CalendarToday, "Jadwal", SecondaryPink, ""),
+        MenuItem(Icons.Filled.CalendarToday, "Jadwal", SecondaryPink, "")
     )
 
     Column(
@@ -275,26 +271,33 @@ fun MenuGridSection(
             .padding(horizontal = 20.dp)
     ) {
         Card(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(
-                    elevation = 8.dp,
-                    shape = RoundedCornerShape(20.dp),
-                    spotColor = PrimaryBlue.copy(alpha = 0.1f)
-                ),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = White)
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = White),
+            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 20.dp, horizontal = 12.dp)
+                    .padding(24.dp)
             ) {
+
+                Text(
+                    text = "Menu Item",
+                    fontFamily = CustomFontFamily,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color =NeutralTextPrimary
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Row 1
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    menuItems.take(4).forEach { item ->
+                    menuItems.take(2).forEach { item ->
                         MenuItemCard(
                             menuItem = item,
                             onClick = {
@@ -311,12 +314,12 @@ fun MenuGridSection(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                // Row 2
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Spacer(modifier = Modifier.weight(0.5f))
-                    menuItems.drop(4).forEach { item ->
+                    menuItems.drop(2).forEach { item ->
                         MenuItemCard(
                             menuItem = item,
                             onClick = {
@@ -329,7 +332,6 @@ fun MenuGridSection(
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    Spacer(modifier = Modifier.weight(2.5f))
                 }
             }
         }
@@ -344,16 +346,21 @@ fun MenuItemCard(
 ) {
     Column(
         modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
             .clickable { onClick() }
-            .padding(vertical = 4.dp),
+            .background(
+                color = menuItem.backgroundColor.copy(alpha = 0.08f),
+                shape = RoundedCornerShape(20.dp)
+            )
+            .padding(vertical = 20.dp, horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(64.dp)
                 .background(
-                    color = menuItem.backgroundColor.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(16.dp)
+                    color = menuItem.backgroundColor.copy(alpha = 0.15f),
+                    shape = RoundedCornerShape(18.dp)
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -361,18 +368,17 @@ fun MenuItemCard(
                 imageVector = menuItem.icon,
                 contentDescription = menuItem.title,
                 tint = menuItem.backgroundColor,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(32.dp)
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = menuItem.title,
             fontFamily = CustomFontFamily,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
             color = NeutralTextPrimary,
             maxLines = 1
         )
     }
 }
-
