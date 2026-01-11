@@ -2,6 +2,7 @@ package com.android.data.source.remote.retrofit
 
 import com.android.data.source.remote.dto.request.SignOutRequest
 import com.android.data.source.remote.dto.response.SessionResponse
+import com.android.data.source.remote.dto.response.SignOutResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -15,6 +16,6 @@ interface AuthApiService {
     @POST("api/auth/sign-out")
     suspend fun signOut(
         @Body request: SignOutRequest
-    ): Response<Boolean>
+    ): Response<SignOutResponse>
 
 }

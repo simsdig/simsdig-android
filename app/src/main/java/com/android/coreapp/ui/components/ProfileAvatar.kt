@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
+import com.android.coreapp.ui.theme.AvatarDefaultLight
 
 @Composable
 fun ProfileAvatar(
@@ -27,7 +28,7 @@ fun ProfileAvatar(
     Box(
         modifier = modifier
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer),
+            .background(AvatarDefaultLight),
         contentAlignment = Alignment.Center
     ) {
 

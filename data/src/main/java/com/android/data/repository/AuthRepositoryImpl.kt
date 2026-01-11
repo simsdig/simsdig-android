@@ -60,7 +60,11 @@ class AuthRepositoryImpl(
 
             val body = response.body() ?: return Resource.Error("Response body is null")
 
-            Resource.Success(body)
+            if (body.success == true) {
+                Resource.Success(true)
+            } else {
+                Resource.Error( "Sign out failed")
+            }
         } catch (e: IOException) {
             Resource.Error("Network Error: ${e.message}")
         } catch (e: HttpException) {

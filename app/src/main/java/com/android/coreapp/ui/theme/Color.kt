@@ -2,56 +2,120 @@ package com.android.coreapp.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+// ============================================
+// DESIGN SYSTEM COLORS - Core Project
+// ============================================
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
-
-
-// Success
-val SuccessLight = Color(0xFFB2F2BB) // green-100
-val SuccessMedium = Color(0xFF00AB5C) // green-600
-val SuccessDark = Color(0xFF004F2A) // green-900
-
-// Warning
-val WarningLight = Color(0xFFFFF0B3) // yellow-100
-val WarningMedium = Color(0xFFDFAE15) // yellow-600
-val WarningDark = Color(0xFF67500A) // yellow-900
-
-// Error
-val ErrorLight = Color(0xFFF5B7B1) // red-100
-val ErrorMedium = Color(0xFFD93326) // red-600
-val ErrorDark = Color(0xFF641812) // red-900
-
-// Info
-val InfoLight = Color(0xFFBFD8F9) // blue-100
-val InfoMedium = Color(0xFF2B74D7) // blue-600
-val InfoDark = Color(0xFF143663) // blue-900
-
-// Primary Blue - School Theme
-val PrimaryBlueLight = Color(0xFF64B5F6) // blue-300
-val PrimaryBlue = Color(0xFF2196F3) // blue-500
-val PrimaryBlueDark = Color(0xFF1565C0) // blue-800
-val PrimaryBlueGradientStart = Color(0xFF1E88E5) // blue-600
-val PrimaryBlueGradientEnd = Color(0xFF0D47A1) // blue-900
+// Primary Colors
+val Primary = Color(0xFF0088FF)
+val PrimaryLight = Color(0xFF5CB8FF)
+val PrimaryDark = Color(0xFF1E6EF4)
+val Primary8 = Color(0xFF0088FF).copy(alpha = 0.08f)
+val Primary16 = Color(0xFF0088FF).copy(alpha = 0.16f)
+val Primary24 = Color(0xFF0088FF).copy(alpha = 0.24f)
+val Primary32 = Color(0xFF0088FF).copy(alpha = 0.32f)
+val Primary38 = Color(0xFF0088FF).copy(alpha = 0.38f)
 
 // Secondary Colors
-val SecondaryOrange = Color(0xFFFF9800)
-val SecondaryGreen = Color(0xFF4CAF50)
-val SecondaryPurple = Color(0xFF9C27B0)
-val SecondaryPink = Color(0xFFE91E63)
-val SecondaryTeal = Color(0xFF009688)
-val SecondaryCyan = Color(0xFF00BCD4)
-val SecondaryAmber = Color(0xFFFFC107)
-val SecondaryIndigo = Color(0xFF3F51B5)
+val Secondary = Color(0xFF8A8D93)
+val SecondaryLight = Color(0xFFA1A4A9)
+val SecondaryDark = Color(0xFF7C7F84)
 
-// Neutral Colors
-val WhiteBackground = Color(0xFFF4F5FA)
-val NeutralCard = Color(0xFFFFFFFF)
-val NeutralBorder = Color(0xFFE0E6ED)
-val NeutralTextPrimary = Color(0xFF1A1D21)
-val NeutralTextSecondary = Color(0xFF6B7280)
-val NeutralTextTertiary = Color(0xFF9CA3AF)
+// Error Colors
+val Error = Color(0xFFFF4C51)
+val ErrorLight = Color(0xFFFF7074)
+val ErrorDark = Color(0xFFE64449)
+val Error8 = Color(0xFFFF4C51).copy(alpha = 0.08f)
+val Error16 = Color(0xFFFF4C51).copy(alpha = 0.16f)
+
+// Warning Colors
+val Warning = Color(0xFFFFB400)
+val WarningLight = Color(0xFFFFC333)
+val WarningDark = Color(0xFFE6A200)
+val Warning8 = Color(0xFFFFB400).copy(alpha = 0.08f)
+val Warning16 = Color(0xFFFFB400).copy(alpha = 0.16f)
+
+// Info Colors
+val Info = Color(0xFF16B1FF)
+val InfoLight = Color(0xFF45C1FF)
+val InfoDark = Color(0xFF149FE6)
+val Info8 = Color(0xFF16B1FF).copy(alpha = 0.08f)
+val Info16 = Color(0xFF16B1FF).copy(alpha = 0.16f)
+
+// Success Colors
+val Success = Color(0xFF56CA00)
+val SuccessLight = Color(0xFF78D533)
+val SuccessDark = Color(0xFF4DB600)
+val Success8 = Color(0xFF56CA00).copy(alpha = 0.08f)
+val Success16 = Color(0xFF56CA00).copy(alpha = 0.16f)
+
+// Text Colors (Light Mode)
+val TextPrimaryLight = Color(0xFF303030).copy(alpha = 0.9f)
+val TextSecondaryLight = Color(0xFF303030).copy(alpha = 0.7f)
+val TextDisabledLight = Color(0xFF303030).copy(alpha = 0.4f)
+
+// Text Colors (Dark Mode)
+val TextPrimaryDark = Color(0xFFEDEDED).copy(alpha = 0.9f)
+val TextSecondaryDark = Color(0xFFEDEDED).copy(alpha = 0.7f)
+val TextDisabledDark = Color(0xFFEDEDED).copy(alpha = 0.4f)
+
+// Background Colors (Light Mode)
+val BackgroundDefaultLight = Color(0xFFF4F5FA)
+val BackgroundPaperLight = Color(0xFFFFFFFF)
+val BackgroundChatLight = Color(0xFFFAFAFA)
+val BackgroundGreyLight = Color(0xFFFAFAFA)
+val TableHeaderLight = Color(0xFFF5F5F5)
+val TrackLight = Color(0xFFF0F0F0)
+
+// Background Colors (Dark Mode)
+val BackgroundDefaultDark = Color(0xFF0D1117)
+val BackgroundPaperDark = Color(0xFF161B22)
+val BackgroundBodyDark = Color(0xFF000000)
+val BackgroundChatDark = Color(0xFF0A0A0A)
+val BackgroundGreyDark = Color(0xFF111111)
+val TableHeaderDark = Color(0xFF1E242C)
+val TrackDark = Color(0xFF1A1A1A)
+
+// Action Colors (Light Mode)
+val ActionActiveLight = Color(0xFF303030).copy(alpha = 0.6f)
+val ActionHoverLight = Color(0xFF303030).copy(alpha = 0.04f)
+val ActionSelectedLight = Color(0xFF303030).copy(alpha = 0.08f)
+val ActionDisabledLight = Color(0xFF303030).copy(alpha = 0.3f)
+val ActionDisabledBgLight = Color(0xFF303030).copy(alpha = 0.12f)
+val ActionFocusLight = Color(0xFF303030).copy(alpha = 0.1f)
+
+// Action Colors (Dark Mode)
+val ActionActiveDark = Color(0xFFEDEDED).copy(alpha = 0.6f)
+val ActionHoverDark = Color(0xFFEDEDED).copy(alpha = 0.04f)
+val ActionSelectedDark = Color(0xFFEDEDED).copy(alpha = 0.08f)
+val ActionDisabledDark = Color(0xFFEDEDED).copy(alpha = 0.3f)
+val ActionDisabledBgDark = Color(0xFFEDEDED).copy(alpha = 0.12f)
+val ActionFocusDark = Color(0xFFEDEDED).copy(alpha = 0.1f)
+
+// Divider Colors
+val DividerLight = Color(0xFF303030).copy(alpha = 0.12f)
+val DividerDark = Color(0xFFEDEDED).copy(alpha = 0.12f)
+
+// Additional Colors
+val AvatarDefaultLight = Color(0xFFE2E2E2)
+val AvatarDefaultDark = Color(0xFF3D3D3D)
+
+val SnackbarBgLight = Color(0xFF111111)
+val SnackbarBgDark = Color(0xFFF7F4FF)
+
+val TooltipBgLight = Color(0xFF111111)
+val TooltipBgDark = Color(0xFFF7F4FF)
+
+val InputBorderLight = Color(0xFF303030).copy(alpha = 0.22f)
+val InputBorderDark = Color(0xFFEDEDED).copy(alpha = 0.22f)
+
+// Social Media Colors
+val Facebook = Color(0xFF4267B2)
+val Twitter = Color(0xFF1DA1F2)
+val LinkedIn = Color(0xFF007BB6)
+val GitHub = Color(0xFF272727)
+val GooglePlus = Color(0xFFDB4437)
+
+// Gradient Colors for TopBar/Header
+val GradientStart = Color(0xFF1E88E5)
+val GradientEnd = Color(0xFF0D47A1)

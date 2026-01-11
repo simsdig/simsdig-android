@@ -20,7 +20,8 @@ data class HomeUiState(
     val userName: String? = null,
     val userEmail: String? = null,
     val userProfile: String? = null,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val logoutSuccess: Boolean? = null
 )
 
 class HomeViewModel(
@@ -141,22 +142,30 @@ class HomeViewModel(
                 when (val result = signOutUseCase.invoke(success = true)) {
                     is Resource.Success -> {
                         Log.d(TAG, "Sign out API successful")
+
+                        // Clear local data
+                        authPreferences.clear()
+                        AuthTokenProvider.setToken(null)
+
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            logoutSuccess = true
+                        )
                     }
                     is Resource.Error -> {
                         Log.e(TAG, "Sign out API failed: ${result.message}")
-                        // Continue with logout even if API fails
+
+                        // Clear local data even if API fails
+                        authPreferences.clear()
+                        AuthTokenProvider.setToken(null)
+
+                        _uiState.value = _uiState.value.copy(
+                            isLoading = false,
+                            logoutSuccess = false
+                        )
                     }
                     else -> {}
                 }
-
-                // Clear local data regardless of API result
-                authPreferences.clear()
-                AuthTokenProvider.setToken(null)
-
-                _uiState.value = _uiState.value.copy(
-                    isLoading = false,
-                    shouldNavigateToLogin = true
-                )
             } catch (e: Exception) {
                 Log.e(TAG, "Logout failed: ${e.message}")
 
@@ -170,8 +179,7 @@ class HomeViewModel(
 
                 _uiState.value = _uiState.value.copy(
                     isLoading = false,
-                    shouldNavigateToLogin = true,
-                    errorMessage = "Logout failed: ${e.message}"
+                    logoutSuccess = false
                 )
             }
         }
@@ -182,6 +190,13 @@ class HomeViewModel(
      */
     fun onNavigatedToLogin() {
         _uiState.value = _uiState.value.copy(shouldNavigateToLogin = false)
+    }
+
+    /**
+     * Reset logout state after toast is shown
+     */
+    fun resetLogoutState() {
+        _uiState.value = _uiState.value.copy(logoutSuccess = null)
     }
 }
 

@@ -1,12 +1,8 @@
 package com.android.coreapp.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,21 +24,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Color.Companion.White
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
 import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.ErrorMedium
-import com.android.coreapp.ui.theme.NeutralTextPrimary
-import com.android.coreapp.ui.theme.PrimaryBlue
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -138,7 +128,8 @@ fun TopBar(
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = Color.Transparent
         ),
-        modifier = Modifier.padding(horizontal = 8.dp)
+        modifier = Modifier.padding(horizontal = 8.dp),
+        windowInsets = TopAppBarDefaults.windowInsets,
     )
 }
 
@@ -148,52 +139,6 @@ fun greetings(): String {
         in 0..11 -> "Selamat Pagi"
         in 12..17 -> "Selamat Siang"
         else -> "Selamat Malam"
-    }
-}
-
-@Composable
-private fun CustomDropdownMenuItem(
-    icon: ImageVector,
-    title: String,
-    onClick: () -> Unit,
-    isDestructive: Boolean = false
-) {
-    val contentColor = if (isDestructive) ErrorMedium else NeutralTextPrimary
-    val iconBackgroundColor = if (isDestructive) ErrorMedium.copy(alpha = 0.1f) else PrimaryBlue.copy(alpha = 0.1f)
-    val iconTint = if (isDestructive) ErrorMedium else PrimaryBlue
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Start
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(iconBackgroundColor),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.width(12.dp))
-
-        Text(
-            text = title,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium,
-            fontFamily = CustomFontFamily,
-            color = contentColor
-        )
     }
 }
 

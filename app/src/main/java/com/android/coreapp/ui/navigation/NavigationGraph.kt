@@ -13,6 +13,7 @@ import com.android.coreapp.ui.screen.login.LoginScreen
 import com.android.coreapp.ui.screen.splash.SplashScreen
 import com.android.coreapp.ui.screen.home.HomeScreen
 import com.android.coreapp.ui.screen.letter.LetterListScreen
+import com.android.coreapp.ui.screen.profile.ProfileScreen
 
 
 @Composable
@@ -60,6 +61,18 @@ private fun NavGraphBuilder.dashboardNavigation(navController: NavController){
         }
     ) {
         HomeScreen(navController = navController)
+    }
+
+    composable(
+        route = Screen.Profile.route,
+        enterTransition = {
+            fadeIn(animationSpec = tween(400))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(300))
+        }
+    ) {
+        ProfileScreen(navController = navController)
     }
 }
 

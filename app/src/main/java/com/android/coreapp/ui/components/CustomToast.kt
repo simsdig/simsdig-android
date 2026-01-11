@@ -32,11 +32,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
-import com.android.coreapp.ui.theme.ErrorMedium
-import com.android.coreapp.ui.theme.InfoMedium
+import com.android.coreapp.ui.theme.Error
+import com.android.coreapp.ui.theme.Info
 import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.SuccessMedium
-import com.android.coreapp.ui.theme.WarningMedium
+import com.android.coreapp.ui.theme.Success
+import com.android.coreapp.ui.theme.Warning
 
 enum class ToastType { SUCCESS, ERROR, WARNING, INFO }
 
@@ -49,10 +49,10 @@ fun CustomToast(
     visible: Boolean = true,
 ) {
     val (bgColor, iconRes) = when (type) {
-        ToastType.SUCCESS -> Pair(SuccessMedium, R.drawable.ic_check_circle_24)
-        ToastType.ERROR -> Pair(ErrorMedium, R.drawable.ic_error_24)
-        ToastType.WARNING -> Pair(WarningMedium, R.drawable.ic_warning_24)
-        ToastType.INFO -> Pair(InfoMedium, R.drawable.ic_error_24)
+        ToastType.SUCCESS -> Pair(Success, R.drawable.ic_check_circle_24)
+        ToastType.ERROR -> Pair(Error, R.drawable.ic_error_24)
+        ToastType.WARNING -> Pair(Warning, R.drawable.ic_warning_24)
+        ToastType.INFO -> Pair(Info, R.drawable.ic_error_24)
 
     }
 

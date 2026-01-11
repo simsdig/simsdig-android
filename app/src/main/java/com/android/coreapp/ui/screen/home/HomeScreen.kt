@@ -1,7 +1,6 @@
 package com.android.coreapp.ui.screen.home
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,7 +25,6 @@ import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,19 +49,21 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.android.coreapp.ui.components.CustomToast
+import com.android.coreapp.ui.components.MenuItemCard
 import com.android.coreapp.ui.components.ProfileAvatar
 import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.components.TopBar
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.NeutralTextPrimary
-import com.android.coreapp.ui.theme.PrimaryBlueGradientEnd
-import com.android.coreapp.ui.theme.PrimaryBlueGradientStart
-import com.android.coreapp.ui.theme.SecondaryGreen
-import com.android.coreapp.ui.theme.SecondaryOrange
-import com.android.coreapp.ui.theme.SecondaryPink
-import com.android.coreapp.ui.theme.SecondaryPurple
+import com.android.coreapp.ui.theme.TextPrimaryLight
+import com.android.coreapp.ui.theme.TextSecondaryLight
+import com.android.coreapp.ui.theme.GradientStart
+import com.android.coreapp.ui.theme.GradientEnd
+import com.android.coreapp.ui.theme.Success
+import com.android.coreapp.ui.theme.Warning
+import com.android.coreapp.ui.theme.Error
+import com.android.coreapp.ui.theme.Info
 import com.android.domain.common.Constant
 import org.koin.androidx.compose.koinViewModel
 
@@ -84,18 +84,28 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
     var showToast by remember { mutableStateOf(false) }
+    var showLogoutToast by remember { mutableStateOf(false) }
+    var logoutSuccess by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.checkSession()
     }
 
-    LaunchedEffect(uiState.shouldNavigateToLogin) {
-        if (uiState.shouldNavigateToLogin) {
-            clearSessionCookies(Constant.BASE_URL)
-            viewModel.onNavigatedToLogin()
-            navController.navigate(Screen.Login.route) {
-                popUpTo(0) { inclusive = true }
+    LaunchedEffect(uiState.logoutSuccess) {
+        if (uiState.logoutSuccess != null) {
+            logoutSuccess = uiState.logoutSuccess == true
+            showLogoutToast = true
+            kotlinx.coroutines.delay(3000)
+            showLogoutToast = false
+            kotlinx.coroutines.delay(300)
+            if (uiState.logoutSuccess == true) {
+                clearSessionCookies(Constant.BASE_URL)
+                viewModel.onNavigatedToLogin()
+                navController.navigate(Screen.Login.route) {
+                    popUpTo(0) { inclusive = true }
+                }
             }
+            viewModel.resetLogoutState()
         }
     }
 
@@ -116,7 +126,7 @@ fun HomeScreen(
                 .height(400.dp)
                 .background(
                     brush = Brush.horizontalGradient(
-                        colors = listOf(PrimaryBlueGradientStart, PrimaryBlueGradientEnd)
+                        colors = listOf(GradientStart, GradientEnd)
                     ),
                     shape = RoundedCornerShape(bottomStart = 48.dp, bottomEnd = 48.dp)
                 )
@@ -129,6 +139,11 @@ fun HomeScreen(
                     onLogoutClick = {
                         clearSessionCookies(Constant.BASE_URL)
                         viewModel.logout()
+                    },
+                    onProfileClick = {
+                        navController.navigate(Screen.Profile.route) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             },
@@ -177,6 +192,13 @@ fun HomeScreen(
                 visible = showToast,
                 padding = PaddingValues(horizontal = 16.dp, vertical = 48.dp)
             )
+
+            CustomToast(
+                message = if (logoutSuccess) "Berhasil Logout" else "Gagal Logout",
+                type = if (logoutSuccess) ToastType.SUCCESS else ToastType.ERROR,
+                visible = showLogoutToast,
+                padding = PaddingValues(horizontal = 16.dp, vertical = 48.dp)
+            )
         }
     }
 }
@@ -202,7 +224,6 @@ fun WelcomeCard(
                 .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Profile Avatar
             if (!userPhotoUrl.isNullOrEmpty()) {
                 AsyncImage(
                     model = userPhotoUrl,
@@ -231,7 +252,7 @@ fun WelcomeCard(
                     fontFamily = CustomFontFamily,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color = NeutralTextPrimary,
+                    color = TextPrimaryLight,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -242,7 +263,7 @@ fun WelcomeCard(
                         fontFamily = CustomFontFamily,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Normal,
-                        color = NeutralTextPrimary.copy(alpha = 0.5f),
+                        color = TextSecondaryLight,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -259,10 +280,10 @@ fun MenuGridSection(
     onFeatureComingSoon: () -> Unit
 ) {
     val menuItems = listOf(
-        MenuItem(Icons.Outlined.Mail, "Surat", SecondaryOrange, Screen.LetterList.route),
-        MenuItem(Icons.AutoMirrored.Outlined.Assignment, "Absen", SecondaryGreen, ""),
-        MenuItem(Icons.Outlined.Grade, "Nilai", SecondaryPurple, ""),
-        MenuItem(Icons.Filled.CalendarToday, "Jadwal", SecondaryPink, "")
+        MenuItem(Icons.Outlined.Mail, "Surat", Warning, Screen.LetterList.route),
+        MenuItem(Icons.AutoMirrored.Outlined.Assignment, "Absen", Success, ""),
+        MenuItem(Icons.Outlined.Grade, "Nilai", Info, ""),
+        MenuItem(Icons.Filled.CalendarToday, "Jadwal", Error, "")
     )
 
     Column(
@@ -287,7 +308,7 @@ fun MenuGridSection(
                     fontFamily = CustomFontFamily,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
-                    color =NeutralTextPrimary
+                    color = TextPrimaryLight
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -335,50 +356,5 @@ fun MenuGridSection(
                 }
             }
         }
-    }
-}
-
-@Composable
-fun MenuItemCard(
-    menuItem: MenuItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(20.dp))
-            .clickable { onClick() }
-            .background(
-                color = menuItem.backgroundColor.copy(alpha = 0.08f),
-                shape = RoundedCornerShape(20.dp)
-            )
-            .padding(vertical = 20.dp, horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .background(
-                    color = menuItem.backgroundColor.copy(alpha = 0.15f),
-                    shape = RoundedCornerShape(18.dp)
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = menuItem.icon,
-                contentDescription = menuItem.title,
-                tint = menuItem.backgroundColor,
-                modifier = Modifier.size(32.dp)
-            )
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = menuItem.title,
-            fontFamily = CustomFontFamily,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = NeutralTextPrimary,
-            maxLines = 1
-        )
     }
 }
