@@ -1,8 +1,13 @@
 package com.android.data.di
 
+import com.android.data.source.remote.dto.deserializer.ResultDeserializer
+import com.android.data.source.remote.dto.response.Result
 import com.android.data.source.remote.retrofit.AuthApiService
+import com.android.data.source.remote.retrofit.UserApiService
 import com.android.data.utils.AuthInterceptor
 import com.android.domain.common.Constant
+import com.google.gson.Gson
+import com.google.gson.GsonBuilder
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import org.koin.core.qualifier.named
@@ -12,6 +17,14 @@ import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
 val networkModule = module {
+
+    // Custom Gson with deserializers
+    single<Gson> {
+        GsonBuilder()
+            .registerTypeAdapter(Result::class.java, ResultDeserializer())
+            .create()
+    }
+
     single {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BODY
@@ -32,12 +45,17 @@ val networkModule = module {
         Retrofit.Builder()
             .baseUrl(Constant.BASE_URL)
             .client(get())
-            .addConverterFactory(GsonConverterFactory.create())
+            .addConverterFactory(GsonConverterFactory.create(get()))
             .build()
     }
 
     single {
         get<Retrofit>(qualifier = named("retrofit"))
             .create(AuthApiService::class.java)
+    }
+
+    single {
+        get<Retrofit>(qualifier = named("retrofit"))
+            .create(UserApiService::class.java)
     }
 }
