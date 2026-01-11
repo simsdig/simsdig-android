@@ -1,6 +1,6 @@
 package com.android.domain.model.session
 
-data class User(
+data class UserAuth(
     val emailVerified: Boolean?,
     val image: String?,
     val secondaryEmail: String?,

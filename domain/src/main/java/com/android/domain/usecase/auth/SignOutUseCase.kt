@@ -1,4 +1,4 @@
-package com.android.domain.usecase
+package com.android.domain.usecase.auth
 
 import com.android.domain.common.Resource
 import com.android.domain.repository.AuthRepository

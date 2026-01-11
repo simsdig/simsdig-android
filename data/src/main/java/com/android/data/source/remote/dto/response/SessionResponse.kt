@@ -8,10 +8,10 @@ data class SessionResponse(
 	val session: Session? = null,
 
 	@field:SerializedName("user")
-	val user: User? = null
+	val user: UserAuth? = null
 )
 
-data class User(
+data class UserAuth(
 
 	@field:SerializedName("emailVerified")
 	val emailVerified: Boolean? = null,

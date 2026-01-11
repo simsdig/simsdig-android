@@ -2,7 +2,7 @@ package com.android.data.mapper
 
 import com.android.data.source.remote.dto.response.Session
 import com.android.data.source.remote.dto.response.SessionResponse
-import com.android.data.source.remote.dto.response.User
+import com.android.data.source.remote.dto.response.UserAuth
 import com.android.domain.model.session.SessionResp
 
 fun SessionResponse.toDomain(): SessionResp {
@@ -23,8 +23,8 @@ fun Session.toDomain(): com.android.domain.model.session.Session {
     )
 }
 
-fun User.toDomain(): com.android.domain.model.session.User {
-    return com.android.domain.model.session.User(
+fun UserAuth.toDomain(): com.android.domain.model.session.UserAuth {
+    return com.android.domain.model.session.UserAuth(
         emailVerified = emailVerified,
         image = image,
         secondaryEmail = secondaryEmail,

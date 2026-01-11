@@ -6,7 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.data.source.local.datastore.AuthPreferences
 import com.android.data.utils.AuthTokenProvider
 import com.android.domain.common.Resource
-import com.android.domain.usecase.GetSessionUseCase
+import com.android.domain.usecase.auth.GetSessionUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
