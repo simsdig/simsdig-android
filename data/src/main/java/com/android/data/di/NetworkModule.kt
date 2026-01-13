@@ -18,7 +18,6 @@ import java.util.concurrent.TimeUnit
 
 val networkModule = module {
 
-    // Custom Gson with deserializers
     single<Gson> {
         GsonBuilder()
             .registerTypeAdapter(Result::class.java, ResultDeserializer())

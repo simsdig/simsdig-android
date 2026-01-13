@@ -1,11 +1,11 @@
 package com.android.data.source.remote.dto.deserializer
 
-import com.android.data.source.remote.dto.response.Profile
-import com.android.data.source.remote.dto.response.ProfileStaff
-import com.android.data.source.remote.dto.response.ProfileStudent
-import com.android.data.source.remote.dto.response.ProfileTeacher
+import com.android.data.source.remote.dto.response.common.Profile
+import com.android.data.source.remote.dto.response.common.ProfileStaff
+import com.android.data.source.remote.dto.response.common.ProfileStudent
+import com.android.data.source.remote.dto.response.common.ProfileTeacher
 import com.android.data.source.remote.dto.response.Result
-import com.android.data.source.remote.dto.response.User
+import com.android.data.source.remote.dto.response.common.User
 import com.google.gson.JsonDeserializationContext
 import com.google.gson.JsonDeserializer
 import com.google.gson.JsonElement
@@ -32,7 +32,6 @@ class ResultDeserializer : JsonDeserializer<Result> {
 
         val type = jsonObject.get("type")?.asString
 
-        // Parse user
         val user = jsonObject.get("user")?.let { userElement ->
             context.deserialize<User>(userElement, User::class.java)
         }

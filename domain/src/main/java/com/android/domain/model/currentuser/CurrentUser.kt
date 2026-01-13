@@ -103,10 +103,10 @@ enum class UserType {
 
     companion object {
         fun fromString(type: String?): UserType {
-            return when (type?.lowercase()) {
-                "student" -> STUDENT
-                "teacher" -> TEACHER
-                "staff" -> STAFF
+            return when (type?.uppercase()) {
+                "STUDENT" -> STUDENT
+                "TEACHER" -> TEACHER
+                "STAFF" -> STAFF
                 else -> UNKNOWN
             }
         }
@@ -138,9 +138,6 @@ data class GuardianInfo(
     val specialNeeds: List<String>?
 )
 
-/**
- * Informasi orang tua (ayah/ibu) untuk student
- */
 data class ParentInfo(
     val name: String?,
     val nik: String?,

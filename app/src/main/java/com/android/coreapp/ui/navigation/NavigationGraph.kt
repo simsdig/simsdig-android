@@ -13,6 +13,7 @@ import com.android.coreapp.ui.screen.login.LoginScreen
 import com.android.coreapp.ui.screen.splash.SplashScreen
 import com.android.coreapp.ui.screen.home.HomeScreen
 import com.android.coreapp.ui.screen.letter.LetterListScreen
+import com.android.coreapp.ui.screen.profile.EditProfileScreen
 import com.android.coreapp.ui.screen.profile.ProfileScreen
 
 
@@ -24,6 +25,7 @@ fun NavigationGraph(startDestination: String) {
         authNavigation(navController = navController)
         dashboardNavigation(navController = navController)
         letterNavigation(navController = navController)
+        profileNavigation(navController = navController)
     }
 }
 
@@ -50,7 +52,7 @@ private fun NavGraphBuilder.authNavigation(navController: NavController){
     }
 }
 
-private fun NavGraphBuilder.dashboardNavigation(navController: NavController){
+private fun NavGraphBuilder.dashboardNavigation(navController: NavController) {
     composable(
         route = Screen.Home.route,
         enterTransition = {
@@ -61,6 +63,33 @@ private fun NavGraphBuilder.dashboardNavigation(navController: NavController){
         }
     ) {
         HomeScreen(navController = navController)
+    }
+}
+private fun NavGraphBuilder.letterNavigation(navController: NavController){
+    composable(
+        route = Screen.LetterList.route,
+        enterTransition = {
+            fadeIn(animationSpec = tween(400))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(300))
+        }
+    ){
+        LetterListScreen(navController = navController)
+    }
+}
+
+private fun NavGraphBuilder.profileNavigation(navController: NavController){
+    composable(
+        route = Screen.EditProfile.route,
+        enterTransition = {
+            fadeIn(animationSpec = tween(400))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(300))
+        }
+    ) {
+        EditProfileScreen(navController = navController)
     }
 
     composable(
@@ -73,19 +102,5 @@ private fun NavGraphBuilder.dashboardNavigation(navController: NavController){
         }
     ) {
         ProfileScreen(navController = navController)
-    }
-}
-
-private fun NavGraphBuilder.letterNavigation(navController: NavController){
-    composable(
-        route = Screen.LetterList.route,
-        enterTransition = {
-            fadeIn(animationSpec = tween(400))
-        },
-        exitTransition = {
-            fadeOut(animationSpec = tween(300))
-        }
-    ){
-        LetterListScreen(navController = navController)
     }
 }

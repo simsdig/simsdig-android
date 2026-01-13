@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.CustomButton
+import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.screen.profile.components.ProfileHeader
 import com.android.coreapp.ui.screen.profile.components.ProfileInfoItem
 import com.android.coreapp.ui.screen.profile.components.ProfileSection
@@ -41,6 +42,7 @@ import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
+import com.android.coreapp.utils.UserUtils
 import com.android.domain.model.currentuser.UserProfile
 import org.koin.androidx.compose.koinViewModel
 
@@ -156,17 +158,20 @@ fun ProfileScreen(
                         .verticalScroll(scrollState)
                         .padding(horizontal = 20.dp, vertical = 16.dp)
                 ) {
-                    // Header dengan foto profil
                     ProfileHeader(
                         name = userInfo.name,
                         email = userInfo.email,
                         imageUrl = userInfo.image,
-                        userType = currentUser.type
+                        userType = currentUser.type,
+                        onEditClick = {
+                            navController.navigate(Screen.EditProfile.route) {
+                                launchSingleTop = true
+                            }
+                        }
                     )
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    // Section: Informasi Akun
                     ProfileSection(title = "Informasi Akun") {
                         ProfileInfoItem(
                             icon = painterResource(id = R.drawable.ic_email_24),
@@ -227,12 +232,12 @@ private fun StudentProfileContent(profile: UserProfile.Student) {
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_person_24),
             label = "Jenis Kelamin",
-            value = profile.gender
+            value = UserUtils.genderTypeMapper(profile.gender)
         )
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_calendar_24),
             label = "Tempat, Tanggal Lahir",
-            value = "${profile.birthPlace ?: "-"}, ${profile.birthDate ?: "-"}"
+            value = "${profile.birthPlace ?: "-"}, ${UserUtils.formatToIndonesianDate(profile.birthDate) ?: "-"}"
         )
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_favorite_24),
@@ -242,7 +247,7 @@ private fun StudentProfileContent(profile: UserProfile.Student) {
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_church_24),
             label = "Agama",
-            value = profile.religion
+            value = UserUtils.religionTypeMapper(profile.religion)
         )
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_phone_24),
@@ -254,7 +259,6 @@ private fun StudentProfileContent(profile: UserProfile.Student) {
 
     Spacer(modifier = Modifier.height(20.dp))
 
-    // Section: Alamat
     profile.address?.let { address ->
         ProfileSection(title = "Alamat") {
             ProfileInfoItem(
@@ -298,7 +302,6 @@ private fun StudentProfileContent(profile: UserProfile.Student) {
         Spacer(modifier = Modifier.height(20.dp))
     }
 
-    // Section: Data Fisik
     ProfileSection(title = "Data Fisik") {
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_height_24),
@@ -315,7 +318,6 @@ private fun StudentProfileContent(profile: UserProfile.Student) {
 
     Spacer(modifier = Modifier.height(20.dp))
 
-    // Section: Informasi Lainnya
     ProfileSection(title = "Informasi Lainnya") {
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_home_24),
@@ -325,7 +327,7 @@ private fun StudentProfileContent(profile: UserProfile.Student) {
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_directions_24),
             label = "Moda Transportasi",
-            value = profile.transportationMode
+            value = UserUtils.transportationTypeMapper(profile.transportationMode)
         )
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_distance_24),
@@ -512,12 +514,12 @@ private fun TeacherProfileContent(profile: UserProfile.Teacher) {
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_person_24),
             label = "Jenis Kelamin",
-            value = profile.gender
+            value = UserUtils.genderTypeMapper(profile.gender)
         )
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_calendar_24),
             label = "Tanggal Lahir",
-            value = profile.birthDate
+            value = UserUtils.formatToIndonesianDate(profile.birthDate)
         )
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_favorite_24),
@@ -527,7 +529,7 @@ private fun TeacherProfileContent(profile: UserProfile.Teacher) {
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_church_24),
             label = "Agama",
-            value = profile.religion
+            value = UserUtils.religionTypeMapper(profile.religion)
         )
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_phone_24),
@@ -563,7 +565,6 @@ private fun TeacherProfileContent(profile: UserProfile.Teacher) {
         )
     }
 
-    // Section: Alamat
     profile.address?.let { address ->
         Spacer(modifier = Modifier.height(20.dp))
 
@@ -610,7 +611,6 @@ private fun TeacherProfileContent(profile: UserProfile.Teacher) {
 
 @Composable
 private fun StaffProfileContent(profile: UserProfile.Staff) {
-    // Section: Data Diri
     ProfileSection(title = "Data Diri") {
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_badge_24),
@@ -630,12 +630,12 @@ private fun StaffProfileContent(profile: UserProfile.Staff) {
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_person_24),
             label = "Jenis Kelamin",
-            value = profile.gender
+            value = UserUtils.genderTypeMapper(profile.gender)
         )
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_calendar_24),
             label = "Tanggal Lahir",
-            value = profile.birthDate
+            value = UserUtils.formatToIndonesianDate(profile.birthDate)
         )
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_favorite_24),
@@ -645,7 +645,7 @@ private fun StaffProfileContent(profile: UserProfile.Staff) {
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_church_24),
             label = "Agama",
-            value = profile.religion
+            value = UserUtils.religionTypeMapper(profile.religion)
         )
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_phone_24),
@@ -657,7 +657,6 @@ private fun StaffProfileContent(profile: UserProfile.Staff) {
 
     Spacer(modifier = Modifier.height(20.dp))
 
-    // Section: Informasi Kepegawaian
     ProfileSection(title = "Informasi Kepegawaian") {
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_work_24),
@@ -682,7 +681,6 @@ private fun StaffProfileContent(profile: UserProfile.Staff) {
         )
     }
 
-    // Section: Alamat
     profile.address?.let { address ->
         Spacer(modifier = Modifier.height(20.dp))
 

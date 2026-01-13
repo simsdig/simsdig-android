@@ -136,14 +136,10 @@ class HomeViewModel(
             _uiState.value = _uiState.value.copy(isLoading = true)
 
             try {
-                Log.d(TAG, "Logging out user - calling sign out API")
-
-                // Call sign out API
                 when (val result = signOutUseCase.invoke(success = true)) {
                     is Resource.Success -> {
                         Log.d(TAG, "Sign out API successful")
 
-                        // Clear local data
                         authPreferences.clear()
                         AuthTokenProvider.setToken(null)
 
@@ -155,7 +151,6 @@ class HomeViewModel(
                     is Resource.Error -> {
                         Log.e(TAG, "Sign out API failed: ${result.message}")
 
-                        // Clear local data even if API fails
                         authPreferences.clear()
                         AuthTokenProvider.setToken(null)
 

@@ -12,36 +12,37 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.android.coreapp.R
+import com.android.coreapp.ui.components.CustomButton
 import com.android.coreapp.ui.theme.AvatarDefaultLight
 import com.android.coreapp.ui.theme.BackgroundPaperLight
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Primary
-import com.android.coreapp.ui.theme.PrimaryLight
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
 import com.android.domain.model.currentuser.UserType
 
-/**
- * Komponen header profil dengan foto, nama, dan badge tipe user
- */
 @Composable
 fun ProfileHeader(
     name: String,
     email: String,
     imageUrl: String?,
     userType: UserType,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onEditClick: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
@@ -52,7 +53,6 @@ fun ProfileHeader(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // Profile Image
         Box(
             modifier = Modifier
                 .size(100.dp)
@@ -83,7 +83,6 @@ fun ProfileHeader(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Name
         Text(
             text = name,
             fontSize = 20.sp,
@@ -95,7 +94,6 @@ fun ProfileHeader(
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        // Email
         Text(
             text = email,
             fontSize = 14.sp,
@@ -107,7 +105,6 @@ fun ProfileHeader(
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // User Type Badge
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(20.dp))
@@ -127,6 +124,21 @@ fun ProfileHeader(
                 color = Primary
             )
         }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        CustomButton(
+            text = "Edit Profil",
+            onClick = onEditClick,
+            modifier = Modifier.fillMaxWidth(),
+            icon = {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_edit_24),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        )
     }
 }
 

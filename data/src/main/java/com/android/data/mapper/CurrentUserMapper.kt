@@ -1,14 +1,14 @@
 package com.android.data.mapper
 
-import com.android.data.source.remote.dto.response.Address
-import com.android.data.source.remote.dto.response.CurrentUserResponse
-import com.android.data.source.remote.dto.response.Guardian
-import com.android.data.source.remote.dto.response.Parent
-import com.android.data.source.remote.dto.response.Profile
-import com.android.data.source.remote.dto.response.ProfileStaff
-import com.android.data.source.remote.dto.response.ProfileStudent
-import com.android.data.source.remote.dto.response.ProfileTeacher
-import com.android.data.source.remote.dto.response.User
+import com.android.data.source.remote.dto.response.common.Address
+import com.android.data.source.remote.dto.response.GetCurrentUserResponse
+import com.android.data.source.remote.dto.response.common.Guardian
+import com.android.data.source.remote.dto.response.common.Parent
+import com.android.data.source.remote.dto.response.common.Profile
+import com.android.data.source.remote.dto.response.common.ProfileStaff
+import com.android.data.source.remote.dto.response.common.ProfileStudent
+import com.android.data.source.remote.dto.response.common.ProfileTeacher
+import com.android.data.source.remote.dto.response.common.User
 import com.android.domain.model.currentuser.CurrentUser
 import com.android.domain.model.currentuser.GuardianInfo
 import com.android.domain.model.currentuser.ParentInfo
@@ -19,7 +19,7 @@ import com.android.domain.model.currentuser.UserType
 
 object CurrentUserMapper {
 
-    fun toDomain(response: CurrentUserResponse): CurrentUser? {
+    fun toDomain(response: GetCurrentUserResponse): CurrentUser? {
         val result = response.result ?: return null
         val user = result.user ?: return null
         val profile = result.profile ?: return null
@@ -183,4 +183,3 @@ object CurrentUserMapper {
         )
     }
 }
-

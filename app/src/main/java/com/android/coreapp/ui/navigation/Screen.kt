@@ -7,7 +7,10 @@ sealed class Screen(val route: String){
 
     // Dashboard
     object Home: Screen("dashboard")
+
+    // Profile
     object Profile: Screen("profile")
+    object EditProfile: Screen("profile/edit")
 
     // Letter
     object LetterList: Screen("letter/list")

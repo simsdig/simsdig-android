@@ -1,20 +1,15 @@
 package com.android.data.source.remote.dto.deserializer
 
-import com.android.data.source.remote.dto.response.Profile
-import com.android.data.source.remote.dto.response.ProfileStaff
-import com.android.data.source.remote.dto.response.ProfileStudent
-import com.android.data.source.remote.dto.response.ProfileTeacher
+import com.android.data.source.remote.dto.response.common.Profile
+import com.android.data.source.remote.dto.response.common.ProfileStaff
+import com.android.data.source.remote.dto.response.common.ProfileStudent
+import com.android.data.source.remote.dto.response.common.ProfileTeacher
 import com.google.gson.JsonDeserializationContext
 import com.google.gson.JsonDeserializer
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import java.lang.reflect.Type
 
-/**
- * Custom deserializer untuk menghandle polymorphic profile response.
- * Deserializer ini akan mendeteksi tipe profile berdasarkan field `type`
- * yang ada di parent object (Result).
- */
 class ProfileDeserializer : JsonDeserializer<Profile> {
 
     companion object {
@@ -34,7 +29,6 @@ class ProfileDeserializer : JsonDeserializer<Profile> {
 
         val jsonObject = json.asJsonObject
 
-        // Deteksi berdasarkan field unik di setiap profile
         return detectProfileType(jsonObject, context)
     }
 
@@ -43,7 +37,6 @@ class ProfileDeserializer : JsonDeserializer<Profile> {
         context: JsonDeserializationContext
     ): Profile {
         return when {
-            // Student: memiliki nisn atau nipd
             jsonObject.has("nisn") || jsonObject.has("nipd") -> {
                 val profileStudent = context.deserialize<ProfileStudent>(
                     jsonObject,
