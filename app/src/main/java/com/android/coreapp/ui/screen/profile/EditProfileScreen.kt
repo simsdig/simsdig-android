@@ -84,6 +84,23 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
+// UI Constants
+private object EditProfileScreenConstants {
+    val CONTENT_HORIZONTAL_PADDING = 20.dp
+    val CONTENT_VERTICAL_PADDING = 16.dp
+    val SECTION_SPACING = 16.dp
+    val HEADER_SPACING = 24.dp
+    val AVATAR_SIZE = 80.dp
+    val AVATAR_BORDER = 3.dp
+    val ICON_SIZE = 20.dp
+    val ICON_CONTAINER_SIZE = 40.dp
+    val ICON_CONTAINER_RADIUS = 10.dp
+}
+
+/**
+ * Edit Profile Screen - Mengedit profil pengguna berdasarkan role
+ * Mendukung role: Student, Teacher, Staff dengan field dinamis
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditProfileScreen(
@@ -217,10 +234,12 @@ fun EditProfileScreen(
                             .fillMaxSize()
                             .padding(innerPadding)
                             .verticalScroll(scrollState)
-                            .padding(horizontal = 20.dp, vertical = 24.dp),
+                            .padding(
+                                horizontal = EditProfileScreenConstants.CONTENT_HORIZONTAL_PADDING,
+                                vertical = EditProfileScreenConstants.HEADER_SPACING
+                            ),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        // Avatar Section
                         Box(
                             modifier = Modifier.size(120.dp),
                             contentAlignment = Alignment.Center
@@ -229,7 +248,11 @@ fun EditProfileScreen(
                                 modifier = Modifier
                                     .size(100.dp)
                                     .clip(CircleShape)
-                                    .border(3.dp, Primary, CircleShape)
+                                    .border(
+                                        EditProfileScreenConstants.AVATAR_BORDER,
+                                        Primary,
+                                        CircleShape
+                                    )
                                     .background(AvatarDefaultLight),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -252,7 +275,6 @@ fun EditProfileScreen(
                                     )
                                 }
                             }
-
                             // Camera icon button
                             Box(
                                 modifier = Modifier
@@ -268,7 +290,7 @@ fun EditProfileScreen(
                                     painter = painterResource(id = R.drawable.ic_camera_24),
                                     contentDescription = "Ganti Foto",
                                     tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                                    modifier = Modifier.size(EditProfileScreenConstants.ICON_SIZE)
                                 )
                             }
                         }
@@ -310,11 +332,11 @@ fun EditProfileScreen(
                                         }
                                     }
                                 )
-                                Spacer(modifier = Modifier.height(16.dp))
+                                Spacer(modifier = Modifier.height(EditProfileScreenConstants.SECTION_SPACING))
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                        Spacer(modifier = Modifier.height(EditProfileScreenConstants.SECTION_SPACING))
                     }
                 }
             }
@@ -346,7 +368,7 @@ fun EditProfileScreen(
                             painter = painterResource(id = R.drawable.ic_check_circle_24),
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(EditProfileScreenConstants.ICON_SIZE)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -380,7 +402,7 @@ fun EditProfileScreen(
                         ) {
                             CircularProgressIndicator(
                                 color = Primary,
-                                modifier = Modifier.size(40.dp)
+                                modifier = Modifier.size(EditProfileScreenConstants.ICON_CONTAINER_SIZE)
                             )
                             Text(
                                 text = "Menyimpan...",
@@ -432,7 +454,6 @@ fun EditProfileScreen(
 
                     Spacer(modifier = Modifier.height(20.dp))
 
-                    // Dynamic input based on field type
                     when (selectedField!!.fieldType) {
                         FieldType.PHONE -> {
                             PhoneNumberField(
@@ -670,6 +691,9 @@ fun EditProfileScreen(
     }
 }
 
+/**
+ * Komponen untuk menampilkan section profil dengan title dan list field
+ */
 @Composable
 private fun ProfileSectionCard(
     title: String,
@@ -717,6 +741,10 @@ private fun ProfileSectionCard(
     }
 }
 
+/**
+ * Komponen untuk menampilkan field profil dengan ikon dan nilai
+ * Dapat diklik jika field editable
+ */
 @Composable
 private fun ProfileFieldItem(
     field: EditProfileField,
@@ -749,10 +777,11 @@ private fun ProfileFieldItem(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // Icon Container
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .size(EditProfileScreenConstants.ICON_CONTAINER_SIZE)
+                .clip(RoundedCornerShape(EditProfileScreenConstants.ICON_CONTAINER_RADIUS))
                 .background(if (field.isEditable) Primary.copy(alpha = 0.1f) else DividerLight),
             contentAlignment = Alignment.Center
         ) {
@@ -760,7 +789,7 @@ private fun ProfileFieldItem(
                 painter = icon,
                 contentDescription = null,
                 tint = if (field.isEditable) Primary else TextSecondaryLight,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(EditProfileScreenConstants.ICON_SIZE)
             )
         }
 
@@ -790,12 +819,16 @@ private fun ProfileFieldItem(
                 painter = painterResource(id = R.drawable.ic_edit_24),
                 contentDescription = "Edit ${field.label}",
                 tint = Primary.copy(alpha = 0.7f),
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(EditProfileScreenConstants.ICON_SIZE)
             )
         }
     }
 }
 
+/**
+ * Helper function untuk mendapatkan display value dari field
+ * Menangani format khusus untuk dropdown dan number field
+ */
 private fun getDisplayValue(field: EditProfileField): String {
     if (field.value.isBlank()) return field.placeholder
 

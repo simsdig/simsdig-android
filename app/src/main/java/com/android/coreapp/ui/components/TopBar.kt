@@ -10,7 +10,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,7 +72,6 @@ fun TopBar(
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            // User Profile Button with Dropdown Menu
             Box {
                 IconButton(
                     onClick = { showMenu = true },
@@ -82,7 +80,7 @@ fun TopBar(
                         .background(White.copy(alpha = 0.2f), CircleShape)
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.Person,
+                        painter = painterResource(id = R.drawable.ic_person_24),
                         contentDescription = "User Menu",
                         tint = White,
                         modifier = Modifier.size(20.dp)
@@ -96,7 +94,7 @@ fun TopBar(
                     containerColor = White
                 ) {
                     CustomDropdownMenuItem(
-                        icon = Icons.Filled.Person,
+                        icon = painterResource(id = R.drawable.ic_person_24),
                         title = "Profile",
                         onClick = {
                             showMenu = false
@@ -104,7 +102,7 @@ fun TopBar(
                         }
                     )
                     CustomDropdownMenuItem(
-                        icon = Icons.Filled.Settings,
+                        icon = painterResource(id = R.drawable.ic_settings_24),
                         title = "Settings",
                         onClick = {
                             showMenu = false
@@ -112,7 +110,7 @@ fun TopBar(
                         }
                     )
                     CustomDropdownMenuItem(
-                        icon = Icons.AutoMirrored.Filled.ExitToApp,
+                        icon = painterResource(id = R.drawable.ic_logout),
                         title = "Logout",
                         onClick = {
                             showMenu = false

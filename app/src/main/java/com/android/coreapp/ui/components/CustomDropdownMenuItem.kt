@@ -17,7 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,7 +30,7 @@ import com.android.coreapp.ui.theme.TextPrimaryLight
 
 @Composable
 fun CustomDropdownMenuItem(
-    icon: ImageVector,
+    icon: Painter,
     title: String,
     onClick: () -> Unit,
     isDestructive: Boolean = false
@@ -55,7 +55,7 @@ fun CustomDropdownMenuItem(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = icon,
+                painter = icon,
                 contentDescription = title,
                 tint = iconTint,
                 modifier = Modifier.size(20.dp)

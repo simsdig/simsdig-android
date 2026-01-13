@@ -182,7 +182,6 @@ class EditProfileViewModel(
     }
 
     private fun buildStudentFields(fields: MutableList<EditProfileField>, profile: UserProfile.Student) {
-        // === PERSONAL INFO SECTION ===
         fields.add(
             EditProfileField(
                 id = "nisn",

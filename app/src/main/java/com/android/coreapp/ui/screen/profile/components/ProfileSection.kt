@@ -18,9 +18,6 @@ import com.android.coreapp.ui.theme.BackgroundPaperLight
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.TextPrimaryLight
 
-/**
- * Komponen section untuk mengelompokkan informasi profil
- */
 @Composable
 fun ProfileSection(
     title: String,

@@ -51,8 +51,8 @@ fun CoreAppTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = Color(0xFF000000).toArgb() // Black status bar
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true // Light icons
+            window.statusBarColor = Color(0x00FFFFFF).toArgb()
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = true
         }
     }
 

@@ -53,7 +53,6 @@ fun SplashScreen(
         label = "Scale Animation"
     ) { state -> if (state) 1f else 0.8f }
 
-    // Fade out animation when loading is complete
     val fadeOutAlpha by animateFloatAsState(
         targetValue = if (shouldFadeOut) 0f else 1f,
         animationSpec = tween(durationMillis = 500),
@@ -64,13 +63,12 @@ fun SplashScreen(
         startAnimation = true
     }
 
-    // Handle navigation based on splash state
     LaunchedEffect(splashState) {
         when (splashState) {
             is SplashState.NavigateToLogin -> {
                 delay(1500)
                 shouldFadeOut = true
-                delay(500) // Wait for fade out animation
+                delay(500)
                 navController.navigate(Screen.Login.route) {
                     popUpTo(Screen.Splash.route) { inclusive = true }
                 }
@@ -78,7 +76,7 @@ fun SplashScreen(
             is SplashState.NavigateToHome -> {
                 delay(1500)
                 shouldFadeOut = true
-                delay(500) // Wait for fade out animation
+                delay(500)
                 navController.navigate(Screen.Home.route) {
                     popUpTo(Screen.Splash.route) { inclusive = true }
                 }
@@ -86,7 +84,7 @@ fun SplashScreen(
             is SplashState.Error -> {
                 delay(1500)
                 shouldFadeOut = true
-                delay(500) // Wait for fade out animation
+                delay(500)
                 navController.navigate(Screen.Login.route) {
                     popUpTo(Screen.Splash.route) { inclusive = true }
                 }
@@ -103,7 +101,7 @@ fun SplashScreen(
             painter = painterResource(id = R.drawable.core_logo),
             contentDescription = "Logo Core",
             modifier = Modifier
-                .size(200.dp)
+                .size(170.dp)
                 .graphicsLayer {
                     scaleX = scaleAnim
                     scaleY = scaleAnim
