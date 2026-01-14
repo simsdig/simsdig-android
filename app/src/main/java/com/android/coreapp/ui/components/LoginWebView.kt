@@ -220,13 +220,6 @@ fun LoginWebView(
     }
 }
 
-/**
- * JavaScript Interface untuk komunikasi website -> native Android
- *
- * Di website, panggil:
- * - window.Android.onLoginSuccess() - saat login berhasil
- * - window.Android.onLoginFailed(message) - saat login gagal
- */
 class WebAppInterface(
     private val baseUrl: String,
     private val onLoginSuccess: () -> Unit,
@@ -249,10 +242,6 @@ class WebAppInterface(
     }
 }
 
-/**
- * Extract session cookies from CookieManager
- * Looks for core.session_token and core.session_data
- */
 private fun extractSessionCookies(
     url: String,
     onSessionTokenReceived: (sessionToken: String, sessionData: String?) -> Unit,
@@ -291,7 +280,6 @@ private fun extractSessionCookies(
     if (!sessionToken.isNullOrEmpty()) {
         Log.d(TAG, ">>> SUCCESS! Token extracted, calling callback...")
 
-        // Pastikan callback dijalankan di Main Thread
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             onSessionTokenReceived(sessionToken, sessionData)
         }
@@ -300,9 +288,6 @@ private fun extractSessionCookies(
     }
 }
 
-/**
- * Clear session cookies untuk logout
- */
 fun clearSessionCookies(baseUrl: String) {
     val cookieManager = CookieManager.getInstance()
 

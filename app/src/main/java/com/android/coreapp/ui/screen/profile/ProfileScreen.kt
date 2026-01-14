@@ -14,17 +14,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,10 +32,8 @@ import com.android.coreapp.ui.screen.profile.components.ProfileHeader
 import com.android.coreapp.ui.screen.profile.components.ProfileInfoItem
 import com.android.coreapp.ui.screen.profile.components.ProfileSection
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
-import com.android.coreapp.ui.theme.BackgroundPaperLight
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Primary
-import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
 import com.android.coreapp.utils.UserUtils
 import com.android.domain.model.currentuser.UserProfile
@@ -56,14 +50,13 @@ private object ProfileScreenConstants {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
-    modifier: Modifier = Modifier,
     navController: NavController,
     viewModel: ProfileViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundDefaultLight)
@@ -83,39 +76,43 @@ fun ProfileScreen(
             }
 
             uiState.error != null -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(24.dp),
-                    contentAlignment = Alignment.Center
+                Column(
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_error_24),
-                            contentDescription = "Error",
-                            tint = TextSecondaryLight,
-                            modifier = Modifier.size(64.dp)
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(id = R.drawable.ic_error_24),
+                                contentDescription = "Error",
+                                tint = TextSecondaryLight,
+                                modifier = Modifier.size(64.dp)
+                            )
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
 
-                        Text(
-                            text = uiState.error ?: "Terjadi kesalahan",
-                            fontSize = 14.sp,
-                            fontFamily = CustomFontFamily,
-                            color = TextSecondaryLight,
-                            textAlign = TextAlign.Center
-                        )
+                            Text(
+                                text = uiState.error ?: "Terjadi kesalahan",
+                                fontSize = 14.sp,
+                                fontFamily = CustomFontFamily,
+                                color = TextSecondaryLight,
+                                textAlign = TextAlign.Center
+                            )
 
-                        Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(16.dp))
 
-                        CustomButton(
-                            text = "Coba Lagi",
-                            onClick = { viewModel.retry() }
-                        )
+                            CustomButton(
+                                text = "Coba Lagi",
+                                onClick = { viewModel.retry() }
+                            )
+                        }
                     }
                 }
             }
@@ -126,28 +123,30 @@ fun ProfileScreen(
                 val profile = currentUser.profile
 
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(BackgroundDefaultLight)
-                        .verticalScroll(scrollState)
-                        .padding(
-                            horizontal = ProfileScreenConstants.CONTENT_HORIZONTAL_PADDING,
-                            vertical = ProfileScreenConstants.CONTENT_VERTICAL_PADDING
-                        )
+                    modifier = Modifier.fillMaxSize()
                 ) {
-                    ProfileHeader(
-                        name = userInfo.name,
-                        email = userInfo.email,
-                        imageUrl = userInfo.image,
-                        userType = currentUser.type,
-                        onEditClick = {
-                            navController.navigate(Screen.EditProfile.route) {
-                                launchSingleTop = true
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState)
+                            .padding(
+                                horizontal = ProfileScreenConstants.CONTENT_HORIZONTAL_PADDING,
+                                vertical = ProfileScreenConstants.CONTENT_VERTICAL_PADDING
+                            )
+                    ) {
+                        ProfileHeader(
+                            name = userInfo.name,
+                            email = userInfo.email,
+                            imageUrl = userInfo.image,
+                            userType = currentUser.type,
+                            onEditClick = {
+                                navController.navigate(Screen.EditProfile.route) {
+                                    launchSingleTop = true
+                                }
                             }
-                        }
-                    )
+                        )
 
-                    Spacer(modifier = Modifier.height(ProfileScreenConstants.HEADER_SPACING))
+                        Spacer(modifier = Modifier.height(ProfileScreenConstants.HEADER_SPACING))
 
                     ProfileSection(title = "Informasi Akun") {
                         ProfileInfoItem(
@@ -185,6 +184,7 @@ fun ProfileScreen(
                     }
 
                     Spacer(modifier = Modifier.height(ProfileScreenConstants.BOTTOM_SPACING))
+                    }
                 }
             }
         }
@@ -222,7 +222,7 @@ private fun StudentProfileContent(profile: UserProfile.Student) {
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_calendar_24),
             label = "Tempat, Tanggal Lahir",
-            value = "${profile.birthPlace ?: "-"}, ${UserUtils.formatToIndonesianDate(profile.birthDate) ?: "-"}"
+            value = "${profile.birthPlace}, ${UserUtils.formatToIndonesianDate(profile.birthDate)}"
         )
         ProfileInfoItem(
             icon = painterResource(id = R.drawable.ic_favorite_24),

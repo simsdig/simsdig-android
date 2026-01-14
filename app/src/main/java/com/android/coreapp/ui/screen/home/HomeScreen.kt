@@ -27,7 +27,6 @@ import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.screen.home.components.MenuGridSection
-import com.android.coreapp.ui.screen.home.components.TopBarHome
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
 import com.android.domain.common.Constant
 import org.koin.androidx.compose.koinViewModel
@@ -85,49 +84,16 @@ fun HomeScreen(
             .fillMaxSize()
             .background(BackgroundDefaultLight)
     ) {
-//        Box(
-//            modifier = Modifier
-//                .fillMaxWidth()
-//                .height(400.dp)
-//                .background(
-//                    brush = Brush.horizontalGradient(
-//                        colors = listOf(GradientStart, GradientEnd)
-//                    ),
-//                    shape = RoundedCornerShape(bottomStart = 48.dp, bottomEnd = 48.dp)
-//                )
-//        )
 
         Column(
             modifier = Modifier.fillMaxSize()
         ) {
-            TopBarHome(
-                onNotificationClick = {},
-                onLogoutClick = {
-                    clearSessionCookies(Constant.BASE_URL)
-                    viewModel.logout()
-                },
-                onProfileClick = {
-                    navController.navigate(Screen.Profile.route) {
-                        launchSingleTop = true
-                    }
-                },
-                userName = uiState.userName
-            )
-
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
             ) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-//                WelcomeCard(
-//                    userName = uiState.userName ?: "User",
-//                    userEmail = uiState.userEmail,
-//                    userPhotoUrl = uiState.userProfile
-//                )
-//
-//                Spacer(modifier = Modifier.height(28.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 MenuGridSection(
                     modifier = Modifier,

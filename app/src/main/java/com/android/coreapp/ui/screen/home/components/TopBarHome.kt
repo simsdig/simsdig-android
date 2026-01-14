@@ -1,6 +1,7 @@
 package com.android.coreapp.ui.screen.home.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -16,6 +17,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,25 +31,28 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.CustomDropdownMenuItem
 import com.android.coreapp.ui.components.ProfileAvatar
+import com.android.coreapp.ui.navigation.Screen
+import com.android.coreapp.ui.screen.home.HomeViewModel
+import com.android.coreapp.ui.theme.BlackNeutral
 import com.android.coreapp.ui.theme.CustomFontFamily
+import com.android.coreapp.ui.theme.WhiteNeutral
+import org.koin.androidx.compose.koinViewModel
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TopBarHome(
     modifier: Modifier = Modifier,
-    onNotificationClick: () -> Unit = {},
-    onProfileClick: () -> Unit = {},
-    onSettingsClick: () -> Unit = {},
-    onLogoutClick: () -> Unit = {},
-    userPhotoUrl: String? = null,
-    userName: String?
+    viewModel: HomeViewModel = koinViewModel(),
+    navController: NavController
 ) {
     var showMenu by remember { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsState()
 
     TopAppBar(
         title = {
@@ -56,36 +61,35 @@ fun TopBarHome(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = CustomFontFamily,
-                color = White
+                color = BlackNeutral
             )
         },
         actions = {
             IconButton(
-                onClick = onNotificationClick,
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(White.copy(alpha = 0.2f), CircleShape)
+                onClick = {
+                    TODO("Buka sheet notifikasi")
+                },
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_notification),
                     contentDescription = "Notifikasi",
-                    tint = White,
+                    tint = BlackNeutral,
                     modifier = Modifier.size(20.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
-            Box {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+            ) {
                 IconButton(
                     onClick = { showMenu = true },
-                    modifier = Modifier
-                        .size(40.dp)
-                        .background(White.copy(alpha = 0.2f), CircleShape)
                 ) {
-                    if (!userPhotoUrl.isNullOrEmpty()) {
+                    if (!uiState.userProfile.isNullOrEmpty()) {
                         AsyncImage(
-                            model = userPhotoUrl,
+                            model = uiState.userProfile,
                             contentDescription = "Profile Avatar",
                             modifier = Modifier
                                 .size(50.dp)
@@ -94,7 +98,7 @@ fun TopBarHome(
                         )
                     } else {
                         ProfileAvatar(
-                            name = userName,
+                            name = uiState.userName,
                             photoUrl = null,
                             modifier = Modifier.size(60.dp)
                         )
@@ -105,14 +109,16 @@ fun TopBarHome(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false },
                     shape =  RoundedCornerShape(24.dp),
-                    containerColor = White
+                    containerColor = WhiteNeutral
                 ) {
                     CustomDropdownMenuItem(
                         icon = painterResource(id = R.drawable.ic_settings_24),
                         title = "Settings",
                         onClick = {
                             showMenu = false
-                            onSettingsClick()
+                            navController.navigate(Screen.Settings.route){
+                                launchSingleTop = true
+                            }
                         }
                     )
                     CustomDropdownMenuItem(
@@ -120,7 +126,7 @@ fun TopBarHome(
                         title = "Logout",
                         onClick = {
                             showMenu = false
-                            onLogoutClick()
+
                         },
                         isDestructive = true
                     )

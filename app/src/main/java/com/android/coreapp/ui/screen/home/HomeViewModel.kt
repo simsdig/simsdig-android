@@ -41,9 +41,6 @@ class HomeViewModel(
         loadUserData()
     }
 
-    /**
-     * Load user data from local storage
-     */
     private fun loadUserData() {
         viewModelScope.launch {
             try {
@@ -62,10 +59,6 @@ class HomeViewModel(
         }
     }
 
-    /**
-     * Check if session is still valid with backend
-     * Call this periodically or when app resumes
-     */
     fun checkSession() {
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(isLoading = true)
@@ -111,9 +104,6 @@ class HomeViewModel(
         }
     }
 
-    /**
-     * Handle session expired - clear data and navigate to login
-     */
     private suspend fun handleSessionExpired() {
         Log.d(TAG, "Handling session expired")
 
@@ -164,7 +154,6 @@ class HomeViewModel(
             } catch (e: Exception) {
                 Log.e(TAG, "Logout failed: ${e.message}")
 
-                // Still try to clear local data
                 try {
                     authPreferences.clear()
                     AuthTokenProvider.setToken(null)
@@ -180,16 +169,10 @@ class HomeViewModel(
         }
     }
 
-    /**
-     * Reset navigation flag after navigation completed
-     */
     fun onNavigatedToLogin() {
         _uiState.value = _uiState.value.copy(shouldNavigateToLogin = false)
     }
 
-    /**
-     * Reset logout state after toast is shown
-     */
     fun resetLogoutState() {
         _uiState.value = _uiState.value.copy(logoutSuccess = null)
     }

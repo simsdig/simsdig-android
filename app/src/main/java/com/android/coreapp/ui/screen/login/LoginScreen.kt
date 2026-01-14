@@ -40,7 +40,7 @@ fun LoginScreen(
 
     LaunchedEffect(uiState.isLoggedIn) {
         if (uiState.isLoggedIn) {
-            navController.navigate(Screen.Home.route) {
+            navController.navigate("main_screen") {
                 popUpTo(Screen.Login.route) { inclusive = true }
             }
         }
@@ -71,7 +71,7 @@ fun LoginScreen(
                     url = loginUrl,
                     onSessionTokenReceived = { token, data ->
                         viewModel.saveSessionFromCookie(token, data)
-                        navController.navigate(Screen.Home.route) {
+                        navController.navigate("main_screen") {
                             popUpTo(Screen.Login.route) { inclusive = true }
                             launchSingleTop = true
                         }

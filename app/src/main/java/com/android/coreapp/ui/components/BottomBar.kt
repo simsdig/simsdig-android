@@ -20,7 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color.Companion.White
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,6 +36,7 @@ import com.android.coreapp.ui.theme.BackgroundDefaultLight
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.Secondary
 import com.android.coreapp.ui.theme.TextSecondaryLight
+import com.android.coreapp.ui.theme.WhiteNeutral
 
 @Composable
 fun BottomBar(
@@ -45,7 +46,7 @@ fun BottomBar(
 
     val navigationItems = listOf(
         NavigationItem("Beranda", R.drawable.ic_home_24, Screen.Home),
-        NavigationItem("Profil", R.drawable.ic_person_24, Screen.Profile)
+        NavigationItem("Administrasi", R.drawable.ic_folder, Screen.Profile)
     )
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -53,22 +54,19 @@ fun BottomBar(
 
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 12.dp),
+            .fillMaxWidth(),
         contentAlignment = Alignment.Center
     ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
-            color = White,
-            shadowElevation = 4.dp,
-            tonalElevation = 2.dp
+            color = WhiteNeutral,
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {

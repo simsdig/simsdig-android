@@ -28,6 +28,10 @@ val ErrorDark = Color(0xFFE64449)
 val Error8 = Color(0xFFFF4C51).copy(alpha = 0.08f)
 val Error16 = Color(0xFFFF4C51).copy(alpha = 0.16f)
 
+// Neutral Colors
+val WhiteNeutral = Color(0xFFFFFFFF)
+val BlackNeutral = Color(0xFF000000)
+
 // Warning Colors
 val Warning = Color(0xFFFFB400)
 val WarningLight = Color(0xFFFFC333)
