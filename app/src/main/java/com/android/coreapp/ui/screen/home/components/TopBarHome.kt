@@ -1,7 +1,5 @@
 package com.android.coreapp.ui.screen.home.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -17,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +24,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -36,23 +34,52 @@ import coil3.compose.AsyncImage
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.CustomDropdownMenuItem
 import com.android.coreapp.ui.components.ProfileAvatar
+import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.screen.home.HomeViewModel
 import com.android.coreapp.ui.theme.BlackNeutral
 import com.android.coreapp.ui.theme.CustomFontFamily
+import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.WhiteNeutral
+import com.android.domain.common.Constant
 import org.koin.androidx.compose.koinViewModel
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TopBarHome(
-    modifier: Modifier = Modifier,
     viewModel: HomeViewModel = koinViewModel(),
-    navController: NavController
+    navController: NavController,
+    onLogoutStart: () -> Unit = {},
+    onLogoutSuccess: () -> Unit = {},
+    onLogoutError: () -> Unit = {}
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.checkSession()
+    }
+
+    LaunchedEffect(uiState.logoutSuccess) {
+        when (uiState.logoutSuccess) {
+            true -> {
+                onLogoutSuccess()
+                kotlinx.coroutines.delay(2000)
+                viewModel.onNavigatedToLogin()
+                navController.navigate(Screen.Login.route) {
+                    popUpTo(0) { inclusive = true }
+                }
+                viewModel.resetLogoutState()
+            }
+            false -> {
+                onLogoutError()
+                kotlinx.coroutines.delay(2000)
+                viewModel.resetLogoutState()
+            }
+            else -> {}
+        }
+    }
 
     TopAppBar(
         title = {
@@ -61,7 +88,7 @@ fun TopBarHome(
                 fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = CustomFontFamily,
-                color = BlackNeutral
+                color = TextPrimaryLight
             )
         },
         actions = {
@@ -126,7 +153,9 @@ fun TopBarHome(
                         title = "Logout",
                         onClick = {
                             showMenu = false
-
+                            onLogoutStart()
+                            clearSessionCookies(Constant.BASE_URL)
+                            viewModel.logout()
                         },
                         isDestructive = true
                     )

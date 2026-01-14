@@ -46,7 +46,7 @@ fun BottomBar(
 
     val navigationItems = listOf(
         NavigationItem("Beranda", R.drawable.ic_home_24, Screen.Home),
-        NavigationItem("Administrasi", R.drawable.ic_folder, Screen.Profile)
+        NavigationItem("Profil", R.drawable.ic_person_24, Screen.Profile)
     )
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()

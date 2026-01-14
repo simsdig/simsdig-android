@@ -1,15 +1,20 @@
 package com.android.coreapp.ui.screen.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -20,7 +25,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +43,7 @@ import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextSecondaryLight
 import com.android.coreapp.utils.UserUtils
+import com.android.domain.model.currentuser.UserAddress
 import com.android.domain.model.currentuser.UserProfile
 import org.koin.androidx.compose.koinViewModel
 
@@ -61,7 +69,6 @@ fun ProfileScreen(
             .fillMaxSize()
             .background(BackgroundDefaultLight)
     ) {
-        // Content
         when {
             uiState.isLoading -> {
                 Box(
@@ -148,42 +155,76 @@ fun ProfileScreen(
 
                         Spacer(modifier = Modifier.height(ProfileScreenConstants.HEADER_SPACING))
 
-                    ProfileSection(title = "Informasi Akun") {
-                        ProfileInfoItem(
-                            icon = painterResource(id = R.drawable.ic_email_24),
-                            label = "Email",
-                            value = userInfo.email
-                        )
-                        ProfileInfoItem(
-                            icon = painterResource(id = R.drawable.ic_email_24),
-                            label = "Email Sekunder",
-                            value = userInfo.secondaryEmail,
-                            showDivider = false
-                        )
-                    }
+                        ProfileSection(title = "Administrasi") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                    navController.navigate(Screen.LetterList.route) {
+                                        launchSingleTop = true
+                                    }
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Primary.copy(alpha = 0.1f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_folder),
+                                            contentDescription = "Persuratan",
+                                            tint = Primary,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
 
-                    Spacer(modifier = Modifier.height(ProfileScreenConstants.SECTION_SPACING))
+                                    Spacer(modifier = Modifier.width(14.dp))
 
-                    when (profile) {
-                        is UserProfile.Student -> {
-                            StudentProfileContent(profile = profile)
-                        }
-                        is UserProfile.Teacher -> {
-                            EmployeeProfileContent(
-                                profile = profile,
-                                isTeacher = true
-                            )
-                        }
-                        is UserProfile.Staff -> {
-                            EmployeeProfileContent(
-                                profile = profile,
-                                isTeacher = false
-                            )
-                        }
-                        else -> {}
-                    }
+                                    Text(
+                                        text = "Persuratan",
+                                        fontSize = 14.sp,
+                                        fontFamily = CustomFontFamily,
+                                        color = TextSecondaryLight,
+                                        fontWeight = FontWeight.Medium
+                                    )
 
-                    Spacer(modifier = Modifier.height(ProfileScreenConstants.BOTTOM_SPACING))
+                                }
+                            }
+                        }
+
+//                        Spacer(modifier = Modifier.height(ProfileScreenConstants.SECTION_SPACING))
+//
+//                        when (profile) {
+//                            is UserProfile.Student -> {
+//                                StudentProfileContent(profile = profile)
+//                            }
+//
+//                            is UserProfile.Teacher -> {
+//                                EmployeeProfileContent(
+//                                    profile = profile,
+//                                    isTeacher = true
+//                                )
+//                            }
+//
+//                            is UserProfile.Staff -> {
+//                                EmployeeProfileContent(
+//                                    profile = profile,
+//                                    isTeacher = false
+//                                )
+//                            }
+//
+//                            else -> {}
+//                        }
+
+                        Spacer(modifier = Modifier.height(ProfileScreenConstants.BOTTOM_SPACING))
                     }
                 }
             }
@@ -191,10 +232,6 @@ fun ProfileScreen(
     }
 }
 
-/**
- * Konten profil untuk role Student
- * Menampilkan data pribadi, akademik, fisik, keluarga, dan lainnya
- */
 @Composable
 private fun StudentProfileContent(profile: UserProfile.Student) {
     // Section: Data Diri
@@ -499,6 +536,7 @@ private fun EmployeeProfileContent(
             assignmentDate = profile.assignmentDate,
             address = profile.address
         )
+
         is UserProfile.Staff -> EmployeeData(
             nuptk = profile.nuptk,
             nik = profile.nik,
@@ -514,6 +552,7 @@ private fun EmployeeProfileContent(
             assignmentDate = profile.assignmentDate,
             address = profile.address
         )
+
         else -> return
     }
 
@@ -631,9 +670,6 @@ private fun EmployeeProfileContent(
     }
 }
 
-/**
- * Data class untuk menyimpan data employee (Teacher dan Staff)
- */
 private data class EmployeeData(
     val nuptk: String?,
     val nik: String?,
@@ -647,6 +683,6 @@ private data class EmployeeData(
     val ptkPosition: String?,
     val ptkStatus: String?,
     val assignmentDate: String?,
-    val address: com.android.domain.model.currentuser.UserAddress?
+    val address: UserAddress?
 )
 

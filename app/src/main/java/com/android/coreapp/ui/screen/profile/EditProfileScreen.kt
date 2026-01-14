@@ -275,7 +275,7 @@ fun EditProfileScreen(
                                     )
                                 }
                             }
-                            // Camera icon button
+
                             Box(
                                 modifier = Modifier
                                     .size(36.dp)
@@ -306,7 +306,6 @@ fun EditProfileScreen(
 
                         Spacer(modifier = Modifier.height(32.dp))
 
-                        // Profile Fields by Section
                         val sectionOrder = listOf(
                             FieldSection.ACCOUNT_INFO,
                             FieldSection.PERSONAL_INFO,
@@ -341,7 +340,7 @@ fun EditProfileScreen(
                 }
             }
 
-            // Success Toast
+
             AnimatedVisibility(
                 visible = showSuccessToast,
                 enter = fadeIn() + scaleIn(

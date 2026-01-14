@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.outlined.Grade
-import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
@@ -22,11 +20,11 @@ import androidx.compose.ui.graphics.Color.Companion.White
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.coreapp.R
 import com.android.coreapp.ui.components.MenuItemCard
 import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.screen.home.MenuItem
 import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Info
 import com.android.coreapp.ui.theme.Success
 import com.android.coreapp.ui.theme.TextPrimaryLight
@@ -39,9 +37,9 @@ fun MenuGridSection(
     onFeatureComingSoon: () -> Unit
 ) {
     val menuItems = listOf(
-        MenuItem(Icons.Outlined.Mail, "Surat", Warning, Screen.LetterList.route),
-        MenuItem(Icons.AutoMirrored.Outlined.Assignment, "Absen", Success, ""),
-        MenuItem(Icons.Outlined.Grade, "Nilai", Info, ""),
+        MenuItem(R.drawable.ic_mail_24, "Surat", Warning, Screen.LetterList.route),
+        MenuItem(R.drawable.ic_absence, "Absen", Success, ""),
+        MenuItem(R.drawable.ic_task, "Nilai", Info, ""),
     )
 
     Column(
