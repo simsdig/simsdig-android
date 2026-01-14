@@ -77,7 +77,7 @@ fun SplashScreen(
                 delay(1500)
                 shouldFadeOut = true
                 delay(500)
-                navController.navigate(Screen.Home.route) {
+                navController.navigate("main_screen") {
                     popUpTo(Screen.Splash.route) { inclusive = true }
                 }
             }

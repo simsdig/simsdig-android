@@ -15,7 +15,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -46,7 +45,6 @@ import com.android.coreapp.utils.UserUtils
 import com.android.domain.model.currentuser.UserProfile
 import org.koin.androidx.compose.koinViewModel
 
-// UI Constants
 private object ProfileScreenConstants {
     val CONTENT_HORIZONTAL_PADDING = 20.dp
     val CONTENT_VERTICAL_PADDING = 16.dp
@@ -55,10 +53,6 @@ private object ProfileScreenConstants {
     val BOTTOM_SPACING = 32.dp
 }
 
-/**
- * Profile Screen - Menampilkan informasi profil pengguna berdasarkan role
- * Mendukung role: Student, Teacher, Staff
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
@@ -69,47 +63,16 @@ fun ProfileScreen(
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "Profil Diri",
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 18.sp,
-                        fontFamily = CustomFontFamily,
-                        color = TextPrimaryLight
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_back),
-                            contentDescription = "Kembali",
-                            tint = TextPrimaryLight
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.refresh() }) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_refresh_24),
-                            contentDescription = "Refresh",
-                            tint = TextPrimaryLight
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight)
-            )
-        },
-        containerColor = BackgroundDefaultLight
-    ) { innerPadding ->
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BackgroundDefaultLight)
+    ) {
+        // Content
         when {
             uiState.isLoading -> {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
@@ -123,7 +86,6 @@ fun ProfileScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -166,7 +128,6 @@ fun ProfileScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
                         .background(BackgroundDefaultLight)
                         .verticalScroll(scrollState)
                         .padding(

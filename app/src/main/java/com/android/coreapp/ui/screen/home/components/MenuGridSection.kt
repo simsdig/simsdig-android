@@ -42,7 +42,6 @@ fun MenuGridSection(
         MenuItem(Icons.Outlined.Mail, "Surat", Warning, Screen.LetterList.route),
         MenuItem(Icons.AutoMirrored.Outlined.Assignment, "Absen", Success, ""),
         MenuItem(Icons.Outlined.Grade, "Nilai", Info, ""),
-        MenuItem(Icons.Filled.CalendarToday, "Jadwal", Error, "")
     )
 
     Column(
@@ -72,34 +71,11 @@ fun MenuGridSection(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Row 1
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    menuItems.take(2).forEach { item ->
-                        MenuItemCard(
-                            menuItem = item,
-                            onClick = {
-                                if (item.route.isNotEmpty()) {
-                                    onMenuClick(item)
-                                } else {
-                                    onFeatureComingSoon()
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Row 2
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    menuItems.drop(2).forEach { item ->
+                    menuItems.forEach { item ->
                         MenuItemCard(
                             menuItem = item,
                             onClick = {
