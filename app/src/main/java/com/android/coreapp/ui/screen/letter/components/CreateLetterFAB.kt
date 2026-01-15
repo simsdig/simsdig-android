@@ -29,7 +29,7 @@ fun CreateLetterFAB(
     FloatingActionButton(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(50.dp),
         containerColor = Primary,
         contentColor = Color.White
     ) {
@@ -42,14 +42,6 @@ fun CreateLetterFAB(
                 contentDescription = "Buat Surat",
                 modifier = Modifier.size(24.dp)
             )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Buat Surat",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = CustomFontFamily
-            )
-            Spacer(modifier = Modifier.width(12.dp))
         }
     }
 }

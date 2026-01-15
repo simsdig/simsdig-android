@@ -3,6 +3,7 @@ package com.android.coreapp.ui.screen.letter.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,14 +14,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
@@ -37,12 +41,19 @@ enum class LetterStatus {
     PROCESS, PENDING, APPROVED, REJECTED, REVISION
 }
 
+enum class LetterType {
+    PERMISSION, SICK_LEAVE, DISPENSATION, ASSIGNMENT, OTHER
+}
+
 data class LetterItemData(
     val id: String,
     val title: String,
     val description: String,
-    val date: String,
-    val status: LetterStatus
+    val createdAt: Long, // timestamp for sorting
+    val formattedDate: String,
+    val status: LetterStatus,
+    val letterType: LetterType,
+    val reviewerName: String?
 )
 
 @Composable
@@ -51,118 +62,219 @@ fun LetterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    val (statusColor, _, statusText) = getStatusInfo(letter.status)
+    val letterTypeText = getLetterTypeText(letter.letterType)
+
+    Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(BackgroundPaperLight)
-            .clickable(onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
+        color = BackgroundPaperLight,
+        shadowElevation = 1.dp,
+        shape = RoundedCornerShape(24.dp)
     ) {
-        val (statusColor, statusIcon) = when (letter.status) {
-            LetterStatus.PENDING -> Pair(TextSecondaryLight, R.drawable.ic_pending_24)
-            LetterStatus.PROCESS -> Pair(Warning, R.drawable.ic_process_24)
-            LetterStatus.APPROVED -> Pair(Success, R.drawable.ic_check_circle_24)
-            LetterStatus.REJECTED -> Pair(Error, R.drawable.ic_cancel_24)
-            LetterStatus.REVISION -> Pair(Info, R.drawable.ic_revision_24)
-        }
-
-        Icon(
-            painter = painterResource(id = statusIcon),
-            contentDescription = letter.status.name,
-            tint = statusColor,
-            modifier = Modifier.size(40.dp)
-        )
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        // Content
         Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.Center
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(24.dp)
         ) {
-            Text(
-                text = letter.title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = CustomFontFamily,
-                color = TextPrimaryLight,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = letter.description,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Normal,
-                fontFamily = CustomFontFamily,
-                color = TextSecondaryLight,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
+            // Header: Title and Status
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
-                // Status badge
-                Row(
+                Text(
+                    text = letter.title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = CustomFontFamily,
+                    color = TextPrimaryLight,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 20.sp,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(statusColor.copy(alpha = 0.1f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = when (letter.status) {
-                            LetterStatus.PENDING -> "Menunggu"
-                            LetterStatus.PROCESS -> "Proses"
-                            LetterStatus.REVISION -> "Revisi"
-                            LetterStatus.APPROVED -> "Disetujui"
-                            LetterStatus.REJECTED -> "Ditolak"
-                        },
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        fontFamily = CustomFontFamily,
-                        color = statusColor
-                    )
-                }
+                        .weight(1f)
+                        .padding(end = 8.dp)
+                )
 
-                // Date
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
+                // Status Badge
+                Box(
+                    modifier = Modifier
+                        .background(statusColor.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_calendar_24),
-                        contentDescription = "Tanggal",
-                        tint = TextSecondaryLight,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = letter.date,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Normal,
-                        fontFamily = CustomFontFamily,
-                        color = TextSecondaryLight
+                        text = statusText,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = statusColor,
+                        fontFamily = CustomFontFamily
                     )
                 }
             }
+
+//            Spacer(modifier = Modifier.height(6.dp))
+//
+//            // Description
+//            Text(
+//                text = letter.description,
+//                fontSize = 13.sp,
+//                fontWeight = FontWeight.Normal,
+//                fontFamily = CustomFontFamily,
+//                color = TextPrimaryLight.copy(alpha = 0.8f),
+//                maxLines = 3,
+//                overflow = TextOverflow.Ellipsis,
+//                lineHeight = 18.sp
+//            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // Dense Footer
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Type Badge
+                Box(
+                    modifier = Modifier
+                        .background(Info.copy(alpha = 0.1f), RoundedCornerShape(4.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = letterTypeText,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Info,
+                        fontFamily = CustomFontFamily
+                    )
+                }
+
+                // Divider
+                Box(
+                    modifier = Modifier
+                        .size(1.dp, 12.dp)
+                        .background(TextSecondaryLight.copy(alpha = 0.3f))
+                )
+
+                // Date
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_calendar_24),
+                        contentDescription = null,
+                        tint = TextSecondaryLight,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = letter.formattedDate,
+                        fontSize = 11.sp,
+                        color = TextSecondaryLight,
+                        fontFamily = CustomFontFamily
+                    )
+                }
+
+                // Reviewer
+                if (!letter.reviewerName.isNullOrBlank()) {
+                    Box(
+                        modifier = Modifier
+                            .size(1.dp, 12.dp)
+                            .background(TextSecondaryLight.copy(alpha = 0.3f))
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_person_24),
+                            contentDescription = null,
+                            tint = TextSecondaryLight,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = letter.reviewerName,
+                            fontSize = 11.sp,
+                            color = TextSecondaryLight,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.width(8.dp))
+private fun getStatusInfo(status: LetterStatus): Triple<Color, Int, String> {
+    return when (status) {
+        LetterStatus.PENDING -> Triple(TextSecondaryLight, R.drawable.ic_pending_24, "Menunggu")
+        LetterStatus.PROCESS -> Triple(Warning, R.drawable.ic_process_24, "Diproses")
+        LetterStatus.APPROVED -> Triple(Success, R.drawable.ic_check_circle_24, "Disetujui")
+        LetterStatus.REJECTED -> Triple(Error, R.drawable.ic_cancel_24, "Ditolak")
+        LetterStatus.REVISION -> Triple(Info, R.drawable.ic_revision_24, "Revisi")
+    }
+}
 
-        // Arrow icon
-        Icon(
-            painter = painterResource(id = R.drawable.ic_arrow_forward_24),
-            contentDescription = "Lihat detail",
-            tint = TextSecondaryLight,
-            modifier = Modifier.size(20.dp)
+private fun getLetterTypeText(type: LetterType): String {
+    return when (type) {
+        LetterType.PERMISSION -> "Izin"
+        LetterType.SICK_LEAVE -> "Sakit"
+        LetterType.DISPENSATION -> "Dispensasi"
+        LetterType.ASSIGNMENT -> "Tugas"
+        LetterType.OTHER -> "Lainnya"
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun LetterCardPreview() {
+    Column(
+        modifier = Modifier.padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        LetterCard(
+            letter = LetterItemData(
+                id = "1",
+                title = "Surat Izin Tidak Masuk Sekolah",
+                description = "Permohonan izin tidak masuk sekolah karena ada keperluan keluarga yang mendesak",
+                createdAt = System.currentTimeMillis(),
+                formattedDate = "15 Jan 2026",
+                status = LetterStatus.APPROVED,
+                letterType = LetterType.PERMISSION,
+                reviewerName = "Pak Ahmad"
+            ),
+            onClick = {}
+        )
+
+        LetterCard(
+            letter = LetterItemData(
+                id = "2",
+                title = "Surat Keterangan Sakit",
+                description = "Permohonan izin sakit selama 3 hari",
+                createdAt = System.currentTimeMillis() - 86400000,
+                formattedDate = "14 Jan 2026",
+                status = LetterStatus.PROCESS,
+                letterType = LetterType.SICK_LEAVE,
+                reviewerName = "Bu Siti"
+            ),
+            onClick = {}
+        )
+
+        LetterCard(
+            letter = LetterItemData(
+                id = "3",
+                title = "Surat Dispensasi Lomba",
+                description = "Permohonan dispensasi untuk mengikuti lomba olimpiade tingkat provinsi",
+                createdAt = System.currentTimeMillis() - 172800000,
+                formattedDate = "13 Jan 2026",
+                status = LetterStatus.PENDING,
+                letterType = LetterType.DISPENSATION,
+                reviewerName = null
+            ),
+            onClick = {}
         )
     }
 }

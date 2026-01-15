@@ -25,6 +25,7 @@ import com.android.coreapp.ui.components.MenuItemCard
 import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.screen.home.MenuItem
 import com.android.coreapp.ui.theme.CustomFontFamily
+import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Info
 import com.android.coreapp.ui.theme.Success
 import com.android.coreapp.ui.theme.TextPrimaryLight
@@ -40,6 +41,7 @@ fun MenuGridSection(
         MenuItem(R.drawable.ic_mail_24, "Surat", Warning, Screen.LetterList.route),
         MenuItem(R.drawable.ic_absence, "Absen", Success, ""),
         MenuItem(R.drawable.ic_task, "Nilai", Info, ""),
+        MenuItem(R.drawable.ic_pending_24, "Jadwal", Error, ""),
     )
 
     Column(
@@ -51,7 +53,6 @@ fun MenuGridSection(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(containerColor = White),
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
         ) {
             Column(
                 modifier = Modifier
