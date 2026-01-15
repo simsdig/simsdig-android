@@ -41,7 +41,7 @@ class HomeViewModel(
         loadUserData()
     }
 
-    private fun loadUserData() {
+    fun loadUserData() {
         viewModelScope.launch {
             try {
                 val userName = authPreferences.getUserName()
@@ -66,9 +66,6 @@ class HomeViewModel(
             try {
                 when (val result = getSessionUseCase.invoke()) {
                     is Resource.Success -> {
-                        Log.d(TAG, "Session is valid")
-
-                        // Update user data from session
                         result.data?.user?.let { user ->
                             authPreferences.saveSession(
                                 token = authPreferences.getToken() ?: "",

@@ -1,5 +1,7 @@
 package com.android.coreapp.ui.screen.home.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -37,8 +39,10 @@ import com.android.coreapp.ui.components.ProfileAvatar
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.screen.home.HomeViewModel
+import com.android.coreapp.ui.theme.AvatarDefaultLight
 import com.android.coreapp.ui.theme.BlackNeutral
 import com.android.coreapp.ui.theme.CustomFontFamily
+import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.WhiteNeutral
 import com.android.domain.common.Constant
@@ -58,7 +62,7 @@ fun TopBarHome(
     val uiState by viewModel.uiState.collectAsState()
 
     LaunchedEffect(Unit) {
-        viewModel.checkSession()
+        viewModel.loadUserData()
     }
 
     LaunchedEffect(uiState.logoutSuccess) {
@@ -101,7 +105,7 @@ fun TopBarHome(
                     painter = painterResource(id = R.drawable.ic_notification),
                     contentDescription = "Notifikasi",
                     tint = BlackNeutral,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
 
@@ -110,6 +114,9 @@ fun TopBarHome(
             Box(
                 modifier = Modifier
                     .size(40.dp)
+                    .clip(CircleShape)
+                    .border(1.dp, Primary, CircleShape)
+                    .background(AvatarDefaultLight)
             ) {
                 IconButton(
                     onClick = { showMenu = true },

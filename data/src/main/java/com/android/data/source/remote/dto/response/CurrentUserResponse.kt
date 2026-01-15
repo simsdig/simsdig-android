@@ -1,24 +1,25 @@
 package com.android.data.source.remote.dto.response
 
+import com.android.data.source.remote.dto.response.base.Meta
 import com.android.data.source.remote.dto.response.common.Profile
 import com.android.data.source.remote.dto.response.common.User
 import com.google.gson.annotations.SerializedName
 
 data class GetCurrentUserResponse(
 
-	@field:SerializedName("result")
+    @field:SerializedName("result")
 	val result: Result? = null,
 
-	@field:SerializedName("success")
+    @field:SerializedName("success")
 	val success: Boolean? = null,
 
-	@field:SerializedName("meta")
+    @field:SerializedName("meta")
 	val meta: Meta? = null,
 
-	@field:SerializedName("message")
+    @field:SerializedName("message")
 	val message: String? = null,
 
-	@field:SerializedName("errors")
+    @field:SerializedName("errors")
 	val errors: List<String?>? = null
 )
 
@@ -30,9 +31,5 @@ data class Result(
 
 	@field:SerializedName("user")
 	val user: User? = null
-)
-
-data class Meta(
-	val any: String? = null
 )
 

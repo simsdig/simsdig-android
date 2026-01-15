@@ -1,9 +1,11 @@
 package com.android.coreapp.ui.screen.profile
 
+import android.util.Base64
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.R
+import com.android.data.source.local.datastore.AuthPreferences
 import com.android.domain.common.Resource
 import com.android.domain.model.currentuser.CurrentUser
 import com.android.domain.model.currentuser.UpdateCurrentUserRequest
@@ -59,17 +61,22 @@ enum class FieldType {
 data class EditProfileUiState(
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
+    val isUploadingImage: Boolean = false,
     val currentUser: CurrentUser? = null,
     val profileFields: List<EditProfileField> = emptyList(),
     val fieldsBySection: Map<FieldSection, List<EditProfileField>> = emptyMap(),
     val error: String? = null,
     val saveSuccess: Boolean = false,
-    val hasChanges: Boolean = false
+    val hasChanges: Boolean = false,
+    val uploadImageSuccess: Boolean = false,
+    val uploadImageError: String? = null
 )
 
 class EditProfileViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val updateCurrentUserUseCase: UpdateCurrentUserUseCase
+    private val updateCurrentUserUseCase: UpdateCurrentUserUseCase,
+    private val uploadImageUseCase: com.android.domain.usecase.user.UploadImageUseCase,
+    private val authPreferences: AuthPreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EditProfileUiState())
@@ -79,9 +86,10 @@ class EditProfileViewModel(
         loadCurrentUser()
     }
 
-    private fun loadCurrentUser() {
+    private fun loadCurrentUser(forceRefresh: Boolean = false) {
         viewModelScope.launch {
-            getCurrentUserUseCase(forceRefresh = true).collect { resource ->
+            // Use cache by default, only force refresh when explicitly needed
+            getCurrentUserUseCase(forceRefresh).collect { resource ->
                 when (resource) {
                     is Resource.Loading -> {
                         _uiState.update { it.copy(isLoading = true, error = null) }
@@ -113,6 +121,10 @@ class EditProfileViewModel(
                 }
             }
         }
+    }
+
+    fun retry() {
+        loadCurrentUser(forceRefresh = true)
     }
 
     private fun buildProfileFields(currentUser: CurrentUser): List<EditProfileField> {
@@ -715,7 +727,6 @@ class EditProfileViewModel(
             )
         )
 
-        // === ADDRESS SECTION ===
         profile.address?.let { address ->
             fields.add(
                 EditProfileField(
@@ -811,7 +822,6 @@ class EditProfileViewModel(
     }
 
     private fun buildStaffFields(fields: MutableList<EditProfileField>, profile: UserProfile.Staff) {
-        // === PERSONAL INFO SECTION ===
         fields.add(
             EditProfileField(
                 id = "nuptk",
@@ -929,7 +939,6 @@ class EditProfileViewModel(
             )
         )
 
-        // === EMPLOYMENT SECTION ===
         fields.add(
             EditProfileField(
                 id = "ptkType",
@@ -1101,6 +1110,14 @@ class EditProfileViewModel(
                     is Resource.Success -> {
                         val updatedUser = resource.data
                         val updatedFields = updatedUser?.let { buildProfileFields(it) } ?: fields
+
+                        // Update AuthPreferences if name changed
+                        updatedUser?.let { user ->
+                            if (currentUser.user.name != user.user.name) {
+                                authPreferences.saveUserName(user.user.name)
+                            }
+                        }
+
                         _uiState.update {
                             it.copy(
                                 isSaving = false,
@@ -1125,6 +1142,84 @@ class EditProfileViewModel(
                     else -> {}
                 }
             }
+        }
+    }
+
+    fun uploadImage(imageBytes: ByteArray, filename: String = "profile_image.jpg") {
+        viewModelScope.launch {
+            // Check file size (5MB = 5 * 1024 * 1024 bytes)
+            val maxSizeBytes = 5 * 1024 * 1024
+            if (imageBytes.size > maxSizeBytes) {
+                _uiState.update {
+                    it.copy(
+                        uploadImageError = "Ukuran file terlalu besar. Maksimal 5 MB",
+                        uploadImageSuccess = false
+                    )
+                }
+                return@launch
+            }
+
+            _uiState.update {
+                it.copy(
+                    isUploadingImage = true,
+                    uploadImageError = null,
+                    uploadImageSuccess = false
+                )
+            }
+
+            try {
+                val base64Image = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
+
+                uploadImageUseCase(base64Image, filename).collect { resource ->
+                    when (resource) {
+                        is Resource.Loading -> {
+                            // Already set isUploadingImage to true
+                        }
+                        is Resource.Success -> {
+                            loadCurrentUser(forceRefresh = true)
+
+                            resource.data?.uploadImage?.let { imageUrl ->
+                                authPreferences.saveUserProfile(imageUrl)
+                            }
+
+                            _uiState.update {
+                                it.copy(
+                                    isUploadingImage = false,
+                                    uploadImageSuccess = true,
+                                    uploadImageError = null
+                                )
+                            }
+                        }
+                        is Resource.Error -> {
+                            _uiState.update {
+                                it.copy(
+                                    isUploadingImage = false,
+                                    uploadImageError = resource.message ?: "Gagal mengunggah gambar",
+                                    uploadImageSuccess = false
+                                )
+                            }
+                        }
+                        else -> {}
+                    }
+                }
+            } catch (e: Exception) {
+                _uiState.update {
+                    it.copy(
+                        isUploadingImage = false,
+                        uploadImageError = e.message ?: "Terjadi kesalahan",
+                        uploadImageSuccess = false
+                    )
+                }
+            }
+        }
+    }
+
+    fun clearUploadImageStatus() {
+        _uiState.update {
+            it.copy(
+                uploadImageSuccess = false,
+                uploadImageError = null
+            )
         }
     }
 
@@ -1223,30 +1318,6 @@ class EditProfileViewModel(
 
     fun clearSaveSuccess() {
         _uiState.update { it.copy(saveSuccess = false) }
-    }
-
-    fun clearError() {
-        _uiState.update { it.copy(error = null) }
-    }
-
-    fun retry() {
-        loadCurrentUser()
-    }
-
-    fun validateAllFields(): Boolean {
-        val fields = _uiState.value.profileFields
-        return fields.filter { it.isEditable }.all { field ->
-            field.validator(field.value) == null
-        }
-    }
-
-    fun getValidationErrors(): List<Pair<String, String>> {
-        val fields = _uiState.value.profileFields
-        return fields.filter { it.isEditable }
-            .mapNotNull { field ->
-                val error = field.validator(field.value)
-                if (error != null) field.label to error else null
-            }
     }
 }
 

@@ -45,10 +45,6 @@ fun HomeScreen(
     var logoutMessage by remember { mutableStateOf("") }
     var logoutToastType by remember { mutableStateOf(ToastType.SUCCESS) }
 
-    LaunchedEffect(Unit) {
-        viewModel.checkSession()
-    }
-
     LaunchedEffect(showToast) {
         if (showToast) {
             kotlinx.coroutines.delay(3000)

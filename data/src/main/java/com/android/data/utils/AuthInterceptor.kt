@@ -29,7 +29,10 @@ class AuthInterceptor(
             null
         }
 
-        val newRequest = chain.request().newBuilder().apply {
+        val originalRequest = chain.request()
+        val isMultipart = originalRequest.body?.contentType()?.type == "multipart"
+
+        val newRequest = originalRequest.newBuilder().apply {
             if (!token.isNullOrEmpty()) {
                 header("Authorization", "Bearer $token")
                 Log.d(TAG, "Bearer token added")
@@ -40,7 +43,10 @@ class AuthInterceptor(
                 header("Cookie", cookies)
             }
 
-            header("Accept", "application/json")
+            // Don't add Accept header for multipart requests (let OkHttp handle it)
+            if (!isMultipart) {
+                header("Accept", "application/json")
+            }
         }.build()
 
         return chain.proceed(newRequest)

@@ -35,41 +35,26 @@ class LoginViewModel(
         private const val TAG = "LoginViewModel"
     }
 
-    /**
-     * Handle session token received from WebView cookie
-     * 1. Set token for API calls
-     * 2. Call getSession API to get full session data
-     * 3. Save to DataStore
-     * 4. Navigate to HomeScreen
-     */
     fun saveSessionFromCookie(token: String, sessionData: String?) {
         viewModelScope.launch {
             try {
                 _uiState.value = _uiState.value.copy(isLoading = true)
 
-                Log.d(TAG, "Session token received from cookie: $token")
-
-                // Step 1: Set token for API calls
                 AuthTokenProvider.setToken(token)
 
-                // Step 2: Call getSession API to get full session data
-                Log.d(TAG, "Calling getSession API...")
                 when (val result = getSessionUseCase.invoke()) {
                     is Resource.Success -> {
                         val session = result.data
-                        Log.d(TAG, "getSession success: ${session?.user?.name}")
 
-                        // Step 3: Save complete session data to DataStore
                         authPreferences.saveSession(
                             token = token,
                             sessionData = sessionData,
                             userId = session?.user?.id,
                             userName = session?.user?.name,
                             userEmail = session?.user?.email,
-                            userProfile = session?.user?.image
+                            userProfile = session?.user?.image,
                         )
 
-                        // Step 4: Update UI state to trigger navigation
                         _uiState.value = _uiState.value.copy(
                             isLoading = false,
                             isLoggedIn = true,

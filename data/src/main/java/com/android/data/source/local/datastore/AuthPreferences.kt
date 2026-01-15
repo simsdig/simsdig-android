@@ -18,6 +18,7 @@ class AuthPreferences(
         private val USER_NAME_KEY = stringPreferencesKey("user_name")
         private val USER_EMAIL_KEY = stringPreferencesKey("user_email")
         private val USER_PROFILE_KEY = stringPreferencesKey("user_profile")
+        private val USER_TYPE_KEY = stringPreferencesKey("user_type")
     }
 
     // Token operations
@@ -95,6 +96,11 @@ class AuthPreferences(
         return prefs[USER_PROFILE_KEY]
     }
 
+    suspend fun getUserType(): String? {
+        val prefs = dataStore.data.first()
+        return prefs[USER_TYPE_KEY]
+    }
+
     // Save all session info at once
     suspend fun saveSession(
         token: String,
@@ -102,7 +108,7 @@ class AuthPreferences(
         userId: String? = null,
         userName: String? = null,
         userEmail: String? = null,
-        userProfile: String? = null
+        userProfile: String? = null,
     ) {
         dataStore.edit { prefs ->
             prefs[TOKEN_KEY] = token

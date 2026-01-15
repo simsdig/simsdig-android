@@ -1,5 +1,11 @@
 package com.android.coreapp.ui.screen.profile
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -56,9 +62,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import java.io.ByteArrayOutputStream
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,6 +76,7 @@ import com.android.coreapp.R
 import com.android.coreapp.ui.components.CustomButton
 import com.android.coreapp.ui.components.CustomDatePickerDialog
 import com.android.coreapp.ui.components.CustomDropdownField
+import com.android.coreapp.ui.components.ImageCropDialog
 import com.android.coreapp.ui.components.PhoneNumberField
 import com.android.coreapp.ui.theme.AvatarDefaultLight
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
@@ -97,10 +106,6 @@ private object EditProfileScreenConstants {
     val ICON_CONTAINER_RADIUS = 10.dp
 }
 
-/**
- * Edit Profile Screen - Mengedit profil pengguna berdasarkan role
- * Mendukung role: Student, Teacher, Staff dengan field dinamis
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditProfileScreen(
@@ -112,6 +117,7 @@ fun EditProfileScreen(
     val scrollState = rememberScrollState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var selectedField by remember { mutableStateOf<EditProfileField?>(null) }
     var editingValue by remember { mutableStateOf("") }
@@ -119,8 +125,52 @@ fun EditProfileScreen(
     var showBottomSheet by remember { mutableStateOf(false) }
     var showSuccessToast by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showUploadSuccessToast by remember { mutableStateOf(false) }
+    var showUploadErrorToast by remember { mutableStateOf(false) }
+    var uploadErrorMessage by remember { mutableStateOf("") }
+    var showCropDialog by remember { mutableStateOf(false) }
+    var selectedBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var selectedFileName by remember { mutableStateOf("") }
 
-    // Handle save success
+    val imagePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri: Uri? ->
+        uri?.let {
+            try {
+                val mimeType = context.contentResolver.getType(uri)
+                val allowedMimeTypes = listOf("image/jpeg", "image/jpg", "image/png", "image/webp")
+
+                if (mimeType !in allowedMimeTypes) {
+                    uploadErrorMessage = "Format file tidak didukung. Gunakan JPG, PNG, atau WebP"
+                    showUploadErrorToast = true
+                    return@rememberLauncherForActivityResult
+                }
+
+                val filename = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val nameIndex = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    cursor.moveToFirst()
+                    cursor.getString(nameIndex)
+                } ?: "profile_image_${System.currentTimeMillis()}.jpg"
+
+                val inputStream = context.contentResolver.openInputStream(uri)
+                val originalBitmap = BitmapFactory.decodeStream(inputStream)
+                inputStream?.close()
+
+                if (originalBitmap != null) {
+                    selectedBitmap = originalBitmap
+                    selectedFileName = filename
+                    showCropDialog = true
+                } else {
+                    uploadErrorMessage = "Gagal memuat gambar"
+                    showUploadErrorToast = true
+                }
+            } catch (e: Exception) {
+                uploadErrorMessage = "Gagal memproses gambar: ${e.message}"
+                showUploadErrorToast = true
+            }
+        }
+    }
+
     LaunchedEffect(uiState.saveSuccess) {
         if (uiState.saveSuccess) {
             showSuccessToast = true
@@ -128,11 +178,39 @@ fun EditProfileScreen(
         }
     }
 
-    // Auto-hide success toast
+    LaunchedEffect(uiState.uploadImageSuccess) {
+        if (uiState.uploadImageSuccess) {
+            showUploadSuccessToast = true
+            viewModel.clearUploadImageStatus()
+        }
+    }
+
+    LaunchedEffect(uiState.uploadImageError) {
+        uiState.uploadImageError?.let { error ->
+            uploadErrorMessage = error
+            showUploadErrorToast = true
+            viewModel.clearUploadImageStatus()
+        }
+    }
+
     LaunchedEffect(showSuccessToast) {
         if (showSuccessToast) {
             delay(2000)
             showSuccessToast = false
+        }
+    }
+
+    LaunchedEffect(showUploadSuccessToast) {
+        if (showUploadSuccessToast) {
+            delay(2000)
+            showUploadSuccessToast = false
+        }
+    }
+
+    LaunchedEffect(showUploadErrorToast) {
+        if (showUploadErrorToast) {
+            delay(3000)
+            showUploadErrorToast = false
         }
     }
 
@@ -166,7 +244,6 @@ fun EditProfileScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             when {
                 uiState.isLoading -> {
-                    // Loading state
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -283,15 +360,27 @@ fun EditProfileScreen(
                                     .offset(x = (-4).dp, y = (-4).dp)
                                     .clip(CircleShape)
                                     .background(Primary)
-                                    .clickable { /* Handle avatar change */ },
+                                    .clickable {
+                                        imagePickerLauncher.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                        )
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_camera_24),
-                                    contentDescription = "Ganti Foto",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(EditProfileScreenConstants.ICON_SIZE)
-                                )
+                                if (uiState.isUploadingImage) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        color = Color.White,
+                                        strokeWidth = 2.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_camera_24),
+                                        contentDescription = "Ganti Foto",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(EditProfileScreenConstants.ICON_SIZE)
+                                    )
+                                }
                             }
                         }
 
@@ -381,7 +470,87 @@ fun EditProfileScreen(
                 }
             }
 
-            // Saving overlay
+            AnimatedVisibility(
+                visible = showUploadSuccessToast,
+                enter = fadeIn() + scaleIn(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessLow
+                    )
+                ),
+                exit = fadeOut() + scaleOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = innerPadding.calculateTopPadding() + 16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Success)
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_check_circle_24),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(EditProfileScreenConstants.ICON_SIZE)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "Foto berhasil diperbarui",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = CustomFontFamily,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = showUploadErrorToast,
+                enter = fadeIn() + scaleIn(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessLow
+                    )
+                ),
+                exit = fadeOut() + scaleOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = innerPadding.calculateTopPadding() + 16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Error)
+                        .padding(horizontal = 20.dp, vertical = 12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_error_24),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(EditProfileScreenConstants.ICON_SIZE)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = uploadErrorMessage,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = CustomFontFamily,
+                            color = Color.White,
+                            maxLines = 2
+                        )
+                    }
+                }
+            }
+
             if (uiState.isSaving) {
                 Box(
                     modifier = Modifier
@@ -687,6 +856,47 @@ fun EditProfileScreen(
                 }
             )
         }
+
+        // Image Crop Dialog
+        if (showCropDialog && selectedBitmap != null) {
+            ImageCropDialog(
+                bitmap = selectedBitmap!!,
+                onDismiss = {
+                    showCropDialog = false
+                    selectedBitmap?.recycle()
+                    selectedBitmap = null
+                },
+                onCropComplete = { croppedBitmap ->
+                    try {
+                        val outputStream = ByteArrayOutputStream()
+                        var quality = 90
+                        var imageBytes: ByteArray
+
+                        do {
+                            outputStream.reset()
+                            croppedBitmap.compress(Bitmap.CompressFormat.JPEG, quality, outputStream)
+                            imageBytes = outputStream.toByteArray()
+                            quality -= 10
+                        } while (imageBytes.size > 5 * 1024 * 1024 && quality > 10)
+
+                        outputStream.close()
+                        croppedBitmap.recycle()
+                        selectedBitmap?.recycle()
+
+                        viewModel.uploadImage(imageBytes, selectedFileName)
+
+                        showCropDialog = false
+                        selectedBitmap = null
+                    } catch (e: Exception) {
+                        uploadErrorMessage = "Gagal mengupload gambar: ${e.message}"
+                        showUploadErrorToast = true
+                        showCropDialog = false
+                        selectedBitmap?.recycle()
+                        selectedBitmap = null
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -706,7 +916,6 @@ private fun ProfileSectionCard(
             .clip(RoundedCornerShape(16.dp))
             .background(BackgroundPaperLight)
     ) {
-        // Section Header
         Text(
             text = title,
             fontSize = 14.sp,

@@ -37,10 +37,9 @@ import com.android.domain.model.currentuser.UserType
 
 @Composable
 fun ProfileHeader(
-    name: String,
-    email: String,
+    name: String?,
+    email: String?,
     imageUrl: String?,
-    userType: UserType,
     modifier: Modifier = Modifier,
     onEditClick: () -> Unit = {}
 ) {
@@ -72,7 +71,7 @@ fun ProfileHeader(
                 )
             } else {
                 Text(
-                    text = name.take(2).uppercase(),
+                    text = name?.take(2)?.uppercase() ?: "User",
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = CustomFontFamily,
@@ -83,47 +82,51 @@ fun ProfileHeader(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        Text(
-            text = name,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = CustomFontFamily,
-            color = TextPrimaryLight,
-            textAlign = TextAlign.Center
-        )
+        if (name != null) {
+            Text(
+                text = name,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = CustomFontFamily,
+                color = TextPrimaryLight,
+                textAlign = TextAlign.Center
+            )
+        }
 
         Spacer(modifier = Modifier.height(4.dp))
 
-        Text(
-            text = email,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Normal,
-            fontFamily = CustomFontFamily,
-            color = TextSecondaryLight,
-            textAlign = TextAlign.Center
-        )
+        if (email != null) {
+            Text(
+                text = email,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Normal,
+                fontFamily = CustomFontFamily,
+                color = TextSecondaryLight,
+                textAlign = TextAlign.Center
+            )
+        }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .background(Primary.copy(alpha = 0.1f))
-                .padding(horizontal = 16.dp, vertical = 6.dp)
-        ) {
-            Text(
-                text = when (userType) {
-                    UserType.STUDENT -> "Siswa"
-                    UserType.TEACHER -> "Guru"
-                    UserType.STAFF -> "Staff"
-                    UserType.UNKNOWN -> "User"
-                },
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = CustomFontFamily,
-                color = Primary
-            )
-        }
+//        Box(
+//            modifier = Modifier
+//                .clip(RoundedCornerShape(20.dp))
+//                .background(Primary.copy(alpha = 0.1f))
+//                .padding(horizontal = 16.dp, vertical = 6.dp)
+//        ) {
+//            Text(
+//                text = when (userType) {
+//                    UserType.STUDENT -> "Siswa"
+//                    UserType.TEACHER -> "Guru"
+//                    UserType.STAFF -> "Staff"
+//                    UserType.UNKNOWN -> "User"
+//                },
+//                fontSize = 12.sp,
+//                fontWeight = FontWeight.SemiBold,
+//                fontFamily = CustomFontFamily,
+//                color = Primary
+//            )
+//        }
 
         Spacer(modifier = Modifier.height(16.dp))
 
