@@ -101,7 +101,6 @@ class AuthPreferences(
         return prefs[USER_TYPE_KEY]
     }
 
-    // Save all session info at once
     suspend fun saveSession(
         token: String,
         sessionData: String? = null,

@@ -1,35 +1,23 @@
 package com.android.coreapp.ui.navigation
 
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.android.coreapp.ui.components.BottomBar
 import com.android.coreapp.ui.components.BottomBarLayout
-import com.android.coreapp.ui.components.clearSessionCookies
+import com.android.coreapp.ui.screen.letter.create.LetterCreateScreen
+import com.android.coreapp.ui.screen.letter.detail.LetterDetailScreen
+import com.android.coreapp.ui.screen.letter.list.LetterListScreen
 import com.android.coreapp.ui.screen.login.LoginScreen
 import com.android.coreapp.ui.screen.splash.SplashScreen
-import com.android.coreapp.ui.screen.home.HomeScreen
-import com.android.coreapp.ui.screen.home.components.TopBarHome
-import com.android.coreapp.ui.screen.letter.LetterListScreen
-import com.android.coreapp.ui.screen.profile.EditProfileScreen
-import com.android.coreapp.ui.screen.profile.ProfileScreen
-import com.android.domain.common.Constant
 
 
 @Composable
@@ -44,7 +32,7 @@ fun NavigationGraph(startDestination: String) {
     }
 }
 
-private fun NavGraphBuilder.authNavigation(navController: NavController){
+private fun NavGraphBuilder.authNavigation(navController: NavController) {
     composable(
         route = Screen.Splash.route,
         exitTransition = {
@@ -55,15 +43,23 @@ private fun NavGraphBuilder.authNavigation(navController: NavController){
     }
 
     composable(
-        route = Screen.Login.route,
+        route = Screen.Login.route + "?message={message}",
+        arguments = listOf(
+            navArgument("message") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        ),
         enterTransition = {
             fadeIn(animationSpec = tween(400))
         },
         exitTransition = {
             fadeOut(animationSpec = tween(300))
         }
-    ) {
-        LoginScreen(navController = navController)
+    ) { backStackEntry ->
+        val message = backStackEntry.arguments?.getString("message")
+        LoginScreen(navController = navController, message = message)
     }
 }
 
@@ -71,7 +67,7 @@ private fun NavGraphBuilder.dashboardNavigation(navController: NavHostController
     composable(
         route = "main_screen?tab={tab}",
         arguments = listOf(
-            navArgument("tab"){
+            navArgument("tab") {
                 type = NavType.StringType
                 nullable = true
                 defaultValue = null
@@ -85,7 +81,8 @@ private fun NavGraphBuilder.dashboardNavigation(navController: NavHostController
         BottomBarLayout(rootNavController = navController, initialTab = initialTab)
     }
 }
-private fun NavGraphBuilder.letterNavigation(navController: NavController){
+
+private fun NavGraphBuilder.letterNavigation(navController: NavController) {
     composable(
         route = Screen.LetterList.route,
         enterTransition = {
@@ -94,12 +91,40 @@ private fun NavGraphBuilder.letterNavigation(navController: NavController){
         exitTransition = {
             fadeOut(animationSpec = tween(300))
         }
-    ){
+    ) {
         LetterListScreen(navController = navController)
+    }
+
+    composable(
+        route = Screen.LetterCreate.route,
+        enterTransition = {
+            fadeIn(animationSpec = tween(400))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(300))
+        }
+    ) {
+        LetterCreateScreen(
+            navController = navController
+        )
+    }
+
+    composable(
+        route = Screen.LetterDetail.route,
+        enterTransition = {
+            fadeIn(animationSpec = tween(400))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(300))
+        }
+    ) {
+        LetterDetailScreen(
+            navController = navController
+        )
     }
 }
 
-private fun NavGraphBuilder.profileNavigation(navController: NavController){
+private fun NavGraphBuilder.profileNavigation(navController: NavController) {
     composable(
         route = Screen.EditProfile.route,
         enterTransition = {
@@ -109,7 +134,9 @@ private fun NavGraphBuilder.profileNavigation(navController: NavController){
             fadeOut(animationSpec = tween(300))
         }
     ) {
-        EditProfileScreen(navController = navController)
+        com.android.coreapp.ui.screen.profile.edit.EditProfileScreen(
+            navController = navController
+        )
     }
 }
 

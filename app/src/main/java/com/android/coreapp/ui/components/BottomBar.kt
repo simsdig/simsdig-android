@@ -32,7 +32,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.android.coreapp.R
 import com.android.coreapp.ui.navigation.NavigationItem
 import com.android.coreapp.ui.navigation.Screen
-import com.android.coreapp.ui.theme.BackgroundDefaultLight
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.Secondary
 import com.android.coreapp.ui.theme.TextSecondaryLight
@@ -60,106 +59,105 @@ fun BottomBar(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
             color = WhiteNeutral,
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-            navigationItems.forEach { item ->
-                val isSelected = currentRoute == item.screen.route
+                navigationItems.forEach { item ->
+                    val isSelected = currentRoute == item.screen.route
 
-                val scale by animateFloatAsState(
-                    targetValue = if (isSelected) 1.05f else 1f,
-                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-                    label = "scale"
-                )
+                    val scale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.05f else 1f,
+                        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+                        label = "scale"
+                    )
 
-                val iconSize by animateDpAsState(
-                    targetValue = if (isSelected) 26.dp else 24.dp,
-                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-                    label = "iconSize"
-                )
+                    val iconSize by animateDpAsState(
+                        targetValue = if (isSelected) 26.dp else 24.dp,
+                        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+                        label = "iconSize"
+                    )
 
-                val iconColor by animateColorAsState(
-                    targetValue = if (isSelected) Primary else Secondary,
-                    animationSpec = tween(durationMillis = 300),
-                    label = "iconColor"
-                )
+                    val iconColor by animateColorAsState(
+                        targetValue = if (isSelected) Primary else Secondary,
+                        animationSpec = tween(durationMillis = 300),
+                        label = "iconColor"
+                    )
 
-                val textColor by animateColorAsState(
-                    targetValue = if (isSelected) Primary else TextSecondaryLight,
-                    animationSpec = tween(durationMillis = 300),
-                    label = "textColor"
-                )
+                    val textColor by animateColorAsState(
+                        targetValue = if (isSelected) Primary else TextSecondaryLight,
+                        animationSpec = tween(durationMillis = 300),
+                        label = "textColor"
+                    )
 
-                val indicatorWidth by animateDpAsState(
-                    targetValue = if (isSelected) 40.dp else 0.dp,
-                    animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-                    label = "indicatorWidth"
-                )
+                    val indicatorWidth by animateDpAsState(
+                        targetValue = if (isSelected) 40.dp else 0.dp,
+                        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+                        label = "indicatorWidth"
+                    )
 
-                Box(
-                    modifier = Modifier
-                        .scale(scale)
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable(
-                            onClick = {
-                                if (!isSelected) {
-                                    navController.navigate(item.screen.route) {
-                                        popUpTo(navController.graph.startDestinationId) {
-                                            saveState = true
+                    Box(
+                        modifier = Modifier
+                            .scale(scale)
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable(
+                                onClick = {
+                                    if (!isSelected) {
+                                        navController.navigate(item.screen.route) {
+                                            popUpTo(navController.graph.startDestinationId) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
                                         }
-                                        launchSingleTop = true
-                                        restoreState = true
                                     }
-                                }
-                            },
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() }
-                        )
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                                },
+                                indication = null,
+                                interactionSource = remember { MutableInteractionSource() }
+                            )
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            painter = painterResource(id = item.icon),
-                            contentDescription = item.title,
-                            modifier = Modifier.size(iconSize),
-                            tint = iconColor
-                        )
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(id = item.icon),
+                                contentDescription = item.title,
+                                modifier = Modifier.size(iconSize),
+                                tint = iconColor
+                            )
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
 
-                        Text(
-                            text = item.title,
-                            color = textColor,
-                            fontSize = if (isSelected) 12.sp else 11.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                        )
+                            Text(
+                                text = item.title,
+                                color = textColor,
+                                fontSize = if (isSelected) 12.sp else 11.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            )
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
 
-                        Box(
-                            modifier = Modifier
-                                .width(indicatorWidth)
-                                .height(3.dp)
-                                .background(
-                                    color = Primary,
-                                    shape = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)
-                                )
-                        )
+                            Box(
+                                modifier = Modifier
+                                    .width(indicatorWidth)
+                                    .height(3.dp)
+                                    .background(
+                                        color = Primary,
+                                        shape = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)
+                                    )
+                            )
+                        }
                     }
                 }
             }
-        }
         }
     }
 }

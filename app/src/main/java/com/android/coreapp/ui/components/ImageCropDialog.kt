@@ -59,6 +59,7 @@ import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
 import kotlin.math.max
 import kotlin.math.min
+import androidx.core.graphics.createBitmap
 
 @Composable
 fun ImageCropDialog(
@@ -134,7 +135,6 @@ fun ImageCropDialog(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // Image with crop overlay
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -149,7 +149,6 @@ fun ImageCropDialog(
                             .background(Color(0xFF1A1A1A))
                             .onSizeChanged { containerSize = it }
                     ) {
-                        // Image layer
                         Image(
                             bitmap = bitmap.asImageBitmap(),
                             contentDescription = "Crop Preview",
@@ -175,18 +174,18 @@ fun ImageCropDialog(
                             contentScale = ContentScale.Crop
                         )
 
-                        // Overlay with transparent circle using drawWithContent
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .drawWithContent {
+                                    drawContent()
+
                                     val canvasWidth = size.width
                                     val canvasHeight = size.height
                                     val centerX = canvasWidth / 2
                                     val centerY = canvasHeight / 2
                                     val radius = min(canvasWidth, canvasHeight) / 2 * 0.88f
 
-                                    // Create circle path
                                     val circlePath = Path().apply {
                                         addOval(
                                             Rect(
@@ -198,7 +197,6 @@ fun ImageCropDialog(
                                         )
                                     }
 
-                                    // Draw dark overlay outside the circle
                                     clipPath(circlePath, clipOp = ClipOp.Difference) {
                                         drawRect(
                                             color = Color.Black.copy(alpha = 0.7f),
@@ -206,7 +204,6 @@ fun ImageCropDialog(
                                         )
                                     }
 
-                                    // Draw circle border with glow effect
                                     drawCircle(
                                         color = Color.White.copy(alpha = 0.15f),
                                         radius = radius + 4f,
@@ -221,11 +218,9 @@ fun ImageCropDialog(
                                         style = Stroke(width = 2.5f)
                                     )
 
-                                    // Draw corner indicators for better UX
                                     val indicatorLength = 24f
-                                    val indicatorOffset = radius * 0.707f // cos(45°)
+                                    val indicatorOffset = radius * 0.707f
 
-                                    // Top-left
                                     drawLine(
                                         color = Color.White,
                                         start = Offset(centerX - indicatorOffset, centerY - indicatorOffset - indicatorLength / 2),
@@ -239,7 +234,6 @@ fun ImageCropDialog(
                                         strokeWidth = 3f
                                     )
 
-                                    // Top-right
                                     drawLine(
                                         color = Color.White,
                                         start = Offset(centerX + indicatorOffset, centerY - indicatorOffset - indicatorLength / 2),
@@ -267,7 +261,6 @@ fun ImageCropDialog(
                                         strokeWidth = 3f
                                     )
 
-                                    // Bottom-right
                                     drawLine(
                                         color = Color.White,
                                         start = Offset(centerX + indicatorOffset, centerY + indicatorOffset - indicatorLength / 2),
@@ -318,7 +311,6 @@ fun ImageCropDialog(
                         color = TextPrimaryLight
                     )
 
-                    // Zoom in
                     IconButton(
                         onClick = {
                             scale = (scale + 0.2f).coerceAtMost(4f)
@@ -393,21 +385,17 @@ private fun cropBitmap(
     val scaledWidth = bitmap.width * scaleFactor * scale
     val scaledHeight = bitmap.height * scaleFactor * scale
 
-    // Calculate image position
     val left = (canvasWidth - scaledWidth) / 2 + offsetX
     val top = (canvasHeight - scaledHeight) / 2 + offsetY
 
-    // Calculate crop circle
     val centerX = canvasWidth / 2
     val centerY = canvasHeight / 2
     val radius = min(canvasWidth, canvasHeight) / 2 * 0.88f
 
-    // Map crop circle to original bitmap coordinates
     val cropLeft = (centerX - radius - left) / (scaleFactor * scale)
     val cropTop = (centerY - radius - top) / (scaleFactor * scale)
     val cropSize = (radius * 2) / (scaleFactor * scale)
 
-    // Ensure crop area is within bitmap bounds
     val actualLeft = cropLeft.coerceIn(0f, bitmap.width.toFloat())
     val actualTop = cropTop.coerceIn(0f, bitmap.height.toFloat())
     val actualRight = (cropLeft + cropSize).coerceIn(0f, bitmap.width.toFloat())
@@ -418,7 +406,6 @@ private fun cropBitmap(
 
     if (actualWidth <= 0 || actualHeight <= 0) return bitmap
 
-    // Crop the bitmap
     val croppedBitmap = Bitmap.createBitmap(
         bitmap,
         actualLeft.toInt(),
@@ -427,9 +414,8 @@ private fun cropBitmap(
         actualHeight
     )
 
-    // Create a square bitmap with the cropped content
     val size = min(actualWidth, actualHeight)
-    val squareBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val squareBitmap = createBitmap(size, size)
     val canvas = android.graphics.Canvas(squareBitmap)
 
     val srcRect = android.graphics.Rect(0, 0, actualWidth, actualHeight)

@@ -8,9 +8,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Assignment
-import androidx.compose.material.icons.outlined.Grade
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
@@ -59,9 +56,8 @@ fun MenuGridSection(
                     .fillMaxWidth()
                     .padding(24.dp)
             ) {
-
                 Text(
-                    text = "Menu Item",
+                    text = "Menu",
                     fontFamily = CustomFontFamily,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
@@ -70,22 +66,33 @@ fun MenuGridSection(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                val chunkedItems = menuItems.chunked(4)
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    menuItems.forEach { item ->
-                        MenuItemCard(
-                            menuItem = item,
-                            onClick = {
-                                if (item.route.isNotEmpty()) {
-                                    onMenuClick(item)
-                                } else {
-                                    onFeatureComingSoon()
-                                }
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
+                    chunkedItems.forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            rowItems.forEach { item ->
+                                MenuItemCard(
+                                    menuItem = item,
+                                    onClick = {
+                                        if (item.route.isNotEmpty()) {
+                                            onMenuClick(item)
+                                        } else {
+                                            onFeatureComingSoon()
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            val remainingSpace = 4 - rowItems.size
+                            repeat(remainingSpace) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }
