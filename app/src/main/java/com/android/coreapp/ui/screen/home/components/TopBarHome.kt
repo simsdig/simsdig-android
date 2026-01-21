@@ -17,12 +17,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -31,59 +30,31 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.CustomDropdownMenuItem
 import com.android.coreapp.ui.components.ProfileAvatar
-import com.android.coreapp.ui.components.clearSessionCookies
-import com.android.coreapp.ui.navigation.Screen
-import com.android.coreapp.ui.screen.home.HomeViewModel
 import com.android.coreapp.ui.theme.AvatarDefaultLight
 import com.android.coreapp.ui.theme.BlackNeutral
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.WhiteNeutral
-import com.android.domain.common.Constant
-import org.koin.androidx.compose.koinViewModel
 import java.util.Calendar
+
+import com.android.coreapp.ui.theme.BackgroundPaperLight
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TopBarHome(
-    viewModel: HomeViewModel = koinViewModel(),
-    navController: NavController,
-    onLogoutStart: () -> Unit = {},
-    onLogoutSuccess: () -> Unit = {},
-    onLogoutError: () -> Unit = {}
+    userName: String,
+    userProfile: String?,
+    onLogoutClick: () -> Unit,
+    onSettingsClick: () -> Unit,
+    onNotificationClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var showMenu by remember { mutableStateOf(false) }
-    val uiState by viewModel.uiState.collectAsState()
-
-    LaunchedEffect(Unit) {
-        viewModel.loadUserData()
-    }
-
-    LaunchedEffect(uiState.logoutSuccess) {
-        when (uiState.logoutSuccess) {
-            true -> {
-                onLogoutSuccess()
-                kotlinx.coroutines.delay(2000)
-                viewModel.onNavigatedToLogin()
-                navController.navigate(Screen.Login.route) {
-                    popUpTo(0) { inclusive = true }
-                }
-                viewModel.resetLogoutState()
-            }
-            false -> {
-                onLogoutError()
-                kotlinx.coroutines.delay(2000)
-                viewModel.resetLogoutState()
-            }
-            else -> {}
-        }
-    }
 
     TopAppBar(
         title = {
@@ -97,9 +68,7 @@ fun TopBarHome(
         },
         actions = {
             IconButton(
-                onClick = {
-                    TODO("Buka sheet notifikasi")
-                },
+                onClick = onNotificationClick,
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_notification),
@@ -116,25 +85,27 @@ fun TopBarHome(
                     .size(40.dp)
                     .clip(CircleShape)
                     .border(1.dp, Primary, CircleShape)
-                    .background(AvatarDefaultLight)
+                    .background(AvatarDefaultLight),
+                contentAlignment = Alignment.Center
             ) {
                 IconButton(
                     onClick = { showMenu = true },
                 ) {
-                    if (!uiState.userProfile.isNullOrEmpty()) {
+                    if (!userProfile.isNullOrEmpty()) {
                         AsyncImage(
-                            model = uiState.userProfile,
+                            model = userProfile,
                             contentDescription = "Profile Avatar",
                             modifier = Modifier
                                 .size(50.dp)
                                 .clip(CircleShape),
                             contentScale = ContentScale.Crop
                         )
-                    } else {
+                    }
+                    else {
                         ProfileAvatar(
-                            name = uiState.userName,
+                            name = userName,
                             photoUrl = null,
-                            modifier = Modifier.size(60.dp)
+                            modifier = Modifier.size(75.dp)
                         )
                     }
                 }
@@ -150,9 +121,7 @@ fun TopBarHome(
                         title = "Settings",
                         onClick = {
                             showMenu = false
-                            navController.navigate(Screen.Settings.route){
-                                launchSingleTop = true
-                            }
+                            onSettingsClick()
                         }
                     )
                     CustomDropdownMenuItem(
@@ -160,9 +129,7 @@ fun TopBarHome(
                         title = "Logout",
                         onClick = {
                             showMenu = false
-                            onLogoutStart()
-                            clearSessionCookies(Constant.BASE_URL)
-                            viewModel.logout()
+                            onLogoutClick()
                         },
                         isDestructive = true
                     )
@@ -172,9 +139,9 @@ fun TopBarHome(
             Spacer(modifier = Modifier.width(8.dp))
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent
+            containerColor = BackgroundPaperLight
         ),
-        modifier = Modifier.padding(horizontal = 8.dp),
+        modifier = modifier,
         windowInsets = TopAppBarDefaults.windowInsets,
     )
 }

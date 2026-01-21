@@ -1,8 +1,10 @@
 package com.android.data.di
 
 import com.android.data.repository.AuthRepositoryImpl
+import com.android.data.repository.LetterRepositoryImpl
 import com.android.data.repository.UserRepositoryImpl
 import com.android.domain.repository.AuthRepository
+import com.android.domain.repository.LetterRepository
 import com.android.domain.repository.UserRepository
 import org.koin.dsl.module
 
@@ -13,5 +15,9 @@ val repositoryModule = module {
 
     single<UserRepository>{
         UserRepositoryImpl(apiService = get())
+    }
+
+    single<LetterRepository>{
+        LetterRepositoryImpl(apiService = get())
     }
 }

@@ -12,14 +12,15 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
+import com.android.coreapp.ui.theme.BackgroundPaperLight
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.TextPrimaryLight
+import com.android.coreapp.ui.theme.WhiteNeutral
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,9 +55,10 @@ fun TopBarProfile(
             Spacer(modifier = Modifier.width(8.dp))
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent
+            containerColor = BackgroundPaperLight
         ),
-        modifier = modifier.padding(horizontal = 8.dp),
+        modifier = modifier,
+        windowInsets = TopAppBarDefaults.windowInsets,
     )
 }
 

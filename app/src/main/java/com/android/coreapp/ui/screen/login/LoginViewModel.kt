@@ -7,21 +7,17 @@ import com.android.data.source.local.datastore.AuthPreferences
 import com.android.data.utils.AuthTokenProvider
 import com.android.domain.common.Resource
 import com.android.domain.usecase.auth.GetSessionUseCase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-
-data class LoginUiState(
-    val isLoading: Boolean = false,
-    val isLoggedIn: Boolean = false,
-    val errorMessage: String? = null,
-    val sessionToken: String? = null,
-    val sessionData: String? = null,
-    val userName: String? = null,
-    val userEmail: String? = null,
-    val userProfile: String? = null
-)
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
 
 class LoginViewModel(
     private val getSessionUseCase: GetSessionUseCase,
@@ -29,16 +25,30 @@ class LoginViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
-    val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
+    val uiState = _uiState.asStateFlow()
+
+    private val _effect = Channel<LoginEffect>()
+    val effect = _effect.receiveAsFlow()
 
     companion object {
         private const val TAG = "LoginViewModel"
     }
 
-    fun saveSessionFromCookie(token: String, sessionData: String?) {
+    fun onEvent(event: LoginEvent) {
+        when (event) {
+            is LoginEvent.OnSessionReceived -> {
+                saveSession(event.token, event.sessionData)
+            }
+            is LoginEvent.ClearError -> {
+                _uiState.update { it.copy(errorMessage = null) }
+            }
+        }
+    }
+
+    private fun saveSession(token: String, sessionData: String?) {
         viewModelScope.launch {
             try {
-                _uiState.value = _uiState.value.copy(isLoading = true)
+                _uiState.update { it.copy(isLoading = true) }
 
                 AuthTokenProvider.setToken(token)
 
@@ -46,97 +56,99 @@ class LoginViewModel(
                     is Resource.Success -> {
                         val session = result.data
 
-                        authPreferences.saveSession(
-                            token = token,
-                            sessionData = sessionData,
-                            userId = session?.user?.id,
-                            userName = session?.user?.name,
-                            userEmail = session?.user?.email,
-                            userProfile = session?.user?.image,
-                        )
+                        withContext(NonCancellable) {
+                            authPreferences.saveSession(
+                                token = token,
+                                sessionData = sessionData,
+                                userId = session?.user?.id,
+                                userName = session?.user?.name,
+                                userEmail = session?.user?.email,
+                                userProfile = session?.user?.image,
+                            )
+                        }
 
-                        _uiState.value = _uiState.value.copy(
-                            isLoading = false,
-                            isLoggedIn = true,
-                            sessionToken = token,
-                            sessionData = sessionData,
-                            userName = session?.user?.name,
-                            userEmail = session?.user?.email,
-                            errorMessage = null
-                        )
-
-                        Log.d(TAG, "Session saved successfully, ready to navigate to HomeScreen")
+                        _uiState.update { 
+                            it.copy(
+                                isLoading = false,
+                                isLoggedIn = true,
+                                sessionToken = token,
+                                sessionData = sessionData,
+                                userName = session?.user?.name,
+                                userEmail = session?.user?.email,
+                                errorMessage = null
+                            )
+                        }
+                        
+                        _effect.send(LoginEffect.NavigateToHome)
                     }
                     is Resource.Error -> {
                         Log.e(TAG, "getSession failed: ${result.message}")
+                        Log.e(TAG, "Failed to save session: ${result.data}")
 
-                        // Still save the token, but without full session data
-                        authPreferences.saveSession(
-                            token = token,
-                            sessionData = sessionData
-                        )
+                        withContext(NonCancellable) {
+                            authPreferences.saveSession(
+                                token = token,
+                                sessionData = sessionData
+                            )
+                        }
 
-                        _uiState.value = _uiState.value.copy(
-                            isLoading = false,
-                            isLoggedIn = true,
-                            sessionToken = token,
-                            sessionData = sessionData,
-                            errorMessage = null
-                        )
-
+                        _uiState.update { 
+                            it.copy(
+                                isLoading = false,
+                                isLoggedIn = true, // Still consider logged in even if profile fetch failed?
+                                sessionToken = token,
+                                sessionData = sessionData,
+                                errorMessage = null
+                            )
+                        }
+                        
                         Log.d(TAG, "Token saved (without full session), navigating to HomeScreen")
+                        _effect.send(LoginEffect.NavigateToHome)
                     }
                     else -> {
-                        // Loading or other states
                         Log.d(TAG, "getSession loading...")
                     }
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) {
+                    try {
+                        withContext(NonCancellable) {
+                            authPreferences.saveToken(token)
+                            AuthTokenProvider.setToken(token)
+                        }
+                    } catch (e2: Exception) {
+                        Log.e(TAG, "Failed to save token in cleanup: ${e2.message}")
+                    }
+                    throw e
+                }
+
                 Log.e(TAG, "Failed to save session: ${e.message}")
 
                 // Try to save at least the token
                 try {
-                    authPreferences.saveToken(token)
-                    AuthTokenProvider.setToken(token)
+                    withContext(NonCancellable) {
+                        authPreferences.saveToken(token)
+                        AuthTokenProvider.setToken(token)
+                    }
 
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        isLoggedIn = true,
-                        sessionToken = token,
-                        errorMessage = null
-                    )
-                } catch (_: Exception) {
-                    _uiState.value = _uiState.value.copy(
-                        isLoading = false,
-                        errorMessage = "Failed to save session: ${e.message}"
-                    )
+                    _uiState.update { 
+                        it.copy(
+                            isLoading = false,
+                            isLoggedIn = true,
+                            sessionToken = token,
+                            errorMessage = null
+                        )
+                    }
+                    _effect.send(LoginEffect.NavigateToHome)
+                } catch (e2: Exception) {
+                    _uiState.update { 
+                        it.copy(
+                            isLoading = false,
+                            errorMessage = "Failed to save session: ${e.message}"
+                        )
+                    }
                 }
             }
         }
-    }
-
-    /**
-     * Clear session data (logout)
-     */
-    fun clearSession() {
-        viewModelScope.launch {
-            try {
-                authPreferences.clear()
-                AuthTokenProvider.setToken(null)
-
-                _uiState.value = LoginUiState() // Reset state
-
-                Log.d(TAG, "Session cleared")
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to clear session: ${e.message}")
-            }
-        }
-    }
-
-    /**
-     * Reset error message
-     */
-    fun clearError() {
-        _uiState.value = _uiState.value.copy(errorMessage = null)
     }
 }

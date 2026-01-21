@@ -1,6 +1,5 @@
 package com.android.coreapp.ui.components
 
-import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -8,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavHostController
@@ -18,9 +16,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.screen.home.HomeScreen
-import com.android.coreapp.ui.screen.home.components.TopBarHome
-import com.android.coreapp.ui.screen.profile.ProfileScreen
 import com.android.coreapp.ui.screen.profile.components.TopBarProfile
+import com.android.coreapp.ui.screen.profile.main.ProfileScreen
 
 @Composable
 fun BottomBarLayout(
@@ -39,18 +36,6 @@ fun BottomBarLayout(
     val shouldShowBottomBar = currentRoute in bottomBarScreens.map { it.route }
 
     Scaffold(
-        topBar = {
-            when (currentRoute){
-                Screen.Home.route -> {
-                    TopBarHome(
-                        navController = rootNavController,
-                    )
-                }
-                Screen.Profile.route -> {
-                    TopBarProfile()
-                }
-            }
-        },
         bottomBar = {
             if (shouldShowBottomBar) {
                 BottomBar(navController = navController)
@@ -63,7 +48,7 @@ fun BottomBarLayout(
             startDestination = startDestination,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
+                .padding(bottom = innerPadding.calculateBottomPadding()) 
         ) {
             composable(
                 route = Screen.Home.route,

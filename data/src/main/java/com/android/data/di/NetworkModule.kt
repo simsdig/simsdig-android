@@ -3,6 +3,7 @@ package com.android.data.di
 import com.android.data.source.remote.dto.deserializer.ResultDeserializer
 import com.android.data.source.remote.dto.response.Result
 import com.android.data.source.remote.retrofit.AuthApiService
+import com.android.data.source.remote.retrofit.LetterApiService
 import com.android.data.source.remote.retrofit.UserApiService
 import com.android.data.utils.AuthInterceptor
 import com.android.domain.common.Constant
@@ -56,5 +57,10 @@ val networkModule = module {
     single {
         get<Retrofit>(qualifier = named("retrofit"))
             .create(UserApiService::class.java)
+    }
+
+    single {
+        get<Retrofit>(qualifier = named("retrofit"))
+            .create(LetterApiService::class.java)
     }
 }
