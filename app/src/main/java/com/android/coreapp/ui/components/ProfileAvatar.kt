@@ -12,6 +12,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.ui.theme.AvatarDefaultLight
+import com.android.coreapp.ui.theme.CustomFontFamily
+import com.android.coreapp.ui.theme.Primary
 
 @Composable
 fun ProfileAvatar(
@@ -19,28 +21,18 @@ fun ProfileAvatar(
     photoUrl: String?,
     modifier: Modifier = Modifier
 ) {
-    val initials = name
-        ?.split("\\s+".toRegex())
-        ?.filter { it.isNotBlank() }
-        ?.take(2)
-        ?.joinToString("") { it.first().uppercase() }
-        ?.ifBlank { "U" }
-
     Box(
         modifier = modifier
             .clip(CircleShape)
             .background(AvatarDefaultLight),
         contentAlignment = Alignment.Center
     ) {
-
-        initials?.let {
-            Text(
-                text = it,
-                fontSize = 18.sp,
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-        }
+        Text(
+            text = name?.take(2)?.uppercase() ?: "User",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = CustomFontFamily,
+            color = Primary
+        )
     }
 }

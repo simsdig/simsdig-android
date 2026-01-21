@@ -1,0 +1,22 @@
+package com.android.coreapp.ui.screen.profile.main
+
+data class ProfileUiState(
+    val isLoading: Boolean = false,
+    val userName: String = "",
+    val userEmail: String = "",
+    val userProfileImage: String? = null,
+    val error: String? = null
+)
+
+sealed interface ProfileEvent {
+    data object LoadProfile : ProfileEvent
+    data object Refresh : ProfileEvent
+    data object OnEditProfileClick : ProfileEvent
+    data object OnLetterListClick : ProfileEvent
+}
+
+sealed interface ProfileEffect {
+    data object NavigateToEditProfile : ProfileEffect
+    data object NavigateToLetterList : ProfileEffect
+    data class ShowToast(val message: String) : ProfileEffect
+}

@@ -163,20 +163,11 @@ fun PhoneNumberField(
 
     var phoneNumber by remember(value) { mutableStateOf(phoneComponents.second) }
 
-//    val countryCodes = listOf(
-//        CountryCode("ID", "+62", "🇮🇩"),
-//        CountryCode("MY", "+60", "🇲🇾"),
-//        CountryCode("SG", "+65", "🇸🇬"),
-//        CountryCode("US", "+1", "🇺🇸"),
-//        CountryCode("GB", "+44", "🇬🇧")
-//    )
-
     Column(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            // Country Code Selector
             Box {
                 OutlinedTextField(
                     value = "${selectedCountry.flag} ${selectedCountry.dialCode}",
@@ -205,43 +196,6 @@ fun PhoneNumberField(
                     enabled = false,
                     singleLine = true
                 )
-
-//                DropdownMenu(
-//                    expanded = expanded,
-//                    onDismissRequest = { expanded = false },
-//                    modifier = Modifier.background(BackgroundPaperLight)
-//                ) {
-//                    countryCodes.forEachIndexed { index, country ->
-//                        DropdownMenuItem(
-//                            text = {
-//                                Row(verticalAlignment = Alignment.CenterVertically) {
-//                                    Text(
-//                                        text = country.flag,
-//                                        fontSize = 20.sp
-//                                    )
-//                                    Spacer(modifier = Modifier.width(8.dp))
-//                                    Text(
-//                                        text = "${country.code} ${country.dialCode}",
-//                                        fontSize = 14.sp,
-//                                        fontFamily = CustomFontFamily,
-//                                        color = TextPrimaryLight
-//                                    )
-//                                }
-//                            },
-//                            onClick = {
-//                                selectedCountry = country
-//                                expanded = false
-//                                // Update the full phone number
-//                                if (phoneNumber.isNotBlank()) {
-//                                    onValueChange("${country.dialCode}$phoneNumber")
-//                                }
-//                            }
-//                        )
-//                        if (index < countryCodes.lastIndex) {
-//                            HorizontalDivider(color = DividerLight)
-//                        }
-//                    }
-//                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))

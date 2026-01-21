@@ -33,7 +33,6 @@ import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
-import com.android.domain.model.currentuser.UserType
 
 @Composable
 fun ProfileHeader(

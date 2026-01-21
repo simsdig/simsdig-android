@@ -18,9 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.coreapp.R
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Error8
@@ -72,4 +75,15 @@ fun CustomDropdownMenuItem(
             color = contentColor
         )
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun CustomDropdownMenuItemPreview(modifier: Modifier = Modifier) {
+    CustomDropdownMenuItem(
+        icon = painterResource(id = R.drawable.ic_arrow_down_24),
+        title = "Item 1",
+        onClick = {},
+        isDestructive = false
+    )
 }

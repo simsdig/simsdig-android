@@ -1,17 +1,41 @@
 package com.android.coreapp.di
 
 import com.android.coreapp.ui.screen.home.HomeViewModel
+import com.android.coreapp.ui.screen.letter.create.LetterCreateViewModel
+import com.android.coreapp.ui.screen.letter.detail.LetterDetailViewModel
+import com.android.coreapp.ui.screen.letter.list.LetterListViewModel
 import com.android.coreapp.ui.screen.login.LoginViewModel
-import com.android.coreapp.ui.screen.profile.EditProfileViewModel
-import com.android.coreapp.ui.screen.profile.ProfileViewModel
+import com.android.coreapp.ui.screen.profile.edit.EditProfileViewModel
+import com.android.coreapp.ui.screen.profile.main.ProfileViewModel
 import com.android.coreapp.ui.screen.splash.SplashViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.dsl.module
 
 val viewModelModule = module {
-    viewModel { SplashViewModel(get(), get()) }
-    viewModel { LoginViewModel(get(), get()) }
-    viewModel { HomeViewModel(get(), get(), get()) }
-    viewModel { ProfileViewModel(get()) }
-    viewModel { EditProfileViewModel(get(), get(), get(), get()) }
+    viewModel {
+        SplashViewModel(get(), get())
+    }
+    viewModel {
+        LoginViewModel(get(), get())
+    }
+    viewModel {
+        HomeViewModel(get(), get(), get())
+    }
+    viewModel {
+        LetterCreateViewModel(get(), get())
+    }
+    viewModel {
+        LetterListViewModel(get())
+    }
+    viewModel {
+        LetterDetailViewModel()
+    }
+
+    viewModel {
+        EditProfileViewModel(get(), get(), get(), get())
+    }
+
+    viewModel {
+        ProfileViewModel(get())
+    }
 }

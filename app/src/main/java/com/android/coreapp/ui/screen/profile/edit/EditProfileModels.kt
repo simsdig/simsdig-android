@@ -1,0 +1,39 @@
+package com.android.coreapp.ui.screen.profile.edit
+
+import androidx.compose.ui.text.input.KeyboardType
+
+enum class FieldSection(val title: String) {
+    ACCOUNT_INFO("Informasi Akun"),
+    PERSONAL_INFO("Data Diri"),
+    ADDRESS("Alamat"),
+    PHYSICAL_DATA("Data Fisik"),
+    EMPLOYMENT("Informasi Kepegawaian"),
+    OTHER_INFO("Informasi Lainnya"),
+    FAMILY_INFO("Data Keluarga")
+}
+
+enum class FieldType {
+    TEXT,
+    EMAIL,
+    PHONE,
+    DATE,
+    DROPDOWN,
+    NUMBER,
+    NIK,
+    NISN
+}
+
+data class EditProfileField(
+    val id: String,
+    val label: String,
+    val value: String,
+    val icon: Int,
+    val keyboardType: KeyboardType = KeyboardType.Text,
+    val isEditable: Boolean = true,
+    val section: FieldSection = FieldSection.PERSONAL_INFO,
+    val fieldType: FieldType = FieldType.TEXT,
+    val options: List<String> = emptyList(),
+    val optionValues: List<String> = emptyList(),
+    val placeholder: String = "Belum diisi",
+    val validator: (String) -> String? = { null }
+)
