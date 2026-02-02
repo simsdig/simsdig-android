@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
@@ -42,14 +41,14 @@ enum class LetterStatus {
 }
 
 enum class LetterType {
-    PERMISSION, SICK_LEAVE, DISPENSATION, ASSIGNMENT, OTHER
+    DISPENSATION, RECOMMENDATION, DUTY_ASSIGNMENT, EXIT_PERMIT, ACTIVE_STUDENT, CUSTOM
 }
 
 data class LetterItemData(
     val id: String,
     val title: String,
     val description: String,
-    val createdAt: Long, // timestamp for sorting
+    val createdAt: Long,
     val formattedDate: String,
     val status: LetterStatus,
     val letterType: LetterType,
@@ -220,62 +219,12 @@ private fun getStatusInfo(status: LetterStatus): Triple<Color, Int, String> {
 
 private fun getLetterTypeText(type: LetterType): String {
     return when (type) {
-        LetterType.PERMISSION -> "Izin"
-        LetterType.SICK_LEAVE -> "Sakit"
+        LetterType.EXIT_PERMIT -> "Izin Keluar"
         LetterType.DISPENSATION -> "Dispensasi"
-        LetterType.ASSIGNMENT -> "Tugas"
-        LetterType.OTHER -> "Lainnya"
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun LetterCardPreview() {
-    Column(
-        modifier = Modifier.padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        LetterCard(
-            letter = LetterItemData(
-                id = "1",
-                title = "Surat Izin Tidak Masuk Sekolah",
-                description = "Permohonan izin tidak masuk sekolah karena ada keperluan keluarga yang mendesak",
-                createdAt = System.currentTimeMillis(),
-                formattedDate = "15 Jan 2026",
-                status = LetterStatus.APPROVED,
-                letterType = LetterType.PERMISSION,
-                reviewerName = "Pak Ahmad"
-            ),
-            onClick = {}
-        )
-
-        LetterCard(
-            letter = LetterItemData(
-                id = "2",
-                title = "Surat Keterangan Sakit",
-                description = "Permohonan izin sakit selama 3 hari",
-                createdAt = System.currentTimeMillis() - 86400000,
-                formattedDate = "14 Jan 2026",
-                status = LetterStatus.PROCESS,
-                letterType = LetterType.SICK_LEAVE,
-                reviewerName = "Bu Siti"
-            ),
-            onClick = {}
-        )
-
-        LetterCard(
-            letter = LetterItemData(
-                id = "3",
-                title = "Surat Dispensasi Lomba",
-                description = "Permohonan dispensasi untuk mengikuti lomba olimpiade tingkat provinsi",
-                createdAt = System.currentTimeMillis() - 172800000,
-                formattedDate = "13 Jan 2026",
-                status = LetterStatus.PENDING,
-                letterType = LetterType.DISPENSATION,
-                reviewerName = null
-            ),
-            onClick = {}
-        )
+        LetterType.RECOMMENDATION -> "Rekomendasi"
+        LetterType.ACTIVE_STUDENT -> "Aktif Siswa"
+        LetterType.DUTY_ASSIGNMENT -> "Tugas"
+        LetterType.CUSTOM -> "Lainnya"
     }
 }
 
