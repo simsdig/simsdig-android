@@ -14,7 +14,10 @@ val repositoryModule = module {
     }
 
     single<UserRepository>{
-        UserRepositoryImpl(apiService = get())
+        UserRepositoryImpl(
+            apiService = get(),
+            authPreferences = get()
+        )
     }
 
     single<LetterRepository>{

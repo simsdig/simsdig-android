@@ -51,6 +51,7 @@ datastorePreferences = "1.1.7"
 accompanistNavigationAnimation = "0.34.0"
 foundationLayout = "1.10.0"
 webkit = "1.15.0"
+foundationLayoutVersion = "1.10.1"
 
 [libraries]
 
@@ -138,6 +139,7 @@ androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "a
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 androidx-compose-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayout" }
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+androidx-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayoutVersion" }
 
 [plugins]
 

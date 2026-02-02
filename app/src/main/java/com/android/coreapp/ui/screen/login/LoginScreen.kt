@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.android.coreapp.ui.components.SuccessToast
+import com.android.coreapp.ui.components.CoreSuccessToast
 import com.android.coreapp.ui.navigation.Screen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -71,7 +71,7 @@ fun LoginScreen(
             onEvent = viewModel::onEvent
         )
         
-        SuccessToast(
+        CoreSuccessToast(
             visible = toastMessage != null,
             message = toastMessage ?: "",
             modifier = Modifier

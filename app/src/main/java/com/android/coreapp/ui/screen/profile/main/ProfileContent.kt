@@ -30,8 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
-import com.android.coreapp.ui.components.CustomButton
-import com.android.coreapp.ui.screen.home.components.TopBarHome
+import com.android.coreapp.ui.components.ButtonCustom
 import com.android.coreapp.ui.screen.profile.components.ProfileHeader
 import com.android.coreapp.ui.screen.profile.components.ProfileSection
 import com.android.coreapp.ui.screen.profile.components.TopBarProfile
@@ -113,7 +112,7 @@ fun ProfileContent(
 
                                 Spacer(modifier = Modifier.height(16.dp))
 
-                                CustomButton(
+                                ButtonCustom(
                                     text = "Coba Lagi",
                                     onClick = { onEvent(ProfileEvent.Refresh) }
                                 )

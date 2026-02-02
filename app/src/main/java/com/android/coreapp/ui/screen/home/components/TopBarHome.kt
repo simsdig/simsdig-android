@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.android.coreapp.R
-import com.android.coreapp.ui.components.CustomDropdownMenuItem
+import com.android.coreapp.ui.components.CoreDropdownMenuItem
 import com.android.coreapp.ui.components.ProfileAvatar
 import com.android.coreapp.ui.theme.AvatarDefaultLight
 import com.android.coreapp.ui.theme.BlackNeutral
@@ -67,18 +67,18 @@ fun TopBarHome(
             )
         },
         actions = {
-            IconButton(
-                onClick = onNotificationClick,
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_notification),
-                    contentDescription = "Notifikasi",
-                    tint = BlackNeutral,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
+//            IconButton(
+//                onClick = onNotificationClick,
+//            ) {
+//                Icon(
+//                    painter = painterResource(id = R.drawable.ic_notification),
+//                    contentDescription = "Notifikasi",
+//                    tint = BlackNeutral,
+//                    modifier = Modifier.size(24.dp)
+//                )
+//            }
+//
+//            Spacer(modifier = Modifier.width(8.dp))
 
             Box(
                 modifier = Modifier
@@ -116,7 +116,7 @@ fun TopBarHome(
                     shape =  RoundedCornerShape(24.dp),
                     containerColor = WhiteNeutral
                 ) {
-                    CustomDropdownMenuItem(
+                    CoreDropdownMenuItem(
                         icon = painterResource(id = R.drawable.ic_settings_24),
                         title = "Settings",
                         onClick = {
@@ -124,7 +124,7 @@ fun TopBarHome(
                             onSettingsClick()
                         }
                     )
-                    CustomDropdownMenuItem(
+                    CoreDropdownMenuItem(
                         icon = painterResource(id = R.drawable.ic_logout),
                         title = "Logout",
                         onClick = {

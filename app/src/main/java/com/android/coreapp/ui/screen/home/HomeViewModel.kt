@@ -10,6 +10,7 @@ import com.android.data.utils.AuthTokenProvider
 import com.android.domain.common.Resource
 import com.android.domain.usecase.auth.GetSessionUseCase
 import com.android.domain.usecase.auth.SignOutUseCase
+import com.android.domain.usecase.user.GetCurrentUserUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,7 +21,8 @@ import kotlinx.coroutines.launch
 class HomeViewModel(
     private val getSessionUseCase: GetSessionUseCase,
     private val signOutUseCase: SignOutUseCase,
-    private val authPreferences: AuthPreferences
+    private val authPreferences: AuthPreferences,
+    private val getCurrentUserUseCase: GetCurrentUserUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -36,6 +38,7 @@ class HomeViewModel(
     init {
         loadUserData()
         checkSession()
+        getDataCurrentUser()
     }
 
     fun onEvent(event: HomeEvent) {
@@ -43,8 +46,8 @@ class HomeViewModel(
             is HomeEvent.LoadUserData -> loadUserData()
             is HomeEvent.OnLogoutClick -> logout()
             is HomeEvent.OnSettingsClick -> {
-                viewModelScope.launch { 
-                    _effect.send(HomeEffect.NavigateTo(Screen.Settings.route)) 
+                viewModelScope.launch {
+                    _effect.send(HomeEffect.NavigateTo(Screen.Settings.route))
                 }
             }
             is HomeEvent.OnNotificationClick -> {
@@ -72,7 +75,7 @@ class HomeViewModel(
                 val userEmail = authPreferences.getUserEmail() ?: ""
                 val userProfile = authPreferences.getUserProfile()
 
-                _uiState.update { 
+                _uiState.update {
                     it.copy(
                         userName = userName,
                         userEmail = userEmail,
@@ -124,8 +127,29 @@ class HomeViewModel(
         }
     }
 
+    private fun getDataCurrentUser(){
+        viewModelScope.launch {
+            try {
+                getCurrentUserUseCase.invoke().collect { result ->
+                    when (result) {
+                        is Resource.Success -> {
+                            result.data?.let { currentUser ->
+                                authPreferences.saveUserType(currentUser.type.name)
+                            }
+                        }
+                        is Resource.Error -> {
+                            Log.e(TAG, "Failed to fetch user type: ${result.message}")
+                        }
+                        else -> {}
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Exception in getDataCurrentUser: ${e.message}")
+            }
+        }
+    }
+
     private suspend fun handleSessionExpired() {
-        Log.d(TAG, "Handling session expired")
         authPreferences.clear()
         AuthTokenProvider.setToken(null)
 

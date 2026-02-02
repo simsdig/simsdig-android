@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.android.coreapp.R
-import com.android.coreapp.ui.components.FormConstants
+import com.android.coreapp.ui.components.CoreConstants
 import com.android.coreapp.ui.theme.AvatarDefaultLight
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Primary
@@ -44,7 +44,7 @@ fun ProfileAvatar(
                 .size(100.dp)
                 .clip(CircleShape)
                 .border(
-                    FormConstants.AVATAR_BORDER,
+                    CoreConstants.AVATAR_BORDER,
                     Primary,
                     CircleShape
                 )
@@ -92,7 +92,7 @@ fun ProfileAvatar(
                     painter = painterResource(id = R.drawable.ic_camera_24),
                     contentDescription = "Ganti Foto",
                     tint = Color.White,
-                    modifier = Modifier.size(FormConstants.ICON_SIZE)
+                    modifier = Modifier.size(CoreConstants.ICON_SIZE)
                 )
             }
         }

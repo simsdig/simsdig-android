@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.android.coreapp.R
-import com.android.coreapp.ui.components.CustomButton
+import com.android.coreapp.ui.components.ButtonCustom
 import com.android.coreapp.ui.theme.AvatarDefaultLight
 import com.android.coreapp.ui.theme.BackgroundPaperLight
 import com.android.coreapp.ui.theme.CustomFontFamily
@@ -129,7 +129,7 @@ fun ProfileHeader(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        CustomButton(
+        ButtonCustom(
             text = "Edit Profil",
             onClick = onEditClick,
             modifier = Modifier.fillMaxWidth(),

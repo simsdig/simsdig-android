@@ -8,10 +8,8 @@ import com.android.data.utils.AuthTokenProvider
 import com.android.domain.common.Resource
 import com.android.domain.usecase.auth.GetSessionUseCase
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,8 +80,6 @@ class LoginViewModel(
                         _effect.send(LoginEffect.NavigateToHome)
                     }
                     is Resource.Error -> {
-                        Log.e(TAG, "getSession failed: ${result.message}")
-                        Log.e(TAG, "Failed to save session: ${result.data}")
 
                         withContext(NonCancellable) {
                             authPreferences.saveSession(
@@ -95,14 +91,12 @@ class LoginViewModel(
                         _uiState.update { 
                             it.copy(
                                 isLoading = false,
-                                isLoggedIn = true, // Still consider logged in even if profile fetch failed?
+                                isLoggedIn = true,
                                 sessionToken = token,
                                 sessionData = sessionData,
                                 errorMessage = null
                             )
                         }
-                        
-                        Log.d(TAG, "Token saved (without full session), navigating to HomeScreen")
                         _effect.send(LoginEffect.NavigateToHome)
                     }
                     else -> {
@@ -124,7 +118,6 @@ class LoginViewModel(
 
                 Log.e(TAG, "Failed to save session: ${e.message}")
 
-                // Try to save at least the token
                 try {
                     withContext(NonCancellable) {
                         authPreferences.saveToken(token)

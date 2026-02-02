@@ -19,16 +19,16 @@ val viewModelModule = module {
         LoginViewModel(get(), get())
     }
     viewModel {
-        HomeViewModel(get(), get(), get())
+        HomeViewModel(get(), get(), get(), get())
     }
     viewModel {
-        LetterCreateViewModel(get(), get())
+        LetterCreateViewModel(get(), get(), get(), get())
     }
     viewModel {
         LetterListViewModel(get())
     }
     viewModel {
-        LetterDetailViewModel()
+        LetterDetailViewModel(get())
     }
 
     viewModel {

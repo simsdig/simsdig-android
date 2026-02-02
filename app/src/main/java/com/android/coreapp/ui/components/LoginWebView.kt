@@ -176,10 +176,6 @@ fun LoginWebView(
                                 return true
                             }
 
-                            // ============================================
-                            // PRIORITY 2: Intercept Dashboard Redirect
-                            // Fallback jika deep link tidak ter-trigger
-                            // ============================================
                             if (path.startsWith("/dashboard") && !hasExtractedToken) {
                                 Log.d(TAG, ">>> FALLBACK: Dashboard redirect detected!")
                                 Log.d(TAG, ">>> Blocking dashboard and extracting cookies...")
@@ -194,10 +190,6 @@ fun LoginWebView(
                         }
                     }
 
-                    // ============================================
-                    // JavaScript Interface
-                    // Website bisa call: Android.onLoginSuccess()
-                    // ============================================
                     addJavascriptInterface(
                         WebAppInterface(
                             baseUrl = baseUrl,

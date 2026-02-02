@@ -14,9 +14,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.android.coreapp.ui.components.ErrorToast
-import com.android.coreapp.ui.components.InfoToast
-import com.android.coreapp.ui.components.SuccessToast
+import com.android.coreapp.ui.components.CoreErrorToast
+import com.android.coreapp.ui.components.CoreInfoToast
+import com.android.coreapp.ui.components.CoreSuccessToast
 import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
@@ -83,7 +83,7 @@ fun HomeScreen(
             modifier = Modifier
         )
 
-        SuccessToast(
+        CoreSuccessToast(
             visible = toastMessage != null && toastType == ToastType.SUCCESS,
             message = toastMessage ?: "",
             modifier = Modifier
@@ -91,7 +91,7 @@ fun HomeScreen(
                 .padding(top = 80.dp)
         )
 
-        ErrorToast(
+        CoreErrorToast(
             visible = toastMessage != null && toastType == ToastType.ERROR,
             message = toastMessage ?: "",
             modifier = Modifier
@@ -99,7 +99,7 @@ fun HomeScreen(
                 .padding(top = 80.dp)
         )
 
-        InfoToast(
+        CoreInfoToast(
             visible = toastMessage != null && (toastType == ToastType.INFO || toastType == ToastType.WARNING),
             message = toastMessage ?: "",
             modifier = Modifier

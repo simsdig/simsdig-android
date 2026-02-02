@@ -2,6 +2,11 @@ package com.android.domain.di
 
 import com.android.domain.usecase.auth.GetSessionUseCase
 import com.android.domain.usecase.auth.SignOutUseCase
+import com.android.domain.usecase.letter.CreateLetterUseCase
+import com.android.domain.usecase.letter.CreatePresignedUrlUseCase
+import com.android.domain.usecase.letter.GetAvailableLetterTypesUseCase
+import com.android.domain.usecase.letter.GetLetterDetailUseCase
+import com.android.domain.usecase.letter.GetUserLettersUseCase
 import com.android.domain.usecase.user.GetCurrentUserUseCase
 import com.android.domain.usecase.user.UpdateCurrentUserUseCase
 import com.android.domain.usecase.user.UploadImageUseCase
@@ -14,4 +19,10 @@ val useCaseModule = module {
     factory { GetCurrentUserUseCase(get()) }
     factory { UpdateCurrentUserUseCase(get()) }
     factory { UploadImageUseCase(get()) }
+
+    factory { CreateLetterUseCase(get()) }
+    factory { GetUserLettersUseCase(get()) }
+    factory { GetAvailableLetterTypesUseCase(get()) }
+    factory { CreatePresignedUrlUseCase(get()) }
+    factory { GetLetterDetailUseCase(get()) }
 }

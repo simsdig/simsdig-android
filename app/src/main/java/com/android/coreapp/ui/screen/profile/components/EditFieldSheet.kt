@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -20,20 +19,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
-import com.android.coreapp.ui.components.ClickableTextField
-import com.android.coreapp.ui.components.CustomButton
-import com.android.coreapp.ui.components.CustomDropdownField
-import com.android.coreapp.ui.components.CustomOutlinedTextField
+import com.android.coreapp.ui.components.ButtonCustom
+import com.android.coreapp.ui.components.DropdownField
+import com.android.coreapp.ui.components.DropdownOption
+import com.android.coreapp.ui.components.TextInputField
 import com.android.coreapp.ui.components.PhoneNumberField
+import com.android.coreapp.ui.components.NumberTextField
+import com.android.coreapp.ui.components.DatePickerField
 import com.android.coreapp.ui.screen.profile.edit.EditProfileField
 import com.android.coreapp.ui.screen.profile.edit.FieldType
+import com.android.coreapp.ui.screen.profile.edit.parseDisplayToIso
+import com.android.coreapp.ui.screen.profile.edit.parseIsoToDisplay
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Error
-import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
 
@@ -71,19 +72,16 @@ fun EditFieldSheet(
                 )
             }
             FieldType.DATE -> {
-                ClickableTextField(
-                    value = value,
-                    onClick = onDateClick,
+                val isoValue = parseDisplayToIso(value)
+                val simpleIso = if(isoValue.contains("T")) isoValue.split("T")[0] else isoValue
+
+                DatePickerField(
                     label = field.label,
-                    placeholder = "Pilih tanggal",
-                    trailingIcon = {
-                        IconButton(onClick = onDateClick) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_calendar_24),
-                                contentDescription = "Pilih Tanggal",
-                                tint = Primary
-                            )
-                        }
+                    value = value,
+                    initialDate = simpleIso,
+                    onDateSelected = { isoDate ->
+                        val displayDate = parseIsoToDisplay(isoDate)
+                        onValueChange(displayDate)
                     },
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -96,11 +94,11 @@ fun EditFieldSheet(
                     value
                 }
 
-                CustomDropdownField(
+                DropdownField(
                     label = field.label,
-                    value = displayValue,
-                    options = field.options,
-                    onValueChange = { newDisplayValue ->
+                    selectedValue = displayValue,
+                    options = field.options.map { DropdownOption(it, it) },
+                    onValueSelected = { newDisplayValue ->
                         val selectedIndex = field.options.indexOf(newDisplayValue)
                         val newValue = if (selectedIndex >= 0 && selectedIndex < field.optionValues.size) {
                             field.optionValues[selectedIndex]
@@ -114,22 +112,17 @@ fun EditFieldSheet(
                 )
             }
             FieldType.NUMBER, FieldType.NIK, FieldType.NISN -> {
-                CustomOutlinedTextField(
+                NumberTextField(
                     value = value,
-                    onValueChange = { newValue ->
-                        if (newValue.all { it.isDigit() } || newValue.isEmpty()) {
-                            onValueChange(newValue)
-                        }
-                    },
+                    onValueChange = onValueChange,
                     label = field.label,
                     placeholder = field.placeholder,
                     isError = validationError != null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
             else -> {
-                CustomOutlinedTextField(
+                TextInputField(
                     value = value,
                     onValueChange = onValueChange,
                     label = field.label,
@@ -182,7 +175,7 @@ fun EditFieldSheet(
                 )
             }
 
-            CustomButton(
+            ButtonCustom(
                 text = "Simpan",
                 onClick = onSave,
                 enabled = validationError == null,

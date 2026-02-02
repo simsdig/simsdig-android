@@ -35,14 +35,6 @@ class SplashViewModel(
         checkSession()
     }
 
-    /**
-     * Check if user has valid session
-     * Flow:
-     * 1. Check if token exists in DataStore
-     * 2. If token exists, validate with backend (getSession)
-     * 3. If valid, navigate to Home
-     * 4. If invalid or no token, navigate to Login
-     */
     fun checkSession() {
         viewModelScope.launch {
             _splashState.value = SplashState.Loading

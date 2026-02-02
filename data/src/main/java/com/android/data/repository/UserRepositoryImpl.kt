@@ -3,12 +3,14 @@ package com.android.data.repository
 import com.android.data.mapper.CurrentUserMapper
 import com.android.data.mapper.UpdateCurrentUserMapper
 import com.android.data.mapper.UploadImageMapper
+import com.android.data.source.local.datastore.AuthPreferences
 import com.android.data.source.remote.retrofit.UserApiService
 import com.android.domain.common.Resource
 import com.android.domain.common.ProfileUpdateEvent
 import com.android.domain.model.currentuser.CurrentUser
 import com.android.domain.model.currentuser.UpdateCurrentUserRequest
 import com.android.domain.model.currentuser.UploadImage
+import com.android.domain.model.currentuser.UserType
 import com.android.domain.repository.UserRepository
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
@@ -17,30 +19,29 @@ import android.util.Base64
 import android.util.Log
 
 class UserRepositoryImpl(
-    private val apiService: UserApiService
+    private val apiService: UserApiService,
+    private val authPreferences: AuthPreferences
 ) : UserRepository {
     private var cachedUser: CurrentUser? = null
     private var cacheTimestamp: Long = 0
     private val cacheValidityDuration = 5 * 60 * 1000L // 5 minutes
 
     override suspend fun getCurrentUser(forceRefresh: Boolean): Resource<CurrentUser> {
-        // Return cache if valid and not forced refresh
         if (!forceRefresh && isCacheValid()) {
-            Log.d("UserRepositoryImpl", "Returning cached user data")
             return Resource.Success(cachedUser!!)
         }
 
         return try {
-            Log.d("UserRepositoryImpl", "Fetching user data from server")
             val response = apiService.getCurrentUser()
 
             if (response.success == true) {
                 val currentUser = CurrentUserMapper.toDomain(response)
                 if (currentUser != null) {
-                    // Update cache
+
                     cachedUser = currentUser
                     cacheTimestamp = System.currentTimeMillis()
-                    Log.d("UserRepositoryImpl", "User data cached successfully")
+
+                    authPreferences.saveUserType(currentUser.type.name)
 
                     Resource.Success(currentUser)
                 } else {
@@ -50,7 +51,6 @@ class UserRepositoryImpl(
                 Resource.Error(response.message ?: "Unknown error occurred")
             }
         } catch (e: Exception) {
-            Log.e("UserRepositoryImpl", "Error fetching user data", e)
             Resource.Error(e.message ?: "An unexpected error occurred")
         }
     }
@@ -63,14 +63,11 @@ class UserRepositoryImpl(
             if (response.success == true) {
                 val currentUser = CurrentUserMapper.toDomain(response)
                 if (currentUser != null) {
-                    // Update cache with new data
+
                     cachedUser = currentUser
                     cacheTimestamp = System.currentTimeMillis()
-                    Log.d("UserRepositoryImpl", "User updated and cached successfully")
 
-                    // Notify other screens about profile update
                     ProfileUpdateEvent.notifyProfileUpdated()
-                    Log.d("UserRepositoryImpl", "Profile update event sent")
 
                     Resource.Success(currentUser)
                 } else {
@@ -80,7 +77,6 @@ class UserRepositoryImpl(
                 Resource.Error(response.message ?: "Unknown error occurred")
             }
         } catch (e: Exception) {
-            Log.e("UserRepositoryImpl", "Error updating user", e)
             Resource.Error(e.message ?: "An unexpected error occurred")
         }
     }
@@ -88,8 +84,6 @@ class UserRepositoryImpl(
     override suspend fun uploadImage(image: String, filename: String): Resource<UploadImage> {
         return try {
             val imageBytes = Base64.decode(image, Base64.DEFAULT)
-
-            Log.d("UserRepositoryImpl", "Uploading image - Size: ${imageBytes.size} bytes, Filename: $filename")
 
             val requestBody = imageBytes.toRequestBody(
                 contentType = "image/jpeg".toMediaTypeOrNull(),
@@ -149,10 +143,13 @@ class UserRepositoryImpl(
     }
 
     private fun isCacheValid(): Boolean {
-        val isValid = cachedUser != null &&
-               (System.currentTimeMillis() - cacheTimestamp) < cacheValidityDuration
-        Log.d("UserRepositoryImpl", "Cache valid: $isValid")
+        val isValid = cachedUser != null && (System.currentTimeMillis() - cacheTimestamp) < cacheValidityDuration
         return isValid
+    }
+
+    override suspend fun getUserType(): UserType {
+        val typeString = authPreferences.getUserType()
+        return UserType.fromString(typeString)
     }
 }
 

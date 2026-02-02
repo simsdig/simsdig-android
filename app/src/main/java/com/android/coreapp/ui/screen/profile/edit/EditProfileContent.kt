@@ -37,9 +37,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
-import com.android.coreapp.ui.components.CustomButton
-import com.android.coreapp.ui.components.CustomDatePickerDialog
-import com.android.coreapp.ui.components.FormConstants
+import com.android.coreapp.ui.components.ButtonCustom
+import com.android.coreapp.ui.components.CoreConstants
 import com.android.coreapp.ui.components.ImageCropDialog
 import com.android.coreapp.ui.components.LoadingOverlay
 import com.android.coreapp.ui.screen.profile.components.EditFieldSheet
@@ -66,7 +65,6 @@ fun EditProfileContent(
     val scrollState = rememberScrollState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    // Handle Sheet Visibility based on State
     LaunchedEffect(uiState.isSheetVisible) {
         if (uiState.isSheetVisible) {
             sheetState.show()
@@ -154,7 +152,7 @@ fun EditProfileContent(
                                 color = TextSecondaryLight,
                                 textAlign = TextAlign.Center
                             )
-                            CustomButton(
+                            ButtonCustom(
                                 text = "Coba Lagi",
                                 onClick = { onEvent(EditProfileEvent.Retry) }
                             )
@@ -171,8 +169,8 @@ fun EditProfileContent(
                             .padding(innerPadding)
                             .verticalScroll(scrollState)
                             .padding(
-                                horizontal = FormConstants.CONTENT_HORIZONTAL_PADDING,
-                                vertical = FormConstants.HEADER_SPACING
+                                horizontal = CoreConstants.CONTENT_HORIZONTAL_PADDING,
+                                vertical = CoreConstants.HEADER_SPACING
                             ),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -214,11 +212,11 @@ fun EditProfileContent(
                                         onEvent(EditProfileEvent.SelectField(field.id))
                                     }
                                 )
-                                Spacer(modifier = Modifier.height(FormConstants.SECTION_SPACING))
+                                Spacer(modifier = Modifier.height(CoreConstants.SECTION_SPACING))
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(FormConstants.SECTION_SPACING))
+                        Spacer(modifier = Modifier.height(CoreConstants.SECTION_SPACING))
                     }
                 }
             }
@@ -234,13 +232,13 @@ fun EditProfileContent(
             ModalBottomSheet(
                 onDismissRequest = { onEvent(EditProfileEvent.DismissSheet) },
                 sheetState = sheetState,
-                shape = RoundedCornerShape(topStart = FormConstants.HEADER_SPACING, topEnd = FormConstants.HEADER_SPACING),
+                shape = RoundedCornerShape(topStart = CoreConstants.HEADER_SPACING, topEnd = CoreConstants.HEADER_SPACING),
                 containerColor = BackgroundPaperLight,
                 dragHandle = {
                     Box(
                         modifier = Modifier
                             .padding(vertical = 12.dp)
-                            .width(FormConstants.ICON_CONTAINER_SIZE)
+                            .width(CoreConstants.ICON_CONTAINER_SIZE)
                             .height(4.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(DividerLight)
@@ -258,40 +256,13 @@ fun EditProfileContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .imePadding()
-                        .padding(horizontal = FormConstants.HEADER_SPACING)
+                        .padding(horizontal = CoreConstants.HEADER_SPACING)
                         .padding(bottom = 32.dp)
                  )
             }
         }
 
-        if (uiState.isDatePickerVisible) {
-             // We need to parse initial date from editingValue (which is display formatted) back to ISO for picker?
-             // Or picker takes ISO? 
-             // CustomDatePickerDialog takes "yyyy-MM-dd".
-             // editingValue is "d MMMM yyyy".
-             // We need helper to convert display -> "yyyy-MM-dd".
-             // parseDisplayToIso returns full ISO. 
-             // We can use parseDisplayToIso and substring? Or just make a helper in Utils.
-             // Actually parseDisplayToIso returns "yyyy-MM-dd'T'..."
-             // Let's modify CustomDatePickerDialog to accept Date object or Millis? No, I can't modify it easily without checking.
-             // It accepts "yyyy-MM-dd".
-             // So I need a "displayToSimpleIso" helper.
-             // I'll inline it here using parseDisplayToIso and taking the first part.
-             
-             val isoFull = parseDisplayToIso(uiState.editingValue)
-             val simpleIso = if(isoFull.contains("T")) isoFull.split("T")[0] else isoFull
 
-            CustomDatePickerDialog(
-                initialDate = simpleIso.takeIf { it.isNotBlank() },
-                onDateSelected = { selectedDate ->
-                    // selectedDate is yyyy-MM-dd
-                    onEvent(EditProfileEvent.SelectDate(selectedDate))
-                },
-                onDismiss = {
-                    onEvent(EditProfileEvent.DismissDatePicker)
-                }
-            )
-        }
         
         // Crop Dialog
         if (uiState.isCropDialogVisible && uiState.tempCropBitmap != null) {
@@ -299,9 +270,6 @@ fun EditProfileContent(
                 bitmap = uiState.tempCropBitmap,
                 onDismiss = { onEvent(EditProfileEvent.DismissCropDialog) },
                 onCropComplete = { croppedBitmap ->
-                     // Convert to bytes here or in ViewModel?
-                     // Bitmap -> Bytes is UI/Android logic.
-                     // I'll do it here.
                      try {
                         val outputStream = java.io.ByteArrayOutputStream()
                         var quality = 90
@@ -319,7 +287,6 @@ fun EditProfileContent(
                         
                         onEvent(EditProfileEvent.ImageCropped(imageBytes, uiState.tempFileName))
                     } catch (e: Exception) {
-                         // Error handling?
                          onEvent(EditProfileEvent.DismissCropDialog)
                     }
                 }
@@ -338,7 +305,7 @@ private fun ProfileSectionCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(FormConstants.CARD_CORNER_RADIUS))
+            .clip(RoundedCornerShape(CoreConstants.CARD_CORNER_RADIUS))
             .background(BackgroundPaperLight)
     ) {
         Text(
@@ -348,13 +315,13 @@ private fun ProfileSectionCard(
             fontFamily = CustomFontFamily,
             color = Primary,
             modifier = Modifier.padding(
-                horizontal = FormConstants.SECTION_HEADER_PADDING,
+                horizontal = CoreConstants.SECTION_HEADER_PADDING,
                 vertical = 12.dp
             )
         )
 
         HorizontalDivider(
-            modifier = Modifier.padding(horizontal = FormConstants.SECTION_HEADER_PADDING),
+            modifier = Modifier.padding(horizontal = CoreConstants.SECTION_HEADER_PADDING),
             color = DividerLight
         )
 
@@ -368,7 +335,7 @@ private fun ProfileSectionCard(
             )
             if (index < fields.lastIndex) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = FormConstants.SECTION_HEADER_PADDING),
+                    modifier = Modifier.padding(horizontal = CoreConstants.SECTION_HEADER_PADDING),
                     color = DividerLight
                 )
             }
