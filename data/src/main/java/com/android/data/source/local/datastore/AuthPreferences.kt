@@ -96,6 +96,12 @@ class AuthPreferences(
         return prefs[USER_PROFILE_KEY]
     }
 
+    suspend fun saveUserType(type: String) {
+        dataStore.edit { prefs ->
+            prefs[USER_TYPE_KEY] = type
+        }
+    }
+
     suspend fun getUserType(): String? {
         val prefs = dataStore.data.first()
         return prefs[USER_TYPE_KEY]
@@ -108,6 +114,7 @@ class AuthPreferences(
         userName: String? = null,
         userEmail: String? = null,
         userProfile: String? = null,
+        userType: String? = null
     ) {
         dataStore.edit { prefs ->
             prefs[TOKEN_KEY] = token
@@ -116,6 +123,7 @@ class AuthPreferences(
             userName?.let { prefs[USER_NAME_KEY] = it }
             userEmail?.let { prefs[USER_EMAIL_KEY] = it }
             userProfile?.let { prefs[USER_PROFILE_KEY] = it }
+            userType?.let { prefs[USER_TYPE_KEY] = it }
         }
     }
 

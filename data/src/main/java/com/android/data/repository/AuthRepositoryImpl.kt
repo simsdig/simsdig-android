@@ -1,7 +1,7 @@
 package com.android.data.repository
 
 import android.util.Log
-import com.android.data.mapper.toDomain
+import com.android.data.mapper.AuthMapper
 import com.android.data.source.remote.dto.request.SignOutRequest
 import com.android.data.source.remote.retrofit.AuthApiService
 import com.android.domain.common.Resource
@@ -33,12 +33,10 @@ class AuthRepositoryImpl(
                 return Resource.Error("Session data is missing")
             }
 
-            val session = body.toDomain()
+            val session = AuthMapper.toDomain(body)
             if (session.session?.token?.isBlank() ?: true) {
                 return Resource.Error("Session token is empty")
             }
-
-            Log.d("AuthRepositoryImpl", "Session data: $session")
 
             Resource.Success(session)
         }  catch (e: IOException) {

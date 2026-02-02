@@ -21,7 +21,6 @@ class AuthInterceptor(
             authPreferences.getToken()
         }
 
-        // Get cookies from CookieManager (WebView cookies)
         val cookies = try {
             CookieManager.getInstance().getCookie(Constant.BASE_URL)
         } catch (e: Exception) {
@@ -35,15 +34,13 @@ class AuthInterceptor(
         val newRequest = originalRequest.newBuilder().apply {
             if (!token.isNullOrEmpty()) {
                 header("Authorization", "Bearer $token")
-                Log.d(TAG, "Bearer token added")
+                header("Accept", "application/json")
             }
 
-            // Add cookies from WebView
             if (!cookies.isNullOrEmpty()) {
                 header("Cookie", cookies)
             }
 
-            // Don't add Accept header for multipart requests (let OkHttp handle it)
             if (!isMultipart) {
                 header("Accept", "application/json")
             }
