@@ -13,6 +13,7 @@ import com.android.domain.model.currentuser.UpdateCurrentUserRequest
 import com.android.domain.model.currentuser.UpdateUserAddress
 import com.android.domain.model.currentuser.UpdateUserInfo
 import com.android.domain.model.currentuser.UpdateUserProfile
+import com.android.domain.model.currentuser.UserAddress
 import com.android.domain.model.currentuser.UserProfile
 import com.android.domain.model.currentuser.UserType
 import com.android.domain.usecase.user.GetCurrentUserUseCase
@@ -648,9 +649,6 @@ class EditProfileViewModel(
                 placeholder = "Nomor Unik Pendidik dan Tenaga Kependidikan"
             )
         )
-        // ... (Adding common fields manually or via helper)
-        // For brevity, I'll assume similar structure to original but I must be complete.
-        // Teacher has NIK, NPWP, Gender, BirthDate, Religion, BloodType, Phone, Landline
         
         fields.add(
             EditProfileField(
@@ -768,8 +766,9 @@ class EditProfileViewModel(
     }
 
     private fun buildStaffFields(fields: MutableList<EditProfileField>, profile: UserProfile.Staff) {
-         // Similar to Teacher but Staff profile
+
         fields.add(EditProfileField("nuptk", "NUPTK", profile.nuptk ?: "", R.drawable.ic_badge_24, isEditable = false, section = FieldSection.PERSONAL_INFO))
+
         fields.add(EditProfileField("nik", "NIK", profile.nik ?: "", R.drawable.ic_card_24, isEditable = false, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.NIK))
         fields.add(EditProfileField("npwp", "NPWP", profile.npwp ?: "", R.drawable.ic_card_24, isEditable = false, section = FieldSection.PERSONAL_INFO))
         fields.add(EditProfileField("gender", "Jenis Kelamin", profile.gender ?: "", R.drawable.ic_person_24, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.DROPDOWN, options = listOf("Laki-laki", "Perempuan"), optionValues = listOf("MALE", "FEMALE")))
@@ -787,7 +786,7 @@ class EditProfileViewModel(
         profile.address?.let { addAddressFields(fields, it) }
     }
     
-    private fun addAddressFields(fields: MutableList<EditProfileField>, address: com.android.domain.model.currentuser.UserAddress) {
+    private fun addAddressFields(fields: MutableList<EditProfileField>, address: UserAddress) {
         fields.add(EditProfileField("address_street", "Jalan", address.street ?: "", R.drawable.ic_location_24, section = FieldSection.ADDRESS))
         fields.add(EditProfileField("address_rt", "RT", address.rt ?: "", R.drawable.ic_location_24, section = FieldSection.ADDRESS, keyboardType = KeyboardType.Number))
         fields.add(EditProfileField("address_rw", "RW", address.rw ?: "", R.drawable.ic_location_24, section = FieldSection.ADDRESS, keyboardType = KeyboardType.Number))

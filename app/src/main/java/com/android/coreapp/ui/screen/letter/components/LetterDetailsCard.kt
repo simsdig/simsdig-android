@@ -1,0 +1,138 @@
+package com.android.coreapp.ui.screen.letter.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.android.coreapp.R
+import com.android.coreapp.ui.theme.BackgroundPaperLight
+import com.android.coreapp.ui.theme.CustomFontFamily
+import com.android.coreapp.ui.theme.DividerLight
+import com.android.coreapp.ui.theme.Primary
+import com.android.coreapp.ui.theme.TextPrimaryLight
+import com.android.coreapp.ui.theme.TextSecondaryLight
+
+@Composable
+fun LetterDetailsCard(
+    reason: String?,
+    attachment: String?
+) {
+    var showPreview by remember { mutableStateOf(false) }
+    var previewUrl by remember { mutableStateOf("") }
+    var previewFileName by remember { mutableStateOf("") }
+    
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(0.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_folder),
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = Primary
+                )
+                Text(
+                    text = "Detail Surat",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimaryLight,
+                    fontFamily = CustomFontFamily
+                )
+            }
+            
+            HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
+            
+            // Reason
+            if (!reason.isNullOrEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Alasan",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextSecondaryLight,
+                        fontFamily = CustomFontFamily
+                    )
+                    Text(
+                        text = reason,
+                        fontSize = 13.sp,
+                        color = TextPrimaryLight,
+                        fontFamily = CustomFontFamily,
+                        lineHeight = 20.sp
+                    )
+                }
+            }
+
+            if (!attachment.isNullOrEmpty()) {
+                if (!reason.isNullOrEmpty()) {
+                    HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
+                }
+                
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = "Lampiran Pendukung",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextSecondaryLight,
+                        fontFamily = CustomFontFamily
+                    )
+                    AttachmentItem(
+                        fileName = "Lampiran.pdf",
+                        fileSize = "245 KB",
+                        url = attachment,
+                        onPreview = {
+                            previewUrl = attachment
+                            previewFileName = "Lampiran.pdf"
+                            showPreview = true
+                        }
+                    )
+                }
+            }
+        }
+    }
+    
+    // Preview Dialog
+    if (showPreview) {
+        AttachmentPreviewDialog(
+            url = previewUrl,
+            fileName = previewFileName,
+            onDismiss = { showPreview = false },
+            onDownload = {
+                // TODO: Implement download
+                showPreview = false
+            }
+        )
+    }
+}

@@ -70,7 +70,6 @@ fun ProfileFieldItem(
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Icon Container
         Box(
             modifier = Modifier
                 .size(CoreConstants.ICON_CONTAINER_SIZE)

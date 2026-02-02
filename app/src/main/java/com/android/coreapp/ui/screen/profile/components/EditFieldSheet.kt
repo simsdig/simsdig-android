@@ -134,7 +134,6 @@ fun EditFieldSheet(
             }
         }
 
-        // Validation Error
         AnimatedVisibility(visible = validationError != null) {
             Row(
                 modifier = Modifier.padding(top = 8.dp),
