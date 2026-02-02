@@ -66,7 +66,7 @@ fun <T> MultiPickerField(
                 Icon(
                     painter = painterResource(id = R.drawable.ic_arrow_down_24),
                     contentDescription = null,
-                    modifier = Modifier.size(FormConstants.ICON_SIZE),
+                    modifier = Modifier.size(CoreConstants.ICON_SIZE),
                     tint = if (isError) Error else Primary
                 )
             },
@@ -74,7 +74,7 @@ fun <T> MultiPickerField(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { showDialog = true },
-            shape = RoundedCornerShape(FormConstants.INPUT_CORNER_RADIUS),
+            shape = RoundedCornerShape(CoreConstants.INPUT_CORNER_RADIUS),
             textStyle = TextStyle(
                 fontSize = 14.sp,
                 fontFamily = CustomFontFamily
@@ -142,11 +142,11 @@ private fun <T> MultiSelectionDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(max = 500.dp),
-            shape = RoundedCornerShape(FormConstants.CARD_CORNER_RADIUS),
+            shape = RoundedCornerShape(CoreConstants.CARD_CORNER_RADIUS),
             colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight)
         ) {
             Column(
-                modifier = Modifier.padding(FormConstants.CONTENT_VERTICAL_PADDING)
+                modifier = Modifier.padding(CoreConstants.CONTENT_VERTICAL_PADDING)
             ) {
                 Text(
                     text = title,
@@ -154,7 +154,7 @@ private fun <T> MultiSelectionDialog(
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = CustomFontFamily,
                     color = TextPrimaryLight,
-                    modifier = Modifier.padding(horizontal = FormConstants.CONTENT_HORIZONTAL_PADDING)
+                    modifier = Modifier.padding(horizontal = CoreConstants.CONTENT_HORIZONTAL_PADDING)
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -179,7 +179,7 @@ private fun <T> MultiSelectionDialog(
                                     }
                                 }
                                 .padding(
-                                    horizontal = FormConstants.CONTENT_HORIZONTAL_PADDING,
+                                    horizontal = CoreConstants.CONTENT_HORIZONTAL_PADDING,
                                     vertical = 12.dp
                                 ),
                             verticalAlignment = Alignment.CenterVertically
@@ -217,7 +217,7 @@ private fun <T> MultiSelectionDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = FormConstants.CONTENT_HORIZONTAL_PADDING),
+                        .padding(horizontal = CoreConstants.CONTENT_HORIZONTAL_PADDING),
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {

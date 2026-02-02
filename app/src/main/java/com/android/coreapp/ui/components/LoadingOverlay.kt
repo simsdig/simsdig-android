@@ -40,7 +40,7 @@ fun LoadingOverlay(
         ) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(FormConstants.CARD_CORNER_RADIUS))
+                    .clip(RoundedCornerShape(CoreConstants.CARD_CORNER_RADIUS))
                     .background(BackgroundPaperLight)
                     .padding(24.dp)
             ) {
@@ -50,7 +50,7 @@ fun LoadingOverlay(
                 ) {
                     CircularProgressIndicator(
                         color = Primary,
-                        modifier = Modifier.size(FormConstants.ICON_CONTAINER_SIZE)
+                        modifier = Modifier.size(CoreConstants.ICON_CONTAINER_SIZE)
                     )
                     Text(
                         text = message,

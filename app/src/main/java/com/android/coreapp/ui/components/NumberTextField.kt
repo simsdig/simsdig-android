@@ -10,9 +10,6 @@ import androidx.compose.ui.unit.sp
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.TextSecondaryLight
 
-/**
- * Number TextField - TextField khusus untuk input angka
- */
 @Composable
 fun NumberTextField(
     value: String,
@@ -26,7 +23,7 @@ fun NumberTextField(
     enabled: Boolean = true,
     suffix: String? = null
 ) {
-    CustomOutlinedTextField(
+    TextInputField(
         value = value,
         onValueChange = { newValue ->
             // Only allow digits

@@ -3,18 +3,14 @@ package com.android.coreapp.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,16 +21,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color.Companion.White
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
+import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Info
-import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Success
 import com.android.coreapp.ui.theme.Warning
 
@@ -42,72 +37,85 @@ enum class ToastType { SUCCESS, ERROR, WARNING, INFO }
 
 @Composable
 fun CustomToast(
+    visible: Boolean,
     message: String,
     type: ToastType,
-    modifier: Modifier = Modifier,
-    padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-    visible: Boolean = true,
+    modifier: Modifier = Modifier
 ) {
-    val (bgColor, iconRes) = when (type) {
-        ToastType.SUCCESS -> Pair(Success, R.drawable.ic_check_circle_24)
-        ToastType.ERROR -> Pair(Error, R.drawable.ic_error_24)
-        ToastType.WARNING -> Pair(Warning, R.drawable.ic_warning_24)
-        ToastType.INFO -> Pair(Info, R.drawable.ic_error_24)
+    val backgroundColor = when (type) {
+        ToastType.SUCCESS -> Success
+        ToastType.ERROR -> Error
+        ToastType.WARNING -> Warning
+        ToastType.INFO -> Info
+    }
 
+    val iconRes = when (type) {
+        ToastType.SUCCESS -> R.drawable.ic_check_circle_24
+        ToastType.ERROR -> R.drawable.ic_error_24
+        ToastType.WARNING -> R.drawable.ic_warning_24
+        ToastType.INFO -> R.drawable.ic_error_24 // Using error icon for info as per original code
     }
 
     AnimatedVisibility(
         visible = visible,
-        enter = slideInVertically(
-            initialOffsetY = { -it },
+        enter = fadeIn() + scaleIn(
             animationSpec = spring(
                 dampingRatio = Spring.DampingRatioMediumBouncy,
                 stiffness = Spring.StiffnessLow
             )
-        ) + fadeIn(animationSpec = tween(300)),
-        exit = slideOutVertically(
-            targetOffsetY = { -it },
-            animationSpec = tween(300)
-        ) + fadeOut(animationSpec = tween(300)),
+        ),
+        exit = fadeOut() + scaleOut(),
         modifier = modifier
-            .fillMaxWidth()
-            .padding(padding)
     ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .shadow(
-                    elevation = 8.dp,
-                    shape = RoundedCornerShape(12.dp),
-                    clip = false
-                )
                 .clip(RoundedCornerShape(12.dp))
-                .background(bgColor)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .background(backgroundColor)
+                .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Start
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     painter = painterResource(id = iconRes),
-                    contentDescription = type.name,
-                    tint = White,
-                    modifier = Modifier.size(24.dp)
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(CoreConstants.ICON_SIZE)
                 )
-
-                Spacer(modifier = Modifier.width(12.dp))
-
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = message,
-                    color = White,
-                    fontFamily = CustomFontFamily,
-                    fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp,
-                    modifier = Modifier.weight(1f)
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = CustomFontFamily,
+                    color = Color.White
                 )
             }
         }
     }
+}
+
+@Composable
+fun CoreSuccessToast(
+    visible: Boolean,
+    message: String,
+    modifier: Modifier = Modifier
+) {
+    CustomToast(visible, message, ToastType.SUCCESS, modifier)
+}
+
+@Composable
+fun CoreErrorToast(
+    visible: Boolean,
+    message: String,
+    modifier: Modifier = Modifier
+) {
+    CustomToast(visible, message, ToastType.ERROR, modifier)
+}
+
+@Composable
+fun CoreInfoToast(
+    visible: Boolean,
+    message: String,
+    modifier: Modifier = Modifier
+) {
+    CustomToast(visible, message, ToastType.INFO, modifier)
 }

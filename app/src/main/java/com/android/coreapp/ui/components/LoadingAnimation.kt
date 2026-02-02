@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.airbnb.lottie.compose.LottieAnimation
 import com.airbnb.lottie.compose.LottieCompositionSpec
@@ -35,6 +36,10 @@ fun LoadingAnimation(
         iterations = LottieConstants.IterateForever,
         modifier = modifier
             .size(300.dp)
+            .graphicsLayer(
+                scaleX = 1.15f,
+                scaleY = 1.15f
+            )
             .alpha(fadeOutAlpha)
     )
 }
