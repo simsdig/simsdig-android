@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.ui.components.DropdownOption
 import com.android.coreapp.ui.screen.letter.components.LetterType
+import com.android.domain.common.Constant
 import com.android.domain.common.Resource
 import com.android.domain.model.letter.CreatePresigned
 import com.android.domain.model.letter.LetterType as DomainLetterType
@@ -118,7 +119,6 @@ class LetterCreateViewModel(
                 }
             }
 
-            // Date/Time Pickers
             is LetterCreateEvent.ShowStartDatePicker -> {
                 _uiState.update { it.copy(isStartDatePickerVisible = true) }
             }
@@ -224,6 +224,7 @@ class LetterCreateViewModel(
                         formState = it.formState.copy(
                             attachmentFile = null,
                             attachmentFileName = "",
+                            attachmentUrl = null,
                             attachmentDescription = ""
                         )
                     )
@@ -263,11 +264,17 @@ class LetterCreateViewModel(
 
                     is Resource.Success -> {
                         val uploadUrl = resource.data?.uploadUrl
+                        val fileUrl = resource.data?.fileUrl
                         if (uploadUrl != null) {
                             val uploadSuccess = uploadFileToUrl(uploadUrl, file, mimeType, "public-read")
                             if (uploadSuccess) {
                                 _uiState.update {
-                                    it.copy(isUploadingAttachment = false)
+                                    it.copy(
+                                        isUploadingAttachment = false,
+                                        formState = it.formState.copy(
+                                            attachmentUrl = fileUrl?.let { url -> Constant.getAssetUrl(url) }
+                                        )
+                                    )
                                 }
                                 sendEffect(LetterCreateEffect.ShowToast("Berhasil mengupload lampiran"))
                             } else {
