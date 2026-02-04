@@ -20,7 +20,7 @@ import com.android.coreapp.ui.theme.DividerLight
 import com.android.coreapp.ui.theme.Primary
 
 @Composable
-fun CoreSectionCard(
+fun SectionCard(
     title: String,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
