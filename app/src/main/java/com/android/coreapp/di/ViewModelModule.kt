@@ -30,6 +30,9 @@ val viewModelModule = module {
     viewModel {
         LetterDetailViewModel(get())
     }
+    viewModel {
+        com.android.coreapp.ui.screen.letter.revise.LetterReviseViewModel(get(), get(), get(), get())
+    }
 
     viewModel {
         EditProfileViewModel(get(), get(), get(), get())

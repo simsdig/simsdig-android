@@ -20,6 +20,8 @@ import com.android.coreapp.ui.screen.login.LoginScreen
 import com.android.coreapp.ui.screen.splash.SplashScreen
 
 
+import com.android.coreapp.ui.screen.letter.revise.LetterReviseScreen
+
 @Composable
 fun NavigationGraph(startDestination: String) {
     val navController = rememberNavController()
@@ -119,6 +121,20 @@ private fun NavGraphBuilder.letterNavigation(navController: NavController) {
         }
     ) {
         LetterDetailScreen(
+            navController = navController
+        )
+    }
+
+    composable(
+        route = Screen.LetterRevise.route,
+        enterTransition = {
+            fadeIn(animationSpec = tween(400))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(300))
+        }
+    ) {
+        LetterReviseScreen(
             navController = navController
         )
     }

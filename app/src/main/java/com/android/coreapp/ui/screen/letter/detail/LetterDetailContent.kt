@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +28,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
+import com.android.coreapp.ui.components.ButtonCustom
 import com.android.coreapp.ui.components.LoadingAnimation
 import com.android.coreapp.ui.screen.letter.components.LetterDetailsCard
 import com.android.coreapp.ui.screen.letter.components.LetterHistoryTimeline
@@ -169,6 +171,15 @@ private fun LetterDetailView(
                 history = letter.history!!,
                 mapStatus = ::mapStatus,
                 formatTimestamp = ::formatTimestamp
+            )
+        }
+        
+        if (status == LetterStatus.REVISION && letter.id != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            ButtonCustom(
+                text = "Perbaiki Surat",
+                onClick = { onEvent(LetterDetailEvent.NavigateToRevise(letter.id!!)) },
+                modifier = Modifier.fillMaxWidth()
             )
         }
         
