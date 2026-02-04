@@ -8,6 +8,7 @@ import com.android.domain.common.Resource
 import com.android.domain.model.letter.CreateLetter
 import com.android.domain.model.letter.CreatePresigned
 import com.android.domain.model.letter.Letter
+import com.android.domain.model.letter.LetterActions
 import com.android.domain.model.letter.LetterDetail
 import com.android.domain.model.letter.ListRecipients
 import com.android.domain.model.letter.Presigned
@@ -164,6 +165,40 @@ class LetterRepositoryImpl (
 
             Resource.Success(letterDetail)
 
+        } catch (e: IOException) {
+            Resource.Error("Network Error: ${e.message}")
+        } catch (e: HttpException) {
+            Resource.Error("HTTP Exception: ${e.message}")
+        } catch (e: Exception) {
+            Resource.Error("Unexpected Error: ${e.message}")
+        }
+    }
+
+    override suspend fun updateLetter(letterId: String, reqLetter: LetterActions): Resource<Letter> {
+        return try {
+            val request = LetterMapper.toRequest(reqLetter)
+            val response = apiService.updateLetter(letterId, request)
+
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                return Resource.Error("HTTP Error: ${response.code()} - $msg")
+            }
+
+            val body = response.body()
+            if (body == null) {
+                return Resource.Error("Response body is null")
+            }
+
+            if (body.success != true) {
+                return Resource.Error(body.message ?: "Failed to update letter")
+            }
+
+            val letter = LetterMapper.toDomain(body)
+            if (letter == null) {
+                return Resource.Error("Failed to map letter data")
+            }
+
+            Resource.Success(letter)
         } catch (e: IOException) {
             Resource.Error("Network Error: ${e.message}")
         } catch (e: HttpException) {

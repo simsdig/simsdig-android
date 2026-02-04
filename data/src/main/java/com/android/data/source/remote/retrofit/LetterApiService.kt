@@ -1,5 +1,6 @@
 package com.android.data.source.remote.retrofit
 
+import com.android.data.source.remote.dto.request.LetterActionRequest
 import com.android.data.source.remote.dto.request.LetterRequest
 import com.android.data.source.remote.dto.request.PresignedRequest
 import com.android.data.source.remote.dto.response.LetterDetailResponse
@@ -35,5 +36,11 @@ interface LetterApiService {
 
     @GET("api/letters/recipients")
     suspend fun getListRecipients(): Response<ListRecipientsResponse>
+
+    @POST("api/letters/{letterId}/actions")
+    suspend fun updateLetter(
+        @Path("letterId") letterId: String,
+        @Body request: LetterActionRequest
+    ): Response<LetterResponse>
 
 }

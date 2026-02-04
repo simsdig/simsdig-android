@@ -27,4 +27,5 @@ val useCaseModule = module {
     factory { CreatePresignedUrlUseCase(get()) }
     factory { GetLetterDetailUseCase(get()) }
     factory { GetListrecipientsUseCase(get()) }
+    factory { com.android.domain.usecase.letter.UpdateLetterUseCase(get()) }
 }
