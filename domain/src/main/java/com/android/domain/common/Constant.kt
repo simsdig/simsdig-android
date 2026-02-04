@@ -1,9 +1,7 @@
 package com.android.domain.common
 
-import com.android.domain.BuildConfig
-
 object Constant {
-    const val BASE_URL = BuildConfig.BASE_URL
+    const val BASE_URL = "http://10.10.4.34:3000/"
     const val BASE_URL_S3 = "https://cdn01-sgp.janjianaja.net/"
 
     fun getAssetUrl(path: String): String {

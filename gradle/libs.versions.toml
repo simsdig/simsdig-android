@@ -37,6 +37,7 @@ firebaseMessaging = "25.0.1"
 googleServices = "4.4.2"
 
 # Networking
+pdfViewerFragment = "1.0.0-alpha12"
 retrofit = "2.11.0"
 converterGson = "2.11.0"
 loggingInterceptor = "4.12.0"
@@ -61,6 +62,7 @@ foundationLayoutVersion = "1.10.1"
 androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "materialIconsExtended" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+androidx-pdf-viewer-fragment = { module = "androidx.pdf:pdf-viewer-fragment", version.ref = "pdfViewerFragment" }
 dotlottie-android = { module = "com.github.LottieFiles:dotlottie-android", version.ref = "dotlottieAndroid" }
 lottie-compose = { module = "com.airbnb.android:lottie-compose", version.ref = "lottieCompose" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
