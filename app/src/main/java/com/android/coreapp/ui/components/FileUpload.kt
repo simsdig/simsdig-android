@@ -39,17 +39,17 @@ fun FileUpload(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(CoreConstants.INPUT_CORNER_RADIUS))
+            .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
             .background(Primary.copy(alpha = 0.1f))
             .clickable { onClick() }
-            .padding(CoreConstants.FIELD_VERTICAL_PADDING),
+            .padding(Dimens.FIELD_VERTICAL_PADDING),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
         Box(
             modifier = Modifier
-                .size(CoreConstants.ICON_CONTAINER_SIZE)
-                .clip(RoundedCornerShape(CoreConstants.ICON_CONTAINER_RADIUS))
+                .size(Dimens.ICON_CONTAINER_SIZE)
+                .clip(RoundedCornerShape(Dimens.ICON_CONTAINER_RADIUS))
                 .background(Primary.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) {
@@ -57,7 +57,7 @@ fun FileUpload(
                 painter = painterResource(id = icon),
                 contentDescription = null,
                 tint = Primary,
-                modifier = Modifier.size(CoreConstants.ICON_SIZE)
+                modifier = Modifier.size(Dimens.ICON_SIZE)
             )
         }
         Spacer(modifier = Modifier.width(12.dp))

@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.ButtonCustom
-import com.android.coreapp.ui.components.CoreConstants
+import com.android.coreapp.ui.components.Dimens
 import com.android.coreapp.ui.components.ImageCropDialog
 import com.android.coreapp.ui.components.LoadingOverlay
 import com.android.coreapp.ui.screen.profile.components.EditFieldSheet
@@ -169,8 +169,8 @@ fun EditProfileContent(
                             .padding(innerPadding)
                             .verticalScroll(scrollState)
                             .padding(
-                                horizontal = CoreConstants.CONTENT_HORIZONTAL_PADDING,
-                                vertical = CoreConstants.HEADER_SPACING
+                                horizontal = Dimens.CONTENT_HORIZONTAL_PADDING,
+                                vertical = Dimens.HEADER_SPACING
                             ),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
@@ -212,11 +212,11 @@ fun EditProfileContent(
                                         onEvent(EditProfileEvent.SelectField(field.id))
                                     }
                                 )
-                                Spacer(modifier = Modifier.height(CoreConstants.SECTION_SPACING))
+                                Spacer(modifier = Modifier.height(Dimens.SECTION_SPACING))
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(CoreConstants.SECTION_SPACING))
+                        Spacer(modifier = Modifier.height(Dimens.SECTION_SPACING))
                     }
                 }
             }
@@ -232,13 +232,13 @@ fun EditProfileContent(
             ModalBottomSheet(
                 onDismissRequest = { onEvent(EditProfileEvent.DismissSheet) },
                 sheetState = sheetState,
-                shape = RoundedCornerShape(topStart = CoreConstants.HEADER_SPACING, topEnd = CoreConstants.HEADER_SPACING),
+                shape = RoundedCornerShape(topStart = Dimens.HEADER_SPACING, topEnd = Dimens.HEADER_SPACING),
                 containerColor = BackgroundPaperLight,
                 dragHandle = {
                     Box(
                         modifier = Modifier
                             .padding(vertical = 12.dp)
-                            .width(CoreConstants.ICON_CONTAINER_SIZE)
+                            .width(Dimens.ICON_CONTAINER_SIZE)
                             .height(4.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(DividerLight)
@@ -256,7 +256,7 @@ fun EditProfileContent(
                     modifier = Modifier
                         .fillMaxWidth()
                         .imePadding()
-                        .padding(horizontal = CoreConstants.HEADER_SPACING)
+                        .padding(horizontal = Dimens.HEADER_SPACING)
                         .padding(bottom = 32.dp)
                  )
             }
@@ -305,7 +305,7 @@ private fun ProfileSectionCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(CoreConstants.CARD_CORNER_RADIUS))
+            .clip(RoundedCornerShape(Dimens.CARD_CORNER_RADIUS))
             .background(BackgroundPaperLight)
     ) {
         Text(
@@ -315,13 +315,13 @@ private fun ProfileSectionCard(
             fontFamily = CustomFontFamily,
             color = Primary,
             modifier = Modifier.padding(
-                horizontal = CoreConstants.SECTION_HEADER_PADDING,
+                horizontal = Dimens.SECTION_HEADER_PADDING,
                 vertical = 12.dp
             )
         )
 
         HorizontalDivider(
-            modifier = Modifier.padding(horizontal = CoreConstants.SECTION_HEADER_PADDING),
+            modifier = Modifier.padding(horizontal = Dimens.SECTION_HEADER_PADDING),
             color = DividerLight
         )
 
@@ -335,7 +335,7 @@ private fun ProfileSectionCard(
             )
             if (index < fields.lastIndex) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = CoreConstants.SECTION_HEADER_PADDING),
+                    modifier = Modifier.padding(horizontal = Dimens.SECTION_HEADER_PADDING),
                     color = DividerLight
                 )
             }

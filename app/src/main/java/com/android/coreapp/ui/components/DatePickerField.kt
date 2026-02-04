@@ -1,7 +1,6 @@
 package com.android.coreapp.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -86,7 +85,7 @@ fun DatePickerField(
                         painter = painterResource(id = R.drawable.ic_calendar_24),
                         contentDescription = "Pilih Tanggal",
                         tint = if (isError) Error else Primary,
-                        modifier = Modifier.size(CoreConstants.ICON_SIZE)
+                        modifier = Modifier.size(Dimens.ICON_SIZE)
                     )
                 }
             },
@@ -94,7 +93,7 @@ fun DatePickerField(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { showDialog = true },
-            shape = RoundedCornerShape(CoreConstants.INPUT_CORNER_RADIUS),
+            shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS),
             textStyle = TextStyle(
                 fontSize = 14.sp,
                 fontFamily = CustomFontFamily

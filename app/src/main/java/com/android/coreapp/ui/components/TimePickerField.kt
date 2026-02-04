@@ -86,7 +86,7 @@ fun TimePickerField(
                         painter = painterResource(id = R.drawable.ic_time_24),
                         contentDescription = "Pilih Waktu",
                         tint = if (isError) Error else Primary,
-                        modifier = Modifier.size(CoreConstants.ICON_SIZE)
+                        modifier = Modifier.size(Dimens.ICON_SIZE)
                     )
                 }
             },
@@ -94,7 +94,7 @@ fun TimePickerField(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { showDialog = true },
-            shape = RoundedCornerShape(CoreConstants.INPUT_CORNER_RADIUS),
+            shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS),
             textStyle = TextStyle(
                 fontSize = 14.sp,
                 fontFamily = CustomFontFamily

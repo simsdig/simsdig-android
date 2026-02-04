@@ -2,7 +2,7 @@ package com.android.coreapp.ui.components
 
 import androidx.compose.ui.unit.dp
 
-object CoreConstants {
+object Dimens {
     val CONTENT_HORIZONTAL_PADDING = 20.dp
     val CONTENT_VERTICAL_PADDING = 16.dp
     val SECTION_SPACING = 16.dp

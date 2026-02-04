@@ -78,7 +78,7 @@ fun CustomToast(
                     painter = painterResource(id = iconRes),
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.size(CoreConstants.ICON_SIZE)
+                    modifier = Modifier.size(Dimens.ICON_SIZE)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -94,7 +94,7 @@ fun CustomToast(
 }
 
 @Composable
-fun CoreSuccessToast(
+fun SuccessToast(
     visible: Boolean,
     message: String,
     modifier: Modifier = Modifier
@@ -103,7 +103,7 @@ fun CoreSuccessToast(
 }
 
 @Composable
-fun CoreErrorToast(
+fun ErrorToast(
     visible: Boolean,
     message: String,
     modifier: Modifier = Modifier
@@ -112,7 +112,7 @@ fun CoreErrorToast(
 }
 
 @Composable
-fun CoreInfoToast(
+fun InfoToast(
     visible: Boolean,
     message: String,
     modifier: Modifier = Modifier

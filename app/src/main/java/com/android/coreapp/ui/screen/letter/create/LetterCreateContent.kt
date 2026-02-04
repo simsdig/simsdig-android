@@ -36,7 +36,7 @@ import com.android.coreapp.R
 import com.android.coreapp.ui.components.ButtonCustom
 import com.android.coreapp.ui.components.DatePickerField
 import com.android.coreapp.ui.components.TimePickerField
-import com.android.coreapp.ui.components.CoreConstants
+import com.android.coreapp.ui.components.Dimens
 import com.android.coreapp.ui.components.DropdownField
 import com.android.coreapp.ui.screen.letter.components.SectionCard
 import com.android.coreapp.ui.components.TextInputField
@@ -150,10 +150,10 @@ fun LetterCreateContent(
                     .verticalScroll(scrollState)
                     .imePadding()
                     .padding(
-                        horizontal = CoreConstants.CONTENT_HORIZONTAL_PADDING,
-                        vertical = CoreConstants.HEADER_SPACING
+                        horizontal = Dimens.CONTENT_HORIZONTAL_PADDING,
+                        vertical = Dimens.HEADER_SPACING
                     ),
-                verticalArrangement = Arrangement.spacedBy(CoreConstants.SECTION_SPACING)
+                verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING)
             ) {
                 val letterType = uiState.formState.letterType
                 val showDateFields = letterType == LetterType.DISPENSATION || letterType == LetterType.DUTY_ASSIGNMENT || letterType == LetterType.CUSTOM
