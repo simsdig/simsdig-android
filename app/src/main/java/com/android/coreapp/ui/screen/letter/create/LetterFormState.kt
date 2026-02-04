@@ -13,6 +13,7 @@ data class LetterFormState(
     val attachmentDescription: String = "",
     val attachmentFile: ByteArray? = null,
     val attachmentFileName: String = "",
+    val attachmentUrl: String? = null,
     val ccList: List<String> = emptyList(),
     val isPrinted: Boolean = false
 ) {
@@ -35,6 +36,7 @@ data class LetterFormState(
             if (!attachmentFile.contentEquals(other.attachmentFile)) return false
         } else if (other.attachmentFile != null) return false
         if (attachmentFileName != other.attachmentFileName) return false
+        if (attachmentUrl != other.attachmentUrl) return false
         if (ccList != other.ccList) return false
         if (isPrinted != other.isPrinted) return false
 
@@ -52,6 +54,7 @@ data class LetterFormState(
         result = 31 * result + attachmentDescription.hashCode()
         result = 31 * result + (attachmentFile?.contentHashCode() ?: 0)
         result = 31 * result + attachmentFileName.hashCode()
+        result = 31 * result + (attachmentUrl?.hashCode() ?: 0)
         result = 31 * result + ccList.hashCode()
         result = 31 * result + isPrinted.hashCode()
         return result

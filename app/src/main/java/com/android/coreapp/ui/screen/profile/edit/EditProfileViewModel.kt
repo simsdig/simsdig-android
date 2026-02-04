@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.R
 import com.android.data.source.local.datastore.AuthPreferences
+import com.android.domain.common.Constant
 import com.android.domain.common.Resource
 import com.android.domain.model.currentuser.CurrentUser
 import com.android.domain.model.currentuser.UpdateCurrentUserRequest
@@ -140,7 +141,7 @@ class EditProfileViewModel(
             }
 
             is EditProfileEvent.ClearToasts -> {
-                // Not really needed if handled by effects or transient state, 
+                // Not really needed if handled by effects or transient state,
                 // but if using state for toasts (like in original), we clear it.
                 // Here we use Effects for toasts, so this might be unused.
             }
@@ -191,14 +192,12 @@ class EditProfileViewModel(
             _uiState.update { it.copy(validationError = error) }
             return
         }
-        
-        // Convert back to format needed for API (e.g. ISO Date)
+
         val finalValue = when (activeField.fieldType) {
             FieldType.DATE -> parseDisplayToIso(editingValue)
             else -> editingValue
         }
 
-        // Update local state temporarily
         val currentFields = _uiState.value.profileFields
         val updatedFields = currentFields.map { 
             if (it.id == activeField.id) it.copy(value = finalValue) else it 
@@ -213,7 +212,6 @@ class EditProfileViewModel(
             ) 
         }
 
-        // Save to server
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
             
@@ -276,7 +274,7 @@ class EditProfileViewModel(
                         is Resource.Success -> {
                             loadCurrentUser(forceRefresh = true)
                             resource.data?.uploadImage?.let { imageUrl ->
-                                authPreferences.saveUserProfile(imageUrl)
+                                authPreferences.saveUserProfile(Constant.getAssetUrl(imageUrl))
                             }
                             _uiState.update { it.copy(isUploadingImage = false) }
                             _effect.send(EditProfileEffect.ShowToast("Foto berhasil diperbarui"))
@@ -300,7 +298,6 @@ class EditProfileViewModel(
         val userInfo = currentUser.user
         val profile = currentUser.profile
 
-        // === ACCOUNT INFO SECTION ===
         fields.add(
             EditProfileField(
                 id = "name",
