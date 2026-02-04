@@ -38,7 +38,7 @@ import com.android.coreapp.ui.components.DatePickerField
 import com.android.coreapp.ui.components.TimePickerField
 import com.android.coreapp.ui.components.CoreConstants
 import com.android.coreapp.ui.components.DropdownField
-import com.android.coreapp.ui.screen.letter.components.CoreSectionCard
+import com.android.coreapp.ui.screen.letter.components.SectionCard
 import com.android.coreapp.ui.components.TextInputField
 import com.android.coreapp.ui.components.LoadingOverlay
 import com.android.coreapp.ui.components.MultiPickerField
@@ -156,14 +156,11 @@ fun LetterCreateContent(
                 verticalArrangement = Arrangement.spacedBy(CoreConstants.SECTION_SPACING)
             ) {
                 val letterType = uiState.formState.letterType
-                val showCcSection = letterType == LetterType.DISPENSATION || letterType == LetterType.CUSTOM
-                val showDateFields = letterType == LetterType.DISPENSATION ||
-                        letterType == LetterType.DUTY_ASSIGNMENT ||
-                        letterType == LetterType.CUSTOM
+                val showDateFields = letterType == LetterType.DISPENSATION || letterType == LetterType.DUTY_ASSIGNMENT || letterType == LetterType.CUSTOM
                 val showTimeFields = letterType == LetterType.EXIT_PERMIT || letterType == LetterType.CUSTOM
                 val showWaktuPelaksanaanSection = showDateFields || showTimeFields
 
-                CoreSectionCard(title = "Informasi Surat") {
+                SectionCard(title = "Informasi Surat") {
                     DropdownField(
                         label = "Jenis Surat",
                         selectedValue = uiState.formState.letterType,
@@ -204,7 +201,7 @@ fun LetterCreateContent(
                 }
 
                 if (showWaktuPelaksanaanSection) {
-                    CoreSectionCard(title = "Waktu Pelaksanaan") {
+                    SectionCard(title = "Waktu Pelaksanaan") {
                         if (showDateFields) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -261,22 +258,20 @@ fun LetterCreateContent(
                     }
                 }
 
-                // Section 3: Penerima Tambahan
-                if (showCcSection) {
-                    CoreSectionCard(title = "Penerima Tambahan (Opsional)") {
-                        MultiPickerField(
-                            label = "Tembusan (CC)",
-                            selectedValues = uiState.formState.ccList,
-                            options = uiState.studentOptions,
-                            onValuesChanged = { onEvent(LetterCreateEvent.UpdateCcList(it)) },
-                            placeholder = "Cari nama siswa..."
-                        )
-                    }
+                // Section 3: Penerima Surat
+                SectionCard(title = "Penerima Surat") {
+                    MultiPickerField(
+                        label = "Tembusan (CC)",
+                        selectedValues = uiState.formState.ccList,
+                        options = uiState.studentOptions,
+                        onValuesChanged = { onEvent(LetterCreateEvent.UpdateCcList(it)) },
+                        placeholder = "Cari nama siswa..."
+                    )
                 }
 
                 // Section 4: Lampiran
-                CoreSectionCard(
-                    title = "Lampiran Pendukung"
+                SectionCard(
+                    title = "Lampiran Pendukung (Opsional)"
                 ) {
                     if (uiState.isUploadingAttachment) {
                         Box(
@@ -319,7 +314,7 @@ fun LetterCreateContent(
                 }
 
                 // Section 5: Ambil surat di tempat
-                CoreSectionCard(title = "Opsi Cetak") {
+                SectionCard(title = "Opsi Cetak") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

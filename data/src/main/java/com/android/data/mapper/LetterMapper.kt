@@ -127,8 +127,8 @@ object LetterMapper {
         }
     }
 
-    fun toDomainListRecipients(response: List<ListRecipientsResponse>): List<ListRecipients> {
-        return response.flatMap { it.result ?: emptyList() }.map { it!!.toListRecipients() }
+    fun toDomainListRecipients(response: ListRecipientsResponse): List<ListRecipients> {
+        return response.result?.mapNotNull { it?.toListRecipients() } ?: emptyList()
     }
 
     fun toDomain(responsePresigned: PresignedResponse): Presigned {

@@ -15,7 +15,7 @@ import retrofit2.http.Path
 
 interface LetterApiService {
 
-    @POST("api/letter")
+    @POST("api/letters")
     suspend fun createLetter(
         @Body request: LetterRequest
     ): Response<LetterResponse>
@@ -34,6 +34,6 @@ interface LetterApiService {
     ): Response<PresignedResponse>
 
     @GET("api/letters/recipients")
-    suspend fun getListRecipients(): Response<List<ListRecipientsResponse>>
+    suspend fun getListRecipients(): Response<ListRecipientsResponse>
 
 }

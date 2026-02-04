@@ -22,7 +22,7 @@ val viewModelModule = module {
         HomeViewModel(get(), get(), get(), get())
     }
     viewModel {
-        LetterCreateViewModel(get(), get(), get(), get())
+        LetterCreateViewModel(get(), get(), get(), get(), get())
     }
     viewModel {
         LetterListViewModel(get())
