@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
@@ -66,21 +67,12 @@ fun LetterReplyCard(result: String) {
                 )
             }
             
-            Text(
-                text = result,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = Success,
-                fontFamily = CustomFontFamily
-            )
-            
             AttachmentItem(
-                fileName = "Surat_Balasan.pdf",
-                fileSize = "182 KB",
-                url = "https://example.com/reply.pdf",
+                fileName = result,
+                url = result,
                 onPreview = {
-                    previewUrl = "https://example.com/reply.pdf"
-                    previewFileName = "Surat_Balasan.pdf"
+                    previewUrl = result
+                    previewFileName = result
                     showPreview = true
                 }
             )
@@ -99,4 +91,10 @@ fun LetterReplyCard(result: String) {
             }
         )
     }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun LetterReplyVardPreview(modifier: Modifier = Modifier) {
+    LetterReplyCard(result = "https://janjianaja.sgp1.cdn.digitaloceanspaces.com/core/letters/1770170482069-65d269faaf9898a9/images.jpeg")
 }

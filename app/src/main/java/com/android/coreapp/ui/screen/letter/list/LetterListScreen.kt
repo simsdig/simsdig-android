@@ -28,6 +28,19 @@ fun LetterListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     
+    // Observe refresh flag from navigation
+    val refreshNeeded by navController.currentBackStackEntry
+        ?.savedStateHandle
+        ?.getStateFlow("refresh", false)
+        ?.collectAsState() ?: remember { mutableStateOf(false) }
+
+    LaunchedEffect(refreshNeeded) {
+        if (refreshNeeded) {
+            viewModel.onEvent(LetterListEvent.Refresh)
+            navController.currentBackStackEntry?.savedStateHandle?.set("refresh", false)
+        }
+    }
+    
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(key1 = true) {

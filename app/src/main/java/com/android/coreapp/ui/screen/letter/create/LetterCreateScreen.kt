@@ -39,6 +39,7 @@ fun LetterCreateScreen(
                     isToastError = effect.isError
                 }
                 is LetterCreateEffect.NavigateBack -> {
+                    navController.previousBackStackEntry?.savedStateHandle?.set("refresh", true)
                     navController.popBackStack()
                 }
             }

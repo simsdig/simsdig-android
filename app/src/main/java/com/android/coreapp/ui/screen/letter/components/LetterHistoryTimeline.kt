@@ -220,8 +220,7 @@ private fun TimelineItem(
             // Attachment
             if (!historyItem.attachment.isNullOrEmpty()) {
                 AttachmentItem(
-                    fileName = "Lampiran.pdf",
-                    fileSize = "128 KB",
+                    fileName = historyItem.attachment.toString(),
                     url = historyItem.attachment!!,
                     onPreview = {
                         previewUrl = historyItem.attachment.toString()
