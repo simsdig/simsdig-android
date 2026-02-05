@@ -156,9 +156,12 @@ fun LetterCreateContent(
                 verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING)
             ) {
                 val letterType = uiState.formState.letterType
-                val showDateFields = letterType == LetterType.DISPENSATION || letterType == LetterType.DUTY_ASSIGNMENT || letterType == LetterType.CUSTOM
+                val showDateFields = letterType == LetterType.DISPENSATION ||
+                        letterType == LetterType.DUTY_ASSIGNMENT ||
+                        letterType == LetterType.CUSTOM
+                val showSingleDateField = letterType == LetterType.EXIT_PERMIT
                 val showTimeFields = letterType == LetterType.EXIT_PERMIT || letterType == LetterType.CUSTOM
-                val showWaktuPelaksanaanSection = showDateFields || showTimeFields
+                val showWaktuPelaksanaanSection = showDateFields || showTimeFields || showSingleDateField
 
                 SectionCard(title = "Informasi Surat") {
                     DropdownField(
@@ -202,6 +205,21 @@ fun LetterCreateContent(
 
                 if (showWaktuPelaksanaanSection) {
                     SectionCard(title = "Waktu Pelaksanaan") {
+                        if (showSingleDateField) {
+                            DatePickerField(
+                                label = "Tanggal Izin",
+                                value = uiState.formState.startDate,
+                                onDateSelected = { 
+                                    onEvent(LetterCreateEvent.SelectStartDate(it))
+                                    onEvent(LetterCreateEvent.SelectEndDate(it))
+                                },
+                                isError = uiState.formErrors.startDate != null,
+                                errorMessage = uiState.formErrors.startDate,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+
                         if (showDateFields) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -271,7 +289,7 @@ fun LetterCreateContent(
 
                 // Section 4: Lampiran
                 SectionCard(
-                    title = "Lampiran Pendukung (Opsional)"
+                    title = "Lampiran Pendukung"
                 ) {
                     if (uiState.isUploadingAttachment) {
                         Box(
@@ -292,6 +310,8 @@ fun LetterCreateContent(
                             value = uiState.formState.attachmentFileName,
                             onValueChange = {},
                             readOnly = true,
+                            isError = uiState.formErrors.attachment != null,
+                            errorMessage = uiState.formErrors.attachment,
                             trailingIcon = {
                                 IconButton(onClick = { onEvent(LetterCreateEvent.RemoveAttachment) }) {
                                     Icon(
@@ -308,7 +328,9 @@ fun LetterCreateContent(
                             subtitle = "Format File PNG, JPEG, JPG atau PDF(Maks. 5MB)",
                             onClick = {
                                 filePickerLauncher.launch("*/*")
-                            }
+                            },
+                            isError = uiState.formErrors.attachment != null,
+                            errorMessage = uiState.formErrors.attachment
                         )
                     }
                 }
@@ -357,14 +379,5 @@ fun LetterCreateContent(
                 message = "Sedang mengirim..."
             )
         }
-
-        // Dialogs
-
-
-
-
-
-
-
     }
 }

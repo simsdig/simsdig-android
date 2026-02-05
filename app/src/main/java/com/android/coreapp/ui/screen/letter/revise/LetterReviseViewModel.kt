@@ -281,14 +281,11 @@ class LetterReviseViewModel(
     private fun splitDateTime(isoString: String?): Pair<String, String> {
         if (isoString.isNullOrBlank()) return Pair("", "")
         return try {
-            // Try parsing various ISO formats
             val dateTime = try {
                 LocalDateTime.parse(isoString, DateTimeFormatter.ISO_DATE_TIME)
             } catch (e: DateTimeParseException) {
-                // Fallback or handle Z
                  LocalDateTime.parse(isoString.replace("Z", ""), DateTimeFormatter.ISO_DATE_TIME)
             }
-            
             val date = dateTime.toLocalDate().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
             val time = dateTime.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm"))
             Pair(date, time)
@@ -315,7 +312,7 @@ class LetterReviseViewModel(
             LetterType.DISPENSATION -> "Dispensasi"
             LetterType.ACTIVE_STUDENT -> "Aktif Siswa"
             LetterType.RECOMMENDATION -> "Rekomendasi"
-            LetterType.CUSTOM -> "Lainnya"
+            LetterType.CUSTOM -> "Kustomisasi"
         }
     }
 

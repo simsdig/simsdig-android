@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -189,9 +190,16 @@ class LetterCreateViewModel(
 
             is LetterCreateEvent.SelectStartTime -> {
                 _uiState.update {
+                    val newTime = event.time
+                    val endTime = it.formState.endTime
+                    val timeError = validateTimeLogic(newTime, endTime)
+
                     it.copy(
-                        formState = it.formState.copy(startTime = event.time),
-                        formErrors = it.formErrors.copy(startTime = null),
+                        formState = it.formState.copy(startTime = newTime),
+                        formErrors = it.formErrors.copy(
+                            startTime = null,
+                            endTime = timeError
+                        ),
                         isStartTimePickerVisible = false
                     )
                 }
@@ -199,9 +207,13 @@ class LetterCreateViewModel(
 
             is LetterCreateEvent.SelectEndTime -> {
                 _uiState.update {
+                    val startTime = it.formState.startTime
+                    val newTime = event.time
+                    val timeError = validateTimeLogic(startTime, newTime)
+
                     it.copy(
-                        formState = it.formState.copy(endTime = event.time),
-                        formErrors = it.formErrors.copy(endTime = null),
+                        formState = it.formState.copy(endTime = newTime),
+                        formErrors = it.formErrors.copy(endTime = timeError),
                         isEndTimePickerVisible = false
                     )
                 }
@@ -431,6 +443,9 @@ class LetterCreateViewModel(
         val dateError =
             if (dateRequired) validateDateLogic(formState.startDate, formState.endDate) else null
 
+        val timeError =
+            if (timeRequired) validateTimeLogic(formState.startTime, formState.endTime) else null
+
         val errors = LetterFormErrors(
             letterType = if (formState.letterType == null) "Pilih jenis surat" else null,
             title = when {
@@ -448,7 +463,8 @@ class LetterCreateViewModel(
             startDate = if (dateRequired && formState.startDate.isBlank()) "Tanggal mulai wajib diisi" else null,
             endDate = if (dateRequired && formState.endDate.isBlank()) "Tanggal selesai wajib diisi" else dateError,
             startTime = if (timeRequired && formState.startTime.isBlank()) "Waktu mulai wajib diisi" else null,
-            endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else null
+            endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else timeError,
+            attachment = if (formState.attachmentUrl.isNullOrBlank()) "Lampiran pendukung wajib diunggah" else null
         )
 
         val isCcValid = if (ccRequired) formState.ccList.isNotEmpty() else true
@@ -471,7 +487,23 @@ class LetterCreateViewModel(
                 errors.startDate == null &&
                 errors.endDate == null &&
                 errors.startTime == null &&
-                errors.endTime == null
+                errors.endTime == null &&
+                errors.attachment == null
+    }
+
+    private fun validateTimeLogic(startTime: String, endTime: String): String? {
+        if (startTime.isNotBlank() && endTime.isNotBlank()) {
+            try {
+                val start = LocalTime.parse(startTime)
+                val end = LocalTime.parse(endTime)
+                if (end.isBefore(start)) {
+                    return "Waktu kembali tidak boleh kurang dari waktu mulai"
+                }
+            } catch (e: Exception) {
+                return null
+            }
+        }
+        return null
     }
 
     private fun submitLetter() {
