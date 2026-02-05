@@ -26,6 +26,7 @@ import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Info
 import com.android.coreapp.ui.theme.Secondary
 import com.android.coreapp.ui.theme.Success
+import com.android.coreapp.ui.theme.TextSecondaryLight
 import com.android.coreapp.ui.theme.Warning
 
 @Composable
@@ -69,5 +70,6 @@ private fun getStatusAttributes(status: LetterStatus): Triple<Color, Int, String
         LetterStatus.APPROVED -> Triple(Success, R.drawable.ic_check_circle_24, "Disetujui")
         LetterStatus.REJECTED -> Triple(Error, R.drawable.ic_cancel_24, "Ditolak")
         LetterStatus.REVISION -> Triple(Info, R.drawable.ic_revision_24, "Revisi")
+        LetterStatus.CANCELLED -> Triple(TextSecondaryLight, R.drawable.ic_cancel_24, "Dibatalkan")
     }
 }

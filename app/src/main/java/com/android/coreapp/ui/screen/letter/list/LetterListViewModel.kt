@@ -119,6 +119,7 @@ class LetterListViewModel(
             "APPROVED" -> LetterStatus.APPROVED
             "REJECTED" -> LetterStatus.REJECTED
             "REVISION" -> LetterStatus.REVISION
+            "CANCELLED" -> LetterStatus.CANCELLED
             else -> LetterStatus.PENDING
         }
     }
@@ -168,6 +169,7 @@ class LetterListViewModel(
                 "Disetujui" -> letter.status == LetterStatus.APPROVED
                 "Ditolak" -> letter.status == LetterStatus.REJECTED
                 "Revisi" -> letter.status == LetterStatus.REVISION
+                "Dibatalkan" -> letter.status == LetterStatus.CANCELLED
                 else -> true
             }
             matchesSearch && matchesFilter

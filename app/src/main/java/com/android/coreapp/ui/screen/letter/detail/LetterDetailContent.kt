@@ -45,6 +45,7 @@ import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
+import com.android.domain.model.letter.LetterDetail
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -115,7 +116,7 @@ fun LetterDetailContent(
 
 @Composable
 private fun LetterDetailView(
-    letter: com.android.domain.model.letter.LetterDetail,
+    letter: LetterDetail,
     onEvent: (LetterDetailEvent) -> Unit
 ) {
     val status = remember(letter.status) { mapStatus(letter.status) }
@@ -135,6 +136,7 @@ private fun LetterDetailView(
             letterType = letterType,
             status = status,
             approvalDate = letter.letterDate,
+            letterResult = letter.letterResult,
             formatDate = ::formatDate
         )
 
@@ -146,10 +148,14 @@ private fun LetterDetailView(
         }
 
         if (!letter.beginDate.isNullOrEmpty() || !letter.endDate.isNullOrEmpty()) {
+            val showTime = letterType == LetterType.EXIT_PERMIT || letterType == LetterType.CUSTOM
             LetterTimePeriodCard(
                 startDate = letter.beginDate,
                 endDate = letter.endDate,
-                formatDate = ::formatDate
+                formatDate = ::formatDate,
+                startTime = if (showTime) formatTime(letter.beginDate) else null,
+                endTime = if (showTime) formatTime(letter.endDate) else null,
+                isSingleDate = letterType == LetterType.EXIT_PERMIT
             )
         }
 
@@ -157,10 +163,6 @@ private fun LetterDetailView(
             reason = letter.reason,
             attachment = letter.attachment
         )
-
-        if (!letter.letterResult.isNullOrEmpty()) {
-            LetterReplyCard(result = letter.letterResult!!)
-        }
 
         if (!letter.recipients.isNullOrEmpty()) {
             LetterRecipientsCard(recipients = letter.recipients!!)
@@ -228,17 +230,18 @@ private fun mapStatus(status: String?): LetterStatus {
         "APPROVED" -> LetterStatus.APPROVED
         "REJECTED" -> LetterStatus.REJECTED
         "REVISION" -> LetterStatus.REVISION
+        "CANCELLED" -> LetterStatus.CANCELLED
         else -> LetterStatus.PENDING
     }
 }
 
 private fun mapLetterType(type: String?): LetterType {
-    return when (type) {
-        "SURAT_TUGAS" -> LetterType.DUTY_ASSIGNMENT
-        "SURAT_IZIN_KELUAR" -> LetterType.EXIT_PERMIT
-        "SURAT_DISPENSASI" -> LetterType.DISPENSATION
-        "SURAT_KET_AKTIF" -> LetterType.ACTIVE_STUDENT
-        "SURAT_REKOMENDASI" -> LetterType.RECOMMENDATION
+    return when (type?.uppercase()) {
+        "SURAT_TUGAS", "DUTY_ASSIGNMENT" -> LetterType.DUTY_ASSIGNMENT
+        "SURAT_IZIN_KELUAR", "EXIT_PERMIT" -> LetterType.EXIT_PERMIT
+        "SURAT_DISPENSASI", "DISPENSATION" -> LetterType.DISPENSATION
+        "SURAT_KET_AKTIF", "ACTIVE_STUDENT" -> LetterType.ACTIVE_STUDENT
+        "SURAT_REKOMENDASI", "RECOMMENDATION" -> LetterType.RECOMMENDATION
         else -> LetterType.CUSTOM
     }
 }
@@ -300,4 +303,31 @@ private fun formatTimestamp(timestamp: String?): String {
     }
     
     return timestamp
+}
+
+private fun formatTime(dateString: String?): String {
+    if (dateString.isNullOrBlank()) return "-"
+    
+    val inputFormats = listOf(
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", INDONESIA_LOCALE),
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", INDONESIA_LOCALE),
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", INDONESIA_LOCALE),
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", INDONESIA_LOCALE)
+    )
+    
+    val outputFormat = SimpleDateFormat("HH:mm", INDONESIA_LOCALE)
+    
+    for (format in inputFormats) {
+        try {
+            format.isLenient = false
+            val date = format.parse(dateString)
+            if (date != null) {
+                return outputFormat.format(date)
+            }
+        } catch (_: Exception) {
+            continue
+        }
+    }
+    
+    return "-"
 }
