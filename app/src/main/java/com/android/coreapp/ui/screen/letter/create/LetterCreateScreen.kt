@@ -14,8 +14,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.android.coreapp.ui.components.CoreErrorToast
-import com.android.coreapp.ui.components.CoreSuccessToast
+import com.android.coreapp.ui.components.ErrorToast
+import com.android.coreapp.ui.components.SuccessToast
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -39,13 +39,13 @@ fun LetterCreateScreen(
                     isToastError = effect.isError
                 }
                 is LetterCreateEffect.NavigateBack -> {
+                    navController.previousBackStackEntry?.savedStateHandle?.set("refresh", true)
                     navController.popBackStack()
                 }
             }
         }
     }
 
-    // Auto dismiss toast
     LaunchedEffect(toastMessage) {
         if (toastMessage != null) {
             delay(3000)
@@ -59,7 +59,7 @@ fun LetterCreateScreen(
             onEvent = viewModel::onEvent
         )
 
-        CoreSuccessToast(
+        SuccessToast(
             visible = toastMessage != null && !isToastError,
             message = toastMessage ?: "",
             modifier = Modifier
@@ -67,7 +67,7 @@ fun LetterCreateScreen(
                 .padding(top = 80.dp)
         )
 
-        CoreErrorToast(
+        ErrorToast(
             visible = toastMessage != null && isToastError,
             message = toastMessage ?: "",
             modifier = Modifier

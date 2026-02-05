@@ -33,7 +33,10 @@ import com.android.coreapp.ui.theme.TextSecondaryLight
 fun LetterTimePeriodCard(
     startDate: String?,
     endDate: String?,
-    formatDate: (String?) -> String
+    formatDate: (String?) -> String,
+    startTime: String? = null,
+    endTime: String? = null,
+    isSingleDate: Boolean = false
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -68,27 +71,60 @@ fun LetterTimePeriodCard(
             
             HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
             
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Start Date
-                TimeItem(
-                    label = "Tanggal Mulai",
-                    date = startDate,
-                    icon = R.drawable.ic_calendar_24,
-                    formatDate = formatDate,
-                    modifier = Modifier.weight(1f)
-                )
-                
-                // End Date
-                TimeItem(
-                    label = "Tanggal Akhir",
-                    date = endDate,
-                    icon = R.drawable.ic_calendar_24,
-                    formatDate = formatDate,
-                    modifier = Modifier.weight(1f)
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (isSingleDate) {
+                    // Single Date Display (e.g. for Exit Permit)
+                    TimeItem(
+                        label = "Tanggal Izin",
+                        value = formatDate(startDate),
+                        icon = R.drawable.ic_calendar_24,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // Start Date
+                        TimeItem(
+                            label = "Tanggal Mulai",
+                            value = formatDate(startDate),
+                            icon = R.drawable.ic_calendar_24,
+                            modifier = Modifier.weight(1f)
+                        )
+                        
+                        // End Date
+                        TimeItem(
+                            label = "Tanggal Akhir",
+                            value = formatDate(endDate),
+                            icon = R.drawable.ic_calendar_24,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                if (!startTime.isNullOrEmpty() || !endTime.isNullOrEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        // Start Time
+                        TimeItem(
+                            label = "Waktu Mulai",
+                            value = startTime ?: "-",
+                            icon = R.drawable.ic_time_24,
+                            modifier = Modifier.weight(1f)
+                        )
+                        
+                        // End Time
+                        TimeItem(
+                            label = "Waktu Akhir",
+                            value = endTime ?: "-",
+                            icon = R.drawable.ic_time_24,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         }
     }
@@ -97,9 +133,8 @@ fun LetterTimePeriodCard(
 @Composable
 private fun TimeItem(
     label: String,
-    date: String?,
+    value: String,
     icon: Int,
-    formatDate: (String?) -> String,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -130,7 +165,7 @@ private fun TimeItem(
                 )
             }
             Text(
-                text = formatDate(date),
+                text = value,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = TextPrimaryLight,

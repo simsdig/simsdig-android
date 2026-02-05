@@ -29,7 +29,7 @@ data class LetterListState(
     val filteredLetters: List<LetterItemData> = emptyList(),
     val searchQuery: String = "",
     val selectedFilter: String = "Semua",
-    val filterOptions: List<String> = listOf("Semua", "Menunggu", "Diproses", "Disetujui", "Ditolak", "Revisi"),
+    val filterOptions: List<String> = listOf("Semua", "Menunggu", "Diproses", "Disetujui", "Ditolak", "Revisi", "Dibatalkan"),
     val isFilterMenuExpanded: Boolean = false,
     val error: String? = null
 )

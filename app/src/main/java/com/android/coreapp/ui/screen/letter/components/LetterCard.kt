@@ -37,7 +37,7 @@ import com.android.coreapp.ui.theme.TextSecondaryLight
 import com.android.coreapp.ui.theme.Warning
 
 enum class LetterStatus {
-    PROCESS, PENDING, APPROVED, REJECTED, REVISION
+    PROCESS, PENDING, APPROVED, REJECTED, REVISION, CANCELLED
 }
 
 enum class LetterType {
@@ -114,29 +114,13 @@ fun LetterCard(
                 }
             }
 
-//            Spacer(modifier = Modifier.height(6.dp))
-//
-//            // Description
-//            Text(
-//                text = letter.description,
-//                fontSize = 13.sp,
-//                fontWeight = FontWeight.Normal,
-//                fontFamily = CustomFontFamily,
-//                color = TextPrimaryLight.copy(alpha = 0.8f),
-//                maxLines = 3,
-//                overflow = TextOverflow.Ellipsis,
-//                lineHeight = 18.sp
-//            )
-
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Dense Footer
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Type Badge
                 Box(
                     modifier = Modifier
                         .background(Info.copy(alpha = 0.1f), RoundedCornerShape(4.dp))
@@ -214,6 +198,7 @@ private fun getStatusInfo(status: LetterStatus): Triple<Color, Int, String> {
         LetterStatus.APPROVED -> Triple(Success, R.drawable.ic_check_circle_24, "Disetujui")
         LetterStatus.REJECTED -> Triple(Error, R.drawable.ic_cancel_24, "Ditolak")
         LetterStatus.REVISION -> Triple(Info, R.drawable.ic_revision_24, "Revisi")
+        LetterStatus.CANCELLED -> Triple(Error, R.drawable.ic_cancel_24, "Dibatalkan")
     }
 }
 
@@ -224,7 +209,7 @@ private fun getLetterTypeText(type: LetterType): String {
         LetterType.RECOMMENDATION -> "Rekomendasi"
         LetterType.ACTIVE_STUDENT -> "Aktif Siswa"
         LetterType.DUTY_ASSIGNMENT -> "Tugas"
-        LetterType.CUSTOM -> "Lainnya"
+        LetterType.CUSTOM -> "Kustomisasi"
     }
 }
 

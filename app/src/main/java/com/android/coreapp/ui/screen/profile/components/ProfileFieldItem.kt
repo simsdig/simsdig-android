@@ -24,7 +24,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
-import com.android.coreapp.ui.components.CoreConstants
+import com.android.coreapp.ui.components.Dimens
 import com.android.coreapp.ui.screen.profile.edit.EditProfileField
 import com.android.coreapp.ui.screen.profile.edit.FieldType
 import com.android.coreapp.ui.screen.profile.edit.formatPhoneForDisplay
@@ -65,15 +65,15 @@ fun ProfileFieldItem(
                 }
             )
             .padding(
-                horizontal = CoreConstants.SECTION_HEADER_PADDING,
-                vertical = CoreConstants.FIELD_VERTICAL_PADDING
+                horizontal = Dimens.SECTION_HEADER_PADDING,
+                vertical = Dimens.FIELD_VERTICAL_PADDING
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(CoreConstants.ICON_CONTAINER_SIZE)
-                .clip(RoundedCornerShape(CoreConstants.ICON_CONTAINER_RADIUS))
+                .size(Dimens.ICON_CONTAINER_SIZE)
+                .clip(RoundedCornerShape(Dimens.ICON_CONTAINER_RADIUS))
                 .background(if (field.isEditable) Primary.copy(alpha = 0.1f) else DividerLight),
             contentAlignment = Alignment.Center
         ) {
@@ -81,7 +81,7 @@ fun ProfileFieldItem(
                 painter = icon,
                 contentDescription = null,
                 tint = if (field.isEditable) Primary else TextSecondaryLight,
-                modifier = Modifier.size(CoreConstants.ICON_SIZE)
+                modifier = Modifier.size(Dimens.ICON_SIZE)
             )
         }
 
@@ -111,7 +111,7 @@ fun ProfileFieldItem(
                 painter = painterResource(id = R.drawable.ic_edit_24),
                 contentDescription = "Edit ${field.label}",
                 tint = Primary.copy(alpha = 0.7f),
-                modifier = Modifier.size(CoreConstants.ICON_SIZE)
+                modifier = Modifier.size(Dimens.ICON_SIZE)
             )
         }
     }

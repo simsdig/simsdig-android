@@ -109,12 +109,11 @@ fun LetterDetailsCard(
                         fontFamily = CustomFontFamily
                     )
                     AttachmentItem(
-                        fileName = "Lampiran.pdf",
-                        fileSize = "245 KB",
+                        fileName = attachment,
                         url = attachment,
                         onPreview = {
                             previewUrl = attachment
-                            previewFileName = "Lampiran.pdf"
+                            previewFileName = attachment
                             showPreview = true
                         }
                     )

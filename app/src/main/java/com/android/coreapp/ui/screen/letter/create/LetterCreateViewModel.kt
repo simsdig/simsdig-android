@@ -7,11 +7,13 @@ import com.android.coreapp.ui.components.DropdownOption
 import com.android.coreapp.ui.screen.letter.components.LetterType
 import com.android.domain.common.Constant
 import com.android.domain.common.Resource
+import com.android.domain.model.letter.CreateLetter
 import com.android.domain.model.letter.CreatePresigned
 import com.android.domain.model.letter.LetterType as DomainLetterType
 import com.android.domain.usecase.letter.CreateLetterUseCase
 import com.android.domain.usecase.letter.CreatePresignedUrlUseCase
 import com.android.domain.usecase.letter.GetAvailableLetterTypesUseCase
+import com.android.domain.usecase.letter.GetListrecipientsUseCase
 import com.android.domain.usecase.letter.GetUserLettersUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -22,6 +24,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -33,7 +36,8 @@ class LetterCreateViewModel(
     private val createLetterUseCase: CreateLetterUseCase,
     private val getUserLettersUseCase: GetUserLettersUseCase,
     private val getAvailableLetterTypesUseCase: GetAvailableLetterTypesUseCase,
-    private val createPresignedUrlUseCase: CreatePresignedUrlUseCase
+    private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
+    private val getListrecipientsUseCase: GetListrecipientsUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LetterCreateUiState())
@@ -62,7 +66,7 @@ class LetterCreateViewModel(
     fun onEvent(event: LetterCreateEvent) {
         when (event) {
             is LetterCreateEvent.UpdateLetterType -> {
-                val currentDate = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                val currentDate = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
                 val isExitPermit = event.type == LetterType.EXIT_PERMIT
 
                 _uiState.update {
@@ -186,9 +190,16 @@ class LetterCreateViewModel(
 
             is LetterCreateEvent.SelectStartTime -> {
                 _uiState.update {
+                    val newTime = event.time
+                    val endTime = it.formState.endTime
+                    val timeError = validateTimeLogic(newTime, endTime)
+
                     it.copy(
-                        formState = it.formState.copy(startTime = event.time),
-                        formErrors = it.formErrors.copy(startTime = null),
+                        formState = it.formState.copy(startTime = newTime),
+                        formErrors = it.formErrors.copy(
+                            startTime = null,
+                            endTime = timeError
+                        ),
                         isStartTimePickerVisible = false
                     )
                 }
@@ -196,9 +207,13 @@ class LetterCreateViewModel(
 
             is LetterCreateEvent.SelectEndTime -> {
                 _uiState.update {
+                    val startTime = it.formState.startTime
+                    val newTime = event.time
+                    val timeError = validateTimeLogic(startTime, newTime)
+
                     it.copy(
-                        formState = it.formState.copy(endTime = event.time),
-                        formErrors = it.formErrors.copy(endTime = null),
+                        formState = it.formState.copy(endTime = newTime),
+                        formErrors = it.formErrors.copy(endTime = timeError),
                         isEndTimePickerVisible = false
                     )
                 }
@@ -294,6 +309,32 @@ class LetterCreateViewModel(
         }
     }
 
+    private fun getListRecipients() {
+        viewModelScope.launch {
+            when (val result = getListrecipientsUseCase()) {
+                is Resource.Success -> {
+                    val recipients = result.data ?: emptyList()
+                    val recipientOptions = recipients.mapNotNull { recipient ->
+                        if (recipient.id != null && recipient.name != null) {
+                            DropdownOption(recipient.id!!, recipient.name!!)
+                        } else {
+                            null
+                        }
+                    }
+
+                    _uiState.update {
+                        it.copy(studentOptions = recipientOptions)
+                    }
+                }
+                is Resource.Error -> {
+                    Log.e("LetterCreateViewModel", "Error fetching recipients: ${result.message}")
+                    sendEffect(LetterCreateEffect.ShowToast(result.message ?: "Gagal memuat daftar penerima", true))
+                }
+                else -> {}
+            }
+        }
+    }
+
     private suspend fun uploadFileToUrl(
         url: String,
         file: ByteArray,
@@ -345,23 +386,11 @@ class LetterCreateViewModel(
                 }
             }
 
-            val dummyStudents = listOf(
-                DropdownOption("Siswa 1", "Ahmad"),
-                DropdownOption("Siswa 2", "Budi"),
-                DropdownOption("Siswa 3", "Citra"),
-                DropdownOption("Siswa 4", "Dewi"),
-                DropdownOption("Siswa 5", "Eko"),
-                DropdownOption("Siswa 6", "Fajar"),
-                DropdownOption("Siswa 7", "Gita"),
-                DropdownOption("Siswa 8", "Hadi"),
-                DropdownOption("Siswa 9", "Indah"),
-                DropdownOption("Siswa 10", "Joko")
-            )
+            getListRecipients()
 
             _uiState.update {
                 it.copy(
-                    letterTypeOptions = typeOptions,
-                    studentOptions = dummyStudents
+                    letterTypeOptions = typeOptions
                 )
             }
         }
@@ -414,6 +443,9 @@ class LetterCreateViewModel(
         val dateError =
             if (dateRequired) validateDateLogic(formState.startDate, formState.endDate) else null
 
+        val timeError =
+            if (timeRequired) validateTimeLogic(formState.startTime, formState.endTime) else null
+
         val errors = LetterFormErrors(
             letterType = if (formState.letterType == null) "Pilih jenis surat" else null,
             title = when {
@@ -431,7 +463,8 @@ class LetterCreateViewModel(
             startDate = if (dateRequired && formState.startDate.isBlank()) "Tanggal mulai wajib diisi" else null,
             endDate = if (dateRequired && formState.endDate.isBlank()) "Tanggal selesai wajib diisi" else dateError,
             startTime = if (timeRequired && formState.startTime.isBlank()) "Waktu mulai wajib diisi" else null,
-            endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else null
+            endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else timeError,
+            attachment = if (formState.attachmentUrl.isNullOrBlank()) "Lampiran pendukung wajib diunggah" else null
         )
 
         val isCcValid = if (ccRequired) formState.ccList.isNotEmpty() else true
@@ -454,7 +487,23 @@ class LetterCreateViewModel(
                 errors.startDate == null &&
                 errors.endDate == null &&
                 errors.startTime == null &&
-                errors.endTime == null
+                errors.endTime == null &&
+                errors.attachment == null
+    }
+
+    private fun validateTimeLogic(startTime: String, endTime: String): String? {
+        if (startTime.isNotBlank() && endTime.isNotBlank()) {
+            try {
+                val start = LocalTime.parse(startTime)
+                val end = LocalTime.parse(endTime)
+                if (end.isBefore(start)) {
+                    return "Waktu kembali tidak boleh kurang dari waktu mulai"
+                }
+            } catch (e: Exception) {
+                return null
+            }
+        }
+        return null
     }
 
     private fun submitLetter() {
@@ -467,16 +516,51 @@ class LetterCreateViewModel(
             _uiState.update { it.copy(isSubmitting = true, error = null) }
 
             try {
-                delay(2000)
+                val formState = _uiState.value.formState
 
-                _uiState.update {
-                    it.copy(
-                        isSubmitting = false,
-                        submitSuccess = true
-                    )
+                val beginDateIso = formatToIsoDate(formState.startDate, formState.startTime)
+                val endDateIso = formatToIsoDate(formState.endDate, formState.endTime)
+
+                val req = CreateLetter(
+                    beginDate = beginDateIso,
+                    reason = formState.description,
+                    recipientIds = formState.ccList,
+                    attachment = formState.attachmentUrl ?: "",
+                    endDate = endDateIso,
+                    subject = formState.title,
+                    isPrinted = formState.isPrinted,
+                    letterType = formState.letterType?.name ?: ""
+                )
+
+                createLetterUseCase(req).collect { result ->
+                    when (result) {
+                        is Resource.Loading -> {
+                            _uiState.update { it.copy(isSubmitting = true) }
+                        }
+                        is Resource.Success -> {
+                            _uiState.update {
+                                it.copy(
+                                    isSubmitting = false,
+                                    submitSuccess = true
+                                )
+                            }
+                            sendEffect(LetterCreateEffect.ShowToast("Surat berhasil diajukan"))
+                            delay(1000)
+                            sendEffect(LetterCreateEffect.NavigateBack)
+                        }
+                        is Resource.Error -> {
+                            _uiState.update {
+                                it.copy(
+                                    isSubmitting = false,
+                                    error = result.message ?: "Gagal mengirim pengajuan"
+                                )
+                            }
+                            sendEffect(LetterCreateEffect.ShowToast(result.message ?: "Terjadi kesalahan", true))
+                        }
+
+                        else -> {}
+                    }
                 }
-                sendEffect(LetterCreateEffect.ShowToast("Surat berhasil diajukan"))
-                sendEffect(LetterCreateEffect.NavigateBack)
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
@@ -486,6 +570,22 @@ class LetterCreateViewModel(
                 }
                 sendEffect(LetterCreateEffect.ShowToast(e.message ?: "Terjadi kesalahan", true))
             }
+        }
+    }
+
+    private fun formatToIsoDate(dateStr: String, timeStr: String?): String {
+        return try {
+            if (dateStr.isBlank()) return ""
+            
+            val timePart = if (!timeStr.isNullOrBlank()) {
+                "${timeStr}:00.000"
+            } else {
+                "00:00:00.000"
+            }
+            
+            "${dateStr}T${timePart}Z"
+        } catch (e: Exception) {
+            ""
         }
     }
 

@@ -29,6 +29,9 @@ class LetterDetailViewModel(
             is LetterDetailEvent.NavigateBack -> {
                 sendEffect(LetterDetailEffect.NavigateBack)
             }
+            is LetterDetailEvent.NavigateToRevise -> {
+                sendEffect(LetterDetailEffect.NavigateToRevise(event.id))
+            }
         }
     }
 

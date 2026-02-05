@@ -13,14 +13,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.coreapp.ui.components.CoreConstants
+import com.android.coreapp.ui.components.Dimens
 import com.android.coreapp.ui.theme.BackgroundPaperLight
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.DividerLight
 import com.android.coreapp.ui.theme.Primary
 
 @Composable
-fun CoreSectionCard(
+fun SectionCard(
     title: String,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
@@ -28,7 +28,7 @@ fun CoreSectionCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(CoreConstants.CARD_CORNER_RADIUS))
+            .clip(RoundedCornerShape(Dimens.CARD_CORNER_RADIUS))
             .background(BackgroundPaperLight)
     ) {
         Text(
@@ -38,18 +38,18 @@ fun CoreSectionCard(
             fontFamily = CustomFontFamily,
             color = Primary,
             modifier = Modifier.padding(
-                horizontal = CoreConstants.SECTION_HEADER_PADDING,
+                horizontal = Dimens.SECTION_HEADER_PADDING,
                 vertical = 12.dp
             )
         )
 
         HorizontalDivider(
-            modifier = Modifier.padding(horizontal = CoreConstants.SECTION_HEADER_PADDING),
+            modifier = Modifier.padding(horizontal = Dimens.SECTION_HEADER_PADDING),
             color = DividerLight
         )
 
         Column(
-            modifier = Modifier.Companion.padding(CoreConstants.SECTION_HEADER_PADDING)
+            modifier = Modifier.Companion.padding(Dimens.SECTION_HEADER_PADDING)
         ) {
             content()
         }

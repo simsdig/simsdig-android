@@ -88,7 +88,7 @@ fun <T> DropdownField(
                         painter = painterResource(id = R.drawable.ic_arrow_down_24),
                         contentDescription = null,
                         modifier = Modifier
-                            .size(CoreConstants.ICON_SIZE)
+                            .size(Dimens.ICON_SIZE)
                             .rotate(if (expanded) 180f else 0f),
                         tint = if (isError) Error else Primary
                     )
@@ -96,7 +96,7 @@ fun <T> DropdownField(
                 isError = isError,
                 modifier = Modifier
                     .fillMaxWidth(),
-                shape = RoundedCornerShape(CoreConstants.INPUT_CORNER_RADIUS),
+                shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS),
                 textStyle = TextStyle(
                     fontSize = 14.sp,
                     fontFamily = CustomFontFamily
@@ -116,7 +116,7 @@ fun <T> DropdownField(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clip(RoundedCornerShape(CoreConstants.INPUT_CORNER_RADIUS))
+                    .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
                     .clickable { expanded = true }
             )
 

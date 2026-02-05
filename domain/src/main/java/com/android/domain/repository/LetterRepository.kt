@@ -4,6 +4,7 @@ import com.android.domain.common.Resource
 import com.android.domain.model.letter.CreateLetter
 import com.android.domain.model.letter.CreatePresigned
 import com.android.domain.model.letter.Letter
+import com.android.domain.model.letter.LetterActions
 import com.android.domain.model.letter.LetterDetail
 import com.android.domain.model.letter.ListRecipients
 import com.android.domain.model.letter.Presigned
@@ -25,5 +26,10 @@ interface LetterRepository {
     suspend fun getLetterDetail(
         letterId: String
     ): Resource<LetterDetail>
+
+    suspend fun updateLetter(
+        letterId: String,
+        reqLetter: LetterActions
+    ): Resource<Letter>
 
 }

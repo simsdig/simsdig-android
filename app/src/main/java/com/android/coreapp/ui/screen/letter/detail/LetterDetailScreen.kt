@@ -11,6 +11,8 @@ import androidx.navigation.NavController
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
+import com.android.coreapp.ui.navigation.Screen
+
 @Composable
 fun LetterDetailScreen(
     modifier: Modifier = Modifier,
@@ -30,10 +32,12 @@ fun LetterDetailScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is LetterDetailEffect.NavigateBack -> {
+                    navController.previousBackStackEntry?.savedStateHandle?.set("refresh", true)
                     navController.popBackStack()
                 }
-                is LetterDetailEffect.ShowToast -> {
-                    // Show toast - Ideally integrate with a Toast component here
+                is LetterDetailEffect.ShowToast -> {}
+                is LetterDetailEffect.NavigateToRevise -> {
+                    navController.navigate(Screen.LetterRevise.createRoute(effect.id))
                 }
             }
         }

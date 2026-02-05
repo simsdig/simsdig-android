@@ -34,7 +34,6 @@ import com.android.coreapp.ui.theme.TextSecondaryLight
 @Composable
 fun AttachmentItem(
     fileName: String,
-    fileSize: String,
     url: String,
     onPreview: () -> Unit = {}
 ) {
@@ -66,20 +65,13 @@ fun AttachmentItem(
             
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = fileName,
+                    text = getFileNameFromUrl(fileName),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimaryLight,
                     fontFamily = CustomFontFamily,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = fileSize,
-                    fontSize = 11.sp,
-                    color = TextSecondaryLight,
-                    fontFamily = CustomFontFamily
                 )
             }
             
@@ -91,4 +83,8 @@ fun AttachmentItem(
             )
         }
     }
+}
+
+private fun getFileNameFromUrl(url: String): String {
+    return url.substringAfterLast('/')
 }

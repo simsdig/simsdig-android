@@ -11,9 +11,11 @@ data class LetterDetailUiState(
 sealed interface LetterDetailEvent {
     data class LoadDetail(val id: String) : LetterDetailEvent
     data object NavigateBack : LetterDetailEvent
+    data class NavigateToRevise(val id: String) : LetterDetailEvent
 }
 
 sealed interface LetterDetailEffect {
     data class ShowToast(val message: String) : LetterDetailEffect
     data object NavigateBack : LetterDetailEffect
+    data class NavigateToRevise(val id: String) : LetterDetailEffect
 }

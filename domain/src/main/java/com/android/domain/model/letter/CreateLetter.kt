@@ -8,5 +8,5 @@ data class CreateLetter(
     val endDate: String,
     val subject: String,
     val isPrinted: Boolean,
-    val letterType: String
+    val letterType: String,
 )

@@ -84,7 +84,7 @@ fun TextInputField(
             minLines = minLines,
             keyboardOptions = keyboardOptions,
             visualTransformation = visualTransformation,
-            shape = RoundedCornerShape(CoreConstants.INPUT_CORNER_RADIUS),
+            shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS),
             textStyle = TextStyle(
                 fontSize = 14.sp,
                 fontFamily = CustomFontFamily,

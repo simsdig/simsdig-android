@@ -6,6 +6,7 @@ import com.android.domain.usecase.letter.CreateLetterUseCase
 import com.android.domain.usecase.letter.CreatePresignedUrlUseCase
 import com.android.domain.usecase.letter.GetAvailableLetterTypesUseCase
 import com.android.domain.usecase.letter.GetLetterDetailUseCase
+import com.android.domain.usecase.letter.GetListrecipientsUseCase
 import com.android.domain.usecase.letter.GetUserLettersUseCase
 import com.android.domain.usecase.user.GetCurrentUserUseCase
 import com.android.domain.usecase.user.UpdateCurrentUserUseCase
@@ -19,10 +20,12 @@ val useCaseModule = module {
     factory { GetCurrentUserUseCase(get()) }
     factory { UpdateCurrentUserUseCase(get()) }
     factory { UploadImageUseCase(get()) }
+    factory { GetAvailableLetterTypesUseCase(get()) }
 
     factory { CreateLetterUseCase(get()) }
     factory { GetUserLettersUseCase(get()) }
-    factory { GetAvailableLetterTypesUseCase(get()) }
     factory { CreatePresignedUrlUseCase(get()) }
     factory { GetLetterDetailUseCase(get()) }
+    factory { GetListrecipientsUseCase(get()) }
+    factory { com.android.domain.usecase.letter.UpdateLetterUseCase(get()) }
 }

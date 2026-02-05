@@ -1,5 +1,6 @@
 package com.android.data.mapper
 
+import com.android.data.source.remote.dto.request.LetterActionRequest
 import com.android.data.source.remote.dto.request.LetterRequest
 import com.android.data.source.remote.dto.request.PresignedRequest
 import com.android.data.source.remote.dto.response.Actor
@@ -18,6 +19,7 @@ import com.android.domain.model.letter.CreateLetter
 import com.android.domain.model.letter.CreatePresigned
 import com.android.domain.model.letter.History
 import com.android.domain.model.letter.Letter
+import com.android.domain.model.letter.LetterActions
 import com.android.domain.model.letter.LetterDetail
 import com.android.domain.model.letter.ListRecipients
 import com.android.domain.model.letter.Presigned
@@ -46,6 +48,18 @@ object LetterMapper {
             type = createPresigned.type,
             fileType = createPresigned.fileType,
             acl = createPresigned.acl
+        )
+    }
+
+    fun toRequest(resubmitLetter: LetterActions): LetterActionRequest {
+        return LetterActionRequest(
+            beginDate = resubmitLetter.beginDate,
+            reason = resubmitLetter.reason,
+            recipientIds = resubmitLetter.recipientIds,
+            attachment = resubmitLetter.attachment,
+            endDate = resubmitLetter.endDate,
+            subject = resubmitLetter.subject,
+            action = resubmitLetter.actions
         )
     }
 
@@ -127,8 +141,8 @@ object LetterMapper {
         }
     }
 
-    fun toDomainListRecipients(response: List<ListRecipientsResponse>): List<ListRecipients> {
-        return response.flatMap { it.result ?: emptyList() }.map { it!!.toListRecipients() }
+    fun toDomainListRecipients(response: ListRecipientsResponse): List<ListRecipients> {
+        return response.result?.mapNotNull { it?.toListRecipients() } ?: emptyList()
     }
 
     fun toDomain(responsePresigned: PresignedResponse): Presigned {

@@ -22,13 +22,16 @@ val viewModelModule = module {
         HomeViewModel(get(), get(), get(), get())
     }
     viewModel {
-        LetterCreateViewModel(get(), get(), get(), get())
+        LetterCreateViewModel(get(), get(), get(), get(), get())
     }
     viewModel {
         LetterListViewModel(get())
     }
     viewModel {
         LetterDetailViewModel(get())
+    }
+    viewModel {
+        com.android.coreapp.ui.screen.letter.revise.LetterReviseViewModel(get(), get(), get(), get())
     }
 
     viewModel {

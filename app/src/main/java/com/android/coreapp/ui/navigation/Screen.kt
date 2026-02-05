@@ -18,6 +18,9 @@ sealed class Screen(val route: String){
         fun createRoute(id: String) = "letter/detail/$id"
     }
     object LetterCreate: Screen("letter/create")
+    object LetterRevise: Screen("letter/revise/{letterId}"){
+        fun createRoute(id: String) = "letter/revise/$id"
+    }
 
     // Settings
     object Settings: Screen("settings")

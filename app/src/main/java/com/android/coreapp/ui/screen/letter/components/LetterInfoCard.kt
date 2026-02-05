@@ -40,6 +40,7 @@ fun LetterInfoCard(
     letterType: LetterType,
     status: LetterStatus,
     approvalDate: String?,
+    letterResult: String?,
     formatDate: (String?) -> String
 ) {
     Card(
@@ -54,7 +55,6 @@ fun LetterInfoCard(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Status Badge
             LetterStatusBadge(status = status)
             
             HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
@@ -118,8 +118,7 @@ fun LetterInfoCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                
-                // Letter Type
+
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -186,6 +185,10 @@ fun LetterInfoCard(
                         fontFamily = CustomFontFamily
                     )
                 }
+            }
+
+            if (!letterResult.isNullOrEmpty()) {
+                LetterReplyCard(result = letterResult)
             }
         }
     }

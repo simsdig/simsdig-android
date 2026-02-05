@@ -1,5 +1,6 @@
 package com.android.data.source.remote.retrofit
 
+import com.android.data.source.remote.dto.request.LetterActionRequest
 import com.android.data.source.remote.dto.request.LetterRequest
 import com.android.data.source.remote.dto.request.PresignedRequest
 import com.android.data.source.remote.dto.response.LetterDetailResponse
@@ -15,7 +16,7 @@ import retrofit2.http.Path
 
 interface LetterApiService {
 
-    @POST("api/letter")
+    @POST("api/letters")
     suspend fun createLetter(
         @Body request: LetterRequest
     ): Response<LetterResponse>
@@ -34,6 +35,12 @@ interface LetterApiService {
     ): Response<PresignedResponse>
 
     @GET("api/letters/recipients")
-    suspend fun getListRecipients(): Response<List<ListRecipientsResponse>>
+    suspend fun getListRecipients(): Response<ListRecipientsResponse>
+
+    @POST("api/letters/{letterId}/actions")
+    suspend fun updateLetter(
+        @Path("letterId") letterId: String,
+        @Body request: LetterActionRequest
+    ): Response<LetterResponse>
 
 }

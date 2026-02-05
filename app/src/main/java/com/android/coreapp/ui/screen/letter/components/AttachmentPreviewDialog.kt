@@ -37,6 +37,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.android.coreapp.R
+import com.android.coreapp.ui.components.PdfViewer
+import com.android.domain.common.Constant
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
 import com.android.coreapp.ui.theme.BackgroundPaperLight
 import com.android.coreapp.ui.theme.CustomFontFamily
@@ -53,6 +55,8 @@ fun AttachmentPreviewDialog(
     onDismiss: () -> Unit,
     onDownload: () -> Unit
 ) {
+    val fullUrl = Constant.getAssetUrl(url)
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -89,7 +93,7 @@ fun AttachmentPreviewDialog(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = fileName,
+                            text = getFileNameFromUrl(fileName),
                             fontSize = 12.sp,
                             color = TextSecondaryLight,
                             fontFamily = CustomFontFamily,
@@ -121,41 +125,17 @@ fun AttachmentPreviewDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     when {
-                        url.endsWith(".pdf", ignoreCase = true) -> {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_folder),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(64.dp),
-                                    tint = Primary
-                                )
-                                Spacer(modifier = Modifier.height(16.dp))
-                                Text(
-                                    text = "Dokumen PDF",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = TextPrimaryLight,
-                                    fontFamily = CustomFontFamily
-                                )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Text(
-                                    text = "Klik download untuk melihat dokumen lengkap",
-                                    fontSize = 12.sp,
-                                    color = TextSecondaryLight,
-                                    fontFamily = CustomFontFamily,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                        fullUrl.endsWith(".pdf", ignoreCase = true) -> {
+                            PdfViewer(
+                                url = fullUrl,
+                                modifier = Modifier.fillMaxWidth().height(400.dp)
+                            )
                         }
-                        url.endsWith(".jpg", ignoreCase = true) ||
-                        url.endsWith(".jpeg", ignoreCase = true) ||
-                        url.endsWith(".png", ignoreCase = true) -> {
-                            // Image Preview
+                        fullUrl.endsWith(".jpg", ignoreCase = true) ||
+                        fullUrl.endsWith(".jpeg", ignoreCase = true) ||
+                        fullUrl.endsWith(".png", ignoreCase = true) -> {
                             AsyncImage(
-                                model = url,
+                                model = fullUrl,
                                 contentDescription = fileName,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -165,7 +145,6 @@ fun AttachmentPreviewDialog(
                             )
                         }
                         else -> {
-                            // Generic File Preview
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
@@ -198,8 +177,7 @@ fun AttachmentPreviewDialog(
                 }
                 
                 HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
-                
-                // Actions
+
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -245,4 +223,8 @@ fun AttachmentPreviewDialog(
             }
         }
     }
+}
+
+private fun getFileNameFromUrl(url: String): String {
+    return url.substringAfterLast('/')
 }

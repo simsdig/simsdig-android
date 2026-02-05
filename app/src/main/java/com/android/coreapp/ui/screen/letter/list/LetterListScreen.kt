@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.android.coreapp.ui.components.CoreErrorToast
+import com.android.coreapp.ui.components.ErrorToast
 import com.android.coreapp.ui.navigation.Screen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -27,6 +27,18 @@ fun LetterListScreen(
     viewModel: LetterListViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    val refreshNeeded by navController.currentBackStackEntry
+        ?.savedStateHandle
+        ?.getStateFlow("refresh", false)
+        ?.collectAsState() ?: remember { mutableStateOf(false) }
+
+    LaunchedEffect(refreshNeeded) {
+        if (refreshNeeded) {
+            viewModel.onEvent(LetterListEvent.Refresh)
+            navController.currentBackStackEntry?.savedStateHandle?.set("refresh", false)
+        }
+    }
     
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
@@ -67,7 +79,7 @@ fun LetterListScreen(
         )
 
         if (toastMessage != null) {
-            CoreErrorToast(
+            ErrorToast(
                 visible = true,
                 message = toastMessage ?: "",
                 modifier = Modifier

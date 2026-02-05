@@ -1,7 +1,6 @@
 package com.android.coreapp.ui.screen.home
 
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -14,9 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.android.coreapp.ui.components.CoreErrorToast
-import com.android.coreapp.ui.components.CoreInfoToast
-import com.android.coreapp.ui.components.CoreSuccessToast
+import com.android.coreapp.ui.components.ErrorToast
+import com.android.coreapp.ui.components.InfoToast
+import com.android.coreapp.ui.components.SuccessToast
 import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
@@ -83,7 +82,7 @@ fun HomeScreen(
             modifier = Modifier
         )
 
-        CoreSuccessToast(
+        SuccessToast(
             visible = toastMessage != null && toastType == ToastType.SUCCESS,
             message = toastMessage ?: "",
             modifier = Modifier
@@ -91,7 +90,7 @@ fun HomeScreen(
                 .padding(top = 80.dp)
         )
 
-        CoreErrorToast(
+        ErrorToast(
             visible = toastMessage != null && toastType == ToastType.ERROR,
             message = toastMessage ?: "",
             modifier = Modifier
@@ -99,7 +98,7 @@ fun HomeScreen(
                 .padding(top = 80.dp)
         )
 
-        CoreInfoToast(
+        InfoToast(
             visible = toastMessage != null && (toastType == ToastType.INFO || toastType == ToastType.WARNING),
             message = toastMessage ?: "",
             modifier = Modifier
