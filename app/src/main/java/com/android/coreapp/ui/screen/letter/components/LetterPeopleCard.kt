@@ -1,18 +1,12 @@
 package com.android.coreapp.ui.screen.letter.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -25,14 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.ProfileAvatar
-import com.android.coreapp.ui.theme.BackgroundPaperLight
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.DividerLight
-import com.android.coreapp.ui.theme.Primary
-import com.android.coreapp.ui.theme.Secondary
-import com.android.coreapp.ui.theme.Success
-import com.android.coreapp.ui.theme.TextPrimaryLight
-import com.android.coreapp.ui.theme.TextSecondaryLight
+import com.android.coreapp.ui.theme.*
 import com.android.domain.model.letter.UserInfo
 
 @Composable
@@ -43,29 +30,29 @@ fun LetterPeopleCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(0.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Icon(
                     painter = painterResource(id = R.drawable.ic_person_24),
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(16.dp),
                     tint = Primary
                 )
                 Text(
-                    text = "Pemohon & Peninjau",
+                    text = "Pihak Terkait",
                     fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     color = TextPrimaryLight,
                     fontFamily = CustomFontFamily
                 )
@@ -73,26 +60,23 @@ fun LetterPeopleCard(
             
             HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
 
-            if (applicant != null) {
-                PersonItem(
-                    person = applicant,
-                    role = "Pemohon",
-                    roleColor = Secondary,
-                    showCheckIcon = false
-                )
-            }
-            
-            if (applicant != null && reviewer != null) {
-                HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
-            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (applicant != null) {
+                    PersonItem(
+                        person = applicant,
+                        role = "PEMOHON",
+                        roleColor = Secondary
+                    )
+                }
 
-            if (reviewer != null) {
-                PersonItem(
-                    person = reviewer,
-                    role = "Peninjau",
-                    roleColor = Success,
-                    showCheckIcon = true
-                )
+                if (reviewer != null) {
+                    PersonItem(
+                        person = reviewer,
+                        role = "PENINJAU",
+                        roleColor = Success,
+                        isReviewer = true
+                    )
+                }
             }
         }
     }
@@ -103,58 +87,72 @@ private fun PersonItem(
     person: UserInfo,
     role: String,
     roleColor: Color,
-    showCheckIcon: Boolean
+    isReviewer: Boolean = false
 ) {
-    Row(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
+        color = BackgroundDefaultLight.copy(alpha = 0.4f),
+        shape = RoundedCornerShape(12.dp)
+        // Border removed
     ) {
-        ProfileAvatar(
-            name = person.name ?: "Unknown",
-            photoUrl = person.image,
-            modifier = Modifier.size(48.dp)
-        )
-        
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = role,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = roleColor,
-                    fontFamily = CustomFontFamily
-                )
-                if (showCheckIcon) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_check_circle_24),
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = Success
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = person.name ?: "-",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimaryLight,
-                fontFamily = CustomFontFamily
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ProfileAvatar(
+                name = person.name,
+                photoUrl = person.image,
+                modifier = Modifier.size(40.dp)
             )
-            if (!person.email.isNullOrEmpty()) {
-                Spacer(modifier = Modifier.height(2.dp))
+            
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = role,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = roleColor,
+                        fontFamily = CustomFontFamily,
+                        letterSpacing = 0.5.sp
+                    )
+                    
+                    if (isReviewer) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_verified_24),
+                            contentDescription = "Verified",
+                            modifier = Modifier.size(14.dp),
+                            tint = Success
+                        )
+                    }
+                }
+                
                 Text(
-                    text = person.email ?: "-",
-                    fontSize = 12.sp,
-                    color = TextSecondaryLight,
+                    text = person.name ?: "Unknown",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimaryLight,
                     fontFamily = CustomFontFamily,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                
+                if (!person.email.isNullOrEmpty()) {
+                    Text(
+                        text = person.email!!,
+                        fontSize = 11.sp,
+                        color = TextSecondaryLight,
+                        fontFamily = CustomFontFamily,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
