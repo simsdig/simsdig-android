@@ -1,9 +1,13 @@
 package com.android.coreapp.ui.components
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -136,17 +140,27 @@ private fun <T> MultiSelectionDialog(
     onSave: (List<T>) -> Unit
 ) {
     var currentSelection by remember { mutableStateOf(selectedValues) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filteredOptions = remember(searchQuery, options) {
+        if (searchQuery.isBlank()) options
+        else options.filter { it.label.contains(searchQuery, ignoreCase = true) }
+    }
+
+    val selectedItems = remember(currentSelection, options) {
+        options.filter { it.value in currentSelection }
+    }
 
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 500.dp),
+                .heightIn(max = 600.dp), // Increased height to accommodate search and chips
             shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS),
             colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight)
         ) {
             Column(
-                modifier = Modifier.padding(Dimens.CONTENT_VERTICAL_PADDING)
+                modifier = Modifier.padding(vertical = Dimens.CONTENT_VERTICAL_PADDING)
             ) {
                 Text(
                     text = title,
@@ -154,58 +168,170 @@ private fun <T> MultiSelectionDialog(
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = CustomFontFamily,
                     color = TextPrimaryLight,
-                    modifier = Modifier.padding(Dimens.CONTENT_HORIZONTAL_PADDING)
+                    modifier = Modifier.padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING)
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                // Search Bar
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING),
+                    placeholder = {
+                        Text(
+                            text = "Cari...",
+                            fontSize = 14.sp,
+                            fontFamily = CustomFontFamily,
+                            color = TextSecondaryLight.copy(alpha = 0.6f)
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_search_24),
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = Primary
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { searchQuery = "" }) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_close_24),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = TextSecondaryLight
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    textStyle = TextStyle(fontSize = 14.sp, fontFamily = CustomFontFamily),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Primary,
+                        unfocusedBorderColor = InputBorderLight
+                    )
+                )
+
+                // Selected Items Preview
+                if (selectedItems.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Terpilih (${selectedItems.size})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextSecondaryLight,
+                        modifier = Modifier.padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING)
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(selectedItems) { item ->
+                            Surface(
+                                color = Primary.copy(alpha = 0.1f),
+                                shape = RoundedCornerShape(8.dp),
+                                border = BorderStroke(1.dp, Primary.copy(alpha = 0.2f))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = item.label,
+                                        fontSize = 12.sp,
+                                        color = Primary,
+                                        fontFamily = CustomFontFamily
+                                    )
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_close_24),
+                                        contentDescription = "Hapus",
+                                        modifier = Modifier
+                                            .size(14.dp)
+                                            .clickable { currentSelection = currentSelection - item.value },
+                                        tint = Primary
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
                 HorizontalDivider(color = DividerLight)
 
+                // Options List
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .padding(vertical = 8.dp)
                 ) {
-                    items(options) { option ->
-                        val isSelected = currentSelection.contains(option.value)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    currentSelection = if (isSelected) {
-                                        currentSelection - option.value
-                                    } else {
-                                        currentSelection + option.value
-                                    }
-                                }
-                                .padding(
-                                    horizontal = Dimens.CONTENT_HORIZONTAL_PADDING,
-                                    vertical = 12.dp
-                                ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = isSelected,
-                                onCheckedChange = { checked ->
-                                    currentSelection = if (checked) {
-                                        currentSelection + option.value
-                                    } else {
-                                        currentSelection - option.value
-                                    }
-                                },
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = Primary,
-                                    uncheckedColor = TextSecondaryLight,
-                                    checkmarkColor = Color.White
+                    if (filteredOptions.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(32.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Tidak ada hasil ditemukan",
+                                    fontSize = 14.sp,
+                                    color = TextSecondaryLight,
+                                    fontFamily = CustomFontFamily
                                 )
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = option.label,
-                                fontSize = 14.sp,
-                                fontFamily = CustomFontFamily,
-                                color = TextPrimaryLight
-                            )
+                            }
+                        }
+                    } else {
+                        items(filteredOptions) { option ->
+                            val isSelected = currentSelection.contains(option.value)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        currentSelection = if (isSelected) {
+                                            currentSelection - option.value
+                                        } else {
+                                            currentSelection + option.value
+                                        }
+                                    }
+                                    .padding(
+                                        horizontal = Dimens.CONTENT_HORIZONTAL_PADDING,
+                                        vertical = 12.dp
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = isSelected,
+                                    onCheckedChange = { checked ->
+                                        currentSelection = if (checked) {
+                                            currentSelection + option.value
+                                        } else {
+                                            currentSelection - option.value
+                                        }
+                                    },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = Primary,
+                                        uncheckedColor = TextSecondaryLight,
+                                        checkmarkColor = Color.White
+                                    )
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Text(
+                                    text = option.label,
+                                    fontSize = 14.sp,
+                                    fontFamily = CustomFontFamily,
+                                    color = if (isSelected) Primary else TextPrimaryLight,
+                                    fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal
+                                )
+                            }
                         }
                     }
                 }
@@ -214,6 +340,7 @@ private fun <T> MultiSelectionDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                // Footer Buttons
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -232,7 +359,8 @@ private fun <T> MultiSelectionDialog(
                     Button(
                         onClick = { onSave(currentSelection) },
                         colors = ButtonDefaults.buttonColors(containerColor = Primary),
-                        shape = RoundedCornerShape(8.dp)
+                        shape = RoundedCornerShape(8.dp),
+                        enabled = true
                     ) {
                         Text(
                             text = "Simpan",

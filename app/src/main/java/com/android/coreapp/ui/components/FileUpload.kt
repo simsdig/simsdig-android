@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
 import com.android.coreapp.ui.theme.CustomFontFamily
+import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextSecondaryLight
 
@@ -34,47 +35,76 @@ fun FileUpload(
     subtitle: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: Int = R.drawable.ic_add_24
+    icon: Int = R.drawable.ic_add_24,
+    isError: Boolean = false,
+    errorMessage: String? = null
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
-            .background(Primary.copy(alpha = 0.1f))
-            .clickable { onClick() }
-            .padding(Dimens.FIELD_VERTICAL_PADDING),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Box(
+    val tintColor = if (isError) Error else Primary
+    val bgColor = if (isError) Error.copy(alpha = 0.1f) else Primary.copy(alpha = 0.1f)
+    val iconBgColor = if (isError) Error.copy(alpha = 0.15f) else Primary.copy(alpha = 0.15f)
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .size(Dimens.ICON_CONTAINER_SIZE)
-                .clip(RoundedCornerShape(Dimens.ICON_CONTAINER_RADIUS))
-                .background(Primary.copy(alpha = 0.15f)),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
+                .background(bgColor)
+                .clickable { onClick() }
+                .padding(Dimens.FIELD_VERTICAL_PADDING),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
-            Icon(
-                painter = painterResource(id = icon),
-                contentDescription = null,
-                tint = Primary,
-                modifier = Modifier.size(Dimens.ICON_SIZE)
-            )
+            Box(
+                modifier = Modifier
+                    .size(Dimens.ICON_CONTAINER_SIZE)
+                    .clip(RoundedCornerShape(Dimens.ICON_CONTAINER_RADIUS))
+                    .background(iconBgColor),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = icon),
+                    contentDescription = null,
+                    tint = tintColor,
+                    modifier = Modifier.size(Dimens.ICON_SIZE)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = CustomFontFamily,
+                    color = tintColor
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 12.sp,
+                    fontFamily = CustomFontFamily,
+                    color = TextSecondaryLight
+                )
+            }
         }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column {
-            Text(
-                text = title,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                fontFamily = CustomFontFamily,
-                color = Primary
-            )
-            Text(
-                text = subtitle,
-                fontSize = 12.sp,
-                fontFamily = CustomFontFamily,
-                color = TextSecondaryLight
-            )
+
+        if (isError && errorMessage != null) {
+            Row(
+                modifier = Modifier.padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_error_24),
+                    contentDescription = null,
+                    tint = Error,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = errorMessage,
+                    fontSize = 12.sp,
+                    fontFamily = CustomFontFamily,
+                    color = Error
+                )
+            }
         }
     }
 }
