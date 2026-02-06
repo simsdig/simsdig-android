@@ -32,56 +32,43 @@ fun LoginContent(
     val loginUrl = "${Constant.BASE_URL}/login?isMobile=true"
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(BackgroundDefaultLight),
+        modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
-        Surface(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp)),
-            shadowElevation = 8.dp,
-            shape = RoundedCornerShape(16.dp),
-            color = MaterialTheme.colorScheme.surface
+                .fillMaxSize()
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(600.dp)
-            ) {
-                LoginWebView(
-                    modifier = Modifier.fillMaxSize(),
-                    url = loginUrl,
-                    onSessionTokenReceived = { token, data ->
-                        onEvent(LoginEvent.OnSessionReceived(token, data))
-                    },
-                    onPageStarted = { url ->
-                        Log.d("LoginContent", "Page started: $url")
-                        val path = url.toUri().path ?: ""
-                        Log.d("LoginContent", "Path: $path")
-                    },
-                    onPageFinished = { url ->
-                        Log.d("LoginContent", "Page finished: $url")
-                    },
-                    onError = { error ->
-                        Log.e("LoginContent", "WebView error: $error")
-                        // Optional: onEvent(LoginEvent.ShowError(error))
-                    },
-                )
+            LoginWebView(
+                modifier = Modifier.fillMaxSize(),
+                url = loginUrl,
+                onSessionTokenReceived = { token, data ->
+                    onEvent(LoginEvent.OnSessionReceived(token, data))
+                },
+                onPageStarted = { url ->
+                    Log.d("LoginContent", "Page started: $url")
+                    val path = url.toUri().path ?: ""
+                    Log.d("LoginContent", "Path: $path")
+                },
+                onPageFinished = { url ->
+                    Log.d("LoginContent", "Page finished: $url")
+                },
+                onError = { error ->
+                    Log.e("LoginContent", "WebView error: $error")
+                },
+            )
 
-                if (uiState.isLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(BackgroundDefaultLight),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        LoadingAnimation(
-                            modifier = Modifier.size(300.dp),
-                            shouldFadeOut = false
-                        )
-                    }
+            if (uiState.isLoading) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(BackgroundDefaultLight),
+                    contentAlignment = Alignment.Center
+                ) {
+                    LoadingAnimation(
+                        modifier = Modifier.size(300.dp),
+                        shouldFadeOut = false
+                    )
                 }
             }
         }
@@ -100,9 +87,6 @@ fun LoginContent(
                     color = MaterialTheme.colorScheme.onErrorContainer,
                     style = MaterialTheme.typography.bodyMedium
                 )
-                
-                // Auto clear error effect could be handled in parent, 
-                // or we can add a clickable to dismiss
             }
         }
     }
