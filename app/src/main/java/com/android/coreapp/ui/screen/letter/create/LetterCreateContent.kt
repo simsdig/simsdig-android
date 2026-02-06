@@ -75,11 +75,11 @@ fun LetterCreateContent(
         uri?.let {
             scope.launch(Dispatchers.IO) {
                 val contentResolver = context.contentResolver
-                
+
                 var fileName = "unknown_file"
                 var fileSize: Long = 0
                 val mimeType = contentResolver.getType(it) ?: "application/octet-stream"
-                
+
                 contentResolver.query(it, null, null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst()) {
                         val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -93,7 +93,8 @@ fun LetterCreateContent(
                     }
                 }
 
-                val allowedMimeTypes = listOf("application/pdf", "image/jpeg", "image/png", "image/jpg")
+                val allowedMimeTypes =
+                    listOf("application/pdf", "image/jpeg", "image/png", "image/jpg")
                 if (mimeType !in allowedMimeTypes) {
                     onEvent(LetterCreateEvent.ValidationError("Format file tidak didukung."))
                     return@launch
@@ -160,8 +161,10 @@ fun LetterCreateContent(
                         letterType == LetterType.DUTY_ASSIGNMENT ||
                         letterType == LetterType.CUSTOM
                 val showSingleDateField = letterType == LetterType.EXIT_PERMIT
-                val showTimeFields = letterType == LetterType.EXIT_PERMIT || letterType == LetterType.CUSTOM
-                val showWaktuPelaksanaanSection = showDateFields || showTimeFields || showSingleDateField
+                val showTimeFields =
+                    letterType == LetterType.EXIT_PERMIT || letterType == LetterType.CUSTOM
+                val showWaktuPelaksanaanSection =
+                    showDateFields || showTimeFields || showSingleDateField
 
                 SectionCard(title = "Informasi Surat") {
                     DropdownField(
@@ -209,7 +212,7 @@ fun LetterCreateContent(
                             DatePickerField(
                                 label = "Tanggal Izin",
                                 value = uiState.formState.startDate,
-                                onDateSelected = { 
+                                onDateSelected = {
                                     onEvent(LetterCreateEvent.SelectStartDate(it))
                                     onEvent(LetterCreateEvent.SelectEndDate(it))
                                 },
@@ -365,13 +368,20 @@ fun LetterCreateContent(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 ButtonCustom(
-                    text = "Kirim Pengajuan",
+                    text = if (uiState.isSubmitting) "Mengirim..." else "Kirim Pengajuan",
                     onClick = { onEvent(LetterCreateEvent.SubmitLetter) },
-                    enabled = !uiState.isSubmitting,
+                    enabled = !uiState.isSubmitting && !uiState.isUploadingAttachment,
                     modifier = Modifier.fillMaxWidth()
                 )
-
                 Spacer(modifier = Modifier.height(24.dp))
+            }
+
+            if (uiState.isSubmitting) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(enabled = false, onClick = {})
+                )
             }
 
             LoadingOverlay(
@@ -381,3 +391,5 @@ fun LetterCreateContent(
         }
     }
 }
+
+                
