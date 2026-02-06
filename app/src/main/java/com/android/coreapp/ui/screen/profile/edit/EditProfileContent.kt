@@ -52,6 +52,7 @@ import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
+import com.android.domain.common.Constant
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -175,7 +176,9 @@ fun EditProfileContent(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         ProfileAvatar(
-                            imageUrl = userInfo.image,
+                            imageUrl = userInfo.image?.let {
+                                path -> Constant.getAssetUrl(path)
+                            },
                             name = userInfo.name,
                             isUploading = uiState.isUploadingImage,
                             onCameraClick = onPickImageClick

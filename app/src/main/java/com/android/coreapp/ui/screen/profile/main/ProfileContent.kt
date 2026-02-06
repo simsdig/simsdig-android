@@ -36,6 +36,7 @@ import com.android.coreapp.ui.screen.profile.components.ProfileSection
 import com.android.coreapp.ui.screen.profile.components.TopBarProfile
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
 import com.android.coreapp.ui.theme.CustomFontFamily
+import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextSecondaryLight
 
@@ -58,7 +59,8 @@ fun ProfileContent(
     Scaffold(
         topBar = {
             TopBarProfile()
-        }
+        },
+        containerColor = BackgroundDefaultLight
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -174,6 +176,48 @@ fun ProfileContent(
                                         fontSize = 14.sp,
                                         fontFamily = CustomFontFamily,
                                         color = TextSecondaryLight,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(ProfileScreenConstants.SECTION_SPACING))
+
+                        ProfileSection(title = "Pengaturan") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onEvent(ProfileEvent.OnLogoutClick) }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Error.copy(alpha = 0.1f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_logout),
+                                            contentDescription = "Keluar",
+                                            tint = Error,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.width(14.dp))
+
+                                    Text(
+                                        text = "Keluar dari Akun",
+                                        fontSize = 14.sp,
+                                        fontFamily = CustomFontFamily,
+                                        color = Error,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }

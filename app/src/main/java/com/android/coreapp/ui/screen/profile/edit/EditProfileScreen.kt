@@ -52,8 +52,7 @@ fun EditProfileScreen(
             }
         }
     }
-    
-    // Auto dismiss toast state
+
     LaunchedEffect(toastMessage) {
         if (toastMessage != null) {
             delay(2000)
@@ -70,7 +69,6 @@ fun EditProfileScreen(
                 val allowedMimeTypes = listOf("image/jpeg", "image/jpg", "image/png", "image/webp")
 
                 if (mimeType !in allowedMimeTypes) {
-                     // Could send effect to show error
                     return@let
                 }
 

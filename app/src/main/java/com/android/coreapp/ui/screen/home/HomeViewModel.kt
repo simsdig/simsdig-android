@@ -7,6 +7,7 @@ import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.navigation.Screen
 import com.android.data.source.local.datastore.AuthPreferences
 import com.android.data.utils.AuthTokenProvider
+import com.android.domain.common.Constant
 import com.android.domain.common.Resource
 import com.android.domain.usecase.auth.GetSessionUseCase
 import com.android.domain.usecase.auth.SignOutUseCase
@@ -79,7 +80,7 @@ class HomeViewModel(
                     it.copy(
                         userName = userName,
                         userEmail = userEmail,
-                        userProfile = userProfile
+                        userProfile = userProfile?.let { path -> Constant.getAssetUrl(path) }
                     )
                 }
             } catch (e: Exception) {
@@ -108,7 +109,7 @@ class HomeViewModel(
                                 it.copy(
                                     isLoading = false,
                                     isSessionValid = true,
-                                    userProfile = user.image
+                                    userProfile = user.image?.let { path -> Constant.getAssetUrl(path) }
                                 )
                             }
                         }
