@@ -48,7 +48,7 @@ class HomeViewModel(
             is HomeEvent.OnLogoutClick -> logout()
             is HomeEvent.OnSettingsClick -> {
                 viewModelScope.launch {
-                    _effect.send(HomeEffect.NavigateTo(Screen.Settings.route))
+                    _effect.send(HomeEffect.NavigateTo("main_screen?tab=profile"))
                 }
             }
             is HomeEvent.OnNotificationClick -> {
