@@ -1,6 +1,7 @@
 package com.android.coreapp.ui.screen.profile.edit
 
 import android.util.Base64
+import android.util.Log
 import android.util.Patterns
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.ViewModel
@@ -219,6 +220,8 @@ class EditProfileViewModel(
             if (currentUser == null) return@launch
 
             val request = buildUpdateRequest(currentUser.type, updatedFields)
+
+            Log.d("EditProfileViewModel", "Update Request: $request")
 
             updateCurrentUserUseCase(request).collect { resource ->
                 when (resource) {
@@ -808,76 +811,123 @@ class EditProfileViewModel(
     }
 
     private fun buildUpdateRequest(userType: UserType, fields: List<EditProfileField>): UpdateCurrentUserRequest {
+        val originalUser = _uiState.value.currentUser?.user
+        val originalProfile = _uiState.value.currentUser?.profile
+
+        // Helper to check if value changed
+        fun <T> changed(current: T?, original: T?): T? {
+            return if (current == original) null else current
+        }
+
+        // 1. User Info
+        val nameValue = getFieldValue(fields, "name")
+        val secondaryEmailValue = getFieldValue(fields, "secondaryEmail")
+        
         val updateUserInfo = UpdateUserInfo(
-            name = getFieldValue(fields, "name"),
-            email = getFieldValue(fields, "email"),
-            secondaryEmail = getFieldValue(fields, "secondaryEmail")
-        )
+            name = changed(nameValue, originalUser?.name),
+            email = null, // Email is typically read-only or handled separately
+            secondaryEmail = changed(secondaryEmailValue, originalUser?.secondaryEmail)
+        ).takeIf { it.name != null || it.secondaryEmail != null }
 
-        val updateAddress = buildAddressFromFields(fields)
-
+        // 2. Profile Info
         val updateProfile: UpdateUserProfile? = when (userType) {
-            UserType.STUDENT -> UpdateUserProfile.Student(
-                phone = cleanPhoneNumber(getFieldValue(fields, "phone")),
-                birthPlace = getFieldValue(fields, "birthPlace"),
-                birthDate = getFieldValue(fields, "birthDate"),
-                gender = getFieldValue(fields, "gender"),
-                religion = getFieldValue(fields, "religion"),
-                bloodType = getFieldValue(fields, "bloodType"),
-                height = getFieldValue(fields, "height")?.toIntOrNull(),
-                weight = getFieldValue(fields, "weight")?.toIntOrNull(),
-                residenceType = getFieldValue(fields, "residenceType"),
-                transportationMode = getFieldValue(fields, "transportationMode"),
-                distance = getFieldValue(fields, "distance")?.toIntOrNull(),
-                travelTime = getFieldValue(fields, "travelTime")?.toIntOrNull(),
-                hobby = getFieldValue(fields, "hobby"),
-                dream = getFieldValue(fields, "dream"),
-                siblings = getFieldValue(fields, "siblings")?.toIntOrNull(),
-                birthOrder = getFieldValue(fields, "birthOrder")?.toIntOrNull(),
-                address = updateAddress
-            )
-            UserType.TEACHER -> UpdateUserProfile.Teacher(
-                phone = cleanPhoneNumber(getFieldValue(fields, "phone")),
-                landline = cleanPhoneNumber(getFieldValue(fields, "landline")),
-                birthDate = getFieldValue(fields, "birthDate"),
-                gender = getFieldValue(fields, "gender"),
-                religion = getFieldValue(fields, "religion"),
-                bloodType = getFieldValue(fields, "bloodType"),
-                address = updateAddress
-            )
-            UserType.STAFF -> UpdateUserProfile.Staff(
-                phone = cleanPhoneNumber(getFieldValue(fields, "phone")),
-                landline = cleanPhoneNumber(getFieldValue(fields, "landline")),
-                birthDate = getFieldValue(fields, "birthDate"),
-                gender = getFieldValue(fields, "gender"),
-                religion = getFieldValue(fields, "religion"),
-                bloodType = getFieldValue(fields, "bloodType"),
-                address = updateAddress
-            )
+            UserType.STUDENT -> {
+                val original = originalProfile as? UserProfile.Student
+                val updateAddress = buildAddressFromFields(fields, original?.address)
+                
+                UpdateUserProfile.Student(
+                    phone = changed(cleanPhoneNumber(getFieldValue(fields, "phone")), original?.phone),
+                    birthPlace = changed(getFieldValue(fields, "birthPlace"), original?.birthPlace),
+                    birthDate = changed(getFieldValue(fields, "birthDate"), original?.birthDate),
+                    gender = changed(getFieldValue(fields, "gender"), original?.gender),
+                    religion = changed(getFieldValue(fields, "religion"), original?.religion),
+                    bloodType = changed(getFieldValue(fields, "bloodType"), original?.bloodType),
+                    height = changed(getFieldValue(fields, "height")?.toIntOrNull(), original?.height),
+                    weight = changed(getFieldValue(fields, "weight")?.toIntOrNull(), original?.weight),
+                    residenceType = changed(getFieldValue(fields, "residenceType"), original?.residenceType),
+                    transportationMode = changed(getFieldValue(fields, "transportationMode"), original?.transportationMode),
+                    distance = changed(getFieldValue(fields, "distance")?.toIntOrNull(), original?.distance),
+                    travelTime = changed(getFieldValue(fields, "travelTime")?.toIntOrNull(), original?.travelTime),
+                    hobby = changed(getFieldValue(fields, "hobby"), original?.hobby),
+                    dream = changed(getFieldValue(fields, "dream"), original?.dream),
+                    siblings = changed(getFieldValue(fields, "siblings")?.toIntOrNull(), original?.siblings),
+                    birthOrder = changed(getFieldValue(fields, "birthOrder")?.toIntOrNull(), original?.birthOrder),
+                    address = updateAddress
+                ).takeIf { 
+                    it.phone != null || it.birthPlace != null || it.birthDate != null || 
+                    it.gender != null || it.religion != null || it.bloodType != null || 
+                    it.height != null || it.weight != null || it.residenceType != null || 
+                    it.transportationMode != null || it.distance != null || it.travelTime != null || 
+                    it.hobby != null || it.dream != null || it.siblings != null || 
+                    it.birthOrder != null || it.address != null 
+                }
+            }
+            UserType.TEACHER -> {
+                val original = originalProfile as? UserProfile.Teacher
+                val updateAddress = buildAddressFromFields(fields, original?.address)
+
+                UpdateUserProfile.Teacher(
+                    phone = changed(cleanPhoneNumber(getFieldValue(fields, "phone")), original?.phone),
+                    landline = changed(cleanPhoneNumber(getFieldValue(fields, "landline")), original?.landline),
+                    birthDate = changed(getFieldValue(fields, "birthDate"), original?.birthDate),
+                    gender = changed(getFieldValue(fields, "gender"), original?.gender),
+                    religion = changed(getFieldValue(fields, "religion"), original?.religion),
+                    bloodType = changed(getFieldValue(fields, "bloodType"), original?.bloodType),
+                    address = updateAddress
+                ).takeIf { 
+                    it.phone != null || it.landline != null || it.birthDate != null || 
+                    it.gender != null || it.religion != null || it.bloodType != null || it.address != null
+                }
+            }
+            UserType.STAFF -> {
+                val original = originalProfile as? UserProfile.Staff
+                val updateAddress = buildAddressFromFields(fields, original?.address)
+
+                UpdateUserProfile.Staff(
+                    phone = changed(cleanPhoneNumber(getFieldValue(fields, "phone")), original?.phone),
+                    landline = changed(cleanPhoneNumber(getFieldValue(fields, "landline")), original?.landline),
+                    birthDate = changed(getFieldValue(fields, "birthDate"), original?.birthDate),
+                    gender = changed(getFieldValue(fields, "gender"), original?.gender),
+                    religion = changed(getFieldValue(fields, "religion"), original?.religion),
+                    bloodType = changed(getFieldValue(fields, "bloodType"), original?.bloodType),
+                    address = updateAddress
+                ).takeIf { 
+                    it.phone != null || it.landline != null || it.birthDate != null || 
+                    it.gender != null || it.religion != null || it.bloodType != null || it.address != null
+                }
+            }
             UserType.UNKNOWN -> null
         }
 
         return UpdateCurrentUserRequest(
-            type = userType,
+            type = if (updateProfile != null) userType else null,
             user = updateUserInfo,
             profile = updateProfile
         )
     }
 
-    private fun buildAddressFromFields(fields: List<EditProfileField>): UpdateUserAddress? {
-        val addressFields = fields.filter { it.id.startsWith("address_") }
-        if (addressFields.isEmpty()) return null
-        val hasAnyValue = addressFields.any { it.value.isNotBlank() }
-        if (!hasAnyValue) return null
-        return UpdateUserAddress(
-            street = getFieldValue(fields, "address_street"),
-            rt = getFieldValue(fields, "address_rt"),
-            rw = getFieldValue(fields, "address_rw"),
-            subDistrict = getFieldValue(fields, "address_subDistrict"),
-            district = getFieldValue(fields, "address_district"),
-            city = getFieldValue(fields, "address_city"),
-            province = getFieldValue(fields, "address_province"),
-            postalCode = getFieldValue(fields, "address_postalCode")
+    private fun buildAddressFromFields(fields: List<EditProfileField>, original: UserAddress?): UpdateUserAddress? {
+        fun <T> changed(current: T?, original: T?): T? {
+            val cur = current?.toString()?.takeIf { it.isNotBlank() }
+            val ori = original?.toString()?.takeIf { it.isNotBlank() }
+            return if (cur == ori) null else current
+        }
+
+        val updateAddress = UpdateUserAddress(
+            street = changed(getFieldValue(fields, "address_street"), original?.street),
+            rt = changed(getFieldValue(fields, "address_rt"), original?.rt),
+            rw = changed(getFieldValue(fields, "address_rw"), original?.rw),
+            subDistrict = changed(getFieldValue(fields, "address_subDistrict"), original?.subDistrict),
+            district = changed(getFieldValue(fields, "address_district"), original?.district),
+            city = changed(getFieldValue(fields, "address_city"), original?.city),
+            province = changed(getFieldValue(fields, "address_province"), original?.province),
+            postalCode = changed(getFieldValue(fields, "address_postalCode"), original?.postalCode)
         )
+
+        return updateAddress.takeIf {
+            it.street != null || it.rt != null || it.rw != null || 
+            it.subDistrict != null || it.district != null || it.city != null || 
+            it.province != null || it.postalCode != null
+        }
     }
 }

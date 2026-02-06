@@ -135,7 +135,7 @@ object UpdateCurrentUserMapper {
             location = coordinates?.let { (lng, lat) ->
                 LocationRequest(
                     type = "Point",
-                    coordinates = listOf(lng.toInt(), lat.toInt())
+                    coordinates = listOf(lng, lat)
                 )
             }
         )
