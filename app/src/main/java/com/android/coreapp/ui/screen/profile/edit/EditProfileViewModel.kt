@@ -795,7 +795,7 @@ class EditProfileViewModel(
     }
 
     private fun getFieldValue(fields: List<EditProfileField>, fieldId: String): String? {
-        return fields.find { it.id == fieldId }?.value?.takeIf { it.isNotBlank() }
+        return fields.find { it.id == fieldId }?.value?.takeIf { it.isNotBlank() && it != "-" }
     }
 
     private fun cleanPhoneNumber(phone: String?): String? {
