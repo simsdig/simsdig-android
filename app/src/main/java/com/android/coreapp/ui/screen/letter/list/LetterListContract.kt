@@ -25,6 +25,7 @@ data class LetterListUiState(
 
 data class LetterListState(
     val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
     val letters: List<LetterItemData> = emptyList(),
     val filteredLetters: List<LetterItemData> = emptyList(),
     val searchQuery: String = "",

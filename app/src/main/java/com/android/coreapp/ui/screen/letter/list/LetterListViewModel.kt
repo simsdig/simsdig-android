@@ -47,7 +47,7 @@ class LetterListViewModel(
                 _uiState.update { it.copy(isFilterMenuExpanded = event.isExpanded) }
             }
             is LetterListEvent.Refresh -> {
-                loadLetters()
+                loadLetters(isRefresh = true)
             }
             is LetterListEvent.NavigateBack -> {
                 sendEffect(LetterListEffect.NavigateBack)
@@ -61,18 +61,23 @@ class LetterListViewModel(
         }
     }
 
-    private fun loadLetters() {
+    private fun loadLetters(isRefresh: Boolean = false) {
         viewModelScope.launch {
             getUserLettersUseCase().collect { resource ->
                 when (resource) {
                     is Resource.Loading -> {
-                        _uiState.update { it.copy(isLoading = true) }
+                        if (isRefresh) {
+                            _uiState.update { it.copy(isRefreshing = true) }
+                        } else {
+                            _uiState.update { it.copy(isLoading = true) }
+                        }
                     }
                     is Resource.Success -> {
                         val letterList = resource.data?.map { mapToUiModel(it) } ?: emptyList()
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 letters = letterList,
                                 error = null
                             )
@@ -88,6 +93,7 @@ class LetterListViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                isRefreshing = false,
                                 error = resource.message ?: "Terjadi kesalahan"
                             )
                         }
