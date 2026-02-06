@@ -41,13 +41,12 @@ fun LoginScreen(
                     }
                 }
                 is LoginEffect.ShowError -> {
-                    // Toast or Snackbar could be shown here if needed via global scaffold state
+                    toastMessage = effect.message
                 }
             }
         }
     }
 
-    // Auto dismiss toast
     LaunchedEffect(toastMessage) {
         if (toastMessage != null) {
             delay(3000)
@@ -55,7 +54,6 @@ fun LoginScreen(
         }
     }
 
-    // Fallback: If state says logged in (e.g. from previous session or rapid state update), navigate.
     LaunchedEffect(uiState.isLoggedIn) {
         if (uiState.isLoggedIn) {
              navController.navigate("main_screen") {
@@ -68,7 +66,8 @@ fun LoginScreen(
     Box(modifier = modifier.fillMaxSize()) {
         LoginContent(
             uiState = uiState,
-            onEvent = viewModel::onEvent
+            onEvent = viewModel::onEvent,
+            modifier = Modifier.fillMaxSize()
         )
         
         SuccessToast(

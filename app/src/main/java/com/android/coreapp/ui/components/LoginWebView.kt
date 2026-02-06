@@ -2,6 +2,7 @@ package com.android.coreapp.ui.components
 
 import android.graphics.Bitmap
 import android.util.Log
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -21,19 +22,13 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 private const val TAG = "LoginWebView"
 private const val DEEP_LINK_SCHEME = "coreapp"
 private const val SESSION_TOKEN_COOKIE = "core.session_token"
 private const val SESSION_DATA_COOKIE = "core.session_data"
 
-/**
- * WebView Composable untuk login dengan:
- * 1. Deep link detection (coreapp://login/success)
- * 2. Dashboard redirect interception (fallback)
- * 3. Cookie extraction (core.session_token, core.session_data)
- * 4. JavaScript Interface untuk komunikasi website -> native
- */
 @Composable
 fun LoginWebView(
     url: String,
@@ -42,7 +37,6 @@ fun LoginWebView(
     onPageStarted: ((url: String) -> Unit)? = null,
     onPageFinished: ((url: String) -> Unit)? = null,
     onError: ((error: String) -> Unit)? = null,
-    javascriptEnabled: Boolean = true,
 ) {
     var webView: WebView? by remember { mutableStateOf(null) }
     var hasExtractedToken by remember { mutableStateOf(false) }
@@ -53,7 +47,7 @@ fun LoginWebView(
         }
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -79,8 +73,12 @@ fun LoginWebView(
         AndroidView(
             factory = { context ->
                 WebView(context).apply {
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
                     settings.apply {
-                        javaScriptEnabled = javascriptEnabled
+                        javaScriptEnabled = true
                         domStorageEnabled = true
                         allowFileAccess = false
                         allowContentAccess = false
@@ -89,46 +87,44 @@ fun LoginWebView(
                         displayZoomControls = false
                         cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
                         mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        useWideViewPort = true
+                        loadWithOverviewMode = true
                     }
 
                     webViewClient = object : WebViewClient() {
 
                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                             super.onPageStarted(view, url, favicon)
-                            Log.d(TAG, "=== onPageStarted ===")
-                            Log.d(TAG, "URL: $url")
                             url?.let { onPageStarted?.invoke(it) }
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
-                            Log.d(TAG, "=== onPageFinished ===")
-                            Log.d(TAG, "URL: $url")
                             url?.let { currentUrl ->
                                 onPageFinished?.invoke(currentUrl)
 
                                 view?.evaluateJavascript("""
                                     (function() {
-                                        // Override pushState untuk detect deep link navigation
+                                        // Inject Centering CSS
+                                        var style = document.createElement('style');
+                                        style.innerHTML = 'body { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 0; box-sizing: border-box; } form { width: 100%; }';
+                                        document.head.appendChild(style);
+
                                         var originalPushState = history.pushState;
                                         history.pushState = function(state, title, url) {
                                             if (url && url.startsWith('coreapp://')) {
-                                                console.log('Deep link detected via pushState: ' + url);
                                                 window.Android.onLoginSuccess();
                                                 return;
                                             }
                                             return originalPushState.apply(history, arguments);
                                         };
                                         
-                                        // Listen for beforeunload jika website pakai window.location
                                         window.addEventListener('beforeunload', function(e) {
                                             var target = window.location.href;
                                             if (target && target.startsWith('coreapp://')) {
                                                 window.Android.onLoginSuccess();
                                             }
                                         });
-                                        
-                                        console.log('Deep link interceptor installed');
                                     })();
                                 """.trimIndent(), null)
                             }
@@ -140,49 +136,22 @@ fun LoginWebView(
                             error: WebResourceError?
                         ) {
                             super.onReceivedError(view, request, error)
-                            val errorMessage = error?.description?.toString() ?: "Unknown error"
-                            Log.e(TAG, "WebView Error: $errorMessage")
-                            onError?.invoke(errorMessage)
+                            onError?.invoke(error?.description?.toString() ?: "Unknown error")
                         }
 
                         override fun shouldOverrideUrlLoading(
                             view: WebView?,
                             request: WebResourceRequest?
                         ): Boolean {
-                            val requestUrl = request?.url?.toString() ?: return false
-                            val requestUri = request.url
-                            val scheme = requestUri?.scheme ?: ""
-                            val path = requestUri?.path ?: ""
+                            val requestUri = request?.url ?: return false
+                            val scheme = requestUri.scheme
+                            val path = requestUri.path ?: ""
 
-                            Log.d(TAG, "=== shouldOverrideUrlLoading ===")
-                            Log.d(TAG, "URL: $requestUrl")
-                            Log.d(TAG, "Scheme: $scheme, Path: $path")
-                            Log.d(TAG, "hasExtractedToken: $hasExtractedToken")
-
-                            // ============================================
-                            // PRIORITY 1: Intercept Deep Link dari Website
-                            // Format: coreapp://login/success
-                            // ============================================
-                            if (scheme == DEEP_LINK_SCHEME) {
-                                Log.d(TAG, ">>> DEEP LINK DETECTED! Scheme: $scheme")
-                                Log.d(TAG, ">>> Full URL: $requestUrl")
-
+                            if (scheme == DEEP_LINK_SCHEME || (path.startsWith("/dashboard") && !hasExtractedToken)) {
                                 if (!hasExtractedToken) {
                                     hasExtractedToken = true
-                                    Log.d(TAG, ">>> Extracting cookies from base URL: $baseUrl")
                                     extractSessionCookies(baseUrl, onSessionTokenReceived)
                                 }
-
-                                return true
-                            }
-
-                            if (path.startsWith("/dashboard") && !hasExtractedToken) {
-                                Log.d(TAG, ">>> FALLBACK: Dashboard redirect detected!")
-                                Log.d(TAG, ">>> Blocking dashboard and extracting cookies...")
-
-                                hasExtractedToken = true
-                                extractSessionCookies(baseUrl, onSessionTokenReceived)
-
                                 return true
                             }
 
@@ -192,7 +161,6 @@ fun LoginWebView(
 
                     addJavascriptInterface(
                         WebAppInterface(
-                            baseUrl = baseUrl,
                             onLoginSuccess = {
                                 if (!hasExtractedToken) {
                                     hasExtractedToken = true
@@ -213,23 +181,12 @@ fun LoginWebView(
 }
 
 class WebAppInterface(
-    private val baseUrl: String,
-    private val onLoginSuccess: () -> Unit,
-    private val onLoginFailed: ((String) -> Unit)? = null
+    private val onLoginSuccess: () -> Unit
 ) {
     @android.webkit.JavascriptInterface
     fun onLoginSuccess() {
-        Log.d(TAG, ">>> JS Interface: onLoginSuccess() called!")
         android.os.Handler(android.os.Looper.getMainLooper()).post {
             onLoginSuccess.invoke()
-        }
-    }
-
-    @android.webkit.JavascriptInterface
-    fun onLoginFailed(message: String) {
-        Log.d(TAG, ">>> JS Interface: onLoginFailed() called with message: $message")
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            onLoginFailed?.invoke(message)
         }
     }
 }
@@ -250,7 +207,6 @@ private fun extractSessionCookies(
         return
     }
 
-    // Parse cookies ke Map
     val cookieMap = cookiesString.split(";")
         .mapNotNull { cookie ->
             val parts = cookie.trim().split("=", limit = 2)
@@ -282,13 +238,7 @@ private fun extractSessionCookies(
 
 fun clearSessionCookies(baseUrl: String) {
     val cookieManager = CookieManager.getInstance()
-
-    Log.d(TAG, "=== clearSessionCookies ===")
-    Log.d(TAG, "Clearing cookies for: $baseUrl")
-
     cookieManager.setCookie(baseUrl, "$SESSION_TOKEN_COOKIE=; Max-Age=0; Path=/")
     cookieManager.setCookie(baseUrl, "$SESSION_DATA_COOKIE=; Max-Age=0; Path=/")
     cookieManager.flush()
-
-    Log.d(TAG, ">>> Cookies cleared successfully")
 }
