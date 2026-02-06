@@ -468,8 +468,19 @@ class LetterCreateViewModel(
         )
 
         val isCcValid = if (ccRequired) formState.ccList.isNotEmpty() else true
+        val recipientsNotEmpty = formState.ccList.isNotEmpty()
 
         _uiState.update { it.copy(formErrors = errors) }
+
+        if (!recipientsNotEmpty) {
+            sendEffect(
+                LetterCreateEffect.ShowToast(
+                    "Penerima surat wajib diisi minimal 1 orang",
+                    true
+                )
+            )
+            return false
+        }
 
         if (!isCcValid) {
             sendEffect(
@@ -507,6 +518,8 @@ class LetterCreateViewModel(
     }
 
     private fun submitLetter() {
+        if (_uiState.value.isSubmitting) return
+
         if (!validateForm()) {
             sendEffect(LetterCreateEffect.ShowToast("Mohon lengkapi formulir dengan benar", true))
             return
