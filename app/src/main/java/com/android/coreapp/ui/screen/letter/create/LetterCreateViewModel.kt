@@ -519,15 +519,16 @@ class LetterCreateViewModel(
 
     private fun submitLetter() {
         if (_uiState.value.isSubmitting) return
+        
+        _uiState.update { it.copy(isSubmitting = true, error = null) }
 
         if (!validateForm()) {
+            _uiState.update { it.copy(isSubmitting = false) }
             sendEffect(LetterCreateEffect.ShowToast("Mohon lengkapi formulir dengan benar", true))
             return
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, error = null) }
-
             try {
                 val formState = _uiState.value.formState
 
@@ -553,12 +554,11 @@ class LetterCreateViewModel(
                         is Resource.Success -> {
                             _uiState.update {
                                 it.copy(
-                                    isSubmitting = false,
+                                    isSubmitting = true,
                                     submitSuccess = true
                                 )
                             }
                             sendEffect(LetterCreateEffect.ShowToast("Surat berhasil diajukan"))
-                            delay(1000)
                             sendEffect(LetterCreateEffect.NavigateBack)
                         }
                         is Resource.Error -> {
