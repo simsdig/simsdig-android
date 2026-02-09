@@ -6,15 +6,24 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.android.coreapp.ui.screen.home.components.BannerSection
+import com.android.coreapp.ui.screen.home.components.HomeHeader
 import com.android.coreapp.ui.screen.home.components.MenuGridSection
 import com.android.coreapp.ui.screen.home.components.TopBarHome
+import com.android.coreapp.ui.screen.home.components.UpdateDetailSheet
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
+import com.android.coreapp.ui.theme.BackgroundPaperLight
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeContent(
     uiState: HomeUiState,
@@ -22,6 +31,7 @@ fun HomeContent(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
+    val sheetState = rememberModalBottomSheetState()
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -42,7 +52,17 @@ fun HomeContent(
                 .padding(innerPadding)
                 .verticalScroll(scrollState)
         ) {
+            HomeHeader(
+                userName = uiState.userName
+            )
+
             Spacer(modifier = Modifier.height(16.dp))
+
+            BannerSection(
+                onClick = { onEvent(HomeEvent.ToggleUpdateDetail(true)) }
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
 
             MenuGridSection(
                 modifier = Modifier,
@@ -55,6 +75,20 @@ fun HomeContent(
             )
 
             Spacer(modifier = Modifier.height(32.dp))
+        }
+
+        if (uiState.isUpdateDetailVisible) {
+            ModalBottomSheet(
+                onDismissRequest = { onEvent(HomeEvent.ToggleUpdateDetail(false)) },
+                sheetState = sheetState,
+                containerColor = BackgroundPaperLight,
+                shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                dragHandle = null
+            ) {
+                UpdateDetailSheet(
+                    onDismiss = { onEvent(HomeEvent.ToggleUpdateDetail(false)) }
+                )
+            }
         }
     }
 }

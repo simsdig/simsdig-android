@@ -8,7 +8,8 @@ data class HomeUiState(
     val userName: String = "",
     val userEmail: String = "",
     val userProfile: String? = null,
-    val isSessionValid: Boolean = true
+    val isSessionValid: Boolean = true,
+    val isUpdateDetailVisible: Boolean = false
 )
 
 sealed interface HomeEvent {
@@ -18,6 +19,7 @@ sealed interface HomeEvent {
     data object OnNotificationClick : HomeEvent
     data class OnMenuClick(val route: String) : HomeEvent
     data object OnFeatureComingSoon : HomeEvent
+    data class ToggleUpdateDetail(val isVisible: Boolean) : HomeEvent
 }
 
 sealed interface HomeEffect {
