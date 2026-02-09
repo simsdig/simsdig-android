@@ -98,7 +98,7 @@ fun SplashScreen(
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(id = R.drawable.core_logo),
+            painter = painterResource(id = R.drawable.logo_smansa),
             contentDescription = "Logo Core",
             modifier = Modifier
                 .size(170.dp)

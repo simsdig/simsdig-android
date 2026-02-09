@@ -261,7 +261,7 @@ fun LetterReviseContent(
                 // Section 3: Penerima Surat
                 SectionCard(title = "Penerima Surat") {
                     MultiPickerField(
-                        label = "Tembusan (CC)",
+                        label = "Ditujukan",
                         selectedValues = uiState.formState.ccList,
                         options = uiState.studentOptions,
                         onValuesChanged = { onEvent(LetterReviseEvent.UpdateCcList(it)) },

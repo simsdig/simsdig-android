@@ -1,6 +1,7 @@
 package com.android.coreapp.ui.screen.letter.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,10 +19,15 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +43,9 @@ import com.android.domain.model.letter.UserInfo
 
 @Composable
 fun LetterRecipientsCard(recipients: List<UserInfo>) {
+    var isExpanded by remember { mutableStateOf(false) }
+    val displayRecipients = if (isExpanded) recipients else recipients.take(5)
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight),
@@ -60,7 +69,7 @@ fun LetterRecipientsCard(recipients: List<UserInfo>) {
                     tint = Primary
                 )
                 Text(
-                    text = "Daftar Penerima (CC)",
+                    text = "Ditunjukan kepada",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimaryLight,
@@ -70,11 +79,26 @@ fun LetterRecipientsCard(recipients: List<UserInfo>) {
             
             HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
             
-            recipients.forEachIndexed { index, recipient ->
+            displayRecipients.forEachIndexed { index, recipient ->
                 RecipientItem(recipient = recipient)
-                if (index < recipients.lastIndex) {
+                if (index < displayRecipients.lastIndex) {
                     HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
                 }
+            }
+
+            if (recipients.size > 5) {
+                Text(
+                    text = if (isExpanded) "Sembunyikan" else "Lihat lebih banyak (+${recipients.size - 5})",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Primary,
+                    fontFamily = CustomFontFamily,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { isExpanded = !isExpanded }
+                        .padding(vertical = 4.dp)
+                )
             }
         }
     }

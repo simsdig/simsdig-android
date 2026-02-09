@@ -67,7 +67,7 @@ fun TopBarHome(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = painterResource(id = R.drawable.core_logo),
+                        painter = painterResource(id = R.drawable.logo_smansa),
                         contentDescription = null,
                         tint = Color.Unspecified,
                         modifier = Modifier.size(20.dp)

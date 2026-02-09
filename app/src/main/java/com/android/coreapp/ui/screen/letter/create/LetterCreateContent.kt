@@ -282,7 +282,7 @@ fun LetterCreateContent(
                 // Section 3: Penerima Surat
                 SectionCard(title = "Penerima Surat") {
                     MultiPickerField(
-                        label = "Tembusan (CC)",
+                        label = "Ditujukan",
                         selectedValues = uiState.formState.ccList,
                         options = uiState.studentOptions,
                         onValuesChanged = { onEvent(LetterCreateEvent.UpdateCcList(it)) },
