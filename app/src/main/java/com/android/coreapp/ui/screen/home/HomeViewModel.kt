@@ -66,6 +66,9 @@ class HomeViewModel(
                     _effect.send(HomeEffect.ShowToast("Fitur Segera Hadir", ToastType.INFO))
                 }
             }
+            is HomeEvent.ToggleUpdateDetail -> {
+                _uiState.update { it.copy(isUpdateDetailVisible = event.isVisible) }
+            }
         }
     }
 

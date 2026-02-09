@@ -1,9 +1,13 @@
 package com.android.coreapp.ui.screen.home.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -35,14 +39,11 @@ import com.android.coreapp.R
 import com.android.coreapp.ui.components.CoreDropdownMenuItem
 import com.android.coreapp.ui.components.ProfileAvatar
 import com.android.coreapp.ui.theme.AvatarDefaultLight
-import com.android.coreapp.ui.theme.BlackNeutral
+import com.android.coreapp.ui.theme.BackgroundPaperLight
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.WhiteNeutral
-import java.util.Calendar
-
-import com.android.coreapp.ui.theme.BackgroundPaperLight
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,75 +59,112 @@ fun TopBarHome(
 
     TopAppBar(
         title = {
-            Text(
-                text = "${greetings()}!",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = CustomFontFamily,
-                color = TextPrimaryLight
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(Primary.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.core_logo),
+                        contentDescription = null,
+                        tint = Color.Unspecified,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "SMAN 1 Samarinda",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = CustomFontFamily,
+                    color = TextPrimaryLight,
+                    letterSpacing = (-0.5).sp
+                )
+            }
         },
         actions = {
-//            IconButton(
-//                onClick = onNotificationClick,
-//            ) {
-//                Icon(
-//                    painter = painterResource(id = R.drawable.ic_notification),
-//                    contentDescription = "Notifikasi",
-//                    tint = BlackNeutral,
-//                    modifier = Modifier.size(24.dp)
-//                )
-//            }
-//
-//            Spacer(modifier = Modifier.width(8.dp))
+            IconButton(
+                onClick = onNotificationClick,
+                modifier = Modifier.padding(end = 4.dp)
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_notification),
+                    contentDescription = "Notifikasi",
+                    tint = TextPrimaryLight,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
 
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .padding(end = 16.dp)
+                    .size(38.dp)
                     .clip(CircleShape)
-                    .border(1.dp, Primary, CircleShape)
-                    .background(AvatarDefaultLight),
+                    .background(AvatarDefaultLight)
+                    .clickable { showMenu = true },
                 contentAlignment = Alignment.Center
             ) {
-                IconButton(
-                    onClick = { showMenu = true },
-                ) {
-                    if (!userProfile.isNullOrEmpty()) {
-                        AsyncImage(
-                            model = userProfile,
-                            contentDescription = "Profile Avatar",
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                    }
-                    else {
-                        ProfileAvatar(
-                            name = userName,
-                            photoUrl = null,
-                            modifier = Modifier.size(75.dp)
-                        )
-                    }
+                if (!userProfile.isNullOrEmpty()) {
+                    AsyncImage(
+                        model = userProfile,
+                        contentDescription = "Profile Avatar",
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    ProfileAvatar(
+                        name = userName,
+                        photoUrl = null,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
 
                 DropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false },
-                    shape =  RoundedCornerShape(24.dp),
-                    containerColor = WhiteNeutral
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = WhiteNeutral,
+                    modifier = Modifier.width(200.dp)
                 ) {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        Text(
+                            text = "Akun Saya",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Primary,
+                            fontFamily = CustomFontFamily
+                        )
+                        Text(
+                            text = userName,
+                            fontSize = 14.sp,
+                            color = TextPrimaryLight,
+                            fontFamily = CustomFontFamily,
+                            maxLines = 1
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 8.dp)
+                            .fillMaxSize()
+                            .height(1.dp)
+                            .background(Color.LightGray.copy(alpha = 0.3f))
+                    )
+
                     CoreDropdownMenuItem(
                         icon = painterResource(id = R.drawable.ic_settings_24),
-                        title = "Settings",
+                        title = "Pengaturan",
                         onClick = {
                             showMenu = false
-                            onSettingsClick()
                         }
                     )
                     CoreDropdownMenuItem(
                         icon = painterResource(id = R.drawable.ic_logout),
-                        title = "Logout",
+                        title = "Keluar Aplikasi",
                         onClick = {
                             showMenu = false
                             onLogoutClick()
@@ -135,23 +173,11 @@ fun TopBarHome(
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.width(8.dp))
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = BackgroundPaperLight
+            containerColor = Color.Transparent,
+            scrolledContainerColor = BackgroundPaperLight
         ),
-        modifier = modifier,
-        windowInsets = TopAppBarDefaults.windowInsets,
+        modifier = modifier
     )
 }
-
-fun greetings(): String {
-    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-    return when (hour) {
-        in 0..11 -> "Selamat Pagi"
-        in 12..17 -> "Selamat Siang"
-        else -> "Selamat Malam"
-    }
-}
-
