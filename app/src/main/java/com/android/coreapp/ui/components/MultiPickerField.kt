@@ -141,10 +141,15 @@ private fun <T> MultiSelectionDialog(
 ) {
     var currentSelection by remember { mutableStateOf(selectedValues) }
     var searchQuery by remember { mutableStateOf("") }
+    var visibleCount by remember { mutableIntStateOf(20) }
 
     val filteredOptions = remember(searchQuery, options) {
         if (searchQuery.isBlank()) options
         else options.filter { it.label.contains(searchQuery, ignoreCase = true) }
+    }
+
+    val displayOptions = remember(filteredOptions, visibleCount) {
+        filteredOptions.take(visibleCount)
     }
 
     val selectedItems = remember(currentSelection, options) {
@@ -155,7 +160,7 @@ private fun <T> MultiSelectionDialog(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 600.dp), // Increased height to accommodate search and chips
+                .heightIn(max = 600.dp),
             shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS),
             colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight)
         ) {
@@ -173,10 +178,12 @@ private fun <T> MultiSelectionDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Search Bar
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                    onValueChange = { 
+                        searchQuery = it 
+                        visibleCount = 20
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING),
@@ -217,7 +224,6 @@ private fun <T> MultiSelectionDialog(
                     )
                 )
 
-                // Selected Items Preview
                 if (selectedItems.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
@@ -267,7 +273,6 @@ private fun <T> MultiSelectionDialog(
                 Spacer(modifier = Modifier.height(16.dp))
                 HorizontalDivider(color = DividerLight)
 
-                // Options List
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f, fill = false)
@@ -290,7 +295,7 @@ private fun <T> MultiSelectionDialog(
                             }
                         }
                     } else {
-                        items(filteredOptions) { option ->
+                        items(displayOptions) { option ->
                             val isSelected = currentSelection.contains(option.value)
                             Row(
                                 modifier = Modifier
@@ -333,6 +338,26 @@ private fun <T> MultiSelectionDialog(
                                 )
                             }
                         }
+
+                        if (visibleCount < filteredOptions.size) {
+                            item {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 12.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Lihat lebih banyak",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Primary,
+                                        fontFamily = CustomFontFamily,
+                                        modifier = Modifier.clickable { visibleCount += 20 }
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -340,7 +365,6 @@ private fun <T> MultiSelectionDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Footer Buttons
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
