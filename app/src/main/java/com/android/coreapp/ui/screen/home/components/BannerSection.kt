@@ -58,7 +58,6 @@ fun BannerSection(
                     )
                 )
         ) {
-            // Dekorasi Background
             Box(
                 modifier = Modifier
                     .size(140.dp)

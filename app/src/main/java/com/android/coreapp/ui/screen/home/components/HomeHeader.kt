@@ -46,7 +46,7 @@ fun HomeHeader(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp)
+            .padding(vertical = 8.dp)
     ) {
         Column(
             modifier = Modifier
@@ -68,41 +68,6 @@ fun HomeHeader(
                 letterSpacing = (-0.5).sp
             )
         }
-
-//        Spacer(modifier = Modifier.height(24.dp))
-//
-//        LazyRow(
-//            contentPadding = PaddingValues(horizontal = 20.dp),
-//            horizontalArrangement = Arrangement.spacedBy(16.dp)
-//        ) {
-//            item {
-//                SummaryCard(
-//                    title = "Surat Terkirim",
-//                    value = "12",
-//                    icon = R.drawable.ic_mail_24,
-//                    containerColor = Warning.copy(alpha = 0.12f),
-//                    contentColor = Warning
-//                )
-//            }
-//            item {
-//                SummaryCard(
-//                    title = "Presensi",
-//                    value = "98%",
-//                    icon = R.drawable.ic_check_circle_24,
-//                    containerColor = Success.copy(alpha = 0.12f),
-//                    contentColor = Success
-//                )
-//            }
-//            item {
-//                SummaryCard(
-//                    title = "Tugas Aktif",
-//                    value = "5",
-//                    icon = R.drawable.ic_task,
-//                    containerColor = Info.copy(alpha = 0.12f),
-//                    contentColor = Info
-//                )
-//            }
-//        }
     }
 }
 
@@ -112,59 +77,5 @@ fun greetings(): String {
         in 0..11 -> "Selamat Pagi"
         in 12..17 -> "Selamat Siang"
         else -> "Selamat Malam"
-    }
-}
-
-@Composable
-fun SummaryCard(
-    title: String,
-    value: String,
-    icon: Int,
-    containerColor: Color,
-    contentColor: Color
-) {
-    Card(
-        modifier = Modifier
-            .width(160.dp)
-            .border(1.dp, Color.LightGray.copy(alpha = 0.2f), RoundedCornerShape(24.dp)),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = WhiteNeutral),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(
-            modifier = Modifier.padding(20.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(containerColor, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = icon),
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-            
-            Spacer(modifier = Modifier.height(16.dp))
-            
-            Text(
-                text = value,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = CustomFontFamily,
-                color = TextPrimaryLight
-            )
-            
-            Text(
-                text = title,
-                fontSize = 13.sp,
-                fontFamily = CustomFontFamily,
-                color = TextSecondaryLight,
-                fontWeight = FontWeight.Medium
-            )
-        }
     }
 }

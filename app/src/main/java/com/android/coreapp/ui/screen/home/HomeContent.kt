@@ -56,7 +56,7 @@ fun HomeContent(
                 userName = uiState.userName
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             BannerSection(
                 onClick = { onEvent(HomeEvent.ToggleUpdateDetail(true)) }
