@@ -15,8 +15,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.android.coreapp.ui.navigation.Screen
+import com.android.coreapp.ui.screen.announcement.list.AnnouncementListScreen
 import com.android.coreapp.ui.screen.home.HomeScreen
-import com.android.coreapp.ui.screen.profile.components.TopBarProfile
 import com.android.coreapp.ui.screen.profile.main.ProfileScreen
 
 @Composable
@@ -25,9 +25,10 @@ fun BottomBarLayout(
     initialTab: String? = null,
 ) {
     val navController = rememberNavController()
-    val bottomBarScreens = listOf(Screen.Home, Screen.Profile)
+    val bottomBarScreens = listOf(Screen.Home, Screen.AnnouncementList, Screen.Profile)
     val startDestination = when (initialTab){
         "profile" -> Screen.Profile.route
+        "announcement" -> Screen.AnnouncementList.route
         "home" -> Screen.Home.route
         else -> Screen.Home.route
     }
@@ -60,6 +61,18 @@ fun BottomBarLayout(
                 }
             ) {
                 HomeScreen(navController = rootNavController)
+            }
+
+            composable(
+                route = Screen.AnnouncementList.route,
+                enterTransition = {
+                    fadeIn(animationSpec = tween(200))
+                },
+                exitTransition = {
+                    fadeOut(animationSpec = tween(200))
+                }
+            ) {
+                AnnouncementListScreen(navController = rootNavController)
             }
 
             composable(

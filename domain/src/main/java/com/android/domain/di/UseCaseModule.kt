@@ -1,5 +1,7 @@
 package com.android.domain.di
 
+import com.android.domain.usecase.announcement.GetAnnouncementByIdUseCase
+import com.android.domain.usecase.announcement.GetAnnouncementsUseCase
 import com.android.domain.usecase.auth.GetSessionUseCase
 import com.android.domain.usecase.auth.SignOutUseCase
 import com.android.domain.usecase.letter.CreateLetterUseCase
@@ -28,4 +30,7 @@ val useCaseModule = module {
     factory { GetLetterDetailUseCase(get()) }
     factory { GetListrecipientsUseCase(get()) }
     factory { com.android.domain.usecase.letter.UpdateLetterUseCase(get()) }
+
+    factory { GetAnnouncementsUseCase(get()) }
+    factory { GetAnnouncementByIdUseCase(get()) }
 }

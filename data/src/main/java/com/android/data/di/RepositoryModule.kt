@@ -1,8 +1,10 @@
 package com.android.data.di
 
+import com.android.data.repository.AnnouncementRepositoryImpl
 import com.android.data.repository.AuthRepositoryImpl
 import com.android.data.repository.LetterRepositoryImpl
 import com.android.data.repository.UserRepositoryImpl
+import com.android.domain.repository.AnnouncementRepository
 import com.android.domain.repository.AuthRepository
 import com.android.domain.repository.LetterRepository
 import com.android.domain.repository.UserRepository
@@ -22,5 +24,9 @@ val repositoryModule = module {
 
     single<LetterRepository>{
         LetterRepositoryImpl(apiService = get())
+    }
+
+    single<AnnouncementRepository> {
+        AnnouncementRepositoryImpl(apiService = get())
     }
 }
