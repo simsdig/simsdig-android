@@ -20,6 +20,8 @@ import com.android.coreapp.ui.screen.login.LoginScreen
 import com.android.coreapp.ui.screen.splash.SplashScreen
 
 
+import com.android.coreapp.ui.screen.announcement.detail.AnnouncementDetailScreen
+import com.android.coreapp.ui.screen.announcement.list.AnnouncementListScreen
 import com.android.coreapp.ui.screen.letter.revise.LetterReviseScreen
 
 @Composable
@@ -31,6 +33,32 @@ fun NavigationGraph(startDestination: String) {
         dashboardNavigation(navController = navController)
         letterNavigation(navController = navController)
         profileNavigation(navController = navController)
+        announcementNavigation(navController = navController)
+    }
+}
+
+private fun NavGraphBuilder.announcementNavigation(navController: NavController) {
+    composable(
+        route = Screen.AnnouncementList.route,
+        enterTransition = { fadeIn(animationSpec = tween(400)) },
+        exitTransition = { fadeOut(animationSpec = tween(300)) }
+    ) {
+        AnnouncementListScreen(navController = navController)
+    }
+
+    composable(
+        route = Screen.AnnouncementDetail.route,
+        arguments = listOf(
+            navArgument("announcementId") { type = NavType.IntType }
+        ),
+        enterTransition = { fadeIn(animationSpec = tween(400)) },
+        exitTransition = { fadeOut(animationSpec = tween(300)) }
+    ) { backStackEntry ->
+        val id = backStackEntry.arguments?.getInt("announcementId") ?: 0
+        AnnouncementDetailScreen(
+            navController = navController,
+            announcementId = id
+        )
     }
 }
 

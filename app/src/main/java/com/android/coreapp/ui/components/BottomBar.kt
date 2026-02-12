@@ -45,6 +45,7 @@ fun BottomBar(
 
     val navigationItems = listOf(
         NavigationItem("Beranda", R.drawable.ic_home_24, Screen.Home),
+        NavigationItem("Pengumuman", R.drawable.ic_announcement_modern, Screen.AnnouncementList),
         NavigationItem("Profil", R.drawable.ic_person_24, Screen.Profile)
     )
 

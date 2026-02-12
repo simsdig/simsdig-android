@@ -2,6 +2,7 @@ package com.android.data.di
 
 import com.android.data.source.remote.dto.deserializer.ResultDeserializer
 import com.android.data.source.remote.dto.response.Result
+import com.android.data.source.remote.retrofit.AnnouncementApiService
 import com.android.data.source.remote.retrofit.AuthApiService
 import com.android.data.source.remote.retrofit.LetterApiService
 import com.android.data.source.remote.retrofit.UserApiService
@@ -39,6 +40,18 @@ val networkModule = module {
             .build()
     }
 
+    single(named("wpOkHttpClient")) {
+        val loggingInterceptor = HttpLoggingInterceptor().apply {
+            level = HttpLoggingInterceptor.Level.BODY
+        }
+
+        OkHttpClient.Builder()
+            .addInterceptor(loggingInterceptor)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
     single { AuthInterceptor(get()) }
 
     single(named("retrofit")) {
@@ -46,6 +59,14 @@ val networkModule = module {
             .baseUrl(Constant.BASE_URL)
             .client(get())
             .addConverterFactory(GsonConverterFactory.create(get()))
+            .build()
+    }
+
+    single(named("wpRetrofit")) {
+        Retrofit.Builder()
+            .baseUrl(Constant.BASE_URL_WP)
+            .client(get(named("wpOkHttpClient")))
+            .addConverterFactory(GsonConverterFactory.create())
             .build()
     }
 
@@ -62,5 +83,10 @@ val networkModule = module {
     single {
         get<Retrofit>(qualifier = named("retrofit"))
             .create(LetterApiService::class.java)
+    }
+
+    single {
+        get<Retrofit>(qualifier = named("wpRetrofit"))
+            .create(AnnouncementApiService::class.java)
     }
 }

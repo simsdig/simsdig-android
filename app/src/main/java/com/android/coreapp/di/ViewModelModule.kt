@@ -1,5 +1,7 @@
 package com.android.coreapp.di
 
+import com.android.coreapp.ui.screen.announcement.detail.AnnouncementDetailViewModel
+import com.android.coreapp.ui.screen.announcement.list.AnnouncementListViewModel
 import com.android.coreapp.ui.screen.home.HomeViewModel
 import com.android.coreapp.ui.screen.letter.create.LetterCreateViewModel
 import com.android.coreapp.ui.screen.letter.detail.LetterDetailViewModel
@@ -40,5 +42,12 @@ val viewModelModule = module {
 
     viewModel {
         ProfileViewModel(get(), get())
+    }
+
+    viewModel {
+        AnnouncementListViewModel(get())
+    }
+    viewModel {
+        AnnouncementDetailViewModel(get())
     }
 }
