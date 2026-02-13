@@ -1,5 +1,7 @@
 package com.android.coreapp.ui.screen.letter.components
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -15,6 +17,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -33,6 +36,8 @@ import com.android.coreapp.ui.theme.Success
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
 import com.android.coreapp.ui.theme.Warning
+import com.android.coreapp.utils.downloadFile
+import com.android.domain.common.Constant
 import com.android.domain.model.letter.History
 
 @Composable
@@ -100,6 +105,7 @@ private fun TimelineItem(
     var showPreview by remember { mutableStateOf(false) }
     var previewUrl by remember { mutableStateOf("") }
     var previewFileName by remember { mutableStateOf("") }
+    val context = LocalContext.current
 
     // Breathe Animation for current status (only for the last item/current status)
     val infiniteTransition = rememberInfiniteTransition(label = "breathe")
@@ -307,7 +313,11 @@ private fun TimelineItem(
             url = previewUrl,
             fileName = previewFileName,
             onDismiss = { showPreview = false },
-            onDownload = { showPreview = false }
+            onDownload = {
+                val fullUrl = Constant.getAssetUrl(previewUrl)
+                downloadFile(context, fullUrl, previewFileName)
+                showPreview = false
+            }
         )
     }
 }
