@@ -1,5 +1,7 @@
 package com.android.coreapp.ui.screen.letter.components
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -30,6 +33,8 @@ import com.android.coreapp.ui.theme.DividerLight
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
+import com.android.coreapp.utils.downloadFile
+import com.android.domain.common.Constant
 
 @Composable
 fun LetterDetailsCard(
@@ -39,6 +44,7 @@ fun LetterDetailsCard(
     var showPreview by remember { mutableStateOf(false) }
     var previewUrl by remember { mutableStateOf("") }
     var previewFileName by remember { mutableStateOf("") }
+    val context = LocalContext.current
     
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -129,7 +135,8 @@ fun LetterDetailsCard(
             fileName = previewFileName,
             onDismiss = { showPreview = false },
             onDownload = {
-                // TODO: Implement download
+                val fullUrl = Constant.getAssetUrl(previewUrl)
+                downloadFile(context, fullUrl, previewFileName.substringAfterLast("/"))
                 showPreview = false
             }
         )
