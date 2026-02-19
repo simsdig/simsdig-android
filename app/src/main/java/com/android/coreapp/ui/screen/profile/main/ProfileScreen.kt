@@ -34,6 +34,12 @@ fun ProfileScreen(
                 is ProfileEffect.NavigateToEditProfile -> {
                     navController.navigate(Screen.EditProfile.route)
                 }
+                is ProfileEffect.NavigateToPrivacyPolicy -> {
+                    navController.navigate(Screen.PrivacyPolicy.route)
+                }
+                is ProfileEffect.NavigateToTermsConditions -> {
+                    navController.navigate(Screen.TermsConditions.route)
+                }
                 is ProfileEffect.NavigateToLetterList -> {
                     navController.navigate(Screen.LetterList.route) {
                         launchSingleTop = true
@@ -48,6 +54,8 @@ fun ProfileScreen(
                 is ProfileEffect.ShowToast -> {
                     // Handle toast if needed
                 }
+
+                else -> {}
             }
         }
     }

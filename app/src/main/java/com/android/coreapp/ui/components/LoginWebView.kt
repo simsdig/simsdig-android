@@ -17,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -26,8 +25,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 
 private const val TAG = "LoginWebView"
 private const val DEEP_LINK_SCHEME = "coreapp"
-private const val SESSION_TOKEN_COOKIE = "core.session_token"
-private const val SESSION_DATA_COOKIE = "core.session_data"
+private const val SESSION_TOKEN_COOKIE = "__Secure-core.session_token"
+private const val SESSION_DATA_COOKIE = "__Secure-core.session_data"
 
 @Composable
 fun LoginWebView(
@@ -47,7 +46,7 @@ fun LoginWebView(
         }
     }
 
-    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -196,14 +195,10 @@ private fun extractSessionCookies(
     onSessionTokenReceived: (sessionToken: String, sessionData: String?) -> Unit,
 ) {
     val cookieManager = CookieManager.getInstance()
+    cookieManager.flush()
     val cookiesString = cookieManager.getCookie(url)
 
-    Log.d(TAG, "=== extractSessionCookies ===")
-    Log.d(TAG, "URL: $url")
-    Log.d(TAG, "Raw cookies: $cookiesString")
-
     if (cookiesString.isNullOrEmpty()) {
-        Log.w(TAG, ">>> No cookies available for URL: $url")
         return
     }
 
@@ -222,9 +217,6 @@ private fun extractSessionCookies(
     val sessionToken = cookieMap[SESSION_TOKEN_COOKIE]
     val sessionData = cookieMap[SESSION_DATA_COOKIE]
 
-    Log.d(TAG, "Session Token found: ${sessionToken?.take(20)}...")
-    Log.d(TAG, "Session Data found: ${sessionData?.take(20)}...")
-
     if (!sessionToken.isNullOrEmpty()) {
         Log.d(TAG, ">>> SUCCESS! Token extracted, calling callback...")
 
@@ -238,7 +230,10 @@ private fun extractSessionCookies(
 
 fun clearSessionCookies(baseUrl: String) {
     val cookieManager = CookieManager.getInstance()
+
     cookieManager.setCookie(baseUrl, "$SESSION_TOKEN_COOKIE=; Max-Age=0; Path=/")
     cookieManager.setCookie(baseUrl, "$SESSION_DATA_COOKIE=; Max-Age=0; Path=/")
+
+    cookieManager.removeAllCookies(null)
     cookieManager.flush()
 }

@@ -184,6 +184,76 @@ fun ProfileContent(
 
                         Spacer(modifier = Modifier.height(ProfileScreenConstants.SECTION_SPACING))
 
+                        ProfileSection(title = "Informasi") {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                // Privacy Policy
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onEvent(ProfileEvent.OnPrivacyPolicyClick) }
+                                        .padding(vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Primary.copy(alpha = 0.1f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_verified_24),
+                                            contentDescription = null,
+                                            tint = Primary,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Text(
+                                        text = "Kebijakan Privasi",
+                                        fontSize = 14.sp,
+                                        fontFamily = CustomFontFamily,
+                                        color = TextSecondaryLight,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+
+                                // Terms & Conditions
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onEvent(ProfileEvent.OnTermsConditionsClick) }
+                                        .padding(vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Primary.copy(alpha = 0.1f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_description_24),
+                                            contentDescription = null,
+                                            tint = Primary,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Text(
+                                        text = "Syarat & Ketentuan",
+                                        fontSize = 14.sp,
+                                        fontFamily = CustomFontFamily,
+                                        color = TextSecondaryLight,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(ProfileScreenConstants.SECTION_SPACING))
+
                         ProfileSection(title = "Pengaturan") {
                             Column(
                                 modifier = Modifier
