@@ -42,6 +42,16 @@ class ProfileViewModel(
                     _effect.send(ProfileEffect.NavigateToLetterList)
                 }
             }
+            is ProfileEvent.OnPrivacyPolicyClick -> {
+                viewModelScope.launch {
+                    _effect.send(ProfileEffect.NavigateToPrivacyPolicy)
+                }
+            }
+            is ProfileEvent.OnTermsConditionsClick -> {
+                viewModelScope.launch {
+                    _effect.send(ProfileEffect.NavigateToTermsConditions)
+                }
+            }
             is ProfileEvent.OnLogoutClick -> {
                 _uiState.update { it.copy(showLogoutDialog = true) }
             }
@@ -59,14 +69,20 @@ class ProfileViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoggingOut = true) }
             try {
+                // Panggil API logout, tapi jangan biarkan kegagalan API menghentikan proses pembersihan lokal
                 signOutUseCase()
 
+                // Selalu bersihkan data lokal
                 authPreferences.clear()
                 AuthTokenProvider.setToken(null)
                 
                 _effect.send(ProfileEffect.NavigateToLogin)
             } catch (e: Exception) {
-                _effect.send(ProfileEffect.ShowToast(e.message ?: "Gagal logout"))
+                // Jika terjadi crash/error tak terduga, tetap upayakan bersihkan data lokal
+                authPreferences.clear()
+                AuthTokenProvider.setToken(null)
+                _effect.send(ProfileEffect.NavigateToLogin)
+                _effect.send(ProfileEffect.ShowToast("Logout selesai dengan peringatan: ${e.message}"))
             } finally {
                 _uiState.update { it.copy(isLoggingOut = false) }
             }
