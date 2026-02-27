@@ -4,13 +4,13 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.ui.components.DropdownOption
-import com.android.coreapp.ui.screen.letter.components.LetterType
 import com.android.coreapp.ui.screen.letter.create.LetterFormErrors
-import com.android.domain.common.Constant
+import com.android.data.utils.Constant
 import com.android.domain.common.Resource
 import com.android.domain.model.letter.CreateLetter
 import com.android.domain.model.letter.CreatePresigned
 import com.android.domain.model.letter.LetterActions
+import com.android.domain.model.letter.LetterType
 import com.android.domain.usecase.letter.CreatePresignedUrlUseCase
 import com.android.domain.usecase.letter.GetLetterDetailUseCase
 import com.android.domain.usecase.letter.GetListrecipientsUseCase
@@ -294,27 +294,9 @@ class LetterReviseViewModel(
         }
     }
 
-    private fun mapLetterType(type: String?): LetterType {
-        return when (type) {
-            "SURAT_TUGAS" -> LetterType.DUTY_ASSIGNMENT
-            "SURAT_IZIN_KELUAR" -> LetterType.EXIT_PERMIT
-            "SURAT_DISPENSASI" -> LetterType.DISPENSATION
-            "SURAT_KET_AKTIF" -> LetterType.ACTIVE_STUDENT
-            "SURAT_REKOMENDASI" -> LetterType.RECOMMENDATION
-            else -> LetterType.CUSTOM
-        }
-    }
+    private fun mapLetterType(type: String?): LetterType = LetterType.fromApiKey(type)
     
-    private fun getLetterTypeLabel(type: LetterType): String {
-        return when (type) {
-            LetterType.DUTY_ASSIGNMENT -> "Surat Tugas"
-            LetterType.EXIT_PERMIT -> "Izin Keluar"
-            LetterType.DISPENSATION -> "Dispensasi"
-            LetterType.ACTIVE_STUDENT -> "Aktif Siswa"
-            LetterType.RECOMMENDATION -> "Rekomendasi"
-            LetterType.CUSTOM -> "Kustomisasi"
-        }
-    }
+    private fun getLetterTypeLabel(type: LetterType): String = type.label
 
     private fun uploadAttachment(file: ByteArray, fileName: String, mimeType: String) {
         viewModelScope.launch {

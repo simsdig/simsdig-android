@@ -1,10 +1,15 @@
 package com.android.domain.model.letter
 
-enum class LetterType(val label: String, val route: String) {
-    SURAT_TUGAS("Surat Tugas", "surat_tugas"),
-    SURAT_IZIN_KELUAR("Surat Izin Keluar", "surat_izin_keluar"),
-    SURAT_DISPENSASI("Surat Dispensasi", "surat_dispensasi"),
-    SURAT_KET_AKTIF("Surat Keterangan Aktif", "surat_ket_aktif"),
-    SURAT_REKOMENDASI("Surat Rekomendasi", "surat_rekomendasi"),
-    SURAT_CUSTOM("Kustomisasi Surat", "surat_custom");
+enum class LetterType(val apiKey: String, val label: String) {
+    DUTY_ASSIGNMENT("DUTY_ASSIGNMENT", "Surat Tugas"),
+    EXIT_PERMIT("EXIT_PERMIT", "Surat Izin Keluar"),
+    DISPENSATION("DISPENSATION", "Surat Dispensasi"),
+    ACTIVE_STUDENT("ACTIVE_STUDENT", "Surat Keterangan Aktif"),
+    RECOMMENDATION("RECOMMENDATION", "Surat Rekomendasi"),
+    CUSTOM("CUSTOM", "Kustomisasi Surat");
+
+    companion object {
+        fun fromApiKey(key: String?): LetterType =
+            entries.find { it.apiKey.equals(key, true) || it.name.equals(key, true) } ?: CUSTOM
+    }
 }

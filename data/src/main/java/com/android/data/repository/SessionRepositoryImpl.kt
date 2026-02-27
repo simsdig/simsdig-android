@@ -1,0 +1,69 @@
+package com.android.data.repository
+
+import com.android.data.source.local.datastore.AuthPreferences
+import com.android.data.utils.AuthTokenProvider
+import com.android.domain.repository.SessionRepository
+
+class SessionRepositoryImpl(
+    private val authPreferences: AuthPreferences
+) : SessionRepository {
+
+    override suspend fun getToken(): String? {
+        return authPreferences.getToken()
+    }
+
+    override suspend fun saveToken(token: String) {
+        AuthTokenProvider.setToken(token)
+        authPreferences.saveToken(token)
+    }
+
+    override suspend fun saveSession(
+        token: String,
+        sessionData: String?,
+        userId: String?,
+        userName: String?,
+        userEmail: String?,
+        userProfile: String?,
+        userType: String?
+    ) {
+        AuthTokenProvider.setToken(token)
+        authPreferences.saveSession(
+            token = token,
+            sessionData = sessionData,
+            userId = userId,
+            userName = userName,
+            userEmail = userEmail,
+            userProfile = userProfile,
+            userType = userType
+        )
+    }
+
+    override suspend fun clearSession() {
+        AuthTokenProvider.setToken(null)
+        authPreferences.clear()
+    }
+
+    override suspend fun getCachedUserName(): String? {
+        return authPreferences.getUserName()
+    }
+
+    override suspend fun getCachedUserEmail(): String? {
+        return authPreferences.getUserEmail()
+    }
+
+    override suspend fun getCachedUserProfile(): String? {
+        return authPreferences.getUserProfile()
+    }
+
+    override suspend fun saveUserName(name: String) {
+        authPreferences.saveUserName(name)
+    }
+
+    override suspend fun saveUserProfile(profile: String) {
+        authPreferences.saveUserProfile(profile)
+    }
+
+    override suspend fun saveUserType(type: String) {
+        authPreferences.saveUserType(type)
+    }
+}

@@ -1,6 +1,6 @@
 package com.android.coreapp.ui.screen.letter.create
 
-import com.android.coreapp.ui.screen.letter.components.LetterType
+import com.android.domain.model.letter.LetterType
 
 data class LetterFormState(
     val letterType: LetterType? = null,

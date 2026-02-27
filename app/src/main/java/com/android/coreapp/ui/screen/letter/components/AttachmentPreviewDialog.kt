@@ -38,7 +38,7 @@ import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.PdfViewer
-import com.android.domain.common.Constant
+import com.android.data.utils.Constant
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
 import com.android.coreapp.ui.theme.BackgroundPaperLight
 import com.android.coreapp.ui.theme.CustomFontFamily

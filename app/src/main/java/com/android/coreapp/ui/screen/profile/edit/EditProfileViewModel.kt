@@ -6,8 +6,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.R
-import com.android.data.source.local.datastore.AuthPreferences
-import com.android.domain.common.Constant
+import com.android.domain.repository.SessionRepository
+import com.android.data.utils.Constant
 import com.android.domain.common.Resource
 import com.android.domain.model.currentuser.CurrentUser
 import com.android.domain.model.currentuser.UpdateCurrentUserRequest
@@ -31,7 +31,7 @@ class EditProfileViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val updateCurrentUserUseCase: UpdateCurrentUserUseCase,
     private val uploadImageUseCase: UploadImageUseCase,
-    private val authPreferences: AuthPreferences
+    private val sessionRepository: SessionRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EditProfileUiState())
@@ -229,7 +229,7 @@ class EditProfileViewModel(
 
                         updatedUser?.let { user ->
                             if (currentUser.user.name != user.user.name) {
-                                authPreferences.saveUserName(user.user.name)
+                                sessionRepository.saveUserName(user.user.name)
                             }
                         }
                         
@@ -274,7 +274,7 @@ class EditProfileViewModel(
                         is Resource.Success -> {
                             loadCurrentUser(forceRefresh = true)
                             resource.data?.uploadImage?.let { imageUrl ->
-                                authPreferences.saveUserProfile(Constant.getAssetUrl(imageUrl))
+                                sessionRepository.saveUserProfile(Constant.getAssetUrl(imageUrl))
                             }
                             _uiState.update { it.copy(isUploadingImage = false) }
                             _effect.send(EditProfileEffect.ShowToast("Foto berhasil diperbarui"))

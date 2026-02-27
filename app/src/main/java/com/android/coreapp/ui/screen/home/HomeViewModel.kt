@@ -5,10 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.navigation.Screen
-import com.android.data.source.local.datastore.AuthPreferences
-import com.android.data.utils.AuthTokenProvider
-import com.android.domain.common.Constant
+import com.android.data.utils.Constant
 import com.android.domain.common.Resource
+import com.android.domain.repository.SessionRepository
 import com.android.domain.usecase.auth.GetSessionUseCase
 import com.android.domain.usecase.auth.SignOutUseCase
 import com.android.domain.usecase.user.GetCurrentUserUseCase
@@ -22,7 +21,7 @@ import kotlinx.coroutines.launch
 class HomeViewModel(
     private val getSessionUseCase: GetSessionUseCase,
     private val signOutUseCase: SignOutUseCase,
-    private val authPreferences: AuthPreferences,
+    private val sessionRepository: SessionRepository,
     private val getCurrentUserUseCase: GetCurrentUserUseCase
 ) : ViewModel() {
 
@@ -75,9 +74,9 @@ class HomeViewModel(
     private fun loadUserData() {
         viewModelScope.launch {
             try {
-                val userName = authPreferences.getUserName() ?: ""
-                val userEmail = authPreferences.getUserEmail() ?: ""
-                val userProfile = authPreferences.getUserProfile()
+                val userName = sessionRepository.getCachedUserName() ?: ""
+                val userEmail = sessionRepository.getCachedUserEmail() ?: ""
+                val userProfile = sessionRepository.getCachedUserProfile()
 
                 _uiState.update {
                     it.copy(
@@ -97,11 +96,11 @@ class HomeViewModel(
             _uiState.update { it.copy(isLoading = true) }
 
             try {
-                when (val result = getSessionUseCase.invoke()) {
+                when (val result = getSessionUseCase()) {
                     is Resource.Success -> {
                         result.data?.user?.let { user ->
-                            authPreferences.saveSession(
-                                token = authPreferences.getToken() ?: "",
+                            sessionRepository.saveSession(
+                                token = sessionRepository.getToken() ?: "",
                                 userId = user.id,
                                 userName = user.name,
                                 userEmail = user.email,
@@ -138,7 +137,7 @@ class HomeViewModel(
                     when (result) {
                         is Resource.Success -> {
                             result.data?.let { currentUser ->
-                                authPreferences.saveUserType(currentUser.type.name)
+                                sessionRepository.saveUserType(currentUser.type.name)
                             }
                         }
                         is Resource.Error -> {
@@ -154,8 +153,7 @@ class HomeViewModel(
     }
 
     private suspend fun handleSessionExpired() {
-        authPreferences.clear()
-        AuthTokenProvider.setToken(null)
+        sessionRepository.clearSession()
 
         _uiState.update { 
             it.copy(
@@ -173,16 +171,14 @@ class HomeViewModel(
             try {
                 signOutUseCase.invoke(success = true)
 
-                authPreferences.clear()
-                AuthTokenProvider.setToken(null)
+                sessionRepository.clearSession()
                 
                 _uiState.update { it.copy(isLoading = false) }
                 _effect.send(HomeEffect.NavigateToLogin("Berhasil Keluar"))
 
             } catch (e: Exception) {
                 Log.e(TAG, "Logout failed: ${e.message}")
-                authPreferences.clear()
-                AuthTokenProvider.setToken(null)
+                sessionRepository.clearSession()
                 
                 _uiState.update { it.copy(isLoading = false) }
                 _effect.send(HomeEffect.NavigateToLogin())

@@ -26,7 +26,7 @@ import coil3.compose.AsyncImage
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.LoadingAnimation
 import com.android.coreapp.ui.theme.*
-import com.android.domain.common.Constant
+import com.android.data.utils.Constant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat

@@ -4,6 +4,7 @@ import com.android.data.mapper.LetterMapper
 import com.android.data.source.remote.dto.response.LetterDetailResponse
 import com.android.data.source.remote.dto.response.LettersResponse
 import com.android.data.source.remote.retrofit.LetterApiService
+import com.android.data.utils.ErrorMessages
 import com.android.domain.common.Resource
 import com.android.domain.model.letter.CreateLetter
 import com.android.domain.model.letter.CreatePresigned
@@ -27,30 +28,30 @@ class LetterRepositoryImpl (
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
-                return Resource.Error("HTTP Error: ${response.code()} - $msg")
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
             }
 
             val body = response.body()
             if (body == null) {
-                return Resource.Error("Response body is null")
+                return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
             }
 
             if (body.success != true) {
-                return Resource.Error(body.message ?: "Failed to create letter")
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
 
             val letter = LetterMapper.toDomain(body)
             if (letter == null) {
-                return Resource.Error("Failed to map letter data")
+                return Resource.Error(ErrorMessages.PARSE_ERROR)
             }
 
             Resource.Success(letter)
         } catch (e: IOException) {
-            Resource.Error("Network Error: ${e.message}")
+            Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
-            Resource.Error("HTTP Exception: ${e.message}")
+            Resource.Error(ErrorMessages.SERVER_ERROR)
         } catch (e: Exception) {
-            Resource.Error("Unexpected Error: ${e.message}")
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }
 
@@ -60,27 +61,27 @@ class LetterRepositoryImpl (
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
-                return Resource.Error("HTTP Error: ${response.code()} - $msg")
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
             }
 
             val body = response.body()
             if (body == null) {
-                return Resource.Error("Response body is null")
+                return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
             }
 
             if (body.success != true) {
-                return Resource.Error(body.message ?: "Failed to get letters")
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
 
             val letters = LetterMapper.toDomainList(body)
 
             Resource.Success(letters)
         } catch (e: IOException) {
-            Resource.Error("Network Error: ${e.message}")
+            Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
-            Resource.Error("HTTP Exception: ${e.message}")
+            Resource.Error(ErrorMessages.SERVER_ERROR)
         } catch (e: Exception) {
-            Resource.Error("Unexpected Error: ${e.message}")
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }
 
@@ -91,26 +92,26 @@ class LetterRepositoryImpl (
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
-                return Resource.Error("HTTP Error: ${response.code()} - $msg")
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
             }
 
             val body = response.body()
             if (body == null) {
-                return Resource.Error("Response body is null")
+                return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
             }
 
             if (body.success != true) {
-                return Resource.Error(body.message ?: "Failed to get presigned URL")
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
 
             val presigned = LetterMapper.toDomain(body)
             Resource.Success(presigned)
         } catch (e: IOException) {
-            Resource.Error("Network Error: ${e.message}")
+            Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
-            Resource.Error("HTTP Exception: ${e.message}")
+            Resource.Error(ErrorMessages.SERVER_ERROR)
         } catch (e: Exception) {
-            Resource.Error("Unexpected Error: ${e.message}")
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }
 
@@ -120,23 +121,23 @@ class LetterRepositoryImpl (
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
-                return Resource.Error("HTTP Error: ${response.code()} - $msg")
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
             }
 
             val body = response.body()
             if (body == null) {
-                return Resource.Error("Response body is null")
+                return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
             }
 
             val listRecipients = LetterMapper.toDomainListRecipients(body)
             Resource.Success(listRecipients)
 
         } catch (e: IOException) {
-            Resource.Error("Network Error: ${e.message}")
+            Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
-            Resource.Error("HTTP Exception: ${e.message}")
+            Resource.Error(ErrorMessages.SERVER_ERROR)
         } catch (e: Exception) {
-            Resource.Error("Unexpected Error: ${e.message}")
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }
 
@@ -146,31 +147,31 @@ class LetterRepositoryImpl (
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
-                return Resource.Error("HTTP Error: ${response.code()} - $msg")
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
             }
 
             val body = response.body()
             if (body == null) {
-                return Resource.Error("Response body is null")
+                return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
             }
 
             if (body.success != true) {
-                return Resource.Error(body.message ?: "Failed to get letter detail")
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
 
             val letterDetail = LetterMapper.toDomain(body)
             if (letterDetail == null) {
-                return Resource.Error("Failed to map letter detail data")
+                return Resource.Error(ErrorMessages.PARSE_ERROR)
             }
 
             Resource.Success(letterDetail)
 
         } catch (e: IOException) {
-            Resource.Error("Network Error: ${e.message}")
+            Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
-            Resource.Error("HTTP Exception: ${e.message}")
+            Resource.Error(ErrorMessages.SERVER_ERROR)
         } catch (e: Exception) {
-            Resource.Error("Unexpected Error: ${e.message}")
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }
 
@@ -181,30 +182,30 @@ class LetterRepositoryImpl (
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
-                return Resource.Error("HTTP Error: ${response.code()} - $msg")
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
             }
 
             val body = response.body()
             if (body == null) {
-                return Resource.Error("Response body is null")
+                return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
             }
 
             if (body.success != true) {
-                return Resource.Error(body.message ?: "Failed to update letter")
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
 
             val letter = LetterMapper.toDomain(body)
             if (letter == null) {
-                return Resource.Error("Failed to map letter data")
+                return Resource.Error(ErrorMessages.PARSE_ERROR)
             }
 
             Resource.Success(letter)
         } catch (e: IOException) {
-            Resource.Error("Network Error: ${e.message}")
+            Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
-            Resource.Error("HTTP Exception: ${e.message}")
+            Resource.Error(ErrorMessages.SERVER_ERROR)
         } catch (e: Exception) {
-            Resource.Error("Unexpected Error: ${e.message}")
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }
 }

@@ -3,9 +3,8 @@ package com.android.coreapp.ui.screen.splash
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.data.source.local.datastore.AuthPreferences
-import com.android.data.utils.AuthTokenProvider
 import com.android.domain.common.Resource
+import com.android.domain.repository.SessionRepository
 import com.android.domain.usecase.auth.GetSessionUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +20,7 @@ sealed class SplashState {
 
 class SplashViewModel(
     private val getSessionUseCase: GetSessionUseCase,
-    private val authPreferences: AuthPreferences
+    private val sessionRepository: SessionRepository
 ) : ViewModel() {
 
     private val _splashState = MutableStateFlow<SplashState>(SplashState.Loading)
@@ -40,8 +39,7 @@ class SplashViewModel(
             _splashState.value = SplashState.Loading
 
             try {
-                // Step 1: Check if token exists locally
-                val localToken = authPreferences.getToken()
+                val localToken = sessionRepository.getToken()
                 Log.d(TAG, "Local token exists: ${!localToken.isNullOrEmpty()}")
 
                 if (localToken.isNullOrEmpty()) {
@@ -50,17 +48,15 @@ class SplashViewModel(
                     return@launch
                 }
 
-                // Set token for API calls
-                AuthTokenProvider.setToken(localToken)
+                // Set token for API calls via repository
+                sessionRepository.saveToken(localToken)
 
-                // Step 2: Validate session with backend
-                when (val result = getSessionUseCase.invoke()) {
+                when (val result = getSessionUseCase()) {
                     is Resource.Success -> {
                         val session = result.data
 
-                        // Update local data with fresh session info
                         session?.user?.let { user ->
-                            authPreferences.saveSession(
+                            sessionRepository.saveSession(
                                 token = localToken,
                                 userId = user.id,
                                 userName = user.name,
@@ -73,27 +69,16 @@ class SplashViewModel(
                     }
                     is Resource.Error -> {
                         Log.e(TAG, "Session validation failed: ${result.message}")
-
-                        // Clear invalid session data
-                        authPreferences.clear()
-                        AuthTokenProvider.setToken(null)
-
+                        sessionRepository.clearSession()
                         _splashState.value = SplashState.NavigateToLogin
                     }
-                    else -> {
-                        // Loading or other states
-                    }
+                    else -> {}
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error checking session: ${e.message}")
-
-                // Clear session on error
-                authPreferences.clear()
-                AuthTokenProvider.setToken(null)
-
+                sessionRepository.clearSession()
                 _splashState.value = SplashState.NavigateToLogin
             }
         }
     }
 }
-

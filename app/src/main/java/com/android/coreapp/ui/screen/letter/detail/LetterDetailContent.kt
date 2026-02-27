@@ -38,7 +38,7 @@ import com.android.coreapp.ui.screen.letter.components.LetterRecipientsCard
 import com.android.coreapp.ui.screen.letter.components.LetterReplyCard
 import com.android.coreapp.ui.screen.letter.components.LetterStatus
 import com.android.coreapp.ui.screen.letter.components.LetterTimePeriodCard
-import com.android.coreapp.ui.screen.letter.components.LetterType
+import com.android.domain.model.letter.LetterType
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
 import com.android.coreapp.ui.theme.BackgroundPaperLight
 import com.android.coreapp.ui.theme.CustomFontFamily
@@ -235,16 +235,7 @@ private fun mapStatus(status: String?): LetterStatus {
     }
 }
 
-private fun mapLetterType(type: String?): LetterType {
-    return when (type?.uppercase()) {
-        "SURAT_TUGAS", "DUTY_ASSIGNMENT" -> LetterType.DUTY_ASSIGNMENT
-        "SURAT_IZIN_KELUAR", "EXIT_PERMIT" -> LetterType.EXIT_PERMIT
-        "SURAT_DISPENSASI", "DISPENSATION" -> LetterType.DISPENSATION
-        "SURAT_KET_AKTIF", "ACTIVE_STUDENT" -> LetterType.ACTIVE_STUDENT
-        "SURAT_REKOMENDASI", "RECOMMENDATION" -> LetterType.RECOMMENDATION
-        else -> LetterType.CUSTOM
-    }
-}
+private fun mapLetterType(type: String?): LetterType = LetterType.fromApiKey(type)
 
 private val INDONESIA_LOCALE = Locale.forLanguageTag("id-ID")
 

@@ -48,7 +48,7 @@ import com.android.coreapp.ui.components.LoadingOverlay
 import com.android.coreapp.ui.components.MultiPickerField
 import com.android.coreapp.ui.components.TextInputField
 import com.android.coreapp.ui.components.TimePickerField
-import com.android.coreapp.ui.screen.letter.components.LetterType
+import com.android.domain.model.letter.LetterType
 import com.android.coreapp.ui.screen.letter.components.SectionCard
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
 import com.android.coreapp.ui.theme.BackgroundPaperLight

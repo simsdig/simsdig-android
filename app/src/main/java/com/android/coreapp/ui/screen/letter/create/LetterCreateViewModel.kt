@@ -4,12 +4,11 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.ui.components.DropdownOption
-import com.android.coreapp.ui.screen.letter.components.LetterType
-import com.android.domain.common.Constant
+import com.android.data.utils.Constant
 import com.android.domain.common.Resource
 import com.android.domain.model.letter.CreateLetter
 import com.android.domain.model.letter.CreatePresigned
-import com.android.domain.model.letter.LetterType as DomainLetterType
+import com.android.domain.model.letter.LetterType
 import com.android.domain.usecase.letter.CreateLetterUseCase
 import com.android.domain.usecase.letter.CreatePresignedUrlUseCase
 import com.android.domain.usecase.letter.GetAvailableLetterTypesUseCase
@@ -380,10 +379,8 @@ class LetterCreateViewModel(
         viewModelScope.launch {
             val availableTypes = getAvailableLetterTypesUseCase()
 
-            val typeOptions = availableTypes.mapNotNull { domainType ->
-                mapDomainTypeToUiType(domainType)?.let { uiType ->
-                    DropdownOption(uiType, domainType.label)
-                }
+            val typeOptions = availableTypes.map { type ->
+                DropdownOption(type, type.label)
             }
 
             getListRecipients()
@@ -396,17 +393,6 @@ class LetterCreateViewModel(
         }
     }
 
-
-    private fun mapDomainTypeToUiType(domainType: DomainLetterType): LetterType? {
-        return when (domainType) {
-            DomainLetterType.SURAT_TUGAS -> LetterType.DUTY_ASSIGNMENT
-            DomainLetterType.SURAT_IZIN_KELUAR -> LetterType.EXIT_PERMIT
-            DomainLetterType.SURAT_DISPENSASI -> LetterType.DISPENSATION
-            DomainLetterType.SURAT_KET_AKTIF -> LetterType.ACTIVE_STUDENT
-            DomainLetterType.SURAT_REKOMENDASI -> LetterType.RECOMMENDATION
-            DomainLetterType.SURAT_CUSTOM -> LetterType.CUSTOM
-        }
-    }
 
     private fun parseDate(dateStr: String): LocalDate? {
         return try {
