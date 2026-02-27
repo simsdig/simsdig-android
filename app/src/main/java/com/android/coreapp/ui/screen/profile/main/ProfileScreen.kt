@@ -16,7 +16,7 @@ import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Primary
-import com.android.domain.common.Constant
+import com.android.data.utils.Constant
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 

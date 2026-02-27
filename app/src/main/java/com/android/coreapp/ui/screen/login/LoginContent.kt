@@ -21,7 +21,7 @@ import androidx.core.net.toUri
 import com.android.coreapp.ui.components.LoadingAnimation
 import com.android.coreapp.ui.components.LoginWebView
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
-import com.android.domain.common.Constant
+import com.android.data.utils.Constant
 
 @Composable
 fun LoginContent(

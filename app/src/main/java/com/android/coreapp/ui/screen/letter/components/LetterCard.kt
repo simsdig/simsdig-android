@@ -35,13 +35,10 @@ import com.android.coreapp.ui.theme.Success
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
 import com.android.coreapp.ui.theme.Warning
+import com.android.domain.model.letter.LetterType
 
 enum class LetterStatus {
     PROCESS, PENDING, APPROVED, REJECTED, REVISION, CANCELLED
-}
-
-enum class LetterType {
-    DISPENSATION, RECOMMENDATION, DUTY_ASSIGNMENT, EXIT_PERMIT, ACTIVE_STUDENT, CUSTOM
 }
 
 data class LetterItemData(
@@ -202,14 +199,5 @@ private fun getStatusInfo(status: LetterStatus): Triple<Color, Int, String> {
     }
 }
 
-private fun getLetterTypeText(type: LetterType): String {
-    return when (type) {
-        LetterType.EXIT_PERMIT -> "Izin Keluar"
-        LetterType.DISPENSATION -> "Dispensasi"
-        LetterType.RECOMMENDATION -> "Rekomendasi"
-        LetterType.ACTIVE_STUDENT -> "Aktif Siswa"
-        LetterType.DUTY_ASSIGNMENT -> "Tugas"
-        LetterType.CUSTOM -> "Kustomisasi"
-    }
-}
+private fun getLetterTypeText(type: LetterType): String = type.label
 

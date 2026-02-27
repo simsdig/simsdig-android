@@ -2,9 +2,8 @@ package com.android.coreapp.ui.screen.profile.main
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.data.source.local.datastore.AuthPreferences
-import com.android.data.utils.AuthTokenProvider
-import com.android.domain.common.Constant
+import com.android.data.utils.Constant
+import com.android.domain.repository.SessionRepository
 import com.android.domain.usecase.auth.SignOutUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,7 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class ProfileViewModel(
-    private val authPreferences: AuthPreferences,
+    private val sessionRepository: SessionRepository,
     private val signOutUseCase: SignOutUseCase
 ) : ViewModel() {
 
@@ -72,15 +71,12 @@ class ProfileViewModel(
                 // Panggil API logout, tapi jangan biarkan kegagalan API menghentikan proses pembersihan lokal
                 signOutUseCase()
 
-                // Selalu bersihkan data lokal
-                authPreferences.clear()
-                AuthTokenProvider.setToken(null)
+                sessionRepository.clearSession()
                 
                 _effect.send(ProfileEffect.NavigateToLogin)
             } catch (e: Exception) {
                 // Jika terjadi crash/error tak terduga, tetap upayakan bersihkan data lokal
-                authPreferences.clear()
-                AuthTokenProvider.setToken(null)
+                sessionRepository.clearSession()
                 _effect.send(ProfileEffect.NavigateToLogin)
                 _effect.send(ProfileEffect.ShowToast("Logout selesai dengan peringatan: ${e.message}"))
             } finally {
@@ -93,9 +89,9 @@ class ProfileViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             try {
-                val userName = authPreferences.getUserName() ?: ""
-                val userEmail = authPreferences.getUserEmail() ?: ""
-                val userProfile = authPreferences.getUserProfile()
+                val userName = sessionRepository.getCachedUserName() ?: ""
+                val userEmail = sessionRepository.getCachedUserEmail() ?: ""
+                val userProfile = sessionRepository.getCachedUserProfile()
 
                 _uiState.update { 
                     it.copy(

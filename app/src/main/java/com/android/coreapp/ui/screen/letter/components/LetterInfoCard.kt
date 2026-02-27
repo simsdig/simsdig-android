@@ -32,6 +32,7 @@ import com.android.coreapp.ui.theme.Secondary
 import com.android.coreapp.ui.theme.Success
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
+import com.android.domain.model.letter.LetterType
 
 @Composable
 fun LetterInfoCard(
@@ -194,13 +195,4 @@ fun LetterInfoCard(
     }
 }
 
-private fun getLetterTypeLabel(type: LetterType): String {
-    return when (type) {
-        LetterType.DUTY_ASSIGNMENT -> "Surat Tugas"
-        LetterType.EXIT_PERMIT -> "Izin Keluar"
-        LetterType.DISPENSATION -> "Dispensasi"
-        LetterType.ACTIVE_STUDENT -> "Aktif Siswa"
-        LetterType.RECOMMENDATION -> "Rekomendasi"
-        LetterType.CUSTOM -> "Kustomisasi"
-    }
-}
+private fun getLetterTypeLabel(type: LetterType): String = type.label

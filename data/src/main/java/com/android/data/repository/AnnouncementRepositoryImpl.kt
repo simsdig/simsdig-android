@@ -2,6 +2,7 @@ package com.android.data.repository
 
 import com.android.data.mapper.AnnouncementMapper
 import com.android.data.source.remote.retrofit.AnnouncementApiService
+import com.android.data.utils.ErrorMessages
 import com.android.domain.common.Resource
 import com.android.domain.model.announcement.Announcement
 import com.android.domain.repository.AnnouncementRepository
@@ -23,17 +24,17 @@ class AnnouncementRepositoryImpl(
                 if (body != null) {
                     emit(Resource.Success(AnnouncementMapper.toDomainList(body)))
                 } else {
-                    emit(Resource.Error("Data tidak ditemukan"))
+                    emit(Resource.Error(ErrorMessages.DATA_NOT_FOUND))
                 }
             } else {
-                emit(Resource.Error("Terjadi kesalahan: ${response.code()}"))
+                emit(Resource.Error(ErrorMessages.httpError(response.code())))
             }
         } catch (e: IOException) {
-            emit(Resource.Error("Masalah koneksi internet"))
+            emit(Resource.Error(ErrorMessages.CONNECTION_ERROR))
         } catch (e: HttpException) {
-            emit(Resource.Error("Terjadi kesalahan server"))
+            emit(Resource.Error(ErrorMessages.SERVER_ERROR))
         } catch (e: Exception) {
-            emit(Resource.Error(e.message ?: "Terjadi kesalahan tidak terduga"))
+            emit(Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR))
         }
     }
 
@@ -46,17 +47,17 @@ class AnnouncementRepositoryImpl(
                 if (body != null) {
                     emit(Resource.Success(AnnouncementMapper.toDomain(body)))
                 } else {
-                    emit(Resource.Error("Data tidak ditemukan"))
+                    emit(Resource.Error(ErrorMessages.DATA_NOT_FOUND))
                 }
             } else {
-                emit(Resource.Error("Terjadi kesalahan: ${response.code()}"))
+                emit(Resource.Error(ErrorMessages.httpError(response.code())))
             }
         } catch (e: IOException) {
-            emit(Resource.Error("Masalah koneksi internet"))
+            emit(Resource.Error(ErrorMessages.CONNECTION_ERROR))
         } catch (e: HttpException) {
-            emit(Resource.Error("Terjadi kesalahan server"))
+            emit(Resource.Error(ErrorMessages.SERVER_ERROR))
         } catch (e: Exception) {
-            emit(Resource.Error(e.message ?: "Terjadi kesalahan tidak terduga"))
+            emit(Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR))
         }
     }
 }

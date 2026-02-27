@@ -19,7 +19,7 @@ import com.android.coreapp.ui.components.SuccessToast
 import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
-import com.android.domain.common.Constant
+import com.android.data.utils.Constant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel

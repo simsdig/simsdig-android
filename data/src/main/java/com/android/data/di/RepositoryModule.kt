@@ -3,16 +3,22 @@ package com.android.data.di
 import com.android.data.repository.AnnouncementRepositoryImpl
 import com.android.data.repository.AuthRepositoryImpl
 import com.android.data.repository.LetterRepositoryImpl
+import com.android.data.repository.SessionRepositoryImpl
 import com.android.data.repository.UserRepositoryImpl
 import com.android.domain.repository.AnnouncementRepository
 import com.android.domain.repository.AuthRepository
 import com.android.domain.repository.LetterRepository
+import com.android.domain.repository.SessionRepository
 import com.android.domain.repository.UserRepository
 import org.koin.dsl.module
 
 val repositoryModule = module {
     single<AuthRepository>{
         AuthRepositoryImpl(authApiService = get())
+    }
+
+    single<SessionRepository> {
+        SessionRepositoryImpl(authPreferences = get())
     }
 
     single<UserRepository>{

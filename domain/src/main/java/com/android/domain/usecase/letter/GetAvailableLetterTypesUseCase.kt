@@ -12,19 +12,19 @@ class GetAvailableLetterTypesUseCase(
 
         return when (userType) {
             UserType.TEACHER -> listOf(
-                LetterType.SURAT_TUGAS,
-                LetterType.SURAT_IZIN_KELUAR,
-                LetterType.SURAT_CUSTOM
+                LetterType.DUTY_ASSIGNMENT,
+                LetterType.EXIT_PERMIT,
+                LetterType.CUSTOM
             )
             UserType.STUDENT -> listOf(
-                LetterType.SURAT_DISPENSASI,
-                LetterType.SURAT_IZIN_KELUAR,
-                LetterType.SURAT_KET_AKTIF,
-                LetterType.SURAT_REKOMENDASI,
-                LetterType.SURAT_CUSTOM
+                LetterType.DISPENSATION,
+                LetterType.EXIT_PERMIT,
+                LetterType.ACTIVE_STUDENT,
+                LetterType.RECOMMENDATION,
+                LetterType.CUSTOM
             )
             UserType.STAFF -> listOf(
-                LetterType.SURAT_CUSTOM
+                LetterType.CUSTOM
             )
             else -> emptyList()
         }

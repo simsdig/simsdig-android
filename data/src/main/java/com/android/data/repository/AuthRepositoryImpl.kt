@@ -4,6 +4,7 @@ import android.util.Log
 import com.android.data.mapper.AuthMapper
 import com.android.data.source.remote.dto.request.SignOutRequest
 import com.android.data.source.remote.retrofit.AuthApiService
+import com.android.data.utils.ErrorMessages
 import com.android.domain.common.Resource
 import com.android.domain.model.session.SessionResp
 import com.android.domain.repository.AuthRepository
@@ -20,31 +21,31 @@ class AuthRepositoryImpl(
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
-                return Resource.Error("HTTP Error: ${response.code()} - $msg")
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
             }
 
             val body = response.body()
             if (body == null) {
-                return Resource.Error("Response body is null")
+                return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
             }
 
             val sessionDto = body.session
             if (sessionDto == null) {
-                return Resource.Error("Session data is missing")
+                return Resource.Error(ErrorMessages.SESSION_DATA_MISSING)
             }
 
             val session = AuthMapper.toDomain(body)
             if (session.session?.token?.isBlank() ?: true) {
-                return Resource.Error("Session token is empty")
+                return Resource.Error(ErrorMessages.SESSION_TOKEN_EMPTY)
             }
 
             Resource.Success(session)
         }  catch (e: IOException) {
-            Resource.Error("Network Error: ${e.message}")
+            Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
-            Resource.Error("HTTP Exception: ${e.message}")
+            Resource.Error(ErrorMessages.SERVER_ERROR)
         } catch (e: Exception) {
-            Resource.Error("Unexpected Error: ${e.message}")
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }
 
@@ -56,22 +57,22 @@ class AuthRepositoryImpl(
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
-                return Resource.Error("HTTP Error: ${response.code()} - $msg")
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
             }
 
-            val body = response.body() ?: return Resource.Error("Response body is null")
+            val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
 
             if (body.success == true) {
                 Resource.Success(true)
             } else {
-                Resource.Error( "Sign out failed")
+                Resource.Error(ErrorMessages.SIGN_OUT_FAILED)
             }
         } catch (e: IOException) {
-            Resource.Error("Network Error: ${e.message}")
+            Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
-            Resource.Error("HTTP Exception: ${e.message}")
+            Resource.Error(ErrorMessages.SERVER_ERROR)
         } catch (e: Exception) {
-            Resource.Error("Unexpected Error: ${e.message}")
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }
 }

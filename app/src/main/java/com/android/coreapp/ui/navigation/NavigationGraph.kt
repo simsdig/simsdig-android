@@ -4,6 +4,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -24,10 +25,19 @@ import com.android.coreapp.ui.screen.announcement.detail.AnnouncementDetailScree
 import com.android.coreapp.ui.screen.announcement.list.AnnouncementListScreen
 import com.android.coreapp.ui.screen.letter.revise.LetterReviseScreen
 import com.android.coreapp.ui.screen.profile.legal.LegalScreen
+import com.android.domain.common.SessionExpiredEvent
 
 @Composable
 fun NavigationGraph(startDestination: String) {
     val navController = rememberNavController()
+
+    LaunchedEffect(Unit) {
+        SessionExpiredEvent.sessionExpired.collect {
+            navController.navigate(Screen.Login.route + "?message=Sesi telah berakhir, silakan login kembali") {
+                popUpTo(0) { inclusive = true }
+            }
+        }
+    }
 
     NavHost(navController = navController, startDestination = startDestination) {
         authNavigation(navController = navController)

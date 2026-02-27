@@ -5,8 +5,8 @@ import com.android.data.mapper.UpdateCurrentUserMapper
 import com.android.data.mapper.UploadImageMapper
 import com.android.data.source.local.datastore.AuthPreferences
 import com.android.data.source.remote.retrofit.UserApiService
+import com.android.data.utils.ErrorMessages
 import com.android.domain.common.Resource
-import com.android.domain.common.ProfileUpdateEvent
 import com.android.domain.model.currentuser.CurrentUser
 import com.android.domain.model.currentuser.UpdateCurrentUserRequest
 import com.android.domain.model.currentuser.UploadImage
@@ -45,13 +45,13 @@ class UserRepositoryImpl(
 
                     Resource.Success(currentUser)
                 } else {
-                    Resource.Error("Failed to parse user data")
+                    Resource.Error(ErrorMessages.PARSE_ERROR)
                 }
             } else {
-                Resource.Error(response.message ?: "Unknown error occurred")
+                Resource.Error(response.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
         } catch (e: Exception) {
-            Resource.Error(e.message ?: "An unexpected error occurred")
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }
 
@@ -67,17 +67,15 @@ class UserRepositoryImpl(
                     cachedUser = currentUser
                     cacheTimestamp = System.currentTimeMillis()
 
-                    ProfileUpdateEvent.notifyProfileUpdated()
-
                     Resource.Success(currentUser)
                 } else {
-                    Resource.Error("Failed to parse user data")
+                    Resource.Error(ErrorMessages.PARSE_ERROR)
                 }
             } else {
-                Resource.Error(response.message ?: "Unknown error occurred")
+                Resource.Error(response.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
         } catch (e: Exception) {
-            Resource.Error(e.message ?: "An unexpected error occurred")
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }
 
@@ -109,28 +107,24 @@ class UserRepositoryImpl(
                     cacheTimestamp = 0
                     Log.d("UserRepositoryImpl", "Image uploaded successfully, cache cleared")
 
-                    // Notify other screens about profile image update
-                    ProfileUpdateEvent.notifyProfileUpdated()
-                    Log.d("UserRepositoryImpl", "Profile update event sent after image upload")
-
                     Resource.Success(uploadImage)
                 } else {
-                    Resource.Error("Failed to parse upload image response")
+                    Resource.Error(ErrorMessages.PARSE_ERROR)
                 }
             } else {
-                val errorMsg = response.message ?: "Failed to upload image"
+                val errorMsg = response.message ?: ErrorMessages.UPLOAD_FAILED
                 Log.e("UserRepositoryImpl", "Upload failed: $errorMsg")
                 Resource.Error(errorMsg)
             }
         } catch (e: Exception) {
             Log.e("UserRepositoryImpl", "Exception during image upload", e)
             val errorMessage = when {
-                e.message?.contains("400") == true -> "Format file tidak valid atau request tidak sesuai"
-                e.message?.contains("401") == true -> "Sesi telah berakhir, silakan login kembali"
-                e.message?.contains("403") == true -> "Akses ditolak, silakan login kembali"
-                e.message?.contains("500") == true -> "Terjadi kesalahan server"
-                e.message?.contains("timeout") == true -> "Koneksi timeout, coba lagi"
-                else -> e.message ?: "Terjadi kesalahan saat upload gambar"
+                e.message?.contains("400") == true -> ErrorMessages.INVALID_FORMAT
+                e.message?.contains("401") == true -> ErrorMessages.SESSION_EXPIRED
+                e.message?.contains("403") == true -> ErrorMessages.ACCESS_DENIED
+                e.message?.contains("500") == true -> ErrorMessages.SERVER_ERROR
+                e.message?.contains("timeout") == true -> ErrorMessages.CONNECTION_TIMEOUT
+                else -> e.message ?: ErrorMessages.UPLOAD_FAILED
             }
             Resource.Error(errorMessage)
         }

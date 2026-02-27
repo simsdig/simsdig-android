@@ -1,7 +1,7 @@
 package com.android.coreapp.ui.screen.letter.revise
 
 import com.android.coreapp.ui.components.DropdownOption
-import com.android.coreapp.ui.screen.letter.components.LetterType
+import com.android.domain.model.letter.LetterType
 import com.android.coreapp.ui.screen.letter.create.LetterFormErrors
 import com.android.coreapp.ui.screen.letter.create.LetterFormState
 
