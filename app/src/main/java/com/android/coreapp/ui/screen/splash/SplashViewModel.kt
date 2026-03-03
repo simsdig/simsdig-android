@@ -63,6 +63,14 @@ class SplashViewModel(
                                 userEmail = user.email,
                                 userProfile = user.image
                             )
+
+                            // Save permissions and roles from session
+                            user.permissions?.filterNotNull()?.let { permissions ->
+                                sessionRepository.savePermissions(permissions)
+                            }
+                            user.roles?.filterNotNull()?.let { roles ->
+                                sessionRepository.saveRoles(roles)
+                            }
                         }
 
                         _splashState.value = SplashState.NavigateToHome

@@ -37,7 +37,6 @@ class HomeViewModel(
 
     init {
         loadUserData()
-        checkSession()
         getDataCurrentUser()
     }
 
@@ -106,6 +105,14 @@ class HomeViewModel(
                                 userEmail = user.email,
                                 userProfile = user.image
                             )
+
+                            // Sync permissions and roles
+                            user.permissions?.filterNotNull()?.let { permissions ->
+                                sessionRepository.savePermissions(permissions)
+                            }
+                            user.roles?.filterNotNull()?.let { roles ->
+                                sessionRepository.saveRoles(roles)
+                            }
 
                             _uiState.update {
                                 it.copy(
