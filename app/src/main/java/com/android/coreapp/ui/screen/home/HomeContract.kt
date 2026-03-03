@@ -35,5 +35,6 @@ data class MenuItem(
     val icon: Int,
     val title: String,
     val backgroundColor: Color,
-    val route: String
+    val route: String,
+    val requiredPermission: String? = null
 )

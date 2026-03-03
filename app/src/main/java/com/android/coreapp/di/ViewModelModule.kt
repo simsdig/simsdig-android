@@ -11,6 +11,7 @@ import com.android.coreapp.ui.screen.profile.edit.EditProfileViewModel
 import com.android.coreapp.ui.screen.profile.main.ProfileViewModel
 import com.android.coreapp.ui.screen.splash.SplashViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
+import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val viewModelModule = module {
@@ -24,7 +25,7 @@ val viewModelModule = module {
         HomeViewModel(get(), get(), get(), get())
     }
     viewModel {
-        LetterCreateViewModel(get(), get(), get(), get(), get())
+        LetterCreateViewModel(get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")))
     }
     viewModel {
         LetterListViewModel(get())
@@ -33,7 +34,7 @@ val viewModelModule = module {
         LetterDetailViewModel(get())
     }
     viewModel {
-        com.android.coreapp.ui.screen.letter.revise.LetterReviseViewModel(get(), get(), get(), get())
+        com.android.coreapp.ui.screen.letter.revise.LetterReviseViewModel(get(), get(), get(), get(), get(named("uploadOkHttpClient")))
     }
 
     viewModel {
@@ -50,4 +51,5 @@ val viewModelModule = module {
     viewModel {
         AnnouncementDetailViewModel(get())
     }
+
 }

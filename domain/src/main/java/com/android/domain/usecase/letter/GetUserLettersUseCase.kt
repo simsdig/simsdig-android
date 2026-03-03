@@ -9,9 +9,9 @@ import kotlinx.coroutines.flow.flow
 class GetUserLettersUseCase(
     private val letterRepository: LetterRepository
 ) {
-    operator fun invoke(): Flow<Resource<List<Letter>>> = flow {
+    operator fun invoke(forceRefresh: Boolean = false): Flow<Resource<List<Letter>>> = flow {
         emit(Resource.Loading())
-        val result = letterRepository.getUserLetters()
+        val result = letterRepository.getUserLetters(forceRefresh)
         emit(result)
     }
 }

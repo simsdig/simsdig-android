@@ -36,7 +36,8 @@ class LetterCreateViewModel(
     private val getUserLettersUseCase: GetUserLettersUseCase,
     private val getAvailableLetterTypesUseCase: GetAvailableLetterTypesUseCase,
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
-    private val getListrecipientsUseCase: GetListrecipientsUseCase
+    private val getListrecipientsUseCase: GetListrecipientsUseCase,
+    private val uploadOkHttpClient: OkHttpClient
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LetterCreateUiState())
@@ -44,19 +45,6 @@ class LetterCreateViewModel(
 
     private val _effect = Channel<LetterCreateEffect>()
     val effect = _effect.receiveAsFlow()
-
-    private val okHttpClient = OkHttpClient.Builder()
-        .addNetworkInterceptor { chain ->
-            val original = chain.request()
-            val requestBuilder = original.newBuilder()
-                .removeHeader("Authorization")
-                .removeHeader("Cookie")
-                .method(original.method, original.body)
-
-            val request = requestBuilder.build()
-            chain.proceed(request)
-        }
-        .build()
 
     init {
         initializeOptions()
@@ -355,8 +343,8 @@ class LetterCreateViewModel(
 
             val request = requestBuilder.build()
 
-            val response = okHttpClient.newCall(request).execute()
-            response.isSuccessful
+            val response = uploadOkHttpClient.newCall(request).execute()
+            response.use { it.isSuccessful }
         } catch (e: Exception) {
             false
         }

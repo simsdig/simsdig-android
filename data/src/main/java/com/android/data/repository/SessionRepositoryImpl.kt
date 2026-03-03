@@ -3,6 +3,8 @@ package com.android.data.repository
 import com.android.data.source.local.datastore.AuthPreferences
 import com.android.data.utils.AuthTokenProvider
 import com.android.domain.repository.SessionRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 class SessionRepositoryImpl(
     private val authPreferences: AuthPreferences
@@ -65,5 +67,36 @@ class SessionRepositoryImpl(
 
     override suspend fun saveUserType(type: String) {
         authPreferences.saveUserType(type)
+    }
+
+    override suspend fun savePermissions(permissions: List<String>) {
+        authPreferences.savePermissions(permissions)
+    }
+
+    override suspend fun getPermissions(): List<String> {
+        return authPreferences.getPermissions()
+    }
+
+    override fun getPermissionsFlow(): Flow<List<String>> {
+        return authPreferences.getPermissionsFlow()
+    }
+
+    override suspend fun saveRoles(roles: List<String>) {
+        authPreferences.saveRoles(roles)
+    }
+
+    override suspend fun getRoles(): List<String> {
+        return authPreferences.getRoles()
+    }
+
+    override fun getRolesFlow(): Flow<List<String>> {
+        return authPreferences.getRolesFlow()
+    }
+
+    override fun hasPermission(permission: String): Flow<Boolean> {
+        return getPermissionsFlow().map { permissions ->
+            // manage:all is a wildcard that grants all permissions
+            "manage:all" in permissions || permission in permissions
+        }
     }
 }

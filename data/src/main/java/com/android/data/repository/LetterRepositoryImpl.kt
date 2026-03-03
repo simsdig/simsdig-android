@@ -5,6 +5,7 @@ import com.android.data.source.remote.dto.response.LetterDetailResponse
 import com.android.data.source.remote.dto.response.LettersResponse
 import com.android.data.source.remote.retrofit.LetterApiService
 import com.android.data.utils.ErrorMessages
+import com.android.data.utils.retryWithBackoff
 import com.android.domain.common.Resource
 import com.android.domain.model.letter.CreateLetter
 import com.android.domain.model.letter.CreatePresigned
@@ -20,6 +21,10 @@ import java.io.IOException
 class LetterRepositoryImpl (
     private val apiService: LetterApiService,
 ) : LetterRepository {
+
+    private var cachedLetters: List<Letter>? = null
+    private var cacheTimestamp: Long = 0
+    private val cacheValidityDuration = 2 * 60 * 1000L // 2 minutes
 
     override suspend fun createLetter(reqLetter: CreateLetter): Resource<Letter> {
         return try {
@@ -45,6 +50,7 @@ class LetterRepositoryImpl (
                 return Resource.Error(ErrorMessages.PARSE_ERROR)
             }
 
+            invalidateCache()
             Resource.Success(letter)
         } catch (e: IOException) {
             Resource.Error(ErrorMessages.CONNECTION_ERROR)
@@ -55,9 +61,13 @@ class LetterRepositoryImpl (
         }
     }
 
-    override suspend fun getUserLetters(): Resource<List<Letter>> {
+    override suspend fun getUserLetters(forceRefresh: Boolean): Resource<List<Letter>> {
+        if (!forceRefresh && isCacheValid()) {
+            return Resource.Success(cachedLetters!!)
+        }
+
         return try {
-            val response = apiService.getUserLetters()
+            val response = retryWithBackoff { apiService.getUserLetters() }
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
@@ -74,6 +84,8 @@ class LetterRepositoryImpl (
             }
 
             val letters = LetterMapper.toDomainList(body)
+            cachedLetters = letters
+            cacheTimestamp = System.currentTimeMillis()
 
             Resource.Success(letters)
         } catch (e: IOException) {
@@ -199,6 +211,7 @@ class LetterRepositoryImpl (
                 return Resource.Error(ErrorMessages.PARSE_ERROR)
             }
 
+            invalidateCache()
             Resource.Success(letter)
         } catch (e: IOException) {
             Resource.Error(ErrorMessages.CONNECTION_ERROR)
@@ -207,5 +220,14 @@ class LetterRepositoryImpl (
         } catch (e: Exception) {
             Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
+    }
+
+    private fun isCacheValid(): Boolean {
+        return cachedLetters != null && (System.currentTimeMillis() - cacheTimestamp) < cacheValidityDuration
+    }
+
+    private fun invalidateCache() {
+        cachedLetters = null
+        cacheTimestamp = 0
     }
 }

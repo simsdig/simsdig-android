@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -36,18 +37,32 @@ import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.Secondary
 import com.android.coreapp.ui.theme.TextSecondaryLight
 import com.android.coreapp.ui.theme.WhiteNeutral
+import com.android.domain.repository.SessionRepository
+import org.koin.compose.koinInject
 
 @Composable
 fun BottomBar(
     modifier: Modifier = Modifier,
-    navController: NavController
+    navController: NavController,
+    sessionRepository: SessionRepository = koinInject()
 ) {
 
-    val navigationItems = listOf(
+    val allNavigationItems = listOf(
         NavigationItem("Beranda", R.drawable.ic_home_24, Screen.Home),
         NavigationItem("Pengumuman", R.drawable.ic_announcement_modern, Screen.AnnouncementList),
         NavigationItem("Profil", R.drawable.ic_person_24, Screen.Profile)
     )
+
+    val userPermissions by sessionRepository.getPermissionsFlow()
+        .collectAsState(initial = emptyList())
+
+    val navigationItems = remember(userPermissions) {
+        allNavigationItems.filter { item ->
+            val required = item.requiredPermissions
+            if (required == null) true
+            else "manage:all" in userPermissions || required.any { it in userPermissions }
+        }
+    }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route

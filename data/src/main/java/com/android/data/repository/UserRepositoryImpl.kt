@@ -6,6 +6,7 @@ import com.android.data.mapper.UploadImageMapper
 import com.android.data.source.local.datastore.AuthPreferences
 import com.android.data.source.remote.retrofit.UserApiService
 import com.android.data.utils.ErrorMessages
+import com.android.data.utils.retryWithBackoff
 import com.android.domain.common.Resource
 import com.android.domain.model.currentuser.CurrentUser
 import com.android.domain.model.currentuser.UpdateCurrentUserRequest
@@ -32,7 +33,7 @@ class UserRepositoryImpl(
         }
 
         return try {
-            val response = apiService.getCurrentUser()
+            val response = retryWithBackoff { apiService.getCurrentUser() }
 
             if (response.success == true) {
                 val currentUser = CurrentUserMapper.toDomain(response)
