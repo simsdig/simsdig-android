@@ -37,7 +37,8 @@ class LetterReviseViewModel(
     private val getLetterDetailUseCase: GetLetterDetailUseCase,
     private val updateLetterUseCase: UpdateLetterUseCase,
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
-    private val getListrecipientsUseCase: GetListrecipientsUseCase
+    private val getListrecipientsUseCase: GetListrecipientsUseCase,
+    private val uploadOkHttpClient: OkHttpClient
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LetterReviseUiState())
@@ -47,19 +48,6 @@ class LetterReviseViewModel(
     val effect = _effect.receiveAsFlow()
 
     private var currentLetterId: String? = null
-
-    private val okHttpClient = OkHttpClient.Builder()
-        .addNetworkInterceptor { chain ->
-            val original = chain.request()
-            val requestBuilder = original.newBuilder()
-                .removeHeader("Authorization")
-                .removeHeader("Cookie")
-                .method(original.method, original.body)
-
-            val request = requestBuilder.build()
-            chain.proceed(request)
-        }
-        .build()
 
     init {
         getListRecipients()
@@ -394,8 +382,8 @@ class LetterReviseViewModel(
 
             val request = requestBuilder.build()
 
-            val response = okHttpClient.newCall(request).execute()
-            response.isSuccessful
+            val response = uploadOkHttpClient.newCall(request).execute()
+            response.use { it.isSuccessful }
         } catch (e: Exception) {
             false
         }

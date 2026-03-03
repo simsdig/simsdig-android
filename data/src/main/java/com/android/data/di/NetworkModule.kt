@@ -47,6 +47,24 @@ val networkModule = module {
             .build()
     }
 
+    // OkHttpClient for S3 uploads (strips auth headers)
+    single(named("uploadOkHttpClient")) {
+        OkHttpClient.Builder()
+            .addNetworkInterceptor { chain ->
+                val original = chain.request()
+                val request = original.newBuilder()
+                    .removeHeader("Authorization")
+                    .removeHeader("Cookie")
+                    .method(original.method, original.body)
+                    .build()
+                chain.proceed(request)
+            }
+            .connectTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(120, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .build()
+    }
+
     single(named("wpOkHttpClient")) {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
