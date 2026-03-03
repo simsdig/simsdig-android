@@ -86,6 +86,7 @@ fun BottomBarLayout(
             ) {
                 ProfileScreen(navController = rootNavController)
             }
+
         }
     }
 }

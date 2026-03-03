@@ -275,7 +275,7 @@ private fun NavGraphBuilder.profileNavigation(navController: NavController) {
 
                 9. Informasi Kontak
                 Jika Anda memiliki pertanyaan atau kekhawatiran mengenai Kebijakan Privasi ini, silakan hubungi kami:
-                Kontak: Muhammad Fauzan Gifari Dzul Fahmi (fauzan@gmail.com) atau Akhmad Qasim (aqas513@icloud.com).
+                Kontak: Muhammad Fauzan Gifari Dzul Fahmi (fauzan.gifari30@gmail.com) atau Akhmad Qasim (aqas513@icloud.com).
             """.trimIndent(),
             navController = navController
         )

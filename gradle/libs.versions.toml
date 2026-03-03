@@ -53,6 +53,7 @@ datastorePreferences = "1.1.7"
 # Accompanist
 accompanistNavigationAnimation = "0.34.0"
 foundationLayout = "1.10.0"
+vico = "2.1.2"
 webkit = "1.15.0"
 foundationLayoutVersion = "1.10.1"
 
@@ -147,6 +148,7 @@ turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
 androidx-compose-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayout" }
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 androidx-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayoutVersion" }
+vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref = "vico" }
 
 [plugins]
 

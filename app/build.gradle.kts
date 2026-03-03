@@ -91,4 +91,7 @@ dependencies {
     // Lottie
     implementation(libs.lottie.compose)
 
+    // Vico Charts
+    implementation(libs.vico.compose.m3)
+
 }
