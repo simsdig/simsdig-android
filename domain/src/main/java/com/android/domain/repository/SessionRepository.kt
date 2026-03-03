@@ -1,5 +1,7 @@
 package com.android.domain.repository
 
+import kotlinx.coroutines.flow.Flow
+
 interface SessionRepository {
 
     suspend fun getToken(): String?
@@ -29,4 +31,18 @@ interface SessionRepository {
     suspend fun saveUserProfile(profile: String)
 
     suspend fun saveUserType(type: String)
+
+    suspend fun savePermissions(permissions: List<String>)
+
+    suspend fun getPermissions(): List<String>
+
+    fun getPermissionsFlow(): Flow<List<String>>
+
+    suspend fun saveRoles(roles: List<String>)
+
+    suspend fun getRoles(): List<String>
+
+    fun getRolesFlow(): Flow<List<String>>
+
+    fun hasPermission(permission: String): Flow<Boolean>
 }

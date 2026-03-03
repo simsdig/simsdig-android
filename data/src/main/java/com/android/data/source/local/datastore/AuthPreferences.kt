@@ -19,6 +19,8 @@ class AuthPreferences(
         private val USER_EMAIL_KEY = stringPreferencesKey("user_email")
         private val USER_PROFILE_KEY = stringPreferencesKey("user_profile")
         private val USER_TYPE_KEY = stringPreferencesKey("user_type")
+        private val USER_PERMISSIONS_KEY = stringPreferencesKey("user_permissions")
+        private val USER_ROLES_KEY = stringPreferencesKey("user_roles")
     }
 
     // Token operations
@@ -105,6 +107,46 @@ class AuthPreferences(
     suspend fun getUserType(): String? {
         val prefs = dataStore.data.first()
         return prefs[USER_TYPE_KEY]
+    }
+
+    // Permissions operations
+    suspend fun savePermissions(permissions: List<String>) {
+        dataStore.edit { prefs ->
+            prefs[USER_PERMISSIONS_KEY] = permissions.joinToString(",")
+        }
+    }
+
+    suspend fun getPermissions(): List<String> {
+        val prefs = dataStore.data.first()
+        val raw = prefs[USER_PERMISSIONS_KEY] ?: return emptyList()
+        return if (raw.isBlank()) emptyList() else raw.split(",")
+    }
+
+    fun getPermissionsFlow(): Flow<List<String>> {
+        return dataStore.data.map { prefs ->
+            val raw = prefs[USER_PERMISSIONS_KEY] ?: ""
+            if (raw.isBlank()) emptyList() else raw.split(",")
+        }
+    }
+
+    // Roles operations
+    suspend fun saveRoles(roles: List<String>) {
+        dataStore.edit { prefs ->
+            prefs[USER_ROLES_KEY] = roles.joinToString(",")
+        }
+    }
+
+    suspend fun getRoles(): List<String> {
+        val prefs = dataStore.data.first()
+        val raw = prefs[USER_ROLES_KEY] ?: return emptyList()
+        return if (raw.isBlank()) emptyList() else raw.split(",")
+    }
+
+    fun getRolesFlow(): Flow<List<String>> {
+        return dataStore.data.map { prefs ->
+            val raw = prefs[USER_ROLES_KEY] ?: ""
+            if (raw.isBlank()) emptyList() else raw.split(",")
+        }
     }
 
     suspend fun saveSession(
