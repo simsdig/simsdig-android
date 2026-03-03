@@ -5,6 +5,7 @@ import com.android.data.mapper.AuthMapper
 import com.android.data.source.remote.dto.request.SignOutRequest
 import com.android.data.source.remote.retrofit.AuthApiService
 import com.android.data.utils.ErrorMessages
+import com.android.data.utils.retryWithBackoff
 import com.android.domain.common.Resource
 import com.android.domain.model.session.SessionResp
 import com.android.domain.repository.AuthRepository
@@ -17,7 +18,7 @@ class AuthRepositoryImpl(
 
     override suspend fun getSession(): Resource<SessionResp> {
         return try {
-            val response = authApiService.getSession()
+            val response = retryWithBackoff { authApiService.getSession() }
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()

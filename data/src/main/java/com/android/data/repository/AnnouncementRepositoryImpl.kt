@@ -15,14 +15,26 @@ class AnnouncementRepositoryImpl(
     private val apiService: AnnouncementApiService
 ) : AnnouncementRepository {
 
+    private var cachedAnnouncements: Map<String, Pair<Long, List<Announcement>>> = emptyMap()
+    private val cacheValidityDuration = 3 * 60 * 1000L // 3 minutes
+
     override fun getAnnouncements(page: Int, perPage: Int, search: String?): Flow<Resource<List<Announcement>>> = flow {
+        val cacheKey = "$page-$perPage-${search.orEmpty()}"
+        val cached = cachedAnnouncements[cacheKey]
+        if (cached != null && (System.currentTimeMillis() - cached.first) < cacheValidityDuration) {
+            emit(Resource.Success(cached.second))
+            return@flow
+        }
+
         emit(Resource.Loading())
         try {
             val response = apiService.getAnnouncements(page = page, perPage = perPage, search = search)
             if (response.isSuccessful) {
                 val body = response.body()
                 if (body != null) {
-                    emit(Resource.Success(AnnouncementMapper.toDomainList(body)))
+                    val result = AnnouncementMapper.toDomainList(body)
+                    cachedAnnouncements = cachedAnnouncements + (cacheKey to Pair(System.currentTimeMillis(), result))
+                    emit(Resource.Success(result))
                 } else {
                     emit(Resource.Error(ErrorMessages.DATA_NOT_FOUND))
                 }
