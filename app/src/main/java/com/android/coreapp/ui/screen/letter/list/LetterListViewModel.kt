@@ -58,7 +58,7 @@ class LetterListViewModel(
 
     private fun loadLetters(isRefresh: Boolean = false) {
         viewModelScope.launch {
-            getUserLettersUseCase().collect { resource ->
+            getUserLettersUseCase(forceRefresh = isRefresh).collect { resource ->
                 when (resource) {
                     is Resource.Loading -> {
                         if (isRefresh) {

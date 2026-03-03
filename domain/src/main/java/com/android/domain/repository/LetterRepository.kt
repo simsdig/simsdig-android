@@ -15,7 +15,7 @@ interface LetterRepository {
         reqLetter: CreateLetter
     ) : Resource<Letter>
 
-    suspend fun getUserLetters() : Resource<List<Letter>>
+    suspend fun getUserLetters(forceRefresh: Boolean = false) : Resource<List<Letter>>
 
     suspend fun createPresignedURl(
         reqPresigned: CreatePresigned
