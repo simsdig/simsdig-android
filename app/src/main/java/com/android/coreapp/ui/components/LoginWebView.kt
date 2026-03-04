@@ -20,31 +20,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.core.net.toUri
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
 private const val TAG = "LoginWebView"
 private const val DEEP_LINK_SCHEME = "coreapp"
-private const val SESSION_TOKEN_COOKIE = "__Secure-core.session_token"
-private const val SESSION_DATA_COOKIE = "__Secure-core.session_data"
+private const val DEEP_LINK_HOST = "auth"
+private const val DEEP_LINK_PATH = "/callback"
+private const val SESSION_COOKIE_NAME = "core.session_token"
 
 @Composable
 fun LoginWebView(
     url: String,
     modifier: Modifier = Modifier,
-    onSessionTokenReceived: (sessionToken: String, sessionData: String?) -> Unit = { _, _ -> },
+    onTokenReceived: (token: String) -> Unit = {},
     onPageStarted: ((url: String) -> Unit)? = null,
     onPageFinished: ((url: String) -> Unit)? = null,
     onError: ((error: String) -> Unit)? = null,
 ) {
     var webView: WebView? by remember { mutableStateOf(null) }
     var hasExtractedToken by remember { mutableStateOf(false) }
-
-    val baseUrl = remember(url) {
-        url.toUri().let {
-            "${it.scheme}://${it.host}${if (it.port != -1) ":${it.port}" else ""}"
-        }
-    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -104,26 +98,9 @@ fun LoginWebView(
 
                                 view?.evaluateJavascript("""
                                     (function() {
-                                        // Inject Centering CSS
                                         var style = document.createElement('style');
                                         style.innerHTML = 'body { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 0; box-sizing: border-box; } form { width: 100%; }';
                                         document.head.appendChild(style);
-
-                                        var originalPushState = history.pushState;
-                                        history.pushState = function(state, title, url) {
-                                            if (url && url.startsWith('coreapp://')) {
-                                                window.Android.onLoginSuccess();
-                                                return;
-                                            }
-                                            return originalPushState.apply(history, arguments);
-                                        };
-                                        
-                                        window.addEventListener('beforeunload', function(e) {
-                                            var target = window.location.href;
-                                            if (target && target.startsWith('coreapp://')) {
-                                                window.Android.onLoginSuccess();
-                                            }
-                                        });
                                     })();
                                 """.trimIndent(), null)
                             }
@@ -143,32 +120,45 @@ fun LoginWebView(
                             request: WebResourceRequest?
                         ): Boolean {
                             val requestUri = request?.url ?: return false
-                            val scheme = requestUri.scheme
-                            val path = requestUri.path ?: ""
 
-                            if (scheme == DEEP_LINK_SCHEME || (path.startsWith("/dashboard") && !hasExtractedToken)) {
-                                if (!hasExtractedToken) {
+                            // Primary: intercept deep link callback
+                            if (requestUri.scheme == DEEP_LINK_SCHEME
+                                && requestUri.host == DEEP_LINK_HOST
+                                && requestUri.path == DEEP_LINK_PATH
+                            ) {
+                                val token = requestUri.getQueryParameter("token")
+                                if (!token.isNullOrEmpty() && !hasExtractedToken) {
                                     hasExtractedToken = true
-                                    extractSessionCookies(baseUrl, onSessionTokenReceived)
+                                    Log.d(TAG, "Token received via deep link callback")
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                        onTokenReceived(token)
+                                    }
+                                } else if (token.isNullOrEmpty()) {
+                                    Log.w(TAG, "Deep link callback received without token")
+                                    onError?.invoke("Login callback received without token")
                                 }
                                 return true
+                            }
+
+                            // Fallback: detect redirect away from login (e.g., to dashboard)
+                            // when server fails to redirect via deep link
+                            val urlStr = requestUri.toString()
+                            if (!hasExtractedToken && !urlStr.contains("/login")) {
+                                val cookies = CookieManager.getInstance().getCookie(urlStr)
+                                val token = extractSessionToken(cookies)
+                                if (!token.isNullOrEmpty()) {
+                                    hasExtractedToken = true
+                                    Log.d(TAG, "Token extracted from session cookie (fallback)")
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                        onTokenReceived(token)
+                                    }
+                                    return true
+                                }
                             }
 
                             return false
                         }
                     }
-
-                    addJavascriptInterface(
-                        WebAppInterface(
-                            onLoginSuccess = {
-                                if (!hasExtractedToken) {
-                                    hasExtractedToken = true
-                                    extractSessionCookies(baseUrl, onSessionTokenReceived)
-                                }
-                            }
-                        ),
-                        "Android"
-                    )
 
                     loadUrl(url)
                     webView = this
@@ -179,61 +169,18 @@ fun LoginWebView(
     }
 }
 
-class WebAppInterface(
-    private val onLoginSuccess: () -> Unit
-) {
-    @android.webkit.JavascriptInterface
-    fun onLoginSuccess() {
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            onLoginSuccess.invoke()
-        }
-    }
-}
-
-private fun extractSessionCookies(
-    url: String,
-    onSessionTokenReceived: (sessionToken: String, sessionData: String?) -> Unit,
-) {
-    val cookieManager = CookieManager.getInstance()
-    cookieManager.flush()
-    val cookiesString = cookieManager.getCookie(url)
-
-    if (cookiesString.isNullOrEmpty()) {
-        return
-    }
-
-    val cookieMap = cookiesString.split(";")
-        .mapNotNull { cookie ->
-            val parts = cookie.trim().split("=", limit = 2)
-            if (parts.size == 2) {
-                val key = parts[0].trim()
-                val value = parts[1].trim()
-                Log.d(TAG, "Cookie: $key = ${value.take(30)}...")
-                key to value
-            } else null
-        }
-        .toMap()
-
-    val sessionToken = cookieMap[SESSION_TOKEN_COOKIE]
-    val sessionData = cookieMap[SESSION_DATA_COOKIE]
-
-    if (!sessionToken.isNullOrEmpty()) {
-        Log.d(TAG, ">>> SUCCESS! Token extracted, calling callback...")
-
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            onSessionTokenReceived(sessionToken, sessionData)
-        }
-    } else {
-        Log.w(TAG, ">>> FAILED! No session token found in cookies")
-    }
-}
-
 fun clearSessionCookies(baseUrl: String) {
     val cookieManager = CookieManager.getInstance()
-
-    cookieManager.setCookie(baseUrl, "$SESSION_TOKEN_COOKIE=; Max-Age=0; Path=/")
-    cookieManager.setCookie(baseUrl, "$SESSION_DATA_COOKIE=; Max-Age=0; Path=/")
-
     cookieManager.removeAllCookies(null)
     cookieManager.flush()
+}
+
+private fun extractSessionToken(cookies: String?): String? {
+    if (cookies.isNullOrEmpty()) return null
+    return cookies.split(";")
+        .map { it.trim() }
+        .firstOrNull { it.startsWith("$SESSION_COOKIE_NAME=") }
+        ?.substringAfter("=")
+        ?.substringBefore(".") // Cookie is signed: <token>.<hmac_signature>
+        ?.takeIf { it.isNotEmpty() }
 }

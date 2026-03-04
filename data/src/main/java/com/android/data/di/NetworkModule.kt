@@ -83,7 +83,7 @@ val networkModule = module {
 
     single { AuthInterceptor() }
 
-    single { TokenAuthenticator(get(), get()) }
+    single { TokenAuthenticator(get()) }
 
     single(named("retrofit")) {
         Retrofit.Builder()
