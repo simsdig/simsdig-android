@@ -30,16 +30,11 @@ class AuthRepositoryImpl(
                 return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
             }
 
-            val sessionDto = body.session
-            if (sessionDto == null) {
+            if (body.user == null) {
                 return Resource.Error(ErrorMessages.SESSION_DATA_MISSING)
             }
 
             val session = AuthMapper.toDomain(body)
-            if (session.session?.token?.isBlank() ?: true) {
-                return Resource.Error(ErrorMessages.SESSION_TOKEN_EMPTY)
-            }
-
             Resource.Success(session)
         }  catch (e: IOException) {
             Resource.Error(ErrorMessages.CONNECTION_ERROR)
