@@ -37,7 +37,64 @@ class HomeViewModel(
 
     init {
         loadUserData()
-        getDataCurrentUser()
+        syncSession()
+    }
+
+    private fun syncSession() {
+        viewModelScope.launch {
+            val isSessionValid = validateSession()
+            if (isSessionValid) {
+                getDataCurrentUser()
+            }
+        }
+    }
+
+    private suspend fun validateSession(): Boolean {
+        _uiState.update { it.copy(isLoading = true) }
+
+        return try {
+            when (val result = getSessionUseCase()) {
+                is Resource.Success -> {
+                    result.data?.user?.let { user ->
+                        sessionRepository.saveSession(
+                            token = sessionRepository.getToken() ?: "",
+                            userId = user.id,
+                            userName = user.name,
+                            userEmail = user.email,
+                            userProfile = user.image
+                        )
+
+                        user.permissions?.filterNotNull()?.let { permissions ->
+                            sessionRepository.savePermissions(permissions)
+                        }
+                        user.roles?.filterNotNull()?.let { roles ->
+                            sessionRepository.saveRoles(roles)
+                        }
+
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isSessionValid = true,
+                                userName = user.name ?: _uiState.value.userName,
+                                userEmail = user.email ?: _uiState.value.userEmail,
+                                userProfile = user.image?.let { path -> Constant.getAssetUrl(path) }
+                            )
+                        }
+                    }
+                    true
+                }
+                is Resource.Error -> {
+                    Log.e(TAG, "Session invalid: ${result.message}")
+                    handleSessionExpired()
+                    false
+                }
+                else -> false
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Session check failed: ${e.message}")
+            handleSessionExpired()
+            false
+        }
     }
 
     fun onEvent(event: HomeEvent) {
@@ -86,53 +143,6 @@ class HomeViewModel(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load user data: ${e.message}")
-            }
-        }
-    }
-
-    private fun checkSession() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-
-            try {
-                when (val result = getSessionUseCase()) {
-                    is Resource.Success -> {
-                        result.data?.user?.let { user ->
-                            sessionRepository.saveSession(
-                                token = sessionRepository.getToken() ?: "",
-                                userId = user.id,
-                                userName = user.name,
-                                userEmail = user.email,
-                                userProfile = user.image
-                            )
-
-                            // Sync permissions and roles
-                            user.permissions?.filterNotNull()?.let { permissions ->
-                                sessionRepository.savePermissions(permissions)
-                            }
-                            user.roles?.filterNotNull()?.let { roles ->
-                                sessionRepository.saveRoles(roles)
-                            }
-
-                            _uiState.update {
-                                it.copy(
-                                    isLoading = false,
-                                    isSessionValid = true,
-                                    userProfile = user.image?.let { path -> Constant.getAssetUrl(path) }
-                                )
-                            }
-                        }
-                    }
-                    is Resource.Error -> {
-                        Log.e(TAG, "Session invalid: ${result.message}")
-                        handleSessionExpired()
-                    }
-                    is Resource.Loading -> {}
-                    else -> {}
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Session check failed: ${e.message}")
-                handleSessionExpired()
             }
         }
     }
