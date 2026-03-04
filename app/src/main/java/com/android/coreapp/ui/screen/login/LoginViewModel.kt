@@ -27,14 +27,10 @@ class LoginViewModel(
     private val _effect = Channel<LoginEffect>()
     val effect = _effect.receiveAsFlow()
 
-    companion object {
-        private const val TAG = "LoginViewModel"
-    }
-
     fun onEvent(event: LoginEvent) {
         when (event) {
-            is LoginEvent.OnSessionReceived -> {
-                saveSession(event.token, event.sessionData)
+            is LoginEvent.OnTokenReceived -> {
+                saveSessionAndNavigate(event.token)
             }
             is LoginEvent.ClearError -> {
                 _uiState.update { it.copy(errorMessage = null) }
@@ -42,93 +38,64 @@ class LoginViewModel(
         }
     }
 
-    private fun saveSession(token: String, sessionData: String?) {
+    private fun saveSessionAndNavigate(token: String) {
         viewModelScope.launch {
             try {
                 _uiState.update { it.copy(isLoading = true) }
-                sessionRepository.saveToken(token)
+
+                withContext(NonCancellable) {
+                    sessionRepository.saveToken(token)
+                }
 
                 when (val result = getSessionUseCase()) {
-                    is Resource.Success -> handleSessionSuccess(token, sessionData, result.data)
-                    is Resource.Error -> handleSessionFallback(token, sessionData)
-                    else -> Log.d(TAG, "getSession loading...")
+                    is Resource.Success -> {
+                        val sessionResp = result.data
+
+                        withContext(NonCancellable) {
+                            sessionRepository.saveSession(
+                                token = token,
+                                userId = sessionResp?.user?.id,
+                                userName = sessionResp?.user?.name,
+                                userEmail = sessionResp?.user?.email,
+                                userProfile = sessionResp?.user?.image,
+                            )
+
+                            sessionResp?.user?.permissions?.filterNotNull()?.let {
+                                sessionRepository.savePermissions(it)
+                            }
+                            sessionResp?.user?.roles?.filterNotNull()?.let {
+                                sessionRepository.saveRoles(it)
+                            }
+                        }
+                    }
+                    is Resource.Error -> {
+                        withContext(NonCancellable) {
+                            sessionRepository.saveSession(token = token)
+                        }
+                    }
+                    else -> {}
                 }
+
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isLoggedIn = true,
+                        sessionToken = token,
+                        errorMessage = null
+                    )
+                }
+                _effect.send(LoginEffect.NavigateToHome)
+
             } catch (e: CancellationException) {
                 saveTokenSafely(token)
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to save session: ${e.message}")
-                handleSessionError(token, e)
-            }
-        }
-    }
-
-    private suspend fun handleSessionSuccess(
-        token: String,
-        sessionData: String?,
-        session: com.android.domain.model.session.SessionResp?
-    ) {
-        withContext(NonCancellable) {
-            sessionRepository.saveSession(
-                token = token,
-                sessionData = sessionData,
-                userId = session?.user?.id,
-                userName = session?.user?.name,
-                userEmail = session?.user?.email,
-                userProfile = session?.user?.image,
-            )
-        }
-
-        _uiState.update {
-            it.copy(
-                isLoading = false,
-                isLoggedIn = true,
-                sessionToken = token,
-                sessionData = sessionData,
-                userName = session?.user?.name,
-                userEmail = session?.user?.email,
-                errorMessage = null
-            )
-        }
-        _effect.send(LoginEffect.NavigateToHome)
-    }
-
-    private suspend fun handleSessionFallback(token: String, sessionData: String?) {
-        withContext(NonCancellable) {
-            sessionRepository.saveSession(token = token, sessionData = sessionData)
-        }
-
-        _uiState.update {
-            it.copy(
-                isLoading = false,
-                isLoggedIn = true,
-                sessionToken = token,
-                sessionData = sessionData,
-                errorMessage = null
-            )
-        }
-        _effect.send(LoginEffect.NavigateToHome)
-    }
-
-    private suspend fun handleSessionError(token: String, error: Exception) {
-        try {
-            saveTokenSafely(token)
-
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    isLoggedIn = true,
-                    sessionToken = token,
-                    errorMessage = null
-                )
-            }
-            _effect.send(LoginEffect.NavigateToHome)
-        } catch (e: Exception) {
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    errorMessage = "Failed to save session: ${error.message}"
-                )
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        errorMessage = "Gagal menyimpan sesi: ${e.message}"
+                    )
+                }
             }
         }
     }
@@ -139,7 +106,7 @@ class LoginViewModel(
                 sessionRepository.saveToken(token)
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to save token in cleanup: ${e.message}")
+            Log.e("LoginViewModel", "Error saving token", e)
         }
     }
 }
