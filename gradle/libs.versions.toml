@@ -38,6 +38,9 @@ firebaseBom = "33.5.1"
 firebaseMessaging = "25.0.1"
 googleServices = "4.4.2"
 
+# Location
+playServicesLocation = "21.3.0"
+
 # Networking
 pdfViewerFragment = "1.0.0-alpha12"
 retrofit = "2.11.0"
@@ -130,6 +133,11 @@ androidx-datastore-preferences = { module = "androidx.datastore:datastore-prefer
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging-ktx" }
 firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics-ktx" }
+
+# ===============================
+# Location
+# ===============================
+play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
 
 # ===============================
 # Coroutines

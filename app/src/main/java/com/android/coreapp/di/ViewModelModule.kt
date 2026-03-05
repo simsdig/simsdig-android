@@ -10,11 +10,14 @@ import com.android.coreapp.ui.screen.login.LoginViewModel
 import com.android.coreapp.ui.screen.profile.edit.EditProfileViewModel
 import com.android.coreapp.ui.screen.profile.main.ProfileViewModel
 import com.android.coreapp.ui.screen.splash.SplashViewModel
+import com.android.coreapp.utils.LocationService
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 
 val viewModelModule = module {
+    single { LocationService(get()) }
+
     viewModel {
         SplashViewModel(get(), get())
     }
