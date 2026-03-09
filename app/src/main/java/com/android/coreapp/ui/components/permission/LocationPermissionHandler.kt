@@ -51,7 +51,9 @@ fun LocationPermissionHandler(
     }
 
     LaunchedEffect(Unit) {
-        if (!hasLocationPermission && !permissionRequested) {
+        if (hasLocationPermission) {
+            onPermissionResult(true)
+        } else if (!permissionRequested) {
             permissionRequested = true
             permissionLauncher.launch(
                 arrayOf(

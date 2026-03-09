@@ -21,6 +21,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlin.coroutines.resume
 
 private const val TAG = "LoginWebView"
 private const val DEEP_LINK_SCHEME = "coreapp"
@@ -169,10 +170,18 @@ fun LoginWebView(
     }
 }
 
-fun clearSessionCookies(baseUrl: String) {
-    val cookieManager = CookieManager.getInstance()
-    cookieManager.removeAllCookies(null)
-    cookieManager.flush()
+suspend fun clearSessionCookies() {
+    kotlinx.coroutines.withTimeoutOrNull(3000) {
+        kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
+            val cookieManager = CookieManager.getInstance()
+            cookieManager.removeAllCookies {
+                cookieManager.flush()
+                if (continuation.isActive) {
+                    continuation.resume(Unit)
+                }
+            }
+        }
+    }
 }
 
 private fun extractSessionToken(cookies: String?): String? {

@@ -30,6 +30,9 @@ sealed class Screen(val route: String){
         fun createRoute(id: Int) = "announcement/detail/$id"
     }
 
+    // Attendance
+    object Attendance: Screen("attendance")
+
     // Settings
     object Settings: Screen("settings")
 }

@@ -1,11 +1,13 @@
 package com.android.data.di
 
 import com.android.data.repository.AnnouncementRepositoryImpl
+import com.android.data.repository.AttendanceRepositoryImpl
 import com.android.data.repository.AuthRepositoryImpl
 import com.android.data.repository.LetterRepositoryImpl
 import com.android.data.repository.SessionRepositoryImpl
 import com.android.data.repository.UserRepositoryImpl
 import com.android.domain.repository.AnnouncementRepository
+import com.android.domain.repository.AttendanceRepository
 import com.android.domain.repository.AuthRepository
 import com.android.domain.repository.LetterRepository
 import com.android.domain.repository.SessionRepository
@@ -18,7 +20,10 @@ val repositoryModule = module {
     }
 
     single<SessionRepository> {
-        SessionRepositoryImpl(authPreferences = get())
+        SessionRepositoryImpl(
+            authPreferences = get(),
+            okHttpClient = get()
+        )
     }
 
     single<UserRepository>{
@@ -34,5 +39,9 @@ val repositoryModule = module {
 
     single<AnnouncementRepository> {
         AnnouncementRepositoryImpl(apiService = get())
+    }
+
+    single<AttendanceRepository> {
+        AttendanceRepositoryImpl(apiService = get())
     }
 }
