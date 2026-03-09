@@ -1,0 +1,98 @@
+package com.android.coreapp.ui.screen.attendance
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
+import com.android.coreapp.ui.components.ErrorToast
+import com.android.coreapp.ui.components.InfoToast
+import com.android.coreapp.ui.components.SuccessToast
+import com.android.coreapp.ui.components.ToastType
+import com.android.coreapp.ui.components.permission.LocationPermissionHandler
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import org.koin.androidx.compose.koinViewModel
+
+@Composable
+fun AttendanceScreen(
+    navController: NavController,
+    modifier: Modifier = Modifier,
+    viewModel: AttendanceViewModel = koinViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    var toastMessage by remember { mutableStateOf<String?>(null) }
+    var toastType by remember { mutableStateOf(ToastType.INFO) }
+
+    LaunchedEffect(key1 = true) {
+        viewModel.effect.collectLatest { effect ->
+            when (effect) {
+                is AttendanceEffect.NavigateBack -> {
+                    navController.popBackStack()
+                }
+                is AttendanceEffect.ShowToast -> {
+                    toastMessage = effect.message
+                    toastType = effect.type
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(toastMessage) {
+        if (toastMessage != null) {
+            delay(3000)
+            toastMessage = null
+        }
+    }
+
+    LocationPermissionHandler(
+        onPermissionResult = { granted ->
+            if (granted) {
+                viewModel.onEvent(AttendanceEvent.FetchLocation)
+                viewModel.onEvent(AttendanceEvent.LoadAttendanceStatus)
+            }
+        }
+    ) {
+        Box(modifier = modifier) {
+            AttendanceContent(
+                uiState = uiState,
+                onEvent = viewModel::onEvent,
+                onNavigateBack = { navController.popBackStack() },
+                modifier = Modifier
+            )
+
+            SuccessToast(
+                visible = toastMessage != null && toastType == ToastType.SUCCESS,
+                message = toastMessage ?: "",
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 80.dp)
+            )
+
+            ErrorToast(
+                visible = toastMessage != null && toastType == ToastType.ERROR,
+                message = toastMessage ?: "",
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 80.dp)
+            )
+
+            InfoToast(
+                visible = toastMessage != null && (toastType == ToastType.INFO || toastType == ToastType.WARNING),
+                message = toastMessage ?: "",
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 80.dp)
+            )
+        }
+    }
+}
