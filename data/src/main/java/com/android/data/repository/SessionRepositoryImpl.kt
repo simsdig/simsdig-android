@@ -5,9 +5,11 @@ import com.android.data.utils.AuthTokenProvider
 import com.android.domain.repository.SessionRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import okhttp3.OkHttpClient
 
 class SessionRepositoryImpl(
-    private val authPreferences: AuthPreferences
+    private val authPreferences: AuthPreferences,
+    private val okHttpClient: OkHttpClient
 ) : SessionRepository {
 
     override suspend fun getToken(): String? {
@@ -43,6 +45,7 @@ class SessionRepositoryImpl(
     override suspend fun clearSession() {
         AuthTokenProvider.setToken(null)
         authPreferences.clear()
+        okHttpClient.connectionPool.evictAll()
     }
 
     override suspend fun getCachedUserName(): String? {

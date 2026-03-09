@@ -19,7 +19,6 @@ import com.android.coreapp.ui.components.SuccessToast
 import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
-import com.android.data.utils.Constant
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -44,7 +43,7 @@ fun HomeScreen(
                     }
                 }
                 is HomeEffect.NavigateToLogin -> {
-                    clearSessionCookies(Constant.BASE_URL)
+                    clearSessionCookies()
 
                     val route = if (effect.message != null) {
                         "${Screen.Login.route}?message=${effect.message}"

@@ -16,7 +16,6 @@ import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Primary
-import com.android.data.utils.Constant
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
@@ -46,7 +45,7 @@ fun ProfileScreen(
                     }
                 }
                 is ProfileEffect.NavigateToLogin -> {
-                    clearSessionCookies(Constant.BASE_URL)
+                    clearSessionCookies()
                     navController.navigate(Screen.Login.route) {
                         popUpTo(0) { inclusive = true }
                     }

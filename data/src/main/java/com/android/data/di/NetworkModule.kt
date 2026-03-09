@@ -4,11 +4,13 @@ import com.android.data.BuildConfig
 import com.android.data.source.remote.dto.deserializer.ResultDeserializer
 import com.android.data.source.remote.dto.response.Result
 import com.android.data.source.remote.retrofit.AnnouncementApiService
+import com.android.data.source.remote.retrofit.AttendanceApiService
 import com.android.data.source.remote.retrofit.AuthApiService
 import com.android.data.source.remote.retrofit.LetterApiService
 import com.android.data.source.remote.retrofit.UserApiService
 import com.android.data.utils.AuthInterceptor
 import com.android.data.utils.TokenAuthenticator
+import com.android.data.utils.WebViewCookieJar
 import com.android.data.utils.Constant
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
@@ -38,8 +40,9 @@ val networkModule = module {
         }
 
         OkHttpClient.Builder()
-            .addInterceptor(loggingInterceptor)
+            .cookieJar(WebViewCookieJar())
             .addInterceptor(get<AuthInterceptor>())
+            .addInterceptor(loggingInterceptor)
             .authenticator(get<TokenAuthenticator>())
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -81,7 +84,7 @@ val networkModule = module {
             .build()
     }
 
-    single { AuthInterceptor() }
+    single { AuthInterceptor(authPreferences = get()) }
 
     single { TokenAuthenticator(get()) }
 
@@ -119,5 +122,10 @@ val networkModule = module {
     single {
         get<Retrofit>(qualifier = named("wpRetrofit"))
             .create(AnnouncementApiService::class.java)
+    }
+
+    single {
+        get<Retrofit>(qualifier = named("retrofit"))
+            .create(AttendanceApiService::class.java)
     }
 }

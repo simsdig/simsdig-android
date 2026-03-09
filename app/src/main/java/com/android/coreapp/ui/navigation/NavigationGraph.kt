@@ -23,8 +23,10 @@ import com.android.coreapp.ui.screen.splash.SplashScreen
 
 import com.android.coreapp.ui.screen.announcement.detail.AnnouncementDetailScreen
 import com.android.coreapp.ui.screen.announcement.list.AnnouncementListScreen
+import com.android.coreapp.ui.screen.attendance.AttendanceScreen
 import com.android.coreapp.ui.screen.letter.revise.LetterReviseScreen
 import com.android.coreapp.ui.screen.profile.legal.LegalScreen
+import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.domain.common.SessionExpiredEvent
 
 @Composable
@@ -33,6 +35,7 @@ fun NavigationGraph(startDestination: String) {
 
     LaunchedEffect(Unit) {
         SessionExpiredEvent.sessionExpired.collect {
+            clearSessionCookies()
             navController.navigate(Screen.Login.route + "?message=Sesi telah berakhir, silakan login kembali") {
                 popUpTo(0) { inclusive = true }
             }
@@ -43,6 +46,7 @@ fun NavigationGraph(startDestination: String) {
         authNavigation(navController = navController)
         dashboardNavigation(navController = navController)
         letterNavigation(navController = navController)
+        attendanceNavigation(navController = navController)
         profileNavigation(navController = navController)
         announcementNavigation(navController = navController)
     }
@@ -176,6 +180,16 @@ private fun NavGraphBuilder.letterNavigation(navController: NavController) {
         LetterReviseScreen(
             navController = navController
         )
+    }
+}
+
+private fun NavGraphBuilder.attendanceNavigation(navController: NavController) {
+    composable(
+        route = Screen.Attendance.route,
+        enterTransition = { fadeIn(animationSpec = tween(400)) },
+        exitTransition = { fadeOut(animationSpec = tween(300)) }
+    ) {
+        AttendanceScreen(navController = navController)
     }
 }
 

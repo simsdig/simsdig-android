@@ -8,6 +8,7 @@ import com.android.domain.repository.SessionRepository
 import com.android.domain.usecase.auth.GetSessionUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -26,6 +27,12 @@ class LoginViewModel(
 
     private val _effect = Channel<LoginEffect>()
     val effect = _effect.receiveAsFlow()
+
+    companion object {
+        private const val TAG = "LoginViewModel"
+        private const val MAX_SESSION_RETRIES = 3
+        private const val INITIAL_RETRY_DELAY_MS = 1000L
+    }
 
     fun onEvent(event: LoginEvent) {
         when (event) {
@@ -47,9 +54,14 @@ class LoginViewModel(
                     sessionRepository.saveToken(token)
                 }
 
-                when (val result = getSessionUseCase()) {
+                Log.d(TAG, "Token saved, fetching session...")
+
+                val result = getSessionWithRetry()
+
+                when (result) {
                     is Resource.Success -> {
                         val sessionResp = result.data
+                        Log.d(TAG, "Session fetched successfully for user: ${sessionResp?.user?.name}")
 
                         withContext(NonCancellable) {
                             sessionRepository.saveSession(
@@ -67,29 +79,39 @@ class LoginViewModel(
                                 sessionRepository.saveRoles(it)
                             }
                         }
+
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isLoggedIn = true,
+                                sessionToken = token,
+                                errorMessage = null
+                            )
+                        }
+                        _effect.send(LoginEffect.NavigateToHome)
                     }
                     is Resource.Error -> {
                         withContext(NonCancellable) {
-                            sessionRepository.saveSession(token = token)
+                            sessionRepository.clearSession()
+                        }
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isLoggedIn = false,
+                                errorMessage = "Gagal memuat sesi: ${result.message}"
+                            )
                         }
                     }
-                    else -> {}
+                    else -> {
+                        _uiState.update { it.copy(isLoading = false) }
+                    }
                 }
-
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        isLoggedIn = true,
-                        sessionToken = token,
-                        errorMessage = null
-                    )
-                }
-                _effect.send(LoginEffect.NavigateToHome)
 
             } catch (e: CancellationException) {
                 saveTokenSafely(token)
                 throw e
             } catch (e: Exception) {
+                Log.e(TAG, "Error during login", e)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
@@ -100,13 +122,31 @@ class LoginViewModel(
         }
     }
 
+    private suspend fun getSessionWithRetry(): Resource<com.android.domain.model.session.SessionResp> {
+        var lastResult: Resource<com.android.domain.model.session.SessionResp> = Resource.Error("Unknown error")
+        var retryDelay = INITIAL_RETRY_DELAY_MS
+
+        repeat(MAX_SESSION_RETRIES) { attempt ->
+            lastResult = getSessionUseCase()
+            if (lastResult is Resource.Success) return lastResult
+
+            if (attempt < MAX_SESSION_RETRIES - 1) {
+                Log.w(TAG, "getSession attempt ${attempt + 1} failed, retrying in ${retryDelay}ms...")
+                delay(retryDelay)
+                retryDelay *= 2
+            }
+        }
+
+        return lastResult
+    }
+
     private suspend fun saveTokenSafely(token: String) {
         try {
             withContext(NonCancellable) {
                 sessionRepository.saveToken(token)
             }
         } catch (e: Exception) {
-            Log.e("LoginViewModel", "Error saving token", e)
+            Log.e(TAG, "Error saving token", e)
         }
     }
 }

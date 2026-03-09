@@ -84,16 +84,28 @@ class HomeViewModel(
                     true
                 }
                 is Resource.Error -> {
-                    Log.e(TAG, "Session invalid: ${result.message}")
-                    handleSessionExpired()
-                    false
+                    val hasToken = !sessionRepository.getToken().isNullOrEmpty()
+                    if (hasToken) {
+                        Log.w(TAG, "Session validation failed but token exists: ${result.message}")
+                        _uiState.update { it.copy(isLoading = false) }
+                    } else {
+                        Log.e(TAG, "Session invalid and no token: ${result.message}")
+                        handleSessionExpired()
+                    }
+                    hasToken
                 }
                 else -> false
             }
         } catch (e: Exception) {
             Log.e(TAG, "Session check failed: ${e.message}")
-            handleSessionExpired()
-            false
+            val hasToken = !sessionRepository.getToken().isNullOrEmpty()
+            if (hasToken) {
+                Log.w(TAG, "Exception during validation but token exists — proceeding")
+                _uiState.update { it.copy(isLoading = false) }
+            } else {
+                handleSessionExpired()
+            }
+            hasToken
         }
     }
 
