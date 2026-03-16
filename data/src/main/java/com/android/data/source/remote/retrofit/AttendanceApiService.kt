@@ -3,10 +3,12 @@ package com.android.data.source.remote.retrofit
 import com.android.data.source.remote.dto.request.ClockRequestDto
 import com.android.data.source.remote.dto.response.AttendanceListResponse
 import com.android.data.source.remote.dto.response.AttendanceResponse
+import com.android.data.source.remote.dto.response.AttendanceSummaryResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Query
 
 interface AttendanceApiService {
 
@@ -20,6 +22,14 @@ interface AttendanceApiService {
         @Body request: ClockRequestDto
     ): Response<AttendanceResponse>
 
-    @GET("api/attendance")
+    @GET("api/attendance/history")
     suspend fun getAttendanceRecords(): Response<AttendanceListResponse>
+
+    @GET("api/attendance/today")
+    suspend fun getTodayAttendance(): Response<AttendanceResponse>
+
+    @GET("api/attendance/summary")
+    suspend fun getAttendanceSummary(
+        @Query("period") period: String = "30d"
+    ): Response<AttendanceSummaryResponse>
 }
