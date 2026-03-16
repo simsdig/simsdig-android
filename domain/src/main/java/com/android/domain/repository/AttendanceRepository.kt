@@ -11,7 +11,12 @@ interface AttendanceRepository {
 
     suspend fun clockOut(request: ClockRequest): Resource<Attendance>
 
-    suspend fun getAttendanceRecords(): Resource<List<Attendance>>
+    suspend fun getAttendanceRecords(
+        page: Int = 1,
+        limit: Int = 10,
+        month: Int? = null,
+        year: Int? = null
+    ): Resource<List<Attendance>>
 
     suspend fun getTodayAttendance(): Resource<Attendance?>
 

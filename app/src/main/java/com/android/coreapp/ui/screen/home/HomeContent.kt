@@ -80,7 +80,7 @@ fun HomeContent(
 
             Spacer(
                 modifier = Modifier.height(
-                    if (showAlert) 12.dp else 24.dp
+                    if (showAlert) 12.dp else 0.dp
                 )
             )
 

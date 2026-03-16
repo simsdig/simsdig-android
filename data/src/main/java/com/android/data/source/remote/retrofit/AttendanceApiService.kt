@@ -23,7 +23,12 @@ interface AttendanceApiService {
     ): Response<AttendanceResponse>
 
     @GET("api/attendance/history")
-    suspend fun getAttendanceRecords(): Response<AttendanceListResponse>
+    suspend fun getAttendanceRecords(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 10,
+        @Query("month") month: Int? = null,
+        @Query("year") year: Int? = null
+    ): Response<AttendanceListResponse>
 
     @GET("api/attendance/today")
     suspend fun getTodayAttendance(): Response<AttendanceResponse>
