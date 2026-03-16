@@ -3,10 +3,12 @@ package com.android.data.mapper
 import com.android.data.source.remote.dto.request.ClockRequestDto
 import com.android.data.source.remote.dto.response.AttendanceListResponse
 import com.android.data.source.remote.dto.response.AttendanceResponse
+import com.android.data.source.remote.dto.response.AttendanceSummaryResponse
 import com.android.data.source.remote.dto.response.ResultAttendance
 import com.android.domain.model.attendance.Attendance
 import com.android.domain.model.attendance.AttendanceMethod
 import com.android.domain.model.attendance.AttendanceStatus
+import com.android.domain.model.attendance.AttendanceSummary
 import com.android.domain.model.attendance.ClockRequest
 
 object AttendanceMapper {
@@ -28,6 +30,19 @@ object AttendanceMapper {
 
     fun toDomainList(response: AttendanceListResponse): List<Attendance> {
         return response.result?.mapNotNull { mapResultToDomain(it) } ?: emptyList()
+    }
+
+    fun toSummaryDomain(response: AttendanceSummaryResponse): AttendanceSummary? {
+        val result = response.result ?: return null
+        return AttendanceSummary(
+            present = result.present ?: 0,
+            late = result.late ?: 0,
+            permit = result.permit ?: 0,
+            sick = result.sick ?: 0,
+            absent = result.absent ?: 0,
+            businessTrip = result.businessTrip ?: 0,
+            total = result.total ?: 0
+        )
     }
 
     private fun mapResultToDomain(result: ResultAttendance): Attendance {

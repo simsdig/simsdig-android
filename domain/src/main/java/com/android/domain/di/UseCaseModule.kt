@@ -16,6 +16,8 @@ import com.android.domain.usecase.user.UploadImageUseCase
 import com.android.domain.usecase.attendance.ClockInUseCase
 import com.android.domain.usecase.attendance.ClockOutUseCase
 import com.android.domain.usecase.attendance.GetAttendanceRecordsUseCase
+import com.android.domain.usecase.attendance.GetAttendanceSummaryUseCase
+import com.android.domain.usecase.attendance.GetTodayAttendanceUseCase
 import org.koin.dsl.module
 
 val useCaseModule = module {
@@ -40,4 +42,6 @@ val useCaseModule = module {
     factory { ClockInUseCase(get()) }
     factory { ClockOutUseCase(get()) }
     factory { GetAttendanceRecordsUseCase(get()) }
+    factory { GetTodayAttendanceUseCase(get()) }
+    factory { GetAttendanceSummaryUseCase(get()) }
 }
