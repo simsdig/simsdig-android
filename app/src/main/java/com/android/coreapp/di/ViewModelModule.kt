@@ -26,7 +26,7 @@ val viewModelModule = module {
         LoginViewModel(get(), get())
     }
     viewModel {
-        HomeViewModel(get(), get(), get(), get())
+        HomeViewModel(get(), get(), get(), get(), get(), get())
     }
     viewModel {
         LetterCreateViewModel(get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")))

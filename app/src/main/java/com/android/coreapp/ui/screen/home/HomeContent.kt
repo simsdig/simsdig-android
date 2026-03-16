@@ -15,13 +15,17 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.android.coreapp.ui.screen.home.components.AttendanceSummaryWidget
 import com.android.coreapp.ui.screen.home.components.BannerSection
+import com.android.coreapp.ui.screen.home.components.AttendanceStatusWidget
+import com.android.coreapp.ui.screen.home.components.AttendanceAlertWidget
 import com.android.coreapp.ui.screen.home.components.HomeHeader
 import com.android.coreapp.ui.screen.home.components.MenuGridSection
 import com.android.coreapp.ui.screen.home.components.TopBarHome
 import com.android.coreapp.ui.screen.home.components.UpdateDetailSheet
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
 import com.android.coreapp.ui.theme.BackgroundPaperLight
+import com.android.domain.model.currentuser.UserType
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -32,6 +36,13 @@ fun HomeContent(
 ) {
     val scrollState = rememberScrollState()
     val sheetState = rememberModalBottomSheetState()
+
+    val attendance = uiState.todayAttendance
+
+    val showAlert = !uiState.isAttendanceLoading && (
+            attendance?.checkInAt == null ||
+                    (attendance?.checkInAt != null && attendance.checkOutAt == null)
+            )
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -58,8 +69,27 @@ fun HomeContent(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            BannerSection(
-                onClick = { onEvent(HomeEvent.ToggleUpdateDetail(true)) }
+            AttendanceAlertWidget(
+                show = showAlert,
+                text = if (attendance?.checkInAt == null) {
+                    "Anda belum melakukan presensi hari ini"
+                } else {
+                    "Anda belum melakukan presensi keluar hari ini"
+                }
+            )
+
+            Spacer(
+                modifier = Modifier.height(
+                    if (showAlert) 12.dp else 24.dp
+                )
+            )
+
+            AttendanceSummaryWidget(
+                summary = uiState.attendanceSummary,
+                isLoading = uiState.isSummaryLoading,
+                errorMessage = uiState.summaryError,
+                showBusinessTrip = uiState.userType != UserType.STUDENT,
+                onRetry = { onEvent(HomeEvent.LoadAttendanceSummary) }
             )
 
             Spacer(modifier = Modifier.height(24.dp))
