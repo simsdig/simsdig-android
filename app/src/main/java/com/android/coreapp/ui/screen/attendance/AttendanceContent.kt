@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -57,6 +58,7 @@ import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
 import com.android.coreapp.ui.theme.Warning
 import androidx.compose.ui.platform.LocalContext
+import com.android.coreapp.ui.screen.attendance.components.MonthYearPicker
 import com.android.domain.model.attendance.Attendance
 import com.android.domain.model.attendance.AttendanceStatus
 import java.io.File
@@ -218,7 +220,15 @@ fun AttendanceContent(
             // Riwayat Absensi
             AttendanceHistorySection(
                 records = uiState.attendanceRecords,
-                isLoading = uiState.isLoadingRecords
+                isLoading = uiState.isLoadingRecords,
+                isLoadingMore = uiState.isLoadingMore,
+                isEndReached = uiState.isEndReached,
+                selectedMonth = uiState.selectedMonth,
+                selectedYear = uiState.selectedYear,
+                onMonthYearChanged = { month, year ->
+                    onEvent(AttendanceEvent.OnMonthYearChanged(month, year))
+                },
+                onLoadMore = { onEvent(AttendanceEvent.LoadMoreHistory) }
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -230,6 +240,12 @@ fun AttendanceContent(
 private fun AttendanceHistorySection(
     records: List<Attendance>,
     isLoading: Boolean,
+    isLoadingMore: Boolean,
+    isEndReached: Boolean,
+    selectedMonth: Int,
+    selectedYear: Int,
+    onMonthYearChanged: (Int, Int) -> Unit,
+    onLoadMore: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -248,6 +264,13 @@ private fun AttendanceHistorySection(
                 modifier = Modifier.padding(bottom = 12.dp)
             )
 
+            MonthYearPicker(
+                selectedMonth = selectedMonth,
+                selectedYear = selectedYear,
+                onMonthYearChanged = onMonthYearChanged,
+                modifier = Modifier.padding(bottom = 12.dp)
+            )
+
             if (isLoading) {
                 Box(
                     modifier = Modifier
@@ -263,7 +286,7 @@ private fun AttendanceHistorySection(
                 }
             } else if (records.isEmpty()) {
                 Text(
-                    text = "Belum ada riwayat absensi",
+                    text = "Belum ada riwayat absensi untuk periode ini",
                     fontFamily = CustomFontFamily,
                     fontSize = 14.sp,
                     color = TextSecondaryLight,
@@ -281,6 +304,41 @@ private fun AttendanceHistorySection(
                             color = TextSecondaryLight.copy(alpha = 0.2f)
                         )
                     }
+
+                    // Trigger load more when reaching near the end
+                    if (index == records.lastIndex - 2 && !isEndReached && !isLoadingMore) {
+                        LaunchedEffect(records.size) {
+                            onLoadMore()
+                        }
+                    }
+                }
+
+                if (isLoadingMore) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Primary,
+                            strokeWidth = 2.dp
+                        )
+                    }
+                }
+
+                if (isEndReached && records.isNotEmpty()) {
+                    Text(
+                        text = "Semua riwayat telah ditampilkan",
+                        fontFamily = CustomFontFamily,
+                        fontSize = 12.sp,
+                        color = TextSecondaryLight,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    )
                 }
             }
         }
@@ -297,7 +355,7 @@ private fun AttendanceHistoryItem(
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.Top
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -322,10 +380,25 @@ private fun AttendanceHistoryItem(
                     color = TextSecondaryLight
                 )
             }
+
+            val memo = record.checkInMemo ?: record.checkOutMemo
+            if (!memo.isNullOrBlank()) {
+                Text(
+                    text = memo,
+                    fontFamily = CustomFontFamily,
+                    fontSize = 11.sp,
+                    color = TextSecondaryLight.copy(alpha = 0.7f),
+                    maxLines = 2,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
         }
 
         record.status?.let { status ->
-            StatusBadge(status = status)
+            StatusBadge(
+                status = status,
+                modifier = Modifier.padding(start = 8.dp)
+            )
         }
     }
 }
