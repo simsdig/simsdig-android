@@ -93,7 +93,8 @@ class AttendanceViewModel(
                     is Resource.Loading -> _uiState.update { it.copy(isLoadingRecords = true) }
                     is Resource.Success -> {
                         val records = resource.data ?: emptyList()
-                        val todayRecord = records.firstOrNull()
+                        val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+                        val todayRecord = records.find { it.date?.startsWith(todayStr) == true }
                         _uiState.update {
                             it.copy(
                                 isLoadingRecords = false,
@@ -330,15 +331,30 @@ class AttendanceViewModel(
         }
     }
 
-    /** Extracts "HH:mm" from an ISO datetime string like "2024-01-01T08:30:00.000Z" */
+    /** Parses an ISO 8601 UTC timestamp and formats it as local time (HH:mm). */
     private fun String.extractTime(): String? {
         return try {
-            val parts = this.split("T")
-            if (parts.size >= 2) {
-                parts[1].substring(0, 5)
-            } else null
+            val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.getDefault())
+            inputFormat.timeZone = java.util.TimeZone.getTimeZone("UTC")
+
+            val outputFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+            outputFormat.timeZone = java.util.TimeZone.getDefault()
+
+            val date = inputFormat.parse(this)
+            date?.let { outputFormat.format(it) }
         } catch (e: Exception) {
-            null
+            try {
+                val fallbackFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.getDefault())
+                fallbackFormat.timeZone = java.util.TimeZone.getTimeZone("UTC")
+
+                val outputFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+                outputFormat.timeZone = java.util.TimeZone.getDefault()
+
+                val date = fallbackFormat.parse(this)
+                date?.let { outputFormat.format(it) }
+            } catch (e2: Exception) {
+                null
+            }
         }
     }
 

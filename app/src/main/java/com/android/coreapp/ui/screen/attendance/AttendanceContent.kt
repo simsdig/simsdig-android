@@ -47,6 +47,7 @@ import com.android.coreapp.ui.screen.attendance.components.ClockActionButton
 import com.android.coreapp.ui.screen.attendance.components.LocationStatusBar
 import com.android.coreapp.ui.screen.attendance.components.PhotoCaptureSection
 import com.android.coreapp.ui.theme.BackgroundPaperLight
+import com.android.coreapp.utils.DateUtils
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Info
@@ -59,6 +60,9 @@ import androidx.compose.ui.platform.LocalContext
 import com.android.domain.model.attendance.Attendance
 import com.android.domain.model.attendance.AttendanceStatus
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun AttendanceContent(
@@ -75,7 +79,6 @@ fun AttendanceContent(
     ) { success ->
         if (success && photoUri != null) {
             onEvent(AttendanceEvent.OnPhotoCaptured(photoUri))
-            // Read bytes and trigger upload
             try {
                 context.contentResolver.openInputStream(photoUri!!)?.use { inputStream ->
                     val bytes = inputStream.readBytes()
@@ -298,7 +301,7 @@ private fun AttendanceHistoryItem(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = record.date ?: "-",
+                text = record.date?.let { DateUtils.formatDate(DateUtils.parseIsoToMillis(it)) } ?: "-",
                 fontFamily = CustomFontFamily,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
@@ -359,9 +362,22 @@ private fun StatusBadge(
 
 private fun String.extractDisplayTime(): String? {
     return try {
-        val parts = this.split("T")
-        if (parts.size >= 2) parts[1].substring(0, 5) else null
+        val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.getDefault())
+        inputFormat.timeZone = TimeZone.getTimeZone("UTC")
+        val outputFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+        outputFormat.timeZone = TimeZone.getDefault()
+        val date = inputFormat.parse(this)
+        date?.let { outputFormat.format(it) }
     } catch (e: Exception) {
-        null
+        try {
+            val fallbackFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.getDefault())
+            fallbackFormat.timeZone = TimeZone.getTimeZone("UTC")
+            val outputFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
+            outputFormat.timeZone = TimeZone.getDefault()
+            val date = fallbackFormat.parse(this)
+            date?.let { outputFormat.format(it) }
+        } catch (e2: Exception) {
+            null
+        }
     }
 }

@@ -10,6 +10,8 @@ import com.android.domain.common.Resource
 import com.android.domain.repository.SessionRepository
 import com.android.domain.usecase.auth.GetSessionUseCase
 import com.android.domain.usecase.auth.SignOutUseCase
+import com.android.domain.usecase.attendance.GetTodayAttendanceUseCase
+import com.android.domain.usecase.attendance.GetAttendanceSummaryUseCase
 import com.android.domain.usecase.user.GetCurrentUserUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +24,9 @@ class HomeViewModel(
     private val getSessionUseCase: GetSessionUseCase,
     private val signOutUseCase: SignOutUseCase,
     private val sessionRepository: SessionRepository,
-    private val getCurrentUserUseCase: GetCurrentUserUseCase
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val getTodayAttendanceUseCase: GetTodayAttendanceUseCase,
+    private val getAttendanceSummaryUseCase: GetAttendanceSummaryUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -31,13 +35,29 @@ class HomeViewModel(
     private val _effect = Channel<HomeEffect>()
     val effect = _effect.receiveAsFlow()
 
+    private var lastAttendanceFetchTime: Long = 0L
+    private var lastSummaryFetchTime: Long = 0L
+
     companion object {
         private const val TAG = "HomeViewModel"
+        private const val ATTENDANCE_CACHE_DURATION_MS = 30_000L
     }
 
     init {
         loadUserData()
         syncSession()
+        loadTodayAttendance()
+        loadAttendanceSummary()
+    }
+
+    fun onResume() {
+        val now = System.currentTimeMillis()
+        if (now - lastAttendanceFetchTime > ATTENDANCE_CACHE_DURATION_MS) {
+            loadTodayAttendance()
+        }
+        if (now - lastSummaryFetchTime > ATTENDANCE_CACHE_DURATION_MS) {
+            loadAttendanceSummary()
+        }
     }
 
     private fun syncSession() {
@@ -112,6 +132,8 @@ class HomeViewModel(
     fun onEvent(event: HomeEvent) {
         when (event) {
             is HomeEvent.LoadUserData -> loadUserData()
+            is HomeEvent.LoadAttendanceStatus -> loadTodayAttendance(forceRefresh = true)
+            is HomeEvent.LoadAttendanceSummary -> loadAttendanceSummary(forceRefresh = true)
             is HomeEvent.OnLogoutClick -> logout()
             is HomeEvent.OnSettingsClick -> {
                 viewModelScope.launch {
@@ -167,6 +189,7 @@ class HomeViewModel(
                         is Resource.Success -> {
                             result.data?.let { currentUser ->
                                 sessionRepository.saveUserType(currentUser.type.name)
+                                _uiState.update { it.copy(userType = currentUser.type) }
                             }
                         }
                         is Resource.Error -> {
@@ -177,6 +200,92 @@ class HomeViewModel(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Exception in getDataCurrentUser: ${e.message}")
+            }
+        }
+    }
+
+    private fun loadTodayAttendance(forceRefresh: Boolean = false) {
+        if (!forceRefresh) {
+            val now = System.currentTimeMillis()
+            if (now - lastAttendanceFetchTime < ATTENDANCE_CACHE_DURATION_MS
+                && _uiState.value.todayAttendance != null
+            ) {
+                return
+            }
+        }
+
+        viewModelScope.launch {
+            getTodayAttendanceUseCase().collect { resource ->
+                when (resource) {
+                    is Resource.Loading -> {
+                        _uiState.update {
+                            it.copy(isAttendanceLoading = true, attendanceError = null)
+                        }
+                    }
+                    is Resource.Success -> {
+                        lastAttendanceFetchTime = System.currentTimeMillis()
+                        _uiState.update {
+                            it.copy(
+                                isAttendanceLoading = false,
+                                todayAttendance = resource.data,
+                                attendanceError = null
+                            )
+                        }
+                    }
+                    is Resource.Error -> {
+                        Log.e(TAG, "Failed to load today attendance: ${resource.message}")
+                        _uiState.update {
+                            it.copy(
+                                isAttendanceLoading = false,
+                                attendanceError = resource.message
+                            )
+                        }
+                    }
+                    else -> {}
+                }
+            }
+        }
+    }
+
+    private fun loadAttendanceSummary(forceRefresh: Boolean = false) {
+        if (!forceRefresh) {
+            val now = System.currentTimeMillis()
+            if (now - lastSummaryFetchTime < ATTENDANCE_CACHE_DURATION_MS
+                && _uiState.value.attendanceSummary != null
+            ) {
+                return
+            }
+        }
+
+        viewModelScope.launch {
+            getAttendanceSummaryUseCase().collect { resource ->
+                when (resource) {
+                    is Resource.Loading -> {
+                        _uiState.update {
+                            it.copy(isSummaryLoading = true, summaryError = null)
+                        }
+                    }
+                    is Resource.Success -> {
+                        lastSummaryFetchTime = System.currentTimeMillis()
+                        _uiState.update {
+                            it.copy(
+                                isSummaryLoading = false,
+                                attendanceSummary = resource.data,
+                                summaryError = null
+                            )
+                        }
+                    }
+                    is Resource.Error -> {
+                        Log.e(TAG, "Failed to load attendance summary: ${resource.message}")
+                        _uiState.update {
+                            it.copy(
+                                isSummaryLoading = false,
+                                summaryError = resource.message
+                            )
+                        }
+                    }
+                    else -> {}
+                }
             }
         }
     }
