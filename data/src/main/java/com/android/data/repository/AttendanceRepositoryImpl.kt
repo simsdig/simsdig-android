@@ -84,9 +84,16 @@ class AttendanceRepositoryImpl(
         }
     }
 
-    override suspend fun getAttendanceRecords(): Resource<List<Attendance>> {
+    override suspend fun getAttendanceRecords(
+        page: Int,
+        limit: Int,
+        month: Int?,
+        year: Int?
+    ): Resource<List<Attendance>> {
         return try {
-            val response = retryWithBackoff { apiService.getAttendanceRecords() }
+            val response = retryWithBackoff {
+                apiService.getAttendanceRecords(page, limit, month, year)
+            }
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()

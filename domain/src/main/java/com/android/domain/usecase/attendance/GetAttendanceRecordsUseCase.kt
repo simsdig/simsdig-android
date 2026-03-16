@@ -10,9 +10,14 @@ import kotlinx.coroutines.flow.flow
 class GetAttendanceRecordsUseCase(
     private val attendanceRepository: AttendanceRepository
 ) {
-    operator fun invoke(): Flow<Resource<List<Attendance>>> = flow {
+    operator fun invoke(
+        page: Int = 1,
+        limit: Int = 10,
+        month: Int? = null,
+        year: Int? = null
+    ): Flow<Resource<List<Attendance>>> = flow {
         emit(Resource.Loading())
-        val result = attendanceRepository.getAttendanceRecords()
+        val result = attendanceRepository.getAttendanceRecords(page, limit, month, year)
         Log.d("GetAttendanceRecordsUseCase", "Result: $result")
         emit(result)
     }
