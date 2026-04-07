@@ -2,6 +2,7 @@ package com.android.coreapp.ui.screen.home
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -50,12 +51,15 @@ fun HomeContent(
             TopBarHome(
                 userName = uiState.userName,
                 userProfile = uiState.userProfile,
+                appShortName = uiState.appShortName,
+                schoolLogoUrl = uiState.schoolLogoUrl,
                 onLogoutClick = { onEvent(HomeEvent.OnLogoutClick) },
                 onSettingsClick = { onEvent(HomeEvent.OnSettingsClick) },
                 onNotificationClick = { onEvent(HomeEvent.OnNotificationClick) }
             )
         },
-        containerColor = BackgroundDefaultLight
+        containerColor = BackgroundDefaultLight,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Column(
             modifier = Modifier

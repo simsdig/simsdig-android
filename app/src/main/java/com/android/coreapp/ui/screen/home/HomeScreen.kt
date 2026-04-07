@@ -61,9 +61,9 @@ fun HomeScreen(
                     clearSessionCookies()
 
                     val route = if (effect.message != null) {
-                        "${Screen.Login.route}?message=${effect.message}"
+                        "${Screen.SchoolSelection.route}?message=${effect.message}"
                     } else {
-                        Screen.Login.route
+                        Screen.SchoolSelection.route
                     }
 
                     navController.navigate(route) {

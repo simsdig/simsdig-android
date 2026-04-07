@@ -38,22 +38,22 @@ fun TopBarProfile(
                 color = TextPrimaryLight
             )
         },
-        actions = {
-            IconButton(
-                onClick = onSettingsClick,
-                modifier = Modifier
-                    .size(40.dp)
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_settings_24),
-                    contentDescription = "Pengaturan",
-                    tint = TextPrimaryLight,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-        },
+//        actions = {
+//            IconButton(
+//                onClick = onSettingsClick,
+//                modifier = Modifier
+//                    .size(40.dp)
+//            ) {
+//                Icon(
+//                    painter = painterResource(id = R.drawable.ic_settings_24),
+//                    contentDescription = "Pengaturan",
+//                    tint = TextPrimaryLight,
+//                    modifier = Modifier.size(24.dp)
+//                )
+//            }
+//
+//            Spacer(modifier = Modifier.width(8.dp))
+//        },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = BackgroundPaperLight
         ),

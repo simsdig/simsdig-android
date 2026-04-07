@@ -59,7 +59,7 @@ fun PhotoCaptureSection(
             ) {
                 AsyncImage(
                     model = capturedPhotoUri,
-                    contentDescription = "Foto absensi",
+                    contentDescription = "Foto presensi",
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()

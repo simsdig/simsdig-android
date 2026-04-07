@@ -19,7 +19,9 @@ data class HomeUiState(
     val attendanceError: String? = null,
     val attendanceSummary: AttendanceSummary? = null,
     val isSummaryLoading: Boolean = false,
-    val summaryError: String? = null
+    val summaryError: String? = null,
+    val appShortName: String = "SIMSDIG",
+    val schoolLogoUrl: String? = null
 )
 
 sealed interface HomeEvent {

@@ -52,13 +52,11 @@ fun AnnouncementCard(
                         contentScale = ContentScale.Crop
                     )
                 } else {
-                    Icon(
-                        painter = painterResource(id = R.drawable.logo_smansa),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .size(64.dp)
-                            .align(Alignment.Center),
-                        tint = Primary.copy(alpha = 0.5f)
+                    AsyncImage(
+                        model = painterResource(R.drawable.placeholder_img),
+                        contentDescription = "Gambar tidak ditemukan",
+                        modifier = Modifier.fillMaxWidth(),
+                        contentScale = ContentScale.Crop
                     )
                 }
                 

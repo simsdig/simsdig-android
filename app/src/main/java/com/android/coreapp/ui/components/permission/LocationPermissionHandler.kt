@@ -67,7 +67,7 @@ fun LocationPermissionHandler(
     if (showRationale) {
         PermissionRationaleDialog(
             title = "Izin Lokasi Diperlukan",
-            message = "Aplikasi membutuhkan akses lokasi untuk mencatat kehadiran Anda. Lokasi digunakan untuk memverifikasi bahwa Anda berada di area yang benar saat melakukan absensi.",
+            message = "Aplikasi membutuhkan akses lokasi untuk mencatat kehadiran Anda. Lokasi digunakan untuk memverifikasi bahwa Anda berada di area yang benar saat melakukan presensi.",
             confirmText = "Izinkan",
             onConfirm = {
                 showRationale = false
@@ -85,7 +85,7 @@ fun LocationPermissionHandler(
     if (showSettingsDialog) {
         PermissionRationaleDialog(
             title = "Izin Lokasi Diblokir",
-            message = "Izin lokasi telah diblokir secara permanen. Silakan buka Pengaturan dan aktifkan izin lokasi untuk menggunakan fitur absensi.",
+            message = "Izin lokasi telah diblokir secara permanen. Silakan buka Pengaturan dan aktifkan izin lokasi untuk menggunakan fitur presensi.",
             confirmText = "Buka Pengaturan",
             onConfirm = {
                 showSettingsDialog = false

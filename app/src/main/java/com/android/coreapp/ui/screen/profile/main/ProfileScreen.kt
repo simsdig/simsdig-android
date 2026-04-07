@@ -30,6 +30,11 @@ fun ProfileScreen(
     LaunchedEffect(key1 = true) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {
+                is ProfileEffect.NavigateToAttendanceHistory -> {
+                    navController.navigate(Screen.AttendanceHistory.route) {
+                        launchSingleTop = true
+                    }
+                }
                 is ProfileEffect.NavigateToEditProfile -> {
                     navController.navigate(Screen.EditProfile.route)
                 }
@@ -46,7 +51,7 @@ fun ProfileScreen(
                 }
                 is ProfileEffect.NavigateToLogin -> {
                     clearSessionCookies()
-                    navController.navigate(Screen.Login.route) {
+                    navController.navigate(Screen.SchoolSelection.route) {
                         popUpTo(0) { inclusive = true }
                     }
                 }

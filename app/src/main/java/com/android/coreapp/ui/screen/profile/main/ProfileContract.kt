@@ -14,6 +14,7 @@ sealed interface ProfileEvent {
     data object LoadProfile : ProfileEvent
     data object Refresh : ProfileEvent
     data object OnEditProfileClick : ProfileEvent
+    data object OnAttendanceHistoryClick : ProfileEvent
     data object OnLetterListClick : ProfileEvent
     data object OnPrivacyPolicyClick : ProfileEvent
     data object OnTermsConditionsClick : ProfileEvent
@@ -23,6 +24,7 @@ sealed interface ProfileEvent {
 }
 
 sealed interface ProfileEffect {
+    data object NavigateToAttendanceHistory : ProfileEffect
     data object NavigateToEditProfile : ProfileEffect
     data object NavigateToLetterList : ProfileEffect
     data object NavigateToPrivacyPolicy : ProfileEffect

@@ -112,7 +112,7 @@ private fun LoadingContent() {
         )
         Spacer(modifier = Modifier.width(10.dp))
         Text(
-            text = "Memuat status absensi...",
+            text = "Memuat status presensi...",
             fontFamily = CustomFontFamily,
             fontSize = 13.sp,
             color = TextSecondaryLight
@@ -177,7 +177,7 @@ private fun EmptyContent() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Absensi Hari Ini",
+                text = "Presensi Hari Ini",
                 fontFamily = CustomFontFamily,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -227,7 +227,7 @@ private fun EmptyContent() {
 
         // Tap hint
         Text(
-            text = "Tap untuk mulai absensi",
+            text = "Tap untuk mulai presensi",
             fontFamily = CustomFontFamily,
             fontSize = 12.sp,
             color = Primary,
@@ -255,7 +255,7 @@ private fun DataContent(attendance: Attendance) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Absensi Hari Ini",
+                text = "Presensi Hari Ini",
                 fontFamily = CustomFontFamily,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,

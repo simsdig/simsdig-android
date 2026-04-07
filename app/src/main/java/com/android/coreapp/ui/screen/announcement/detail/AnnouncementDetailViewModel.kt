@@ -28,7 +28,7 @@ class AnnouncementDetailViewModel(
             }
             is AnnouncementDetailEvent.NavigateBack -> {
                 viewModelScope.launch {
-                    _effect.send(AnnouncementDetailEffect.NavigateBack)
+                    _effect.trySend(AnnouncementDetailEffect.NavigateBack)
                 }
             }
             is AnnouncementDetailEvent.ClearError -> {
@@ -55,7 +55,7 @@ class AnnouncementDetailViewModel(
                     }
                     is Resource.Error -> {
                         _uiState.update { it.copy(isLoading = false, error = resource.message) }
-                        _effect.send(AnnouncementDetailEffect.ShowToast(resource.message ?: "Gagal memuat detail"))
+                        _effect.trySend(AnnouncementDetailEffect.ShowToast(resource.message ?: "Gagal memuat detail"))
                     }
                     else -> {}
                 }

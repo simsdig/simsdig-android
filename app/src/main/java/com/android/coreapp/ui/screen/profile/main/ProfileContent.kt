@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,7 +61,8 @@ fun ProfileContent(
         topBar = {
             TopBarProfile()
         },
-        containerColor = BackgroundDefaultLight
+        containerColor = BackgroundDefaultLight,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Column(
             modifier = Modifier
@@ -141,6 +143,48 @@ fun ProfileContent(
                         )
 
                         Spacer(modifier = Modifier.height(ProfileScreenConstants.HEADER_SPACING))
+
+                        ProfileSection(title = "Kehadiran") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onEvent(ProfileEvent.OnAttendanceHistoryClick) }
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Primary.copy(alpha = 0.1f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_calendar_24),
+                                            contentDescription = "Riwayat Presensi",
+                                            tint = Primary,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+
+                                    Spacer(modifier = Modifier.width(14.dp))
+
+                                    Text(
+                                        text = "Riwayat Presensi",
+                                        fontSize = 14.sp,
+                                        fontFamily = CustomFontFamily,
+                                        color = TextSecondaryLight,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(ProfileScreenConstants.SECTION_SPACING))
 
                         ProfileSection(title = "Administrasi") {
                             Column(

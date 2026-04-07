@@ -2,7 +2,6 @@ package com.android.coreapp.ui.screen.attendance
 
 import android.net.Uri
 import com.android.coreapp.ui.components.ToastType
-import com.android.domain.model.attendance.Attendance
 import com.android.domain.model.attendance.AttendanceStatus
 
 data class AttendanceUiState(
@@ -31,19 +30,7 @@ data class AttendanceUiState(
     val uploadedPhotoUrl: String? = null,
 
     // Submission
-    val isSubmitting: Boolean = false,
-
-    // Attendance History
-    val attendanceRecords: List<Attendance> = emptyList(),
-    val isLoadingRecords: Boolean = false,
-
-    // History Pagination & Filter
-    val historyPage: Int = 1,
-    val isLoadingMore: Boolean = false,
-    val isEndReached: Boolean = false,
-    val selectedMonth: Int = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1,
-    val selectedYear: Int = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR),
-    val historyError: String? = null
+    val isSubmitting: Boolean = false
 )
 
 enum class LocationFetchState {
@@ -61,11 +48,6 @@ sealed interface AttendanceEvent {
     data class OnPhotoReadyForUpload(val bytes: ByteArray, val fileName: String) : AttendanceEvent
     data object OnRemovePhoto : AttendanceEvent
     data object OnCameraUnavailable : AttendanceEvent
-
-    // History
-    data object LoadMoreHistory : AttendanceEvent
-    data object RefreshHistory : AttendanceEvent
-    data class OnMonthYearChanged(val month: Int, val year: Int) : AttendanceEvent
 }
 
 sealed interface AttendanceEffect {

@@ -12,6 +12,7 @@ import com.android.domain.usecase.auth.GetSessionUseCase
 import com.android.domain.usecase.auth.SignOutUseCase
 import com.android.domain.usecase.attendance.GetTodayAttendanceUseCase
 import com.android.domain.usecase.attendance.GetAttendanceSummaryUseCase
+import com.android.domain.usecase.settings.GetSchoolSettingsUseCase
 import com.android.domain.usecase.user.GetCurrentUserUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +27,8 @@ class HomeViewModel(
     private val sessionRepository: SessionRepository,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getTodayAttendanceUseCase: GetTodayAttendanceUseCase,
-    private val getAttendanceSummaryUseCase: GetAttendanceSummaryUseCase
+    private val getAttendanceSummaryUseCase: GetAttendanceSummaryUseCase,
+    private val getSchoolSettingsUseCase: GetSchoolSettingsUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -48,6 +50,7 @@ class HomeViewModel(
         syncSession()
         loadTodayAttendance()
         loadAttendanceSummary()
+        loadSchoolSettings()
     }
 
     fun onResume() {
@@ -137,22 +140,22 @@ class HomeViewModel(
             is HomeEvent.OnLogoutClick -> logout()
             is HomeEvent.OnSettingsClick -> {
                 viewModelScope.launch {
-                    _effect.send(HomeEffect.NavigateTo("main_screen?tab=profile"))
+                    _effect.trySend(HomeEffect.NavigateTo("main_screen?tab=profile"))
                 }
             }
             is HomeEvent.OnNotificationClick -> {
                 viewModelScope.launch {
-                    _effect.send(HomeEffect.ShowToast("Notifikasi belum tersedia", ToastType.INFO))
+                    _effect.trySend(HomeEffect.ShowToast("Notifikasi belum tersedia", ToastType.INFO))
                 }
             }
             is HomeEvent.OnMenuClick -> {
                 viewModelScope.launch {
-                    _effect.send(HomeEffect.NavigateTo(event.route))
+                    _effect.trySend(HomeEffect.NavigateTo(event.route))
                 }
             }
             is HomeEvent.OnFeatureComingSoon -> {
                 viewModelScope.launch {
-                    _effect.send(HomeEffect.ShowToast("Fitur Segera Hadir", ToastType.INFO))
+                    _effect.trySend(HomeEffect.ShowToast("Fitur Segera Hadir", ToastType.INFO))
                 }
             }
             is HomeEvent.ToggleUpdateDetail -> {
@@ -290,6 +293,29 @@ class HomeViewModel(
         }
     }
 
+    private fun loadSchoolSettings() {
+        viewModelScope.launch {
+            getSchoolSettingsUseCase().collect { resource ->
+                when (resource) {
+                    is Resource.Success -> {
+                        resource.data?.let { settings ->
+                            _uiState.update {
+                                it.copy(
+                                    appShortName = settings.appShortName.ifEmpty { "SIMSDIG" },
+                                    schoolLogoUrl = settings.logoUrl
+                                )
+                            }
+                        }
+                    }
+                    is Resource.Error -> {
+                        Log.e(TAG, "Failed to load school settings: ${resource.message}")
+                    }
+                    else -> {}
+                }
+            }
+        }
+    }
+
     private suspend fun handleSessionExpired() {
         sessionRepository.clearSession()
 
@@ -299,7 +325,7 @@ class HomeViewModel(
                 isSessionValid = false
             )
         }
-        _effect.send(HomeEffect.NavigateToLogin("Sesi Anda Telah Berakhir"))
+        _effect.trySend(HomeEffect.NavigateToLogin("Sesi Anda Telah Berakhir"))
     }
 
     private fun logout() {
@@ -312,14 +338,14 @@ class HomeViewModel(
                 sessionRepository.clearSession()
                 
                 _uiState.update { it.copy(isLoading = false) }
-                _effect.send(HomeEffect.NavigateToLogin("Berhasil Keluar"))
+                _effect.trySend(HomeEffect.NavigateToLogin("Berhasil Keluar"))
 
             } catch (e: Exception) {
                 Log.e(TAG, "Logout failed: ${e.message}")
                 sessionRepository.clearSession()
                 
                 _uiState.update { it.copy(isLoading = false) }
-                _effect.send(HomeEffect.NavigateToLogin())
+                _effect.trySend(HomeEffect.NavigateToLogin())
             }
         }
     }

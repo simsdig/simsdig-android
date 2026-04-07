@@ -41,10 +41,6 @@ class AttendanceViewModel(
     private val uploadOkHttpClient: OkHttpClient
 ) : ViewModel() {
 
-    companion object {
-        private const val HISTORY_PAGE_SIZE = 10
-    }
-
     private val _uiState = MutableStateFlow(AttendanceUiState())
     val uiState = _uiState.asStateFlow()
 
@@ -69,21 +65,6 @@ class AttendanceViewModel(
                 it.copy(capturedPhotoUri = null, uploadedPhotoUrl = null)
             }
             is AttendanceEvent.OnCameraUnavailable -> _uiState.update { it.copy(isCameraAvailable = false) }
-            is AttendanceEvent.LoadMoreHistory -> loadMoreHistory()
-            is AttendanceEvent.RefreshHistory -> refreshHistory()
-            is AttendanceEvent.OnMonthYearChanged -> {
-                _uiState.update {
-                    it.copy(
-                        selectedMonth = event.month,
-                        selectedYear = event.year,
-                        historyPage = 1,
-                        attendanceRecords = emptyList(),
-                        isEndReached = false,
-                        historyError = null
-                    )
-                }
-                loadHistory(page = 1)
-            }
         }
     }
 
@@ -109,36 +90,27 @@ class AttendanceViewModel(
         viewModelScope.launch {
             getAttendanceRecordsUseCase(page = 1, limit = 10).collect { resource ->
                 when (resource) {
-                    is Resource.Loading -> _uiState.update { it.copy(isLoadingRecords = true) }
+                    is Resource.Loading -> _uiState.update { it.copy(isLoading = true) }
                     is Resource.Success -> {
                         val records = resource.data ?: emptyList()
                         val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
                         val todayRecord = records.find { it.date?.startsWith(todayStr) == true }
                         _uiState.update {
                             it.copy(
-                                isLoadingRecords = false,
-                                attendanceRecords = records,
+                                isLoading = false,
                                 attendanceStatus = todayRecord?.status,
                                 hasClockedIn = todayRecord?.checkInAt != null,
                                 hasClockedOut = todayRecord?.checkOutAt != null,
                                 clockInTime = todayRecord?.checkInAt?.extractTime(),
-                                clockOutTime = todayRecord?.checkOutAt?.extractTime(),
-                                isEndReached = records.size < HISTORY_PAGE_SIZE,
-                                historyPage = 1,
-                                historyError = null
+                                clockOutTime = todayRecord?.checkOutAt?.extractTime()
                             )
                         }
                     }
                     is Resource.Error -> {
-                        _uiState.update {
-                            it.copy(
-                                isLoadingRecords = false,
-                                historyError = resource.message
-                            )
-                        }
-                        _effect.send(
+                        _uiState.update { it.copy(isLoading = false) }
+                        _effect.trySend(
                             AttendanceEffect.ShowToast(
-                                resource.message ?: "Gagal memuat data absensi",
+                                resource.message ?: "Gagal memuat data presensi",
                                 ToastType.ERROR
                             )
                         )
@@ -147,69 +119,6 @@ class AttendanceViewModel(
                 }
             }
         }
-    }
-
-    private fun loadHistory(page: Int) {
-        val state = _uiState.value
-        viewModelScope.launch {
-            getAttendanceRecordsUseCase(
-                page = page,
-                limit = HISTORY_PAGE_SIZE,
-                month = state.selectedMonth,
-                year = state.selectedYear
-            ).collect { resource ->
-                when (resource) {
-                    is Resource.Loading -> {
-                        _uiState.update {
-                            if (page == 1) it.copy(isLoadingRecords = true)
-                            else it.copy(isLoadingMore = true)
-                        }
-                    }
-                    is Resource.Success -> {
-                        val newRecords = resource.data ?: emptyList()
-                        _uiState.update {
-                            it.copy(
-                                isLoadingRecords = false,
-                                isLoadingMore = false,
-                                attendanceRecords = if (page == 1) newRecords
-                                    else it.attendanceRecords + newRecords,
-                                isEndReached = newRecords.size < HISTORY_PAGE_SIZE,
-                                historyPage = page,
-                                historyError = null
-                            )
-                        }
-                    }
-                    is Resource.Error -> {
-                        _uiState.update {
-                            it.copy(
-                                isLoadingRecords = false,
-                                isLoadingMore = false,
-                                historyError = resource.message
-                            )
-                        }
-                    }
-                    is Resource.Idle -> {}
-                }
-            }
-        }
-    }
-
-    private fun loadMoreHistory() {
-        val state = _uiState.value
-        if (state.isLoadingMore || state.isLoadingRecords || state.isEndReached) return
-        loadHistory(page = state.historyPage + 1)
-    }
-
-    private fun refreshHistory() {
-        _uiState.update {
-            it.copy(
-                attendanceRecords = emptyList(),
-                historyPage = 1,
-                isEndReached = false,
-                historyError = null
-            )
-        }
-        loadHistory(page = 1)
     }
 
     private fun fetchLocation() {
@@ -237,7 +146,7 @@ class AttendanceViewModel(
                             accuracy = result.data?.accuracy
                         )
                     }
-                    _effect.send(
+                    _effect.trySend(
                         AttendanceEffect.ShowToast(
                             result.message ?: "Gagal mengambil lokasi",
                             ToastType.ERROR
@@ -274,7 +183,7 @@ class AttendanceViewModel(
                             locationState = LocationFetchState.Error
                         )
                     }
-                    _effect.send(
+                    _effect.trySend(
                         AttendanceEffect.ShowToast(
                             locResult.message ?: "Gagal mengambil lokasi untuk clock in",
                             ToastType.ERROR
@@ -312,7 +221,7 @@ class AttendanceViewModel(
                                 memo = ""
                             )
                         }
-                        _effect.send(
+                        _effect.trySend(
                             AttendanceEffect.ShowToast(
                                 "Berhasil clock in pada $clockInTime",
                                 ToastType.SUCCESS
@@ -322,7 +231,7 @@ class AttendanceViewModel(
                     }
                     is Resource.Error -> {
                         _uiState.update { it.copy(isSubmitting = false) }
-                        _effect.send(
+                        _effect.trySend(
                             AttendanceEffect.ShowToast(
                                 resource.message ?: "Gagal melakukan clock in",
                                 ToastType.ERROR
@@ -360,7 +269,7 @@ class AttendanceViewModel(
                             locationState = LocationFetchState.Error
                         )
                     }
-                    _effect.send(
+                    _effect.trySend(
                         AttendanceEffect.ShowToast(
                             locResult.message ?: "Gagal mengambil lokasi untuk clock out",
                             ToastType.ERROR
@@ -398,7 +307,7 @@ class AttendanceViewModel(
                                 memo = ""
                             )
                         }
-                        _effect.send(
+                        _effect.trySend(
                             AttendanceEffect.ShowToast(
                                 "Berhasil clock out pada $clockOutTime",
                                 ToastType.SUCCESS
@@ -408,7 +317,7 @@ class AttendanceViewModel(
                     }
                     is Resource.Error -> {
                         _uiState.update { it.copy(isSubmitting = false) }
-                        _effect.send(
+                        _effect.trySend(
                             AttendanceEffect.ShowToast(
                                 resource.message ?: "Gagal melakukan clock out",
                                 ToastType.ERROR
@@ -475,25 +384,25 @@ class AttendanceViewModel(
                                         uploadedPhotoUrl = fileUrl?.let { url -> Constant.getAssetUrl(url) }
                                     )
                                 }
-                                _effect.send(
+                                _effect.trySend(
                                     AttendanceEffect.ShowToast("Foto berhasil diupload", ToastType.SUCCESS)
                                 )
                             } else {
                                 _uiState.update { it.copy(isUploadingPhoto = false) }
-                                _effect.send(
+                                _effect.trySend(
                                     AttendanceEffect.ShowToast("Gagal mengupload foto", ToastType.ERROR)
                                 )
                             }
                         } else {
                             _uiState.update { it.copy(isUploadingPhoto = false) }
-                            _effect.send(
+                            _effect.trySend(
                                 AttendanceEffect.ShowToast("Gagal menyiapkan upload", ToastType.ERROR)
                             )
                         }
                     }
                     is Resource.Error -> {
                         _uiState.update { it.copy(isUploadingPhoto = false) }
-                        _effect.send(
+                        _effect.trySend(
                             AttendanceEffect.ShowToast(
                                 resource.message ?: "Gagal menyiapkan upload foto",
                                 ToastType.ERROR

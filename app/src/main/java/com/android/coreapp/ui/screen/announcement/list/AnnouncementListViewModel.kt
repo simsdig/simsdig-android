@@ -43,7 +43,7 @@ class AnnouncementListViewModel(
             }
             is AnnouncementListEvent.SelectAnnouncement -> {
                 viewModelScope.launch {
-                    _effect.send(AnnouncementListEffect.NavigateToDetail(event.id))
+                    _effect.trySend(AnnouncementListEffect.NavigateToDetail(event.id))
                 }
             }
             is AnnouncementListEvent.UpdateSearchQuery -> {
@@ -98,7 +98,7 @@ class AnnouncementListViewModel(
                                 error = resource.message
                             )
                         }
-                        _effect.send(AnnouncementListEffect.ShowToast(resource.message ?: "Gagal memuat pengumuman"))
+                        _effect.trySend(AnnouncementListEffect.ShowToast(resource.message ?: "Gagal memuat pengumuman"))
                     }
                     else -> {}
                 }

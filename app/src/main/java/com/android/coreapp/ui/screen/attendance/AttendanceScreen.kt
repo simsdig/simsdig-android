@@ -18,6 +18,7 @@ import com.android.coreapp.ui.components.InfoToast
 import com.android.coreapp.ui.components.SuccessToast
 import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.components.permission.LocationPermissionHandler
+import com.android.coreapp.ui.navigation.Screen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -67,6 +68,11 @@ fun AttendanceScreen(
                 uiState = uiState,
                 onEvent = viewModel::onEvent,
                 onNavigateBack = { navController.popBackStack() },
+                onNavigateToHistory = {
+                    navController.navigate(Screen.AttendanceHistory.route) {
+                        launchSingleTop = true
+                    }
+                },
                 modifier = Modifier
             )
 

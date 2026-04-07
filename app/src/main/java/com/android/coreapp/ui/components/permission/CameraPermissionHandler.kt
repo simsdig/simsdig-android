@@ -46,7 +46,7 @@ fun CameraPermissionHandler(
     if (showRationale) {
         PermissionRationaleDialog(
             title = "Izin Kamera Diperlukan",
-            message = "Aplikasi membutuhkan akses kamera untuk mengambil foto selfie saat absensi. Anda tetap bisa melakukan absensi tanpa foto jika menolak izin ini.",
+            message = "Aplikasi membutuhkan akses kamera untuk mengambil foto selfie saat presensi. Anda tetap bisa melakukan presensi tanpa foto jika menolak izin ini.",
             confirmText = "Izinkan",
             onConfirm = {
                 showRationale = false
@@ -62,7 +62,7 @@ fun CameraPermissionHandler(
     if (showSettingsDialog) {
         PermissionRationaleDialog(
             title = "Izin Kamera Diblokir",
-            message = "Izin kamera telah diblokir secara permanen. Anda tetap bisa melakukan absensi tanpa foto. Untuk mengaktifkan kamera, buka Pengaturan.",
+            message = "Izin kamera telah diblokir secara permanen. Anda tetap bisa melakukan presensi tanpa foto. Untuk mengaktifkan kamera, buka Pengaturan.",
             confirmText = "Buka Pengaturan",
             onConfirm = {
                 showSettingsDialog = false
@@ -111,7 +111,7 @@ fun rememberCameraPermissionRequester(
     if (showRationale) {
         PermissionRationaleDialog(
             title = "Izin Kamera Diperlukan",
-            message = "Aplikasi membutuhkan akses kamera untuk mengambil foto selfie saat absensi. Anda tetap bisa melakukan absensi tanpa foto jika menolak izin ini.",
+            message = "Aplikasi membutuhkan akses kamera untuk mengambil foto selfie saat Presensi. Anda tetap bisa melakukan presensi tanpa foto jika menolak izin ini.",
             confirmText = "Izinkan",
             onConfirm = {
                 showRationale = false
@@ -127,7 +127,7 @@ fun rememberCameraPermissionRequester(
     if (showSettingsDialog) {
         PermissionRationaleDialog(
             title = "Izin Kamera Diblokir",
-            message = "Izin kamera telah diblokir secara permanen. Anda tetap bisa melakukan absensi tanpa foto. Untuk mengaktifkan kamera, buka Pengaturan.",
+            message = "Izin kamera telah diblokir secara permanen. Anda tetap bisa melakukan presensi tanpa foto. Untuk mengaktifkan kamera, buka Pengaturan.",
             confirmText = "Buka Pengaturan",
             onConfirm = {
                 showSettingsDialog = false

@@ -3,6 +3,7 @@ package com.android.coreapp.ui.screen.profile.main
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.data.utils.Constant
+import com.android.data.utils.SchoolProvider
 import com.android.domain.repository.SessionRepository
 import com.android.domain.usecase.auth.SignOutUseCase
 import kotlinx.coroutines.channels.Channel
@@ -33,22 +34,27 @@ class ProfileViewModel(
             is ProfileEvent.Refresh -> loadCurrentUser(forceRefresh = true)
             is ProfileEvent.OnEditProfileClick -> {
                 viewModelScope.launch {
-                    _effect.send(ProfileEffect.NavigateToEditProfile)
+                    _effect.trySend(ProfileEffect.NavigateToEditProfile)
+                }
+            }
+            is ProfileEvent.OnAttendanceHistoryClick -> {
+                viewModelScope.launch {
+                    _effect.trySend(ProfileEffect.NavigateToAttendanceHistory)
                 }
             }
             is ProfileEvent.OnLetterListClick -> {
                 viewModelScope.launch {
-                    _effect.send(ProfileEffect.NavigateToLetterList)
+                    _effect.trySend(ProfileEffect.NavigateToLetterList)
                 }
             }
             is ProfileEvent.OnPrivacyPolicyClick -> {
                 viewModelScope.launch {
-                    _effect.send(ProfileEffect.NavigateToPrivacyPolicy)
+                    _effect.trySend(ProfileEffect.NavigateToPrivacyPolicy)
                 }
             }
             is ProfileEvent.OnTermsConditionsClick -> {
                 viewModelScope.launch {
-                    _effect.send(ProfileEffect.NavigateToTermsConditions)
+                    _effect.trySend(ProfileEffect.NavigateToTermsConditions)
                 }
             }
             is ProfileEvent.OnLogoutClick -> {
@@ -68,17 +74,19 @@ class ProfileViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isLoggingOut = true) }
             try {
-                // Panggil API logout, tapi jangan biarkan kegagalan API menghentikan proses pembersihan lokal
                 signOutUseCase()
 
                 sessionRepository.clearSession()
+                sessionRepository.clearBaseUrl()
+                SchoolProvider.setCurrentBaseUrl(null)
                 
-                _effect.send(ProfileEffect.NavigateToLogin)
+                _effect.trySend(ProfileEffect.NavigateToLogin)
             } catch (e: Exception) {
-                // Jika terjadi crash/error tak terduga, tetap upayakan bersihkan data lokal
                 sessionRepository.clearSession()
-                _effect.send(ProfileEffect.NavigateToLogin)
-                _effect.send(ProfileEffect.ShowToast("Logout selesai dengan peringatan: ${e.message}"))
+                sessionRepository.clearBaseUrl()
+                SchoolProvider.setCurrentBaseUrl(null)
+                _effect.trySend(ProfileEffect.NavigateToLogin)
+                _effect.trySend(ProfileEffect.ShowToast("Logout selesai dengan peringatan: ${e.message}"))
             } finally {
                 _uiState.update { it.copy(isLoggingOut = false) }
             }

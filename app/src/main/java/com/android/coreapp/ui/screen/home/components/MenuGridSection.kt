@@ -39,10 +39,6 @@ fun MenuGridSection(
     val allMenuItems = listOf(
         MenuItem(R.drawable.ic_mail_24, "E-Surat", Warning, Screen.LetterList.route),
         MenuItem(R.drawable.ic_absence, "Presensi", Success, Screen.Attendance.route),
-//        MenuItem(R.drawable.ic_task, "Nilai", Info, ""),
-//        MenuItem(R.drawable.ic_pending_24, "Jadwal", Error, ""),
-//        MenuItem(R.drawable.ic_school_24, "E-Learning", Primary, ""),
-//        MenuItem(R.drawable.ic_settings_24, "Lainnya", Warning, ""),
     )
 
     val userPermissions by sessionRepository.getPermissionsFlow()

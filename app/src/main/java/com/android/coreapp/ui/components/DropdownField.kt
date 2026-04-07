@@ -17,6 +17,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,7 +62,8 @@ fun <T> DropdownField(
     showIconInDropdown: Boolean = false
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val displayValue = options.find { it.value == selectedValue }?.label ?: ""
+    val selectedOption = options.find { it.value == selectedValue }
+    val displayValue = selectedOption?.label ?: ""
 
     Column(modifier = modifier.fillMaxWidth()) {
         Box {
@@ -68,6 +71,18 @@ fun <T> DropdownField(
                 value = displayValue,
                 onValueChange = { },
                 readOnly = true,
+                leadingIcon = if (showIconInDropdown && selectedOption?.icon != null) {
+                    {
+                        Image(
+                            painter = painterResource(id = selectedOption.icon!!),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(RoundedCornerShape(6.dp)),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                } else null,
                 label = {
                     Text(
                         text = label,
@@ -136,23 +151,14 @@ fun <T> DropdownField(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 if (showIconInDropdown && option.icon != null) {
-                                    Box(
+                                    Image(
+                                        painter = painterResource(id = option.icon),
+                                        contentDescription = null,
                                         modifier = Modifier
                                             .size(32.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(
-                                                if (isSelected) Primary.copy(alpha = 0.2f) 
-                                                else Primary.copy(alpha = 0.1f)
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(id = option.icon),
-                                            contentDescription = null,
-                                            tint = if (isSelected) Primary else TextSecondaryLight,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
+                                            .clip(RoundedCornerShape(8.dp)),
+                                        contentScale = ContentScale.Fit
+                                    )
                                     Spacer(modifier = Modifier.width(12.dp))
                                 }
                                 

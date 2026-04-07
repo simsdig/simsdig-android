@@ -50,6 +50,8 @@ import com.android.coreapp.ui.theme.WhiteNeutral
 fun TopBarHome(
     userName: String,
     userProfile: String?,
+    appShortName: String = "SIMSDIG",
+    schoolLogoUrl: String? = null,
     onLogoutClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onNotificationClick: () -> Unit,
@@ -63,24 +65,35 @@ fun TopBarHome(
                 Box(
                     modifier = Modifier
                         .size(32.dp)
-                        .background(Primary.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Primary.copy(alpha = 0.1f)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.logo_smansa),
-                        contentDescription = null,
-                        tint = Color.Unspecified,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    if (!schoolLogoUrl.isNullOrEmpty()) {
+                        AsyncImage(
+                            model = schoolLogoUrl,
+                            contentDescription = "Logo Sekolah",
+                            modifier = Modifier.size(24.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(id = R.drawable.simsdig_logo),
+                            contentDescription = null,
+                            tint = Color.Unspecified,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = "SMAN 1 Samarinda",
+                    text = appShortName,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = CustomFontFamily,
                     color = TextPrimaryLight,
-                    letterSpacing = (-0.5).sp
+                    letterSpacing = (-0.5).sp,
+                    maxLines = 1
                 )
             }
         },
