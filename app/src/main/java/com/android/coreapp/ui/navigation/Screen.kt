@@ -3,6 +3,7 @@ package com.android.coreapp.ui.navigation
 sealed class Screen(val route: String){
     // Auth
     object Splash: Screen("splash")
+    object SchoolSelection: Screen("school_selection")
     object Login: Screen("login")
 
     // Dashboard
@@ -32,6 +33,7 @@ sealed class Screen(val route: String){
 
     // Attendance
     object Attendance: Screen("attendance")
+    object AttendanceHistory: Screen("attendance/history")
 
     // Settings
     object Settings: Screen("settings")

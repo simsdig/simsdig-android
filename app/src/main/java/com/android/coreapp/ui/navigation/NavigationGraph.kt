@@ -13,20 +13,22 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.android.coreapp.BuildConfig
 import com.android.coreapp.ui.components.BottomBarLayout
 import com.android.coreapp.ui.screen.letter.create.LetterCreateScreen
 import com.android.coreapp.ui.screen.letter.detail.LetterDetailScreen
 import com.android.coreapp.ui.screen.letter.list.LetterListScreen
 import com.android.coreapp.ui.screen.login.LoginScreen
 import com.android.coreapp.ui.screen.splash.SplashScreen
-
-
+import com.android.coreapp.ui.screen.school.SchoolSelectionScreen
 import com.android.coreapp.ui.screen.announcement.detail.AnnouncementDetailScreen
 import com.android.coreapp.ui.screen.announcement.list.AnnouncementListScreen
 import com.android.coreapp.ui.screen.attendance.AttendanceScreen
+import com.android.coreapp.ui.screen.attendance.history.AttendanceHistoryScreen
 import com.android.coreapp.ui.screen.letter.revise.LetterReviseScreen
 import com.android.coreapp.ui.screen.profile.legal.LegalScreen
 import com.android.coreapp.ui.components.clearSessionCookies
+import com.android.data.utils.SchoolProvider
 import com.android.domain.common.SessionExpiredEvent
 
 @Composable
@@ -36,8 +38,15 @@ fun NavigationGraph(startDestination: String) {
     LaunchedEffect(Unit) {
         SessionExpiredEvent.sessionExpired.collect {
             clearSessionCookies()
-            navController.navigate(Screen.Login.route + "?message=Sesi telah berakhir, silakan login kembali") {
-                popUpTo(0) { inclusive = true }
+            if (BuildConfig.IS_DEVELOPMENT) {
+                SchoolProvider.setCurrentBaseUrl(BuildConfig.STAGING_BASE_URL)
+                navController.navigate(Screen.Login.route + "?message=Sesi telah berakhir, silakan login kembali") {
+                    popUpTo(0) { inclusive = true }
+                }
+            } else {
+                navController.navigate(Screen.SchoolSelection.route + "?message=Sesi telah berakhir, silakan login kembali") {
+                    popUpTo(0) { inclusive = true }
+                }
             }
         }
     }
@@ -105,6 +114,26 @@ private fun NavGraphBuilder.authNavigation(navController: NavController) {
     ) { backStackEntry ->
         val message = backStackEntry.arguments?.getString("message")
         LoginScreen(navController = navController, message = message)
+    }
+
+    composable(
+        route = Screen.SchoolSelection.route + "?message={message}",
+        arguments = listOf(
+            navArgument("message") {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            }
+        ),
+        enterTransition = {
+            fadeIn(animationSpec = tween(400))
+        },
+        exitTransition = {
+            fadeOut(animationSpec = tween(300))
+        }
+    ) { backStackEntry ->
+        val message = backStackEntry.arguments?.getString("message")
+        SchoolSelectionScreen(navController = navController, message = message)
     }
 }
 
@@ -190,6 +219,14 @@ private fun NavGraphBuilder.attendanceNavigation(navController: NavController) {
         exitTransition = { fadeOut(animationSpec = tween(300)) }
     ) {
         AttendanceScreen(navController = navController)
+    }
+
+    composable(
+        route = Screen.AttendanceHistory.route,
+        enterTransition = { fadeIn(animationSpec = tween(400)) },
+        exitTransition = { fadeOut(animationSpec = tween(300)) }
+    ) {
+        AttendanceHistoryScreen(navController = navController)
     }
 }
 

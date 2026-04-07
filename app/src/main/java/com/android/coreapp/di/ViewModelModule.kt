@@ -3,6 +3,7 @@ package com.android.coreapp.di
 import com.android.coreapp.ui.screen.announcement.detail.AnnouncementDetailViewModel
 import com.android.coreapp.ui.screen.announcement.list.AnnouncementListViewModel
 import com.android.coreapp.ui.screen.attendance.AttendanceViewModel
+import com.android.coreapp.ui.screen.attendance.history.AttendanceHistoryViewModel
 import com.android.coreapp.ui.screen.home.HomeViewModel
 import com.android.coreapp.ui.screen.letter.create.LetterCreateViewModel
 import com.android.coreapp.ui.screen.letter.detail.LetterDetailViewModel
@@ -10,6 +11,7 @@ import com.android.coreapp.ui.screen.letter.list.LetterListViewModel
 import com.android.coreapp.ui.screen.login.LoginViewModel
 import com.android.coreapp.ui.screen.profile.edit.EditProfileViewModel
 import com.android.coreapp.ui.screen.profile.main.ProfileViewModel
+import com.android.coreapp.ui.screen.school.SchoolSelectionViewModel
 import com.android.coreapp.ui.screen.splash.SplashViewModel
 import com.android.coreapp.utils.LocationService
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -20,13 +22,16 @@ val viewModelModule = module {
     single { LocationService(get()) }
 
     viewModel {
-        SplashViewModel(get(), get())
+        SplashViewModel(get())
     }
     viewModel {
         LoginViewModel(get(), get())
     }
     viewModel {
-        HomeViewModel(get(), get(), get(), get(), get(), get())
+        SchoolSelectionViewModel(get(), get())
+    }
+    viewModel {
+        HomeViewModel(get(), get(), get(), get(), get(), get(), get())
     }
     viewModel {
         LetterCreateViewModel(get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")))
@@ -58,6 +63,10 @@ val viewModelModule = module {
 
     viewModel {
         AttendanceViewModel(get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")))
+    }
+
+    viewModel {
+        AttendanceHistoryViewModel(get())
     }
 
 }

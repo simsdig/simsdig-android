@@ -3,24 +3,24 @@ package com.android.coreapp.ui.screen.splash
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.domain.common.Resource
+import com.android.coreapp.BuildConfig
+import com.android.data.utils.AuthTokenProvider
+import com.android.data.utils.SchoolProvider
 import com.android.domain.repository.SessionRepository
-import com.android.domain.usecase.user.GetCurrentUserUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 sealed class SplashState {
     object Loading : SplashState()
+    object NavigateToSchoolSelection : SplashState()
     object NavigateToLogin : SplashState()
     object NavigateToHome : SplashState()
     data class Error(val message: String) : SplashState()
 }
 
 class SplashViewModel(
-    private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val sessionRepository: SessionRepository
 ) : ViewModel() {
 
@@ -44,45 +44,47 @@ class SplashViewModel(
                 Log.d(TAG, "Local token exists: ${!localToken.isNullOrEmpty()}")
 
                 if (localToken.isNullOrEmpty()) {
-                    Log.d(TAG, "No local token, navigating to login")
-                    _splashState.value = SplashState.NavigateToLogin
+                    Log.d(TAG, "No local token, checking build flavor")
+                    if (BuildConfig.IS_DEVELOPMENT) {
+                        Log.d(TAG, "Development flavor, navigating to login")
+                        SchoolProvider.setCurrentBaseUrl(BuildConfig.STAGING_BASE_URL)
+                        _splashState.value = SplashState.NavigateToLogin
+                    } else {
+                        Log.d(TAG, "Production flavor, navigating to school selection")
+                        _splashState.value = SplashState.NavigateToSchoolSelection
+                    }
                     return@launch
                 }
 
-                // Set token for API calls
-                sessionRepository.saveToken(localToken)
-
-                getCurrentUserUseCase(forceRefresh = true).collectLatest { result ->
-                    when (result) {
-                        is Resource.Success -> {
-                            result.data?.let { currentUser ->
-                                sessionRepository.saveSession(
-                                    token = localToken,
-                                    userId = currentUser.user.id,
-                                    userName = currentUser.user.name,
-                                    userEmail = currentUser.user.email,
-                                    userProfile = currentUser.user.image,
-                                    userType = currentUser.type.name
-                                )
-
-                                sessionRepository.saveUserType(currentUser.type.name)
-                            }
-
-                            _splashState.value = SplashState.NavigateToHome
-                        }
-                        is Resource.Error -> {
-                            Log.e(TAG, "Session validation failed: ${result.message}")
-                            sessionRepository.clearSession()
-                            _splashState.value = SplashState.NavigateToLogin
-                        }
-                        is Resource.Loading -> {}
-                        is Resource.Idle -> {}
+                val savedBaseUrl = sessionRepository.getBaseUrl()
+                Log.d(TAG, "Saved BASE_URL: $savedBaseUrl")
+                if (savedBaseUrl.isNullOrEmpty()) {
+                    Log.d(TAG, "No saved BASE_URL, checking build flavor")
+                    sessionRepository.clearSession()
+                    if (BuildConfig.IS_DEVELOPMENT) {
+                        SchoolProvider.setCurrentBaseUrl(BuildConfig.STAGING_BASE_URL)
+                        _splashState.value = SplashState.NavigateToLogin
+                    } else {
+                        _splashState.value = SplashState.NavigateToSchoolSelection
                     }
+                    return@launch
                 }
+
+                // Restore session state for API calls
+                SchoolProvider.setCurrentBaseUrl(savedBaseUrl)
+                AuthTokenProvider.setToken(localToken)
+
+                Log.d(TAG, "Session restored, navigating to HOME")
+                _splashState.value = SplashState.NavigateToHome
+
             } catch (e: Exception) {
                 Log.e(TAG, "Error checking session: ${e.message}")
-                sessionRepository.clearSession()
-                _splashState.value = SplashState.NavigateToLogin
+                if (BuildConfig.IS_DEVELOPMENT) {
+                    SchoolProvider.setCurrentBaseUrl(BuildConfig.STAGING_BASE_URL)
+                    _splashState.value = SplashState.NavigateToLogin
+                } else {
+                    _splashState.value = SplashState.NavigateToSchoolSelection
+                }
             }
         }
     }

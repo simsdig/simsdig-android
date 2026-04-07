@@ -65,6 +65,14 @@ fun SplashScreen(
 
     LaunchedEffect(splashState) {
         when (splashState) {
+            is SplashState.NavigateToSchoolSelection -> {
+                delay(1500)
+                shouldFadeOut = true
+                delay(500)
+                navController.navigate(Screen.SchoolSelection.route) {
+                    popUpTo(Screen.Splash.route) { inclusive = true }
+                }
+            }
             is SplashState.NavigateToLogin -> {
                 delay(1500)
                 shouldFadeOut = true
@@ -85,7 +93,7 @@ fun SplashScreen(
                 delay(1500)
                 shouldFadeOut = true
                 delay(500)
-                navController.navigate(Screen.Login.route) {
+                navController.navigate(Screen.SchoolSelection.route) {
                     popUpTo(Screen.Splash.route) { inclusive = true }
                 }
             }
@@ -98,10 +106,10 @@ fun SplashScreen(
         contentAlignment = Alignment.Center
     ) {
         Image(
-            painter = painterResource(id = R.drawable.logo_smansa),
+            painter = painterResource(id = R.drawable.simsdig_full),
             contentDescription = "Logo Core",
             modifier = Modifier
-                .size(170.dp)
+                .size(200.dp)
                 .graphicsLayer {
                     scaleX = scaleAnim
                     scaleY = scaleAnim
