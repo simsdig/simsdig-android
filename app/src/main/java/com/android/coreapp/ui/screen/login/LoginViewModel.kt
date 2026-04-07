@@ -3,6 +3,8 @@ package com.android.coreapp.ui.screen.login
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.coreapp.BuildConfig
+import com.android.data.utils.SchoolProvider
 import com.android.domain.common.Resource
 import com.android.domain.repository.SessionRepository
 import com.android.domain.usecase.auth.GetSessionUseCase
@@ -52,6 +54,10 @@ class LoginViewModel(
 
                 withContext(NonCancellable) {
                     sessionRepository.saveToken(token)
+                    // Save base URL for development flavor
+                    if (BuildConfig.IS_DEVELOPMENT) {
+                        sessionRepository.saveBaseUrl(BuildConfig.STAGING_BASE_URL)
+                    }
                 }
 
                 Log.d(TAG, "Token saved, fetching session...")
@@ -88,7 +94,7 @@ class LoginViewModel(
                                 errorMessage = null
                             )
                         }
-                        _effect.send(LoginEffect.NavigateToHome)
+                        _effect.trySend(LoginEffect.NavigateToHome)
                     }
                     is Resource.Error -> {
                         withContext(NonCancellable) {

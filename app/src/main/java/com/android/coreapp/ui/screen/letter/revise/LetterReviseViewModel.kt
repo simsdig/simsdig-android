@@ -571,7 +571,7 @@ class LetterReviseViewModel(
 
     private fun sendEffect(effect: LetterReviseEffect) {
         viewModelScope.launch {
-            _effect.send(effect)
+            _effect.trySend(effect)
         }
     }
 }

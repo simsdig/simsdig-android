@@ -1,5 +1,7 @@
 package com.android.data.utils
 
+import org.json.JSONObject
+
 object ErrorMessages {
     const val DATA_NOT_FOUND = "Data tidak ditemukan"
     const val EMPTY_RESPONSE = "Data tidak ditemukan"
@@ -17,6 +19,14 @@ object ErrorMessages {
     const val SESSION_DATA_MISSING = "Data sesi tidak ditemukan"
 
     fun httpError(code: Int): String = "Terjadi kesalahan: $code"
-    fun httpErrorWithDetail(code: Int, detail: String?): String =
-        "Terjadi kesalahan: $code${if (detail != null) " - $detail" else ""}"
+
+    fun httpErrorWithDetail(code: Int, detail: String?): String {
+        if (detail.isNullOrBlank()) return httpError(code)
+        return try {
+            val json = JSONObject(detail)
+            json.optString("message", "").ifBlank { httpError(code) }
+        } catch (_: Exception) {
+            httpError(code)
+        }
+    }
 }

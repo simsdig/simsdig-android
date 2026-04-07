@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.android.coreapp.ui.components.LoadingAnimation
 import com.android.coreapp.ui.components.LoginWebView
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
-import com.android.data.utils.Constant
+import com.android.data.utils.SchoolProvider
 
 @Composable
 fun LoginContent(
@@ -25,7 +25,8 @@ fun LoginContent(
     onEvent: (LoginEvent) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val loginUrl = "${Constant.BASE_URL}/login?isMobile=true"
+    val baseUrl = SchoolProvider.getCurrentBaseUrl()
+    val loginUrl = "${baseUrl}login?isMobile=true"
 
     Box(
         modifier = modifier.fillMaxSize(),

@@ -578,7 +578,7 @@ class LetterCreateViewModel(
 
     private fun sendEffect(effect: LetterCreateEffect) {
         viewModelScope.launch {
-            _effect.send(effect)
+            _effect.trySend(effect)
         }
     }
 }

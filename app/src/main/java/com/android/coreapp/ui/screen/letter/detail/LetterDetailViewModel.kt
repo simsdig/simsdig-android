@@ -57,7 +57,7 @@ class LetterDetailViewModel(
 
     private fun sendEffect(effect: LetterDetailEffect) {
         viewModelScope.launch {
-            _effect.send(effect)
+            _effect.trySend(effect)
         }
     }
 }

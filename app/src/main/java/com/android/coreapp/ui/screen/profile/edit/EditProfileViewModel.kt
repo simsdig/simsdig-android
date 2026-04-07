@@ -241,11 +241,11 @@ class EditProfileViewModel(
                                 fieldsBySection = newFields.groupBy { f -> f.section }
                             )
                         }
-                        _effect.send(EditProfileEffect.ShowToast("Berhasil disimpan"))
+                        _effect.trySend(EditProfileEffect.ShowToast("Berhasil disimpan"))
                     }
                     is Resource.Error -> {
                         _uiState.update { it.copy(isSaving = false) }
-                        _effect.send(EditProfileEffect.ShowToast(resource.message ?: "Gagal menyimpan", true))
+                        _effect.trySend(EditProfileEffect.ShowToast(resource.message ?: "Gagal menyimpan", true))
 
                         loadCurrentUser(true) 
                     }
@@ -259,7 +259,7 @@ class EditProfileViewModel(
         viewModelScope.launch {
             val maxSizeBytes = 5 * 1024 * 1024
             if (imageBytes.size > maxSizeBytes) {
-                _effect.send(EditProfileEffect.ShowToast("Ukuran file terlalu besar. Maksimal 5 MB", true))
+                _effect.trySend(EditProfileEffect.ShowToast("Ukuran file terlalu besar. Maksimal 5 MB", true))
                 return@launch
             }
 
@@ -277,18 +277,18 @@ class EditProfileViewModel(
                                 sessionRepository.saveUserProfile(Constant.getAssetUrl(imageUrl))
                             }
                             _uiState.update { it.copy(isUploadingImage = false) }
-                            _effect.send(EditProfileEffect.ShowToast("Foto berhasil diperbarui"))
+                            _effect.trySend(EditProfileEffect.ShowToast("Foto berhasil diperbarui"))
                         }
                         is Resource.Error -> {
                             _uiState.update { it.copy(isUploadingImage = false) }
-                            _effect.send(EditProfileEffect.ShowToast(resource.message ?: "Gagal mengunggah gambar", true))
+                            _effect.trySend(EditProfileEffect.ShowToast(resource.message ?: "Gagal mengunggah gambar", true))
                         }
                         else -> {}
                     }
                 }
             } catch (e: Exception) {
                 _uiState.update { it.copy(isUploadingImage = false) }
-                _effect.send(EditProfileEffect.ShowToast(e.message ?: "Terjadi kesalahan", true))
+                _effect.trySend(EditProfileEffect.ShowToast(e.message ?: "Terjadi kesalahan", true))
             }
         }
     }

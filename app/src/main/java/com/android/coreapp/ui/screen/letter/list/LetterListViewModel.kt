@@ -122,7 +122,7 @@ class LetterListViewModel(
 
     private fun sendEffect(effect: LetterListEffect) {
         viewModelScope.launch {
-            _effect.send(effect)
+            _effect.trySend(effect)
         }
     }
 }
