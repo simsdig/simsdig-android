@@ -13,11 +13,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.android.coreapp"
+        applicationId = "com.simsdig.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -28,14 +28,43 @@ android {
         buildConfigField("String", "BASE_URL_S3", "\"${properties.getProperty("BASE_URL_S3")}\"")
     }
 
+    signingConfigs {
+        val properties = Properties()
+        properties.load(project.rootProject.file("local.properties").inputStream())
+
+        create("release") {
+            storeFile = file(properties.getProperty("KEYSTORE_FILE", ""))
+            storePassword = properties.getProperty("KEYSTORE_PASSWORD", "")
+            keyAlias = properties.getProperty("KEY_ALIAS", "")
+            keyPassword = properties.getProperty("KEY_PASSWORD", "")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+    }
+
+    flavorDimensions += "environment"
+    productFlavors {
+        create("development") {
+            dimension = "environment"
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-dev"
+            buildConfigField("Boolean", "IS_DEVELOPMENT", "true")
+            buildConfigField("String", "STAGING_BASE_URL", "\"https://staging-core.janjianaja.net/\"")
+        }
+        create("production") {
+            dimension = "environment"
+            buildConfigField("Boolean", "IS_DEVELOPMENT", "false")
+            buildConfigField("String", "STAGING_BASE_URL", "\"\"")
         }
     }
     compileOptions {
@@ -64,11 +93,9 @@ dependencies {
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.androidx.material3)
     implementation(libs.androidx.navigation.compose)
-
     implementation(libs.androidx.compose.foundation.layout)
     implementation(libs.androidx.webkit)
     implementation(libs.androidx.foundation.layout)
-
     testImplementation(libs.junit)
     testImplementation(libs.mockk)
     testImplementation(libs.kotlinx.coroutines.test)
