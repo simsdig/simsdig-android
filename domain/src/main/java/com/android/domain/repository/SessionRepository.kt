@@ -45,4 +45,10 @@ interface SessionRepository {
     fun getRolesFlow(): Flow<List<String>>
 
     fun hasPermission(permission: String): Flow<Boolean>
+
+    suspend fun saveBaseUrl(url: String)
+
+    suspend fun getBaseUrl(): String?
+
+    suspend fun clearBaseUrl()
 }

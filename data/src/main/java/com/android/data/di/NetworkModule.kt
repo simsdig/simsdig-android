@@ -7,8 +7,10 @@ import com.android.data.source.remote.retrofit.AnnouncementApiService
 import com.android.data.source.remote.retrofit.AttendanceApiService
 import com.android.data.source.remote.retrofit.AuthApiService
 import com.android.data.source.remote.retrofit.LetterApiService
+import com.android.data.source.remote.retrofit.SettingsApiService
 import com.android.data.source.remote.retrofit.UserApiService
 import com.android.data.utils.AuthInterceptor
+import com.android.data.utils.DynamicBaseUrlInterceptor
 import com.android.data.utils.TokenAuthenticator
 import com.android.data.utils.WebViewCookieJar
 import com.android.data.utils.Constant
@@ -41,6 +43,7 @@ val networkModule = module {
 
         OkHttpClient.Builder()
             .cookieJar(WebViewCookieJar())
+            .addInterceptor(DynamicBaseUrlInterceptor())
             .addInterceptor(get<AuthInterceptor>())
             .addInterceptor(loggingInterceptor)
             .authenticator(get<TokenAuthenticator>())
@@ -127,5 +130,10 @@ val networkModule = module {
     single {
         get<Retrofit>(qualifier = named("retrofit"))
             .create(AttendanceApiService::class.java)
+    }
+
+    single {
+        get<Retrofit>(qualifier = named("retrofit"))
+            .create(SettingsApiService::class.java)
     }
 }

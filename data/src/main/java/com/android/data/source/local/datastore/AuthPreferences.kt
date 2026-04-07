@@ -21,6 +21,7 @@ class AuthPreferences(
         private val USER_TYPE_KEY = stringPreferencesKey("user_type")
         private val USER_PERMISSIONS_KEY = stringPreferencesKey("user_permissions")
         private val USER_ROLES_KEY = stringPreferencesKey("user_roles")
+        private val SCHOOL_BASE_URL_KEY = stringPreferencesKey("school_base_url")
     }
 
     // Token operations
@@ -174,10 +175,36 @@ class AuthPreferences(
         return getToken()?.isNotEmpty() == true
     }
 
-    // Clear all session data
+    // Base URL operations
+    suspend fun saveBaseUrl(url: String) {
+        dataStore.edit { prefs ->
+            prefs[SCHOOL_BASE_URL_KEY] = url
+        }
+    }
+
+    suspend fun getBaseUrl(): String? {
+        val prefs = dataStore.data.first()
+        return prefs[SCHOOL_BASE_URL_KEY]
+    }
+
+    // Clear session data but preserve school BASE_URL
     suspend fun clear() {
         dataStore.edit { prefs ->
-            prefs.clear()
+            prefs.remove(TOKEN_KEY)
+            prefs.remove(SESSION_DATA_KEY)
+            prefs.remove(USER_ID_KEY)
+            prefs.remove(USER_NAME_KEY)
+            prefs.remove(USER_EMAIL_KEY)
+            prefs.remove(USER_PROFILE_KEY)
+            prefs.remove(USER_TYPE_KEY)
+            prefs.remove(USER_PERMISSIONS_KEY)
+            prefs.remove(USER_ROLES_KEY)
+        }
+    }
+
+    suspend fun clearBaseUrl() {
+        dataStore.edit { prefs ->
+            prefs.remove(SCHOOL_BASE_URL_KEY)
         }
     }
 }

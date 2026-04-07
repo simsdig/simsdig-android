@@ -102,4 +102,16 @@ class SessionRepositoryImpl(
             "manage:all" in permissions || permission in permissions
         }
     }
+
+    override suspend fun saveBaseUrl(url: String) {
+        authPreferences.saveBaseUrl(url)
+    }
+
+    override suspend fun getBaseUrl(): String? {
+        return authPreferences.getBaseUrl()
+    }
+
+    override suspend fun clearBaseUrl() {
+        authPreferences.clearBaseUrl()
+    }
 }

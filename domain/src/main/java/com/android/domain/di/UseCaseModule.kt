@@ -18,6 +18,7 @@ import com.android.domain.usecase.attendance.ClockOutUseCase
 import com.android.domain.usecase.attendance.GetAttendanceRecordsUseCase
 import com.android.domain.usecase.attendance.GetAttendanceSummaryUseCase
 import com.android.domain.usecase.attendance.GetTodayAttendanceUseCase
+import com.android.domain.usecase.settings.GetSchoolSettingsUseCase
 import org.koin.dsl.module
 
 val useCaseModule = module {
@@ -44,4 +45,6 @@ val useCaseModule = module {
     factory { GetAttendanceRecordsUseCase(get()) }
     factory { GetTodayAttendanceUseCase(get()) }
     factory { GetAttendanceSummaryUseCase(get()) }
+
+    factory { GetSchoolSettingsUseCase(get()) }
 }

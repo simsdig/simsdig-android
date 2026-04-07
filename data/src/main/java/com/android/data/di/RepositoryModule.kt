@@ -5,12 +5,14 @@ import com.android.data.repository.AttendanceRepositoryImpl
 import com.android.data.repository.AuthRepositoryImpl
 import com.android.data.repository.LetterRepositoryImpl
 import com.android.data.repository.SessionRepositoryImpl
+import com.android.data.repository.SettingsRepositoryImpl
 import com.android.data.repository.UserRepositoryImpl
 import com.android.domain.repository.AnnouncementRepository
 import com.android.domain.repository.AttendanceRepository
 import com.android.domain.repository.AuthRepository
 import com.android.domain.repository.LetterRepository
 import com.android.domain.repository.SessionRepository
+import com.android.domain.repository.SettingsRepository
 import com.android.domain.repository.UserRepository
 import org.koin.dsl.module
 
@@ -43,5 +45,9 @@ val repositoryModule = module {
 
     single<AttendanceRepository> {
         AttendanceRepositoryImpl(apiService = get())
+    }
+
+    single<SettingsRepository> {
+        SettingsRepositoryImpl(apiService = get())
     }
 }
