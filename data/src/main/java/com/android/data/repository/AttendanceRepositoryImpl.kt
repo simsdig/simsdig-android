@@ -8,6 +8,7 @@ import com.android.data.utils.retryWithBackoff
 import com.android.domain.common.Resource
 import com.android.domain.model.attendance.Attendance
 import com.android.domain.model.attendance.AttendanceSummary
+import com.android.domain.model.attendance.AttendanceSettings
 import com.android.domain.model.attendance.ClockRequest
 import com.android.domain.repository.AttendanceRepository
 import retrofit2.HttpException
@@ -56,7 +57,7 @@ class AttendanceRepositoryImpl(
 
     override suspend fun clockOut(request: ClockRequest): Resource<Attendance> {
         return try {
-            val dto = AttendanceMapper.toRequest(request)
+            val dto = AttendanceMapper.toRequest(request.copy(status = null))
             val response = apiService.clockOut(dto)
 
             if (!response.isSuccessful) {
@@ -229,6 +230,56 @@ class AttendanceRepositoryImpl(
         } catch (e: HttpException) {
             Resource.Error(ErrorMessages.SERVER_ERROR)
         } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun getAttendanceSettings(userType: String?): Resource<AttendanceSettings> {
+        return try {
+            val response = retryWithBackoff { apiService.getAttendanceSettings() }
+            Log.d(TAG, "getAttendanceSettings: HTTP ${response.code()}, userType=$userType")
+
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                Log.e(TAG, "getAttendanceSettings: FAILED - code=${response.code()}, error=$msg")
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
+            }
+
+            val body = response.body()
+                ?: run {
+                    Log.e(TAG, "getAttendanceSettings: body is NULL")
+                    return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
+                }
+
+            if (body.success != true) {
+                Log.w(TAG, "getAttendanceSettings: success != true, message=${body.message}")
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
+            }
+
+            Log.d(TAG, "getAttendanceSettings: raw result=${body.result}")
+            val settings = AttendanceMapper.toSettingsDomain(body, userType)
+                ?: run {
+                    Log.e(TAG, "getAttendanceSettings: mapper returned NULL")
+                    return Resource.Error(ErrorMessages.PARSE_ERROR)
+                }
+
+            Log.d(
+                TAG,
+                "getAttendanceSettings: mapped timezone=${settings.timezone}, " +
+                        "checkOutEnd=${settings.checkOutEnd}, " +
+                        "lateTolerance=${settings.lateToleranceMinutes}, " +
+                        "scheduleCount=${settings.schedule.size}"
+            )
+
+            Resource.Success(settings)
+        } catch (e: IOException) {
+            Log.e(TAG, "getAttendanceSettings: IOException", e)
+            Resource.Error(ErrorMessages.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Log.e(TAG, "getAttendanceSettings: HttpException code=${e.code()}", e)
+            Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: Exception) {
+            Log.e(TAG, "getAttendanceSettings: Exception", e)
             Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }

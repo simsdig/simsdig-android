@@ -44,6 +44,7 @@ import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Info
 import com.android.coreapp.ui.theme.Primary
+import com.android.coreapp.ui.theme.Secondary
 import com.android.coreapp.ui.theme.Success
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
@@ -377,6 +378,7 @@ private fun StatusBadge(
         AttendanceStatus.ABSENT -> Error.copy(alpha = 0.12f) to Error
         AttendanceStatus.SICK -> Info.copy(alpha = 0.12f) to Info
         AttendanceStatus.PERMISSION -> Primary.copy(alpha = 0.12f) to Primary
+        AttendanceStatus.BUSINESS_TRIP -> Secondary.copy(alpha = 0.12f) to Secondary
         AttendanceStatus.HOLIDAY -> TextSecondaryLight.copy(alpha = 0.12f) to TextSecondaryLight
     }
 

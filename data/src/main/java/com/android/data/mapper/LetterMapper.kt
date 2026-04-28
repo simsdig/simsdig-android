@@ -29,15 +29,18 @@ object LetterMapper {
 
     // Domain to DTO (Request)
     fun toRequest(createLetter: CreateLetter): LetterRequest {
+        val meta = mutableMapOf<String, Any?>()
+        createLetter.beginDate?.let { meta["beginDate"] = it }
+        createLetter.endDate?.let { meta["endDate"] = it }
+        createLetter.isPrinted?.let { meta["isPrinted"] = it }
+
         return LetterRequest(
-            beginDate = createLetter.beginDate,
             reason = createLetter.reason,
             recipientIds = createLetter.recipientIds,
             attachment = createLetter.attachment,
-            endDate = createLetter.endDate,
             subject = createLetter.subject,
-            isPrinted = createLetter.isPrinted,
-            letterType = createLetter.letterType
+            letterType = createLetter.letterType,
+            meta = if (meta.isEmpty()) null else meta
         )
     }
 
@@ -77,68 +80,7 @@ object LetterMapper {
     }
 
     fun toDomain(response: LetterDetailResponse): LetterDetail? {
-        return response.result?.let { result ->
-            LetterDetail(
-                id = result.id,
-                subject = result.subject,
-                reason = result.reason,
-                letterType = result.letterType,
-                beginDate = result.beginDate,
-                endDate = result.endDate,
-                letterDate = result.letterDate,
-                letterNumber = result.letterNumber,
-                letterResult = result.letterResult,
-                attachment = result.attachment,
-                isPrinted = result.isPrinted,
-                status = result.status,
-                createdAt = result.createdAt,
-                updatedAt = result.updatedAt,
-                applicant = result.applicant?.let {
-                     UserInfo(
-                         id = it.id,
-                         name = it.name,
-                         email = it.email,
-                         image = it.image
-                     )
-                },
-                reviewer = result.reviewer?.let {
-                    UserInfo(
-                        id = it.id,
-                        name = it.name,
-                        email = it.email,
-                        image = it.image
-                    )
-                },
-                recipients = result.recipients?.mapNotNull { item ->
-                    item?.let {
-                        UserInfo(
-                            id = it.id,
-                            name = it.name,
-                            email = it.email,
-                            image = it.image
-                        )
-                    }
-                },
-                history = result.history?.mapNotNull { item ->
-                    item?.let {
-                        History(
-                            actor = it.actor?.let { actor ->
-                                UserInfo(
-                                    id = actor.id,
-                                    name = actor.name,
-                                    email = actor.email,
-                                    image = actor.image
-                                )
-                            },
-                            note = it.note,
-                            attachment = it.attachment?.toString(),
-                            status = it.status,
-                            timestamp = it.timestamp
-                        )
-                    }
-                }
-            )
-        }
+        return response.result?.toLetterDetail()
     }
 
     fun toDomainListRecipients(response: ListRecipientsResponse): List<ListRecipients> {
@@ -170,11 +112,11 @@ object LetterMapper {
             subject = subject,
             reason = reason,
             letterType = letterType,
-            beginDate = beginDate,
-            endDate = endDate,
+            beginDate = meta?.get("beginDate") as? String,
+            endDate = meta?.get("endDate") as? String,
             recipientIds = recipients?.mapNotNull { it?.id },
             attachment = attachment,
-            isPrinted = isPrinted,
+            isPrinted = meta?.get("isPrinted") as? Boolean,
             createdAt = createdAt,
             updatedAt = updatedAt,
             status = status,
@@ -188,13 +130,36 @@ object LetterMapper {
             subject = subject,
             reason = reason,
             letterType = letterType,
-            beginDate = beginDate,
-            endDate = endDate,
+            beginDate = meta?.get("beginDate") as? String,
+            endDate = meta?.get("endDate") as? String,
             letterDate = letterDate,
             letterNumber = letterNumber,
             letterResult = letterResult,
             attachment = attachment,
-            isPrinted = isPrinted,
+            isPrinted = meta?.get("isPrinted") as? Boolean,
+            status = status,
+            createdAt = createdAt,
+            updatedAt = updatedAt,
+            applicant = applicant?.toUserInfo(),
+            reviewer = reviewer?.toUserInfo(),
+            recipients = recipients?.mapNotNull { it?.toUserInfo() },
+            history = history?.mapNotNull { it?.toHistory() }
+        )
+    }
+
+    private fun com.android.data.source.remote.dto.response.ResultDetail.toLetterDetail(): LetterDetail {
+        return LetterDetail(
+            id = id,
+            subject = subject,
+            reason = reason,
+            letterType = letterType,
+            beginDate = meta?.get("beginDate") as? String,
+            endDate = meta?.get("endDate") as? String,
+            letterDate = letterDate,
+            letterNumber = letterNumber,
+            letterResult = letterResult,
+            attachment = attachment,
+            isPrinted = meta?.get("isPrinted") as? Boolean,
             status = status,
             createdAt = createdAt,
             updatedAt = updatedAt,
@@ -232,7 +197,25 @@ object LetterMapper {
         )
     }
 
+    private fun com.android.data.source.remote.dto.response.RecipientsDetailItem.toUserInfo(): UserInfo {
+        return UserInfo(
+            id = id,
+            name = name,
+            email = email,
+            image = image
+        )
+    }
+
     private fun Actor.toUserInfo(): UserInfo {
+        return UserInfo(
+            id = id,
+            name = name,
+            email = email,
+            image = image
+        )
+    }
+
+    private fun com.android.data.source.remote.dto.response.ActorDetail.toUserInfo(): UserInfo {
         return UserInfo(
             id = id,
             name = name,
@@ -246,6 +229,16 @@ object LetterMapper {
             actor = actor?.toUserInfo(),
             note = note,
             attachment = attachment,
+            status = status,
+            timestamp = timestamp
+        )
+    }
+
+    private fun com.android.data.source.remote.dto.response.HistoryDetailItem.toHistory(): History {
+        return History(
+            actor = actor?.toUserInfo(),
+            note = note,
+            attachment = attachment?.toString(),
             status = status,
             timestamp = timestamp
         )

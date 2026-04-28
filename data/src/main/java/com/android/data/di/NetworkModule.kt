@@ -13,7 +13,7 @@ import com.android.data.utils.AuthInterceptor
 import com.android.data.utils.DynamicBaseUrlInterceptor
 import com.android.data.utils.TokenAuthenticator
 import com.android.data.utils.WebViewCookieJar
-import com.android.data.utils.Constant
+import com.android.domain.common.Constant
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import okhttp3.OkHttpClient
@@ -91,19 +91,19 @@ val networkModule = module {
 
     single { TokenAuthenticator(get()) }
 
-    single(named("retrofit")) {
-        Retrofit.Builder()
-            .baseUrl(Constant.BASE_URL)
-            .client(get())
-            .addConverterFactory(GsonConverterFactory.create(get()))
-            .build()
-    }
-
     single(named("wpRetrofit")) {
         Retrofit.Builder()
             .baseUrl(Constant.BASE_URL_WP)
             .client(get(named("wpOkHttpClient")))
             .addConverterFactory(GsonConverterFactory.create())
+            .build()
+    }
+
+    single(named("retrofit")) {
+        Retrofit.Builder()
+            .baseUrl(Constant.BASE_URL)
+            .client(get())
+            .addConverterFactory(GsonConverterFactory.create(get()))
             .build()
     }
 

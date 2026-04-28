@@ -1,4 +1,4 @@
-package com.android.data.utils
+package com.android.domain.common
 
 object AuthTokenProvider {
     @Volatile private var token: String? = null

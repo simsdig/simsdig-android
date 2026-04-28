@@ -2,8 +2,8 @@ package com.android.coreapp.ui.screen.profile.main
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.data.utils.Constant
-import com.android.data.utils.SchoolProvider
+import com.android.domain.common.Constant
+import com.android.domain.common.SchoolProvider
 import com.android.domain.repository.SessionRepository
 import com.android.domain.usecase.auth.SignOutUseCase
 import kotlinx.coroutines.channels.Channel

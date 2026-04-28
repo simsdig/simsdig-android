@@ -400,6 +400,7 @@ private fun getStatusColor(status: AttendanceStatus): Color {
         AttendanceStatus.ABSENT -> Error
         AttendanceStatus.SICK -> Info
         AttendanceStatus.PERMISSION -> Info
+        AttendanceStatus.BUSINESS_TRIP -> Secondary
         AttendanceStatus.HOLIDAY -> Secondary
     }
 }

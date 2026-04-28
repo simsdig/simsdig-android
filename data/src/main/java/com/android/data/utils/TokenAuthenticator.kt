@@ -2,6 +2,7 @@ package com.android.data.utils
 
 import android.util.Log
 import com.android.data.source.local.datastore.AuthPreferences
+import com.android.domain.common.AuthTokenProvider
 import com.android.domain.common.SessionExpiredEvent
 import kotlinx.coroutines.runBlocking
 import okhttp3.Authenticator

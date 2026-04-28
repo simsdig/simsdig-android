@@ -3,10 +3,12 @@ package com.android.data.source.remote.dto.response
 import com.android.data.source.remote.dto.response.base.Meta
 import com.google.gson.annotations.SerializedName
 
+/**
+ * Common envelope for attendance responses
+ */
 data class AttendanceResponse(
-
     @field:SerializedName("result")
-    val result: ResultAttendance? = null,
+    val result: AttendanceRecordDto? = null,
 
     @field:SerializedName("success")
     val success: Boolean? = null,
@@ -21,10 +23,46 @@ data class AttendanceResponse(
     val errors: List<Any?>? = null
 )
 
+/**
+ * Specific response for GET /api/attendance/today
+ */
+data class AttendanceTodayResponse(
+    @field:SerializedName("result")
+    val result: AttendanceTodayResult? = null,
+
+    @field:SerializedName("success")
+    val success: Boolean? = null,
+
+    @field:SerializedName("meta")
+    val meta: Meta? = null,
+
+    @field:SerializedName("message")
+    val message: String? = null,
+
+    @field:SerializedName("errors")
+    val errors: List<Any?>? = null
+)
+
+data class AttendanceTodayResult(
+    @field:SerializedName("record")
+    val record: AttendanceRecordDto? = null,
+
+    @field:SerializedName("schedule")
+    val schedule: DayScheduleDto? = null,
+
+    @field:SerializedName("settings")
+    val settings: AttendanceSettingsDto? = null,
+
+    @field:SerializedName("serverTime")
+    val serverTime: String? = null
+)
+
+/**
+ * Response for GET /api/attendance/history
+ */
 data class AttendanceListResponse(
-
     @field:SerializedName("result")
-    val result: List<ResultAttendance>? = null,
+    val result: List<AttendanceRecordDto>? = null,
 
     @field:SerializedName("success")
     val success: Boolean? = null,
@@ -39,8 +77,7 @@ data class AttendanceListResponse(
     val errors: List<Any?>? = null
 )
 
-data class ResultAttendance(
-
+data class AttendanceRecordDto(
     @field:SerializedName("id")
     val id: String? = null,
 
@@ -65,35 +102,26 @@ data class ResultAttendance(
     @field:SerializedName("checkOutMethod")
     val checkOutMethod: String? = null,
 
-    @field:SerializedName("checkInLat")
-    val checkInLat: Double? = null,
+    @field:SerializedName("checkInGps")
+    val checkInGps: GpsDto? = null,
 
-    @field:SerializedName("checkInLng")
-    val checkInLng: Double? = null,
+    @field:SerializedName("checkOutGps")
+    val checkOutGps: GpsDto? = null,
 
-    @field:SerializedName("checkOutLat")
-    val checkOutLat: Double? = null,
+    @field:SerializedName("image")
+    val image: String? = null,
 
-    @field:SerializedName("checkOutLng")
-    val checkOutLng: Double? = null,
+    @field:SerializedName("isOutOfZone")
+    val isOutOfZone: Boolean? = null,
 
-    @field:SerializedName("checkInPhotoUrl")
-    val checkInPhotoUrl: String? = null,
+    @field:SerializedName("memo")
+    val memo: String? = null,
 
-    @field:SerializedName("checkOutPhotoUrl")
-    val checkOutPhotoUrl: String? = null,
+    @field:SerializedName("lateDuration")
+    val lateDuration: Int? = null,
 
-    @field:SerializedName("checkInIsOutOfZone")
-    val checkInIsOutOfZone: Boolean? = null,
-
-    @field:SerializedName("checkOutIsOutOfZone")
-    val checkOutIsOutOfZone: Boolean? = null,
-
-    @field:SerializedName("checkInMemo")
-    val checkInMemo: String? = null,
-
-    @field:SerializedName("checkOutMemo")
-    val checkOutMemo: String? = null,
+    @field:SerializedName("earlyDepartureDuration")
+    val earlyDepartureDuration: Int? = null,
 
     @field:SerializedName("notes")
     val notes: String? = null,
@@ -117,8 +145,18 @@ data class ResultAttendance(
     val user: AttendanceUser? = null
 )
 
-data class AttendanceUser(
+data class GpsDto(
+    @field:SerializedName("latitude")
+    val latitude: Double? = null,
 
+    @field:SerializedName("longitude")
+    val longitude: Double? = null,
+
+    @field:SerializedName("address")
+    val address: String? = null
+)
+
+data class AttendanceUser(
     @field:SerializedName("name")
     val name: String? = null,
 

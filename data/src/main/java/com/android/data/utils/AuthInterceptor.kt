@@ -1,6 +1,7 @@
 package com.android.data.utils
 
 import com.android.data.source.local.datastore.AuthPreferences
+import com.android.domain.common.AuthTokenProvider
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.Response

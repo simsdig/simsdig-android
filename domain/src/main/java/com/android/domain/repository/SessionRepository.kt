@@ -26,6 +26,8 @@ interface SessionRepository {
 
     suspend fun getCachedUserProfile(): String?
 
+    suspend fun getCachedUserType(): String?
+
     suspend fun saveUserName(name: String)
 
     suspend fun saveUserProfile(profile: String)

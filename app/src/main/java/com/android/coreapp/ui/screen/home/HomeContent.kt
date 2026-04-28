@@ -92,7 +92,7 @@ fun HomeContent(
                 summary = uiState.attendanceSummary,
                 isLoading = uiState.isSummaryLoading,
                 errorMessage = uiState.summaryError,
-                showBusinessTrip = uiState.userType != UserType.STUDENT,
+                showBusinessTrip = uiState.userType == UserType.TEACHER || uiState.userType == UserType.STAFF,
                 onRetry = { onEvent(HomeEvent.LoadAttendanceSummary) }
             )
 

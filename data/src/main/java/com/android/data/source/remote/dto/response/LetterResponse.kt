@@ -107,9 +107,6 @@ data class ResultLetter(
 	@field:SerializedName("letterDate")
 	val letterDate: String? = null,
 
-	@field:SerializedName("endDate")
-	val endDate: String? = null,
-
 	@field:SerializedName("subject")
 	val subject: String? = null,
 
@@ -122,14 +119,8 @@ data class ResultLetter(
 	@field:SerializedName("history")
 	val history: List<HistoryItem?>? = null,
 
-	@field:SerializedName("isPrinted")
-	val isPrinted: Boolean? = null,
-
 	@field:SerializedName("applicant")
 	val applicant: Applicant? = null,
-
-	@field:SerializedName("beginDate")
-	val beginDate: String? = null,
 
 	@field:SerializedName("createdAt")
 	val createdAt: String? = null,
@@ -153,5 +144,8 @@ data class ResultLetter(
 	val letterNumber: String? = null,
 
 	@field:SerializedName("updatedAt")
-	val updatedAt: String? = null
+	val updatedAt: String? = null,
+
+    @field:SerializedName("meta")
+    val meta: Map<String, Any?>? = null
 )

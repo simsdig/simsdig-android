@@ -5,8 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.navigation.Screen
-import com.android.data.utils.Constant
+import com.android.domain.common.Constant
 import com.android.domain.common.Resource
+import com.android.domain.model.currentuser.UserType
 import com.android.domain.repository.SessionRepository
 import com.android.domain.usecase.auth.GetSessionUseCase
 import com.android.domain.usecase.auth.SignOutUseCase
@@ -170,12 +171,14 @@ class HomeViewModel(
                 val userName = sessionRepository.getCachedUserName() ?: ""
                 val userEmail = sessionRepository.getCachedUserEmail() ?: ""
                 val userProfile = sessionRepository.getCachedUserProfile()
+                val userType = UserType.fromString(sessionRepository.getCachedUserType())
 
                 _uiState.update {
                     it.copy(
                         userName = userName,
                         userEmail = userEmail,
-                        userProfile = userProfile?.let { path -> Constant.getAssetUrl(path) }
+                        userProfile = userProfile?.let { path -> Constant.getAssetUrl(path) },
+                        userType = userType
                     )
                 }
             } catch (e: Exception) {
@@ -336,14 +339,16 @@ class HomeViewModel(
                 signOutUseCase.invoke(success = true)
 
                 sessionRepository.clearSession()
-                
+                sessionRepository.clearBaseUrl()
+
                 _uiState.update { it.copy(isLoading = false) }
                 _effect.trySend(HomeEffect.NavigateToLogin("Berhasil Keluar"))
 
             } catch (e: Exception) {
                 Log.e(TAG, "Logout failed: ${e.message}")
                 sessionRepository.clearSession()
-                
+                sessionRepository.clearBaseUrl()
+
                 _uiState.update { it.copy(isLoading = false) }
                 _effect.trySend(HomeEffect.NavigateToLogin())
             }

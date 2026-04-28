@@ -1,7 +1,12 @@
-package com.android.domain.di
+package com.android.coreapp.di
 
 import com.android.domain.usecase.announcement.GetAnnouncementByIdUseCase
 import com.android.domain.usecase.announcement.GetAnnouncementsUseCase
+import com.android.domain.usecase.attendance.ClockInUseCase
+import com.android.domain.usecase.attendance.ClockOutUseCase
+import com.android.domain.usecase.attendance.GetAttendanceRecordsUseCase
+import com.android.domain.usecase.attendance.GetAttendanceSummaryUseCase
+import com.android.domain.usecase.attendance.GetTodayAttendanceUseCase
 import com.android.domain.usecase.auth.GetSessionUseCase
 import com.android.domain.usecase.auth.SignOutUseCase
 import com.android.domain.usecase.letter.CreateLetterUseCase
@@ -10,15 +15,11 @@ import com.android.domain.usecase.letter.GetAvailableLetterTypesUseCase
 import com.android.domain.usecase.letter.GetLetterDetailUseCase
 import com.android.domain.usecase.letter.GetListrecipientsUseCase
 import com.android.domain.usecase.letter.GetUserLettersUseCase
+import com.android.domain.usecase.letter.UpdateLetterUseCase
+import com.android.domain.usecase.settings.GetSchoolSettingsUseCase
 import com.android.domain.usecase.user.GetCurrentUserUseCase
 import com.android.domain.usecase.user.UpdateCurrentUserUseCase
 import com.android.domain.usecase.user.UploadImageUseCase
-import com.android.domain.usecase.attendance.ClockInUseCase
-import com.android.domain.usecase.attendance.ClockOutUseCase
-import com.android.domain.usecase.attendance.GetAttendanceRecordsUseCase
-import com.android.domain.usecase.attendance.GetAttendanceSummaryUseCase
-import com.android.domain.usecase.attendance.GetTodayAttendanceUseCase
-import com.android.domain.usecase.settings.GetSchoolSettingsUseCase
 import org.koin.dsl.module
 
 val useCaseModule = module {
@@ -35,7 +36,7 @@ val useCaseModule = module {
     factory { CreatePresignedUrlUseCase(get()) }
     factory { GetLetterDetailUseCase(get()) }
     factory { GetListrecipientsUseCase(get()) }
-    factory { com.android.domain.usecase.letter.UpdateLetterUseCase(get()) }
+    factory { UpdateLetterUseCase(get()) }
 
     factory { GetAnnouncementsUseCase(get()) }
     factory { GetAnnouncementByIdUseCase(get()) }

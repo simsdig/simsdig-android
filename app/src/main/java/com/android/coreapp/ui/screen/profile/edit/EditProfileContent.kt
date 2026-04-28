@@ -52,7 +52,7 @@ import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
-import com.android.data.utils.Constant
+import com.android.domain.common.Constant
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -27,7 +27,7 @@ private const val TAG = "LoginWebView"
 private const val DEEP_LINK_SCHEME = "coreapp"
 private const val DEEP_LINK_HOST = "auth"
 private const val DEEP_LINK_PATH = "/callback"
-private const val SESSION_COOKIE_NAME = "__Secure-core.session_token"
+private const val SESSION_COOKIE_NAME = "core.session_token"
 
 @Composable
 fun LoginWebView(
@@ -80,7 +80,7 @@ fun LoginWebView(
                         builtInZoomControls = false
                         displayZoomControls = false
                         cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-                        mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+                        mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         useWideViewPort = true
                         loadWithOverviewMode = true
                     }

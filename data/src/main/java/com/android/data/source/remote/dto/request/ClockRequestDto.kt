@@ -8,14 +8,17 @@ data class ClockRequestDto(
     val method: String? = null,
 
     @field:SerializedName("lat")
-    val lat: Double? = null,
+    val latitude: Double? = null,
 
     @field:SerializedName("lng")
-    val lng: Double? = null,
+    val longitude: Double? = null,
 
     @field:SerializedName("memo")
     val memo: String? = null,
 
-    @field:SerializedName("photoUrl")
-    val photoUrl: String? = null
+    @field:SerializedName("image")
+    val image: String? = null,
+
+    @field:SerializedName("status")
+    val status: String? = null
 )

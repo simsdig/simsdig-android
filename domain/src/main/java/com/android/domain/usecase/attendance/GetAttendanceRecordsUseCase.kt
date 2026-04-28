@@ -1,6 +1,5 @@
 package com.android.domain.usecase.attendance
 
-import android.util.Log
 import com.android.domain.common.Resource
 import com.android.domain.model.attendance.Attendance
 import com.android.domain.repository.AttendanceRepository
@@ -18,7 +17,6 @@ class GetAttendanceRecordsUseCase(
     ): Flow<Resource<List<Attendance>>> = flow {
         emit(Resource.Loading())
         val result = attendanceRepository.getAttendanceRecords(page, limit, month, year)
-        Log.d("GetAttendanceRecordsUseCase", "Result: $result")
         emit(result)
     }
 }

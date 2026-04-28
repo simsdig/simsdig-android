@@ -1,19 +1,27 @@
 package com.android.coreapp.ui.screen.attendance
 
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.utils.LocationService
-import com.android.data.utils.Constant
+import com.android.domain.common.Constant
 import com.android.domain.common.Resource
 import com.android.domain.model.attendance.AttendanceMethod
+import com.android.domain.model.attendance.AttendanceStatus
 import com.android.domain.model.attendance.ClockRequest
+import com.android.domain.model.attendance.DaySchedule
+import com.android.domain.model.attendance.LocationData
 import com.android.domain.model.letter.CreatePresigned
 import com.android.domain.usecase.attendance.ClockInUseCase
 import com.android.domain.usecase.attendance.ClockOutUseCase
 import com.android.domain.usecase.attendance.GetAttendanceRecordsUseCase
+import com.android.domain.usecase.attendance.LateTolerance
+import com.android.domain.usecase.attendance.TimeWindowValidator
+import com.android.domain.usecase.attendance.ZoneDetector
 import com.android.domain.usecase.letter.CreatePresignedUrlUseCase
+import com.android.domain.repository.AttendanceRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -28,7 +36,12 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import com.android.domain.repository.SessionRepository
 import java.text.SimpleDateFormat
+import java.time.Duration
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
 
@@ -38,7 +51,9 @@ class AttendanceViewModel(
     private val clockOutUseCase: ClockOutUseCase,
     private val getAttendanceRecordsUseCase: GetAttendanceRecordsUseCase,
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
-    private val uploadOkHttpClient: OkHttpClient
+    private val attendanceRepository: AttendanceRepository,
+    private val uploadOkHttpClient: OkHttpClient,
+    private val sessionRepository: SessionRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AttendanceUiState())
@@ -47,40 +62,241 @@ class AttendanceViewModel(
     private val _effect = Channel<AttendanceEffect>()
     val effect = _effect.receiveAsFlow()
 
+    companion object {
+        private const val TAG = "AttendanceViewModel"
+        private const val DEFAULT_TIMEZONE = "Asia/Jakarta"
+    }
+
+    private var previousClockInWindow = false
+    private var previousClockOutWindow = false
+
     init {
         startClock()
+        loadUserTypeAndSettings()
+    }
+
+    private fun loadUserTypeAndSettings() {
+        viewModelScope.launch {
+            try {
+                val userType = sessionRepository.getCachedUserType()
+                _uiState.update { it.copy(userType = userType) }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to load userType", e)
+            }
+            onEvent(AttendanceEvent.LoadSettings)
+        }
     }
 
     fun onEvent(event: AttendanceEvent) {
         when (event) {
             is AttendanceEvent.LoadAttendanceStatus -> loadTodayStatus()
+            is AttendanceEvent.LoadSettings -> loadSettings()
             is AttendanceEvent.FetchLocation -> fetchLocation()
             is AttendanceEvent.RetryLocation -> fetchLocation()
             is AttendanceEvent.ClockIn -> performClockIn()
             is AttendanceEvent.ClockOut -> performClockOut()
-            is AttendanceEvent.OnMemoChanged -> _uiState.update { it.copy(memo = event.memo) }
+            is AttendanceEvent.OnMemoChanged -> _uiState.update { it.copy(memo = event.memo, draftMemo = event.memo) }
             is AttendanceEvent.OnPhotoCaptured -> _uiState.update { it.copy(capturedPhotoUri = event.uri) }
             is AttendanceEvent.OnPhotoReadyForUpload -> uploadPhoto(event.bytes, event.fileName)
             is AttendanceEvent.OnRemovePhoto -> _uiState.update {
                 it.copy(capturedPhotoUri = null, uploadedPhotoUrl = null)
             }
             is AttendanceEvent.OnCameraUnavailable -> _uiState.update { it.copy(isCameraAvailable = false) }
+            is AttendanceEvent.OnLocationPermissionDenied -> {
+                _uiState.update {
+                    it.copy(
+                        hasLoadedLocation = true,
+                        locationState = LocationFetchState.Error
+                    )
+                }
+                updateInitialLoadingState()
+            }
+            is AttendanceEvent.OnStatusSelected -> {
+                _uiState.update { it.copy(draftStatus = event.status) }
+                updateButtonStates()
+            }
+            is AttendanceEvent.OnStatusPickerNoteChanged -> _uiState.update { it.copy(draftMemo = event.note) }
+            is AttendanceEvent.OnStatusPickerConfirmed -> {
+                val draftStatus = _uiState.value.draftStatus
+                if (draftStatus == null) {
+                    _effect.trySend(
+                        AttendanceEffect.ShowToast(
+                            "Pilih status presensi terlebih dahulu",
+                            ToastType.WARNING
+                        )
+                    )
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            selectedStatus = draftStatus,
+                            memo = it.draftMemo,
+                            showStatusPicker = false
+                        )
+                    }
+                    updateButtonStates()
+                }
+            }
+            is AttendanceEvent.OnStatusPickerDismissed -> {
+                _uiState.update {
+                    it.copy(
+                        showStatusPicker = false,
+                        draftStatus = it.selectedStatus,
+                        draftMemo = it.memo
+                    )
+                }
+                updateButtonStates()
+            }
+        }
+    }
+
+    private fun loadSettings() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            when (val result = attendanceRepository.getAttendanceSettings(_uiState.value.userType)) {
+                is Resource.Success -> {
+                    val settings = result.data
+                    _uiState.update {
+                        it.copy(
+                            settings = settings,
+                            isLoading = false,
+                            hasLoadedSettings = true
+                        )
+                    }
+                    // Load initial status & validate windows
+                    loadTodayStatus()
+                    validateAttendanceWindows()
+                    val state = _uiState.value
+                    if (state.latitude != null && state.longitude != null) {
+                        updateZoneStatus(state.latitude, state.longitude)
+                    }
+                }
+                is Resource.Error -> {
+                    _uiState.update { it.copy(isLoading = false, hasLoadedSettings = true) }
+                    _effect.trySend(
+                        AttendanceEffect.ShowToast(
+                            result.message ?: "Gagal memuat pengaturan presensi",
+                            ToastType.ERROR
+                        )
+                    )
+                }
+                else -> _uiState.update { it.copy(isLoading = false) }
+            }
+            updateInitialLoadingState()
+        }
+    }
+
+    private fun validateAttendanceWindows() {
+        val settings = _uiState.value.settings ?: return
+        val validation = TimeWindowValidator.validateTimeWindows(settings)
+        val state = _uiState.value
+        val enteredClockInWindow = !previousClockInWindow && validation.isWithinCheckInWindow
+        val countdownText = buildCountdownText(state, validation)
+
+        _uiState.update {
+            it.copy(
+                isWithinClockInWindow = validation.isWithinCheckInWindow,
+                isWithinClockOutWindow = validation.isWithinCheckOutWindow,
+                hasEnteredClockOutPeriod = validation.hasEnteredCheckOutPeriod,
+                activeCountdownText = countdownText
+            )
+        }
+
+        previousClockInWindow = validation.isWithinCheckInWindow
+        previousClockOutWindow = validation.isWithinCheckOutWindow
+
+        val stateAfterWindowUpdate = _uiState.value
+        val shouldPromptOutsideStatus = !stateAfterWindowUpdate.isUserInsideZone &&
+                stateAfterWindowUpdate.selectedStatus == null &&
+                (enteredClockInWindow && !stateAfterWindowUpdate.hasClockedIn)
+
+        if (shouldPromptOutsideStatus) {
+            _uiState.update {
+                it.copy(
+                    showStatusPicker = true,
+                    draftStatus = it.selectedStatus,
+                    draftMemo = it.memo
+                )
+            }
+        }
+        updateButtonStates()
+    }
+
+    private fun updateZoneStatus(latitude: Double, longitude: Double) {
+        val settings = _uiState.value.settings ?: return
+
+        val userLocation = LocationData(
+            latitude = latitude,
+            longitude = longitude,
+            accuracy = _uiState.value.accuracy ?: 50f,
+            timestamp = System.currentTimeMillis()
+        )
+
+        val schoolZone = ZoneDetector.SchoolZone(
+            centerLat = settings.geofence.lat,
+            centerLng = settings.geofence.lng,
+            radiusMeters = settings.geofence.radius,
+            type = settings.geofence.type,
+            polygonPoints = settings.geofence.points
+        )
+
+        val isInsideZone = ZoneDetector.isUserInsideZone(userLocation, schoolZone)
+
+        val currentState = _uiState.value
+        val requiresOutsideZoneStatus = !currentState.hasClockedIn && currentState.isWithinClockInWindow
+
+        _uiState.update {
+            val nextSelectedStatus = if (isInsideZone) null else it.selectedStatus
+            val shouldShowStatusPicker = !isInsideZone && requiresOutsideZoneStatus && nextSelectedStatus == null
+            it.copy(
+                isUserInsideZone = isInsideZone,
+                selectedStatus = nextSelectedStatus,
+                draftStatus = if (isInsideZone) null else it.draftStatus,
+                showStatusPicker = shouldShowStatusPicker,
+                draftMemo = if (shouldShowStatusPicker) it.memo else it.draftMemo
+            )
+        }
+
+        updateButtonStates()
+    }
+
+    private fun updateButtonStates() {
+        val state = _uiState.value
+
+        val hasOutsideZoneStatus = state.selectedStatus != null
+        val canProceedWithClockInLocationRule = state.isUserInsideZone || hasOutsideZoneStatus
+
+        val isClockInEnabled = state.isWithinClockInWindow &&
+                canProceedWithClockInLocationRule &&
+                !state.hasClockedIn
+
+        val isClockOutEnabled = state.isWithinClockOutWindow &&
+                !state.hasClockedOut
+
+        _uiState.update {
+            it.copy(
+                isClockInEnabled = isClockInEnabled,
+                isClockOutEnabled = isClockOutEnabled
+            )
         }
     }
 
     private fun startClock() {
         viewModelScope.launch {
-            val dateFormat = SimpleDateFormat("EEEE, d MMMM yyyy", Locale("id", "ID"))
-            val timeFormat = SimpleDateFormat("HH:mm:ss", Locale("id", "ID"))
+            val localeId = Locale("id", "ID")
+            val dateFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", localeId)
+            val timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss", localeId)
 
             while (isActive) {
-                val now = Date()
+                val timezone = _uiState.value.settings?.timezone ?: DEFAULT_TIMEZONE
+                val now = ZonedDateTime.now(safeZoneId(timezone))
                 _uiState.update {
                     it.copy(
-                        currentDate = dateFormat.format(now),
-                        currentTime = timeFormat.format(now)
+                        currentDate = now.format(dateFormatter),
+                        currentTime = now.format(timeFormatter)
                     )
                 }
+                // Validate time windows every second (real-time check)
+                validateAttendanceWindows()
                 delay(1000)
             }
         }
@@ -88,34 +304,42 @@ class AttendanceViewModel(
 
     private fun loadTodayStatus() {
         viewModelScope.launch {
-            getAttendanceRecordsUseCase(page = 1, limit = 10).collect { resource ->
-                when (resource) {
-                    is Resource.Loading -> _uiState.update { it.copy(isLoading = true) }
-                    is Resource.Success -> {
-                        val records = resource.data ?: emptyList()
-                        val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-                        val todayRecord = records.find { it.date?.startsWith(todayStr) == true }
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                attendanceStatus = todayRecord?.status,
-                                hasClockedIn = todayRecord?.checkInAt != null,
-                                hasClockedOut = todayRecord?.checkOutAt != null,
-                                clockInTime = todayRecord?.checkInAt?.extractTime(),
-                                clockOutTime = todayRecord?.checkOutAt?.extractTime()
-                            )
-                        }
-                    }
-                    is Resource.Error -> {
-                        _uiState.update { it.copy(isLoading = false) }
-                        _effect.trySend(
-                            AttendanceEffect.ShowToast(
-                                resource.message ?: "Gagal memuat data presensi",
-                                ToastType.ERROR
-                            )
+            _uiState.update { it.copy(isLoading = true) }
+            when (val resource = attendanceRepository.getTodayAttendance()) {
+                is Resource.Success -> {
+                    val todayRecord = resource.data
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            hasLoadedTodayStatus = true,
+                            attendanceStatus = todayRecord?.status,
+                            hasClockedIn = todayRecord?.checkInAt != null,
+                            hasClockedOut = todayRecord?.checkOutAt != null,
+                            clockInTime = todayRecord?.checkInAt?.extractTime(),
+                            clockOutTime = todayRecord?.checkOutAt?.extractTime(),
+                            checkInMemo = todayRecord?.checkInMemo,
+                            checkOutMemo = todayRecord?.checkOutMemo
                         )
                     }
-                    is Resource.Idle -> {}
+                    updateButtonStates()
+                    updateInitialLoadingState()
+                    val state = _uiState.value
+                    if (state.latitude != null && state.longitude != null) {
+                        updateZoneStatus(state.latitude, state.longitude)
+                    }
+                }
+                is Resource.Error -> {
+                    _uiState.update { it.copy(isLoading = false, hasLoadedTodayStatus = true) }
+                    _effect.trySend(
+                        AttendanceEffect.ShowToast(
+                            resource.message ?: "Gagal memuat data presensi",
+                            ToastType.ERROR
+                        )
+                    )
+                    updateInitialLoadingState()
+                }
+                is Resource.Loading, is Resource.Idle -> {
+                    _uiState.update { it.copy(isLoading = false) }
                 }
             }
         }
@@ -127,25 +351,30 @@ class AttendanceViewModel(
 
             when (val result = locationService.getCurrentLocation()) {
                 is Resource.Success -> {
-                    val location = result.data!!
+                    val location = result.data ?: return@launch
                     _uiState.update {
                         it.copy(
                             locationState = LocationFetchState.Success,
+                            hasLoadedLocation = true,
                             latitude = location.latitude,
                             longitude = location.longitude,
                             accuracy = location.accuracy
                         )
                     }
+                    updateInitialLoadingState()
+                    updateZoneStatus(location.latitude, location.longitude)
                 }
                 is Resource.Error -> {
                     _uiState.update {
                         it.copy(
                             locationState = LocationFetchState.Error,
+                            hasLoadedLocation = true,
                             latitude = result.data?.latitude,
                             longitude = result.data?.longitude,
                             accuracy = result.data?.accuracy
                         )
                     }
+                    updateInitialLoadingState()
                     _effect.trySend(
                         AttendanceEffect.ShowToast(
                             result.message ?: "Gagal mengambil lokasi",
@@ -160,21 +389,37 @@ class AttendanceViewModel(
 
     private fun performClockIn() {
         viewModelScope.launch {
+            val state = _uiState.value
+            
+            // Validate button is enabled
+            if (!state.isClockInEnabled) {
+                _effect.trySend(
+                    AttendanceEffect.ShowToast(
+                        clockInDisabledMessage(state),
+                        ToastType.ERROR
+                    )
+                )
+                return@launch
+            }
+
             _uiState.update { it.copy(isSubmitting = true) }
 
             // Re-fetch fresh location for clock-in
+            var freshLocation: LocationData? = null
             _uiState.update { it.copy(locationState = LocationFetchState.Fetching) }
             when (val locResult = locationService.getCurrentLocation()) {
                 is Resource.Success -> {
-                    val location = locResult.data!!
+                    val loc = locResult.data ?: return@launch
+                    freshLocation = loc
                     _uiState.update {
                         it.copy(
                             locationState = LocationFetchState.Success,
-                            latitude = location.latitude,
-                            longitude = location.longitude,
-                            accuracy = location.accuracy
+                            latitude = loc.latitude,
+                            longitude = loc.longitude,
+                            accuracy = loc.accuracy
                         )
                     }
+                    updateZoneStatus(loc.latitude, loc.longitude)
                 }
                 is Resource.Error -> {
                     _uiState.update {
@@ -194,65 +439,134 @@ class AttendanceViewModel(
                 else -> {}
             }
 
-            val state = _uiState.value
+            val location = freshLocation ?: run {
+                _uiState.update { it.copy(isSubmitting = false) }
+                _effect.trySend(
+                    AttendanceEffect.ShowToast("Koordinat lokasi tidak tersedia", ToastType.ERROR)
+                )
+                return@launch
+            }
+
             val request = ClockRequest(
                 method = AttendanceMethod.GPS.name,
-                lat = state.latitude,
-                lng = state.longitude,
+                lat = location.latitude,
+                lng = location.longitude,
                 memo = state.memo.ifBlank { null },
-                photoUrl = state.uploadedPhotoUrl
+                photoUrl = state.uploadedPhotoUrl,
+                status = null
             )
 
-            clockInUseCase(request).collect { resource ->
-                when (resource) {
-                    is Resource.Loading -> {}
-                    is Resource.Success -> {
-                        val attendance = resource.data
-                        val clockInTime = attendance?.checkInAt?.extractTime()
-                            ?: SimpleDateFormat("HH:mm", Locale("id", "ID")).format(Date())
-                        _uiState.update {
-                            it.copy(
-                                isSubmitting = false,
-                                hasClockedIn = true,
-                                clockInTime = clockInTime,
-                                attendanceStatus = attendance?.status,
-                                capturedPhotoUri = null,
-                                uploadedPhotoUrl = null,
-                                memo = ""
+            // Use new enhanced ClockInUseCase with zone & time validation
+            val settings = state.settings
+            val userLocation = LocationData(
+                latitude = location.latitude,
+                longitude = location.longitude,
+                accuracy = location.accuracy,
+                timestamp = System.currentTimeMillis()
+            )
+
+            if (settings != null) {
+                clockInUseCase(request, userLocation, settings, state.userType ?: "student").collect { resource ->
+                    when (resource) {
+                        is Resource.Loading -> {}
+                        is Resource.Success -> {
+                            val attendance = resource.data
+                            val clockInTime = attendance?.checkInAt?.extractTime()
+                                ?: SimpleDateFormat("HH:mm", Locale("id", "ID")).format(Date())
+                            
+                            // Check if late
+                            val lateInfo = if (settings.schedule.isNotEmpty() && attendance?.checkInAt != null) {
+                                val todaySchedule = findTodaySchedule(settings.schedule)
+                                val checkInDeadline = todaySchedule?.schoolStart ?: todaySchedule?.checkInEnd
+                                if (checkInDeadline != null) {
+                                    LateTolerance.calculateLateInfo(
+                                        clockInTime,
+                                        checkInDeadline,
+                                        settings.lateToleranceMinutes
+                                    )
+                                } else null
+                            } else null
+
+                            _uiState.update {
+                                it.copy(
+                                    isSubmitting = false,
+                                    hasClockedIn = true,
+                                    clockInTime = clockInTime,
+                                    attendanceStatus = attendance?.status,
+                                    lateMinutes = lateInfo?.lateMinutes ?: 0,
+                                    lateMessage = lateInfo?.lateMessage ?: "",
+                                    checkInMemo = attendance?.checkInMemo ?: state.memo.ifBlank { null },
+                                    capturedPhotoUri = null,
+                                    uploadedPhotoUrl = null,
+                                    memo = "",
+                                    selectedStatus = null,
+                                    draftStatus = null,
+                                    draftMemo = ""
+                                )
+                            }
+
+                            val message = if (lateInfo?.isLate == true) {
+                                "Berhasil clock in pada $clockInTime. ${lateInfo.lateMessage}"
+                            } else {
+                                "Berhasil clock in pada $clockInTime"
+                            }
+
+                            _effect.trySend(
+                                AttendanceEffect.ShowToast(message, ToastType.SUCCESS)
+                            )
+
+                            if (lateInfo?.exceedsTolerance == true) {
+                                _effect.trySend(
+                                    AttendanceEffect.ShowLateWarningDialog(lateInfo.lateMinutes)
+                                )
+                            }
+
+                            loadTodayStatus()
+                            updateButtonStates()
+                        }
+                        is Resource.Error -> {
+                            _uiState.update { it.copy(isSubmitting = false) }
+                            _effect.trySend(
+                                AttendanceEffect.ShowToast(
+                                    resource.message ?: "Gagal melakukan clock in",
+                                    ToastType.ERROR
+                                )
                             )
                         }
-                        _effect.trySend(
-                            AttendanceEffect.ShowToast(
-                                "Berhasil clock in pada $clockInTime",
-                                ToastType.SUCCESS
-                            )
-                        )
-                        loadTodayStatus()
+                        is Resource.Idle -> {}
                     }
-                    is Resource.Error -> {
-                        _uiState.update { it.copy(isSubmitting = false) }
-                        _effect.trySend(
-                            AttendanceEffect.ShowToast(
-                                resource.message ?: "Gagal melakukan clock in",
-                                ToastType.ERROR
-                            )
-                        )
-                    }
-                    is Resource.Idle -> {}
                 }
+            } else {
+                _uiState.update { it.copy(isSubmitting = false) }
+                _effect.trySend(
+                    AttendanceEffect.ShowToast("Pengaturan presensi belum dimuat", ToastType.ERROR)
+                )
             }
         }
     }
 
     private fun performClockOut() {
         viewModelScope.launch {
+            val state = _uiState.value
+            
+            // Validate button is enabled
+            if (!state.isClockOutEnabled) {
+                _effect.trySend(
+                    AttendanceEffect.ShowToast(
+                        clockOutDisabledMessage(state),
+                        ToastType.ERROR
+                    )
+                )
+                return@launch
+            }
+
             _uiState.update { it.copy(isSubmitting = true) }
 
             // Re-fetch location for clock-out
             _uiState.update { it.copy(locationState = LocationFetchState.Fetching) }
             when (val locResult = locationService.getCurrentLocation()) {
                 is Resource.Success -> {
-                    val location = locResult.data!!
+                    val location = locResult.data ?: return@launch
                     _uiState.update {
                         it.copy(
                             locationState = LocationFetchState.Success,
@@ -261,6 +575,7 @@ class AttendanceViewModel(
                             accuracy = location.accuracy
                         )
                     }
+                    updateZoneStatus(location.latitude, location.longitude)
                 }
                 is Resource.Error -> {
                     _uiState.update {
@@ -280,52 +595,104 @@ class AttendanceViewModel(
                 else -> {}
             }
 
-            val state = _uiState.value
+            val currentState = _uiState.value
+            if (currentState.latitude == null || currentState.longitude == null) {
+                _uiState.update { it.copy(isSubmitting = false) }
+                _effect.trySend(
+                    AttendanceEffect.ShowToast("Koordinat lokasi tidak tersedia", ToastType.ERROR)
+                )
+                return@launch
+            }
+
             val request = ClockRequest(
                 method = AttendanceMethod.GPS.name,
-                lat = state.latitude,
-                lng = state.longitude,
-                memo = state.memo.ifBlank { null },
-                photoUrl = state.uploadedPhotoUrl
+                lat = currentState.latitude,
+                lng = currentState.longitude,
+                memo = currentState.memo.ifBlank { null },
+                photoUrl = currentState.uploadedPhotoUrl,
+                status = if (currentState.isUserInsideZone) null else currentState.selectedStatus
             )
 
-            clockOutUseCase(request).collect { resource ->
-                when (resource) {
-                    is Resource.Loading -> {}
-                    is Resource.Success -> {
-                        val attendance = resource.data
-                        val clockOutTime = attendance?.checkOutAt?.extractTime()
-                            ?: SimpleDateFormat("HH:mm", Locale("id", "ID")).format(Date())
-                        _uiState.update {
-                            it.copy(
-                                isSubmitting = false,
-                                hasClockedOut = true,
-                                clockOutTime = clockOutTime,
-                                attendanceStatus = attendance?.status,
-                                capturedPhotoUri = null,
-                                uploadedPhotoUrl = null,
-                                memo = ""
+            // Use new enhanced ClockOutUseCase with zone validation
+            val settings = currentState.settings
+            val userLocation = LocationData(
+                latitude = currentState.latitude ?: 0.0,
+                longitude = currentState.longitude ?: 0.0,
+                accuracy = currentState.accuracy ?: 50f,
+                timestamp = System.currentTimeMillis()
+            )
+
+            if (settings != null) {
+                clockOutUseCase(request, userLocation, settings).collect { resource ->
+                    when (resource) {
+                        is Resource.Loading -> {}
+                        is Resource.Success -> {
+                            val attendance = resource.data
+                            val clockOutTime = attendance?.checkOutAt?.extractTime()
+                                ?: SimpleDateFormat("HH:mm", Locale("id", "ID")).format(Date())
+                            val lateInfo = if (settings.schedule.isNotEmpty() && attendance?.checkOutAt != null) {
+                                val todaySchedule = findTodaySchedule(settings.schedule)
+                                val checkOutDeadline = todaySchedule?.schoolEnd ?: todaySchedule?.checkOutEnd ?: settings.checkOutEnd
+                                if (checkOutDeadline != null) {
+                                    LateTolerance.calculateLateInfo(
+                                        clockOutTime,
+                                        checkOutDeadline,
+                                        settings.lateToleranceMinutes
+                                    )
+                                } else null
+                            } else null
+                            _uiState.update {
+                                it.copy(
+                                    isSubmitting = false,
+                                    hasClockedOut = true,
+                                    clockOutTime = clockOutTime,
+                                    attendanceStatus = attendance?.status,
+                                    lateMinutes = lateInfo?.lateMinutes ?: 0,
+                                    lateMessage = lateInfo?.lateMessage ?: "",
+                                    checkOutMemo = attendance?.checkOutMemo ?: currentState.memo.ifBlank { null },
+                                    capturedPhotoUri = null,
+                                    uploadedPhotoUrl = null,
+                                    memo = "",
+                                    selectedStatus = null,
+                                    draftStatus = null,
+                                    draftMemo = ""
+                                )
+                            }
+                            _effect.trySend(
+                                AttendanceEffect.ShowToast(
+                                    if (lateInfo?.isLate == true) {
+                                        "Berhasil clock out pada $clockOutTime. ${lateInfo.lateMessage}"
+                                    } else {
+                                        "Berhasil clock out pada $clockOutTime"
+                                    },
+                                    ToastType.SUCCESS
+                                )
+                            )
+                            if (lateInfo?.exceedsTolerance == true) {
+                                _effect.trySend(
+                                    AttendanceEffect.ShowLateWarningDialog(lateInfo.lateMinutes)
+                                )
+                            }
+                            loadTodayStatus()
+                            updateButtonStates()
+                        }
+                        is Resource.Error -> {
+                            _uiState.update { it.copy(isSubmitting = false) }
+                            _effect.trySend(
+                                AttendanceEffect.ShowToast(
+                                    resource.message ?: "Gagal melakukan clock out",
+                                    ToastType.ERROR
+                                )
                             )
                         }
-                        _effect.trySend(
-                            AttendanceEffect.ShowToast(
-                                "Berhasil clock out pada $clockOutTime",
-                                ToastType.SUCCESS
-                            )
-                        )
-                        loadTodayStatus()
+                        is Resource.Idle -> {}
                     }
-                    is Resource.Error -> {
-                        _uiState.update { it.copy(isSubmitting = false) }
-                        _effect.trySend(
-                            AttendanceEffect.ShowToast(
-                                resource.message ?: "Gagal melakukan clock out",
-                                ToastType.ERROR
-                            )
-                        )
-                    }
-                    is Resource.Idle -> {}
                 }
+            } else {
+                _uiState.update { it.copy(isSubmitting = false) }
+                _effect.trySend(
+                    AttendanceEffect.ShowToast("Pengaturan presensi belum dimuat", ToastType.ERROR)
+                )
             }
         }
     }
@@ -355,6 +722,89 @@ class AttendanceViewModel(
                 null
             }
         }
+    }
+
+    private fun getTodayDayOfWeek(): Int {
+        val timezone = _uiState.value.settings?.timezone ?: DEFAULT_TIMEZONE
+        val zoneId = safeZoneId(timezone)
+        return ZonedDateTime.now(zoneId).dayOfWeek.value
+    }
+
+    private fun getTodayDateString(): String {
+        val timezone = _uiState.value.settings?.timezone ?: DEFAULT_TIMEZONE
+        return ZonedDateTime.now(safeZoneId(timezone)).toLocalDate().toString()
+    }
+
+    private fun clockInDisabledMessage(state: AttendanceUiState): String {
+        return when {
+            state.hasClockedIn -> "Anda sudah presensi masuk hari ini"
+            !state.isWithinClockInWindow -> "Waktu presensi masuk sudah berakhir"
+            !state.isUserInsideZone && state.selectedStatus == null -> "Anda di luar zona. Pilih status terlebih dahulu"
+            else -> "Presensi masuk tidak dapat dilakukan saat ini"
+        }
+    }
+
+    private fun clockOutDisabledMessage(state: AttendanceUiState): String {
+        return when {
+            state.hasClockedOut -> "Anda sudah presensi keluar hari ini"
+            !state.isWithinClockOutWindow -> "Belum masuk rentang waktu presensi keluar"
+            else -> "Presensi keluar tidak dapat dilakukan saat ini"
+        }
+    }
+
+    private fun safeZoneId(timezone: String): ZoneId {
+        return runCatching { ZoneId.of(timezone) }
+            .getOrElse { ZoneId.of(DEFAULT_TIMEZONE) }
+    }
+
+    private fun updateInitialLoadingState() {
+        val state = _uiState.value
+        val isReady = state.hasLoadedSettings && state.hasLoadedTodayStatus && state.hasLoadedLocation
+        _uiState.update { it.copy(isInitialLoading = !isReady) }
+    }
+
+    private fun findTodaySchedule(schedule: List<DaySchedule>): DaySchedule? {
+        val isoDay = getTodayDayOfWeek()
+        schedule.find { it.day == isoDay }?.let { return it }
+
+        val fallbackDays = listOf(
+            isoDay - 1,
+            (isoDay % 7) + 1,
+            isoDay % 7
+        )
+
+        return fallbackDays
+            .filter { it >= 0 }
+            .firstNotNullOfOrNull { candidate -> schedule.find { it.day == candidate } }
+    }
+
+    private fun buildCountdownText(
+        state: AttendanceUiState,
+        validation: TimeWindowValidator.WindowValidationResult
+    ): String? {
+        if (state.hasClockedOut) return null
+
+        val isClockOutMode = state.hasClockedIn || (!state.hasClockedOut && validation.hasEnteredCheckOutPeriod)
+        val checkInCountdown = validation.checkInWindow?.endTime?.let { formatRemainingTime(validation.currentTime.toSecondOfDay(), it.toSecondOfDay()) }
+        val checkOutCountdown = validation.checkOutWindow?.endTime?.let { formatRemainingTime(validation.currentTime.toSecondOfDay(), it.toSecondOfDay()) }
+
+        return when {
+            isClockOutMode && validation.isWithinCheckOutWindow && checkOutCountdown != null ->
+                "Sisa waktu presensi keluar: $checkOutCountdown"
+
+            !isClockOutMode && validation.isWithinCheckInWindow && checkInCountdown != null ->
+                "Sisa waktu presensi masuk: $checkInCountdown"
+
+            else -> null
+        }
+    }
+
+    private fun formatRemainingTime(currentSeconds: Int, endSeconds: Int): String? {
+        val remainingSeconds = Duration.ofSeconds((endSeconds - currentSeconds).toLong()).seconds
+        if (remainingSeconds < 0) return null
+        val minutes = remainingSeconds / 60
+        val seconds = remainingSeconds % 60
+        return String.format(Locale.US, "%02d:%02d", minutes, seconds)
     }
 
     private fun uploadPhoto(bytes: ByteArray, fileName: String) {

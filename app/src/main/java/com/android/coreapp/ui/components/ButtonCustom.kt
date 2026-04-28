@@ -1,5 +1,12 @@
 package com.android.coreapp.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,7 +37,8 @@ fun ButtonCustom(
     isFullWidth: Boolean = false,
     backgroundColor: Color = Primary,
     textColor: Color = Color.White,
-    icon: @Composable (() -> Unit)? = null
+    icon: @Composable (() -> Unit)? = null,
+    animatedText: Boolean = false
 ) {
     Button(
         onClick = onClick,
@@ -54,12 +62,30 @@ fun ButtonCustom(
                 icon()
                 Spacer(modifier = Modifier.width(8.dp))
             }
-            Text(
-                text = text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = CustomFontFamily
-            )
+            if (animatedText) {
+                AnimatedContent(
+                    targetState = text,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(180)) + scaleIn(initialScale = 0.96f, animationSpec = tween(180)))
+                            .togetherWith(fadeOut(animationSpec = tween(120)) + scaleOut(targetScale = 1.02f, animationSpec = tween(120)))
+                    },
+                    label = "button_text_transition"
+                ) { targetText ->
+                    Text(
+                        text = targetText,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = CustomFontFamily
+                    )
+                }
+            } else {
+                Text(
+                    text = text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = CustomFontFamily
+                )
+            }
         }
     }
 }

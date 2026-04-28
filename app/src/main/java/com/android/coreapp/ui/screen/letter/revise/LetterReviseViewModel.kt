@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.ui.components.DropdownOption
 import com.android.coreapp.ui.screen.letter.create.LetterFormErrors
-import com.android.data.utils.Constant
+import com.android.domain.common.Constant
 import com.android.domain.common.Resource
 import com.android.domain.model.letter.CreateLetter
 import com.android.domain.model.letter.CreatePresigned
@@ -30,6 +30,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
 
@@ -395,7 +396,8 @@ class LetterReviseViewModel(
                 isUploadingAttachment = false,
                 formState = it.formState.copy(
                     attachmentFile = null,
-                    attachmentFileName = ""
+                    attachmentFileName = "",
+                    attachmentUrl = null
                 )
             )
         }
@@ -408,6 +410,21 @@ class LetterReviseViewModel(
         } catch (e: Exception) {
             null
         }
+    }
+
+    private fun validateTimeLogic(startTime: String, endTime: String): String? {
+        if (startTime.isNotBlank() && endTime.isNotBlank()) {
+            try {
+                val start = LocalTime.parse(startTime)
+                val end = LocalTime.parse(endTime)
+                if (end.isBefore(start)) {
+                    return "Waktu kembali tidak boleh kurang dari waktu mulai"
+                }
+            } catch (e: Exception) {
+                return null
+            }
+        }
+        return null
     }
 
     private fun validateDateLogic(startDate: String, endDate: String): String? {
@@ -437,6 +454,9 @@ class LetterReviseViewModel(
         val dateError =
             if (dateRequired) validateDateLogic(formState.startDate, formState.endDate) else null
 
+        val timeError =
+            if (timeRequired) validateTimeLogic(formState.startTime, formState.endTime) else null
+
         val errors = LetterFormErrors(
             letterType = if (formState.letterType == null) "Pilih jenis surat" else null,
             title = when {
@@ -454,7 +474,7 @@ class LetterReviseViewModel(
             startDate = if (dateRequired && formState.startDate.isBlank()) "Tanggal mulai wajib diisi" else null,
             endDate = if (dateRequired && formState.endDate.isBlank()) "Tanggal selesai wajib diisi" else dateError,
             startTime = if (timeRequired && formState.startTime.isBlank()) "Waktu mulai wajib diisi" else null,
-            endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else null
+            endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else timeError
         )
 
         val isCcValid = if (ccRequired) formState.ccList.isNotEmpty() else true

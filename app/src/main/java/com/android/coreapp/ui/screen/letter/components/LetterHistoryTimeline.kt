@@ -37,7 +37,7 @@ import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
 import com.android.coreapp.ui.theme.Warning
 import com.android.coreapp.utils.downloadFile
-import com.android.data.utils.Constant
+import com.android.domain.common.Constant
 import com.android.domain.model.letter.History
 
 @Composable
@@ -236,12 +236,13 @@ private fun TimelineItem(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (historyItem.actor != null) {
+                    val actor = historyItem.actor
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         AsyncImage(
-                            model = historyItem.actor!!.image,
+                            model = actor?.image ?: "",
                             contentDescription = null,
                             modifier = Modifier
                                 .size(24.dp)
@@ -250,7 +251,7 @@ private fun TimelineItem(
                             contentScale = ContentScale.Crop
                         )
                         Text(
-                            text = historyItem.actor!!.name ?: "Sistem",
+                            text = actor?.name ?: "Sistem",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = TextPrimaryLight,

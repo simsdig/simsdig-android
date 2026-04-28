@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.android.data.utils.Constant
+import com.android.domain.common.Constant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -107,6 +107,7 @@ private fun PdfRendererView(file: File) {
         val renderer = try {
             PdfRenderer(fileDescriptor)
         } catch (e: Exception) {
+            fileDescriptor.close()
             null
         }
 

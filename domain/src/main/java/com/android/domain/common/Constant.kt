@@ -1,4 +1,4 @@
-package com.android.data.utils
+package com.android.domain.common
 
 object Constant {
     const val BASE_URL = "https://staging-core.janjianaja.net/"

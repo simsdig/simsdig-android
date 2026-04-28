@@ -4,7 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.BuildConfig
-import com.android.data.utils.SchoolProvider
+import com.android.domain.common.SchoolProvider
 import com.android.domain.common.Resource
 import com.android.domain.repository.SessionRepository
 import com.android.domain.usecase.auth.GetSessionUseCase
@@ -52,10 +52,9 @@ class LoginViewModel(
             try {
                 _uiState.update { it.copy(isLoading = true) }
 
-                withContext(NonCancellable) {
-                    sessionRepository.saveToken(token)
-                    // Save base URL for development flavor
-                    if (BuildConfig.IS_DEVELOPMENT) {
+                // Save base URL for development flavor before fetching session
+                if (BuildConfig.IS_DEVELOPMENT) {
+                    withContext(NonCancellable) {
                         sessionRepository.saveBaseUrl(BuildConfig.STAGING_BASE_URL)
                     }
                 }

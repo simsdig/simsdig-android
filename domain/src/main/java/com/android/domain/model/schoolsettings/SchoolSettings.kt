@@ -1,4 +1,4 @@
-package com.android.domain.model
+package com.android.domain.model.schoolsettings
 
 data class SchoolSettings(
     val schoolName: String,

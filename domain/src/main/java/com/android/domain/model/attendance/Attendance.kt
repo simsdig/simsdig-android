@@ -19,6 +19,8 @@ data class Attendance(
     val checkOutIsOutOfZone: Boolean? = null,
     val checkInMemo: String? = null,
     val checkOutMemo: String? = null,
+    val lateMinutes: Int? = null,
+    val earlyLeaveMinutes: Int? = null,
     val notes: String? = null,
     val evidenceUrl: String? = null,
     val letterId: String? = null,

@@ -1,8 +1,8 @@
-package com.android.domain.model
+package com.android.coreapp.ui.screen.school
 
 import androidx.annotation.DrawableRes
 
-data class School(
+data class SchoolUiModel(
     val id: String,
     val name: String,
     val domain: String,

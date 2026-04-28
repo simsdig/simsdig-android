@@ -14,6 +14,7 @@ import com.android.coreapp.ui.screen.profile.main.ProfileViewModel
 import com.android.coreapp.ui.screen.school.SchoolSelectionViewModel
 import com.android.coreapp.ui.screen.splash.SplashViewModel
 import com.android.coreapp.utils.LocationService
+import com.android.domain.repository.SessionRepository
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -61,8 +62,8 @@ val viewModelModule = module {
         AnnouncementDetailViewModel(get())
     }
 
-    viewModel {
-        AttendanceViewModel(get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")))
+    viewModel<AttendanceViewModel> {
+        AttendanceViewModel(get(), get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")), get<SessionRepository>())
     }
 
     viewModel {

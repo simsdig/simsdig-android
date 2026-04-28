@@ -34,7 +34,7 @@ import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
 import com.android.coreapp.utils.downloadFile
-import com.android.data.utils.Constant
+import com.android.domain.common.Constant
 
 @Composable
 fun LetterDetailsCard(

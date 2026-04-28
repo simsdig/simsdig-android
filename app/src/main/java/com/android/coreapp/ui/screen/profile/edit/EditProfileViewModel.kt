@@ -7,7 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.R
 import com.android.domain.repository.SessionRepository
-import com.android.data.utils.Constant
+import com.android.domain.common.Constant
 import com.android.domain.common.Resource
 import com.android.domain.model.currentuser.CurrentUser
 import com.android.domain.model.currentuser.UpdateCurrentUserRequest

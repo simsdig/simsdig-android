@@ -59,7 +59,7 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "true")
-            buildConfigField("String", "STAGING_BASE_URL", "\"https://staging-core.janjianaja.net/\"")
+            buildConfigField("String", "STAGING_BASE_URL", "\"http://10.2.0.5:3001/\"")
         }
         create("production") {
             dimension = "environment"
@@ -117,9 +117,6 @@ dependencies {
 
     // Lottie
     implementation(libs.lottie.compose)
-
-    // Vico Charts
-    implementation(libs.vico.compose.m3)
 
     // Location
     implementation(libs.play.services.location)

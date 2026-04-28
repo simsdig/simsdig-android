@@ -4,8 +4,8 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.BuildConfig
-import com.android.data.utils.AuthTokenProvider
-import com.android.data.utils.SchoolProvider
+import com.android.domain.common.AuthTokenProvider
+import com.android.domain.common.SchoolProvider
 import com.android.domain.repository.SessionRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow

@@ -28,7 +28,7 @@ import com.android.coreapp.ui.screen.attendance.history.AttendanceHistoryScreen
 import com.android.coreapp.ui.screen.letter.revise.LetterReviseScreen
 import com.android.coreapp.ui.screen.profile.legal.LegalScreen
 import com.android.coreapp.ui.components.clearSessionCookies
-import com.android.data.utils.SchoolProvider
+import com.android.domain.common.SchoolProvider
 import com.android.domain.common.SessionExpiredEvent
 
 @Composable

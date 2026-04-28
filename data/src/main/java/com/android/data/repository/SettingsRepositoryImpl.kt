@@ -1,9 +1,9 @@
 package com.android.data.repository
 
 import com.android.data.source.remote.retrofit.SettingsApiService
-import com.android.data.utils.Constant
+import com.android.domain.common.Constant
 import com.android.domain.common.Resource
-import com.android.domain.model.SchoolSettings
+import com.android.domain.model.schoolsettings.SchoolSettings
 import com.android.domain.repository.SettingsRepository
 
 class SettingsRepositoryImpl(

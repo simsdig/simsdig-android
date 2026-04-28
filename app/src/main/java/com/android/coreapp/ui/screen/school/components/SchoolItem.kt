@@ -21,11 +21,11 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.android.domain.model.School
+import com.android.coreapp.ui.screen.school.SchoolUiModel
 
 @Composable
 fun SchoolItem(
-    school: School,
+    school: SchoolUiModel,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {

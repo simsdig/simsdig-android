@@ -2,14 +2,12 @@ package com.android.coreapp.ui.screen.school.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -39,7 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
-import com.android.domain.model.School
+import com.android.coreapp.ui.screen.school.SchoolUiModel
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.DividerLight
 import com.android.coreapp.ui.theme.InputBorderLight
@@ -50,10 +48,10 @@ import com.android.coreapp.ui.theme.TextSecondaryLight
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SchoolListBottomSheet(
-    schools: List<School>,
+    schools: List<SchoolUiModel>,
     searchQuery: String,
-    selectedSchool: School?,
-    onSchoolSelected: (School) -> Unit,
+    selectedSchool: SchoolUiModel?,
+    onSchoolSelected: (SchoolUiModel) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier

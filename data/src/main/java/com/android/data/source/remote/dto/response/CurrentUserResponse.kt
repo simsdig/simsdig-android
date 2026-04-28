@@ -24,12 +24,25 @@ data class GetCurrentUserResponse(
 )
 
 data class Result(
+	@field:SerializedName("profile")
 	val profile: Profile? = null,
 
 	@field:SerializedName("type")
 	val type: String? = null,
 
 	@field:SerializedName("user")
-	val user: User? = null
+	val user: User? = null,
+
+    @field:SerializedName("permissions")
+    val permissions: List<String>? = null,
+
+    @field:SerializedName("roles")
+    val roles: List<Any>? = null,
+
+    @field:SerializedName("currentAcademicPeriod")
+    val currentAcademicPeriod: Any? = null,
+
+    @field:SerializedName("lastLogin")
+    val lastLogin: String? = null
 )
 

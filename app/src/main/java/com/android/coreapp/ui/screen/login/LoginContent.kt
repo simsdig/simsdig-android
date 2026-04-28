@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 import com.android.coreapp.ui.components.LoadingAnimation
 import com.android.coreapp.ui.components.LoginWebView
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
-import com.android.data.utils.SchoolProvider
+import com.android.domain.common.SchoolProvider
 
 @Composable
 fun LoginContent(

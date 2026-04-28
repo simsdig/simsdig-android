@@ -20,14 +20,14 @@ data class ResultAttendanceSummary(
     val present: Int? = null,
     @field:SerializedName("late")
     val late: Int? = null,
-    @field:SerializedName("permit")
-    val permit: Int? = null,
     @field:SerializedName("sick")
     val sick: Int? = null,
+    @field:SerializedName("leave")
+    val leave: Int? = null,
+    @field:SerializedName("dispensation")
+    val dispensation: Int? = null,
     @field:SerializedName("absent")
     val absent: Int? = null,
-    @field:SerializedName("businessTrip")
-    val businessTrip: Int? = null,
     @field:SerializedName("total")
     val total: Int? = null
 )

@@ -1,11 +1,9 @@
 package com.android.coreapp.ui.screen.school
 
-import com.android.domain.model.School
-
 // State
 data class SchoolSelectionUiState(
-    val schools: List<School> = emptyList(),
-    val selectedSchool: School? = null,
+    val schools: List<SchoolUiModel> = emptyList(),
+    val selectedSchool: SchoolUiModel? = null,
     val showSchoolListSheet: Boolean = false,
     val showLoginSheet: Boolean = false,
     val isLoading: Boolean = false,
@@ -18,7 +16,7 @@ data class SchoolSelectionUiState(
 sealed interface SchoolSelectionEvent {
     data object OnOpenSchoolList : SchoolSelectionEvent
     data object OnCloseSchoolList : SchoolSelectionEvent
-    data class OnSchoolSelected(val school: School) : SchoolSelectionEvent
+    data class OnSchoolSelected(val school: SchoolUiModel) : SchoolSelectionEvent
     data class OnSearchQueryChanged(val query: String) : SchoolSelectionEvent
     data object OnContinueClicked : SchoolSelectionEvent
     data object OnLoginDismissed : SchoolSelectionEvent

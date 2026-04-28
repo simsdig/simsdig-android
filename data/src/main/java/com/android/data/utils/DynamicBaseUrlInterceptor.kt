@@ -1,5 +1,7 @@
 package com.android.data.utils
 
+import com.android.domain.common.Constant
+import com.android.domain.common.SchoolProvider
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
 import okhttp3.Response

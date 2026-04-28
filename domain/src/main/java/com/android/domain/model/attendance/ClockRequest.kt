@@ -5,5 +5,6 @@ data class ClockRequest(
     val lat: Double? = null,
     val lng: Double? = null,
     val memo: String? = null,
-    val photoUrl: String? = null
+    val photoUrl: String? = null,
+    val status: AttendanceStatus? = null // For outside-zone clock-in: Izin or Dinas
 )

@@ -15,10 +15,12 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.android.coreapp.ui.components.ErrorToast
 import com.android.coreapp.ui.components.InfoToast
+import com.android.coreapp.ui.components.LoadingOverlay
 import com.android.coreapp.ui.components.SuccessToast
 import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.components.permission.LocationPermissionHandler
 import com.android.coreapp.ui.navigation.Screen
+import com.android.coreapp.ui.screen.attendance.components.LateWarningDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -33,6 +35,7 @@ fun AttendanceScreen(
 
     var toastMessage by remember { mutableStateOf<String?>(null) }
     var toastType by remember { mutableStateOf(ToastType.INFO) }
+    var lateWarningMinutes by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(key1 = true) {
         viewModel.effect.collectLatest { effect ->
@@ -43,6 +46,9 @@ fun AttendanceScreen(
                 is AttendanceEffect.ShowToast -> {
                     toastMessage = effect.message
                     toastType = effect.type
+                }
+                is AttendanceEffect.ShowLateWarningDialog -> {
+                    lateWarningMinutes = effect.lateMinutes
                 }
             }
         }
@@ -60,20 +66,29 @@ fun AttendanceScreen(
             if (granted) {
                 viewModel.onEvent(AttendanceEvent.FetchLocation)
                 viewModel.onEvent(AttendanceEvent.LoadAttendanceStatus)
+            } else {
+                viewModel.onEvent(AttendanceEvent.OnLocationPermissionDenied)
             }
         }
     ) {
         Box(modifier = modifier) {
-            AttendanceContent(
-                uiState = uiState,
-                onEvent = viewModel::onEvent,
-                onNavigateBack = { navController.popBackStack() },
-                onNavigateToHistory = {
-                    navController.navigate(Screen.AttendanceHistory.route) {
-                        launchSingleTop = true
-                    }
-                },
-                modifier = Modifier
+            if (!uiState.isInitialLoading) {
+                AttendanceContent(
+                    uiState = uiState,
+                    onEvent = viewModel::onEvent,
+                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateToHistory = {
+                        navController.navigate(Screen.AttendanceHistory.route) {
+                            launchSingleTop = true
+                        }
+                    },
+                    modifier = Modifier
+                )
+            }
+
+            LoadingOverlay(
+                isLoading = uiState.isInitialLoading,
+                message = "Memuat data presensi..."
             )
 
             SuccessToast(
@@ -99,6 +114,14 @@ fun AttendanceScreen(
                     .align(Alignment.TopCenter)
                     .padding(top = 80.dp)
             )
+
+            // Late Warning Dialog
+            lateWarningMinutes?.let { minutes ->
+                LateWarningDialog(
+                    lateMinutes = minutes,
+                    onDismiss = { lateWarningMinutes = null }
+                )
+            }
         }
     }
 }

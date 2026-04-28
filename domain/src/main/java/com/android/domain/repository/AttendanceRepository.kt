@@ -3,6 +3,7 @@ package com.android.domain.repository
 import com.android.domain.common.Resource
 import com.android.domain.model.attendance.Attendance
 import com.android.domain.model.attendance.AttendanceSummary
+import com.android.domain.model.attendance.AttendanceSettings
 import com.android.domain.model.attendance.ClockRequest
 
 interface AttendanceRepository {
@@ -21,4 +22,6 @@ interface AttendanceRepository {
     suspend fun getTodayAttendance(): Resource<Attendance?>
 
     suspend fun getAttendanceSummary(): Resource<AttendanceSummary>
+
+    suspend fun getAttendanceSettings(userType: String? = null): Resource<AttendanceSettings>
 }

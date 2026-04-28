@@ -4,9 +4,8 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.R
-import com.android.data.utils.SchoolProvider
+import com.android.domain.common.SchoolProvider
 import com.android.domain.common.Resource
-import com.android.domain.model.School
 import com.android.domain.repository.SessionRepository
 import com.android.domain.usecase.auth.GetSessionUseCase
 import kotlinx.coroutines.CancellationException
@@ -43,7 +42,7 @@ class SchoolSelectionViewModel(
 
     private fun loadSchools() {
         val schools = listOf(
-            School(
+            SchoolUiModel(
                 id = "sman1samarinda",
                 name = "SMAN 1 Samarinda",
                 domain = "https://sims.sman1samarinda.sch.id/",

@@ -4,7 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.ui.components.DropdownOption
-import com.android.data.utils.Constant
+import com.android.domain.common.Constant
 import com.android.domain.common.Resource
 import com.android.domain.model.letter.CreateLetter
 import com.android.domain.model.letter.CreatePresigned
@@ -356,7 +356,8 @@ class LetterCreateViewModel(
                 isUploadingAttachment = false,
                 formState = it.formState.copy(
                     attachmentFile = null,
-                    attachmentFileName = ""
+                    attachmentFileName = "",
+                    attachmentUrl = null
                 )
             )
         }

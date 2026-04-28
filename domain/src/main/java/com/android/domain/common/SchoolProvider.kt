@@ -1,4 +1,4 @@
-package com.android.data.utils
+package com.android.domain.common
 
 import java.util.concurrent.atomic.AtomicReference
 
@@ -18,4 +18,3 @@ object SchoolProvider {
         return currentBaseUrl.get()
     }
 }
-
