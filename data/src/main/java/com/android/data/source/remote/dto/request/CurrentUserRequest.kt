@@ -162,36 +162,10 @@ data class FatherRequest(
 )
 
 data class AddressRequest(
-
-	@field:SerializedName("country")
-	val country: String? = null,
-
-	@field:SerializedName("rt")
-	val rt: String? = null,
-
-	@field:SerializedName("province")
-	val province: String? = null,
-
-	@field:SerializedName("rw")
-	val rw: String? = null,
-
-	@field:SerializedName("city")
-	val city: String? = null,
-
-	@field:SerializedName("street")
-	val street: String? = null,
-
-	@field:SerializedName("district")
-	val district: String? = null,
-
-	@field:SerializedName("postalCode")
-	val postalCode: String? = null,
-
-	@field:SerializedName("location")
-	val location: LocationRequest? = null,
-
-	@field:SerializedName("subDistrict")
-	val subDistrict: String? = null
+    @field:SerializedName("provinceCode") val provinceCode: String? = null,
+    @field:SerializedName("regencyCode")  val regencyCode:  String? = null,
+    @field:SerializedName("districtCode") val districtCode: String? = null,
+    @field:SerializedName("villageCode")  val villageCode:  String? = null
 )
 
 data class MotherRequest(
@@ -254,14 +228,6 @@ data class GuardianRequest(
 	val specialNeeds: List<String?>? = null
 )
 
-data class LocationRequest(
-
-	@field:SerializedName("coordinates")
-	val coordinates: List<Double?>? = null,
-
-	@field:SerializedName("type")
-	val type: String? = null
-)
 
 data class UserRequest(
     @field:SerializedName("emailVerified")

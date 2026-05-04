@@ -114,16 +114,10 @@ enum class UserType {
 }
 
 data class UserAddress(
-    val street: String?,
-    val rt: String?,
-    val rw: String?,
-    val subDistrict: String?,
-    val district: String?,
-    val city: String?,
-    val province: String?,
-    val country: String?,
-    val postalCode: String?,
-    val coordinates: Pair<Double, Double>?
+    val province: LocationItem?,
+    val regency: LocationItem?,
+    val district: LocationItem?,
+    val village: LocationItem?
 )
 
 data class GuardianInfo(
