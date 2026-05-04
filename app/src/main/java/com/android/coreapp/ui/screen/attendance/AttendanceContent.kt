@@ -21,10 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,8 +49,6 @@ import com.android.coreapp.ui.components.permission.rememberCameraPermissionRequ
 import com.android.coreapp.ui.screen.attendance.components.AttendanceStatusCard
 import com.android.coreapp.ui.screen.attendance.components.AttendanceStatusPickerDialog
 import com.android.coreapp.ui.screen.attendance.components.ClockActionButton
-import com.android.coreapp.ui.screen.attendance.components.LocationStatusBar
-import com.android.coreapp.ui.screen.attendance.components.PhotoCaptureSection
 import com.android.coreapp.ui.theme.BackgroundPaperLight
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Error
@@ -56,8 +56,10 @@ import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.Success
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
+import com.android.coreapp.ui.theme.Warning
 import java.io.File
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AttendanceContent(
     uiState: AttendanceUiState,
@@ -112,35 +114,44 @@ fun AttendanceContent(
             )
         }
     ) { paddingValues ->
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = { onEvent(AttendanceEvent.Refresh) },
+            modifier = Modifier.fillMaxSize().padding(paddingValues)
+        ) {
         Column(
             modifier = modifier
                 .fillMaxSize()
-                .padding(paddingValues)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+                .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Date & Time
-            Text(
-                text = uiState.currentDate,
-                fontFamily = CustomFontFamily,
-                fontSize = 16.sp,
-                color = TextSecondaryLight,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = uiState.currentTime,
-                fontFamily = CustomFontFamily,
-                fontSize = 48.sp,
-                fontWeight = FontWeight.Bold,
-                color = Primary,
-                textAlign = TextAlign.Center
-            )
+            // Header: Date & Time
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(vertical = 24.dp)
+            ) {
+                Text(
+                    text = uiState.currentTime,
+                    fontFamily = CustomFontFamily,
+                    fontSize = 56.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Primary,
+                    textAlign = TextAlign.Center,
+                    letterSpacing = (-1).sp
+                )
+                Text(
+                    text = uiState.currentDate,
+                    fontFamily = CustomFontFamily,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextSecondaryLight,
+                    textAlign = TextAlign.Center
+                )
+            }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Attendance Status
+            // Attendance Summary Card
             AttendanceStatusCard(
                 clockInTime = uiState.clockInTime,
                 clockOutTime = uiState.clockOutTime,
@@ -148,76 +159,95 @@ fun AttendanceContent(
                 checkOutMemo = uiState.checkOutMemo
             )
 
-            // Location Status
-            LocationStatusBar(
-                locationState = uiState.locationState,
-                latitude = uiState.latitude,
-                longitude = uiState.longitude,
-                accuracy = uiState.accuracy,
-                modifier = if (uiState.locationState == LocationFetchState.Error) {
-                    Modifier.clickable { onEvent(AttendanceEvent.RetryLocation) }
-                } else Modifier
-            )
+            // Status Indicators (Location & Zone)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Unified Location/Zone Chip
+                val (statusText, statusColor, iconRes) = when {
+                    uiState.locationState == LocationFetchState.Fetching -> 
+                        Triple("Mencari Lokasi...", Warning, R.drawable.ic_refresh_24)
+                    uiState.locationState == LocationFetchState.Error -> 
+                        Triple("Gagal Lokasi", Error, R.drawable.ic_error_24)
+                    uiState.isUserInsideZone -> 
+                        Triple("Dalam Zona", Success, R.drawable.ic_check_circle_24)
+                    else -> 
+                        Triple("Luar Zona", Error, R.drawable.ic_location_24)
+                }
 
-            // Zone Indicator
-            if (uiState.latitude != null && uiState.longitude != null) {
-                val accentColor = if (uiState.isUserInsideZone) Success else Error
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .border(1.dp, accentColor.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
-                        .background(accentColor.copy(alpha = 0.08f))
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .weight(1f)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(statusColor.copy(alpha = 0.08f))
+                        .border(1.dp, statusColor.copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                        .clickable(enabled = uiState.locationState == LocationFetchState.Error) { 
+                            onEvent(AttendanceEvent.RetryLocation) 
+                        }
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_location_24),
+                        painter = painterResource(iconRes),
                         contentDescription = null,
-                        tint = accentColor,
+                        tint = statusColor,
                         modifier = Modifier.size(16.dp)
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = if (uiState.isUserInsideZone) "Dalam Zona Sekolah" else "Di Luar Zona Sekolah",
+                        text = statusText,
                         fontFamily = CustomFontFamily,
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = accentColor,
-                        textAlign = TextAlign.Center
+                        color = statusColor
                     )
+                }
+
+                // Accuracy Chip (only if success)
+                if (uiState.locationState == LocationFetchState.Success) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(TextSecondaryLight.copy(alpha = 0.05f))
+                            .border(1.dp, TextSecondaryLight.copy(alpha = 0.1f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${uiState.accuracy?.toInt() ?: 0}m",
+                            fontFamily = CustomFontFamily,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = TextSecondaryLight
+                        )
+                    }
                 }
             }
 
-            // Photo Capture (hidden - uncomment to re-enable)
-            // if (!uiState.hasClockedOut) {
-            //     PhotoCaptureSection(
-            //         capturedPhotoUri = uiState.capturedPhotoUri,
-            //         isCameraAvailable = uiState.isCameraAvailable,
-            //         isUploading = uiState.isUploadingPhoto,
-            //         onCaptureClick = requestCameraPermission,
-            //         onRemovePhoto = { onEvent(AttendanceEvent.OnRemovePhoto) }
-            //     )
-            // }
-
+            // Main Action Card
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(24.dp),
                 colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight),
-                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFEEEEEE))
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     if (!uiState.hasClockedOut) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
+                        Column {
                             Text(
-                                text = "Catatan (Opsional)",
+                                text = "Catatan Kehadiran",
                                 fontFamily = CustomFontFamily,
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 color = TextPrimaryLight,
                                 modifier = Modifier.padding(bottom = 8.dp)
                             )
@@ -226,87 +256,102 @@ fun AttendanceContent(
                                 onValueChange = { onEvent(AttendanceEvent.OnMemoChanged(it)) },
                                 placeholder = {
                                     Text(
-                                        text = "Tambahkan catatan...",
+                                        text = "Ada pesan tambahan? (Opsional)",
                                         fontFamily = CustomFontFamily,
-                                        fontSize = 14.sp
+                                        fontSize = 14.sp,
+                                        color = TextSecondaryLight.copy(alpha = 0.6f)
                                     )
                                 },
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(96.dp),
-                                shape = RoundedCornerShape(12.dp),
-                                maxLines = 4
+                                    .height(100.dp),
+                                shape = RoundedCornerShape(16.dp),
+                                maxLines = 4,
+                                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                    unfocusedBorderColor = Color(0xFFE0E0E0),
+                                    focusedBorderColor = Primary
+                                )
                             )
                         }
                     }
 
-                    uiState.activeCountdownText?.let { countdown ->
-                        Text(
-                            text = countdown,
-                            fontFamily = CustomFontFamily,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = Primary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        // Late Warning Indicator
+                        if (uiState.lateMinutes > 0) {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(Error.copy(alpha = 0.08f))
+                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_warning_24),
+                                    contentDescription = null,
+                                    tint = Error,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = uiState.lateMessage,
+                                    fontFamily = CustomFontFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Error
+                                )
+                            }
+                        }
+
+                        uiState.activeCountdownText?.let { countdown ->
+                            Text(
+                                text = countdown,
+                                fontFamily = CustomFontFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = Primary,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+
+                        ClockActionButton(
+                            hasClockedIn = uiState.hasClockedIn,
+                            hasClockedOut = uiState.hasClockedOut,
+                            isSubmitting = uiState.isSubmitting,
+                            isLocationReady = uiState.locationState == LocationFetchState.Success,
+                            isClockInEnabled = uiState.isClockInEnabled,
+                            isClockOutEnabled = uiState.isClockOutEnabled,
+                            isWithinClockInWindow = uiState.isWithinClockInWindow,
+                            isWithinClockOutWindow = uiState.isWithinClockOutWindow,
+                            hasEnteredClockOutPeriod = uiState.hasEnteredClockOutPeriod,
+                            isOutsideZone = !uiState.isUserInsideZone,
+                            onClockIn = { onEvent(AttendanceEvent.ClockIn) },
+                            onClockOut = { onEvent(AttendanceEvent.ClockOut) },
+                            modifier = Modifier.height(56.dp)
                         )
                     }
-
-                    ClockActionButton(
-                        hasClockedIn = uiState.hasClockedIn,
-                        hasClockedOut = uiState.hasClockedOut,
-                        isSubmitting = uiState.isSubmitting,
-                        isLocationReady = uiState.locationState == LocationFetchState.Success,
-                        isClockInEnabled = uiState.isClockInEnabled,
-                        isClockOutEnabled = uiState.isClockOutEnabled,
-                        isWithinClockInWindow = uiState.isWithinClockInWindow,
-                        isWithinClockOutWindow = uiState.isWithinClockOutWindow,
-                        hasEnteredClockOutPeriod = uiState.hasEnteredClockOutPeriod,
-                        onClockIn = { onEvent(AttendanceEvent.ClockIn) },
-                        onClockOut = { onEvent(AttendanceEvent.ClockOut) }
-                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Link to History
-            Row(
+            // History Link
+            Text(
+                text = "Lihat Riwayat Presensi",
+                fontFamily = CustomFontFamily,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Primary,
                 modifier = Modifier
-                    .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(Primary.copy(alpha = 0.08f))
                     .clickable { onNavigateToHistory() }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_calendar_24),
-                        contentDescription = null,
-                        tint = Primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = "Lihat Riwayat Presensi",
-                        fontFamily = CustomFontFamily,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Primary
-                    )
-                }
-                Icon(
-                    painter = painterResource(R.drawable.ic_arrow_forward_24),
-                    contentDescription = null,
-                    tint = Primary,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+                    .padding(vertical = 8.dp, horizontal = 16.dp)
+            )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(24.dp))
         }
+        } // end PullToRefreshBox
 
         // Status Picker Dialog
         AttendanceStatusPickerDialog(

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -66,7 +67,7 @@ fun TopBarHome(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Primary.copy(alpha = 0.1f)),
+                        .background(Color.White.copy(alpha = 0.2f)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (!schoolLogoUrl.isNullOrEmpty()) {
@@ -80,7 +81,7 @@ fun TopBarHome(
                         Icon(
                             painter = painterResource(id = R.drawable.simsdig_logo),
                             contentDescription = null,
-                            tint = Color.Unspecified,
+                            tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -91,7 +92,7 @@ fun TopBarHome(
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = CustomFontFamily,
-                    color = TextPrimaryLight,
+                    color = Color.White,
                     letterSpacing = (-0.5).sp,
                     maxLines = 1
                 )
@@ -105,7 +106,7 @@ fun TopBarHome(
                 Icon(
                     painter = painterResource(id = R.drawable.ic_notification),
                     contentDescription = "Notifikasi",
-                    tint = TextPrimaryLight,
+                    tint = Color.White,
                     modifier = Modifier.size(24.dp)
                 )
             }
@@ -191,6 +192,7 @@ fun TopBarHome(
             containerColor = Color.Transparent,
             scrolledContainerColor = BackgroundPaperLight
         ),
+        windowInsets = WindowInsets(0),
         modifier = modifier
     )
 }

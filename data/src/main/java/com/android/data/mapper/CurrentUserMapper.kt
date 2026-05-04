@@ -3,6 +3,7 @@ package com.android.data.mapper
 import com.android.data.source.remote.dto.response.common.Address
 import com.android.data.source.remote.dto.response.GetCurrentUserResponse
 import com.android.data.source.remote.dto.response.common.Guardian
+import com.android.data.source.remote.dto.response.common.LocationDto
 import com.android.data.source.remote.dto.response.common.Parent
 import com.android.data.source.remote.dto.response.common.Profile
 import com.android.data.source.remote.dto.response.common.ProfileStaff
@@ -11,6 +12,7 @@ import com.android.data.source.remote.dto.response.common.ProfileTeacher
 import com.android.data.source.remote.dto.response.common.User
 import com.android.domain.model.currentuser.CurrentUser
 import com.android.domain.model.currentuser.GuardianInfo
+import com.android.domain.model.currentuser.LocationItem
 import com.android.domain.model.currentuser.ParentInfo
 import com.android.domain.model.currentuser.UserAddress
 import com.android.domain.model.currentuser.UserInfo
@@ -133,26 +135,18 @@ object CurrentUserMapper {
     }
 
     private fun Address.toUserAddress(): UserAddress {
-        val coordinates = this.location?.coordinates?.let { coords ->
-            if (coords.size >= 2) {
-                val lng = coords[0]?.toDouble()
-                val lat = coords[1]?.toDouble()
-                if (lng != null && lat != null) Pair(lng, lat) else null
-            } else null
-        }
-
         return UserAddress(
-            street = this.street,
-            rt = this.rt,
-            rw = this.rw,
-            subDistrict = this.subDistrict,
-            district = this.district,
-            city = this.city,
-            province = this.province,
-            country = this.country,
-            postalCode = this.postalCode,
-            coordinates = coordinates
+            province = this.province?.toLocationItem(),
+            regency = this.regency?.toLocationItem(),
+            district = this.district?.toLocationItem(),
+            village = this.village?.toLocationItem()
         )
+    }
+
+    private fun LocationDto.toLocationItem(): LocationItem? {
+        val c = code ?: return null
+        val n = name ?: return null
+        return LocationItem(code = c, name = n)
     }
 
     private fun Guardian.toGuardianInfo(): GuardianInfo {

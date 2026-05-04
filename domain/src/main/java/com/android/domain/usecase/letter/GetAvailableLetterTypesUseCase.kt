@@ -8,7 +8,11 @@ class GetAvailableLetterTypesUseCase(
     private val userRepository: UserRepository
 ) {
     suspend operator fun invoke(): List<LetterType> {
-        val userType = userRepository.getUserType()
+        var userType = userRepository.getUserType()
+        if (userType == UserType.UNKNOWN) {
+            runCatching { userRepository.getCurrentUser(forceRefresh = true) }
+            userType = userRepository.getUserType()
+        }
 
         return when (userType) {
             UserType.TEACHER -> listOf(

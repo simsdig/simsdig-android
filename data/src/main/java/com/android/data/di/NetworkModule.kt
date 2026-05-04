@@ -7,6 +7,7 @@ import com.android.data.source.remote.retrofit.AnnouncementApiService
 import com.android.data.source.remote.retrofit.AttendanceApiService
 import com.android.data.source.remote.retrofit.AuthApiService
 import com.android.data.source.remote.retrofit.LetterApiService
+import com.android.data.source.remote.retrofit.LocationApiService
 import com.android.data.source.remote.retrofit.SettingsApiService
 import com.android.data.source.remote.retrofit.UserApiService
 import com.android.data.utils.AuthInterceptor
@@ -135,5 +136,10 @@ val networkModule = module {
     single {
         get<Retrofit>(qualifier = named("retrofit"))
             .create(SettingsApiService::class.java)
+    }
+
+    single {
+        get<Retrofit>(qualifier = named("retrofit"))
+            .create(LocationApiService::class.java)
     }
 }

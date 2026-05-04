@@ -1,5 +1,6 @@
 package com.android.data.repository
 
+import android.content.ContentValues.TAG
 import com.android.data.mapper.CurrentUserMapper
 import com.android.data.mapper.UpdateCurrentUserMapper
 import com.android.data.mapper.UploadImageMapper
@@ -23,16 +24,20 @@ class UserRepositoryImpl(
     private val apiService: UserApiService,
     private val authPreferences: AuthPreferences
 ) : UserRepository {
+    private companion object { const val TAG = "UserRepositoryImpl" }
+
     private var cachedUser: CurrentUser? = null
     private var cacheTimestamp: Long = 0
     private val cacheValidityDuration = 5 * 60 * 1000L // 5 minutes
 
     override suspend fun getCurrentUser(forceRefresh: Boolean): Resource<CurrentUser> {
         if (!forceRefresh && isCacheValid()) {
+            Log.d(TAG, "getCurrentUser: returning cached user, type=${cachedUser?.type}")
             return Resource.Success(cachedUser!!)
         }
 
         return try {
+            Log.d(TAG, "getCurrentUser: fetching from API (forceRefresh=$forceRefresh)")
             val response = retryWithBackoff { apiService.getCurrentUser() }
 
             if (response.success == true) {
@@ -42,16 +47,20 @@ class UserRepositoryImpl(
                     cachedUser = currentUser
                     cacheTimestamp = System.currentTimeMillis()
 
+                    Log.d(TAG, "getCurrentUser: success, type=${currentUser.type}, saving to DataStore")
                     authPreferences.saveUserType(currentUser.type.name)
 
                     Resource.Success(currentUser)
                 } else {
+                    Log.w(TAG, "getCurrentUser: parse error, response.result=${response.result}")
                     Resource.Error(ErrorMessages.PARSE_ERROR)
                 }
             } else {
+                Log.w(TAG, "getCurrentUser: API returned success=false, msg=${response.message}")
                 Resource.Error(response.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
         } catch (e: Exception) {
+            Log.e(TAG, "getCurrentUser: exception", e)
             Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }
@@ -144,7 +153,9 @@ class UserRepositoryImpl(
 
     override suspend fun getUserType(): UserType {
         val typeString = authPreferences.getUserType()
-        return UserType.fromString(typeString)
+        val userType = UserType.fromString(typeString)
+        Log.d(TAG, "getUserType: raw='$typeString' -> $userType")
+        return userType
     }
 }
 

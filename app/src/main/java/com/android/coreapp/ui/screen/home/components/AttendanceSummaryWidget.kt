@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
 import com.android.coreapp.ui.theme.BackgroundPaperLight
+import com.android.coreapp.ui.theme.BackgroundDefaultLight
 import com.android.coreapp.ui.theme.CustomFontFamily
 import com.android.coreapp.ui.theme.Error
 import com.android.coreapp.ui.theme.Info
@@ -55,10 +57,8 @@ fun AttendanceSummaryWidget(
     modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
@@ -99,7 +99,7 @@ private fun SummaryLoadingContent() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(20.dp),
+            .padding(24.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
@@ -125,7 +125,7 @@ private fun SummaryErrorContent(message: String, onRetry: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(20.dp),
+            .padding(24.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -174,7 +174,7 @@ private fun SummaryEmptyContent() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(20.dp)
+            .padding(24.dp)
     ) {
         Text(
             text = "Ringkasan Bulan Ini",
@@ -218,107 +218,121 @@ private fun SummaryDataContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(24.dp)
     ) {
-        // Attendance Percentage
         Text(
-            text = "$attendancePercentage%",
+            text = "Ringkasan Bulan Ini",
             fontFamily = CustomFontFamily,
-            fontSize = 48.sp,
+            fontSize = 16.sp,
             fontWeight = FontWeight.Bold,
-            color = Success
+            color = TextPrimaryLight
         )
+        Spacer(modifier = Modifier.height(24.dp))
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Title
-        Text(
-            text = "Kehadiran",
-            fontFamily = CustomFontFamily,
-            fontSize = 14.sp,
-            color = TextSecondaryLight
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Divider
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(0.5f)
-                .height(1.dp)
-                .background(TextSecondaryLight.copy(alpha = 0.2f))
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Statistics in horizontal row
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            StatItem(
-                label = "Hadir",
-                count = summary.present,
-                color = Success,
-                modifier = Modifier.weight(1f)
-            )
-            StatItem(
-                label = "Izin",
-                count = summary.permit,
-                color = Primary,
-                modifier = Modifier.weight(1f)
-            )
-            StatItem(
-                label = "Alpha",
-                count = totalAbsent,
-                color = Error,
-                modifier = Modifier.weight(1f)
-            )
-            if (showBusinessTrip) {
-                StatItem(
-                    label = "Dinas",
-                    count = summary.businessTrip,
-                    color = Warning,
-                    modifier = Modifier.weight(1f)
+            // Left: Circular Progress
+            Box(
+                modifier = Modifier.size(100.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                // Background Track
+                CircularProgressIndicator(
+                    progress = { 1f },
+                    modifier = Modifier.fillMaxSize(),
+                    color = BackgroundDefaultLight,
+                    strokeWidth = 10.dp,
+                    trackColor = Color.Transparent
                 )
+                // Actual Progress
+                CircularProgressIndicator(
+                    progress = { attendancePercentage / 100f },
+                    modifier = Modifier.fillMaxSize(),
+                    color = Success,
+                    strokeWidth = 10.dp,
+                    trackColor = Color.Transparent
+                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "$attendancePercentage%",
+                        fontFamily = CustomFontFamily,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = TextPrimaryLight
+                    )
+                }
+            }
+            
+            // Right: Compact Vertical Stats
+            Column(
+                modifier = Modifier.padding(start = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                CompactStatRow(
+                    label = "Hadir",
+                    count = summary.present,
+                    color = Success
+                )
+                CompactStatRow(
+                    label = "Izin",
+                    count = summary.permit + summary.sick,
+                    color = Primary
+                )
+                CompactStatRow(
+                    label = "Alpha",
+                    count = totalAbsent,
+                    color = Error
+                )
+                if (showBusinessTrip) {
+                    CompactStatRow(
+                        label = "Dinas",
+                        count = summary.businessTrip,
+                        color = Warning
+                    )
+                }
             }
         }
     }
 }
 // endregion
 
-// region Stat Item (Vertical Card)
+// region Stat Row (Compact Layout)
 @Composable
-private fun StatItem(
+private fun CompactStatRow(
     label: String,
     count: Int,
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier
-            .background(
-                color = color.copy(alpha = 0.08f),
-                shape = RoundedCornerShape(12.dp)
-            )
-            .padding(vertical = 14.dp, horizontal = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(color, CircleShape)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = label,
+                fontFamily = CustomFontFamily,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextSecondaryLight
+            )
+        }
         Text(
-            text = count.toString(),
+            text = "$count Hari",
             fontFamily = CustomFontFamily,
-            fontSize = 32.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            color = color
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = label,
-            fontFamily = CustomFontFamily,
-            fontSize = 12.sp,
-            color = TextSecondaryLight
+            color = TextPrimaryLight
         )
     }
 }

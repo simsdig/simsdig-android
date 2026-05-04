@@ -118,22 +118,25 @@ class AttendanceViewModel(
             is AttendanceEvent.OnStatusPickerNoteChanged -> _uiState.update { it.copy(draftMemo = event.note) }
             is AttendanceEvent.OnStatusPickerConfirmed -> {
                 val draftStatus = _uiState.value.draftStatus
-                if (draftStatus == null) {
-                    _effect.trySend(
-                        AttendanceEffect.ShowToast(
-                            "Pilih status presensi terlebih dahulu",
-                            ToastType.WARNING
-                        )
+                val draftMemo = _uiState.value.draftMemo
+                when {
+                    draftStatus == null -> _effect.trySend(
+                        AttendanceEffect.ShowToast("Pilih status presensi terlebih dahulu", ToastType.WARNING)
                     )
-                } else {
-                    _uiState.update {
-                        it.copy(
-                            selectedStatus = draftStatus,
-                            memo = it.draftMemo,
-                            showStatusPicker = false
-                        )
+                    draftMemo.isBlank() -> _effect.trySend(
+                        AttendanceEffect.ShowToast("Keterangan wajib diisi", ToastType.WARNING)
+                    )
+                    else -> {
+                        _uiState.update {
+                            it.copy(
+                                selectedStatus = draftStatus,
+                                memo = draftMemo,
+                                showStatusPicker = false
+                            )
+                        }
+                        updateButtonStates()
+                        performClockIn()
                     }
-                    updateButtonStates()
                 }
             }
             is AttendanceEvent.OnStatusPickerDismissed -> {
@@ -146,6 +149,18 @@ class AttendanceViewModel(
                 }
                 updateButtonStates()
             }
+            is AttendanceEvent.Refresh -> performRefresh()
+        }
+    }
+
+    private fun performRefresh() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true) }
+            val settingsJob = launch { loadSettings() }
+            val locationJob = launch { fetchLocation() }
+            settingsJob.join()
+            locationJob.join()
+            _uiState.update { it.copy(isRefreshing = false) }
         }
     }
 
@@ -204,20 +219,6 @@ class AttendanceViewModel(
         previousClockInWindow = validation.isWithinCheckInWindow
         previousClockOutWindow = validation.isWithinCheckOutWindow
 
-        val stateAfterWindowUpdate = _uiState.value
-        val shouldPromptOutsideStatus = !stateAfterWindowUpdate.isUserInsideZone &&
-                stateAfterWindowUpdate.selectedStatus == null &&
-                (enteredClockInWindow && !stateAfterWindowUpdate.hasClockedIn)
-
-        if (shouldPromptOutsideStatus) {
-            _uiState.update {
-                it.copy(
-                    showStatusPicker = true,
-                    draftStatus = it.selectedStatus,
-                    draftMemo = it.memo
-                )
-            }
-        }
         updateButtonStates()
     }
 
@@ -246,13 +247,11 @@ class AttendanceViewModel(
 
         _uiState.update {
             val nextSelectedStatus = if (isInsideZone) null else it.selectedStatus
-            val shouldShowStatusPicker = !isInsideZone && requiresOutsideZoneStatus && nextSelectedStatus == null
             it.copy(
                 isUserInsideZone = isInsideZone,
                 selectedStatus = nextSelectedStatus,
                 draftStatus = if (isInsideZone) null else it.draftStatus,
-                showStatusPicker = shouldShowStatusPicker,
-                draftMemo = if (shouldShowStatusPicker) it.memo else it.draftMemo
+                showStatusPicker = false
             )
         }
 
@@ -262,12 +261,7 @@ class AttendanceViewModel(
     private fun updateButtonStates() {
         val state = _uiState.value
 
-        val hasOutsideZoneStatus = state.selectedStatus != null
-        val canProceedWithClockInLocationRule = state.isUserInsideZone || hasOutsideZoneStatus
-
-        val isClockInEnabled = state.isWithinClockInWindow &&
-                canProceedWithClockInLocationRule &&
-                !state.hasClockedIn
+        val isClockInEnabled = state.isWithinClockInWindow && !state.hasClockedIn
 
         val isClockOutEnabled = state.isWithinClockOutWindow &&
                 !state.hasClockedOut
@@ -390,7 +384,7 @@ class AttendanceViewModel(
     private fun performClockIn() {
         viewModelScope.launch {
             val state = _uiState.value
-            
+
             // Validate button is enabled
             if (!state.isClockInEnabled) {
                 _effect.trySend(
@@ -399,6 +393,12 @@ class AttendanceViewModel(
                         ToastType.ERROR
                     )
                 )
+                return@launch
+            }
+
+            // Outside zone with no status selected → open modal instead of proceeding
+            if (!state.isUserInsideZone && state.selectedStatus == null) {
+                _uiState.update { it.copy(showStatusPicker = true, draftStatus = null, draftMemo = "") }
                 return@launch
             }
 
@@ -453,7 +453,7 @@ class AttendanceViewModel(
                 lng = location.longitude,
                 memo = state.memo.ifBlank { null },
                 photoUrl = state.uploadedPhotoUrl,
-                status = null
+                status = if (state.isUserInsideZone) null else state.selectedStatus
             )
 
             // Use new enhanced ClockInUseCase with zone & time validation
@@ -473,7 +473,8 @@ class AttendanceViewModel(
                             val attendance = resource.data
                             val clockInTime = attendance?.checkInAt?.extractTime()
                                 ?: SimpleDateFormat("HH:mm", Locale("id", "ID")).format(Date())
-                            
+                            val wasOutsideZoneSubmission = state.selectedStatus != null
+
                             // Check if late
                             val lateInfo = if (settings.schedule.isNotEmpty() && attendance?.checkInAt != null) {
                                 val todaySchedule = findTodaySchedule(settings.schedule)
@@ -491,6 +492,7 @@ class AttendanceViewModel(
                                 it.copy(
                                     isSubmitting = false,
                                     hasClockedIn = true,
+                                    hasClockedOut = it.hasClockedOut || wasOutsideZoneSubmission,
                                     clockInTime = clockInTime,
                                     attendanceStatus = attendance?.status,
                                     lateMinutes = lateInfo?.lateMinutes ?: 0,

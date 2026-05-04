@@ -8,6 +8,8 @@ import com.android.domain.common.SchoolProvider
 import com.android.domain.common.Resource
 import com.android.domain.repository.SessionRepository
 import com.android.domain.usecase.auth.GetSessionUseCase
+import com.android.domain.usecase.user.GetCurrentUserUseCase
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -21,7 +23,8 @@ import kotlinx.coroutines.flow.update
 
 class LoginViewModel(
     private val getSessionUseCase: GetSessionUseCase,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val getCurrentUserUseCase: GetCurrentUserUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -83,6 +86,18 @@ class LoginViewModel(
                             sessionResp?.user?.roles?.filterNotNull()?.let {
                                 sessionRepository.saveRoles(it)
                             }
+                        }
+
+                        // Eager-load user type before navigating so screens like
+                        // LetterCreate see a populated UserType instead of UNKNOWN.
+                        try {
+                            Log.d(TAG, "Prefetching current user before NavigateToHome...")
+                            getCurrentUserUseCase().collect { resource ->
+                                Log.d(TAG, "Prefetch result: $resource")
+                            }
+                            Log.d(TAG, "Prefetch done, navigating to Home")
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Failed to prefetch current user, continuing", e)
                         }
 
                         _uiState.update {

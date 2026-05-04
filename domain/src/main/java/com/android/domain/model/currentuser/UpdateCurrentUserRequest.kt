@@ -82,16 +82,10 @@ sealed class UpdateUserProfile {
 }
 
 data class UpdateUserAddress(
-    val street: String? = null,
-    val rt: String? = null,
-    val rw: String? = null,
-    val subDistrict: String? = null,
-    val district: String? = null,
-    val city: String? = null,
-    val province: String? = null,
-    val country: String? = null,
-    val postalCode: String? = null,
-    val coordinates: Pair<Double, Double>? = null
+    val provinceCode: String? = null,
+    val regencyCode: String? = null,
+    val districtCode: String? = null,
+    val villageCode: String? = null
 )
 
 data class UpdateParentInfo(

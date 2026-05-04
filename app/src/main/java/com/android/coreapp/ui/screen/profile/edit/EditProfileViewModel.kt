@@ -10,6 +10,8 @@ import com.android.domain.repository.SessionRepository
 import com.android.domain.common.Constant
 import com.android.domain.common.Resource
 import com.android.domain.model.currentuser.CurrentUser
+import com.android.domain.model.currentuser.LocationItem
+import com.android.domain.model.currentuser.LocationLevel
 import com.android.domain.model.currentuser.UpdateCurrentUserRequest
 import com.android.domain.model.currentuser.UpdateUserAddress
 import com.android.domain.model.currentuser.UpdateUserInfo
@@ -17,6 +19,10 @@ import com.android.domain.model.currentuser.UpdateUserProfile
 import com.android.domain.model.currentuser.UserAddress
 import com.android.domain.model.currentuser.UserProfile
 import com.android.domain.model.currentuser.UserType
+import com.android.domain.usecase.location.GetDistrictsUseCase
+import com.android.domain.usecase.location.GetProvincesUseCase
+import com.android.domain.usecase.location.GetRegenciesUseCase
+import com.android.domain.usecase.location.GetVillagesUseCase
 import com.android.domain.usecase.user.GetCurrentUserUseCase
 import com.android.domain.usecase.user.UpdateCurrentUserUseCase
 import com.android.domain.usecase.user.UploadImageUseCase
@@ -31,7 +37,11 @@ class EditProfileViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val updateCurrentUserUseCase: UpdateCurrentUserUseCase,
     private val uploadImageUseCase: UploadImageUseCase,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val getProvincesUseCase: GetProvincesUseCase,
+    private val getRegenciesUseCase: GetRegenciesUseCase,
+    private val getDistrictsUseCase: GetDistrictsUseCase,
+    private val getVillagesUseCase: GetVillagesUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(EditProfileUiState())
@@ -52,12 +62,17 @@ class EditProfileViewModel(
             is EditProfileEvent.SelectField -> {
                 val field = _uiState.value.profileFields.find { it.id == event.fieldId } ?: return
                 if (!field.isEditable) return
-                
+
+                if (field.fieldType == FieldType.LOCATION_PICKER && field.locationLevel != null) {
+                    onEvent(EditProfileEvent.OpenLocationPicker(field.locationLevel))
+                    return
+                }
+
                 val initialValue = when (field.fieldType) {
                     FieldType.DATE -> parseIsoToDisplay(field.value)
                     else -> field.value
                 }
-                
+
                 _uiState.update {
                     it.copy(
                         activeFieldId = field.id,
@@ -77,9 +92,9 @@ class EditProfileViewModel(
                 } else {
                     newValue
                 }
-                
+
                 val error = activeField.validator(cleanValue)
-                
+
                 _uiState.update {
                     it.copy(
                         editingValue = cleanValue,
@@ -110,7 +125,7 @@ class EditProfileViewModel(
                     it.copy(
                         editingValue = displayDate,
                         isDatePickerVisible = false,
-                        validationError = null 
+                        validationError = null
                     )
                 }
             }
@@ -140,10 +155,40 @@ class EditProfileViewModel(
                 _uiState.update { it.copy(isCropDialogVisible = false, tempCropBitmap = null) }
             }
 
-            is EditProfileEvent.ClearToasts -> {
-                // Not really needed if handled by effects or transient state,
-                // but if using state for toasts (like in original), we clear it.
-                // Here we use Effects for toasts, so this might be unused.
+            is EditProfileEvent.ClearToasts -> {}
+
+            is EditProfileEvent.OpenLocationPicker -> {
+                _uiState.update {
+                    it.copy(
+                        activeLocationLevel = event.level,
+                        locationSearchQuery = "",
+                        locationError = null
+                    )
+                }
+                fetchLocationsFor(event.level)
+            }
+
+            is EditProfileEvent.DismissLocationPicker -> {
+                _uiState.update {
+                    it.copy(
+                        activeLocationLevel = null,
+                        locationSearchQuery = "",
+                        locationError = null
+                    )
+                }
+            }
+
+            is EditProfileEvent.SearchLocation -> {
+                _uiState.update { it.copy(locationSearchQuery = event.query) }
+            }
+
+            is EditProfileEvent.SelectLocation -> {
+                handleLocationSelected(event.level, event.item)
+            }
+
+            is EditProfileEvent.RetryLocationLoad -> {
+                _uiState.update { it.copy(locationError = null) }
+                fetchLocationsFor(event.level)
             }
         }
     }
@@ -157,7 +202,8 @@ class EditProfileViewModel(
                     }
                     is Resource.Success -> {
                         val currentUser = resource.data
-                        val fields = currentUser?.let { buildProfileFields(it) } ?: emptyList()
+                        val address = extractAddress(currentUser)
+                        val fields = currentUser?.let { buildProfileFields(it, address) } ?: emptyList()
                         val fieldsBySection = fields.groupBy { it.section }
                         _uiState.update {
                             it.copy(
@@ -165,6 +211,7 @@ class EditProfileViewModel(
                                 currentUser = currentUser,
                                 profileFields = fields,
                                 fieldsBySection = fieldsBySection,
+                                selectedAddress = address,
                                 error = null
                             )
                         }
@@ -183,10 +230,164 @@ class EditProfileViewModel(
         }
     }
 
+    private fun extractAddress(currentUser: CurrentUser?): UserAddress? {
+        return when (val profile = currentUser?.profile) {
+            is UserProfile.Student -> profile.address
+            is UserProfile.Teacher -> profile.address
+            is UserProfile.Staff -> profile.address
+            else -> null
+        }
+    }
+
+    private fun fetchLocationsFor(level: LocationLevel) {
+        viewModelScope.launch {
+            val selectedAddress = _uiState.value.selectedAddress
+            val flow = when (level) {
+                LocationLevel.PROVINCE -> getProvincesUseCase()
+                LocationLevel.REGENCY -> {
+                    val code = selectedAddress?.province?.code ?: return@launch
+                    getRegenciesUseCase(code)
+                }
+                LocationLevel.DISTRICT -> {
+                    val code = selectedAddress?.regency?.code ?: return@launch
+                    getDistrictsUseCase(code)
+                }
+                LocationLevel.VILLAGE -> {
+                    val code = selectedAddress?.district?.code ?: return@launch
+                    getVillagesUseCase(code)
+                }
+            }
+
+            flow.collect { resource ->
+                when (resource) {
+                    is Resource.Loading -> {
+                        _uiState.update { it.copy(loadingLocationLevel = level, locationError = null) }
+                    }
+                    is Resource.Success -> {
+                        val items = resource.data ?: emptyList()
+                        _uiState.update { state ->
+                            when (level) {
+                                LocationLevel.PROVINCE -> state.copy(availableProvinces = items, loadingLocationLevel = null)
+                                LocationLevel.REGENCY -> state.copy(availableRegencies = items, loadingLocationLevel = null)
+                                LocationLevel.DISTRICT -> state.copy(availableDistricts = items, loadingLocationLevel = null)
+                                LocationLevel.VILLAGE -> state.copy(availableVillages = items, loadingLocationLevel = null)
+                            }
+                        }
+                    }
+                    is Resource.Error -> {
+                        _uiState.update {
+                            it.copy(loadingLocationLevel = null, locationError = resource.message)
+                        }
+                    }
+                    else -> {}
+                }
+            }
+        }
+    }
+
+    private fun handleLocationSelected(level: LocationLevel, item: LocationItem) {
+        val current = _uiState.value.selectedAddress
+        val newAddress = when (level) {
+            LocationLevel.PROVINCE -> UserAddress(
+                province = item,
+                regency = null,
+                district = null,
+                village = null
+            )
+            LocationLevel.REGENCY -> UserAddress(
+                province = current?.province,
+                regency = item,
+                district = null,
+                village = null
+            )
+            LocationLevel.DISTRICT -> UserAddress(
+                province = current?.province,
+                regency = current?.regency,
+                district = item,
+                village = null
+            )
+            LocationLevel.VILLAGE -> UserAddress(
+                province = current?.province,
+                regency = current?.regency,
+                district = current?.district,
+                village = item
+            )
+        }
+
+        val currentUser = _uiState.value.currentUser ?: return
+        val newFields = buildProfileFields(currentUser, newAddress)
+        val newFieldsBySection = newFields.groupBy { it.section }
+
+        _uiState.update {
+            it.copy(
+                selectedAddress = newAddress,
+                profileFields = newFields,
+                fieldsBySection = newFieldsBySection,
+                activeLocationLevel = null,
+                locationSearchQuery = "",
+                availableRegencies = if (level == LocationLevel.PROVINCE) emptyList() else it.availableRegencies,
+                availableDistricts = if (level.ordinal <= LocationLevel.REGENCY.ordinal) emptyList() else it.availableDistricts,
+                availableVillages = if (level.ordinal <= LocationLevel.DISTRICT.ordinal) emptyList() else it.availableVillages
+            )
+        }
+
+        triggerAddressSave(newAddress, currentUser.type)
+    }
+
+    private fun triggerAddressSave(address: UserAddress, userType: UserType) {
+        viewModelScope.launch {
+            val updateAddress = UpdateUserAddress(
+                provinceCode = address.province?.code,
+                regencyCode = address.regency?.code,
+                districtCode = address.district?.code,
+                villageCode = address.village?.code
+            )
+
+            val updateProfile: UpdateUserProfile? = when (userType) {
+                UserType.STUDENT -> UpdateUserProfile.Student(address = updateAddress)
+                UserType.TEACHER -> UpdateUserProfile.Teacher(address = updateAddress)
+                UserType.STAFF -> UpdateUserProfile.Staff(address = updateAddress)
+                UserType.UNKNOWN -> null
+            }
+
+            val request = UpdateCurrentUserRequest(
+                type = userType,
+                profile = updateProfile
+            )
+
+            updateCurrentUserUseCase(request).collect { resource ->
+                when (resource) {
+                    is Resource.Loading -> {}
+                    is Resource.Success -> {
+                        val updatedUser = resource.data
+                        if (updatedUser != null) {
+                            val newAddress = extractAddress(updatedUser)
+                            val newFields = buildProfileFields(updatedUser, newAddress)
+                            _uiState.update {
+                                it.copy(
+                                    currentUser = updatedUser,
+                                    selectedAddress = newAddress,
+                                    profileFields = newFields,
+                                    fieldsBySection = newFields.groupBy { f -> f.section }
+                                )
+                            }
+                        }
+                        _effect.trySend(EditProfileEffect.ShowToast("Alamat tersimpan"))
+                    }
+                    is Resource.Error -> {
+                        _effect.trySend(EditProfileEffect.ShowToast(resource.message ?: "Gagal menyimpan alamat", true))
+                        loadCurrentUser(true)
+                    }
+                    else -> {}
+                }
+            }
+        }
+    }
+
     private fun saveField() {
         val activeField = _uiState.value.activeField ?: return
         val editingValue = _uiState.value.editingValue
-        
+
         val error = activeField.validator(editingValue)
         if (error != null) {
             _uiState.update { it.copy(validationError = error) }
@@ -199,22 +400,22 @@ class EditProfileViewModel(
         }
 
         val currentFields = _uiState.value.profileFields
-        val updatedFields = currentFields.map { 
-            if (it.id == activeField.id) it.copy(value = finalValue) else it 
+        val updatedFields = currentFields.map {
+            if (it.id == activeField.id) it.copy(value = finalValue) else it
         }
-        
-        _uiState.update { 
+
+        _uiState.update {
             it.copy(
                 profileFields = updatedFields,
                 fieldsBySection = updatedFields.groupBy { f -> f.section },
                 isSheetVisible = false,
                 activeFieldId = null
-            ) 
+            )
         }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true) }
-            
+
             val currentUser = _uiState.value.currentUser
             if (currentUser == null) return@launch
 
@@ -225,18 +426,20 @@ class EditProfileViewModel(
                     is Resource.Loading -> {}
                     is Resource.Success -> {
                         val updatedUser = resource.data
-                        val newFields = updatedUser?.let { buildProfileFields(it) } ?: updatedFields
+                        val address = extractAddress(updatedUser)
+                        val newFields = updatedUser?.let { buildProfileFields(it, address) } ?: updatedFields
 
                         updatedUser?.let { user ->
                             if (currentUser.user.name != user.user.name) {
                                 sessionRepository.saveUserName(user.user.name)
                             }
                         }
-                        
+
                         _uiState.update {
                             it.copy(
                                 isSaving = false,
                                 currentUser = updatedUser,
+                                selectedAddress = address,
                                 profileFields = newFields,
                                 fieldsBySection = newFields.groupBy { f -> f.section }
                             )
@@ -246,8 +449,7 @@ class EditProfileViewModel(
                     is Resource.Error -> {
                         _uiState.update { it.copy(isSaving = false) }
                         _effect.trySend(EditProfileEffect.ShowToast(resource.message ?: "Gagal menyimpan", true))
-
-                        loadCurrentUser(true) 
+                        loadCurrentUser(true)
                     }
                     else -> {}
                 }
@@ -293,7 +495,7 @@ class EditProfileViewModel(
         }
     }
 
-    private fun buildProfileFields(currentUser: CurrentUser): List<EditProfileField> {
+    private fun buildProfileFields(currentUser: CurrentUser, address: UserAddress?): List<EditProfileField> {
         val fields = mutableListOf<EditProfileField>()
         val userInfo = currentUser.user
         val profile = currentUser.profile
@@ -348,16 +550,16 @@ class EditProfileViewModel(
         )
 
         when (profile) {
-            is UserProfile.Student -> buildStudentFields(fields, profile)
-            is UserProfile.Teacher -> buildTeacherFields(fields, profile)
-            is UserProfile.Staff -> buildStaffFields(fields, profile)
+            is UserProfile.Student -> buildStudentFields(fields, profile, address)
+            is UserProfile.Teacher -> buildTeacherFields(fields, profile, address)
+            is UserProfile.Staff -> buildStaffFields(fields, profile, address)
             else -> {}
         }
 
         return fields
     }
 
-    private fun buildStudentFields(fields: MutableList<EditProfileField>, profile: UserProfile.Student) {
+    private fun buildStudentFields(fields: MutableList<EditProfileField>, profile: UserProfile.Student, address: UserAddress?) {
         fields.add(
             EditProfileField(
                 id = "nisn",
@@ -474,10 +676,8 @@ class EditProfileViewModel(
             )
         )
 
-        // Address
-        profile.address?.let { addAddressFields(fields, it) }
+        addAddressFields(fields, address)
 
-        // Physical
         fields.add(
             EditProfileField(
                 id = "height",
@@ -519,7 +719,6 @@ class EditProfileViewModel(
             )
         )
 
-        // Other
         fields.add(
             EditProfileField(
                 id = "residenceType",
@@ -607,7 +806,6 @@ class EditProfileViewModel(
             )
         )
 
-        // Family
         fields.add(
             EditProfileField(
                 id = "siblings",
@@ -634,8 +832,8 @@ class EditProfileViewModel(
         )
     }
 
-    private fun buildTeacherFields(fields: MutableList<EditProfileField>, profile: UserProfile.Teacher) {
-         fields.add(
+    private fun buildTeacherFields(fields: MutableList<EditProfileField>, profile: UserProfile.Teacher, address: UserAddress?) {
+        fields.add(
             EditProfileField(
                 id = "nuptk",
                 label = "NUPTK",
@@ -646,7 +844,6 @@ class EditProfileViewModel(
                 placeholder = "Nomor Unik Pendidik dan Tenaga Kependidikan"
             )
         )
-        
         fields.add(
             EditProfileField(
                 id = "nik",
@@ -752,46 +949,96 @@ class EditProfileViewModel(
                 placeholder = "Contoh: 021-1234567"
             )
         )
-        
-        // Employment
+
         fields.add(EditProfileField("ptkType", "Jenis PTK", profile.ptkType ?: "", R.drawable.ic_work_24, isEditable = false, section = FieldSection.EMPLOYMENT))
         fields.add(EditProfileField("ptkPosition", "Jabatan", profile.ptkPosition ?: "", R.drawable.ic_work_24, isEditable = false, section = FieldSection.EMPLOYMENT))
         fields.add(EditProfileField("ptkStatus", "Status Kepegawaian", profile.ptkStatus ?: "", R.drawable.ic_verified_24, isEditable = false, section = FieldSection.EMPLOYMENT))
         fields.add(EditProfileField("assignmentDate", "Tanggal Penugasan", profile.assignmentDate ?: "", R.drawable.ic_calendar_24, isEditable = false, section = FieldSection.EMPLOYMENT, fieldType = FieldType.DATE))
-        
-        profile.address?.let { addAddressFields(fields, it) }
+
+        addAddressFields(fields, address)
     }
 
-    private fun buildStaffFields(fields: MutableList<EditProfileField>, profile: UserProfile.Staff) {
-
+    private fun buildStaffFields(fields: MutableList<EditProfileField>, profile: UserProfile.Staff, address: UserAddress?) {
         fields.add(EditProfileField("nuptk", "NUPTK", profile.nuptk ?: "", R.drawable.ic_badge_24, isEditable = false, section = FieldSection.PERSONAL_INFO))
-
         fields.add(EditProfileField("nik", "NIK", profile.nik ?: "", R.drawable.ic_card_24, isEditable = false, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.NIK))
         fields.add(EditProfileField("npwp", "NPWP", profile.npwp ?: "", R.drawable.ic_card_24, isEditable = false, section = FieldSection.PERSONAL_INFO))
         fields.add(EditProfileField("gender", "Jenis Kelamin", profile.gender ?: "", R.drawable.ic_person_24, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.DROPDOWN, options = listOf("Laki-laki", "Perempuan"), optionValues = listOf("MALE", "FEMALE")))
         fields.add(EditProfileField("birthDate", "Tanggal Lahir", profile.birthDate ?: "", R.drawable.ic_calendar_24, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.DATE))
         fields.add(EditProfileField("religion", "Agama", profile.religion ?: "", R.drawable.ic_church_24, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.DROPDOWN, options = listOf("Islam", "Kristen", "Katolik", "Hindu", "Buddha", "Konghucu"), optionValues = listOf("ISLAM", "CHRISTIAN", "CATHOLIC", "HINDU", "BUDDHIST", "CONFUCIAN")))
         fields.add(EditProfileField("bloodType", "Golongan Darah", profile.bloodType ?: "", R.drawable.ic_favorite_24, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.DROPDOWN, options = listOf("A", "B", "AB", "O"), optionValues = listOf("A", "B", "AB", "O")))
-        fields.add(EditProfileField("phone", "No. Telepon", profile.phone ?: "", R.drawable.ic_phone_24, keyboardType = KeyboardType.Phone, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.PHONE, validator = { if(it.length in 10..15 || it.isBlank()) null else "Minimal 10 digit" }))
+        fields.add(EditProfileField("phone", "No. Telepon", profile.phone ?: "", R.drawable.ic_phone_24, keyboardType = KeyboardType.Phone, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.PHONE, validator = { if (it.length in 10..15 || it.isBlank()) null else "Minimal 10 digit" }))
         fields.add(EditProfileField("landline", "Telepon Rumah", profile.landline ?: "", R.drawable.ic_phone_24, keyboardType = KeyboardType.Phone, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.PHONE))
-        
+
         fields.add(EditProfileField("ptkType", "Jenis PTK", profile.ptkType ?: "", R.drawable.ic_work_24, isEditable = false, section = FieldSection.EMPLOYMENT))
         fields.add(EditProfileField("ptkPosition", "Jabatan", profile.ptkPosition ?: "", R.drawable.ic_work_24, isEditable = false, section = FieldSection.EMPLOYMENT))
         fields.add(EditProfileField("ptkStatus", "Status Kepegawaian", profile.ptkStatus ?: "", R.drawable.ic_verified_24, isEditable = false, section = FieldSection.EMPLOYMENT))
         fields.add(EditProfileField("assignmentDate", "Tanggal Penugasan", profile.assignmentDate ?: "", R.drawable.ic_calendar_24, isEditable = false, section = FieldSection.EMPLOYMENT, fieldType = FieldType.DATE))
-        
-        profile.address?.let { addAddressFields(fields, it) }
+
+        addAddressFields(fields, address)
     }
-    
-    private fun addAddressFields(fields: MutableList<EditProfileField>, address: UserAddress) {
-        fields.add(EditProfileField("address_street", "Jalan", address.street ?: "", R.drawable.ic_location_24, section = FieldSection.ADDRESS))
-        fields.add(EditProfileField("address_rt", "RT", address.rt ?: "", R.drawable.ic_location_24, section = FieldSection.ADDRESS, keyboardType = KeyboardType.Number))
-        fields.add(EditProfileField("address_rw", "RW", address.rw ?: "", R.drawable.ic_location_24, section = FieldSection.ADDRESS, keyboardType = KeyboardType.Number))
-        fields.add(EditProfileField("address_subDistrict", "Kelurahan/Desa", address.subDistrict ?: "", R.drawable.ic_location_24, section = FieldSection.ADDRESS))
-        fields.add(EditProfileField("address_district", "Kecamatan", address.district ?: "", R.drawable.ic_location_24, section = FieldSection.ADDRESS))
-        fields.add(EditProfileField("address_city", "Kota/Kabupaten", address.city ?: "", R.drawable.ic_location_24, section = FieldSection.ADDRESS))
-        fields.add(EditProfileField("address_province", "Provinsi", address.province ?: "", R.drawable.ic_location_24, section = FieldSection.ADDRESS))
-        fields.add(EditProfileField("address_postalCode", "Kode Pos", address.postalCode ?: "", R.drawable.ic_location_24, section = FieldSection.ADDRESS, keyboardType = KeyboardType.Number, validator = { if(it.length != 5 && it.isNotBlank()) "Kode pos harus 5 digit" else null }))
+
+    private fun addAddressFields(fields: MutableList<EditProfileField>, address: UserAddress?) {
+        val provinceEnabled = true
+        val regencyEnabled = address?.province != null
+        val districtEnabled = address?.regency != null
+        val villageEnabled = address?.district != null
+
+        fields.add(
+            EditProfileField(
+                id = "address_province",
+                label = "Provinsi",
+                value = address?.province?.name ?: "",
+                icon = R.drawable.ic_location_24,
+                section = FieldSection.ADDRESS,
+                fieldType = FieldType.LOCATION_PICKER,
+                isEditable = provinceEnabled,
+                placeholder = "Pilih provinsi",
+                locationLevel = LocationLevel.PROVINCE,
+                locationCode = address?.province?.code
+            )
+        )
+        fields.add(
+            EditProfileField(
+                id = "address_regency",
+                label = "Kabupaten/Kota",
+                value = address?.regency?.name ?: "",
+                icon = R.drawable.ic_location_24,
+                section = FieldSection.ADDRESS,
+                fieldType = FieldType.LOCATION_PICKER,
+                isEditable = regencyEnabled,
+                placeholder = if (regencyEnabled) "Pilih kabupaten/kota" else "Pilih provinsi terlebih dahulu",
+                locationLevel = LocationLevel.REGENCY,
+                locationCode = address?.regency?.code
+            )
+        )
+        fields.add(
+            EditProfileField(
+                id = "address_district",
+                label = "Kecamatan",
+                value = address?.district?.name ?: "",
+                icon = R.drawable.ic_location_24,
+                section = FieldSection.ADDRESS,
+                fieldType = FieldType.LOCATION_PICKER,
+                isEditable = districtEnabled,
+                placeholder = if (districtEnabled) "Pilih kecamatan" else "Pilih kabupaten/kota terlebih dahulu",
+                locationLevel = LocationLevel.DISTRICT,
+                locationCode = address?.district?.code
+            )
+        )
+        fields.add(
+            EditProfileField(
+                id = "address_village",
+                label = "Kelurahan/Desa",
+                value = address?.village?.name ?: "",
+                icon = R.drawable.ic_location_24,
+                section = FieldSection.ADDRESS,
+                fieldType = FieldType.LOCATION_PICKER,
+                isEditable = villageEnabled,
+                placeholder = if (villageEnabled) "Pilih kelurahan/desa" else "Pilih kecamatan terlebih dahulu",
+                locationLevel = LocationLevel.VILLAGE,
+                locationCode = address?.village?.code
+            )
+        )
     }
 
     private fun getFieldValue(fields: List<EditProfileField>, fieldId: String): String? {
@@ -814,7 +1061,7 @@ class EditProfileViewModel(
             secondaryEmail = getFieldValue(fields, "secondaryEmail")
         )
 
-        val updateAddress = buildAddressFromFields(fields)
+        val updateAddress = buildAddressFromState()
 
         val updateProfile: UpdateUserProfile? = when (userType) {
             UserType.STUDENT -> UpdateUserProfile.Student(
@@ -864,20 +1111,14 @@ class EditProfileViewModel(
         )
     }
 
-    private fun buildAddressFromFields(fields: List<EditProfileField>): UpdateUserAddress? {
-        val addressFields = fields.filter { it.id.startsWith("address_") }
-        if (addressFields.isEmpty()) return null
-        val hasAnyValue = addressFields.any { it.value.isNotBlank() }
-        if (!hasAnyValue) return null
+    private fun buildAddressFromState(): UpdateUserAddress? {
+        val address = _uiState.value.selectedAddress ?: return null
+        if (address.province == null && address.regency == null && address.district == null && address.village == null) return null
         return UpdateUserAddress(
-            street = getFieldValue(fields, "address_street"),
-            rt = getFieldValue(fields, "address_rt"),
-            rw = getFieldValue(fields, "address_rw"),
-            subDistrict = getFieldValue(fields, "address_subDistrict"),
-            district = getFieldValue(fields, "address_district"),
-            city = getFieldValue(fields, "address_city"),
-            province = getFieldValue(fields, "address_province"),
-            postalCode = getFieldValue(fields, "address_postalCode")
+            provinceCode = address.province?.code,
+            regencyCode = address.regency?.code,
+            districtCode = address.district?.code,
+            villageCode = address.village?.code
         )
     }
 }

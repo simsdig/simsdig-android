@@ -18,6 +18,12 @@ data class LetterRequest(
 	@field:SerializedName("letterType")
 	val letterType: String? = null,
 
-    @field:SerializedName("meta")
-    val meta: Map<String, Any?>? = null
+	@field:SerializedName("beginDate")
+	val beginDate: String? = null,
+
+	@field:SerializedName("endDate")
+	val endDate: String? = null,
+
+	@field:SerializedName("isPrinted")
+	val isPrinted: Boolean? = null,
 )

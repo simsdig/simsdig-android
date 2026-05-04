@@ -1,6 +1,7 @@
 package com.android.coreapp.ui.screen.profile.edit
 
 import androidx.compose.ui.text.input.KeyboardType
+import com.android.domain.model.currentuser.LocationLevel
 
 enum class FieldSection(val title: String) {
     ACCOUNT_INFO("Informasi Akun"),
@@ -20,7 +21,8 @@ enum class FieldType {
     DROPDOWN,
     NUMBER,
     NIK,
-    NISN
+    NISN,
+    LOCATION_PICKER
 }
 
 data class EditProfileField(
@@ -35,5 +37,7 @@ data class EditProfileField(
     val options: List<String> = emptyList(),
     val optionValues: List<String> = emptyList(),
     val placeholder: String = "Belum diisi",
-    val validator: (String) -> String? = { null }
+    val validator: (String) -> String? = { null },
+    val locationLevel: LocationLevel? = null,
+    val locationCode: String? = null
 )

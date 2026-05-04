@@ -4,7 +4,6 @@ import com.android.data.source.remote.dto.request.AddressRequest
 import com.android.data.source.remote.dto.request.CurrentUserRequest
 import com.android.data.source.remote.dto.request.FatherRequest
 import com.android.data.source.remote.dto.request.GuardianRequest
-import com.android.data.source.remote.dto.request.LocationRequest
 import com.android.data.source.remote.dto.request.MotherRequest
 import com.android.data.source.remote.dto.request.ProfileRequest
 import com.android.data.source.remote.dto.request.UserRequest
@@ -123,21 +122,10 @@ object UpdateCurrentUserMapper {
 
     private fun UpdateUserAddress.toAddressRequest(): AddressRequest {
         return AddressRequest(
-            street = street,
-            rt = rt,
-            rw = rw,
-            subDistrict = subDistrict,
-            district = district,
-            city = city,
-            province = province,
-            country = country,
-            postalCode = postalCode,
-            location = coordinates?.let { (lng, lat) ->
-                LocationRequest(
-                    type = "Point",
-                    coordinates = listOf(lng, lat)
-                )
-            }
+            provinceCode = provinceCode,
+            regencyCode = regencyCode,
+            districtCode = districtCode,
+            villageCode = villageCode
         )
     }
 

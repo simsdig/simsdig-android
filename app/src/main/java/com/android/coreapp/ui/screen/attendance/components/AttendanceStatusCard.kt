@@ -1,7 +1,9 @@
 package com.android.coreapp.ui.screen.attendance.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,56 +42,52 @@ fun AttendanceStatusCard(
     checkOutMemo: String? = null,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    Column(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text(
-                text = "Status Hari Ini",
-                fontFamily = CustomFontFamily,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimaryLight,
-                modifier = Modifier.padding(bottom = 12.dp)
+            StatusItem(
+                label = "Jam Masuk",
+                time = clockInTime ?: "--:--",
+                color = if (clockInTime != null) Success else TextSecondaryLight.copy(alpha = 0.3f),
+                modifier = Modifier.weight(1f)
             )
+            StatusItem(
+                label = "Jam Keluar",
+                time = clockOutTime ?: "--:--",
+                color = if (clockOutTime != null) Warning else TextSecondaryLight.copy(alpha = 0.3f),
+                modifier = Modifier.weight(1f)
+            )
+        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+        if (!checkInMemo.isNullOrBlank() || !checkOutMemo.isNullOrBlank()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(BackgroundPaperLight)
+                    .border(1.dp, Color(0xFFEEEEEE), RoundedCornerShape(16.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                StatusItem(
-                    label = "Masuk",
-                    time = clockInTime ?: "--:--",
-                    color = if (clockInTime != null) Success else TextSecondaryLight
-                )
-                StatusItem(
-                    label = "Keluar",
-                    time = clockOutTime ?: "--:--",
-                    color = if (clockOutTime != null) Warning else TextSecondaryLight
-                )
-            }
-
-            if (!checkInMemo.isNullOrBlank()) {
-                MemoInfoChip(
-                    label = "Memo Masuk",
-                    memo = checkInMemo,
-                    tint = Success,
-                    modifier = Modifier.padding(top = 12.dp)
-                )
-            }
-
-            if (!checkOutMemo.isNullOrBlank()) {
-                MemoInfoChip(
-                    label = "Memo Keluar",
-                    memo = checkOutMemo,
-                    tint = Warning,
-                    modifier = Modifier.padding(top = 8.dp)
-                )
+                if (!checkInMemo.isNullOrBlank()) {
+                    MemoInfoRow(
+                        label = "Memo Masuk",
+                        memo = checkInMemo,
+                        color = Success
+                    )
+                }
+                if (!checkOutMemo.isNullOrBlank()) {
+                    MemoInfoRow(
+                        label = "Memo Keluar",
+                        memo = checkOutMemo,
+                        color = Warning
+                    )
+                }
             }
         }
     }
@@ -99,17 +97,22 @@ fun AttendanceStatusCard(
 private fun StatusItem(
     label: String,
     time: String,
-    color: androidx.compose.ui.graphics.Color,
+    color: Color,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier,
+        modifier = modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(BackgroundPaperLight)
+            .border(1.dp, Color(0xFFEEEEEE), RoundedCornerShape(20.dp))
+            .padding(vertical = 16.dp, horizontal = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = label,
             fontFamily = CustomFontFamily,
-            fontSize = 14.sp,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
             color = TextSecondaryLight
         )
         Text(
@@ -124,42 +127,38 @@ private fun StatusItem(
 }
 
 @Composable
-private fun MemoInfoChip(
+private fun MemoInfoRow(
     label: String,
     memo: String,
-    tint: Color,
+    color: Color,
     modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(tint.copy(alpha = 0.10f))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top
     ) {
-        Icon(
-            painter = painterResource(id = R.drawable.ic_description_24),
-            contentDescription = null,
-            tint = tint,
+        Box(
             modifier = Modifier
-                .size(18.dp)
+                .size(6.dp)
+                .padding(top = 6.dp)
                 .clip(CircleShape)
+                .background(color)
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(10.dp))
         Column {
             Text(
                 text = label,
                 fontFamily = CustomFontFamily,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimaryLight
+                fontWeight = FontWeight.Bold,
+                color = color
             )
             Text(
                 text = memo,
                 fontFamily = CustomFontFamily,
                 fontSize = 13.sp,
-                color = TextSecondaryLight
+                color = TextPrimaryLight,
+                lineHeight = 18.sp
             )
         }
     }
