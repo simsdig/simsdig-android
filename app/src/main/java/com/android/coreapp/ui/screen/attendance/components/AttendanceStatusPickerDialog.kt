@@ -55,10 +55,12 @@ fun AttendanceStatusPickerDialog(
     val availableStatuses = when (userType.lowercase()) {
         "teacher", "staff", "guru", "tendik" -> listOf(
             AttendanceStatus.PERMISSION to "Izin",
-            AttendanceStatus.BUSINESS_TRIP to "Dinas"
+            AttendanceStatus.SICK to "Sakit",
+            AttendanceStatus.BUSINESS_TRIP to "Dinas Luar"
         )
         else -> listOf(
-            AttendanceStatus.PERMISSION to "Izin"
+            AttendanceStatus.PERMISSION to "Izin",
+            AttendanceStatus.SICK to "Sakit"
         )
     }
 
@@ -154,7 +156,7 @@ fun AttendanceStatusPickerDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Catatan singkat",
+                    text = "Keterangan (wajib)",
                     fontFamily = CustomFontFamily,
                     fontSize = 12.sp,
                     color = TextSecondaryLight,
@@ -172,7 +174,7 @@ fun AttendanceStatusPickerDialog(
                     shape = RoundedCornerShape(12.dp),
                     placeholder = {
                         Text(
-                            text = "Catatan singkat (opsional)",
+                            text = "Tulis alasan singkat...",
                             fontFamily = CustomFontFamily,
                             fontSize = 13.sp
                         )
@@ -205,7 +207,7 @@ fun AttendanceStatusPickerDialog(
 
                     Button(
                         onClick = onConfirm,
-                        enabled = selectedStatus != null,
+                        enabled = selectedStatus != null && note.isNotBlank(),
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp),

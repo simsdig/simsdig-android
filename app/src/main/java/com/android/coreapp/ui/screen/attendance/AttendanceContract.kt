@@ -58,7 +58,8 @@ data class AttendanceUiState(
     val uploadedPhotoUrl: String? = null,
 
     // Submission
-    val isSubmitting: Boolean = false
+    val isSubmitting: Boolean = false,
+    val isRefreshing: Boolean = false
 )
 
 enum class LocationFetchState {
@@ -82,6 +83,7 @@ sealed interface AttendanceEvent {
     data class OnStatusPickerNoteChanged(val note: String) : AttendanceEvent
     data object OnStatusPickerConfirmed : AttendanceEvent
     data object OnStatusPickerDismissed : AttendanceEvent
+    data object Refresh : AttendanceEvent
 }
 
 sealed interface AttendanceEffect {

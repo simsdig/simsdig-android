@@ -43,7 +43,7 @@ class LetterCreateViewModel(
     private val _uiState = MutableStateFlow(LetterCreateUiState())
     val uiState = _uiState.asStateFlow()
 
-    private val _effect = Channel<LetterCreateEffect>()
+    private val _effect = Channel<LetterCreateEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
     init {
@@ -367,6 +367,7 @@ class LetterCreateViewModel(
     private fun initializeOptions() {
         viewModelScope.launch {
             val availableTypes = getAvailableLetterTypesUseCase()
+            Log.d("LetterCreateVM", "initializeOptions: availableTypes.size=${availableTypes.size}")
 
             val typeOptions = availableTypes.map { type ->
                 DropdownOption(type, type.label)
@@ -529,7 +530,7 @@ class LetterCreateViewModel(
                         is Resource.Success -> {
                             _uiState.update {
                                 it.copy(
-                                    isSubmitting = true,
+                                    isSubmitting = false,
                                     submitSuccess = true
                                 )
                             }

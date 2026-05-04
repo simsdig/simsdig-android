@@ -23,10 +23,10 @@ val viewModelModule = module {
     single { LocationService(get()) }
 
     viewModel {
-        SplashViewModel(get())
+        SplashViewModel(get(), get())
     }
     viewModel {
-        LoginViewModel(get(), get())
+        LoginViewModel(get(), get(), get())
     }
     viewModel {
         SchoolSelectionViewModel(get(), get())
@@ -48,7 +48,7 @@ val viewModelModule = module {
     }
 
     viewModel {
-        EditProfileViewModel(get(), get(), get(), get())
+        EditProfileViewModel(get(), get(), get(), get(), get(), get(), get(), get())
     }
 
     viewModel {

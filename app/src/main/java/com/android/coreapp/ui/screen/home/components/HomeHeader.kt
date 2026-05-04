@@ -49,22 +49,20 @@ fun HomeHeader(
             .padding(vertical = 8.dp)
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+            modifier = Modifier.fillMaxWidth()
         ) {
             Text(
                 text = "${greetings()},",
                 fontSize = 16.sp,
                 fontFamily = CustomFontFamily,
-                color = TextSecondaryLight
+                color = Color.White.copy(alpha = 0.85f)
             )
             Text(
                 text = userName,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = CustomFontFamily,
-                color = TextPrimaryLight,
+                color = Color.White,
                 letterSpacing = (-0.5).sp
             )
         }
