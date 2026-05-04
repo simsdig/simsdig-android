@@ -29,18 +29,15 @@ object LetterMapper {
 
     // Domain to DTO (Request)
     fun toRequest(createLetter: CreateLetter): LetterRequest {
-        val meta = mutableMapOf<String, Any?>()
-        createLetter.beginDate?.let { meta["beginDate"] = it }
-        createLetter.endDate?.let { meta["endDate"] = it }
-        createLetter.isPrinted?.let { meta["isPrinted"] = it }
-
         return LetterRequest(
             reason = createLetter.reason,
             recipientIds = createLetter.recipientIds,
             attachment = createLetter.attachment,
             subject = createLetter.subject,
             letterType = createLetter.letterType,
-            meta = if (meta.isEmpty()) null else meta
+            beginDate = createLetter.beginDate,
+            endDate = createLetter.endDate,
+            isPrinted = createLetter.isPrinted,
         )
     }
 

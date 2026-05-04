@@ -129,7 +129,7 @@ class LetterRepositoryImpl (
 
     override suspend fun getListRecipients(): Resource<List<ListRecipients>> {
         return try {
-            val response = apiService.getListRecipients()
+            val response = apiService.getListRecipients(limit = 1000)
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()

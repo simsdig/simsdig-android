@@ -13,6 +13,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 
 interface LetterApiService {
 
@@ -35,7 +36,11 @@ interface LetterApiService {
     ): Response<PresignedResponse>
 
     @GET("api/letters/recipients")
-    suspend fun getListRecipients(): Response<ListRecipientsResponse>
+    suspend fun getListRecipients(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 1000,
+        @Query("search") search: String? = null
+    ): Response<ListRecipientsResponse>
 
     @POST("api/letters/{letterId}/actions")
     suspend fun updateLetter(

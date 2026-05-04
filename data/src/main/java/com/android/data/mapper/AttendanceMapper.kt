@@ -54,11 +54,11 @@ object AttendanceMapper {
         val result = response.result ?: return null
         return AttendanceSummary(
             present = result.present ?: 0,
-            late = result.late ?: 0,
-            permit = result.leave ?: 0,
+            late = 0,
+            permit = result.permit ?: 0,
             sick = result.sick ?: 0,
-            absent = result.absent ?: 0,
-            businessTrip = result.dispensation ?: 0,
+            absent = result.alpha ?: 0,
+            businessTrip = result.onDuty ?: 0,
             total = result.total ?: 0
         )
     }
