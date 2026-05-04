@@ -42,8 +42,10 @@ import com.android.coreapp.ui.components.Dimens
 import com.android.coreapp.ui.components.ImageCropDialog
 import com.android.coreapp.ui.components.LoadingOverlay
 import com.android.coreapp.ui.screen.profile.components.EditFieldSheet
+import com.android.coreapp.ui.screen.profile.components.LocationPickerBottomSheet
 import com.android.coreapp.ui.screen.profile.components.ProfileAvatar
 import com.android.coreapp.ui.screen.profile.components.ProfileFieldItem
+import com.android.domain.model.currentuser.LocationLevel
 import com.android.coreapp.ui.theme.BackgroundDefaultLight
 import com.android.coreapp.ui.theme.BackgroundPaperLight
 import com.android.coreapp.ui.theme.CustomFontFamily
@@ -267,6 +269,29 @@ fun EditProfileContent(
 
 
         
+        // Location Picker
+        if (uiState.activeLocationLevel != null) {
+            val level = uiState.activeLocationLevel
+            val (title, items, selected) = when (level) {
+                LocationLevel.PROVINCE -> Triple("Pilih Provinsi", uiState.availableProvinces, uiState.selectedAddress?.province?.code)
+                LocationLevel.REGENCY  -> Triple("Pilih Kabupaten/Kota", uiState.availableRegencies, uiState.selectedAddress?.regency?.code)
+                LocationLevel.DISTRICT -> Triple("Pilih Kecamatan", uiState.availableDistricts, uiState.selectedAddress?.district?.code)
+                LocationLevel.VILLAGE  -> Triple("Pilih Kelurahan/Desa", uiState.availableVillages, uiState.selectedAddress?.village?.code)
+            }
+            LocationPickerBottomSheet(
+                title = title,
+                items = items,
+                selectedCode = selected,
+                isLoading = uiState.loadingLocationLevel == level,
+                errorMessage = uiState.locationError,
+                searchQuery = uiState.locationSearchQuery,
+                onSearchQueryChanged = { onEvent(EditProfileEvent.SearchLocation(it)) },
+                onItemSelected = { onEvent(EditProfileEvent.SelectLocation(level, it)) },
+                onDismiss = { onEvent(EditProfileEvent.DismissLocationPicker) },
+                onRetry = { onEvent(EditProfileEvent.RetryLocationLoad(level)) }
+            )
+        }
+
         // Crop Dialog
         if (uiState.isCropDialogVisible && uiState.tempCropBitmap != null) {
             ImageCropDialog(
