@@ -16,6 +16,10 @@ import com.android.domain.usecase.letter.GetLetterDetailUseCase
 import com.android.domain.usecase.letter.GetListrecipientsUseCase
 import com.android.domain.usecase.letter.GetUserLettersUseCase
 import com.android.domain.usecase.letter.UpdateLetterUseCase
+import com.android.domain.usecase.location.GetDistrictsUseCase
+import com.android.domain.usecase.location.GetProvincesUseCase
+import com.android.domain.usecase.location.GetRegenciesUseCase
+import com.android.domain.usecase.location.GetVillagesUseCase
 import com.android.domain.usecase.settings.GetSchoolSettingsUseCase
 import com.android.domain.usecase.user.GetCurrentUserUseCase
 import com.android.domain.usecase.user.UpdateCurrentUserUseCase
@@ -48,4 +52,9 @@ val useCaseModule = module {
     factory { GetAttendanceSummaryUseCase(get()) }
 
     factory { GetSchoolSettingsUseCase(get()) }
+
+    factory { GetProvincesUseCase(get()) }
+    factory { GetRegenciesUseCase(get()) }
+    factory { GetDistrictsUseCase(get()) }
+    factory { GetVillagesUseCase(get()) }
 }
