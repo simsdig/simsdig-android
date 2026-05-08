@@ -16,8 +16,8 @@ android {
         applicationId = "com.simsdig.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -59,7 +59,7 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "true")
-            buildConfigField("String", "STAGING_BASE_URL", "\"http://10.2.0.32:3000/\"")
+            buildConfigField("String", "STAGING_BASE_URL", "\"http://10.10.13.108:3000/\"")
         }
         create("production") {
             dimension = "environment"
