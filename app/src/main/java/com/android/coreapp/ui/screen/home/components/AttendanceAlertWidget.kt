@@ -33,6 +33,7 @@ import com.android.coreapp.ui.theme.Warning
 fun AttendanceAlertWidget(
     show: Boolean,
     text: String,
+    onClick: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     if (!show) return
@@ -41,7 +42,8 @@ fun AttendanceAlertWidget(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        onClick = onClick
     ) {
         Row(
             modifier = Modifier

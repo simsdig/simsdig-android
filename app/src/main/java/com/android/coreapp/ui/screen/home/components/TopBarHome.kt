@@ -168,14 +168,6 @@ fun TopBarHome(
                             .height(1.dp)
                             .background(Color.LightGray.copy(alpha = 0.3f))
                     )
-
-                    CoreDropdownMenuItem(
-                        icon = painterResource(id = R.drawable.ic_settings_24),
-                        title = "Pengaturan",
-                        onClick = {
-                            showMenu = false
-                        }
-                    )
                     CoreDropdownMenuItem(
                         icon = painterResource(id = R.drawable.ic_logout),
                         title = "Keluar Aplikasi",
