@@ -18,6 +18,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -84,7 +85,9 @@ fun LetterDetailContent(
         },
         containerColor = BackgroundDefaultLight
     ) { innerPadding ->
-        Box(
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = { onEvent(LetterDetailEvent.Refresh) },
             modifier = modifier
                 .fillMaxSize()
                 .padding(innerPadding)
@@ -98,14 +101,14 @@ fun LetterDetailContent(
                         LoadingAnimation(modifier = Modifier.size(120.dp))
                     }
                 }
-                
+
                 uiState.letter != null -> {
                     LetterDetailView(
                         letter = uiState.letter,
                         onEvent = onEvent
                     )
                 }
-                
+
                 uiState.error != null -> {
                     ErrorView(error = uiState.error)
                 }

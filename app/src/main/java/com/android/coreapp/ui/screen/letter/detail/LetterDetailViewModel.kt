@@ -21,10 +21,16 @@ class LetterDetailViewModel(
     private val _effect = Channel<LetterDetailEffect>()
     val effect = _effect.receiveAsFlow()
 
+    private var currentLetterId: String? = null
+
     fun onEvent(event: LetterDetailEvent) {
         when (event) {
             is LetterDetailEvent.LoadDetail -> {
-                getDetailLetter(event.id)
+                currentLetterId = event.id
+                getDetailLetter(event.id, isRefresh = false)
+            }
+            is LetterDetailEvent.Refresh -> {
+                currentLetterId?.let { getDetailLetter(it, isRefresh = true) }
             }
             is LetterDetailEvent.NavigateBack -> {
                 sendEffect(LetterDetailEffect.NavigateBack)
@@ -35,15 +41,19 @@ class LetterDetailViewModel(
         }
     }
 
-    private fun getDetailLetter(id: String) {
+    private fun getDetailLetter(id: String, isRefresh: Boolean) {
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null) }
+            if (isRefresh) {
+                _uiState.update { it.copy(isRefreshing = true, error = null) }
+            } else {
+                _uiState.update { it.copy(isLoading = true, error = null) }
+            }
             when (val result = getLetterDetailUseCase(id)) {
                 is Resource.Success -> {
-                    _uiState.update { it.copy(isLoading = false, letter = result.data) }
+                    _uiState.update { it.copy(isLoading = false, isRefreshing = false, letter = result.data) }
                 }
                 is Resource.Error -> {
-                    _uiState.update { it.copy(isLoading = false, error = result.message) }
+                    _uiState.update { it.copy(isLoading = false, isRefreshing = false, error = result.message) }
                     sendEffect(LetterDetailEffect.ShowToast(result.message ?: "An error occurred"))
                 }
                 is Resource.Loading -> {

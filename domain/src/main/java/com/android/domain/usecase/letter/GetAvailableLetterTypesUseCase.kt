@@ -9,7 +9,7 @@ class GetAvailableLetterTypesUseCase(
 ) {
     suspend operator fun invoke(): List<LetterType> {
         var userType = userRepository.getUserType()
-        if (userType == UserType.UNKNOWN) {
+        if (userType == UserType.GENERAL) {
             runCatching { userRepository.getCurrentUser(forceRefresh = true) }
             userType = userRepository.getUserType()
         }
@@ -28,6 +28,8 @@ class GetAvailableLetterTypesUseCase(
                 LetterType.CUSTOM
             )
             UserType.STAFF -> listOf(
+                LetterType.DUTY_ASSIGNMENT,
+                LetterType.EXIT_PERMIT,
                 LetterType.CUSTOM
             )
             else -> emptyList()
