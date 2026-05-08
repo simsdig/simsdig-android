@@ -16,4 +16,7 @@ interface LocationApiService {
 
     @GET("api/villages")
     suspend fun getVillages(@Query("districtCode") districtCode: String): LocationListResponse
+
+    @GET("api/countries")
+    suspend fun getCountries(): LocationListResponse
 }

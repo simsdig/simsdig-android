@@ -8,4 +8,5 @@ interface LocationRepository {
     suspend fun getRegencies(provinceCode: String): Resource<List<LocationItem>>
     suspend fun getDistricts(regencyCode: String): Resource<List<LocationItem>>
     suspend fun getVillages(districtCode: String): Resource<List<LocationItem>>
+    suspend fun getCountries(): Resource<List<LocationItem>>
 }

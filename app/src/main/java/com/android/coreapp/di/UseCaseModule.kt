@@ -16,6 +16,7 @@ import com.android.domain.usecase.letter.GetLetterDetailUseCase
 import com.android.domain.usecase.letter.GetListrecipientsUseCase
 import com.android.domain.usecase.letter.GetUserLettersUseCase
 import com.android.domain.usecase.letter.UpdateLetterUseCase
+import com.android.domain.usecase.location.GetCountriesUseCase
 import com.android.domain.usecase.location.GetDistrictsUseCase
 import com.android.domain.usecase.location.GetProvincesUseCase
 import com.android.domain.usecase.location.GetRegenciesUseCase
@@ -57,4 +58,5 @@ val useCaseModule = module {
     factory { GetRegenciesUseCase(get()) }
     factory { GetDistrictsUseCase(get()) }
     factory { GetVillagesUseCase(get()) }
+    factory { GetCountriesUseCase(get()) }
 }

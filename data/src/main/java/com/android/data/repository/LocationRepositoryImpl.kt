@@ -13,6 +13,7 @@ class LocationRepositoryImpl(
 ) : LocationRepository {
 
     private var cachedProvinces: List<LocationItem>? = null
+    private var cachedCountries: List<LocationItem>? = null
     private val regencyCache = mutableMapOf<String, List<LocationItem>>()
     private val districtCache = mutableMapOf<String, List<LocationItem>>()
     private val villageCache = mutableMapOf<String, List<LocationItem>>()
@@ -59,6 +60,18 @@ class LocationRepositoryImpl(
             val response = retryWithBackoff { apiService.getVillages(districtCode) }
             val items = LocationMapper.toDomain(response.result)
             villageCache[districtCode] = items
+            Resource.Success(items)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun getCountries(): Resource<List<LocationItem>> {
+        cachedCountries?.let { return Resource.Success(it) }
+        return try {
+            val response = retryWithBackoff { apiService.getCountries() }
+            val items = LocationMapper.toDomain(response.result)
+            cachedCountries = items
             Resource.Success(items)
         } catch (e: Exception) {
             Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
