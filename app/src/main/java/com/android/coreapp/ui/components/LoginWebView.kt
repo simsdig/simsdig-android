@@ -34,12 +34,14 @@ fun LoginWebView(
     url: String,
     modifier: Modifier = Modifier,
     onTokenReceived: (token: String) -> Unit = {},
+    onWebViewCreated: (() -> Unit)? = null,
     onPageStarted: ((url: String) -> Unit)? = null,
     onPageFinished: ((url: String) -> Unit)? = null,
     onError: ((error: String) -> Unit)? = null,
 ) {
     var webView: WebView? by remember { mutableStateOf(null) }
     var hasExtractedToken by remember { mutableStateOf(false) }
+    var hasInjectedLoginStyle by remember(url) { mutableStateOf(false) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -67,6 +69,7 @@ fun LoginWebView(
         AndroidView(
             factory = { context ->
                 WebView(context).apply {
+                    onWebViewCreated?.invoke()
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
@@ -97,13 +100,16 @@ fun LoginWebView(
                             url?.let { currentUrl ->
                                 onPageFinished?.invoke(currentUrl)
 
-                                view?.evaluateJavascript("""
-                                    (function() {
-                                        var style = document.createElement('style');
-                                        style.innerHTML = 'body { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 0; box-sizing: border-box; } form { width: 100%; }';
-                                        document.head.appendChild(style);
-                                    })();
-                                """.trimIndent(), null)
+                                if (!hasInjectedLoginStyle && currentUrl.contains("/login")) {
+                                    hasInjectedLoginStyle = true
+                                    view?.evaluateJavascript("""
+                                        (function() {
+                                            var style = document.createElement('style');
+                                            style.innerHTML = 'body { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 0; box-sizing: border-box; } form { width: 100%; }';
+                                            document.head.appendChild(style);
+                                        })();
+                                    """.trimIndent(), null)
+                                }
                             }
                         }
 
