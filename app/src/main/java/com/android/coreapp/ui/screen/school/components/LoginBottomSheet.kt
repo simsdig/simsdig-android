@@ -1,5 +1,6 @@
 package com.android.coreapp.ui.screen.school.components
 
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -27,6 +28,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,12 +48,14 @@ import com.android.coreapp.ui.theme.DividerLight
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginBottomSheet(
     loginUrl: String,
     schoolName: String,
+    openedAtElapsedMs: Long?,
     onDismiss: () -> Unit,
     onTokenReceived: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -60,7 +64,19 @@ fun LoginBottomSheet(
         skipPartiallyExpanded = true
     )
 
+    val perfTag = "LoginBottomSheetPerf"
     var isPageLoading by remember { mutableStateOf(true) }
+    var shouldComposeWebView by remember(loginUrl) { mutableStateOf(false) }
+
+    LaunchedEffect(loginUrl, openedAtElapsedMs) {
+        isPageLoading = true
+        shouldComposeWebView = false
+        val openedAt = openedAtElapsedMs ?: SystemClock.elapsedRealtime()
+        Log.d(perfTag, "Sheet visible in ${SystemClock.elapsedRealtime() - openedAt}ms")
+        delay(180)
+        shouldComposeWebView = true
+        Log.d(perfTag, "WebView initialization enabled at ${SystemClock.elapsedRealtime() - openedAt}ms")
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -132,23 +148,54 @@ fun LoginBottomSheet(
                     .fillMaxSize()
                     .navigationBarsPadding()
             ) {
-                LoginWebView(
-                    url = loginUrl,
-                    modifier = Modifier.fillMaxSize(),
-                    onTokenReceived = onTokenReceived,
-                    onPageStarted = { url ->
-                        isPageLoading = true
-                        Log.d("LoginBottomSheet", "Page started: $url")
-                    },
-                    onPageFinished = { url ->
-                        isPageLoading = false
-                        Log.d("LoginBottomSheet", "Page finished: $url")
-                    },
-                    onError = { error ->
-                        isPageLoading = false
-                        Log.e("LoginBottomSheet", "WebView error: $error")
+                if (shouldComposeWebView) {
+                    LoginWebView(
+                        url = loginUrl,
+                        modifier = Modifier.fillMaxSize(),
+                        onTokenReceived = onTokenReceived,
+                        onWebViewCreated = {
+                            val openedAt = openedAtElapsedMs
+                            if (openedAt != null) {
+                                Log.d(
+                                    perfTag,
+                                    "AndroidView factory created in ${SystemClock.elapsedRealtime() - openedAt}ms"
+                                )
+                            }
+                        },
+                        onPageStarted = { url ->
+                            isPageLoading = true
+                            val openedAt = openedAtElapsedMs
+                            if (openedAt != null) {
+                                Log.d(
+                                    perfTag,
+                                    "onPageStarted in ${SystemClock.elapsedRealtime() - openedAt}ms | $url"
+                                )
+                            } else {
+                                Log.d("LoginBottomSheet", "Page started: $url")
+                            }
+                        },
+                        onPageFinished = { url ->
+                            isPageLoading = false
+                            Log.d("LoginBottomSheet", "Page finished: $url")
+                        },
+                        onError = { error ->
+                            isPageLoading = false
+                            Log.e("LoginBottomSheet", "WebView error: $error")
+                        }
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Menyiapkan halaman login...",
+                            fontFamily = CustomFontFamily,
+                            fontSize = 14.sp,
+                            color = TextSecondaryLight
+                        )
                     }
-                )
+                }
             }
         }
     }
