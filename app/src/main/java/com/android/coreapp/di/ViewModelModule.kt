@@ -48,7 +48,7 @@ val viewModelModule = module {
     }
 
     viewModel {
-        EditProfileViewModel(get(), get(), get(), get(), get(), get(), get(), get())
+        EditProfileViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get())
     }
 
     viewModel {

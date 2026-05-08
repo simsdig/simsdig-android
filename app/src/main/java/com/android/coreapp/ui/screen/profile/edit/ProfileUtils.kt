@@ -7,21 +7,23 @@ import java.util.TimeZone
 fun parseIsoToDisplay(isoDate: String): String {
     if (isoDate.isBlank()) return ""
     return try {
-        // Try parsing with full ISO format including milliseconds
+        val utc = TimeZone.getTimeZone("UTC")
+
         val isoFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.getDefault())
-        isoFormat.timeZone = TimeZone.getTimeZone("UTC")
-        
-        // Fallback format for yyyy-MM-dd
+        isoFormat.timeZone = utc
+
         val simpleFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-        
+        simpleFormat.timeZone = utc
+
         val outputFormat = SimpleDateFormat("d MMMM yyyy", Locale("id", "ID"))
-        
+        outputFormat.timeZone = utc
+
         val date = try {
             isoFormat.parse(isoDate)
         } catch (e: Exception) {
             simpleFormat.parse(isoDate)
         }
-        
+
         date?.let { outputFormat.format(it) } ?: isoDate
     } catch (e: Exception) {
         isoDate
@@ -31,10 +33,14 @@ fun parseIsoToDisplay(isoDate: String): String {
 fun parseDisplayToIso(displayDate: String): String {
     if (displayDate.isBlank()) return ""
     return try {
+        val utc = TimeZone.getTimeZone("UTC")
+
         val inputFormat = SimpleDateFormat("d MMMM yyyy", Locale("id", "ID"))
+        inputFormat.timeZone = utc
+
         val outputFormat = SimpleDateFormat("yyyy-MM-dd'T'00:00:00.000'Z'", Locale.getDefault())
-        outputFormat.timeZone = TimeZone.getTimeZone("UTC")
-        
+        outputFormat.timeZone = utc
+
         val date = inputFormat.parse(displayDate)
         date?.let { outputFormat.format(it) } ?: displayDate
     } catch (e: Exception) {

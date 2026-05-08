@@ -109,7 +109,7 @@ fun EditProfileScreen(
             message = toastMessage ?: "",
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 80.dp) 
+                .padding(top = 96.dp) 
         )
 
         ErrorToast(
@@ -117,7 +117,7 @@ fun EditProfileScreen(
             message = toastMessage ?: "",
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 80.dp)
+                .padding(top = 96.dp)
         )
     }
 }

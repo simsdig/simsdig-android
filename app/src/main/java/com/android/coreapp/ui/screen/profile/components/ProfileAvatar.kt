@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -33,21 +34,25 @@ fun ProfileAvatar(
     name: String,
     isUploading: Boolean,
     onCameraClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    size: Dp = 120.dp
 ) {
+    val circleSize = size * (100f / 120f)
+    val imageSize = size * (94f / 120f)
+    val badgeSize = size * (36f / 120f)
+    val badgeOffset = size * (4f / 120f)
+    val initFontSize = (size.value * (32f / 120f)).sp
+    val iconSize = size * (20f / 120f)
+
     Box(
-        modifier = modifier.size(120.dp),
+        modifier = modifier.size(size),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .size(100.dp)
+                .size(circleSize)
                 .clip(CircleShape)
-                .border(
-                    Dimens.AVATAR_BORDER,
-                    Primary,
-                    CircleShape
-                )
+                .border(Dimens.AVATAR_BORDER, Primary, CircleShape)
                 .background(AvatarDefaultLight),
             contentAlignment = Alignment.Center
         ) {
@@ -56,14 +61,14 @@ fun ProfileAvatar(
                     model = imageUrl,
                     contentDescription = "Foto Profil",
                     modifier = Modifier
-                        .size(94.dp)
+                        .size(imageSize)
                         .clip(CircleShape),
                     contentScale = ContentScale.Crop
                 )
             } else {
                 Text(
                     text = name.take(2).uppercase(),
-                    fontSize = 32.sp,
+                    fontSize = initFontSize,
                     fontWeight = FontWeight.Bold,
                     fontFamily = CustomFontFamily,
                     color = Primary
@@ -73,9 +78,9 @@ fun ProfileAvatar(
 
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(badgeSize)
                 .align(Alignment.BottomEnd)
-                .offset(x = (-4).dp, y = (-4).dp)
+                .offset(x = -badgeOffset, y = -badgeOffset)
                 .clip(CircleShape)
                 .background(Primary)
                 .clickable { onCameraClick() },
@@ -83,7 +88,7 @@ fun ProfileAvatar(
         ) {
             if (isUploading) {
                 CircularProgressIndicator(
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(iconSize),
                     color = Color.White,
                     strokeWidth = 2.dp
                 )
@@ -92,7 +97,7 @@ fun ProfileAvatar(
                     painter = painterResource(id = R.drawable.ic_camera_24),
                     contentDescription = "Ganti Foto",
                     tint = Color.White,
-                    modifier = Modifier.size(Dimens.ICON_SIZE)
+                    modifier = Modifier.size(iconSize)
                 )
             }
         }

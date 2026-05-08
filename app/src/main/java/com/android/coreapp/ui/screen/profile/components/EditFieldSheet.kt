@@ -1,16 +1,21 @@
 package com.android.coreapp.ui.screen.profile.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -23,14 +28,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.ButtonCustom
+import com.android.coreapp.ui.components.DatePickerField
 import com.android.coreapp.ui.components.DropdownField
 import com.android.coreapp.ui.components.DropdownOption
-import com.android.coreapp.ui.components.TextInputField
-import com.android.coreapp.ui.components.PhoneNumberField
 import com.android.coreapp.ui.components.NumberTextField
-import com.android.coreapp.ui.components.DatePickerField
+import com.android.coreapp.ui.components.PhoneNumberField
+import com.android.coreapp.ui.components.TextInputField
 import com.android.coreapp.ui.screen.profile.edit.EditProfileField
 import com.android.coreapp.ui.screen.profile.edit.FieldType
+import com.android.coreapp.ui.screen.profile.edit.formatPhoneForDisplay
 import com.android.coreapp.ui.screen.profile.edit.parseDisplayToIso
 import com.android.coreapp.ui.screen.profile.edit.parseIsoToDisplay
 import com.android.coreapp.ui.theme.CustomFontFamily
@@ -46,12 +52,13 @@ fun EditFieldSheet(
     onValueChange: (String) -> Unit,
     onCancel: () -> Unit,
     onSave: () -> Unit,
+    onClear: () -> Unit,
     onDateClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier) {
         Text(
-            text = "Edit ${field.label}",
+            text = field.label,
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
             fontFamily = CustomFontFamily,
@@ -64,25 +71,20 @@ fun EditFieldSheet(
             FieldType.PHONE -> {
                 PhoneNumberField(
                     label = field.label,
-                    value = value,
+                    value = if (value.startsWith("62")) formatPhoneForDisplay(value) else value,
                     onValueChange = onValueChange,
                     isError = validationError != null,
-                    errorMessage = validationError,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
             FieldType.DATE -> {
                 val isoValue = parseDisplayToIso(value)
-                val simpleIso = if(isoValue.contains("T")) isoValue.split("T")[0] else isoValue
-
+                val simpleIso = if (isoValue.contains("T")) isoValue.split("T")[0] else isoValue
                 DatePickerField(
                     label = field.label,
                     value = value,
                     initialDate = simpleIso,
-                    onDateSelected = { isoDate ->
-                        val displayDate = parseIsoToDisplay(isoDate)
-                        onValueChange(displayDate)
-                    },
+                    onDateSelected = { isoDate -> onValueChange(parseIsoToDisplay(isoDate)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -90,9 +92,7 @@ fun EditFieldSheet(
                 val currentIndex = field.optionValues.indexOf(value)
                 val displayValue = if (currentIndex >= 0 && currentIndex < field.options.size) {
                     field.options[currentIndex]
-                } else {
-                    value
-                }
+                } else value
 
                 DropdownField(
                     label = field.label,
@@ -102,14 +102,46 @@ fun EditFieldSheet(
                         val selectedIndex = field.options.indexOf(newDisplayValue)
                         val newValue = if (selectedIndex >= 0 && selectedIndex < field.optionValues.size) {
                             field.optionValues[selectedIndex]
-                        } else {
-                            newDisplayValue
-                        }
+                        } else newDisplayValue
                         onValueChange(newValue)
                     },
                     isError = validationError != null,
                     modifier = Modifier.fillMaxWidth()
                 )
+            }
+            FieldType.MULTI_SELECT -> {
+                val selectedSet = value.split(",").filter { it.isNotBlank() }.toHashSet()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    field.options.forEachIndexed { index, option ->
+                        val optVal = field.optionValues.getOrElse(index) { option }
+                        val isChecked = optVal in selectedSet
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val newSet = selectedSet.toMutableSet()
+                                    if (isChecked) newSet.remove(optVal) else newSet.add(optVal)
+                                    onValueChange(newSet.joinToString(","))
+                                }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(checked = isChecked, onCheckedChange = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = option,
+                                fontSize = 14.sp,
+                                fontFamily = CustomFontFamily,
+                                color = TextPrimaryLight
+                            )
+                        }
+                    }
+                }
             }
             FieldType.NUMBER, FieldType.NIK, FieldType.NISN -> {
                 NumberTextField(
@@ -155,7 +187,7 @@ fun EditFieldSheet(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -173,9 +205,8 @@ fun EditFieldSheet(
                     color = TextSecondaryLight
                 )
             }
-
             ButtonCustom(
-                text = "Simpan",
+                text = "Selesai",
                 onClick = onSave,
                 enabled = validationError == null,
                 modifier = Modifier.weight(1f)

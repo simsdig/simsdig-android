@@ -1,8 +1,6 @@
 package com.android.coreapp.ui.screen.profile.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,24 +11,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
-import com.android.coreapp.ui.components.Dimens
 import com.android.coreapp.ui.screen.profile.edit.EditProfileField
 import com.android.coreapp.ui.screen.profile.edit.FieldType
 import com.android.coreapp.ui.screen.profile.edit.formatPhoneForDisplay
 import com.android.coreapp.ui.screen.profile.edit.parseIsoToDisplay
 import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.DividerLight
 import com.android.coreapp.ui.theme.Primary
 import com.android.coreapp.ui.theme.TextPrimaryLight
 import com.android.coreapp.ui.theme.TextSecondaryLight
@@ -38,107 +34,116 @@ import com.android.coreapp.ui.theme.TextSecondaryLight
 @Composable
 fun ProfileFieldItem(
     field: EditProfileField,
-    icon: Painter,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
-    val displayValue = if (field.value.isBlank()) {
-        field.placeholder
-    } else {
-        getDisplayValue(field)
-    }
+    val displayValue = getDisplayValue(field)
+    val isEmpty = field.value.isBlank() || field.value == "-"
+    val isEditable = field.isEditable && onClick != null
 
-    val valueColor = when {
-        field.value.isBlank() -> TextSecondaryLight.copy(alpha = 0.6f)
-        !field.isEditable -> TextSecondaryLight
-        else -> TextPrimaryLight
-    }
-
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(onClick = onClick)
-                } else {
-                    Modifier
-                }
-            )
-            .padding(
-                horizontal = Dimens.SECTION_HEADER_PADDING,
-                vertical = Dimens.FIELD_VERTICAL_PADDING
-            ),
-        verticalAlignment = Alignment.CenterVertically
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .size(Dimens.ICON_CONTAINER_SIZE)
-                .clip(RoundedCornerShape(Dimens.ICON_CONTAINER_RADIUS))
-                .background(if (field.isEditable) Primary.copy(alpha = 0.1f) else DividerLight),
-            contentAlignment = Alignment.Center
+        Text(
+            text = field.label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            fontFamily = CustomFontFamily,
+            color = TextSecondaryLight
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            when {
+                isEmpty && isEditable -> {
+                    AddChip()
+                }
+                isEmpty -> {
+                    Text(
+                        text = "—",
+                        fontSize = 15.sp,
+                        fontFamily = CustomFontFamily,
+                        color = TextSecondaryLight.copy(alpha = 0.45f)
+                    )
+                }
+                else -> {
+                    Text(
+                        text = displayValue,
+                        fontSize = 15.sp,
+                        fontFamily = CustomFontFamily,
+                        color = TextPrimaryLight,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (isEditable) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_arrow_forward_24),
+                            contentDescription = null,
+                            tint = Primary.copy(alpha = 0.5f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AddChip() {
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = Primary.copy(alpha = 0.08f)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                painter = icon,
+                painter = painterResource(id = R.drawable.ic_add_24),
                 contentDescription = null,
-                tint = if (field.isEditable) Primary else TextSecondaryLight,
-                modifier = Modifier.size(Dimens.ICON_SIZE)
+                tint = Primary,
+                modifier = Modifier.size(14.dp)
             )
-        }
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        Column(
-            modifier = Modifier.weight(1f)
-        ) {
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
-                text = field.label,
+                text = "Tambah",
                 fontSize = 12.sp,
                 fontFamily = CustomFontFamily,
-                color = TextSecondaryLight
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = displayValue,
-                fontSize = 15.sp,
-                fontWeight = if (field.value.isBlank()) FontWeight.Normal else FontWeight.Medium,
-                fontFamily = CustomFontFamily,
-                color = valueColor
-            )
-        }
-
-        if (field.isEditable) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_edit_24),
-                contentDescription = "Edit ${field.label}",
-                tint = Primary.copy(alpha = 0.7f),
-                modifier = Modifier.size(Dimens.ICON_SIZE)
+                color = Primary,
+                fontWeight = FontWeight.Medium
             )
         }
     }
 }
 
 private fun getDisplayValue(field: EditProfileField): String {
-    if (field.value.isBlank()) return field.placeholder
+    if (field.value.isBlank() || field.value == "-") return field.placeholder
 
     return when (field.fieldType) {
         FieldType.DROPDOWN -> {
             val index = field.optionValues.indexOf(field.value)
-            if (index >= 0 && index < field.options.size) {
-                field.options[index]
-            } else {
-                field.value
-            }
+            if (index >= 0 && index < field.options.size) field.options[index] else field.value
+        }
+        FieldType.MULTI_SELECT -> {
+            val selectedValues = field.value.split(",").filter { it.isNotBlank() }
+            selectedValues.mapNotNull { v ->
+                val idx = field.optionValues.indexOf(v)
+                if (idx >= 0) field.options.getOrNull(idx) else null
+            }.joinToString(", ").ifBlank { field.value }
         }
         FieldType.DATE -> parseIsoToDisplay(field.value)
         FieldType.PHONE -> formatPhoneForDisplay(field.value)
-        FieldType.NUMBER -> {
-            when (field.id) {
-                "height" -> "${field.value} cm"
-                "weight" -> "${field.value} kg"
-                "distance" -> "${field.value} km"
-                "travelTime" -> "${field.value} menit"
-                else -> field.value
-            }
+        FieldType.NUMBER -> when (field.id) {
+            "height" -> "${field.value} cm"
+            "weight" -> "${field.value} kg"
+            "distance" -> "${field.value} km"
+            "travelTime" -> "${field.value} menit"
+            else -> field.value
         }
         else -> field.value
     }
