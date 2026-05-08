@@ -17,217 +17,298 @@ data class CurrentUserRequest(
 data class ProfileRequest(
 
 	@field:SerializedName("birthOrder")
-	val birthOrder: Int? = null,
+	val birthOrder: Patchable<Int> = Patchable.Unset,
 
 	@field:SerializedName("siblings")
-	val siblings: Int? = null,
+	val siblings: Patchable<Int> = Patchable.Unset,
 
 	@field:SerializedName("distance")
-	val distance: Int? = null,
+	val distance: Patchable<Int> = Patchable.Unset,
 
 	@field:SerializedName("gender")
-	val gender: String? = null,
+	val gender: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("father")
-	val father: FatherRequest? = null,
+	val father: Patchable<FatherRequest> = Patchable.Unset,
 
 	@field:SerializedName("transportationMode")
-	val transportationMode: String? = null,
+	val transportationMode: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("bloodType")
-	val bloodType: String? = null,
+	val bloodType: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("specialNeeds")
-	val specialNeeds: List<String?>? = null,
+	val specialNeeds: Patchable<List<String>> = Patchable.Unset,
 
 	@field:SerializedName("nik")
-	val nik: String? = null,
+	val nik: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("mother")
-	val mother: MotherRequest? = null,
+	val mother: Patchable<MotherRequest> = Patchable.Unset,
 
 	@field:SerializedName("birthPlace")
-	val birthPlace: String? = null,
+	val birthPlace: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("residenceType")
-	val residenceType: String? = null,
-
-	@field:SerializedName("id")
-	val id: String? = null,
+	val residenceType: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("guardian")
-	val guardian: GuardianRequest? = null,
+	val guardian: Patchable<GuardianRequest> = Patchable.Unset,
 
 	@field:SerializedName("nipd")
-	val nipd: String? = null,
+	val nipd: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("height")
-	val height: Int? = null,
+	val height: Patchable<Int> = Patchable.Unset,
 
 	@field:SerializedName("travelTime")
-	val travelTime: Int? = null,
+	val travelTime: Patchable<Int> = Patchable.Unset,
 
 	@field:SerializedName("headCircumference")
-	val headCircumference: Int? = null,
+	val headCircumference: Patchable<Int> = Patchable.Unset,
 
 	@field:SerializedName("address")
-	val address: AddressRequest? = null,
+	val address: Patchable<AddressRequest> = Patchable.Unset,
 
 	@field:SerializedName("nisn")
-	val nisn: String? = null,
+	val nisn: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("numberOfSiblings")
-	val numberOfSiblings: Int? = null,
+	val numberOfSiblings: Patchable<Int> = Patchable.Unset,
 
 	@field:SerializedName("weight")
-	val weight: Int? = null,
-
-	@field:SerializedName("userId")
-	val userId: String? = null,
+	val weight: Patchable<Int> = Patchable.Unset,
 
 	@field:SerializedName("birthDate")
-	val birthDate: String? = null,
+	val birthDate: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("familyCardNumber")
-	val familyCardNumber: String? = null,
+	val familyCardNumber: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("religion")
-	val religion: String? = null,
+	val religion: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("skhun")
-	val skhun: String? = null,
+	val skhun: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("birthCertificateNumber")
-	val birthCertificateNumber: String? = null,
+	val birthCertificateNumber: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("dream")
-	val dream: String? = null,
+	val dream: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("phone")
-	val phone: String? = null,
+	val phone: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("landline")
-	val landline: String? = null,
+	val landline: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("hobby")
- 	val hobby: String? = null,
+	val hobby: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("nuptk")
-	val nuptk: String? = null,
+	val nuptk: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("npwp")
-	val npwp: String? = null,
+	val npwp: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("ptkType")
-	val ptkType: String? = null,
+	val ptkType: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("ptkPosition")
-	val ptkPosition: String? = null,
+	val ptkPosition: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("ptkStatus")
-	val ptkStatus: String? = null,
+	val ptkStatus: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("assignmentDate")
-	val assignmentDate: String? = null
+	val assignmentDate: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("nickname")
+	val nickname: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("nationality")
+	val nationality: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("familyStatus")
+	val familyStatus: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("stepSiblings")
+	val stepSiblings: Patchable<Int> = Patchable.Unset,
+
+	@field:SerializedName("adoptedSiblings")
+	val adoptedSiblings: Patchable<Int> = Patchable.Unset,
+
+	@field:SerializedName("registrationType")
+	val registrationType: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("entryDate")
+	val entryDate: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("hasFormalPaud")
+	val hasFormalPaud: Patchable<Boolean> = Patchable.Unset,
+
+	@field:SerializedName("hasNonFormalPaud")
+	val hasNonFormalPaud: Patchable<Boolean> = Patchable.Unset,
+
+	@field:SerializedName("languageAtHome")
+	val languageAtHome: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("elementarySchool")
+	val elementarySchool: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("juniorHighSchool")
+	val juniorHighSchool: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("seniorHighSchool")
+	val seniorHighSchool: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("taxName")
+	val taxName: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("employmentStatus")
+	val employmentStatus: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("maritalStatus")
+	val maritalStatus: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("spouseName")
+	val spouseName: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("spouseNip")
+	val spouseNip: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("spouseOccupation")
+	val spouseOccupation: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("nip")
+	val nip: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("taxNumber")
+	val taxNumber: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("kpsPkh")
+	val kpsPkh: Patchable<Boolean> = Patchable.Unset,
+
+	@field:SerializedName("kip")
+	val kip: Patchable<Boolean> = Patchable.Unset,
+
+	@field:SerializedName("pip")
+	val pip: Patchable<Boolean> = Patchable.Unset
 )
 
 data class FatherRequest(
 
 	@field:SerializedName("income")
-	val income: String? = null,
+	val income: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("nik")
-	val nik: String? = null,
+	val nik: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("birthPlace")
-	val birthPlace: String? = null,
+	val birthPlace: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("education")
-	val education: String? = null,
+	val education: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("occupation")
-	val occupation: String? = null,
+	val occupation: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("phone")
-	val phone: String? = null,
+	val phone: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("name")
-	val name: String? = null,
+	val name: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("birthDate")
-	val birthDate: String? = null,
+	val birthDate: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("specialNeeds")
-	val specialNeeds: List<String?>? = null
+	val specialNeeds: Patchable<List<String>> = Patchable.Unset
 )
 
 data class AddressRequest(
-    @field:SerializedName("provinceCode") val provinceCode: String? = null,
-    @field:SerializedName("regencyCode")  val regencyCode:  String? = null,
-    @field:SerializedName("districtCode") val districtCode: String? = null,
-    @field:SerializedName("villageCode")  val villageCode:  String? = null
+    @field:SerializedName("street") val street: Patchable<String> = Patchable.Unset,
+    @field:SerializedName("rt") val rt: Patchable<String> = Patchable.Unset,
+    @field:SerializedName("rw") val rw: Patchable<String> = Patchable.Unset,
+    @field:SerializedName("village") val village: Patchable<LocationItemRequest> = Patchable.Unset,
+    @field:SerializedName("district") val district: Patchable<LocationItemRequest> = Patchable.Unset,
+    @field:SerializedName("regency") val city: Patchable<LocationItemRequest> = Patchable.Unset,
+    @field:SerializedName("province") val province: Patchable<LocationItemRequest> = Patchable.Unset,
+    @field:SerializedName("country") val country: Patchable<LocationItemRequest> = Patchable.Unset,
+    @field:SerializedName("postalCode") val postalCode: Patchable<String> = Patchable.Unset,
+    @field:SerializedName("location") val location: Patchable<LocationRequest> = Patchable.Unset
+)
+
+data class LocationItemRequest(
+    @field:SerializedName("code") val code: String? = null,
+    @field:SerializedName("name") val name: String? = null
+)
+
+data class LocationRequest(
+    @field:SerializedName("latitude") val latitude: Double? = null,
+    @field:SerializedName("longitude") val longitude: Double? = null
 )
 
 data class MotherRequest(
 
 	@field:SerializedName("income")
-	val income: String? = null,
+	val income: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("nik")
-	val nik: String? = null,
+	val nik: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("birthPlace")
-	val birthPlace: String? = null,
+	val birthPlace: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("education")
-	val education: String? = null,
+	val education: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("occupation")
-	val occupation: String? = null,
+	val occupation: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("phone")
-	val phone: String? = null,
+	val phone: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("name")
-	val name: String? = null,
+	val name: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("birthDate")
-	val birthDate: String? = null,
+	val birthDate: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("specialNeeds")
-	val specialNeeds: List<String?>? = null
+	val specialNeeds: Patchable<List<String>> = Patchable.Unset
 )
 
 data class GuardianRequest(
 
 	@field:SerializedName("income")
-	val income: String? = null,
+	val income: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("nik")
-	val nik: String? = null,
+	val nik: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("birthPlace")
-	val birthPlace: String? = null,
+	val birthPlace: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("education")
-	val education: String? = null,
+	val education: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("occupation")
-	val occupation: String? = null,
+	val occupation: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("phone")
-	val phone: String? = null,
+	val phone: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("name")
-	val name: String? = null,
+	val name: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("birthDate")
-	val birthDate: String? = null,
+	val birthDate: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("specialNeeds")
-	val specialNeeds: List<String?>? = null
+	val specialNeeds: Patchable<List<String>> = Patchable.Unset
 )
-
 
 data class UserRequest(
     @field:SerializedName("emailVerified")
@@ -240,7 +321,7 @@ data class UserRequest(
     val createdAt: String? = null,
 
     @field:SerializedName("secondaryEmail")
-    val secondaryEmail: String? = null,
+    val secondaryEmail: Patchable<String> = Patchable.Unset,
 
     @field:SerializedName("permissions")
     val permissions: List<String?>? = null,

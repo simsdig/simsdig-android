@@ -3,6 +3,7 @@ package com.android.data.di
 import com.android.data.BuildConfig
 import com.android.data.source.remote.dto.deserializer.ResultDeserializer
 import com.android.data.source.remote.dto.response.Result
+import com.android.data.source.remote.serializer.PatchableTypeAdapterFactory
 import com.android.data.source.remote.retrofit.AnnouncementApiService
 import com.android.data.source.remote.retrofit.AttendanceApiService
 import com.android.data.source.remote.retrofit.AuthApiService
@@ -30,6 +31,7 @@ val networkModule = module {
     single<Gson> {
         GsonBuilder()
             .registerTypeAdapter(Result::class.java, ResultDeserializer())
+            .registerTypeAdapterFactory(PatchableTypeAdapterFactory())
             .create()
     }
 

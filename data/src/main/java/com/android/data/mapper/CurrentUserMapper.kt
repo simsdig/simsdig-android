@@ -24,7 +24,7 @@ object CurrentUserMapper {
     fun toDomain(response: GetCurrentUserResponse): CurrentUser? {
         val result = response.result ?: return null
         val user = result.user ?: return null
-        val profile = result.profile ?: return null
+        val profile = result.profile ?: Profile.Unknown
 
         return CurrentUser(
             user = user.toUserInfo(),
@@ -52,7 +52,7 @@ object CurrentUserMapper {
             is Profile.Student -> this.data.toUserProfileStudent()
             is Profile.Teacher -> this.data.toUserProfileTeacher()
             is Profile.Staff -> this.data.toUserProfileStaff()
-            is Profile.Unknown -> UserProfile.Unknown
+            is Profile.Unknown -> UserProfile.General
         }
     }
 
@@ -69,6 +69,7 @@ object CurrentUserMapper {
             bloodType = this.bloodType,
             religion = this.religion,
             phone = this.phone,
+            landline = this.landline,
             address = this.address?.toUserAddress(),
             familyCardNumber = this.familyCardNumber,
             birthCertificateNumber = this.birthCertificateNumber,
@@ -79,11 +80,29 @@ object CurrentUserMapper {
             travelTime = this.travelTime,
             weight = this.weight,
             height = this.height,
+            headCircumference = this.headCircumference,
             siblings = this.siblings,
             numberOfSiblings = this.numberOfSiblings,
+            stepSiblings = this.stepSiblings,
+            adoptedSiblings = this.adoptedSiblings,
             birthOrder = this.birthOrder,
             hobby = this.hobby,
             dream = this.dream,
+            nickname = this.nickname,
+            nationality = this.nationality,
+            familyStatus = this.familyStatus,
+            skhun = this.skhun,
+            registrationType = this.registrationType,
+            entryDate = this.entryDate,
+            hasFormalPaud = this.hasFormalPaud,
+            hasNonFormalPaud = this.hasNonFormalPaud,
+            languageAtHome = this.languageAtHome,
+            elementarySchool = this.elementarySchool,
+            juniorHighSchool = this.juniorHighSchool,
+            seniorHighSchool = this.seniorHighSchool,
+            kpsPkh = this.kpsPkh,
+            kip = this.kip,
+            pip = this.pip,
             father = this.father?.toParentInfo(),
             mother = this.mother?.toParentInfo(),
             guardian = this.guardian?.toGuardianInfo()
@@ -96,8 +115,11 @@ object CurrentUserMapper {
             userId = this.userId ?: "",
             nuptk = this.nuptk,
             nik = this.nik,
+            nip = this.nip,
+            taxNumber = this.taxNumber,
             npwp = this.npwp,
             gender = this.gender,
+            birthPlace = this.birthPlace,
             birthDate = this.birthDate,
             bloodType = this.bloodType,
             religion = this.religion,
@@ -108,7 +130,17 @@ object CurrentUserMapper {
             ptkType = this.ptkType,
             ptkPosition = this.ptkPosition,
             ptkStatus = this.ptkStatus,
-            assignmentDate = this.assignmentDate
+            assignmentDate = this.assignmentDate,
+            taxName = this.taxName,
+            employmentStatus = this.employmentStatus,
+            maritalStatus = this.maritalStatus,
+            spouseName = this.spouseName,
+            spouseNip = this.spouseNip,
+            spouseOccupation = this.spouseOccupation,
+            nationality = this.nationality,
+            specialNeeds = this.specialNeeds?.filterNotNull(),
+            father = this.father?.toParentInfo(),
+            mother = this.mother?.toParentInfo()
         )
     }
 
@@ -118,8 +150,11 @@ object CurrentUserMapper {
             userId = this.userId ?: "",
             nuptk = this.nuptk,
             nik = this.nik,
+            nip = this.nip,
+            taxNumber = this.taxNumber,
             npwp = this.npwp,
             gender = this.gender,
+            birthPlace = this.birthPlace,
             birthDate = this.birthDate,
             bloodType = this.bloodType,
             religion = this.religion,
@@ -130,7 +165,17 @@ object CurrentUserMapper {
             ptkType = this.ptkType,
             ptkPosition = this.ptkPosition,
             ptkStatus = this.ptkStatus,
-            assignmentDate = this.assignmentDate
+            assignmentDate = this.assignmentDate,
+            taxName = this.taxName,
+            employmentStatus = this.employmentStatus,
+            maritalStatus = this.maritalStatus,
+            spouseName = this.spouseName,
+            spouseNip = this.spouseNip,
+            spouseOccupation = this.spouseOccupation,
+            nationality = this.nationality,
+            specialNeeds = this.specialNeeds?.filterNotNull(),
+            father = this.father?.toParentInfo(),
+            mother = this.mother?.toParentInfo()
         )
     }
 
@@ -139,7 +184,12 @@ object CurrentUserMapper {
             province = this.province?.toLocationItem(),
             regency = this.regency?.toLocationItem(),
             district = this.district?.toLocationItem(),
-            village = this.village?.toLocationItem()
+            village = this.village?.toLocationItem(),
+            street = this.street,
+            rt = this.rt,
+            rw = this.rw,
+            country = this.country?.toLocationItem(),
+            postalCode = this.postalCode
         )
     }
 
