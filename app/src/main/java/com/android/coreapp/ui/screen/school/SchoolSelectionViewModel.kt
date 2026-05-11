@@ -1,5 +1,6 @@
 package com.android.coreapp.ui.screen.school
 
+import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -78,13 +79,18 @@ class SchoolSelectionViewModel(
     private fun openLoginSheet() {
         val school = _uiState.value.selectedSchool ?: return
         SchoolProvider.setCurrentBaseUrl(school.domain)
-        _uiState.update { it.copy(showLoginSheet = true) }
+        _uiState.update {
+            it.copy(
+                showLoginSheet = true,
+                loginSheetOpenedAtElapsedMs = SystemClock.elapsedRealtime()
+            )
+        }
     }
 
     private fun dismissLogin() {
         SchoolProvider.setCurrentBaseUrl(null)
         _uiState.update {
-            it.copy(showLoginSheet = false)
+            it.copy(showLoginSheet = false, loginSheetOpenedAtElapsedMs = null)
         }
     }
 
@@ -132,6 +138,7 @@ class SchoolSelectionViewModel(
                                 isLoading = false,
                                 isLoggedIn = true,
                                 showLoginSheet = false,
+                                loginSheetOpenedAtElapsedMs = null,
                                 errorMessage = null
                             )
                         }
@@ -146,6 +153,7 @@ class SchoolSelectionViewModel(
                             it.copy(
                                 isLoading = false,
                                 showLoginSheet = false,
+                                loginSheetOpenedAtElapsedMs = null,
                                 errorMessage = "Gagal memuat sesi: ${result.message}"
                             )
                         }

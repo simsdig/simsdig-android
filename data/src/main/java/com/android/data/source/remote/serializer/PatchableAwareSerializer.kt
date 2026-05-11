@@ -1,0 +1,72 @@
+package com.android.data.source.remote.serializer
+
+import android.util.Log
+import com.android.data.source.remote.dto.request.Patchable
+import com.google.gson.Gson
+import com.google.gson.TypeAdapter
+import com.google.gson.TypeAdapterFactory
+import com.google.gson.annotations.SerializedName
+import com.google.gson.reflect.TypeToken
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonWriter
+import java.lang.reflect.Modifier
+
+class PatchableTypeAdapterFactory : TypeAdapterFactory {
+
+    @Suppress("UNCHECKED_CAST")
+    override fun <T : Any?> create(gson: Gson, type: TypeToken<T>): TypeAdapter<T>? {
+        val rawType = type.rawType
+        if (!rawType.name.startsWith("com.android.data.source.remote.dto.request")) return null
+        if (Patchable::class.java.isAssignableFrom(rawType)) return null
+
+        return object : TypeAdapter<T>() {
+            override fun write(out: JsonWriter, value: T?) {
+                if (value == null) { out.nullValue(); return }
+                out.beginObject()
+                var klass: Class<*>? = value.javaClass
+                while (klass != null && klass != Any::class.java) {
+                    for (field in klass.declaredFields) {
+                        if (Modifier.isStatic(field.modifiers)) continue
+                        field.isAccessible = true
+                        val serializedName = field.getAnnotation(SerializedName::class.java)?.value
+                            ?: continue
+                        val fieldValue = try {
+                            field.get(value)
+                        } catch (e: Exception) {
+                            Log.e("PatchableSerializer", "Cannot read field $serializedName", e)
+                            continue
+                        }
+                        when (fieldValue) {
+                            is Patchable.Unset -> { /* omit key */ }
+                            is Patchable.Null -> {
+                                out.name(serializedName)
+                                out.nullValue()
+                            }
+                            is Patchable.Value<*> -> {
+                                out.name(serializedName)
+                                val inner = fieldValue.value
+                                if (inner == null) {
+                                    out.nullValue()
+                                } else {
+                                    gson.toJson(inner, inner.javaClass, out)
+                                }
+                            }
+                            null -> { /* omit non-Patchable null */ }
+                            else -> {
+                                out.name(serializedName)
+                                gson.toJson(fieldValue, fieldValue.javaClass, out)
+                            }
+                        }
+                    }
+                    klass = klass.superclass
+                }
+                out.endObject()
+            }
+
+            override fun read(`in`: JsonReader): T? {
+                `in`.skipValue()
+                return null
+            }
+        } as TypeAdapter<T>
+    }
+}

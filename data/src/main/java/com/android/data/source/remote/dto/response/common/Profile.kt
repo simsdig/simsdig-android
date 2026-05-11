@@ -105,7 +105,55 @@ data class ProfileStudent(
 	val landline: String? = null,
 
 	@field:SerializedName("hobby")
-	val hobby: String? = null
+	val hobby: String? = null,
+
+	@field:SerializedName("nickname")
+	val nickname: String? = null,
+
+	@field:SerializedName("nationality")
+	val nationality: String? = null,
+
+	@field:SerializedName("familyStatus")
+	val familyStatus: String? = null,
+
+	@field:SerializedName("stepSiblings")
+	val stepSiblings: Int? = null,
+
+	@field:SerializedName("adoptedSiblings")
+	val adoptedSiblings: Int? = null,
+
+	@field:SerializedName("registrationType")
+	val registrationType: String? = null,
+
+	@field:SerializedName("entryDate")
+	val entryDate: String? = null,
+
+	@field:SerializedName("hasFormalPaud")
+	val hasFormalPaud: Boolean? = null,
+
+	@field:SerializedName("hasNonFormalPaud")
+	val hasNonFormalPaud: Boolean? = null,
+
+	@field:SerializedName("languageAtHome")
+	val languageAtHome: String? = null,
+
+	@field:SerializedName("elementarySchool")
+	val elementarySchool: String? = null,
+
+	@field:SerializedName("juniorHighSchool")
+	val juniorHighSchool: String? = null,
+
+	@field:SerializedName("seniorHighSchool")
+	val seniorHighSchool: String? = null,
+
+	@field:SerializedName("kpsPkh")
+	val kpsPkh: Boolean? = null,
+
+	@field:SerializedName("kip")
+	val kip: Boolean? = null,
+
+	@field:SerializedName("pip")
+	val pip: Boolean? = null
 )
 
 data class ProfileTeacher(
@@ -119,6 +167,12 @@ data class ProfileTeacher(
     @field:SerializedName("nuptk")
     val nuptk: String? = null,
 
+    @field:SerializedName("nip")
+    val nip: String? = null,
+
+    @field:SerializedName("taxNumber")
+    val taxNumber: String? = null,
+
     @field:SerializedName("npwp")
     val npwp: String? = null,
 
@@ -130,6 +184,9 @@ data class ProfileTeacher(
 
     @field:SerializedName("userId")
     val userId: String? = null,
+
+    @field:SerializedName("birthPlace")
+    val birthPlace: String? = null,
 
     @field:SerializedName("birthDate")
     val birthDate: String? = null,
@@ -159,7 +216,37 @@ data class ProfileTeacher(
     val landline: String? = null,
 
     @field:SerializedName("ptkStatus")
-    val ptkStatus: String? = null
+    val ptkStatus: String? = null,
+
+    @field:SerializedName("taxName")
+    val taxName: String? = null,
+
+    @field:SerializedName("employmentStatus")
+    val employmentStatus: String? = null,
+
+    @field:SerializedName("maritalStatus")
+    val maritalStatus: String? = null,
+
+    @field:SerializedName("spouseName")
+    val spouseName: String? = null,
+
+    @field:SerializedName("spouseNip")
+    val spouseNip: String? = null,
+
+    @field:SerializedName("spouseOccupation")
+    val spouseOccupation: String? = null,
+
+    @field:SerializedName("nationality")
+    val nationality: String? = null,
+
+    @field:SerializedName("specialNeeds")
+    val specialNeeds: List<String?>? = null,
+
+    @field:SerializedName("father")
+    val father: Parent? = null,
+
+    @field:SerializedName("mother")
+    val mother: Parent? = null
 )
 
 data class ProfileStaff(
@@ -173,6 +260,12 @@ data class ProfileStaff(
     @field:SerializedName("nuptk")
     val nuptk: String? = null,
 
+    @field:SerializedName("nip")
+    val nip: String? = null,
+
+    @field:SerializedName("taxNumber")
+    val taxNumber: String? = null,
+
     @field:SerializedName("npwp")
     val npwp: String? = null,
 
@@ -184,6 +277,9 @@ data class ProfileStaff(
 
     @field:SerializedName("userId")
     val userId: String? = null,
+
+    @field:SerializedName("birthPlace")
+    val birthPlace: String? = null,
 
     @field:SerializedName("birthDate")
     val birthDate: String? = null,
@@ -213,6 +309,36 @@ data class ProfileStaff(
     val landline: String? = null,
 
     @field:SerializedName("ptkStatus")
-    val ptkStatus: String? = null
+    val ptkStatus: String? = null,
+
+    @field:SerializedName("taxName")
+    val taxName: String? = null,
+
+    @field:SerializedName("employmentStatus")
+    val employmentStatus: String? = null,
+
+    @field:SerializedName("maritalStatus")
+    val maritalStatus: String? = null,
+
+    @field:SerializedName("spouseName")
+    val spouseName: String? = null,
+
+    @field:SerializedName("spouseNip")
+    val spouseNip: String? = null,
+
+    @field:SerializedName("spouseOccupation")
+    val spouseOccupation: String? = null,
+
+    @field:SerializedName("nationality")
+    val nationality: String? = null,
+
+    @field:SerializedName("specialNeeds")
+    val specialNeeds: List<String?>? = null,
+
+    @field:SerializedName("father")
+    val father: Parent? = null,
+
+    @field:SerializedName("mother")
+    val mother: Parent? = null
 )
 

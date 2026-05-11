@@ -136,6 +136,7 @@ class HomeViewModel(
     fun onEvent(event: HomeEvent) {
         when (event) {
             is HomeEvent.LoadUserData -> loadUserData()
+            is HomeEvent.Refresh -> refreshAll()
             is HomeEvent.LoadAttendanceStatus -> loadTodayAttendance(forceRefresh = true)
             is HomeEvent.LoadAttendanceSummary -> loadAttendanceSummary(forceRefresh = true)
             is HomeEvent.OnLogoutClick -> logout()
@@ -219,36 +220,26 @@ class HomeViewModel(
                 return
             }
         }
+        viewModelScope.launch { collectTodayAttendance() }
+    }
 
-        viewModelScope.launch {
-            getTodayAttendanceUseCase().collect { resource ->
-                when (resource) {
-                    is Resource.Loading -> {
-                        _uiState.update {
-                            it.copy(isAttendanceLoading = true, attendanceError = null)
-                        }
-                    }
-                    is Resource.Success -> {
-                        lastAttendanceFetchTime = System.currentTimeMillis()
-                        _uiState.update {
-                            it.copy(
-                                isAttendanceLoading = false,
-                                todayAttendance = resource.data,
-                                attendanceError = null
-                            )
-                        }
-                    }
-                    is Resource.Error -> {
-                        Log.e(TAG, "Failed to load today attendance: ${resource.message}")
-                        _uiState.update {
-                            it.copy(
-                                isAttendanceLoading = false,
-                                attendanceError = resource.message
-                            )
-                        }
-                    }
-                    else -> {}
+    private suspend fun collectTodayAttendance() {
+        getTodayAttendanceUseCase().collect { resource ->
+            when (resource) {
+                is Resource.Loading -> {
+                    _uiState.update { it.copy(isAttendanceLoading = true, attendanceError = null) }
                 }
+                is Resource.Success -> {
+                    lastAttendanceFetchTime = System.currentTimeMillis()
+                    _uiState.update {
+                        it.copy(isAttendanceLoading = false, todayAttendance = resource.data, attendanceError = null)
+                    }
+                }
+                is Resource.Error -> {
+                    Log.e(TAG, "Failed to load today attendance: ${resource.message}")
+                    _uiState.update { it.copy(isAttendanceLoading = false, attendanceError = resource.message) }
+                }
+                else -> {}
             }
         }
     }
@@ -262,38 +253,40 @@ class HomeViewModel(
                 return
             }
         }
+        viewModelScope.launch { collectAttendanceSummary() }
+    }
 
-        viewModelScope.launch {
-            getAttendanceSummaryUseCase().collect { resource ->
-                when (resource) {
-                    is Resource.Loading -> {
-                        _uiState.update {
-                            it.copy(isSummaryLoading = true, summaryError = null)
-                        }
-                    }
-                    is Resource.Success -> {
-                        lastSummaryFetchTime = System.currentTimeMillis()
-                        _uiState.update {
-                            it.copy(
-                                isSummaryLoading = false,
-                                attendanceSummary = resource.data,
-                                summaryError = null
-                            )
-                        }
-                    }
-                    is Resource.Error -> {
-                        Log.e(TAG, "Failed to load attendance summary: ${resource.message}")
-                        _uiState.update {
-                            it.copy(
-                                isSummaryLoading = false,
-                                summaryError = resource.message
-                            )
-                        }
-                    }
-                    else -> {}
+    private suspend fun collectAttendanceSummary() {
+        getAttendanceSummaryUseCase().collect { resource ->
+            when (resource) {
+                is Resource.Loading -> {
+                    _uiState.update { it.copy(isSummaryLoading = true, summaryError = null) }
                 }
+                is Resource.Success -> {
+                    lastSummaryFetchTime = System.currentTimeMillis()
+                    _uiState.update {
+                        it.copy(isSummaryLoading = false, attendanceSummary = resource.data, summaryError = null)
+                    }
+                }
+                is Resource.Error -> {
+                    Log.e(TAG, "Failed to load attendance summary: ${resource.message}")
+                    _uiState.update { it.copy(isSummaryLoading = false, summaryError = resource.message) }
+                }
+                else -> {}
             }
         }
+    }
+
+    private fun refreshAll() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRefreshing = true) }
+            val j1 = launch { collectTodayAttendance() }
+            val j2 = launch { collectAttendanceSummary() }
+            j1.join()
+            j2.join()
+            _uiState.update { it.copy(isRefreshing = false) }
+        }
+        loadUserData()
     }
 
     private fun loadSchoolSettings() {

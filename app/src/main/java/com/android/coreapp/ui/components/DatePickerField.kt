@@ -44,6 +44,7 @@ import com.android.coreapp.ui.theme.WhiteNeutral
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 @Composable
 fun DatePickerField(
@@ -154,7 +155,9 @@ private fun DatePickerDialogComponent(
     onDismiss: () -> Unit,
     dateFormat: String
 ) {
-    val dateFormatter = SimpleDateFormat(dateFormat, Locale.getDefault())
+    val dateFormatter = SimpleDateFormat(dateFormat, Locale.getDefault()).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
 
     val initialMillis = try {
         initialDate?.let { dateFormatter.parse(it)?.time }

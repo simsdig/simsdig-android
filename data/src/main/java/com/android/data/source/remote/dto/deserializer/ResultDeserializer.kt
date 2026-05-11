@@ -30,7 +30,8 @@ class ResultDeserializer : JsonDeserializer<Result> {
 
         val jsonObject = json.asJsonObject
 
-        val type = jsonObject.get("type")?.asString
+        val typeElement = jsonObject.get("type")
+        val type = if (typeElement == null || typeElement.isJsonNull) null else typeElement.asString
 
         val user = jsonObject.get("user")?.let { userElement ->
             context.deserialize<User>(userElement, User::class.java)

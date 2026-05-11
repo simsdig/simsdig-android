@@ -5,12 +5,16 @@ import com.android.domain.model.currentuser.LocationLevel
 
 enum class FieldSection(val title: String) {
     ACCOUNT_INFO("Informasi Akun"),
-    PERSONAL_INFO("Data Diri"),
+    STUDENT_IDENTITY("Identitas Siswa"),
+    STUDENT_LIFE("Kehidupan Siswa"),
+    PERSONAL_INFO("Data Pribadi"),
     ADDRESS("Alamat"),
     PHYSICAL_DATA("Data Fisik"),
-    EMPLOYMENT("Informasi Kepegawaian"),
+    EMPLOYMENT("Informasi Pekerjaan"),
     OTHER_INFO("Informasi Lainnya"),
-    FAMILY_INFO("Data Keluarga")
+    FAMILY_INFO("Data Keluarga"),
+    EDUCATION_HISTORY("Akademik"),
+    MARITAL_INFO("Data Keluarga")
 }
 
 enum class FieldType {
@@ -19,10 +23,12 @@ enum class FieldType {
     PHONE,
     DATE,
     DROPDOWN,
+    MULTI_SELECT,
     NUMBER,
     NIK,
     NISN,
-    LOCATION_PICKER
+    LOCATION_PICKER,
+    COUNTRY_PICKER
 }
 
 data class EditProfileField(

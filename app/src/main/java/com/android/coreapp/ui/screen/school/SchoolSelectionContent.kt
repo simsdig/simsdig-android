@@ -301,6 +301,7 @@ fun SchoolSelectionContent(
             LoginBottomSheet(
                 loginUrl = loginUrl,
                 schoolName = uiState.selectedSchool.name,
+                openedAtElapsedMs = uiState.loginSheetOpenedAtElapsedMs,
                 onDismiss = { onEvent(SchoolSelectionEvent.OnLoginDismissed) },
                 onTokenReceived = { token ->
                     onEvent(SchoolSelectionEvent.OnTokenReceived(token))
@@ -310,7 +311,7 @@ fun SchoolSelectionContent(
 
         // App Version
         Text(
-            text = "Versi 1.0.1",
+            text = "Versi 1.1.0",
             fontFamily = CustomFontFamily,
             fontSize = 12.sp,
             color = TextSecondaryLight,

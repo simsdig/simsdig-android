@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -56,9 +58,13 @@ fun HomeContent(
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = BackgroundDefaultLight,
-    ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize()) {
-            // Warna gradient diperpanjang ke belakang status bar agar tidak terputus
+        contentWindowInsets = WindowInsets(0.dp),
+    ) { _ ->
+        PullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = { onEvent(HomeEvent.Refresh) },
+            modifier = Modifier.fillMaxSize()
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -69,7 +75,7 @@ fun HomeContent(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
+                    .statusBarsPadding()
                     .verticalScroll(scrollState)
             ) {
                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -113,7 +119,8 @@ fun HomeContent(
                                     "Anda belum melakukan presensi hari ini"
                                 } else {
                                     "Anda belum melakukan presensi keluar hari ini"
-                                }
+                                },
+                                onClick = { onEvent(HomeEvent.OnMenuClick("attendance")) }
                             )
 
                             Spacer(

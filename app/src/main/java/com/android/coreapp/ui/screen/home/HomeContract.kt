@@ -8,10 +8,11 @@ import com.android.domain.model.currentuser.UserType
 
 data class HomeUiState(
     val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
     val userName: String = "",
     val userEmail: String = "",
     val userProfile: String? = null,
-    val userType: UserType = UserType.UNKNOWN,
+    val userType: UserType = UserType.GENERAL,
     val isSessionValid: Boolean = true,
     val isUpdateDetailVisible: Boolean = false,
     val todayAttendance: Attendance? = null,
@@ -26,6 +27,7 @@ data class HomeUiState(
 
 sealed interface HomeEvent {
     data object LoadUserData : HomeEvent
+    data object Refresh : HomeEvent
     data object LoadAttendanceStatus : HomeEvent
     data object LoadAttendanceSummary : HomeEvent
     data object OnLogoutClick : HomeEvent
