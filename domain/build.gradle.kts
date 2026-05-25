@@ -24,7 +24,6 @@ android {
         }
 
         val baseUrl = properties.getProperty("BASE_URL") ?: ""
-        // Remove existing quotes to prevent double-quoting (e.g. ""http://..."" error)
         val cleanBaseUrl = baseUrl.replace("\"", "")
         
         buildConfigField("String", "BASE_URL", "\"$cleanBaseUrl\"")

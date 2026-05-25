@@ -28,6 +28,9 @@ data class AttendanceUiState(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val accuracy: Float? = null,
+    val isMockLocationDetected: Boolean = false,
+    val showMockLocationDialog: Boolean = false,
+    val locationErrorMessage: String? = null,
 
     // Zone & Time Window
     val settings: AttendanceSettings? = null,
@@ -79,6 +82,7 @@ sealed interface AttendanceEvent {
     data object OnRemovePhoto : AttendanceEvent
     data object OnCameraUnavailable : AttendanceEvent
     data object OnLocationPermissionDenied : AttendanceEvent
+    data object DismissMockLocationDialog : AttendanceEvent
     data class OnStatusSelected(val status: AttendanceStatus) : AttendanceEvent
     data class OnStatusPickerNoteChanged(val note: String) : AttendanceEvent
     data object OnStatusPickerConfirmed : AttendanceEvent

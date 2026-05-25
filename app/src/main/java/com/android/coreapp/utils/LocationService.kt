@@ -2,6 +2,7 @@ package com.android.coreapp.utils
 
 import android.annotation.SuppressLint
 import android.content.Context
+import androidx.core.location.LocationCompat
 import com.android.domain.common.Resource
 import com.android.domain.model.attendance.LocationData
 import com.google.android.gms.location.LocationServices
@@ -34,7 +35,8 @@ class LocationService(context: Context) {
                             latitude = location.latitude,
                             longitude = location.longitude,
                             accuracy = location.accuracy,
-                            timestamp = location.time
+                            timestamp = location.time,
+                            isMock = LocationCompat.isMock(location)
                         )
                         continuation.resume(locationData)
                     } else {
@@ -50,6 +52,7 @@ class LocationService(context: Context) {
 
         return when {
             result == null -> Resource.Error("Tidak dapat mengambil lokasi. Pastikan GPS aktif dan coba lagi.")
+            result.isMock -> Resource.Error(MOCK_LOCATION_ERROR_MESSAGE, result)
             !result.isAccuracySufficient -> Resource.Error(
                 "Akurasi lokasi kurang memadai (${result.accuracy.toInt()}m). " +
                         "Pastikan Anda berada di area terbuka dan GPS aktif, lalu coba lagi.",
@@ -60,6 +63,8 @@ class LocationService(context: Context) {
     }
 
     companion object {
+        const val MOCK_LOCATION_ERROR_MESSAGE =
+            "Fake GPS terdeteksi. Nonaktifkan aplikasi lokasi palsu lalu coba lagi."
         private const val TIMEOUT_MS = 15_000L
     }
 }

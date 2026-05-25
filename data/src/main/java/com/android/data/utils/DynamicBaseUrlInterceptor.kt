@@ -1,6 +1,6 @@
 package com.android.data.utils
 
-import com.android.domain.common.Constant
+import com.android.data.BuildConfig
 import com.android.domain.common.SchoolProvider
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.Interceptor
@@ -12,15 +12,15 @@ class DynamicBaseUrlInterceptor : Interceptor {
         val originalRequest = chain.request()
         val originalUrl = originalRequest.url
 
+        if (BuildConfig.IS_DEVELOPMENT) return chain.proceed(originalRequest)
+
         val currentBaseUrl = SchoolProvider.getCurrentBaseUrl()
             ?: return chain.proceed(originalRequest)
 
         val newBaseUrl = currentBaseUrl.toHttpUrlOrNull()
             ?: return chain.proceed(originalRequest)
 
-        // Only replace for API calls using the default Retrofit base URL
-        // Skip if the request is already targeting the school's domain (e.g., S3 uploads)
-        val defaultBaseUrl = Constant.BASE_URL.toHttpUrlOrNull()
+        val defaultBaseUrl = BuildConfig.BASE_URL.toHttpUrlOrNull()
             ?: return chain.proceed(originalRequest)
 
         if (originalUrl.host != defaultBaseUrl.host) {

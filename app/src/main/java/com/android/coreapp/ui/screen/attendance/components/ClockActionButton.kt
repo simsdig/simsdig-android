@@ -18,6 +18,7 @@ fun ClockActionButton(
     hasClockedOut: Boolean,
     isSubmitting: Boolean,
     isLocationReady: Boolean,
+    isMockLocationDetected: Boolean = false,
     isClockInEnabled: Boolean = true,
     isClockOutEnabled: Boolean = true,
     isWithinClockInWindow: Boolean = true,
@@ -33,6 +34,8 @@ fun ClockActionButton(
 
     val isDisabled = when {
         isSubmitting -> true
+        isMockLocationDetected -> true
+        !isLocationReady -> true
         isClockOutMode -> !isClockOutEnabled
         isOutsideZoneActive -> false  // luar zona: selalu bisa diklik
         else -> !isClockInEnabled || hasClockedOut

@@ -24,8 +24,6 @@ android {
         val properties = Properties()
         properties.load(project.rootProject.file("local.properties").inputStream())
 
-        buildConfigField("String", "BASE_URL", "\"${properties.getProperty("BASE_URL")}\"")
-        buildConfigField("String", "BASE_URL_S3", "\"${properties.getProperty("BASE_URL_S3")}\"")
     }
 
     signingConfigs {
@@ -59,12 +57,11 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "true")
-            buildConfigField("String", "STAGING_BASE_URL", "\"http://10.10.13.108:3000/\"")
+            buildConfigField("String", "STAGING_BASE_URL", "\"10.10.13.108:3000/\"")
         }
         create("production") {
             dimension = "environment"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "false")
-            buildConfigField("String", "STAGING_BASE_URL", "\"\"")
         }
     }
     compileOptions {

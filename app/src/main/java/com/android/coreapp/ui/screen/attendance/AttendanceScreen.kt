@@ -21,6 +21,7 @@ import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.components.permission.LocationPermissionHandler
 import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.screen.attendance.components.LateWarningDialog
+import com.android.coreapp.ui.screen.attendance.components.MockLocationWarningDialog
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -69,7 +70,8 @@ fun AttendanceScreen(
             } else {
                 viewModel.onEvent(AttendanceEvent.OnLocationPermissionDenied)
             }
-        }
+        },
+        navController = navController,
     ) {
         Box(modifier = modifier) {
             if (!uiState.isInitialLoading) {
@@ -120,6 +122,18 @@ fun AttendanceScreen(
                 LateWarningDialog(
                     lateMinutes = minutes,
                     onDismiss = { lateWarningMinutes = null }
+                )
+            }
+
+            if (uiState.showMockLocationDialog) {
+                MockLocationWarningDialog(
+                    message = uiState.locationErrorMessage
+                        ?: "Fake GPS terdeteksi. Nonaktifkan aplikasi lokasi palsu lalu coba lagi.",
+                    onRetry = { viewModel.onEvent(AttendanceEvent.RetryLocation) },
+                    onBack = {
+                        viewModel.onEvent(AttendanceEvent.DismissMockLocationDialog)
+                        navController.popBackStack()
+                    }
                 )
             }
         }

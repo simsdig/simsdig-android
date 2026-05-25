@@ -104,7 +104,7 @@ val networkModule = module {
 
     single(named("retrofit")) {
         Retrofit.Builder()
-            .baseUrl(Constant.BASE_URL)
+            .baseUrl(BuildConfig.BASE_URL)
             .client(get())
             .addConverterFactory(GsonConverterFactory.create(get()))
             .build()

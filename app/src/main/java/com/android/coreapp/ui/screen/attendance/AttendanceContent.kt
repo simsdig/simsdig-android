@@ -322,6 +322,7 @@ fun AttendanceContent(
                             hasClockedOut = uiState.hasClockedOut,
                             isSubmitting = uiState.isSubmitting,
                             isLocationReady = uiState.locationState == LocationFetchState.Success,
+                            isMockLocationDetected = uiState.isMockLocationDetected,
                             isClockInEnabled = uiState.isClockInEnabled,
                             isClockOutEnabled = uiState.isClockOutEnabled,
                             isWithinClockInWindow = uiState.isWithinClockInWindow,

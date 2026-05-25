@@ -76,7 +76,6 @@ class SplashViewModel(
                 SchoolProvider.setCurrentBaseUrl(savedBaseUrl)
                 AuthTokenProvider.setToken(localToken)
 
-                // Refresh user data so userType is populated before downstream screens.
                 try {
                     Log.d(TAG, "Prefetching current user on splash...")
                     getCurrentUserUseCase().collect { resource ->

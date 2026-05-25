@@ -1,6 +1,5 @@
 package com.android.coreapp.ui.screen.attendance
 
-import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -9,7 +8,6 @@ import com.android.coreapp.utils.LocationService
 import com.android.domain.common.Constant
 import com.android.domain.common.Resource
 import com.android.domain.model.attendance.AttendanceMethod
-import com.android.domain.model.attendance.AttendanceStatus
 import com.android.domain.model.attendance.ClockRequest
 import com.android.domain.model.attendance.DaySchedule
 import com.android.domain.model.attendance.LocationData
@@ -44,6 +42,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 class AttendanceViewModel(
     private val locationService: LocationService,
@@ -64,7 +63,7 @@ class AttendanceViewModel(
 
     companion object {
         private const val TAG = "AttendanceViewModel"
-        private const val DEFAULT_TIMEZONE = "Asia/Jakarta"
+        private val DEFAULT_TIMEZONE = TimeZone.getDefault().id
     }
 
     private var previousClockInWindow = false
@@ -106,10 +105,14 @@ class AttendanceViewModel(
                 _uiState.update {
                     it.copy(
                         hasLoadedLocation = true,
-                        locationState = LocationFetchState.Error
+                        locationState = LocationFetchState.Error,
+                        locationErrorMessage = "Izin lokasi diperlukan untuk presensi"
                     )
                 }
                 updateInitialLoadingState()
+            }
+            is AttendanceEvent.DismissMockLocationDialog -> _uiState.update {
+                it.copy(showMockLocationDialog = false)
             }
             is AttendanceEvent.OnStatusSelected -> {
                 _uiState.update { it.copy(draftStatus = event.status) }
@@ -260,10 +263,11 @@ class AttendanceViewModel(
 
     private fun updateButtonStates() {
         val state = _uiState.value
+        val hasValidLocation = state.locationState == LocationFetchState.Success && !state.isMockLocationDetected
 
-        val isClockInEnabled = state.isWithinClockInWindow && !state.hasClockedIn
+        val isClockInEnabled = hasValidLocation && state.isWithinClockInWindow && !state.hasClockedIn
 
-        val isClockOutEnabled = state.isWithinClockOutWindow &&
+        val isClockOutEnabled = hasValidLocation && state.isWithinClockOutWindow &&
                 !state.hasClockedOut
 
         _uiState.update {
@@ -341,7 +345,13 @@ class AttendanceViewModel(
 
     private fun fetchLocation() {
         viewModelScope.launch {
-            _uiState.update { it.copy(locationState = LocationFetchState.Fetching) }
+            _uiState.update {
+                it.copy(
+                    locationState = LocationFetchState.Fetching,
+                    showMockLocationDialog = false,
+                    locationErrorMessage = null
+                )
+            }
 
             when (val result = locationService.getCurrentLocation()) {
                 is Resource.Success -> {
@@ -352,20 +362,27 @@ class AttendanceViewModel(
                             hasLoadedLocation = true,
                             latitude = location.latitude,
                             longitude = location.longitude,
-                            accuracy = location.accuracy
+                            accuracy = location.accuracy,
+                            isMockLocationDetected = false,
+                            showMockLocationDialog = false,
+                            locationErrorMessage = null
                         )
                     }
                     updateInitialLoadingState()
                     updateZoneStatus(location.latitude, location.longitude)
                 }
                 is Resource.Error -> {
+                    val isMockLocation = result.data?.isMock == true || result.message == LocationService.MOCK_LOCATION_ERROR_MESSAGE
                     _uiState.update {
                         it.copy(
                             locationState = LocationFetchState.Error,
                             hasLoadedLocation = true,
                             latitude = result.data?.latitude,
                             longitude = result.data?.longitude,
-                            accuracy = result.data?.accuracy
+                            accuracy = result.data?.accuracy,
+                            isMockLocationDetected = isMockLocation,
+                            showMockLocationDialog = isMockLocation,
+                            locationErrorMessage = result.message
                         )
                     }
                     updateInitialLoadingState()
@@ -396,6 +413,11 @@ class AttendanceViewModel(
                 return@launch
             }
 
+            if (state.isMockLocationDetected) {
+                handleMockLocationBlocked(state.locationErrorMessage)
+                return@launch
+            }
+
             // Outside zone with no status selected → open modal instead of proceeding
             if (!state.isUserInsideZone && state.selectedStatus == null) {
                 _uiState.update { it.copy(showStatusPicker = true, draftStatus = null, draftMemo = "") }
@@ -416,18 +438,16 @@ class AttendanceViewModel(
                             locationState = LocationFetchState.Success,
                             latitude = loc.latitude,
                             longitude = loc.longitude,
-                            accuracy = loc.accuracy
+                            accuracy = loc.accuracy,
+                            isMockLocationDetected = false,
+                            showMockLocationDialog = false,
+                            locationErrorMessage = null
                         )
                     }
                     updateZoneStatus(loc.latitude, loc.longitude)
                 }
                 is Resource.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            locationState = LocationFetchState.Error
-                        )
-                    }
+                    handleLocationErrorBeforeSubmit(locResult)
                     _effect.trySend(
                         AttendanceEffect.ShowToast(
                             locResult.message ?: "Gagal mengambil lokasi untuk clock in",
@@ -562,6 +582,11 @@ class AttendanceViewModel(
                 return@launch
             }
 
+            if (state.isMockLocationDetected) {
+                handleMockLocationBlocked(state.locationErrorMessage)
+                return@launch
+            }
+
             _uiState.update { it.copy(isSubmitting = true) }
 
             // Re-fetch location for clock-out
@@ -574,18 +599,16 @@ class AttendanceViewModel(
                             locationState = LocationFetchState.Success,
                             latitude = location.latitude,
                             longitude = location.longitude,
-                            accuracy = location.accuracy
+                            accuracy = location.accuracy,
+                            isMockLocationDetected = false,
+                            showMockLocationDialog = false,
+                            locationErrorMessage = null
                         )
                     }
                     updateZoneStatus(location.latitude, location.longitude)
                 }
                 is Resource.Error -> {
-                    _uiState.update {
-                        it.copy(
-                            isSubmitting = false,
-                            locationState = LocationFetchState.Error
-                        )
-                    }
+                    handleLocationErrorBeforeSubmit(locResult)
                     _effect.trySend(
                         AttendanceEffect.ShowToast(
                             locResult.message ?: "Gagal mengambil lokasi untuk clock out",
@@ -739,6 +762,8 @@ class AttendanceViewModel(
 
     private fun clockInDisabledMessage(state: AttendanceUiState): String {
         return when {
+            state.isMockLocationDetected -> LocationService.MOCK_LOCATION_ERROR_MESSAGE
+            state.locationState != LocationFetchState.Success -> state.locationErrorMessage ?: "Lokasi belum tersedia"
             state.hasClockedIn -> "Anda sudah presensi masuk hari ini"
             !state.isWithinClockInWindow -> "Waktu presensi masuk sudah berakhir"
             !state.isUserInsideZone && state.selectedStatus == null -> "Anda di luar zona. Pilih status terlebih dahulu"
@@ -748,6 +773,8 @@ class AttendanceViewModel(
 
     private fun clockOutDisabledMessage(state: AttendanceUiState): String {
         return when {
+            state.isMockLocationDetected -> LocationService.MOCK_LOCATION_ERROR_MESSAGE
+            state.locationState != LocationFetchState.Success -> state.locationErrorMessage ?: "Lokasi belum tersedia"
             state.hasClockedOut -> "Anda sudah presensi keluar hari ini"
             !state.isWithinClockOutWindow -> "Belum masuk rentang waktu presensi keluar"
             else -> "Presensi keluar tidak dapat dilakukan saat ini"
@@ -763,6 +790,41 @@ class AttendanceViewModel(
         val state = _uiState.value
         val isReady = state.hasLoadedSettings && state.hasLoadedTodayStatus && state.hasLoadedLocation
         _uiState.update { it.copy(isInitialLoading = !isReady) }
+    }
+
+    private fun handleLocationErrorBeforeSubmit(result: Resource.Error<LocationData>) {
+        val isMockLocation = result.data?.isMock == true || result.message == LocationService.MOCK_LOCATION_ERROR_MESSAGE
+        _uiState.update {
+            it.copy(
+                isSubmitting = false,
+                locationState = LocationFetchState.Error,
+                hasLoadedLocation = true,
+                latitude = result.data?.latitude,
+                longitude = result.data?.longitude,
+                accuracy = result.data?.accuracy,
+                isMockLocationDetected = isMockLocation,
+                showMockLocationDialog = isMockLocation,
+                locationErrorMessage = result.message
+            )
+        }
+    }
+
+    private fun handleMockLocationBlocked(message: String?) {
+        _uiState.update {
+            it.copy(
+                isSubmitting = false,
+                locationState = LocationFetchState.Error,
+                isMockLocationDetected = true,
+                showMockLocationDialog = true,
+                locationErrorMessage = message ?: LocationService.MOCK_LOCATION_ERROR_MESSAGE
+            )
+        }
+        _effect.trySend(
+            AttendanceEffect.ShowToast(
+                message ?: LocationService.MOCK_LOCATION_ERROR_MESSAGE,
+                ToastType.ERROR
+            )
+        )
     }
 
     private fun findTodaySchedule(schedule: List<DaySchedule>): DaySchedule? {

@@ -25,6 +25,20 @@ android {
             )
         }
     }
+
+    flavorDimensions += "environment"
+    productFlavors {
+        create("development") {
+            dimension = "environment"
+            buildConfigField("Boolean", "IS_DEVELOPMENT", "true")
+            buildConfigField("String", "BASE_URL", "\"http://10.10.13.108:3000/\"")
+        }
+        create("production") {
+            dimension = "environment"
+            buildConfigField("Boolean", "IS_DEVELOPMENT", "false")
+            buildConfigField("String", "BASE_URL", "\"https://localhost/\"")
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

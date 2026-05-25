@@ -11,11 +11,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavController
+import com.android.coreapp.ui.navigation.Screen
 
 @Composable
 fun LocationPermissionHandler(
     onPermissionResult: (granted: Boolean) -> Unit,
-    content: @Composable () -> Unit
+    navController: NavController,
+    content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val activity = context as? Activity
@@ -78,7 +81,10 @@ fun LocationPermissionHandler(
                     )
                 )
             },
-            onDismiss = { showRationale = false }
+            onDismiss = {
+                showRationale = false
+                navController.popBackStack()
+            }
         )
     }
 
@@ -91,7 +97,10 @@ fun LocationPermissionHandler(
                 showSettingsDialog = false
                 context.openAppSettings()
             },
-            onDismiss = { showSettingsDialog = false }
+            onDismiss = {
+                showSettingsDialog = false
+                navController.popBackStack()
+            }
         )
     }
 

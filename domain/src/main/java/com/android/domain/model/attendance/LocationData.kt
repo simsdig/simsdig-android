@@ -4,7 +4,8 @@ data class LocationData(
     val latitude: Double,
     val longitude: Double,
     val accuracy: Float,
-    val timestamp: Long
+    val timestamp: Long,
+    val isMock: Boolean = false
 ) {
     val isAccuracySufficient: Boolean get() = accuracy <= MAX_ACCURACY_METERS
 
