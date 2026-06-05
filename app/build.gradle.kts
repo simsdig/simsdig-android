@@ -57,7 +57,7 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "true")
-            buildConfigField("String", "STAGING_BASE_URL", "\"10.10.13.108:3000/\"")
+            buildConfigField("String", "STAGING_BASE_URL", "\"10.10.13.109:3000/\"")
         }
         create("production") {
             dimension = "environment"

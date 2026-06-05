@@ -31,7 +31,7 @@ android {
         create("development") {
             dimension = "environment"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "true")
-            buildConfigField("String", "BASE_URL", "\"http://10.10.13.108:3000/\"")
+            buildConfigField("String", "BASE_URL", "\"http://10.10.13.109:3000/\"")
         }
         create("production") {
             dimension = "environment"
