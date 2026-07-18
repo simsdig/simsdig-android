@@ -1,0 +1,215 @@
+package com.android.feature.announcement.ui.list
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.components.CoreSearchBar
+import com.android.core.designsystem.components.LoadingAnimation
+import com.android.core.designsystem.theme.*
+import com.android.feature.announcement.R
+import com.android.feature.announcement.ui.components.AnnouncementCard
+import com.android.feature.announcement.ui.components.PinnedAnnouncementCard
+import com.android.feature.announcement.ui.components.PostCategoryChips
+import com.android.feature.announcement.ui.components.SectionHeader
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AnnouncementListContent(
+    uiState: AnnouncementListUiState,
+    onRefresh: () -> Unit,
+    onLoadMore: () -> Unit,
+    onSelect: (String) -> Unit,
+    onSearchChange: (String) -> Unit,
+    onSelectCategory: (String?) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val listState = rememberLazyListState()
+
+    val feed = uiState.feedAnnouncements
+    val pinned = uiState.pinned
+
+    val shouldLoadMore = remember {
+        derivedStateOf {
+            val totalItemsCount = listState.layoutInfo.totalItemsCount
+            val lastVisibleItemIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            lastVisibleItemIndex >= totalItemsCount - 2
+        }
+    }
+
+    LaunchedEffect(shouldLoadMore.value) {
+        if (shouldLoadMore.value && !uiState.isLoading && !uiState.isEndReached) {
+            onLoadMore()
+        }
+    }
+
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        "Pengumuman",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 18.sp,
+                        fontFamily = CustomFontFamily,
+                        color = TextPrimaryLight
+                    )
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = BackgroundPaperLight
+                )
+            )
+        },
+        containerColor = BackgroundDefaultLight,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            CoreSearchBar(
+                query = uiState.searchQuery,
+                onQueryChange = onSearchChange,
+                placeholder = "Cari pengumuman...",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+
+            if (uiState.categories.isNotEmpty()) {
+                PostCategoryChips(
+                    categories = uiState.categories,
+                    selectedSlug = uiState.selectedCategorySlug,
+                    onSelect = { onSelectCategory(it) },
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = { onRefresh() },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                when {
+                    uiState.isLoading && uiState.announcements.isEmpty() -> {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            LoadingAnimation(modifier = Modifier.size(100.dp))
+                        }
+                    }
+
+                    pinned.isEmpty() && feed.isEmpty() -> {
+                        // Rendered as a LazyColumn (not a plain Box) so the empty/error state stays
+                        // scrollable — that's what lets PullToRefreshBox capture the pull gesture and
+                        // allows a refresh even when there's nothing loaded yet.
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            item(key = "empty-state") {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_megaphone),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(64.dp),
+                                        tint = TextSecondaryLight.copy(alpha = 0.5f)
+                                    )
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Text(
+                                        text = if (uiState.isFiltering) "Pengumuman tidak ditemukan" else "Belum ada pengumuman",
+                                        fontSize = 14.sp,
+                                        color = TextSecondaryLight,
+                                        fontFamily = CustomFontFamily
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    else -> {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            if (pinned.isNotEmpty()) {
+                                item(key = "pinned-header") {
+                                    SectionHeader(title = "Disematkan")
+                                }
+                                item(key = "pinned-row") {
+                                    LazyRow(
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                    ) {
+                                        items(pinned, key = { "pinned-${it.id}" }) { announcement ->
+                                            PinnedAnnouncementCard(
+                                                announcement = announcement,
+                                                onClick = { onSelect(announcement.slug) }
+                                            )
+                                        }
+                                    }
+                                }
+                                if (feed.isNotEmpty()) {
+                                    item(key = "feed-header") {
+                                        SectionHeader(title = "Terbaru")
+                                    }
+                                }
+                            }
+
+                            items(feed, key = { it.id }) { announcement ->
+                                AnnouncementCard(
+                                    announcement = announcement,
+                                    onClick = { onSelect(announcement.slug) }
+                                )
+                            }
+
+                            if (uiState.isLoading && uiState.announcements.isNotEmpty()) {
+                                item(key = "loading-more") {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                    }
+                                }
+                            }
+
+                            if (uiState.isEndReached && feed.isNotEmpty() && !uiState.isFiltering) {
+                                item(key = "end-of-list") {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Semua pengumuman telah dimuat",
+                                            fontSize = 12.sp,
+                                            color = TextSecondaryLight,
+                                            fontFamily = CustomFontFamily
+                                        )
+                                    }
+                                }
+                            }
+
+                            item(key = "bottom-spacer") {
+                                Spacer(modifier = Modifier.height(80.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

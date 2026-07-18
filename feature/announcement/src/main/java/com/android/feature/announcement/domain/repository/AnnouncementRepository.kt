@@ -1,0 +1,11 @@
+package com.android.feature.announcement.domain.repository
+
+import com.android.core.common.Resource
+import com.android.feature.announcement.domain.model.Announcement
+import com.android.feature.announcement.domain.model.AnnouncementDetail
+import kotlinx.coroutines.flow.Flow
+
+interface AnnouncementRepository {
+    fun getAnnouncements(page: Int, limit: Int): Flow<Resource<List<Announcement>>>
+    fun getAnnouncementBySlug(slug: String): Flow<Resource<AnnouncementDetail>>
+}
