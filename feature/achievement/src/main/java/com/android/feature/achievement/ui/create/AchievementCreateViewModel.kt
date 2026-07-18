@@ -1,0 +1,337 @@
+package com.android.feature.achievement.ui.create
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.android.core.common.Constant
+import com.android.core.common.Resource
+import com.android.core.common.upload.CreatePresigned
+import com.android.core.common.upload.CreatePresignedUrlUseCase
+import com.android.core.common.user.GetCurrentUserUseCase
+import com.android.feature.achievement.domain.model.CreateAchievement
+import com.android.feature.achievement.domain.model.ParticipantType
+import com.android.feature.achievement.domain.usecase.CreateAchievementUseCase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+
+class AchievementCreateViewModel(
+    private val createAchievementUseCase: CreateAchievementUseCase,
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
+    private val uploadOkHttpClient: OkHttpClient
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(AchievementCreateUiState())
+    val uiState = _uiState.asStateFlow()
+
+    private val _effect = Channel<AchievementCreateEffect>(Channel.BUFFERED)
+    val effect = _effect.receiveAsFlow()
+
+    private var currentUserId: String? = null
+
+    init {
+        loadCurrentUser()
+    }
+
+    fun updateParticipantType(value: ParticipantType) {
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(participantType = value),
+                formErrors = it.formErrors.copy(participantType = null)
+            )
+        }
+    }
+
+    fun updateType(value: com.android.feature.achievement.domain.model.AchievementType) {
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(type = value),
+                formErrors = it.formErrors.copy(type = null)
+            )
+        }
+    }
+
+    fun updateLevel(value: com.android.feature.achievement.domain.model.AchievementLevel) {
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(level = value),
+                formErrors = it.formErrors.copy(level = null)
+            )
+        }
+    }
+
+    fun updateName(value: String) {
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(name = value),
+                formErrors = it.formErrors.copy(name = null)
+            )
+        }
+    }
+
+    fun updateOrganizer(value: String) {
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(organizer = value),
+                formErrors = it.formErrors.copy(organizer = null)
+            )
+        }
+    }
+
+    fun updateRank(value: String) {
+        val digits = value.filter { c -> c.isDigit() }
+        _uiState.update { it.copy(formState = it.formState.copy(rank = digits)) }
+    }
+
+    fun selectDate(value: String) {
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(date = value),
+                formErrors = it.formErrors.copy(date = null)
+            )
+        }
+    }
+
+    fun pickPhoto(file: ByteArray, fileName: String, mimeType: String) {
+        _uiState.update {
+            it.copy(
+                isUploadingPhoto = true,
+                formState = it.formState.copy(photoFileName = fileName)
+            )
+        }
+        uploadFile(file, fileName, mimeType, isPhoto = true)
+    }
+
+    fun removePhoto() {
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(
+                    photoFileName = "",
+                    photoKey = null,
+                    photoUrl = null
+                )
+            )
+        }
+    }
+
+    fun pickAttachment(file: ByteArray, fileName: String, mimeType: String) {
+        _uiState.update {
+            it.copy(
+                isUploadingAttachment = true,
+                formState = it.formState.copy(attachmentFileName = fileName)
+            )
+        }
+        uploadFile(file, fileName, mimeType, isPhoto = false)
+    }
+
+    fun removeAttachment() {
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(
+                    attachmentFileName = "",
+                    attachmentKey = null,
+                    attachmentUrl = null
+                )
+            )
+        }
+    }
+
+    fun showValidationError(message: String) {
+        sendEffect(AchievementCreateEffect.ShowToast(message, true))
+    }
+
+    fun navigateBack() = sendEffect(AchievementCreateEffect.NavigateBack)
+
+    private fun loadCurrentUser() {
+        viewModelScope.launch {
+            getCurrentUserUseCase().collect { resource ->
+                if (resource is Resource.Success) {
+                    currentUserId = resource.data?.user?.id
+                }
+            }
+        }
+    }
+
+    private fun uploadFile(file: ByteArray, fileName: String, mimeType: String, isPhoto: Boolean) {
+        viewModelScope.launch {
+            val reqPresigned = CreatePresigned(
+                fileName = fileName,
+                fileSize = file.size.toLong(),
+                type = "ACHIEVEMENT",
+                fileType = mimeType,
+                acl = "public-read"
+            )
+
+            createPresignedUrlUseCase(reqPresigned).collect { resource ->
+                when (resource) {
+                    is Resource.Loading -> {
+                        _uiState.update {
+                            if (isPhoto) it.copy(isUploadingPhoto = true)
+                            else it.copy(isUploadingAttachment = true)
+                        }
+                    }
+                    is Resource.Success -> {
+                        val uploadUrl = resource.data?.uploadUrl
+                        val fileUrl = resource.data?.fileUrl
+                        val key = resource.data?.key
+                        if (uploadUrl != null) {
+                            val ok = uploadFileToUrl(uploadUrl, file, mimeType, "public-read")
+                            if (ok) {
+                                val assetUrl = fileUrl?.let { Constant.getAssetUrl(it) }
+                                _uiState.update {
+                                    if (isPhoto) {
+                                        it.copy(
+                                            isUploadingPhoto = false,
+                                            formState = it.formState.copy(photoKey = key, photoUrl = assetUrl),
+                                            formErrors = it.formErrors.copy(photo = null)
+                                        )
+                                    } else {
+                                        it.copy(
+                                            isUploadingAttachment = false,
+                                            formState = it.formState.copy(attachmentKey = key, attachmentUrl = assetUrl),
+                                            formErrors = it.formErrors.copy(attachment = null)
+                                        )
+                                    }
+                                }
+                                sendEffect(AchievementCreateEffect.ShowToast("Berhasil mengunggah berkas"))
+                            } else {
+                                handleUploadError("Gagal mengunggah berkas ke server", isPhoto)
+                            }
+                        } else {
+                            handleUploadError("Gagal mendapatkan URL unggah", isPhoto)
+                        }
+                    }
+                    is Resource.Error -> {
+                        handleUploadError(resource.message ?: "Gagal menyiapkan unggahan", isPhoto)
+                    }
+                    else -> {}
+                }
+            }
+        }
+    }
+
+    private suspend fun uploadFileToUrl(
+        url: String,
+        file: ByteArray,
+        mimeType: String,
+        acl: String?
+    ): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val contentType = mimeType.ifEmpty { "application/octet-stream" }
+            val requestBody = file.toRequestBody(contentType.toMediaTypeOrNull())
+            val builder = Request.Builder()
+                .url(url)
+                .put(requestBody)
+                .addHeader("Content-Type", contentType)
+            if (!acl.isNullOrEmpty()) builder.addHeader("x-amz-acl", acl)
+            uploadOkHttpClient.newCall(builder.build()).execute().use { it.isSuccessful }
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun handleUploadError(message: String, isPhoto: Boolean) {
+        _uiState.update {
+            if (isPhoto) {
+                it.copy(
+                    isUploadingPhoto = false,
+                    formState = it.formState.copy(photoFileName = "", photoKey = null, photoUrl = null)
+                )
+            } else {
+                it.copy(
+                    isUploadingAttachment = false,
+                    formState = it.formState.copy(attachmentFileName = "", attachmentKey = null, attachmentUrl = null)
+                )
+            }
+        }
+        sendEffect(AchievementCreateEffect.ShowToast(message, true))
+    }
+
+    private fun validateForm(): Boolean {
+        val form = _uiState.value.formState
+
+        val errors = AchievementFormErrors(
+            participantType = if (form.participantType == null) "Pilih jenis prestasi" else null,
+            type = if (form.type == null) "Pilih bidang prestasi" else null,
+            level = if (form.level == null) "Pilih tingkat prestasi" else null,
+            name = if (form.name.isBlank()) "Nama prestasi wajib diisi" else null,
+            organizer = if (form.organizer.isBlank()) "Penyelenggara wajib diisi" else null,
+            date = if (form.date.isBlank()) "Tanggal wajib diisi" else null,
+            photo = if (form.photoUrl.isNullOrBlank()) "Foto prestasi wajib diunggah" else null,
+            attachment = if (form.attachmentUrl.isNullOrBlank()) "Sertifikat/lampiran wajib diunggah" else null
+        )
+
+        _uiState.update { it.copy(formErrors = errors) }
+
+        return listOf(
+            errors.participantType, errors.type, errors.level, errors.name,
+            errors.organizer, errors.date, errors.photo, errors.attachment
+        ).all { it == null }
+    }
+
+    fun submit() {
+        if (_uiState.value.isSubmitting) return
+
+        if (!validateForm()) {
+            sendEffect(AchievementCreateEffect.ShowToast("Mohon lengkapi formulir dengan benar", true))
+            return
+        }
+
+        _uiState.update { it.copy(isSubmitting = true, error = null) }
+
+        viewModelScope.launch {
+            val form = _uiState.value.formState
+            // Self-service: catat prestasi milik user login → members = [id user login]
+            val memberIds = listOfNotNull(currentUserId)
+
+            val req = CreateAchievement(
+                participantType = form.participantType?.apiKey ?: ParticipantType.INDIVIDUAL.apiKey,
+                memberIds = memberIds,
+                type = form.type?.apiKey ?: "",
+                level = form.level?.apiKey ?: "",
+                name = form.name,
+                date = formatToIsoDate(form.date),
+                organizer = form.organizer,
+                rank = form.rank.toIntOrNull(),
+                photoKey = form.photoKey,
+                photoUrl = form.photoUrl,
+                attachmentKey = form.attachmentKey,
+                attachmentUrl = form.attachmentUrl
+            )
+
+            createAchievementUseCase(req).collect { result ->
+                when (result) {
+                    is Resource.Loading -> _uiState.update { it.copy(isSubmitting = true) }
+                    is Resource.Success -> {
+                        _uiState.update { it.copy(isSubmitting = false) }
+                        sendEffect(AchievementCreateEffect.ShowToast("Prestasi berhasil diajukan"))
+                        sendEffect(AchievementCreateEffect.NavigateBack)
+                    }
+                    is Resource.Error -> {
+                        _uiState.update { it.copy(isSubmitting = false, error = result.message) }
+                        sendEffect(AchievementCreateEffect.ShowToast(result.message ?: "Terjadi kesalahan", true))
+                    }
+                    else -> {}
+                }
+            }
+        }
+    }
+
+    private fun formatToIsoDate(dateStr: String): String {
+        if (dateStr.isBlank()) return ""
+        return "${dateStr}T00:00:00.000Z"
+    }
+
+    private fun sendEffect(effect: AchievementCreateEffect) {
+        viewModelScope.launch { _effect.trySend(effect) }
+    }
+}
