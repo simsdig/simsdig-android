@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The login flow loads the school's login page in a WebView. INTERNET is declared by
+         :app and merges here; no auth-specific permissions are required. -->
+
+</manifest>
