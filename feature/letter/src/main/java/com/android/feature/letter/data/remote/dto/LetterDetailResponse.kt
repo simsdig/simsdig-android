@@ -1,0 +1,117 @@
+package com.android.feature.letter.data.remote.dto
+
+import com.google.gson.annotations.SerializedName
+
+data class LetterDetailResponse(
+
+	@field:SerializedName("result")
+	val result: ResultDetail? = null,
+
+	@field:SerializedName("success")
+	val success: Boolean? = null,
+
+	@field:SerializedName("message")
+	val message: String? = null,
+
+	@field:SerializedName("errors")
+	val errors: List<Any?>? = null
+)
+
+data class ActorDetail(
+
+	@field:SerializedName("image")
+	val image: String? = null,
+
+	@field:SerializedName("name")
+	val name: String? = null,
+
+	@field:SerializedName("id")
+	val id: String? = null,
+
+	@field:SerializedName("email")
+	val email: String? = null
+)
+
+data class RecipientsDetailItem(
+
+	@field:SerializedName("image")
+	val image: String? = null,
+
+	@field:SerializedName("name")
+	val name: String? = null,
+
+	@field:SerializedName("id")
+	val id: String? = null,
+
+	@field:SerializedName("email")
+	val email: String? = null
+)
+
+data class ResultDetail(
+
+	@field:SerializedName("reason")
+	val reason: String? = null,
+
+	@field:SerializedName("letterDate")
+	val letterDate: String? = null,
+
+	@field:SerializedName("subject")
+	val subject: String? = null,
+
+	@field:SerializedName("letterResult")
+	val letterResult: String? = null,
+
+	@field:SerializedName("reviewer")
+	val reviewer: Reviewer? = null,
+
+	@field:SerializedName("history")
+	val history: List<HistoryDetailItem?>? = null,
+
+	@field:SerializedName("applicant")
+	val applicant: Applicant? = null,
+
+	@field:SerializedName("createdAt")
+	val createdAt: String? = null,
+
+	@field:SerializedName("attachment")
+	val attachment: String? = null,
+
+	@field:SerializedName("recipients")
+	val recipients: List<RecipientsDetailItem?>? = null,
+
+	@field:SerializedName("id")
+	val id: String? = null,
+
+	@field:SerializedName("letterType")
+	val letterType: String? = null,
+
+	@field:SerializedName("status")
+	val status: String? = null,
+
+	@field:SerializedName("letterNumber")
+	val letterNumber: String? = null,
+
+	@field:SerializedName("updatedAt")
+	val updatedAt: String? = null,
+
+    @field:SerializedName("meta")
+    val meta: Map<String, Any?>? = null
+)
+
+data class HistoryDetailItem(
+
+	@field:SerializedName("actor")
+	val actor: ActorDetail? = null,
+
+	@field:SerializedName("note")
+	val note: String? = null,
+
+	@field:SerializedName("attachment")
+	val attachment: Any? = null,
+
+	@field:SerializedName("status")
+	val status: String? = null,
+
+	@field:SerializedName("timestamp")
+	val timestamp: String? = null
+)

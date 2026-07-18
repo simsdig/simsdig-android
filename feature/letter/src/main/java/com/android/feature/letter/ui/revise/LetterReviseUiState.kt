@@ -1,0 +1,29 @@
+package com.android.feature.letter.ui.revise
+
+import com.android.feature.letter.domain.model.LetterType
+import com.android.feature.letter.ui.components.DropdownOption
+import com.android.feature.letter.ui.create.LetterFormErrors
+import com.android.feature.letter.ui.create.LetterFormState
+
+data class LetterReviseUiState(
+    val isLoading: Boolean = false,
+    val isSubmitting: Boolean = false,
+    val isUploadingAttachment: Boolean = false,
+    val formState: LetterFormState = LetterFormState(),
+    val formErrors: LetterFormErrors = LetterFormErrors(),
+    val error: String? = null,
+    val submitSuccess: Boolean = false,
+
+    val letterTypeOptions: List<DropdownOption<LetterType>> = emptyList(),
+    val studentOptions: List<DropdownOption<String>> = emptyList(),
+
+    val isStartDatePickerVisible: Boolean = false,
+    val isEndDatePickerVisible: Boolean = false,
+    val isStartTimePickerVisible: Boolean = false,
+    val isEndTimePickerVisible: Boolean = false
+)
+
+sealed interface LetterReviseEffect {
+    data class ShowToast(val message: String, val isError: Boolean = false) : LetterReviseEffect
+    data object NavigateBack : LetterReviseEffect
+}
