@@ -9,6 +9,7 @@
 /.idea/assetWizardSettings.xml
 .DS_Store
 /build
+build/
 /captures
 .externalNativeBuild
 .cxx
@@ -22,3 +23,7 @@ CLAUDE.md
 .context/
 .gemini/
 .github/copilot-instructions.md
+
+# Stray artifacts (not source)
+/img_1.png
+/Background+Border+Shadow.png
