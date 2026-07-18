@@ -1,0 +1,126 @@
+package com.android.feature.extracurricular.data.remote.dto
+
+import com.google.gson.annotations.SerializedName
+
+// ---------- Envelopes ----------
+
+data class ExtracurricularListResponse(
+    @field:SerializedName("success") val success: Boolean? = null,
+    @field:SerializedName("message") val message: String? = null,
+    @field:SerializedName("meta") val meta: MetaDto? = null,
+    @field:SerializedName("result") val result: List<ExtracurricularItemDto>? = null,
+)
+
+data class ExtracurricularDetailResponse(
+    @field:SerializedName("success") val success: Boolean? = null,
+    @field:SerializedName("message") val message: String? = null,
+    @field:SerializedName("result") val result: ExtracurricularDetailDto? = null,
+)
+
+data class ExtracurricularMemberResponse(
+    @field:SerializedName("success") val success: Boolean? = null,
+    @field:SerializedName("message") val message: String? = null,
+    @field:SerializedName("result") val result: ExtracurricularMemberDto? = null,
+)
+
+data class MetaDto(
+    @field:SerializedName("page") val page: Int? = null,
+    @field:SerializedName("limit") val limit: Int? = null,
+    @field:SerializedName("total") val total: Int? = null,
+)
+
+// ---------- List item ----------
+
+data class ExtracurricularItemDto(
+    @field:SerializedName("id") val id: String? = null,
+    @field:SerializedName("slug") val slug: String? = null,
+    @field:SerializedName("title") val title: String? = null,
+    @field:SerializedName("shortDescription") val shortDescription: String? = null,
+    @field:SerializedName("imageUrl") val imageUrl: String? = null,
+)
+
+// ---------- Detail ----------
+
+data class ExtracurricularDetailDto(
+    @field:SerializedName("id") val id: String? = null,
+    @field:SerializedName("slug") val slug: String? = null,
+    @field:SerializedName("title") val title: String? = null,
+    @field:SerializedName("shortDescription") val shortDescription: String? = null,
+    @field:SerializedName("contentHtml") val contentHtml: String? = null,
+    @field:SerializedName("visionHtml") val visionHtml: String? = null,
+    @field:SerializedName("missionHtml") val missionHtml: String? = null,
+    @field:SerializedName("imageUrl") val imageUrl: String? = null,
+    @field:SerializedName("registrationUrl") val registrationUrl: String? = null,
+    @field:SerializedName("contactPhone") val contactPhone: String? = null,
+    @field:SerializedName("contactEmail") val contactEmail: String? = null,
+    @field:SerializedName("instagramUrl") val instagramUrl: String? = null,
+    @field:SerializedName("whatsappUrl") val whatsappUrl: String? = null,
+    @field:SerializedName("youtubeUrl") val youtubeUrl: String? = null,
+    @field:SerializedName("facebookUrl") val facebookUrl: String? = null,
+    @field:SerializedName("advisor") val advisor: AdvisorDto? = null,
+    @field:SerializedName("members") val members: List<MemberDto?>? = null,
+    @field:SerializedName("schedules") val schedules: List<ScheduleDto?>? = null,
+    @field:SerializedName("programs") val programs: List<ProgramDto?>? = null,
+    @field:SerializedName("faqs") val faqs: List<FaqDto?>? = null,
+)
+
+data class AdvisorDto(
+    @field:SerializedName("name") val name: String? = null,
+    @field:SerializedName("photoUrl") val photoUrl: String? = null,
+)
+
+data class MemberDto(
+    @field:SerializedName("name") val name: String? = null,
+    @field:SerializedName("role") val role: String? = null,
+    @field:SerializedName("roleLabel") val roleLabel: String? = null,
+    @field:SerializedName("photoUrl") val photoUrl: String? = null,
+)
+
+data class ScheduleDto(
+    @field:SerializedName("dayOfWeek") val dayOfWeek: Int? = null,
+    @field:SerializedName("startTime") val startTime: String? = null,
+    @field:SerializedName("endTime") val endTime: String? = null,
+    @field:SerializedName("location") val location: String? = null,
+)
+
+data class ProgramDto(
+    @field:SerializedName("title") val title: String? = null,
+    @field:SerializedName("description") val description: String? = null,
+    @field:SerializedName("imageUrl") val imageUrl: String? = null,
+)
+
+data class FaqDto(
+    @field:SerializedName("question") val question: String? = null,
+    @field:SerializedName("answer") val answer: String? = null,
+)
+
+// ---------- Join member result ----------
+
+data class ExtracurricularMemberDto(
+    @field:SerializedName("id") val id: String? = null,
+    @field:SerializedName("status") val status: String? = null,
+    @field:SerializedName("role") val role: String? = null,
+)
+
+// ---------- Authenticated record (membership detection only) ----------
+
+data class ExtracurricularRecordResponse(
+    @field:SerializedName("success") val success: Boolean? = null,
+    @field:SerializedName("message") val message: String? = null,
+    @field:SerializedName("result") val result: ExtracurricularRecordDto? = null,
+)
+
+data class ExtracurricularRecordDto(
+    @field:SerializedName("id") val id: String? = null,
+    @field:SerializedName("members") val members: List<RecordMemberDto?>? = null,
+)
+
+data class RecordMemberDto(
+    @field:SerializedName("userId") val userId: String? = null,
+    @field:SerializedName("status") val status: String? = null,
+    @field:SerializedName("user") val user: RecordUserDto? = null,
+)
+
+data class RecordUserDto(
+    @field:SerializedName("id") val id: String? = null,
+)
