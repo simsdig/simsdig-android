@@ -1,4 +1,4 @@
-package com.android.coreapp.ui.theme
+package com.android.core.designsystem.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
@@ -6,34 +6,46 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.android.coreapp.R
+import com.android.core.designsystem.R
 
-val CustomFontFamily = FontFamily(
+val PlusJakartaSans = FontFamily(
+    Font(R.font.plus_jakarta_sans_extrabold, FontWeight.ExtraBold),
+    Font(R.font.plus_jakarta_sans_bold, FontWeight.Bold),
+    Font(R.font.plus_jakarta_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.plus_jakarta_sans_medium, FontWeight.Medium),
+    Font(R.font.plus_jakarta_sans_regular, FontWeight.Normal),
+)
+
+val Inter = FontFamily(
     Font(R.font.inter_bold, FontWeight.Bold),
     Font(R.font.inter_semibold, FontWeight.SemiBold),
     Font(R.font.inter_medium, FontWeight.Medium),
     Font(R.font.inter_regular, FontWeight.Normal),
 )
 
+// Fallback/body font per DESIGN_SYSTEM.md §8.4 — kept as alias so existing screen
+// imports of CustomFontFamily automatically pick up Plus Jakarta Sans.
+val CustomFontFamily = PlusJakartaSans
+
 val Typography = Typography(
     // Display styles - Largest text
     displayLarge = TextStyle(
-        fontFamily = CustomFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 57.sp,
-        lineHeight = 64.sp,
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 40.sp,
+        lineHeight = 48.sp,
         letterSpacing = (-0.25).sp
     ),
     displayMedium = TextStyle(
-        fontFamily = CustomFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 45.sp,
         lineHeight = 52.sp,
         letterSpacing = 0.sp
     ),
     displaySmall = TextStyle(
-        fontFamily = CustomFontFamily,
-        fontWeight = FontWeight.Bold,
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 36.sp,
         lineHeight = 44.sp,
         letterSpacing = 0.sp
@@ -41,45 +53,45 @@ val Typography = Typography(
 
     // Headline styles - Section headers
     headlineLarge = TextStyle(
-        fontFamily = CustomFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 40.sp,
         letterSpacing = 0.sp
     ),
     headlineMedium = TextStyle(
-        fontFamily = CustomFontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 36.sp,
         letterSpacing = 0.sp
     ),
     headlineSmall = TextStyle(
-        fontFamily = CustomFontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.Bold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
         letterSpacing = 0.sp
     ),
 
     // Title styles - Card/Dialog headers
     titleLarge = TextStyle(
-        fontFamily = CustomFontFamily,
+        fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
+        fontSize = 20.sp,
+        lineHeight = 26.sp,
         letterSpacing = 0.sp
     ),
     titleMedium = TextStyle(
-        fontFamily = CustomFontFamily,
-        fontWeight = FontWeight.Medium,
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 24.sp,
         letterSpacing = 0.15.sp
     ),
     titleSmall = TextStyle(
-        fontFamily = CustomFontFamily,
-        fontWeight = FontWeight.Medium,
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp
@@ -87,46 +99,46 @@ val Typography = Typography(
 
     // Body styles - Main content
     bodyLarge = TextStyle(
-        fontFamily = CustomFontFamily,
+        fontFamily = Inter,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
-        lineHeight = 24.sp,
+        lineHeight = 26.sp,
         letterSpacing = 0.5.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = CustomFontFamily,
+        fontFamily = Inter,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
         letterSpacing = 0.25.sp
     ),
     bodySmall = TextStyle(
-        fontFamily = CustomFontFamily,
+        fontFamily = Inter,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
         letterSpacing = 0.4.sp
     ),
 
     // Label styles - Buttons, tabs
     labelLarge = TextStyle(
-        fontFamily = CustomFontFamily,
+        fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp
     ),
     labelMedium = TextStyle(
-        fontFamily = CustomFontFamily,
+        fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.5.sp
     ),
     labelSmall = TextStyle(
-        fontFamily = CustomFontFamily,
+        fontFamily = Inter,
         fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
+        fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.5.sp
     )
@@ -136,7 +148,7 @@ val Typography = Typography(
 object CustomTypography {
     // Untuk button besar (CTA)
     val buttonLarge = TextStyle(
-        fontFamily = CustomFontFamily,
+        fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 24.sp,
@@ -163,7 +175,7 @@ object CustomTypography {
 
     // Untuk input field text
     val input = TextStyle(
-        fontFamily = CustomFontFamily,
+        fontFamily = Inter,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,
@@ -172,7 +184,7 @@ object CustomTypography {
 
     // Untuk error messages
     val error = TextStyle(
-        fontFamily = CustomFontFamily,
+        fontFamily = Inter,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
@@ -181,7 +193,7 @@ object CustomTypography {
 
     // Untuk badge/chip text
     val badge = TextStyle(
-        fontFamily = CustomFontFamily,
+        fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 14.sp,

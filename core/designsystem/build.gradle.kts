@@ -1,0 +1,33 @@
+plugins {
+    id("coreapp.android.library")
+    id("coreapp.android.compose")
+}
+
+android {
+    namespace = "com.android.core.designsystem"
+
+    defaultConfig {
+        consumerProguardFiles("consumer-rules.pro")
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.bundles.compose)
+    implementation(libs.androidx.compose.material.icons.extended)
+    implementation(libs.lottie.compose)
+
+    testImplementation(libs.junit)
+}
