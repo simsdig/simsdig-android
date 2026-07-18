@@ -52,11 +52,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.android.coreapp.R
-import com.android.coreapp.ui.theme.BackgroundPaperLight
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.Primary
-import com.android.coreapp.ui.theme.TextPrimaryLight
-import com.android.coreapp.ui.theme.TextSecondaryLight
+import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.TextPrimaryLight
+import com.android.core.designsystem.theme.TextSecondaryLight
 import kotlin.math.max
 import kotlin.math.min
 import androidx.core.graphics.createBitmap

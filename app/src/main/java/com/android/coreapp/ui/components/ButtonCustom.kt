@@ -25,8 +25,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.Primary
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Primary
 
 @Composable
 fun ButtonCustom(

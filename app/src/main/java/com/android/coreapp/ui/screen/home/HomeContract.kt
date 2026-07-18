@@ -2,9 +2,9 @@ package com.android.coreapp.ui.screen.home
 
 import androidx.compose.ui.graphics.Color
 import com.android.coreapp.ui.components.ToastType
-import com.android.domain.model.attendance.Attendance
-import com.android.domain.model.attendance.AttendanceSummary
-import com.android.domain.model.currentuser.UserType
+import com.android.feature.attendance.domain.model.Attendance
+import com.android.feature.announcement.domain.model.Announcement
+import com.android.core.common.user.model.UserType
 
 data class HomeUiState(
     val isLoading: Boolean = false,
@@ -18,9 +18,8 @@ data class HomeUiState(
     val todayAttendance: Attendance? = null,
     val isAttendanceLoading: Boolean = false,
     val attendanceError: String? = null,
-    val attendanceSummary: AttendanceSummary? = null,
-    val isSummaryLoading: Boolean = false,
-    val summaryError: String? = null,
+    val announcements: List<Announcement> = emptyList(),
+    val isAnnouncementsLoading: Boolean = false,
     val appShortName: String = "SIMSDIG",
     val schoolLogoUrl: String? = null
 )
@@ -29,17 +28,26 @@ sealed interface HomeEvent {
     data object LoadUserData : HomeEvent
     data object Refresh : HomeEvent
     data object LoadAttendanceStatus : HomeEvent
-    data object LoadAttendanceSummary : HomeEvent
     data object OnLogoutClick : HomeEvent
     data object OnSettingsClick : HomeEvent
     data object OnNotificationClick : HomeEvent
     data class OnMenuClick(val route: String) : HomeEvent
     data object OnFeatureComingSoon : HomeEvent
     data class ToggleUpdateDetail(val isVisible: Boolean) : HomeEvent
+    data class OnAnnouncementClick(val slug: String) : HomeEvent
+    data object OnSeeAllAnnouncements : HomeEvent
 }
 
 sealed interface HomeEffect {
     data class NavigateTo(val route: String, val isSingleTop: Boolean = true) : HomeEffect
+
+    /**
+     * Switch to another bottom-bar tab. This is a sibling navigation inside the
+     * dashboard's own NavHost, so it must not go through the root controller:
+     * the root is already sitting on "main_screen?tab={tab}" and re-navigating
+     * there restores the saved inner back stack instead of honouring a new tab.
+     */
+    data class NavigateToTab(val route: String) : HomeEffect
     data class NavigateToLogin(val message: String? = null) : HomeEffect
     data class ShowToast(
         val message: String, 
@@ -52,5 +60,6 @@ data class MenuItem(
     val title: String,
     val backgroundColor: Color,
     val route: String,
-    val requiredPermission: String? = null
+    val requiredPermission: String? = null,
+    val subtitle: String? = null
 )

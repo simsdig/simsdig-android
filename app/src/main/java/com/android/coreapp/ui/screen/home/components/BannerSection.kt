@@ -31,10 +31,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.Primary
-import com.android.coreapp.ui.theme.PrimaryDark
-import com.android.coreapp.ui.theme.WhiteNeutral
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.PrimaryDark
+import com.android.core.designsystem.theme.WhiteNeutral
 
 @Composable
 fun BannerSection(

@@ -20,14 +20,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.ui.screen.home.MenuItem
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.TextPrimaryLight
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.TextPrimaryLight
 
 @Composable
 fun MenuItemCard(
@@ -58,7 +59,7 @@ fun MenuItemCard(
                     modifier = Modifier
                         .size(48.dp)
                         .background(
-                            color = menuItem.backgroundColor.copy(alpha = 0.15f),
+                            color = Color(0xFFE5F2FF),
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center

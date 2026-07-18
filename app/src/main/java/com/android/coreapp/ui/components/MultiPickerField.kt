@@ -1,4 +1,5 @@
 package com.android.coreapp.ui.components
+import com.android.core.designsystem.components.Dimens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -21,7 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.android.coreapp.R
-import com.android.coreapp.ui.theme.*
+import com.android.core.designsystem.theme.*
 
 @Composable
 fun <T> MultiPickerField(
@@ -372,11 +373,17 @@ private fun <T> MultiSelectionDialog(
                     horizontalArrangement = Arrangement.End,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onDismiss) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(width = 1.dp, color = Primary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Primary)
+                    ) {
                         Text(
                             text = "Batal",
                             fontFamily = CustomFontFamily,
-                            color = TextSecondaryLight
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))

@@ -3,7 +3,7 @@ package com.android.coreapp.ui.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import com.android.domain.repository.SessionRepository
+import com.android.core.common.session.SessionRepository
 import org.koin.compose.koinInject
 
 @Composable

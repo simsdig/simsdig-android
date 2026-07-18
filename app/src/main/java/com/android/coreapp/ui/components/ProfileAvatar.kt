@@ -13,10 +13,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.android.coreapp.ui.theme.AvatarDefaultLight
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.Primary
-import com.android.domain.common.Constant
+import com.android.core.designsystem.theme.AvatarDefaultLight
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Primary
+import com.android.core.common.Constant
 
 @Composable
 fun ProfileAvatar(

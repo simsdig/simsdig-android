@@ -28,7 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.android.coreapp.ui.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.BackgroundPaperLight
 
 fun Modifier.shimmerEffect(): Modifier = composed {
     val shimmerColors = listOf(

@@ -1,10 +1,10 @@
 package com.android.coreapp.ui.components
+import com.android.core.designsystem.components.Dimens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,20 +12,26 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,13 +45,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.android.coreapp.R
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.Error
-import com.android.coreapp.ui.theme.InputBorderLight
-import com.android.coreapp.ui.theme.Primary
-import com.android.coreapp.ui.theme.TextPrimaryLight
-import com.android.coreapp.ui.theme.TextSecondaryLight
-import com.android.coreapp.ui.theme.WhiteNeutral
+import com.android.core.designsystem.theme.BackgroundBodySolid
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Error
+import com.android.core.designsystem.theme.InputBorderLight
+import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.TextPrimaryLight
+import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.core.designsystem.theme.WhiteNeutral
 import java.util.Calendar
 
 @Composable
@@ -136,8 +143,9 @@ fun TimePickerField(
 
     if (showDialog) {
         TimePickerDialog(
+            title = label,
             initialTime = value.takeIf { it.isNotEmpty() },
-            onTimeSelected = { 
+            onTimeSelected = {
                 onTimeSelected(it)
                 showDialog = false
             },
@@ -149,19 +157,47 @@ fun TimePickerField(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimePickerDialog(
+    title: String,
     initialTime: String?,
     onTimeSelected: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val calendar = Calendar.getInstance()
-    
-    val initialHour = initialTime?.split(":")?.getOrNull(0)?.toIntOrNull() ?: calendar.get(Calendar.HOUR_OF_DAY)
-    val initialMinute = initialTime?.split(":")?.getOrNull(1)?.toIntOrNull() ?: calendar.get(Calendar.MINUTE)
+    val now = remember { Calendar.getInstance() }
 
-    val timePickerState = rememberTimePickerState(
-        initialHour = initialHour,
-        initialMinute = initialMinute,
-        is24Hour = true
+    var seedHour by remember {
+        mutableStateOf(
+            initialTime?.split(":")?.getOrNull(0)?.toIntOrNull() ?: now.get(Calendar.HOUR_OF_DAY)
+        )
+    }
+    var seedMinute by remember {
+        mutableStateOf(
+            initialTime?.split(":")?.getOrNull(1)?.toIntOrNull() ?: now.get(Calendar.MINUTE)
+        )
+    }
+    // Bumped by "Sekarang" to rebuild the picker state with a fresh seed —
+    // works regardless of whether TimePickerState.hour/minute are settable.
+    var resetToken by remember { mutableStateOf(0) }
+    // Default to keyboard entry: fastest way to type a known time on a form.
+    var inputMode by remember { mutableStateOf(true) }
+
+    val timePickerState = key(resetToken) {
+        rememberTimePickerState(
+            initialHour = seedHour,
+            initialMinute = seedMinute,
+            is24Hour = true
+        )
+    }
+
+    val pickerColors = TimePickerDefaults.colors(
+        containerColor = WhiteNeutral,
+        clockDialColor = BackgroundBodySolid,
+        selectorColor = Primary,
+        clockDialSelectedContentColor = WhiteNeutral,
+        clockDialUnselectedContentColor = TextPrimaryLight,
+        timeSelectorSelectedContainerColor = Primary.copy(alpha = 0.14f),
+        timeSelectorUnselectedContainerColor = BackgroundBodySolid,
+        timeSelectorSelectedContentColor = Primary,
+        timeSelectorUnselectedContentColor = TextPrimaryLight
     )
 
     Dialog(
@@ -171,52 +207,95 @@ private fun TimePickerDialog(
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             tonalElevation = 6.dp,
+            color = WhiteNeutral,
             modifier = Modifier
-                .width(IntrinsicSize.Min)
-                .height(IntrinsicSize.Min)
-                .background(WhiteNeutral),
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 360.dp)
+                .fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(24.dp),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 20.dp),
-                    text = "Pilih Waktu",
-                    fontFamily = CustomFontFamily,
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 12.sp,
-                    color = TextPrimaryLight
-                )
-                TimePicker(state = timePickerState)
                 Row(
-                    modifier = Modifier
-                        .padding(top = 12.dp)
-                        .fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Text(
+                        text = title,
+                        fontFamily = CustomFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        color = TextPrimaryLight,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                        onClick = {
+                            val current = Calendar.getInstance()
+                            seedHour = current.get(Calendar.HOUR_OF_DAY)
+                            seedMinute = current.get(Calendar.MINUTE)
+                            resetToken++
+                        }
+                    ) {
+                        Text(
+                            text = "Sekarang",
+                            fontFamily = CustomFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
+                            color = Primary
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                if (inputMode) {
+                    TimeInput(state = timePickerState, colors = pickerColors)
+                } else {
+                    TimePicker(state = timePickerState, colors = pickerColors)
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { inputMode = !inputMode }) {
+                        Icon(
+                            painter = painterResource(
+                                id = if (inputMode) R.drawable.ic_time_24 else R.drawable.ic_edit_24
+                            ),
+                            contentDescription = if (inputMode) "Pilih dari jam" else "Ketik waktu",
+                            tint = TextSecondaryLight,
+                            modifier = Modifier.size(Dimens.ICON_SIZE)
+                        )
+                    }
                     Spacer(modifier = Modifier.weight(1f))
-                    TextButton(onClick = onDismiss) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(width = 1.dp, color = Primary),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Primary)
+                    ) {
                         Text(
                             text = "Batal",
                             fontFamily = CustomFontFamily,
-                            fontWeight = FontWeight.Medium,
-                            color = TextPrimaryLight
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
+                    Spacer(modifier = Modifier.width(4.dp))
                     TextButton(
                         onClick = {
                             val formattedTime = String.format("%02d:%02d", timePickerState.hour, timePickerState.minute)
                             onTimeSelected(formattedTime)
-                            onDismiss()
                         }
                     ) {
                         Text(
                             text = "OK",
                             fontFamily = CustomFontFamily,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.SemiBold,
                             color = Primary
                         )
                     }

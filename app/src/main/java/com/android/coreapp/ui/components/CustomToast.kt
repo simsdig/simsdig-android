@@ -1,4 +1,5 @@
 package com.android.coreapp.ui.components
+import com.android.core.designsystem.components.Dimens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
@@ -27,11 +28,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.Error
-import com.android.coreapp.ui.theme.Info
-import com.android.coreapp.ui.theme.Success
-import com.android.coreapp.ui.theme.Warning
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Error
+import com.android.core.designsystem.theme.Info
+import com.android.core.designsystem.theme.Success
+import com.android.core.designsystem.theme.Warning
 
 enum class ToastType { SUCCESS, ERROR, WARNING, INFO }
 

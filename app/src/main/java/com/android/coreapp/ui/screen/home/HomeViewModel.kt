@@ -5,16 +5,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.navigation.Screen
-import com.android.domain.common.Constant
-import com.android.domain.common.Resource
-import com.android.domain.model.currentuser.UserType
-import com.android.domain.repository.SessionRepository
-import com.android.domain.usecase.auth.GetSessionUseCase
-import com.android.domain.usecase.auth.SignOutUseCase
-import com.android.domain.usecase.attendance.GetTodayAttendanceUseCase
-import com.android.domain.usecase.attendance.GetAttendanceSummaryUseCase
-import com.android.domain.usecase.settings.GetSchoolSettingsUseCase
-import com.android.domain.usecase.user.GetCurrentUserUseCase
+import com.android.core.common.Constant
+import com.android.core.common.Resource
+import com.android.core.common.user.model.UserType
+import com.android.core.common.session.SessionRepository
+import com.android.core.common.session.GetSessionUseCase
+import com.android.core.common.session.SignOutUseCase
+import com.android.feature.attendance.domain.usecase.GetTodayAttendanceUseCase
+import com.android.feature.announcement.domain.usecase.GetAnnouncementsUseCase
+import com.android.core.common.settings.GetSchoolSettingsUseCase
+import com.android.core.common.user.GetCurrentUserUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,8 +28,8 @@ class HomeViewModel(
     private val sessionRepository: SessionRepository,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getTodayAttendanceUseCase: GetTodayAttendanceUseCase,
-    private val getAttendanceSummaryUseCase: GetAttendanceSummaryUseCase,
-    private val getSchoolSettingsUseCase: GetSchoolSettingsUseCase
+    private val getSchoolSettingsUseCase: GetSchoolSettingsUseCase,
+    private val getAnnouncementsUseCase: GetAnnouncementsUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -39,7 +39,6 @@ class HomeViewModel(
     val effect = _effect.receiveAsFlow()
 
     private var lastAttendanceFetchTime: Long = 0L
-    private var lastSummaryFetchTime: Long = 0L
 
     companion object {
         private const val TAG = "HomeViewModel"
@@ -50,17 +49,14 @@ class HomeViewModel(
         loadUserData()
         syncSession()
         loadTodayAttendance()
-        loadAttendanceSummary()
         loadSchoolSettings()
+        loadAnnouncements()
     }
 
     fun onResume() {
         val now = System.currentTimeMillis()
         if (now - lastAttendanceFetchTime > ATTENDANCE_CACHE_DURATION_MS) {
             loadTodayAttendance()
-        }
-        if (now - lastSummaryFetchTime > ATTENDANCE_CACHE_DURATION_MS) {
-            loadAttendanceSummary()
         }
     }
 
@@ -138,11 +134,10 @@ class HomeViewModel(
             is HomeEvent.LoadUserData -> loadUserData()
             is HomeEvent.Refresh -> refreshAll()
             is HomeEvent.LoadAttendanceStatus -> loadTodayAttendance(forceRefresh = true)
-            is HomeEvent.LoadAttendanceSummary -> loadAttendanceSummary(forceRefresh = true)
             is HomeEvent.OnLogoutClick -> logout()
             is HomeEvent.OnSettingsClick -> {
                 viewModelScope.launch {
-                    _effect.trySend(HomeEffect.NavigateTo("main_screen?tab=profile"))
+                    _effect.trySend(HomeEffect.NavigateToTab(Screen.Profile.route))
                 }
             }
             is HomeEvent.OnNotificationClick -> {
@@ -162,6 +157,16 @@ class HomeViewModel(
             }
             is HomeEvent.ToggleUpdateDetail -> {
                 _uiState.update { it.copy(isUpdateDetailVisible = event.isVisible) }
+            }
+            is HomeEvent.OnAnnouncementClick -> {
+                viewModelScope.launch {
+                    _effect.trySend(HomeEffect.NavigateTo(Screen.AnnouncementDetail.createRoute(event.slug)))
+                }
+            }
+            is HomeEvent.OnSeeAllAnnouncements -> {
+                viewModelScope.launch {
+                    _effect.trySend(HomeEffect.NavigateToTab(Screen.AnnouncementList.route))
+                }
             }
         }
     }
@@ -244,49 +249,39 @@ class HomeViewModel(
         }
     }
 
-    private fun loadAttendanceSummary(forceRefresh: Boolean = false) {
-        if (!forceRefresh) {
-            val now = System.currentTimeMillis()
-            if (now - lastSummaryFetchTime < ATTENDANCE_CACHE_DURATION_MS
-                && _uiState.value.attendanceSummary != null
-            ) {
-                return
-            }
-        }
-        viewModelScope.launch { collectAttendanceSummary() }
-    }
-
-    private suspend fun collectAttendanceSummary() {
-        getAttendanceSummaryUseCase().collect { resource ->
-            when (resource) {
-                is Resource.Loading -> {
-                    _uiState.update { it.copy(isSummaryLoading = true, summaryError = null) }
-                }
-                is Resource.Success -> {
-                    lastSummaryFetchTime = System.currentTimeMillis()
-                    _uiState.update {
-                        it.copy(isSummaryLoading = false, attendanceSummary = resource.data, summaryError = null)
-                    }
-                }
-                is Resource.Error -> {
-                    Log.e(TAG, "Failed to load attendance summary: ${resource.message}")
-                    _uiState.update { it.copy(isSummaryLoading = false, summaryError = resource.message) }
-                }
-                else -> {}
-            }
-        }
-    }
-
     private fun refreshAll() {
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
-            val j1 = launch { collectTodayAttendance() }
-            val j2 = launch { collectAttendanceSummary() }
-            j1.join()
-            j2.join()
+            collectTodayAttendance()
             _uiState.update { it.copy(isRefreshing = false) }
         }
         loadUserData()
+        loadAnnouncements()
+    }
+
+    private fun loadAnnouncements() {
+        viewModelScope.launch {
+            getAnnouncementsUseCase(page = 1, limit = 5).collect { resource ->
+                when (resource) {
+                    is Resource.Loading -> {
+                        _uiState.update { it.copy(isAnnouncementsLoading = true) }
+                    }
+                    is Resource.Success -> {
+                        _uiState.update {
+                            it.copy(
+                                isAnnouncementsLoading = false,
+                                announcements = resource.data?.take(3) ?: emptyList()
+                            )
+                        }
+                    }
+                    is Resource.Error -> {
+                        Log.e(TAG, "Failed to load announcements: ${resource.message}")
+                        _uiState.update { it.copy(isAnnouncementsLoading = false) }
+                    }
+                    else -> {}
+                }
+            }
+        }
     }
 
     private fun loadSchoolSettings() {

@@ -6,5 +6,6 @@ data class NavigationItem(
     val title: String,
     val icon: Int,
     val screen: Screen,
+    val selectedIcon: Int? = null,
     val requiredPermissions: List<String>? = null
 )

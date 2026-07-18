@@ -1,8 +1,7 @@
 package com.android.coreapp.ui.components
 
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -15,9 +14,10 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.android.coreapp.ui.navigation.Screen
-import com.android.coreapp.ui.screen.announcement.list.AnnouncementListScreen
+import com.android.feature.announcement.navigation.AnnouncementListTabRoute
 import com.android.coreapp.ui.screen.home.HomeScreen
-import com.android.coreapp.ui.screen.profile.main.ProfileScreen
+import com.android.feature.lms.navigation.LmsCoursesTabRoute
+import com.android.feature.profile.navigation.ProfileTabRoute
 
 @Composable
 fun BottomBarLayout(
@@ -25,10 +25,11 @@ fun BottomBarLayout(
     initialTab: String? = null,
 ) {
     val navController = rememberNavController()
-    val bottomBarScreens = listOf(Screen.Home, Screen.AnnouncementList, Screen.Profile)
+    val bottomBarScreens = listOf(Screen.Home, Screen.Kelas, Screen.AnnouncementList, Screen.Profile)
     val startDestination = when (initialTab){
         "profile" -> Screen.Profile.route
         "announcement" -> Screen.AnnouncementList.route
+        "kelas" -> Screen.Kelas.route
         "home" -> Screen.Home.route
         else -> Screen.Home.route
     }
@@ -39,7 +40,10 @@ fun BottomBarLayout(
     Scaffold(
         bottomBar = {
             if (shouldShowBottomBar) {
-                BottomBar(navController = navController)
+                BottomBar(
+                    navController = navController,
+                    onScanClick = { rootNavController.navigate(Screen.Attendance.route) }
+                )
             }
         },
         containerColor = Color.Transparent,
@@ -47,46 +51,34 @@ fun BottomBarLayout(
         NavHost(
             navController = navController,
             startDestination = startDestination,
+            // Bottom-bar tabs are siblings, not a stack: they carry no direction, so
+            // switching is instant. Any animation here only delays the tap.
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
+            popEnterTransition = { EnterTransition.None },
+            popExitTransition = { ExitTransition.None },
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding()) 
+                .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
-            composable(
-                route = Screen.Home.route,
-                enterTransition = {
-                   fadeIn(animationSpec = tween(200))
-                },
-                exitTransition = {
-                     fadeOut(animationSpec = tween(200))
-                }
-            ) {
-                HomeScreen(navController = rootNavController)
+            composable(route = Screen.Home.route) {
+                HomeScreen(
+                    navController = rootNavController,
+                    tabNavController = navController
+                )
             }
 
-            composable(
-                route = Screen.AnnouncementList.route,
-                enterTransition = {
-                    fadeIn(animationSpec = tween(200))
-                },
-                exitTransition = {
-                    fadeOut(animationSpec = tween(200))
-                }
-            ) {
-                AnnouncementListScreen(navController = rootNavController)
+            composable(route = Screen.Kelas.route) {
+                LmsCoursesTabRoute(navController = rootNavController)
             }
 
-            composable(
-                route = Screen.Profile.route,
-                enterTransition = {
-                    fadeIn(animationSpec = tween(200))
-                },
-                exitTransition = {
-                    fadeOut(animationSpec = tween(200))
-                }
-            ) {
-                ProfileScreen(navController = rootNavController)
+            composable(route = Screen.AnnouncementList.route) {
+                AnnouncementListTabRoute(navController = rootNavController)
             }
 
+            composable(route = Screen.Profile.route) {
+                ProfileTabRoute(navController = rootNavController)
+            }
         }
     }
 }

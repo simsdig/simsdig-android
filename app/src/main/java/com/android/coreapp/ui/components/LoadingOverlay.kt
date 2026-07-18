@@ -1,4 +1,5 @@
 package com.android.coreapp.ui.components
+import com.android.core.designsystem.components.Dimens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -18,10 +19,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.coreapp.ui.theme.BackgroundPaperLight
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.Primary
-import com.android.coreapp.ui.theme.TextPrimaryLight
+import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.TextPrimaryLight
 
 /**
  * Loading Overlay - Overlay dengan loading indicator

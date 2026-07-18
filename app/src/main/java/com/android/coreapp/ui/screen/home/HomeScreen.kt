@@ -31,6 +31,7 @@ import org.koin.androidx.compose.koinViewModel
 fun HomeScreen(
     navController: NavController,
     modifier: Modifier = Modifier,
+    tabNavController: NavController? = null,
     viewModel: HomeViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -55,6 +56,15 @@ fun HomeScreen(
                 is HomeEffect.NavigateTo -> {
                     navController.navigate(effect.route) {
                         if (effect.isSingleTop) launchSingleTop = true
+                    }
+                }
+                is HomeEffect.NavigateToTab -> {
+                    // Same options the bottom bar uses, so the tab lands in the
+                    // identical state whether it was reached by tap or from here.
+                    tabNavController?.navigate(effect.route) {
+                        popUpTo(tabNavController.graph.startDestinationId) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
                     }
                 }
                 is HomeEffect.NavigateToLogin -> {

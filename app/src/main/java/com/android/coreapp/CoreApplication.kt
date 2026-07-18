@@ -1,11 +1,21 @@
 package com.android.coreapp
 
 import android.app.Application
-import com.android.coreapp.di.useCaseModule
 import com.android.coreapp.di.viewModelModule
-import com.android.data.di.dataStoreModule
-import com.android.data.di.networkModule
-import com.android.data.di.repositoryModule
+import com.android.core.common.di.dataStoreModule
+import com.android.core.common.session.di.sessionModule
+import com.android.core.common.settings.di.settingsModule
+import com.android.core.common.upload.di.uploadModule
+import com.android.core.common.user.di.userModule
+import com.android.core.network.di.networkModule
+import com.android.feature.achievement.di.achievementModule
+import com.android.feature.announcement.di.announcementModule
+import com.android.feature.auth.di.authModule
+import com.android.feature.attendance.di.attendanceModule
+import com.android.feature.extracurricular.di.extracurricularModule
+import com.android.feature.letter.di.letterModule
+import com.android.feature.lms.di.lmsModule
+import com.android.feature.profile.di.profileModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
@@ -20,10 +30,20 @@ class CoreApplication : Application() {
             modules(
                 listOf(
                     dataStoreModule,
+                    uploadModule,
+                    userModule,
+                    sessionModule,
+                    settingsModule,
                     networkModule,
-                    repositoryModule,
-                    useCaseModule,
-                    viewModelModule
+                    viewModelModule,
+                    authModule,
+                    lmsModule,
+                    announcementModule,
+                    profileModule,
+                    achievementModule,
+                    letterModule,
+                    attendanceModule,
+                    extracurricularModule
                 )
             )
         }

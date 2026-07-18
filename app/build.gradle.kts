@@ -1,40 +1,50 @@
 import java.util.Properties
 
+val localProperties = Properties().apply {
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.exists()) {
+        localPropertiesFile.inputStream().use(::load)
+    }
+}
+
+fun propertyOrEnv(name: String): String? =
+    localProperties.getProperty(name) ?: System.getenv(name)
+
+val releaseKeystoreFile = propertyOrEnv("KEYSTORE_FILE")
+val releaseKeystorePassword = propertyOrEnv("KEYSTORE_PASSWORD")
+val releaseKeyAlias = propertyOrEnv("KEY_ALIAS")
+val releaseKeyPassword = propertyOrEnv("KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseKeystoreFile,
+    releaseKeystorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 plugins {
-    alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.compose)
+    id("coreapp.android.application")
+    id("coreapp.android.compose")
 }
 
 android {
     namespace = "com.android.coreapp"
-    compileSdk {
-        version = release(36)
-    }
 
     defaultConfig {
         applicationId = "com.simsdig.app"
-        minSdk = 29
-        targetSdk = 36
         versionCode = 3
         versionName = "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-
-        val properties = Properties()
-        properties.load(project.rootProject.file("local.properties").inputStream())
-
     }
 
     signingConfigs {
-        val properties = Properties()
-        properties.load(project.rootProject.file("local.properties").inputStream())
-
-        create("release") {
-            storeFile = file(properties.getProperty("KEYSTORE_FILE", ""))
-            storePassword = properties.getProperty("KEYSTORE_PASSWORD", "")
-            keyAlias = properties.getProperty("KEY_ALIAS", "")
-            keyPassword = properties.getProperty("KEY_PASSWORD", "")
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystoreFile.orEmpty())
+                storePassword = releaseKeystorePassword.orEmpty()
+                keyAlias = releaseKeyAlias.orEmpty()
+                keyPassword = releaseKeyPassword.orEmpty()
+            }
         }
     }
 
@@ -42,7 +52,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -57,65 +69,56 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "true")
-            buildConfigField("String", "STAGING_BASE_URL", "\"10.10.13.109:3000/\"")
+            buildConfigField("String", "STAGING_BASE_URL", "\"https://staging-sims.sman1samarinda.sch.id/\"")
         }
         create("production") {
             dimension = "environment"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "false")
+            buildConfigField("String", "STAGING_BASE_URL", "\"\"")
         }
     }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-    kotlinOptions {
-        jvmTarget = "11"
-    }
+
     buildFeatures {
-        compose = true
         buildConfig = true
     }
 }
 
 dependencies {
-    implementation(project(":data"))
-    implementation(project(":domain"))
+    implementation(project(":core:common"))
+    implementation(project(":core:network"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":feature:auth"))
+    implementation(project(":feature:lms"))
+    implementation(project(":feature:announcement"))
+    implementation(project(":feature:profile"))
+    implementation(project(":feature:achievement"))
+    implementation(project(":feature:letter"))
+    implementation(project(":feature:attendance"))
+    implementation(project(":feature:extracurricular"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.ui)
-    implementation(libs.androidx.ui.graphics)
-    implementation(libs.androidx.ui.tooling.preview)
-    implementation(libs.androidx.material3)
+    implementation(libs.bundles.compose)
     implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.compose.foundation.layout)
     implementation(libs.androidx.webkit)
-    implementation(libs.androidx.foundation.layout)
-    testImplementation(libs.junit)
-    testImplementation(libs.mockk)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.turbine)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
+
+    testImplementation(libs.bundles.unit.test)
+    androidTestImplementation(libs.bundles.android.test)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
     debugImplementation(libs.androidx.ui.test.manifest)
 
     // Koin
-    implementation(libs.koin.core)
-    implementation(libs.koin.android)
-    implementation(libs.koin.androidx.compose)
+    implementation(libs.bundles.koin)
 
     // Coil
-    implementation(libs.coil.compose)
-    implementation(libs.coil.network.okhttp)
+    implementation(libs.bundles.coil)
 
     // Lottie
     implementation(libs.lottie.compose)
 
     // Location
     implementation(libs.play.services.location)
-
 }

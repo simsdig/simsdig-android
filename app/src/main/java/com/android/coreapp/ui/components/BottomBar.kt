@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
@@ -21,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -33,147 +35,218 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import com.android.coreapp.R
 import com.android.coreapp.ui.navigation.NavigationItem
 import com.android.coreapp.ui.navigation.Screen
-import com.android.coreapp.ui.theme.Primary
-import com.android.coreapp.ui.theme.Secondary
-import com.android.coreapp.ui.theme.TextSecondaryLight
-import com.android.coreapp.ui.theme.WhiteNeutral
-import com.android.domain.repository.SessionRepository
+import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.Secondary
+import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.core.common.user.model.UserType
+import com.android.core.common.session.SessionRepository
 import org.koin.compose.koinInject
+
+private val QrButtonSize = 64.dp
 
 @Composable
 fun BottomBar(
     modifier: Modifier = Modifier,
     navController: NavController,
+    onScanClick: () -> Unit,
     sessionRepository: SessionRepository = koinInject()
 ) {
 
     val allNavigationItems = listOf(
-        NavigationItem("Beranda", R.drawable.ic_home_24, Screen.Home),
-        NavigationItem("Pengumuman", R.drawable.ic_announcement_modern, Screen.AnnouncementList),
-        NavigationItem("Profil", R.drawable.ic_person_24, Screen.Profile)
+        NavigationItem("Beranda", R.drawable.ic_home_24, Screen.Home, selectedIcon = R.drawable.ic_home_fill),
+        NavigationItem("Kelas", R.drawable.ic_chalkboard_teacher_24, Screen.Kelas, selectedIcon = R.drawable.ic_chalkboard_teacher_fill_24),
+        NavigationItem("Info", R.drawable.ic_megaphone_regular, Screen.AnnouncementList, selectedIcon = R.drawable.ic_megaphone_fill),
+        NavigationItem("Profil", R.drawable.ic_person_24, Screen.Profile, selectedIcon = R.drawable.ic_person_fill)
     )
 
     val userPermissions by sessionRepository.getPermissionsFlow()
         .collectAsState(initial = emptyList())
 
-    val navigationItems = remember(userPermissions) {
+    val userType by sessionRepository.getUserTypeFlow()
+        .collectAsState(initial = null)
+
+    val userTypeEnum = UserType.fromString(userType)
+    val isStudent = userTypeEnum == UserType.STUDENT
+    // Presensi via QR scan is a student self-service action; guru & staf record
+    // attendance elsewhere, so the center scan button is hidden for them.
+    val showScanButton = userTypeEnum != UserType.TEACHER && userTypeEnum != UserType.STAFF
+
+    val navigationItems = remember(userPermissions, userType) {
         allNavigationItems.filter { item ->
+            // LMS "Kelas" tab is visible only to students.
+            if (item.screen == Screen.Kelas && !isStudent) return@filter false
             val required = item.requiredPermissions
             if (required == null) true
             else "manage:all" in userPermissions || required.any { it in userPermissions }
         }
     }
 
+    val leftItems = navigationItems.take(2)
+    val rightItems = navigationItems.drop(2)
+
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
 
     Box(
-        modifier = modifier
-            .fillMaxWidth(),
-        contentAlignment = Alignment.Center
+        modifier = modifier.fillMaxWidth()
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth(),
-            color = WhiteNeutral,
+            modifier = Modifier.fillMaxWidth(),
+            color = BackgroundPaperLight,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+            shadowElevation = 12.dp
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                    .padding(horizontal = 4.dp)
+                    .padding(top = 12.dp, bottom = 8.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                navigationItems.forEach { item ->
-                    val isSelected = currentRoute == item.screen.route
-
-                    val scale by animateFloatAsState(
-                        targetValue = if (isSelected) 1.05f else 1f,
-                        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-                        label = "scale"
+                leftItems.forEach { item ->
+                    BottomBarTabItem(
+                        item = item,
+                        isSelected = currentRoute == item.screen.route,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (currentRoute != item.screen.route) {
+                                navController.navigate(item.screen.route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        }
                     )
+                }
 
-                    val iconSize by animateDpAsState(
-                        targetValue = if (isSelected) 26.dp else 24.dp,
-                        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-                        label = "iconSize"
-                    )
-
-                    val iconColor by animateColorAsState(
-                        targetValue = if (isSelected) Primary else Secondary,
-                        animationSpec = tween(durationMillis = 300),
-                        label = "iconColor"
-                    )
-
-                    val textColor by animateColorAsState(
-                        targetValue = if (isSelected) Primary else TextSecondaryLight,
-                        animationSpec = tween(durationMillis = 300),
-                        label = "textColor"
-                    )
-
-                    val indicatorWidth by animateDpAsState(
-                        targetValue = if (isSelected) 40.dp else 0.dp,
-                        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-                        label = "indicatorWidth"
-                    )
-
+                // Center QR (scan) button -> Presensi, in-line with the tabs.
+                // Hidden for guru & staf (see showScanButton).
+                if (showScanButton) {
                     Box(
-                        modifier = Modifier
-                            .scale(scale)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable(
-                                onClick = {
-                                    if (!isSelected) {
-                                        navController.navigate(item.screen.route) {
-                                            popUpTo(navController.graph.startDestinationId) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
-                                },
-                                indication = null,
-                                interactionSource = remember { MutableInteractionSource() }
-                            )
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        modifier = Modifier.weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                        Box(
+                            modifier = Modifier
+                                .offset(y = (-10).dp)
+                                .size(QrButtonSize)
+                                .shadow(elevation = 8.dp, shape = CircleShape)
+                                .clip(CircleShape)
+                                .background(Primary)
+                                .clickable(onClick = onScanClick),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                painter = painterResource(id = item.icon),
-                                contentDescription = item.title,
-                                modifier = Modifier.size(iconSize),
-                                tint = iconColor
-                            )
-
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            Text(
-                                text = item.title,
-                                color = textColor,
-                                fontSize = if (isSelected) 12.sp else 11.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
-                            )
-
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            Box(
-                                modifier = Modifier
-                                    .width(indicatorWidth)
-                                    .height(3.dp)
-                                    .background(
-                                        color = Primary,
-                                        shape = RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)
-                                    )
+                                painter = painterResource(id = R.drawable.ic_qr),
+                                contentDescription = "Presensi",
+                                modifier = Modifier.size(30.dp),
+                                tint = Color.White
                             )
                         }
                     }
                 }
+
+                rightItems.forEach { item ->
+                    BottomBarTabItem(
+                        item = item,
+                        isSelected = currentRoute == item.screen.route,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (currentRoute != item.screen.route) {
+                                navController.navigate(item.screen.route) {
+                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomBarTabItem(
+    item: NavigationItem,
+    isSelected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val scale by animateFloatAsState(
+        targetValue = if (isSelected) 1.05f else 1f,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "scale"
+    )
+
+    val iconSize by animateDpAsState(
+        targetValue = if (isSelected) 26.dp else 24.dp,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "iconSize"
+    )
+
+    val iconColor by animateColorAsState(
+        targetValue = if (isSelected) Primary else Secondary,
+        animationSpec = tween(durationMillis = 300),
+        label = "iconColor"
+    )
+
+    val textColor by animateColorAsState(
+        targetValue = if (isSelected) Primary else TextSecondaryLight,
+        animationSpec = tween(durationMillis = 300),
+        label = "textColor"
+    )
+
+    val indicatorWidth by animateDpAsState(
+        targetValue = if (isSelected) 40.dp else 0.dp,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "indicatorWidth"
+    )
+
+    val iconRes = if (isSelected && item.selectedIcon != null) item.selectedIcon else item.icon
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .scale(scale)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable(
+                    onClick = onClick,
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                )
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = iconRes),
+                    contentDescription = item.title,
+                    modifier = Modifier.size(iconSize),
+                    tint = iconColor
+                )
+
+//                Spacer(modifier = Modifier.height(2.dp))
+
+                Text(
+                    text = item.title,
+                    color = textColor,
+                    fontSize = if (isSelected) 12.sp else 11.sp,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                )
+
+//                Spacer(modifier = Modifier.height(2.dp))
             }
         }
     }
@@ -184,6 +257,7 @@ fun BottomBar(
 fun BottomBarPreview(modifier: Modifier = Modifier) {
     BottomBar(
         modifier = modifier,
-        navController = NavController(LocalContext.current)
+        navController = NavController(LocalContext.current),
+        onScanClick = {}
     )
 }

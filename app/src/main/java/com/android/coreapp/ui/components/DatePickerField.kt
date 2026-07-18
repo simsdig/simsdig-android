@@ -1,6 +1,8 @@
 package com.android.coreapp.ui.components
+import com.android.core.designsystem.components.Dimens
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,12 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -34,13 +38,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.Error
-import com.android.coreapp.ui.theme.InputBorderLight
-import com.android.coreapp.ui.theme.Primary
-import com.android.coreapp.ui.theme.TextPrimaryLight
-import com.android.coreapp.ui.theme.TextSecondaryLight
-import com.android.coreapp.ui.theme.WhiteNeutral
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Error
+import com.android.core.designsystem.theme.InputBorderLight
+import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.TextPrimaryLight
+import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.core.designsystem.theme.WhiteNeutral
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -190,12 +194,17 @@ private fun DatePickerDialogComponent(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
+            OutlinedButton(
+                onClick = onDismiss,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(width = 1.dp, color = Primary),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Primary)
+            ) {
                 Text(
                     text = "Batal",
-                    fontWeight = FontWeight.Medium,
                     fontFamily = CustomFontFamily,
-                    color = TextPrimaryLight
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         },

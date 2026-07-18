@@ -7,8 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.TextSecondaryLight
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.TextSecondaryLight
 
 @Composable
 fun NumberTextField(

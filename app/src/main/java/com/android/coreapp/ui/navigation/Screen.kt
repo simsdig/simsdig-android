@@ -9,6 +9,9 @@ sealed class Screen(val route: String){
     // Dashboard
     object Home: Screen("dashboard")
 
+    // Kelas
+    object Kelas: Screen("kelas")
+
     // Profile
     object Profile: Screen("profile")
     object EditProfile: Screen("profile/edit")
@@ -27,13 +30,20 @@ sealed class Screen(val route: String){
 
     // Announcement
     object AnnouncementList: Screen("announcement/list")
-    object AnnouncementDetail: Screen("announcement/detail/{announcementId}"){
-        fun createRoute(id: Int) = "announcement/detail/$id"
+    object AnnouncementDetail: Screen("announcement/detail/{slug}"){
+        fun createRoute(slug: String) = "announcement/detail/$slug"
     }
 
     // Attendance
     object Attendance: Screen("attendance")
     object AttendanceHistory: Screen("attendance/history")
+
+    // Achievement (Prestasi)
+    object AchievementList: Screen("achievement/list")
+    object AchievementCreate: Screen("achievement/create")
+
+    // Extracurricular (Ekstrakurikuler)
+    object ExtracurricularList: Screen("extracurricular/list")
 
     // Settings
     object Settings: Screen("settings")

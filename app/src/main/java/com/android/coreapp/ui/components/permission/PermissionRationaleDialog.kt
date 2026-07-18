@@ -5,7 +5,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontWeight
-import com.android.coreapp.ui.theme.WhiteNeutral
+import com.android.core.designsystem.theme.WhiteNeutral
 
 @Composable
 fun PermissionRationaleDialog(

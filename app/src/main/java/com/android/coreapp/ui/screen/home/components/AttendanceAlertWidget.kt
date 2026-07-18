@@ -24,10 +24,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.TextPrimaryLight
-import com.android.coreapp.ui.theme.TextSecondaryLight
-import com.android.coreapp.ui.theme.Warning
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.TextPrimaryLight
+import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.core.designsystem.theme.Warning
 
 @Composable
 fun AttendanceAlertWidget(

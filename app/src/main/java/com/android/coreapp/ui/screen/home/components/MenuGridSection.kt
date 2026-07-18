@@ -1,51 +1,156 @@
 package com.android.coreapp.ui.screen.home.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
-import com.android.coreapp.ui.components.MenuItemCard
 import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.screen.home.MenuItem
-import com.android.coreapp.ui.theme.CustomFontFamily
-import com.android.coreapp.ui.theme.Error
-import com.android.coreapp.ui.theme.Info
-import com.android.coreapp.ui.theme.Primary
-import com.android.coreapp.ui.theme.Success
-import com.android.coreapp.ui.theme.TextPrimaryLight
-import com.android.coreapp.ui.theme.Warning
-import com.android.domain.repository.SessionRepository
+import com.android.core.common.session.SessionRepository
+import com.android.core.common.user.model.UserType
+import com.android.core.designsystem.theme.BackgroundBodySolid
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Error
+import com.android.core.designsystem.theme.Info
+import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.TextPrimaryLight
+import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.core.designsystem.theme.Warning
+import com.android.core.designsystem.theme.BackgroundPaperLight
 import org.koin.compose.koinInject
 
+/** Grid geometry shared by the home grid and the "Semua Layanan" sheet. */
+private const val GRID_COLUMNS = 4
+
+/**
+ * When the visible services (including the trailing "Lainnya" tile) would exceed this many cells,
+ * the home grid collapses to the first [MAX_VISIBLE_CELLS] - 1 services + "Lainnya"; the full list
+ * then lives in the bottom sheet.
+ */
+private const val MAX_VISIBLE_CELLS = GRID_COLUMNS * 2
+
+/**
+ * Layanan grid: a static 4-column grid of service icons (up to two rows on the home screen).
+ *
+ * The last cell is a "Lainnya" tile whenever the full service list doesn't fit; tapping it opens a
+ * [ModalBottomSheet] listing every service. Services are filtered by [userType] and the user's
+ * permissions before anything is shown.
+ */
 @Composable
 fun MenuGridSection(
     modifier: Modifier = Modifier,
     onMenuClick: (MenuItem) -> Unit,
     onFeatureComingSoon: () -> Unit,
+    userType: UserType = UserType.GENERAL,
     sessionRepository: SessionRepository = koinInject()
 ) {
-    val allMenuItems = listOf(
-        MenuItem(R.drawable.ic_mail_24, "E-Surat", Warning, Screen.LetterList.route),
-        MenuItem(R.drawable.ic_absence, "Presensi", Success, Screen.Attendance.route),
-    )
+    val allMenuItems = buildList {
+        add(
+            MenuItem(
+                icon = R.drawable.ic_envelope_simple_fill_24,
+                title = "Surat",
+                backgroundColor = Info,
+                route = Screen.LetterList.route
+            )
+        )
+        if (userType != UserType.GENERAL) {
+            add(
+                MenuItem(
+                    icon = R.drawable.ic_trophy_fill_24,
+                    title = "Prestasi",
+                    backgroundColor = Warning,
+                    route = Screen.AchievementList.route
+                )
+            )
+        }
+        if (userType == UserType.STUDENT) {
+            add(
+                MenuItem(
+                    icon = R.drawable.ic_basketball_fill_24,
+                    title = "Ekskul",
+                    backgroundColor = TextPrimaryLight,
+                    route = Screen.ExtracurricularList.route
+                )
+            )
+        }
+        // Not-yet-built services: empty route -> "Fitur Segera Hadir" toast.
+        add(
+            MenuItem(
+                icon = R.drawable.ic_chart_bar_fill_24,
+                title = "Nilai",
+                backgroundColor = Info,
+                route = ""
+            )
+        )
+        add(
+            MenuItem(
+                icon = R.drawable.ic_calendar_blank_fill_24,
+                title = "Jadwal",
+                backgroundColor = Error,
+                route = ""
+            )
+        )
+        add(
+            MenuItem(
+                icon = R.drawable.ic_certificate_fill_24,
+                title = "E-Rapor",
+                backgroundColor = Info,
+                route = ""
+            )
+        )
+        add(
+            MenuItem(
+                icon = R.drawable.ic_books_fill_24,
+                title = "Perpus",
+                backgroundColor = Warning,
+                route = ""
+            )
+        )
+        add(
+            MenuItem(
+                icon = R.drawable.ic_file_text_fill_24,
+                title = "Lapor",
+                backgroundColor = Info,
+                route = ""
+            )
+        )
+    }
 
     val userPermissions by sessionRepository.getPermissionsFlow()
         .collectAsState(initial = emptyList())
 
-    val menuItems = remember(userPermissions) {
+    val menuItems = remember(userPermissions, userType) {
         allMenuItems.filter { item ->
             val required = item.requiredPermission
             if (required == null) true
@@ -53,46 +158,191 @@ fun MenuGridSection(
         }
     }
 
-    Column(
-        modifier = modifier.fillMaxWidth()
-    ) {
-        Text(
-            text = "Layanan Utama",
-            fontFamily = CustomFontFamily,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimaryLight,
-            modifier = Modifier.padding(bottom = 20.dp)
-        )
+    var showAllServices by remember { mutableStateOf(false) }
 
-        val chunkedItems = menuItems.chunked(4)
-        Column(
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            chunkedItems.forEach { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    rowItems.forEach { item ->
-                        MenuItemCard(
-                            menuItem = item,
-                            onClick = {
-                                if (item.route.isNotEmpty()) {
-                                    onMenuClick(item)
-                                } else {
-                                    onFeatureComingSoon()
-                                }
-                            },
+    val onItemClick: (MenuItem) -> Unit = { item ->
+        if (item.route.isNotEmpty()) onMenuClick(item) else onFeatureComingSoon()
+    }
+
+    // The home grid always ends with a "Lainnya" tile that opens the full list, so it shows at most
+    // MAX_VISIBLE_CELLS - 1 services; any remainder lives only in the sheet.
+    val primaryItems = menuItems.take(MAX_VISIBLE_CELLS - 1)
+
+    val cells = buildList<ServiceCell> {
+        primaryItems.forEach { add(ServiceCell.Service(it)) }
+        add(ServiceCell.More)
+    }
+
+    ServiceGrid(
+        cells = cells,
+        onServiceClick = onItemClick,
+        onMoreClick = { showAllServices = true },
+        modifier = modifier.fillMaxWidth()
+    )
+
+    if (showAllServices) {
+        AllServicesSheet(
+            items = menuItems,
+            onItemClick = { item ->
+                showAllServices = false
+                onItemClick(item)
+            },
+            onDismiss = { showAllServices = false }
+        )
+    }
+}
+
+/** A single slot in the services grid: either a real service or the trailing "Lainnya" opener. */
+private sealed interface ServiceCell {
+    data class Service(val item: MenuItem) : ServiceCell
+    data object More : ServiceCell
+}
+
+/** Renders [cells] as a static grid of [GRID_COLUMNS] equal-width columns, wrapping into rows. */
+@Composable
+private fun ServiceGrid(
+    cells: List<ServiceCell>,
+    onServiceClick: (MenuItem) -> Unit,
+    onMoreClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val itemSpacing = 12.dp
+    val rowSpacing = 16.dp
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(rowSpacing)
+    ) {
+        cells.chunked(GRID_COLUMNS).forEach { rowCells ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(itemSpacing)
+            ) {
+                rowCells.forEach { cell ->
+                    when (cell) {
+                        is ServiceCell.Service -> ServiceTile(
+                            icon = cell.item.icon,
+                            title = cell.item.title,
+                            tint = cell.item.backgroundColor,
+                            onClick = { onServiceClick(cell.item) },
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        ServiceCell.More -> ServiceTile(
+                            icon = R.drawable.ic_squares_four_fill_24,
+                            title = "Lainnya",
+                            tint = Primary,
+                            onClick = onMoreClick,
                             modifier = Modifier.weight(1f)
                         )
                     }
-                    val remainingSpace = 4 - rowItems.size
-                    repeat(remainingSpace) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
+                }
+                // Pad the final row so the remaining columns keep their width.
+                repeat(GRID_COLUMNS - rowCells.size) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
+    }
+}
+
+/** Bottom sheet listing every available service in the same grid layout. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AllServicesSheet(
+    items: List<MenuItem>,
+    onItemClick: (MenuItem) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = BackgroundBodySolid,
+        sheetState = rememberModalBottomSheetState()
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 16.dp)
+        ) {
+            Text(
+                text = "Semua Layanan",
+                fontFamily = CustomFontFamily,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimaryLight
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                text = "Pilih layanan yang ingin kamu buka",
+                fontFamily = CustomFontFamily,
+                fontSize = 13.sp,
+                color = TextSecondaryLight
+            )
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            ServiceGrid(
+                cells = items.map { ServiceCell.Service(it) },
+                onServiceClick = onItemClick,
+                onMoreClick = {},
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun ServiceTile(
+    icon: Int,
+    title: String,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onClick
+        ),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(56.dp)
+                .background(
+                    // Card surface: white in light, dark elevated surface (#1C2128) in dark.
+                    color = BackgroundPaperLight,
+                    shape = RoundedCornerShape(18.dp)
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = title,
+                tint = tint,
+                modifier = Modifier.size(26.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+            text = title,
+            fontFamily = CustomFontFamily,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = TextPrimaryLight,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
