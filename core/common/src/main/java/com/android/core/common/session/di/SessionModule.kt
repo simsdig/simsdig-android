@@ -5,8 +5,12 @@ import com.android.core.common.session.AuthRepositoryImpl
 import com.android.core.common.session.GetSessionUseCase
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.SessionRepositoryImpl
+import com.android.core.common.session.SignInWithGoogleUseCase
 import com.android.core.common.session.SignOutUseCase
+import com.android.core.common.session.SocialAuthRepository
+import com.android.core.common.session.SocialAuthRepositoryImpl
 import com.android.core.common.session.remote.AuthApiService
+import com.android.core.common.session.remote.SocialAuthApiService
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
@@ -24,4 +28,9 @@ val sessionModule = module {
     single<AuthRepository> { AuthRepositoryImpl(get()) }
     factory { GetSessionUseCase(get()) }
     factory { SignOutUseCase(get(), get()) }
+
+    // Native Google sign-in — cookieless exchange (see NetworkModule's authNoCookieRetrofit).
+    single { get<Retrofit>(qualifier = named("authNoCookieRetrofit")).create(SocialAuthApiService::class.java) }
+    single<SocialAuthRepository> { SocialAuthRepositoryImpl(get()) }
+    factory { SignInWithGoogleUseCase(get()) }
 }

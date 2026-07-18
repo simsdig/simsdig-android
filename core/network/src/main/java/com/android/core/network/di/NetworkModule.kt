@@ -68,6 +68,38 @@ val networkModule = module {
             .build()
     }
 
+    // Cookieless OkHttp client for the native Google sign-in exchange (POST /api/auth/sign-in/social).
+    // Better Auth's origin-check rejects the auth request with 403 MISSING_OR_NULL_ORIGIN when a
+    // cookie is present (this exact bug hit the iOS app), so this client installs NO CookieJar
+    // (defaults to CookieJar.NO_COOKIES) and additionally strips any Cookie header. It keeps
+    // DynamicBaseUrlInterceptor (per-school host rewrite in production) and AuthInterceptor (adds the
+    // Bearer for the follow-up get-session; a no-op during the tokenless sign-in call). No
+    // TokenAuthenticator: a 401 here is a domain error (invalid ID token / Google account not linked)
+    // handled by the repository, not a session expiry.
+    single(named("authNoCookieOkHttpClient")) {
+        val loggingInterceptor = HttpLoggingInterceptor().apply {
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BODY
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
+        }
+
+        OkHttpClient.Builder()
+            .addInterceptor(DynamicBaseUrlInterceptor())
+            .addInterceptor(get<AuthInterceptor>())
+            .addNetworkInterceptor { chain ->
+                chain.proceed(
+                    chain.request().newBuilder().removeHeader("Cookie").build()
+                )
+            }
+            .addInterceptor(loggingInterceptor)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
     single { AuthInterceptor(authPreferences = get()) }
 
     single { TokenAuthenticator(get()) }
@@ -83,6 +115,17 @@ val networkModule = module {
         Retrofit.Builder()
             .baseUrl(BuildConfig.BASE_URL)
             .client(get())
+            .addConverterFactory(GsonConverterFactory.create(get<Gson>()))
+            .build()
+    }
+
+    // Retrofit bound to the cookieless client above, for the native Google sign-in exchange.
+    // Same baseUrl as the default (localhost placeholder in production, rewritten at request time by
+    // DynamicBaseUrlInterceptor to the school selected in SchoolProvider).
+    single(named("authNoCookieRetrofit")) {
+        Retrofit.Builder()
+            .baseUrl(BuildConfig.BASE_URL)
+            .client(get(named("authNoCookieOkHttpClient")))
             .addConverterFactory(GsonConverterFactory.create(get<Gson>()))
             .build()
     }

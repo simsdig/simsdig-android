@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -36,10 +38,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.feature.auth.R
 import com.android.core.designsystem.components.LoadingAnimation
+import com.android.feature.auth.ui.components.GoogleSignInButton
 import com.android.feature.auth.ui.school.components.LoginBottomSheet
 import com.android.feature.auth.ui.school.components.SchoolListBottomSheet
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.GradientEnd
 import com.android.core.designsystem.theme.GradientStart
 import com.android.core.designsystem.theme.InputBorderLight
@@ -57,6 +61,7 @@ fun SchoolSelectionContent(
     onContinueClicked: () -> Unit,
     onLoginDismissed: () -> Unit,
     onTokenReceived: (String) -> Unit,
+    onGoogleSignInClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(
@@ -263,6 +268,41 @@ fun SchoolSelectionContent(
                             fontSize = 16.sp
                         )
                     }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // "atau" separator between web login and native Google sign-in
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        HorizontalDivider(
+                            modifier = Modifier.weight(1f),
+                            color = DividerLight,
+                            thickness = 0.5.dp
+                        )
+                        Text(
+                            text = "atau",
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            fontFamily = CustomFontFamily,
+                            fontSize = 13.sp,
+                            color = TextSecondaryLight
+                        )
+                        HorizontalDivider(
+                            modifier = Modifier.weight(1f),
+                            color = DividerLight,
+                            thickness = 0.5.dp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    // Native Google sign-in — requires a selected school so its domain seeds the
+                    // base URL for the cookieless exchange.
+                    GoogleSignInButton(
+                        onClick = { onGoogleSignInClick() },
+                        enabled = !uiState.isLoading
+                    )
                 }
             }
         }

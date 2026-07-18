@@ -3,7 +3,10 @@ package com.android.feature.auth.ui.login
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.components.LoadingAnimation
+import com.android.feature.auth.ui.components.GoogleSignInButton
 import com.android.feature.auth.ui.components.LoginWebView
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.common.SchoolProvider
@@ -23,18 +27,17 @@ import com.android.core.common.SchoolProvider
 fun LoginContent(
     uiState: LoginUiState,
     onTokenReceived: (String) -> Unit,
+    onGoogleSignInClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val baseUrl = SchoolProvider.getCurrentBaseUrl()
     val loginUrl = "${baseUrl}login?isMobile=true"
 
-    Box(
-        modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.Center
-    ) {
+    Column(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .weight(1f)
+                .fillMaxWidth()
         ) {
             LoginWebView(
                 modifier = Modifier.fillMaxSize(),
@@ -66,23 +69,37 @@ fun LoginContent(
                     )
                 }
             }
+
+            uiState.errorMessage?.let { error ->
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(16.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = error,
+                        modifier = Modifier.padding(16.dp),
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            }
         }
 
-        uiState.errorMessage?.let { error ->
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(16.dp),
-                color = MaterialTheme.colorScheme.errorContainer,
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(
-                    text = error,
-                    modifier = Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.onErrorContainer,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
+        // Native Google sign-in — alternative to the WebView login above.
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(BackgroundBodySolid)
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 16.dp)
+        ) {
+            GoogleSignInButton(
+                onClick = onGoogleSignInClick,
+                enabled = !uiState.isLoading
+            )
         }
     }
 }

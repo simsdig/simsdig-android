@@ -9,6 +9,7 @@ import com.android.core.common.SchoolProvider
 import com.android.core.common.Resource
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.GetSessionUseCase
+import com.android.core.common.session.SignInWithGoogleUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -22,7 +23,8 @@ import kotlinx.coroutines.withContext
 
 class SchoolSelectionViewModel(
     private val getSessionUseCase: GetSessionUseCase,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val signInWithGoogleUseCase: SignInWithGoogleUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SchoolSelectionUiState())
@@ -44,9 +46,15 @@ class SchoolSelectionViewModel(
     private fun loadSchools() {
         val schools = listOf(
             SchoolUiModel(
+                id = "sman1samarinda-staging",
+                name = "STAGING - SMAN 1 Samarinda",
+                domain = "https://staging-sims.sman1samarinda.sch.id/",
+                logoResId = R.drawable.logo_smansa
+            ),
+            SchoolUiModel(
                 id = "sman1samarinda",
                 name = "SMAN 1 Samarinda",
-                domain = "https://staging-sims.sman1samarinda.sch.id/",
+                domain = "https://sims.sman1samarinda.sch.id/",
                 logoResId = R.drawable.logo_smansa
             )
         )
@@ -74,6 +82,46 @@ class SchoolSelectionViewModel(
     fun onContinueClicked() = openLoginSheet()
 
     fun onTokenReceived(token: String) = saveSessionAndNavigate(token)
+
+    /**
+     * Native Google sign-in for the production flow. Requires a school to be selected so its domain
+     * can seed [SchoolProvider] before the cookieless exchange (DynamicBaseUrlInterceptor rewrites
+     * the request host from it). On success reuses [saveSessionAndNavigate].
+     */
+    fun onGoogleIdTokenReceived(idToken: String) {
+        val school = _uiState.value.selectedSchool
+        if (school == null) {
+            _uiState.update { it.copy(isLoading = false, errorMessage = "Sekolah tidak dipilih") }
+            return
+        }
+        SchoolProvider.setCurrentBaseUrl(school.domain)
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            when (val result = signInWithGoogleUseCase(idToken)) {
+                is Resource.Success -> {
+                    val bearer = result.data
+                    if (bearer.isNullOrBlank()) {
+                        SchoolProvider.setCurrentBaseUrl(null)
+                        _uiState.update { it.copy(isLoading = false, errorMessage = "Token tidak valid") }
+                    } else {
+                        saveSessionAndNavigate(bearer)
+                    }
+                }
+                is Resource.Error -> {
+                    SchoolProvider.setCurrentBaseUrl(null)
+                    _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
+                }
+                else -> {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
+            }
+        }
+    }
+
+    /** Surfaces a Credential Manager error (e.g. no Google account) coming from the UI layer. */
+    fun showError(message: String) {
+        _uiState.update { it.copy(isLoading = false, errorMessage = message) }
+    }
 
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
