@@ -7,6 +7,7 @@ import com.android.feature.auth.BuildConfig
 import com.android.core.common.Resource
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.GetSessionUseCase
+import com.android.core.common.session.SignInWithGoogleUseCase
 import com.android.core.common.user.GetCurrentUserUseCase
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -22,7 +23,8 @@ import kotlinx.coroutines.flow.update
 class LoginViewModel(
     private val getSessionUseCase: GetSessionUseCase,
     private val sessionRepository: SessionRepository,
-    private val getCurrentUserUseCase: GetCurrentUserUseCase
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val signInWithGoogleUseCase: SignInWithGoogleUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -41,6 +43,37 @@ class LoginViewModel(
         saveSessionAndNavigate(token)
     }
 
+    /**
+     * Native Google sign-in: exchange the Google ID token for a Core bearer (cookieless call), then
+     * reuse the standard token → get-session → save-session → navigate flow.
+     */
+    fun onGoogleIdTokenReceived(idToken: String) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            when (val result = signInWithGoogleUseCase(idToken)) {
+                is Resource.Success -> {
+                    val bearer = result.data
+                    if (bearer.isNullOrBlank()) {
+                        _uiState.update { it.copy(isLoading = false, errorMessage = "Token tidak valid") }
+                    } else {
+                        saveSessionAndNavigate(bearer)
+                    }
+                }
+                is Resource.Error -> {
+                    _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
+                }
+                else -> {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
+            }
+        }
+    }
+
+    /** Surfaces a Credential Manager error (e.g. no Google account) coming from the UI layer. */
+    fun showError(message: String) {
+        _uiState.update { it.copy(isLoading = false, errorMessage = message) }
+    }
+
     fun clearError() {
         _uiState.update { it.copy(errorMessage = null) }
     }
@@ -55,6 +88,13 @@ class LoginViewModel(
                     withContext(NonCancellable) {
                         sessionRepository.saveBaseUrl(BuildConfig.STAGING_BASE_URL)
                     }
+                }
+
+                // Persist the token before get-session so AuthInterceptor attaches
+                // "Authorization: Bearer" — required for the cookieless Google sign-in path (no
+                // session cookie); harmless for the WebView path (cookie already carries the session).
+                withContext(NonCancellable) {
+                    sessionRepository.saveToken(token)
                 }
 
                 Log.d(TAG, "Token saved, fetching session...")

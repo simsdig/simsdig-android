@@ -17,6 +17,7 @@ import androidx.navigation.NavController
 import com.android.feature.auth.navigation.AuthRoutes
 import com.android.feature.auth.ui.components.CustomToast
 import com.android.feature.auth.ui.components.ToastType
+import com.android.feature.auth.ui.login.google.rememberGoogleSignInAction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -63,6 +64,27 @@ fun SchoolSelectionScreen(
         }
     }
 
+    // Surface ViewModel errors (Google account not linked, no school picked, etc.) as a toast.
+    LaunchedEffect(uiState.errorMessage) {
+        uiState.errorMessage?.let {
+            toastMessage = it
+            viewModel.clearError()
+        }
+    }
+
+    val googleSignIn = rememberGoogleSignInAction(
+        onIdToken = viewModel::onGoogleIdTokenReceived,
+        onError = viewModel::showError
+    )
+    // Keep the button tappable and guide the user instead of showing a dead, disabled button.
+    val onGoogleSignInClick: () -> Unit = {
+        if (uiState.selectedSchool == null) {
+            viewModel.showError("Pilih sekolah dulu untuk masuk dengan Google")
+        } else {
+            googleSignIn()
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         SchoolSelectionContent(
             uiState = uiState,
@@ -73,6 +95,7 @@ fun SchoolSelectionScreen(
             onContinueClicked = viewModel::onContinueClicked,
             onLoginDismissed = viewModel::dismissLogin,
             onTokenReceived = viewModel::onTokenReceived,
+            onGoogleSignInClick = onGoogleSignInClick,
             modifier = Modifier.fillMaxSize()
         )
 

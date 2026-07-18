@@ -1,6 +1,8 @@
 package com.android.feature.auth.di
 
+import com.android.feature.auth.BuildConfig
 import com.android.feature.auth.ui.login.LoginViewModel
+import com.android.feature.auth.ui.login.google.GoogleIdTokenClient
 import com.android.feature.auth.ui.school.SchoolSelectionViewModel
 import com.android.feature.auth.ui.splash.SplashViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -13,7 +15,10 @@ import org.koin.dsl.module
  * :core:common.user.di). No auth-only repository/use case exists outside that kernel.
  */
 val authModule = module {
+    // Credential Manager helper for native Google sign-in (serverClientId = WEB OAuth client ID).
+    single { GoogleIdTokenClient(BuildConfig.GOOGLE_WEB_CLIENT_ID) }
+
     viewModel { SplashViewModel(get(), get()) }
-    viewModel { LoginViewModel(get(), get(), get()) }
-    viewModel { SchoolSelectionViewModel(get(), get()) }
+    viewModel { LoginViewModel(get(), get(), get(), get()) }
+    viewModel { SchoolSelectionViewModel(get(), get(), get()) }
 }

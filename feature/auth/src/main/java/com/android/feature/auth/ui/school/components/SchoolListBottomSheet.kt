@@ -96,7 +96,7 @@ fun SchoolListBottomSheet(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(vertical = 8.dp)
             ) {
-                items(filteredSchools, key = { it.id }) { school ->
+                items(filteredSchools, key = { it.domain }) { school ->
                     val isSelected = selectedSchool?.id == school.id
 
                     Row(

@@ -18,11 +18,15 @@ android {
             dimension = "environment"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "true")
             buildConfigField("String", "STAGING_BASE_URL", "\"https://staging-sims.sman1samarinda.sch.id/\"")
+            // WEB OAuth client ID (Google Cloud project 175468438411) used as serverClientId so the
+            // Google ID token's audience is trusted by the backend. Same value for both flavors.
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"175468438411-icplvpdhmedl7n0lkm3fp62glpg27bhg.apps.googleusercontent.com\"")
         }
         create("production") {
             dimension = "environment"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "false")
             buildConfigField("String", "STAGING_BASE_URL", "\"\"")
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"175468438411-icplvpdhmedl7n0lkm3fp62glpg27bhg.apps.googleusercontent.com\"")
         }
     }
 
@@ -59,6 +63,9 @@ dependencies {
 
     // Networking — reuse the shared Retrofit/OkHttp/Gson via Koin qualifiers (no :data / :core:network dep)
     implementation(libs.bundles.retrofit)
+
+    // Credential Manager — native Google sign-in (obtain a Google ID token)
+    implementation(libs.bundles.credential.manager)
 
     // Koin
     implementation(libs.bundles.koin)

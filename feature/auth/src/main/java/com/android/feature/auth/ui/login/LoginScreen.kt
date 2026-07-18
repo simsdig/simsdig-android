@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.android.feature.auth.navigation.AuthRoutes
 import com.android.feature.auth.ui.components.SuccessToast
+import com.android.feature.auth.ui.login.google.rememberGoogleSignInAction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -63,10 +64,16 @@ fun LoginScreen(
         }
     }
 
+    val onGoogleSignInClick = rememberGoogleSignInAction(
+        onIdToken = viewModel::onGoogleIdTokenReceived,
+        onError = viewModel::showError
+    )
+
     Box(modifier = modifier.fillMaxSize()) {
         LoginContent(
             uiState = uiState,
             onTokenReceived = viewModel::onTokenReceived,
+            onGoogleSignInClick = onGoogleSignInClick,
             modifier = Modifier.fillMaxSize()
         )
 
