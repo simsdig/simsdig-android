@@ -1,0 +1,27 @@
+package com.android.core.common.session.di
+
+import com.android.core.common.session.AuthRepository
+import com.android.core.common.session.AuthRepositoryImpl
+import com.android.core.common.session.GetSessionUseCase
+import com.android.core.common.session.SessionRepository
+import com.android.core.common.session.SessionRepositoryImpl
+import com.android.core.common.session.SignOutUseCase
+import com.android.core.common.session.remote.AuthApiService
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
+import retrofit2.Retrofit
+
+/**
+ * Shared session + auth-lifecycle wiring. The [AuthApiService] reuses the Retrofit built by
+ * :core:network via the runtime qualifier `named("retrofit")` — no compile dependency on
+ * :core:network is required. [SessionRepositoryImpl] depends on
+ * [com.android.core.common.session.AuthPreferences] (provided by `dataStoreModule`) and the
+ * default unqualified [okhttp3.OkHttpClient] (provided by :core:network's `networkModule`).
+ */
+val sessionModule = module {
+    single { get<Retrofit>(qualifier = named("retrofit")).create(AuthApiService::class.java) }
+    single<SessionRepository> { SessionRepositoryImpl(authPreferences = get(), okHttpClient = get()) }
+    single<AuthRepository> { AuthRepositoryImpl(get()) }
+    factory { GetSessionUseCase(get()) }
+    factory { SignOutUseCase(get(), get()) }
+}

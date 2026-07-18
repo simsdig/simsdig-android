@@ -1,0 +1,15 @@
+package com.android.core.common.user
+
+import com.android.core.common.Resource
+import com.android.core.common.user.model.CurrentUser
+import com.android.core.common.user.model.UpdateCurrentUserRequest
+import com.android.core.common.user.model.UploadImage
+import com.android.core.common.user.model.UserType
+
+interface UserRepository {
+    suspend fun getCurrentUser(forceRefresh: Boolean = false): Resource<CurrentUser>
+    suspend fun getUserType(): UserType
+    suspend fun updateCurrentUser(request: UpdateCurrentUserRequest): Resource<CurrentUser>
+    suspend fun uploadImage(image: String, filename: String = "profile_image.jpg"): Resource<UploadImage>
+    fun clearCache()
+}
