@@ -45,6 +45,9 @@ sealed class Screen(val route: String){
     // Extracurricular (Ekstrakurikuler)
     object ExtracurricularList: Screen("extracurricular/list")
 
+    // School Calendar (Kalender Sekolah)
+    object Calendar: Screen("calendar")
+
     // Settings
     object Settings: Screen("settings")
 }
