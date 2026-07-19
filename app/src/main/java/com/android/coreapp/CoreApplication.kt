@@ -12,6 +12,7 @@ import com.android.feature.achievement.di.achievementModule
 import com.android.feature.announcement.di.announcementModule
 import com.android.feature.auth.di.authModule
 import com.android.feature.attendance.di.attendanceModule
+import com.android.feature.calendar.di.calendarModule
 import com.android.feature.extracurricular.di.extracurricularModule
 import com.android.feature.letter.di.letterModule
 import com.android.feature.lms.di.lmsModule
@@ -43,7 +44,8 @@ class CoreApplication : Application() {
                     achievementModule,
                     letterModule,
                     attendanceModule,
-                    extracurricularModule
+                    extracurricularModule,
+                    calendarModule
                 )
             )
         }

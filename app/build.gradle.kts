@@ -95,6 +95,7 @@ dependencies {
     implementation(project(":feature:letter"))
     implementation(project(":feature:attendance"))
     implementation(project(":feature:extracurricular"))
+    implementation(project(":feature:calendar"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

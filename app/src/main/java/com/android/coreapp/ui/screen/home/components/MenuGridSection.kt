@@ -84,6 +84,15 @@ fun MenuGridSection(
                 route = Screen.LetterList.route
             )
         )
+        // School calendar (holidays + events): visible to every signed-in user.
+        add(
+            MenuItem(
+                icon = R.drawable.ic_calendar_blank_fill_24,
+                title = "Kalender",
+                backgroundColor = Primary,
+                route = Screen.Calendar.route
+            )
+        )
         if (userType != UserType.GENERAL) {
             add(
                 MenuItem(
