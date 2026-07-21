@@ -43,9 +43,8 @@ class ProfileViewModel(
         viewModelScope.launch { _effect.trySend(ProfileEffect.NavigateToEditProfile) }
     }
 
-    /** No change-password screen or API exists yet; the row is rendered per the design regardless. */
     fun onChangePasswordClick() {
-        viewModelScope.launch { _effect.trySend(ProfileEffect.ShowToast(COMING_SOON)) }
+        viewModelScope.launch { _effect.trySend(ProfileEffect.NavigateToChangePassword) }
     }
 
     /** No notifications screen or API exists yet; the row is rendered per the design regardless. */

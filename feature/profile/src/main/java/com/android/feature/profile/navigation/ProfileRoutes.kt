@@ -12,6 +12,7 @@ package com.android.feature.profile.navigation
 object ProfileRoutes {
     // Feature-owned drill-down routes (registered by [profileNavGraph]).
     const val EDIT = "profile/edit"
+    const val CHANGE_PASSWORD = "profile/change-password"
     const val PRIVACY_POLICY = "profile/privacy-policy"
     const val TERMS_CONDITIONS = "profile/terms-conditions"
 

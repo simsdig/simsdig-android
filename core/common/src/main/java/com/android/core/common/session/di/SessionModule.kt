@@ -2,6 +2,9 @@ package com.android.core.common.session.di
 
 import com.android.core.common.session.AuthRepository
 import com.android.core.common.session.AuthRepositoryImpl
+import com.android.core.common.session.ChangePasswordRepository
+import com.android.core.common.session.ChangePasswordRepositoryImpl
+import com.android.core.common.session.ChangePasswordUseCase
 import com.android.core.common.session.GetSessionUseCase
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.SessionRepositoryImpl
@@ -10,6 +13,7 @@ import com.android.core.common.session.SignOutUseCase
 import com.android.core.common.session.SocialAuthRepository
 import com.android.core.common.session.SocialAuthRepositoryImpl
 import com.android.core.common.session.remote.AuthApiService
+import com.android.core.common.session.remote.ChangePasswordApiService
 import com.android.core.common.session.remote.SocialAuthApiService
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -33,4 +37,10 @@ val sessionModule = module {
     single { get<Retrofit>(qualifier = named("authNoCookieRetrofit")).create(SocialAuthApiService::class.java) }
     single<SocialAuthRepository> { SocialAuthRepositoryImpl(get()) }
     factory { SignInWithGoogleUseCase(get()) }
+
+    // Self-service change password — cookie + Origin client. Sends the valid session cookie and an
+    // Origin header so Better Auth's /api/auth/* origin-check passes (bearer-only was rejected 401).
+    single { get<Retrofit>(qualifier = named("authCookieOriginRetrofit")).create(ChangePasswordApiService::class.java) }
+    single<ChangePasswordRepository> { ChangePasswordRepositoryImpl(get()) }
+    factory { ChangePasswordUseCase(get()) }
 }

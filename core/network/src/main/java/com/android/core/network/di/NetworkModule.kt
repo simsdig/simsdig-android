@@ -3,6 +3,7 @@ package com.android.core.network.di
 import com.android.core.network.AuthInterceptor
 import com.android.core.network.BuildConfig
 import com.android.core.network.DynamicBaseUrlInterceptor
+import com.android.core.network.OriginHeaderInterceptor
 import com.android.core.network.ResultDeserializer
 import com.android.core.network.TokenAuthenticator
 import com.android.core.network.WebViewCookieJar
@@ -100,6 +101,34 @@ val networkModule = module {
             .build()
     }
 
+    // Cookie-authenticated OkHttp client for authenticated Better Auth mutations (e.g. POST
+    // /api/auth/change-password). Unlike authNoCookieOkHttpClient, this KEEPS the session cookie
+    // (via WebViewCookieJar) — the credential that actually authenticates every request in the app —
+    // and instead satisfies Better Auth's origin-check by adding an Origin header (OriginHeaderInterceptor)
+    // so the cookie-bearing request is not rejected with 403 MISSING_OR_NULL_ORIGIN. AuthInterceptor
+    // still attaches the Bearer (harmless). No TokenAuthenticator: a 401 here is a domain error
+    // (wrong current password), not a session expiry, so it must not trigger a token refresh.
+    single(named("authCookieOriginOkHttpClient")) {
+        val loggingInterceptor = HttpLoggingInterceptor().apply {
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BODY
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
+        }
+
+        OkHttpClient.Builder()
+            .cookieJar(WebViewCookieJar())
+            .addInterceptor(DynamicBaseUrlInterceptor())
+            .addInterceptor(OriginHeaderInterceptor())
+            .addInterceptor(get<AuthInterceptor>())
+            .addInterceptor(loggingInterceptor)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
     single { AuthInterceptor(authPreferences = get()) }
 
     single { TokenAuthenticator(get()) }
@@ -126,6 +155,16 @@ val networkModule = module {
         Retrofit.Builder()
             .baseUrl(BuildConfig.BASE_URL)
             .client(get(named("authNoCookieOkHttpClient")))
+            .addConverterFactory(GsonConverterFactory.create(get<Gson>()))
+            .build()
+    }
+
+    // Retrofit bound to the cookie + Origin client above, for authenticated Better Auth mutations
+    // (change-password). Same baseUrl/host-rewrite semantics as the default client.
+    single(named("authCookieOriginRetrofit")) {
+        Retrofit.Builder()
+            .baseUrl(BuildConfig.BASE_URL)
+            .client(get(named("authCookieOriginOkHttpClient")))
             .addConverterFactory(GsonConverterFactory.create(get<Gson>()))
             .build()
     }

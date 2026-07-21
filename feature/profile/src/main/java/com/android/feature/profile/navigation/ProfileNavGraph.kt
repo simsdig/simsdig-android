@@ -11,6 +11,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import com.android.feature.profile.ui.changepassword.ChangePasswordScreen
 import com.android.feature.profile.ui.edit.EditProfileScreen
 import com.android.feature.profile.ui.legal.LegalScreen
 import com.android.feature.profile.ui.legal.ProfileLegalTexts
@@ -54,6 +55,9 @@ fun ProfileTabRoute(
 
                 is ProfileEffect.NavigateToSettings ->
                     navController.navigate(ProfileRoutes.SETTINGS) { launchSingleTop = true }
+
+                is ProfileEffect.NavigateToChangePassword ->
+                    navController.navigate(ProfileRoutes.CHANGE_PASSWORD) { launchSingleTop = true }
 
                 is ProfileEffect.NavigateToLetterList ->
                     navController.navigate(ProfileRoutes.EXTERNAL_LETTER_LIST) { launchSingleTop = true }
@@ -101,6 +105,10 @@ fun ProfileTabRoute(
 fun NavGraphBuilder.profileNavGraph(navController: NavController) {
     composable(route = ProfileRoutes.EDIT) {
         EditProfileScreen(navController = navController)
+    }
+
+    composable(route = ProfileRoutes.CHANGE_PASSWORD) {
+        ChangePasswordScreen(navController = navController)
     }
 
     composable(route = ProfileRoutes.PRIVACY_POLICY) {

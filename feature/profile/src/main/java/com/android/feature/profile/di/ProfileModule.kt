@@ -8,6 +8,7 @@ import com.android.feature.profile.domain.usecase.location.GetDistrictsUseCase
 import com.android.feature.profile.domain.usecase.location.GetProvincesUseCase
 import com.android.feature.profile.domain.usecase.location.GetRegenciesUseCase
 import com.android.feature.profile.domain.usecase.location.GetVillagesUseCase
+import com.android.feature.profile.ui.changepassword.ChangePasswordViewModel
 import com.android.feature.profile.ui.edit.EditProfileViewModel
 import com.android.feature.profile.ui.main.ProfileViewModel
 import com.android.feature.profile.ui.settings.SettingsViewModel
@@ -47,5 +48,10 @@ val profileModule = module {
 
     viewModel {
         SettingsViewModel(get(), get())
+    }
+
+    // Change-password ViewModel — uses the shared kernel's ChangePasswordUseCase + SessionRepository.
+    viewModel {
+        ChangePasswordViewModel(get(), get())
     }
 }
