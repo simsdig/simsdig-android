@@ -11,6 +11,7 @@ data class LetterListUiState(
     val selectedFilter: String = "Semua",
     val filterOptions: List<String> = listOf("Semua", "Menunggu", "Diproses", "Disetujui", "Ditolak", "Revisi", "Dibatalkan"),
     val isFilterMenuExpanded: Boolean = false,
+    val canCreateLetter: Boolean = false,
     val error: String? = null
 )
 

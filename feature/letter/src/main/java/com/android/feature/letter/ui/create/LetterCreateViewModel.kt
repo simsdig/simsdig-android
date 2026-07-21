@@ -91,7 +91,10 @@ class LetterCreateViewModel(
 
     fun updateCcList(ccList: List<String>) {
         _uiState.update {
-            it.copy(formState = it.formState.copy(ccList = ccList))
+            it.copy(
+                formState = it.formState.copy(ccList = ccList),
+                formErrors = it.formErrors.copy(cc = if (ccList.isEmpty()) it.formErrors.cc else null)
+            )
         }
     }
 
@@ -405,8 +408,6 @@ class LetterCreateViewModel(
 
         val timeRequired = type == LetterType.EXIT_PERMIT || type == LetterType.CUSTOM
 
-        val ccRequired = type == LetterType.DISPENSATION || type == LetterType.CUSTOM
-
         val dateError =
             if (dateRequired) validateDateLogic(formState.startDate, formState.endDate) else null
 
@@ -431,33 +432,11 @@ class LetterCreateViewModel(
             endDate = if (dateRequired && formState.endDate.isBlank()) "Tanggal selesai wajib diisi" else dateError,
             startTime = if (timeRequired && formState.startTime.isBlank()) "Waktu mulai wajib diisi" else null,
             endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else timeError,
-            attachment = if (formState.attachmentUrl.isNullOrBlank()) "Lampiran pendukung wajib diunggah" else null
+            attachment = if (formState.attachmentUrl.isNullOrBlank()) "Lampiran pendukung wajib diunggah" else null,
+            cc = if (formState.ccList.isEmpty()) "Penerima surat wajib diisi minimal 1 orang" else null
         )
 
-        val isCcValid = if (ccRequired) formState.ccList.isNotEmpty() else true
-        val recipientsNotEmpty = formState.ccList.isNotEmpty()
-
         _uiState.update { it.copy(formErrors = errors) }
-
-        if (!recipientsNotEmpty) {
-            sendEffect(
-                LetterCreateEffect.ShowToast(
-                    "Penerima surat wajib diisi minimal 1 orang",
-                    true
-                )
-            )
-            return false
-        }
-
-        if (!isCcValid) {
-            sendEffect(
-                LetterCreateEffect.ShowToast(
-                    "Penerima tambahan wajib diisi minimal 1 orang",
-                    true
-                )
-            )
-            return false
-        }
 
         return errors.letterType == null &&
                 errors.title == null &&
@@ -466,7 +445,8 @@ class LetterCreateViewModel(
                 errors.endDate == null &&
                 errors.startTime == null &&
                 errors.endTime == null &&
-                errors.attachment == null
+                errors.attachment == null &&
+                errors.cc == null
     }
 
     private fun validateTimeLogic(startTime: String, endTime: String): String? {

@@ -493,6 +493,8 @@ class LetterReviseViewModel(
     }
 
     fun submit() {
+        if (_uiState.value.isSubmitting) return
+
         if (currentLetterId == null) {
             sendEffect(LetterReviseEffect.ShowToast("ID Surat tidak valid", true))
             return
@@ -503,9 +505,12 @@ class LetterReviseViewModel(
             return
         }
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isSubmitting = true, error = null) }
+        // Set sinkron (bukan di dalam coroutine) supaya tombol langsung nonaktif di tap
+        // pertama — coroutine baru mulai jalan setelah launch, ada jeda yang bisa
+        // "diselip" tap ganda kalau isSubmitting baru di-set di dalamnya.
+        _uiState.update { it.copy(isSubmitting = true, error = null) }
 
+        viewModelScope.launch {
             try {
                 val formState = _uiState.value.formState
 

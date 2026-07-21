@@ -40,7 +40,7 @@ val letterModule = module {
     factory { GetListrecipientsUseCase(get()) }
     factory { UpdateLetterUseCase(get()) }
 
-    viewModel { LetterListViewModel(get()) }
+    viewModel { LetterListViewModel(get(), get(), get()) }
     viewModel { LetterDetailViewModel(get()) }
     viewModel {
         LetterCreateViewModel(get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")))

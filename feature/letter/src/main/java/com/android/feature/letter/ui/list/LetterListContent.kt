@@ -1,7 +1,7 @@
 package com.android.feature.letter.ui.list
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,8 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +48,7 @@ import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
@@ -89,9 +93,11 @@ fun LetterListContent(
             )
         },
         floatingActionButton = {
-            CreateLetterFAB(
-                onClick = onNavigateToCreate
-            )
+            if (uiState.canCreateLetter) {
+                CreateLetterFAB(
+                    onClick = onNavigateToCreate
+                )
+            }
         },
         containerColor = BackgroundDefaultLight
     ) { innerPadding ->
@@ -114,41 +120,30 @@ fun LetterListContent(
                     modifier = Modifier.weight(1f)
                 )
 
+                val filterActive = uiState.selectedFilter != "Semua"
+
                 Box {
-                    Row(
+                    IconButton(
+                        onClick = { onToggleFilterMenu(true) },
                         modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(BackgroundPaperLight)
-                            .clickable { onToggleFilterMenu(true) }
-                            .padding(horizontal = 12.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(if (filterActive) Primary.copy(alpha = 0.12f) else BackgroundPaperLight)
+                            .border(1.dp, if (filterActive) Primary else DividerLight, CircleShape)
                     ) {
                         Icon(
-                            painter = painterResource(id = R.drawable.ic_filter_24),
+                            imageVector = Icons.Filled.FilterList,
                             contentDescription = "Filter",
-                            tint = if (uiState.selectedFilter != "Semua") Primary else TextSecondaryLight,
+                            tint = if (filterActive) Primary else TextSecondaryLight,
                             modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = uiState.selectedFilter,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            fontFamily = CustomFontFamily,
-                            color = if (uiState.selectedFilter != "Semua") Primary else TextPrimaryLight
-                        )
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_arrow_down_24),
-                            contentDescription = null,
-                            tint = TextSecondaryLight,
-                            modifier = Modifier.size(16.dp)
                         )
                     }
 
                     DropdownMenu(
                         expanded = uiState.isFilterMenuExpanded,
                         onDismissRequest = { onToggleFilterMenu(false) },
-                        modifier = Modifier.background(BackgroundPaperLight)
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = BackgroundPaperLight
                     ) {
                         uiState.filterOptions.forEach { option ->
                             DropdownMenuItem(
@@ -164,7 +159,7 @@ fun LetterListContent(
                                 onClick = {
                                     onSelectFilter(option)
                                 },
-                                leadingIcon = {
+                                trailingIcon = {
                                     if (option == uiState.selectedFilter) {
                                         Icon(
                                             painter = painterResource(id = R.drawable.ic_check_24),

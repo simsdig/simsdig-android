@@ -43,7 +43,7 @@ import com.android.feature.letter.ui.components.LoadingOverlay
 import com.android.feature.letter.ui.components.MultiPickerField
 import com.android.feature.letter.ui.components.SectionCard
 import com.android.feature.letter.ui.components.TextInputField
-import com.android.feature.letter.ui.components.TimePickerField
+import com.android.core.designsystem.components.TimePickerField
 import com.android.feature.letter.domain.model.LetterType
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
@@ -104,8 +104,9 @@ fun LetterReviseContent(
             ) {
                 val letterType = uiState.formState.letterType
                 val showDateFields = letterType == LetterType.DISPENSATION || letterType == LetterType.DUTY_ASSIGNMENT || letterType == LetterType.CUSTOM
+                val showSingleDateField = letterType == LetterType.EXIT_PERMIT
                 val showTimeFields = letterType == LetterType.EXIT_PERMIT || letterType == LetterType.CUSTOM
-                val showWaktuPelaksanaanSection = showDateFields || showTimeFields
+                val showWaktuPelaksanaanSection = showDateFields || showTimeFields || showSingleDateField
 
                 SectionCard(title = "Informasi Surat") {
                     // Read-only/Disabled Dropdown for Letter Type
@@ -150,6 +151,21 @@ fun LetterReviseContent(
 
                 if (showWaktuPelaksanaanSection) {
                     SectionCard(title = "Waktu Pelaksanaan") {
+                        if (showSingleDateField) {
+                            DatePickerField(
+                                label = "Tanggal Izin",
+                                value = uiState.formState.startDate,
+                                onDateSelected = {
+                                    actions.onSelectStartDate(it)
+                                    actions.onSelectEndDate(it)
+                                },
+                                isError = uiState.formErrors.startDate != null,
+                                errorMessage = uiState.formErrors.startDate,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+
                         if (showDateFields) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -234,25 +250,32 @@ fun LetterReviseContent(
                                 color = TextPrimaryLight
                             )
                         }
-                    } else if (uiState.formState.attachmentFileName.isNotEmpty()) {
-                        TextInputField(
-                            label = "File Terlampir",
-                            value = uiState.formState.attachmentFileName,
-                            onValueChange = {},
-                            readOnly = true,
-                            trailingIcon = {
-                                IconButton(onClick = actions.onRemoveAttachment) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_close_24),
-                                        contentDescription = "Hapus",
-                                        tint = TextPrimaryLight
-                                    )
-                                }
-                            }
-                        )
                     } else {
+                        val hasAttachment = uiState.formState.attachmentFileName.isNotEmpty()
+
+                        if (hasAttachment) {
+                            TextInputField(
+                                label = "File Terlampir",
+                                value = uiState.formState.attachmentFileName,
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = {
+                                    IconButton(onClick = actions.onRemoveAttachment) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_close_24),
+                                            contentDescription = "Hapus",
+                                            tint = TextPrimaryLight
+                                        )
+                                    }
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+
+                        // Selalu tampilkan tombol upload agar lampiran yang sudah ada (dimuat
+                        // dari surat lama saat revisi) tetap bisa diganti tanpa harus hapus dulu.
                         FileUpload(
-                            title = "Upload Dokumen",
+                            title = if (hasAttachment) "Ganti Dokumen" else "Upload Dokumen",
                             subtitle = "Format File PNG, JPEG, JPG atau PDF(Maks. 5MB)",
                             onClick = onPickAttachment
                         )

@@ -94,8 +94,15 @@ data class ResultDetail(
 	@field:SerializedName("updatedAt")
 	val updatedAt: String? = null,
 
-    @field:SerializedName("meta")
-    val meta: Map<String, Any?>? = null
+	// Top-level di `result` (bukan di dalam `meta` — itu cuma metadata pagination di envelope).
+	@field:SerializedName("beginDate")
+	val beginDate: String? = null,
+
+	@field:SerializedName("endDate")
+	val endDate: String? = null,
+
+	@field:SerializedName("isPrinted")
+	val isPrinted: Boolean? = null
 )
 
 data class HistoryDetailItem(

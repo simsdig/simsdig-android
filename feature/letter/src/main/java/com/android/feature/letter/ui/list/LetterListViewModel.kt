@@ -4,6 +4,9 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.common.access.AccessCatalog
+import com.android.core.common.session.GetSessionUseCase
+import com.android.core.common.session.SessionRepository
 import com.android.feature.letter.domain.usecase.GetUserLettersUseCase
 import com.android.feature.letter.ui.LetterUiMapper
 import com.android.feature.letter.ui.components.LetterStatus
@@ -15,7 +18,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class LetterListViewModel(
-    private val getUserLettersUseCase: GetUserLettersUseCase
+    private val getUserLettersUseCase: GetUserLettersUseCase,
+    private val sessionRepository: SessionRepository,
+    private val getSessionUseCase: GetSessionUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LetterListUiState())
@@ -26,6 +31,15 @@ class LetterListViewModel(
 
     init {
         loadLetters()
+        observeCreateLetterAccess()
+    }
+
+    private fun observeCreateLetterAccess() {
+        viewModelScope.launch {
+            sessionRepository.getAbilityFlow().collect { ability ->
+                _uiState.update { it.copy(canCreateLetter = ability.can(AccessCatalog.createLetter)) }
+            }
+        }
     }
 
     fun updateSearchQuery(query: String) {
@@ -42,7 +56,23 @@ class LetterListViewModel(
         _uiState.update { it.copy(isFilterMenuExpanded = isExpanded) }
     }
 
-    fun refresh() = loadLetters(isRefresh = true)
+    fun refresh() {
+        loadLetters(isRefresh = true)
+        syncPermissions()
+    }
+
+    /** Re-fetches permissions from the server so access-gated UI (e.g. the create FAB) reflects
+     * any role/permission change without requiring the user to log out and back in. */
+    private fun syncPermissions() {
+        viewModelScope.launch {
+            val result = getSessionUseCase()
+            if (result is Resource.Success) {
+                result.data?.user?.permissions?.filterNotNull()?.let { permissions ->
+                    sessionRepository.savePermissions(permissions)
+                }
+            }
+        }
+    }
 
     fun navigateBack() = sendEffect(LetterListEffect.NavigateBack)
 

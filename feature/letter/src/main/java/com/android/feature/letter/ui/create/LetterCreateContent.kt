@@ -41,7 +41,7 @@ import com.android.feature.letter.ui.components.LoadingOverlay
 import com.android.feature.letter.ui.components.MultiPickerField
 import com.android.feature.letter.ui.components.SectionCard
 import com.android.feature.letter.ui.components.TextInputField
-import com.android.feature.letter.ui.components.TimePickerField
+import com.android.core.designsystem.components.TimePickerField
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.components.FileUpload
 import com.android.feature.letter.domain.model.LetterType
@@ -232,7 +232,9 @@ fun LetterCreateContent(
                         selectedValues = uiState.formState.ccList,
                         options = uiState.studentOptions,
                         onValuesChanged = { actions.onUpdateCcList(it) },
-                        placeholder = "Cari nama siswa..."
+                        placeholder = "Cari nama siswa...",
+                        isError = uiState.formErrors.cc != null,
+                        errorMessage = uiState.formErrors.cc
                     )
                 }
 
