@@ -16,6 +16,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import android.util.Base64
 import android.util.Log
 import kotlinx.coroutines.delay
+import org.json.JSONObject
+import retrofit2.HttpException
 import java.io.IOException
 
 class UserRepositoryImpl(
@@ -93,6 +95,10 @@ class UserRepositoryImpl(
             } else {
                 Resource.Error(response.message ?: UNEXPECTED_ERROR)
             }
+        } catch (e: HttpException) {
+            val raw = e.response()?.errorBody()?.string()
+            Log.e(TAG, "updateCurrentUser FAILED code=${e.code()} body=$raw")
+            Resource.Error(parseBackendError(raw) ?: UNEXPECTED_ERROR)
         } catch (e: Exception) {
             Resource.Error(e.message ?: UNEXPECTED_ERROR)
         }
@@ -146,6 +152,29 @@ class UserRepositoryImpl(
                 else -> e.message ?: UPLOAD_FAILED
             }
             Resource.Error(errorMessage)
+        }
+    }
+
+    /**
+     * The envelope's top-level `message` is a generic parse-failure string (e.g. "invalid
+     * request parameters or request body"); the actual field that failed lives in `errors[]`
+     * (`{code, field, message}`). Append the first entry so the real cause is visible in the UI.
+     */
+    private fun parseBackendError(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        return try {
+            val json = JSONObject(raw)
+            val topMessage = json.optString("message", "").ifBlank { null }
+            val errors = json.optJSONArray("errors")
+            val firstDetail = if (errors != null && errors.length() > 0) {
+                val e = errors.getJSONObject(0)
+                val field = e.optString("field", "")
+                val msg = e.optString("message", "")
+                if (field.isNotBlank() || msg.isNotBlank()) "$field: $msg".trim(':', ' ') else null
+            } else null
+            listOfNotNull(topMessage, firstDetail).joinToString(" — ").ifBlank { null }
+        } catch (parseEx: Exception) {
+            null
         }
     }
 

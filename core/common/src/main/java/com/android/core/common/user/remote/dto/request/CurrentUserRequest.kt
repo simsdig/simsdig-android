@@ -16,6 +16,10 @@ data class CurrentUserRequest(
 
 data class ProfileRequest(
 
+	// Backend menerima nickname di objek `profile`, bukan `user` (PATCH /users/me).
+	@field:SerializedName("nickname")
+	val nickname: Patchable<String> = Patchable.Unset,
+
 	@field:SerializedName("birthOrder")
 	val birthOrder: Patchable<Int> = Patchable.Unset,
 
@@ -328,9 +332,6 @@ data class UserRequest(
 
     @field:SerializedName("name")
     val name: String? = null,
-
-    @field:SerializedName("nickname")
-    val nickname: Patchable<String> = Patchable.Unset,
 
     @field:SerializedName("active")
     val active: Boolean? = null,

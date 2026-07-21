@@ -27,10 +27,9 @@ object UpdateCurrentUserMapper {
             user = domain.user?.let { user ->
                 UserRequest(
                     secondaryEmail = user.secondaryEmail.toPatchable(),
-                    image = user.image,
-                    // Unset (bukan Null) saat null: nickname hidup di objek user dan
-                    // dipakai lintas tipe akun; jangan mengosongkannya bila tidak diedit.
-                    nickname = user.nickname?.let { Patchable.Value(it) } ?: Patchable.Unset
+                    image = user.image
+                    // nickname sengaja TIDAK dikirim di sini: objek `user` PATCH /users/me hanya
+                    // menerima secondaryEmail & image; nickname dikirim di `profile` (lihat Student).
                 )
             },
             profile = if (domain.type == UserType.GENERAL) null else domain.profile?.toProfileRequest()
@@ -57,6 +56,7 @@ object UpdateCurrentUserMapper {
 
     private fun UpdateUserProfile.Student.toStudentProfileRequest(): ProfileRequest {
         return ProfileRequest(
+            nickname = nickname.toPatchable(),
             phone = phone.toPatchable(),
             birthPlace = birthPlace.toPatchable(),
             birthDate = birthDate.toPatchable(),

@@ -8,13 +8,13 @@ data class UpdateCurrentUserRequest(
 
 data class UpdateUserInfo(
     val secondaryEmail: String? = null,
-    val image: String? = null,
-    val nickname: String? = null
+    val image: String? = null
 )
 
 sealed class UpdateUserProfile {
 
     data class Student(
+        val nickname: String? = null,
         val nisn: String? = null,
         val nipd: String? = null,
         val nik: String? = null,

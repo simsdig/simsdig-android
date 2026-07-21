@@ -1358,7 +1358,7 @@ class EditProfileViewModel(
         )
 
         fields.add(EditProfileField(id = "${prefix}_name", label = "Nama", value = parent?.name ?: "", icon = R.drawable.ic_person_24, section = FieldSection.FAMILY_INFO, placeholder = "Masukkan nama"))
-        fields.add(EditProfileField(id = "${prefix}_nik", label = "NIK", value = parent?.nik ?: "", icon = R.drawable.ic_card_24, keyboardType = KeyboardType.Number, section = FieldSection.FAMILY_INFO, fieldType = FieldType.NIK, placeholder = "Nomor Induk Kependudukan", validator = { value -> when { value.isBlank() -> null; !value.all { it.isDigit() } -> "NIK hanya boleh berisi angka"; value.length != 16 -> "NIK harus 16 digit"; else -> null } }))
+        fields.add(EditProfileField(id = "${prefix}_nik", label = "NIK", value = parent?.nik ?: "", icon = R.drawable.ic_card_24, keyboardType = KeyboardType.Number, section = FieldSection.FAMILY_INFO, fieldType = FieldType.NIK, placeholder = "Nomor Induk Kependudukan", validator = ::validateNik))
         fields.add(EditProfileField(id = "${prefix}_birthDate", label = "Tanggal Lahir", value = parent?.birthDate ?: "", icon = R.drawable.ic_calendar_24, section = FieldSection.FAMILY_INFO, fieldType = FieldType.DATE, placeholder = "Pilih tanggal lahir"))
         fields.add(EditProfileField(id = "${prefix}_birthPlace", label = "Tempat Lahir", value = parent?.birthPlace ?: "", icon = R.drawable.ic_location_24, section = FieldSection.FAMILY_INFO, placeholder = "Masukkan tempat lahir"))
         fields.add(EditProfileField(id = "${prefix}_education", label = "Pendidikan", value = parent?.education ?: "", icon = R.drawable.ic_school_24, section = FieldSection.FAMILY_INFO, fieldType = FieldType.DROPDOWN, options = educationOptions, optionValues = educationValues, placeholder = "Pilih pendidikan"))
@@ -1798,6 +1798,22 @@ class EditProfileViewModel(
         return fields.find { it.id == fieldId }?.value?.takeIf { it.isNotBlank() && it != "-" }
     }
 
+    /**
+     * Indonesian NIK structure check beyond "16 digits": the birthdate embedded at digits 7-10
+     * (DD, +40 offset for female) must be a real day/month. The backend enforces this too, so a
+     * fake-looking NIK (e.g. all-zero birthdate) must be caught here before the PATCH, not after.
+     */
+    private fun validateNik(value: String): String? {
+        if (value.isBlank()) return null
+        if (!value.all { it.isDigit() }) return "NIK hanya boleh berisi angka"
+        if (value.length != 16) return "NIK harus 16 digit"
+        val day = value.substring(6, 8).toInt().let { if (it > 40) it - 40 else it }
+        val month = value.substring(8, 10).toInt()
+        if (day !in 1..31) return "Tanggal lahir pada NIK tidak valid"
+        if (month !in 1..12) return "Bulan lahir pada NIK tidak valid"
+        return null
+    }
+
     private fun mergeWithCurrentEdits(
         newFields: List<EditProfileField>,
         currentFields: List<EditProfileField>
@@ -1827,15 +1843,14 @@ class EditProfileViewModel(
             ?: getFieldValue(fields, "nationality")
         val updateUserInfo = UpdateUserInfo(
             secondaryEmail = getFieldValue(fields, "secondaryEmail"),
-            image = _uiState.value.currentUser?.user?.image,
-            // nickname disimpan di objek user (bukan profile) oleh backend
-            nickname = getFieldValue(fields, "nickname")
+            image = _uiState.value.currentUser?.user?.image
         )
 
         val updateAddress = buildAddressFromState(fields)
 
         val updateProfile: UpdateUserProfile? = when (userType) {
             UserType.STUDENT -> UpdateUserProfile.Student(
+                nickname = getFieldValue(fields, "nickname"),
                 phone = cleanPhoneNumber(getFieldValue(fields, "phone")),
                 birthPlace = getFieldValue(fields, "birthPlace"),
                 birthDate = getFieldValue(fields, "birthDate"),
