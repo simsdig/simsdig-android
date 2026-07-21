@@ -67,6 +67,9 @@ dependencies {
     // Credential Manager — native Google sign-in (obtain a Google ID token)
     implementation(libs.bundles.credential.manager)
 
+    // Lottie — animated login scenery (mascots, sky, stars/leaf)
+    implementation(libs.lottie.compose)
+
     // Koin
     implementation(libs.bundles.koin)
 

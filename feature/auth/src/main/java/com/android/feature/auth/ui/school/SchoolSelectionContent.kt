@@ -3,6 +3,7 @@ package com.android.feature.auth.ui.school
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,46 +11,48 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.feature.auth.R
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.components.LoadingAnimation
 import com.android.feature.auth.ui.components.GoogleSignInButton
 import com.android.feature.auth.ui.school.components.LoginBottomSheet
+import com.android.feature.auth.ui.school.components.LoginBackdrop
+import com.android.feature.auth.ui.school.components.MascotPairView
 import com.android.feature.auth.ui.school.components.SchoolListBottomSheet
-import com.android.core.designsystem.theme.BackgroundDefaultLight
+import com.android.feature.auth.ui.school.components.SkylineView
+import com.android.core.designsystem.theme.ActionFocusLight
 import com.android.core.designsystem.theme.CustomFontFamily
-import com.android.core.designsystem.theme.DividerLight
-import com.android.core.designsystem.theme.GradientEnd
-import com.android.core.designsystem.theme.GradientStart
-import com.android.core.designsystem.theme.InputBorderLight
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+
+private val CardCornerRadius = 16.dp
+private val FieldHeight = 52.dp
+private val FieldCornerRadius = Dimens.INPUT_CORNER_RADIUS
+private val SchoolLogoSize = 32.dp
 
 @Composable
 fun SchoolSelectionContent(
@@ -64,247 +67,33 @@ fun SchoolSelectionContent(
     onGoogleSignInClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(BackgroundDefaultLight)
-    ) {
-        // Modern Gradient Header Background
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(380.dp)
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(GradientStart, GradientEnd)
-                    ),
-                    shape = RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp)
-                )
-        )
+    Box(modifier = modifier.fillMaxSize()) {
+        // Animated scenery: gradient canvas + day/night sky + mascots, mirroring iOS's
+        // OnboardingBackground/OnboardingScenery.
+        LoginBackdrop(modifier = Modifier.matchParentSize(), leafTopInset = 96.dp)
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp),
         ) {
-            Spacer(modifier = Modifier.height(80.dp))
+            Spacer(modifier = Modifier.height(24.dp))
+            SkylineView(modifier = Modifier.fillMaxWidth())
 
-            // Header Section: App Logo and Title
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.padding(bottom = 32.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(88.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White)
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.simsdig_logo),
-                        contentDescription = "App Logo",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit
-                    )
-                }
+            Spacer(modifier = Modifier.weight(1f))
+            MascotPairView(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp))
 
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "Aplikasi SIMSDIG",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontFamily = CustomFontFamily,
-                    color = Color.White
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    text = "Sistem Informasi Manajemen Digital",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontFamily = CustomFontFamily,
-                    color = Color.White.copy(alpha = 0.85f),
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            // Main Action Card
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                ),
-                elevation = CardDefaults.cardElevation(
-                    defaultElevation = 12.dp
-                )
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(28.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "Selamat Datang!",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = CustomFontFamily,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = "Silakan pilih instansi untuk melanjutkan",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontFamily = CustomFontFamily,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    // Clickable text field to open school list
-                    Box {
-                        OutlinedTextField(
-                            value = uiState.selectedSchool?.name ?: "",
-                            onValueChange = {},
-                            readOnly = true,
-                            enabled = false,
-                            label = {
-                                Text(
-                                    text = "Instansi",
-                                    fontFamily = CustomFontFamily,
-                                    fontSize = 13.sp
-                                )
-                            },
-                            placeholder = {
-                                Text(
-                                    text = "Cari sekolah atau instansi...",
-                                    fontFamily = CustomFontFamily,
-                                    fontSize = 14.sp,
-                                    color = TextSecondaryLight.copy(alpha = 0.6f)
-                                )
-                            },
-                            leadingIcon = if (uiState.selectedSchool != null) {
-                                {
-                                    Image(
-                                        painter = painterResource(id = uiState.selectedSchool.logoResId),
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(RoundedCornerShape(6.dp)),
-                                        contentScale = ContentScale.Fit
-                                    )
-                                }
-                            } else {
-                                {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_school_24),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp),
-                                        tint = Primary
-                                    )
-                                }
-                            },
-                            trailingIcon = {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_arrow_down_24),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp),
-                                    tint = Primary
-                                )
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            textStyle = TextStyle(
-                                fontSize = 14.sp,
-                                fontFamily = CustomFontFamily,
-                                fontWeight = FontWeight.Medium
-                            ),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Primary,
-                                unfocusedBorderColor = InputBorderLight,
-                                disabledTextColor = TextPrimaryLight,
-                                disabledBorderColor = InputBorderLight,
-                                disabledLabelColor = TextSecondaryLight
-                            )
-                        )
-
-                        // Clickable overlay
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { onOpenSchoolList() }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    Button(
-                        onClick = { onContinueClicked() },
-                        enabled = uiState.selectedSchool != null && !uiState.isLoading,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Primary,
-                            contentColor = Color.White,
-                            disabledContainerColor = Primary.copy(alpha = 0.4f),
-                            disabledContentColor = Color.White.copy(alpha = 0.7f)
-                        )
-                    ) {
-                        Text(
-                            text = "Lanjutkan",
-                            fontFamily = CustomFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // "atau" separator between web login and native Google sign-in
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        HorizontalDivider(
-                            modifier = Modifier.weight(1f),
-                            color = DividerLight,
-                            thickness = 0.5.dp
-                        )
-                        Text(
-                            text = "atau",
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                            fontFamily = CustomFontFamily,
-                            fontSize = 13.sp,
-                            color = TextSecondaryLight
-                        )
-                        HorizontalDivider(
-                            modifier = Modifier.weight(1f),
-                            color = DividerLight,
-                            thickness = 0.5.dp
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // Native Google sign-in — requires a selected school so its domain seeds the
-                    // base URL for the cookieless exchange.
-                    GoogleSignInButton(
-                        onClick = { onGoogleSignInClick() },
-                        enabled = !uiState.isLoading
-                    )
-                }
-            }
+            LoginCard(
+                uiState = uiState,
+                onOpenSchoolList = onOpenSchoolList,
+                onContinueClicked = onContinueClicked,
+                onGoogleSignInClick = onGoogleSignInClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = 16.dp)
+            )
         }
 
         // Loading overlay
@@ -323,7 +112,7 @@ fun SchoolSelectionContent(
             }
         }
 
-        // School List Bottom Sheet
+        // School List Bottom Sheet — the ONLY sheet in this flow, mirroring iOS's SchoolListSheet.
         if (uiState.showSchoolListSheet) {
             SchoolListBottomSheet(
                 schools = uiState.schools,
@@ -339,30 +128,184 @@ fun SchoolSelectionContent(
             )
         }
 
-        // Login Bottom Sheet
+        // Login Bottom Sheet (WebView) — Android keeps its own embedded WebView flow instead of
+        // iOS's system browser sheet; presented with minimal chrome to match the "just log in"
+        // feel of ASWebAuthenticationSession.
         if (uiState.showLoginSheet && uiState.selectedSchool != null) {
             val loginUrl = "${uiState.selectedSchool.domain}login?isMobile=true"
 
             LoginBottomSheet(
                 loginUrl = loginUrl,
-                schoolName = uiState.selectedSchool.name,
-                openedAtElapsedMs = uiState.loginSheetOpenedAtElapsedMs,
                 onDismiss = { onLoginDismissed() },
                 onTokenReceived = { token ->
                     onTokenReceived(token)
                 }
             )
         }
+    }
+}
 
-        // App Version
+@Composable
+private fun LoginCard(
+    uiState: SchoolSelectionUiState,
+    onOpenSchoolList: () -> Unit,
+    onContinueClicked: () -> Unit,
+    onGoogleSignInClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .shadow(
+                elevation = 24.dp,
+                shape = RoundedCornerShape(CardCornerRadius),
+                ambientColor = Color.Black.copy(alpha = 0.08f),
+                spotColor = Color.Black.copy(alpha = 0.08f)
+            )
+            .clip(RoundedCornerShape(CardCornerRadius))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        // Heading
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = "Selamat Datang",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = CustomFontFamily,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = "Silakan pilih instansi sekolah Anda",
+                fontSize = 15.sp,
+                fontFamily = CustomFontFamily,
+                color = TextSecondaryLight,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        // Two tiers: pick the school first, then the sign-in methods below it.
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            SchoolSelectField(
+                selectedSchool = uiState.selectedSchool,
+                onClick = onOpenSchoolList
+            )
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                LoginButton(
+                    enabled = uiState.selectedSchool != null && !uiState.isLoading,
+                    isLoading = uiState.isLoading,
+                    onClick = onContinueClicked
+                )
+
+                GoogleSignInButton(
+                    onClick = onGoogleSignInClick,
+                    enabled = !uiState.isLoading
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SchoolSelectField(
+    selectedSchool: SchoolUiModel?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(FieldHeight)
+            .clip(RoundedCornerShape(FieldCornerRadius))
+            .background(ActionFocusLight)
+            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (selectedSchool != null) {
+            Image(
+                painter = painterResource(id = selectedSchool.logoResId),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(SchoolLogoSize)
+                    .clip(RoundedCornerShape(8.dp)),
+                contentScale = ContentScale.Fit
+            )
+        } else {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_graduation_cap_24),
+                contentDescription = null,
+                modifier = Modifier.size(SchoolLogoSize).padding(2.dp),
+                tint = TextSecondaryLight
+            )
+        }
+
+        Spacer(modifier = Modifier.size(12.dp))
+
         Text(
-            text = "Versi 1.1.0",
+            text = selectedSchool?.name ?: "Pilih Sekolah",
             fontFamily = CustomFontFamily,
-            fontSize = 12.sp,
-            color = TextSecondaryLight,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 24.dp)
+            fontSize = 16.sp,
+            color = if (selectedSchool == null) TextSecondaryLight else TextPrimaryLight,
+            maxLines = 1,
+            modifier = Modifier.weight(1f)
         )
+
+        Icon(
+            painter = painterResource(id = R.drawable.ic_caret_up_down_24),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = TextSecondaryLight
+        )
+    }
+}
+
+@Composable
+private fun LoginButton(
+    enabled: Boolean,
+    isLoading: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(FieldHeight),
+        shape = RoundedCornerShape(FieldCornerRadius),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Primary,
+            contentColor = Color.White,
+            disabledContainerColor = Primary.copy(alpha = 0.5f),
+            disabledContentColor = Color.White.copy(alpha = 0.7f)
+        )
+    ) {
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                color = Color.White,
+                strokeWidth = 2.dp
+            )
+        } else {
+            Text(
+                text = "Masuk dengan Kata Sandi",
+                fontFamily = CustomFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp
+            )
+        }
     }
 }

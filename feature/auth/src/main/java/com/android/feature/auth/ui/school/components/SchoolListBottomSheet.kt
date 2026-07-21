@@ -39,7 +39,6 @@ import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.theme.BackgroundGreyLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
-import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 
@@ -97,21 +96,19 @@ fun SchoolListBottomSheet(
                 contentPadding = PaddingValues(vertical = 8.dp)
             ) {
                 items(filteredSchools, key = { it.domain }) { school ->
-                    val isSelected = selectedSchool?.id == school.id
-
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onSchoolSelected(school) }
-                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Image(
                             painter = painterResource(id = school.logoResId),
-                            contentDescription = school.name,
+                            contentDescription = null,
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(10.dp)),
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(8.dp)),
                             contentScale = ContentScale.Fit
                         )
 
@@ -121,19 +118,18 @@ fun SchoolListBottomSheet(
                             text = school.name,
                             fontSize = 15.sp,
                             fontFamily = CustomFontFamily,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            color = if (isSelected) Primary else TextPrimaryLight,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimaryLight,
+                            maxLines = 2,
                             modifier = Modifier.weight(1f)
                         )
 
-                        if (isSelected) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_check_circle_24),
-                                contentDescription = "Dipilih",
-                                tint = Primary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_caret_right_24),
+                            contentDescription = null,
+                            tint = TextSecondaryLight,
+                            modifier = Modifier.size(14.dp)
+                        )
                     }
                 }
 

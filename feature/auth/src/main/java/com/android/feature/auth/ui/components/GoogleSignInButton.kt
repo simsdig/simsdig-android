@@ -9,24 +9,25 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.feature.auth.R
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.InputBorderLight
-import com.android.core.designsystem.theme.TextPrimaryLight
 
 /**
- * "Masuk dengan Google" button — white surface, subtle border and the multi-color Google G logo,
- * matching the light login/school screens. Wire [onClick] to a Credential Manager launcher (see
- * `rememberGoogleSignInAction`).
+ * "Masuk dengan Google" button — card-surface pill with a subtle border and the multi-color
+ * Google G logo, sized in lockstep with the school select and password button (52dp height,
+ * standard input corner radius) so all three line up. Wire [onClick] to a Credential Manager
+ * launcher (see `rememberGoogleSignInAction`).
  */
 @Composable
 fun GoogleSignInButton(
@@ -41,13 +42,13 @@ fun GoogleSignInButton(
         modifier = modifier
             .fillMaxWidth()
             .height(52.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS),
         border = BorderStroke(1.dp, InputBorderLight),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = Color.White,
-            contentColor = TextPrimaryLight,
-            disabledContainerColor = Color.White.copy(alpha = 0.6f),
-            disabledContentColor = TextPrimaryLight.copy(alpha = 0.5f),
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
         )
     ) {
         Image(

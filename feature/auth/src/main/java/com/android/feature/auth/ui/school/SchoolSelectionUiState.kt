@@ -10,7 +10,6 @@ data class SchoolSelectionUiState(
     val selectedSchool: SchoolUiModel? = null,
     val showSchoolListSheet: Boolean = false,
     val showLoginSheet: Boolean = false,
-    val loginSheetOpenedAtElapsedMs: Long? = null,
     val isLoading: Boolean = false,
     val isLoggedIn: Boolean = false,
     val errorMessage: String? = null,
