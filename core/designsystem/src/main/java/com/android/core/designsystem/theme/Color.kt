@@ -145,6 +145,11 @@ val DarkGreyLight   = Color(0xFF21262D)
 val DarkGradientBgTop    = Color(0xFF161B22)
 val DarkGradientBgBottom = Color(0xFF0D1117)
 
+// Home sky backdrop (decorative clouds/stars/leaf scene behind the header). Dark reuses
+// DarkGradientBgTop/Bottom above — same night-sky value as the app-root gradient.
+val SkyGradientTopLight    = Color(0xFFFCFCFD)
+val SkyGradientBottomLight = Color(0xFFE0E3E9)
+
 val White = Color(0xFFFFFFFF)
 
 // ---------- STATIC NEUTRALS & BRAND (theme-independent) ----------
@@ -275,6 +280,10 @@ val TooltipBgDark: Color      @Composable @ReadOnlyComposable get() = appColors.
 // ---------- Gradient (TopBar/Header) ----------
 val GradientStart: Color      @Composable @ReadOnlyComposable get() = appColors.gradientStart
 val GradientEnd: Color        @Composable @ReadOnlyComposable get() = appColors.gradientEnd
+
+// ---------- Home sky backdrop ----------
+val SkyGradientTop: Color     @Composable @ReadOnlyComposable get() = appColors.skyGradientTop
+val SkyGradientBottom: Color  @Composable @ReadOnlyComposable get() = appColors.skyGradientBottom
 
 // ---------- App root background ----------
 /**
