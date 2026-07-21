@@ -7,12 +7,17 @@ import com.android.coreapp.ui.components.ToastType
 import com.android.coreapp.ui.navigation.Screen
 import com.android.core.common.Constant
 import com.android.core.common.Resource
+import com.android.core.common.access.Ability
+import com.android.core.common.access.AccessCatalog
 import com.android.core.common.user.model.UserType
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.GetSessionUseCase
 import com.android.core.common.session.SignOutUseCase
 import com.android.feature.attendance.domain.usecase.GetTodayAttendanceUseCase
 import com.android.feature.announcement.domain.usecase.GetAnnouncementsUseCase
+import com.android.feature.jadwal.domain.model.ScheduleEntry
+import com.android.feature.jadwal.domain.usecase.GetSchedulesUseCase
+import com.android.feature.jadwal.ui.util.DayOfWeekLabels
 import com.android.core.common.settings.GetSchoolSettingsUseCase
 import com.android.core.common.user.GetCurrentUserUseCase
 import kotlinx.coroutines.channels.Channel
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 class HomeViewModel(
     private val getSessionUseCase: GetSessionUseCase,
@@ -29,7 +35,8 @@ class HomeViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getTodayAttendanceUseCase: GetTodayAttendanceUseCase,
     private val getSchoolSettingsUseCase: GetSchoolSettingsUseCase,
-    private val getAnnouncementsUseCase: GetAnnouncementsUseCase
+    private val getAnnouncementsUseCase: GetAnnouncementsUseCase,
+    private val getSchedulesUseCase: GetSchedulesUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -49,6 +56,7 @@ class HomeViewModel(
         loadUserData()
         syncSession()
         loadTodayAttendance()
+        loadTodaySchedule()
         loadSchoolSettings()
         loadAnnouncements()
     }
@@ -147,6 +155,21 @@ class HomeViewModel(
             }
             is HomeEvent.OnMenuClick -> {
                 viewModelScope.launch {
+                    // The attendance widget navigates straight to Screen.Attendance.route,
+                    // bypassing MenuGridSection's tile-level create:attendance filter — re-check
+                    // here so a user without the permission gets a toast instead of the screen.
+                    if (event.route == Screen.Attendance.route) {
+                        val ability = Ability.from(sessionRepository.getPermissions())
+                        if (!ability.can(AccessCatalog.createAttendance)) {
+                            _effect.trySend(
+                                HomeEffect.ShowToast(
+                                    "Anda tidak memiliki akses ke fitur Presensi",
+                                    ToastType.WARNING
+                                )
+                            )
+                            return@launch
+                        }
+                    }
                     _effect.trySend(HomeEffect.NavigateTo(event.route))
                 }
             }
@@ -255,8 +278,49 @@ class HomeViewModel(
             collectTodayAttendance()
             _uiState.update { it.copy(isRefreshing = false) }
         }
+        // Re-syncs permissions/roles too, so access-gated menu tiles reflect a revoked/granted
+        // permission immediately instead of only at next login.
+        viewModelScope.launch { validateSession() }
         loadUserData()
+        loadTodaySchedule(forceRefresh = true)
         loadAnnouncements()
+    }
+
+    private fun loadTodaySchedule(forceRefresh: Boolean = false) {
+        viewModelScope.launch {
+            getSchedulesUseCase(forceRefresh = forceRefresh).collect { resource ->
+                when (resource) {
+                    is Resource.Loading -> {
+                        _uiState.update { it.copy(isScheduleLoading = true) }
+                    }
+                    is Resource.Success -> {
+                        _uiState.update {
+                            it.copy(
+                                isScheduleLoading = false,
+                                todaySchedule = resource.data.orEmpty().todayOnly()
+                            )
+                        }
+                    }
+                    is Resource.Error -> {
+                        Log.e(TAG, "Failed to load today schedule: ${resource.message}")
+                        _uiState.update { it.copy(isScheduleLoading = false) }
+                    }
+                    else -> {}
+                }
+            }
+        }
+    }
+
+    /**
+     * Filters the full timetable down to today's periods, sorted by [ScheduleEntry.order].
+     * [ScheduleEntry.dayOfWeek]'s raw convention (0 vs 7 for Minggu) is unconfirmed against real
+     * data, so entries are matched via [DayOfWeekLabels.orderIndex] which normalizes both.
+     */
+    private fun List<ScheduleEntry>.todayOnly(): List<ScheduleEntry> {
+        val todayIso = LocalDate.now().dayOfWeek.value // 1=Senin..7=Minggu (ISO)
+        val todayIndex = DayOfWeekLabels.orderIndex(todayIso)
+        return filter { DayOfWeekLabels.orderIndex(it.dayOfWeek) == todayIndex }
+            .sortedBy { it.order }
     }
 
     private fun loadAnnouncements() {

@@ -37,13 +37,16 @@ import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
 import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.screen.home.MenuItem
+import com.android.core.common.access.Ability
+import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.user.model.UserType
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.CustomFontFamily
-import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Info
 import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.Secondary
+import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning
@@ -81,7 +84,8 @@ fun MenuGridSection(
                 icon = R.drawable.ic_envelope_simple_fill_24,
                 title = "Surat",
                 backgroundColor = Info,
-                route = Screen.LetterList.route
+                route = Screen.LetterList.route,
+                requiredAccess = AccessCatalog.viewLetters
             )
         )
         // School calendar (holidays + events): visible to every signed-in user.
@@ -93,6 +97,16 @@ fun MenuGridSection(
                 route = Screen.Calendar.route
             )
         )
+        // Attendance (presensi): gated on create:attendance (self clock-in/out).
+        add(
+            MenuItem(
+                icon = R.drawable.ic_qr,
+                title = "Presensi",
+                backgroundColor = Success,
+                route = Screen.Attendance.route,
+                requiredAccess = AccessCatalog.createAttendance
+            )
+        )
         if (userType != UserType.GENERAL) {
             add(
                 MenuItem(
@@ -100,6 +114,16 @@ fun MenuGridSection(
                     title = "Prestasi",
                     backgroundColor = Warning,
                     route = Screen.AchievementList.route
+                )
+            )
+            // Class timetable (Jadwal Pelajaran): gated on read:schedule.
+            add(
+                MenuItem(
+                    icon = R.drawable.ic_clock_fill_24,
+                    title = "Jadwal",
+                    backgroundColor = Secondary,
+                    route = Screen.Jadwal.route,
+                    requiredAccess = AccessCatalog.readSchedule
                 )
             )
         }
@@ -113,57 +137,27 @@ fun MenuGridSection(
                 )
             )
         }
-        // Not-yet-built services: empty route -> "Fitur Segera Hadir" toast.
+        // Room booking (Peminjaman Ruangan): gated on the create:room-booking permission
+        // itself (not user.type) — matches iOS/web, and lets facility managers (who get it
+        // as a derived rule off manage:facility) submit bookings too.
         add(
             MenuItem(
-                icon = R.drawable.ic_chart_bar_fill_24,
-                title = "Nilai",
-                backgroundColor = Info,
-                route = ""
-            )
-        )
-        add(
-            MenuItem(
-                icon = R.drawable.ic_calendar_blank_fill_24,
-                title = "Jadwal",
-                backgroundColor = Error,
-                route = ""
-            )
-        )
-        add(
-            MenuItem(
-                icon = R.drawable.ic_certificate_fill_24,
-                title = "E-Rapor",
-                backgroundColor = Info,
-                route = ""
-            )
-        )
-        add(
-            MenuItem(
-                icon = R.drawable.ic_books_fill_24,
-                title = "Perpus",
-                backgroundColor = Warning,
-                route = ""
-            )
-        )
-        add(
-            MenuItem(
-                icon = R.drawable.ic_file_text_fill_24,
-                title = "Lapor",
-                backgroundColor = Info,
-                route = ""
+                icon = R.drawable.ic_door_open_fill_24,
+                title = "Peminjaman Ruangan",
+                backgroundColor = Secondary,
+                route = Screen.RoomBookingList.route,
+                requiredAccess = AccessCatalog.createRoomBooking
             )
         )
     }
 
-    val userPermissions by sessionRepository.getPermissionsFlow()
-        .collectAsState(initial = emptyList())
+    val ability by sessionRepository.getAbilityFlow()
+        .collectAsState(initial = Ability.EMPTY)
 
-    val menuItems = remember(userPermissions, userType) {
+    val menuItems = remember(ability, userType) {
         allMenuItems.filter { item ->
-            val required = item.requiredPermission
-            if (required == null) true
-            else "manage:all" in userPermissions || required in userPermissions
+            val required = item.requiredAccess
+            required == null || ability.can(required)
         }
     }
 

@@ -14,9 +14,11 @@ import com.android.feature.auth.di.authModule
 import com.android.feature.attendance.di.attendanceModule
 import com.android.feature.calendar.di.calendarModule
 import com.android.feature.extracurricular.di.extracurricularModule
+import com.android.feature.jadwal.di.jadwalModule
 import com.android.feature.letter.di.letterModule
 import com.android.feature.lms.di.lmsModule
 import com.android.feature.profile.di.profileModule
+import com.android.feature.roombooking.di.roomBookingModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
@@ -45,7 +47,9 @@ class CoreApplication : Application() {
                     letterModule,
                     attendanceModule,
                     extracurricularModule,
-                    calendarModule
+                    calendarModule,
+                    roomBookingModule,
+                    jadwalModule
                 )
             )
         }

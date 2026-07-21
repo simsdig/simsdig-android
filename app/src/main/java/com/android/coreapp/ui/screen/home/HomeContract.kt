@@ -4,6 +4,8 @@ import androidx.compose.ui.graphics.Color
 import com.android.coreapp.ui.components.ToastType
 import com.android.feature.attendance.domain.model.Attendance
 import com.android.feature.announcement.domain.model.Announcement
+import com.android.feature.jadwal.domain.model.ScheduleEntry
+import com.android.core.common.access.Access
 import com.android.core.common.user.model.UserType
 
 data class HomeUiState(
@@ -18,6 +20,8 @@ data class HomeUiState(
     val todayAttendance: Attendance? = null,
     val isAttendanceLoading: Boolean = false,
     val attendanceError: String? = null,
+    val todaySchedule: List<ScheduleEntry> = emptyList(),
+    val isScheduleLoading: Boolean = false,
     val announcements: List<Announcement> = emptyList(),
     val isAnnouncementsLoading: Boolean = false,
     val appShortName: String = "SIMSDIG",
@@ -60,6 +64,10 @@ data class MenuItem(
     val title: String,
     val backgroundColor: Color,
     val route: String,
-    val requiredPermission: String? = null,
+    /**
+     * Permission gate for this tile — `null` means universal (shown to every signed-in user,
+     * a self-service surface), matching iOS/web's CASL-style menu gating. See [Access].
+     */
+    val requiredAccess: Access? = null,
     val subtitle: String? = null
 )

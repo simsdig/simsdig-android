@@ -48,6 +48,12 @@ sealed class Screen(val route: String){
     // School Calendar (Kalender Sekolah)
     object Calendar: Screen("calendar")
 
+    // Class Schedule (Jadwal Pelajaran)
+    object Jadwal: Screen("jadwal")
+
+    // Room Booking (Peminjaman Ruangan) — guru & tendik/staf only
+    object RoomBookingList: Screen("room-booking/list")
+
     // Settings
     object Settings: Screen("settings")
 }

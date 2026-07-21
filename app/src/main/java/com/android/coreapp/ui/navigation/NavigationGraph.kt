@@ -23,9 +23,11 @@ import com.android.feature.attendance.navigation.attendanceNavGraph
 import com.android.feature.auth.navigation.authNavGraph
 import com.android.feature.calendar.navigation.calendarNavGraph
 import com.android.feature.extracurricular.navigation.extracurricularNavGraph
+import com.android.feature.jadwal.navigation.jadwalNavGraph
 import com.android.feature.letter.navigation.letterNavGraph
 import com.android.feature.lms.navigation.lmsNavGraph
 import com.android.feature.profile.navigation.profileNavGraph
+import com.android.feature.roombooking.navigation.roomBookingNavGraph
 
 /** Duration of the push/pop slide. Kept short so navigation feels immediate. */
 private const val NavTransitionMillis = 280
@@ -68,6 +70,8 @@ fun NavigationGraph(startDestination: String) {
         achievementNavGraph(navController = navController)
         extracurricularNavGraph(navController = navController)
         calendarNavGraph(navController = navController)
+        roomBookingNavGraph(navController = navController)
+        jadwalNavGraph(navController = navController)
         profileNavGraph(navController = navController)
         announcementNavGraph(navController = navController)
         lmsNavGraph(navController = navController)

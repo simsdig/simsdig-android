@@ -1,8 +1,16 @@
 package com.android.coreapp.ui.screen.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,23 +22,33 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.android.coreapp.ui.screen.home.components.AnnouncementSection
-import com.android.coreapp.ui.screen.home.components.AttendanceTodayCard
+import com.android.coreapp.ui.screen.home.components.HomeLeafOverlay
+import com.android.coreapp.ui.screen.home.components.HomeSkyBackdrop
 import com.android.coreapp.ui.screen.home.components.MenuGridSection
+import com.android.coreapp.ui.screen.home.components.SchedulePreviewCard
 import com.android.coreapp.ui.screen.home.components.SectionHeader
+import com.android.coreapp.ui.screen.home.components.StickyBarHome
+import com.android.coreapp.ui.screen.home.components.TodayAttendanceCard
 import com.android.coreapp.ui.screen.home.components.TopBarHome
+import com.android.core.common.user.model.UserType
 import com.android.core.designsystem.theme.BackgroundDefaultLight
-import com.android.core.designsystem.theme.GradientEnd
-import com.android.core.designsystem.theme.GradientStart
+import com.android.core.designsystem.theme.SkyGradientBottom
+import com.android.core.designsystem.theme.SkyGradientTop
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,6 +58,11 @@ fun HomeContent(
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
+
+    val triggerPx = with(LocalDensity.current) { 100.dp.toPx() }
+    val showStickyBar by remember {
+        derivedStateOf { scrollState.value > triggerPx }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -53,12 +76,12 @@ fun HomeContent(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Paint the status-bar strip so the gradient reads edge-to-edge
+            // Paint the status-bar strip so the sky gradient reads edge-to-edge
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .windowInsetsTopHeight(WindowInsets.statusBars)
-                    .background(GradientStart)
+                    .background(BackgroundDefaultLight)
             )
 
             Column(
@@ -67,39 +90,52 @@ fun HomeContent(
                     .statusBarsPadding()
                     .verticalScroll(scrollState)
             ) {
-                // ---- Gradient header: avatar + greeting + notification ----
-                Column(
+                // ---- Sky header: avatar + greeting + notification, over an animated backdrop ----
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(GradientStart, GradientEnd)
-                            ),
-                            shape = RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)
-                        )
-                        .padding(top = 4.dp, bottom = 56.dp)
+                        .clipToBounds()
                 ) {
-                    TopBarHome(
-                        userName = uiState.userName,
-                        userProfile = uiState.userProfile,
-                        onLogoutClick = { onEvent(HomeEvent.OnLogoutClick) },
-                        onNotificationClick = { onEvent(HomeEvent.OnNotificationClick) }
-                    )
+                    HomeSkyBackdrop(modifier = Modifier.matchParentSize())
+
+                    Column(modifier = Modifier.padding(top = 4.dp, bottom = 56.dp)) {
+                        TopBarHome(
+                            userName = uiState.userName,
+                            userProfile = uiState.userProfile,
+                            onLogoutClick = { onEvent(HomeEvent.OnLogoutClick) },
+                            onNotificationClick = { onEvent(HomeEvent.OnNotificationClick) }
+                        )
+                    }
                 }
 
-                // ---- Body, pulled up so the presensi card straddles the gradient ----
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .offset(y = (-44).dp)
                 ) {
-                    // Hero: today's attendance is the thesis of the screen
-                    AttendanceTodayCard(
-                        attendance = uiState.todayAttendance,
-                        isLoading = uiState.isAttendanceLoading,
-                        onClick = { onEvent(HomeEvent.OnMenuClick("attendance")) },
-                        modifier = Modifier.padding(horizontal = 20.dp)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        TodayAttendanceCard(
+                            attendance = uiState.todayAttendance,
+                            isLoading = uiState.isAttendanceLoading,
+                            onClick = { onEvent(HomeEvent.OnMenuClick("attendance")) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (uiState.userType != UserType.GENERAL) {
+                            SchedulePreviewCard(
+                                entries = uiState.todaySchedule,
+                                isLoading = uiState.isScheduleLoading,
+                                onClick = { onEvent(HomeEvent.OnMenuClick("jadwal")) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
 
                     Spacer(modifier = Modifier.height(24.dp))
 
@@ -109,16 +145,21 @@ fun HomeContent(
                         modifier = Modifier.padding(horizontal = 20.dp)
                     )
                     Spacer(modifier = Modifier.height(14.dp))
-                    MenuGridSection(
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        onMenuClick = { menuItem ->
-                            onEvent(HomeEvent.OnMenuClick(menuItem.route))
-                        },
-                        onFeatureComingSoon = {
-                            onEvent(HomeEvent.OnFeatureComingSoon)
-                        },
-                        userType = uiState.userType
-                    )
+                    Box(modifier = Modifier.clipToBounds()) {
+                        // Drifts behind the grid — only shows through the gaps between tiles.
+                        HomeLeafOverlay(modifier = Modifier.padding(horizontal = 20.dp))
+
+                        MenuGridSection(
+                            modifier = Modifier.padding(horizontal = 20.dp),
+                            onMenuClick = { menuItem ->
+                                onEvent(HomeEvent.OnMenuClick(menuItem.route))
+                            },
+                            onFeatureComingSoon = {
+                                onEvent(HomeEvent.OnFeatureComingSoon)
+                            },
+                            userType = uiState.userType
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(28.dp))
 
@@ -135,6 +176,21 @@ fun HomeContent(
 
                     Spacer(modifier = Modifier.height(24.dp))
                 }
+            }
+
+            // Sticky bar overlay: muncul saat scroll (header tergulung), menempel di atas.
+            AnimatedVisibility(
+                visible = showStickyBar,
+                modifier = Modifier.align(Alignment.TopCenter),
+                enter = fadeIn(tween(220)) + slideInVertically(tween(220)) { -it },
+                exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it }
+            ) {
+                StickyBarHome(
+                    userName = uiState.userName,
+                    userProfile = uiState.userProfile,
+                    onLogoutClick = { onEvent(HomeEvent.OnLogoutClick) },
+                    onNotificationClick = { onEvent(HomeEvent.OnNotificationClick) }
+                )
             }
         }
     }
