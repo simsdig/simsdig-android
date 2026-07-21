@@ -13,8 +13,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Pure MVVM: immutable [uiState] + one-off [effect] channel, with intents exposed as public
- * functions (no MVI Event/onEvent). Search and category filtering are applied client-side over the
- * loaded pages — the API is page+limit only.
+ * functions (no MVI Event/onEvent). Search is applied client-side over the loaded pages — the API
+ * is page+limit only.
  */
 class AnnouncementListViewModel(
     private val getAnnouncementsUseCase: GetAnnouncementsUseCase
@@ -54,10 +54,6 @@ class AnnouncementListViewModel(
 
     fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
-    }
-
-    fun selectCategory(slug: String?) {
-        _uiState.update { it.copy(selectedCategorySlug = slug) }
     }
 
     fun clearError() {

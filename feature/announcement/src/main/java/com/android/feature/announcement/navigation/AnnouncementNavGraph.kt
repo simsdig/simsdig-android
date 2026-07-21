@@ -51,7 +51,6 @@ fun AnnouncementListTabRoute(
         onLoadMore = viewModel::loadMore,
         onSelect = viewModel::selectAnnouncement,
         onSearchChange = viewModel::updateSearchQuery,
-        onSelectCategory = viewModel::selectCategory,
         modifier = modifier,
     )
 }

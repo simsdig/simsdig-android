@@ -1,6 +1,7 @@
 package com.android.feature.announcement.ui.list
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -23,7 +24,6 @@ import com.android.core.designsystem.theme.*
 import com.android.feature.announcement.R
 import com.android.feature.announcement.ui.components.AnnouncementCard
 import com.android.feature.announcement.ui.components.PinnedAnnouncementCard
-import com.android.feature.announcement.ui.components.PostCategoryChips
 import com.android.feature.announcement.ui.components.SectionHeader
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,7 +34,6 @@ fun AnnouncementListContent(
     onLoadMore: () -> Unit,
     onSelect: (String) -> Unit,
     onSearchChange: (String) -> Unit,
-    onSelectCategory: (String?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val listState = rememberLazyListState()
@@ -89,15 +88,6 @@ fun AnnouncementListContent(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
-            if (uiState.categories.isNotEmpty()) {
-                PostCategoryChips(
-                    categories = uiState.categories,
-                    selectedSlug = uiState.selectedCategorySlug,
-                    onSelect = { onSelectCategory(it) },
-                    modifier = Modifier.padding(bottom = 8.dp)
-                )
-            }
-
             PullToRefreshBox(
                 isRefreshing = uiState.isRefreshing,
                 onRefresh = { onRefresh() },
@@ -120,20 +110,35 @@ fun AnnouncementListContent(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             item(key = "empty-state") {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_megaphone),
-                                        contentDescription = null,
-                                        modifier = Modifier.size(64.dp),
-                                        tint = TextSecondaryLight.copy(alpha = 0.5f)
-                                    )
-                                    Spacer(modifier = Modifier.height(16.dp))
-                                    Text(
-                                        text = if (uiState.isFiltering) "Pengumuman tidak ditemukan" else "Belum ada pengumuman",
-                                        fontSize = 14.sp,
-                                        color = TextSecondaryLight,
-                                        fontFamily = CustomFontFamily
-                                    )
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp),
+                                    shape = RoundedCornerShape(20.dp),
+                                    colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 32.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_megaphone),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(36.dp),
+                                            tint = TextSecondaryLight
+                                        )
+                                        Spacer(modifier = Modifier.height(10.dp))
+                                        Text(
+                                            text = if (uiState.isFiltering) "Pengumuman tidak ditemukan" else "Belum ada Pengumuman",
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = TextSecondaryLight,
+                                            fontFamily = CustomFontFamily
+                                        )
+                                    }
                                 }
                             }
                         }
