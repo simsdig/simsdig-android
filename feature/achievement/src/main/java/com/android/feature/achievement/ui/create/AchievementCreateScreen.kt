@@ -131,6 +131,7 @@ fun AchievementCreateScreen(
     val actions = remember(viewModel) {
         AchievementCreateActions(
             onUpdateParticipantType = viewModel::updateParticipantType,
+            onUpdateMembers = viewModel::updateMembers,
             onUpdateType = viewModel::updateType,
             onUpdateLevel = viewModel::updateLevel,
             onUpdateName = viewModel::updateName,

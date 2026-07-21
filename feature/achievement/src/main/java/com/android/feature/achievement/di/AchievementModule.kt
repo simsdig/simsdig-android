@@ -5,6 +5,7 @@ import com.android.feature.achievement.data.repository.AchievementRepositoryImpl
 import com.android.feature.achievement.domain.repository.AchievementRepository
 import com.android.feature.achievement.domain.usecase.CreateAchievementUseCase
 import com.android.feature.achievement.domain.usecase.GetMyAchievementsUseCase
+import com.android.feature.achievement.domain.usecase.GetTeamMemberCandidatesUseCase
 import com.android.feature.achievement.ui.create.AchievementCreateViewModel
 import com.android.feature.achievement.ui.list.AchievementListViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -28,9 +29,10 @@ val achievementModule = module {
 
     factory { GetMyAchievementsUseCase(get()) }
     factory { CreateAchievementUseCase(get()) }
+    factory { GetTeamMemberCandidatesUseCase(get()) }
 
     viewModel { AchievementListViewModel(get()) }
     viewModel {
-        AchievementCreateViewModel(get(), get(), get(), get(named("uploadOkHttpClient")))
+        AchievementCreateViewModel(get(), get(), get(), get(), get(named("uploadOkHttpClient")))
     }
 }

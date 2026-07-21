@@ -15,6 +15,7 @@ import com.android.feature.achievement.domain.model.ParticipantType
  */
 data class AchievementCreateActions(
     val onUpdateParticipantType: (ParticipantType) -> Unit,
+    val onUpdateMembers: (List<String>) -> Unit,
     val onUpdateType: (AchievementType) -> Unit,
     val onUpdateLevel: (AchievementLevel) -> Unit,
     val onUpdateName: (String) -> Unit,

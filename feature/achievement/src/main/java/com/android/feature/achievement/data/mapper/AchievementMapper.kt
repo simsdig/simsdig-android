@@ -5,9 +5,11 @@ import com.android.feature.achievement.data.remote.dto.AchievementRequest
 import com.android.feature.achievement.data.remote.dto.AchievementResponse
 import com.android.feature.achievement.data.remote.dto.AchievementsResponse
 import com.android.feature.achievement.data.remote.dto.ResultAchievement
+import com.android.feature.achievement.data.remote.dto.TeamMemberCandidatesResponse
 import com.android.feature.achievement.domain.model.Achievement
 import com.android.feature.achievement.domain.model.AchievementMember
 import com.android.feature.achievement.domain.model.CreateAchievement
+import com.android.feature.achievement.domain.model.TeamMemberCandidate
 
 object AchievementMapper {
 
@@ -57,5 +59,13 @@ object AchievementMapper {
 
     private fun AchievementMemberDto.toMember(): AchievementMember {
         return AchievementMember(id = id, name = name)
+    }
+
+    fun toTeamMemberCandidates(response: TeamMemberCandidatesResponse): List<TeamMemberCandidate> {
+        return response.result?.mapNotNull { dto ->
+            val id = dto?.id ?: return@mapNotNull null
+            val name = dto.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            TeamMemberCandidate(id = id, name = name, email = dto.email, image = dto.image)
+        } ?: emptyList()
     }
 }

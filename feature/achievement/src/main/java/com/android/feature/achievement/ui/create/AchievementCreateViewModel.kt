@@ -10,6 +10,8 @@ import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.feature.achievement.domain.model.CreateAchievement
 import com.android.feature.achievement.domain.model.ParticipantType
 import com.android.feature.achievement.domain.usecase.CreateAchievementUseCase
+import com.android.feature.achievement.domain.usecase.GetTeamMemberCandidatesUseCase
+import com.android.feature.achievement.ui.components.DropdownOption
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +28,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 class AchievementCreateViewModel(
     private val createAchievementUseCase: CreateAchievementUseCase,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val getTeamMemberCandidatesUseCase: GetTeamMemberCandidatesUseCase,
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
     private val uploadOkHttpClient: OkHttpClient
 ) : ViewModel() {
@@ -39,14 +42,31 @@ class AchievementCreateViewModel(
     private var currentUserId: String? = null
 
     init {
-        loadCurrentUser()
+        viewModelScope.launch {
+            loadCurrentUser()
+            // Filtering the current user out of the picker needs currentUserId, so this runs after.
+            loadMemberCandidates()
+        }
     }
 
     fun updateParticipantType(value: ParticipantType) {
         _uiState.update {
             it.copy(
-                formState = it.formState.copy(participantType = value),
-                formErrors = it.formErrors.copy(participantType = null)
+                formState = it.formState.copy(
+                    participantType = value,
+                    // Members only apply to a GROUP submission; drop any picked ones when leaving it.
+                    members = if (value == ParticipantType.TEAM) it.formState.members else emptyList()
+                ),
+                formErrors = it.formErrors.copy(participantType = null, members = null)
+            )
+        }
+    }
+
+    fun updateMembers(value: List<String>) {
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(members = value),
+                formErrors = it.formErrors.copy(members = null)
             )
         }
     }
@@ -89,7 +109,10 @@ class AchievementCreateViewModel(
 
     fun updateRank(value: String) {
         val digits = value.filter { c -> c.isDigit() }
-        _uiState.update { it.copy(formState = it.formState.copy(rank = digits)) }
+        // Rank is a 1-indexed placement ("juara ke-N") — a lone "0" isn't a valid rank, so it's
+        // treated as not-yet-entered rather than accepted (see submit()'s payload for why).
+        val sanitized = if (digits == "0") "" else digits
+        _uiState.update { it.copy(formState = it.formState.copy(rank = sanitized)) }
     }
 
     fun selectDate(value: String) {
@@ -151,13 +174,28 @@ class AchievementCreateViewModel(
 
     fun navigateBack() = sendEffect(AchievementCreateEffect.NavigateBack)
 
-    private fun loadCurrentUser() {
-        viewModelScope.launch {
-            getCurrentUserUseCase().collect { resource ->
-                if (resource is Resource.Success) {
-                    currentUserId = resource.data?.user?.id
-                }
+    private suspend fun loadCurrentUser() {
+        getCurrentUserUseCase().collect { resource ->
+            if (resource is Resource.Success) {
+                currentUserId = resource.data?.user?.id
             }
+        }
+    }
+
+    private suspend fun loadMemberCandidates() {
+        _uiState.update { it.copy(isLoadingMemberCandidates = true) }
+        when (val resource = getTeamMemberCandidatesUseCase()) {
+            is Resource.Success -> {
+                val options = resource.data
+                    .orEmpty()
+                    .filter { it.id != currentUserId }
+                    .map { DropdownOption(it.id, it.name) }
+                _uiState.update { it.copy(isLoadingMemberCandidates = false, memberCandidates = options) }
+            }
+            is Resource.Error -> {
+                _uiState.update { it.copy(isLoadingMemberCandidates = false) }
+            }
+            else -> {}
         }
     }
 
@@ -166,7 +204,9 @@ class AchievementCreateViewModel(
             val reqPresigned = CreatePresigned(
                 fileName = fileName,
                 fileSize = file.size.toLong(),
-                type = "ACHIEVEMENT",
+                // Backend /presigned only accepts type ∈ {LETTER, PROFILE, DOCUMENT, POST, COURSE,
+                // SUBMISSION}. "ACHIEVEMENT" is not valid → 400 before any S3 upload; use DOCUMENT.
+                type = "DOCUMENT",
                 fileType = mimeType,
                 acl = "public-read"
             )
@@ -261,9 +301,19 @@ class AchievementCreateViewModel(
 
         val errors = AchievementFormErrors(
             participantType = if (form.participantType == null) "Pilih jenis prestasi" else null,
+            // Backend requires GROUP to have >= 2 members; self is always included, so >= 1 other.
+            members = if (form.participantType == ParticipantType.TEAM && form.members.isEmpty()) {
+                "Pilih minimal 1 anggota tim lainnya"
+            } else null,
             type = if (form.type == null) "Pilih bidang prestasi" else null,
             level = if (form.level == null) "Pilih tingkat prestasi" else null,
-            name = if (form.name.isBlank()) "Nama prestasi wajib diisi" else null,
+            // Backend enforces minLength: 3 on name — validate client-side so the error is
+            // inline/specific instead of a generic 400 from the API (QA: #127).
+            name = when {
+                form.name.isBlank() -> "Nama prestasi wajib diisi"
+                form.name.trim().length < 3 -> "Nama prestasi minimal 3 karakter"
+                else -> null
+            },
             organizer = if (form.organizer.isBlank()) "Penyelenggara wajib diisi" else null,
             date = if (form.date.isBlank()) "Tanggal wajib diisi" else null,
             photo = if (form.photoUrl.isNullOrBlank()) "Foto prestasi wajib diunggah" else null,
@@ -273,7 +323,7 @@ class AchievementCreateViewModel(
         _uiState.update { it.copy(formErrors = errors) }
 
         return listOf(
-            errors.participantType, errors.type, errors.level, errors.name,
+            errors.participantType, errors.members, errors.type, errors.level, errors.name,
             errors.organizer, errors.date, errors.photo, errors.attachment
         ).all { it == null }
     }
@@ -290,8 +340,12 @@ class AchievementCreateViewModel(
 
         viewModelScope.launch {
             val form = _uiState.value.formState
-            // Self-service: catat prestasi milik user login → members = [id user login]
-            val memberIds = listOfNotNull(currentUserId)
+            // Self is always a participant; GROUP adds the picked teammates on top of that.
+            val memberIds = if (form.participantType == ParticipantType.TEAM) {
+                (listOfNotNull(currentUserId) + form.members).distinct()
+            } else {
+                listOfNotNull(currentUserId)
+            }
 
             val req = CreateAchievement(
                 participantType = form.participantType?.apiKey ?: ParticipantType.INDIVIDUAL.apiKey,
@@ -301,6 +355,8 @@ class AchievementCreateViewModel(
                 name = form.name,
                 date = formatToIsoDate(form.date),
                 organizer = form.organizer,
+                // `rank` is genuinely optional — backend rejects 0 as an invalid placement, so a
+                // blank/cleared field must send null, not a synthesized 0 (QA: #119).
                 rank = form.rank.toIntOrNull(),
                 photoKey = form.photoKey,
                 photoUrl = form.photoUrl,

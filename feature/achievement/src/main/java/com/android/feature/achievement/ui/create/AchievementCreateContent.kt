@@ -41,11 +41,14 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
+import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.achievement.R
+import com.android.feature.achievement.domain.model.ParticipantType
 import com.android.feature.achievement.ui.components.ButtonCustom
 import com.android.feature.achievement.ui.components.DatePickerField
 import com.android.feature.achievement.ui.components.DropdownField
 import com.android.feature.achievement.ui.components.LoadingOverlay
+import com.android.feature.achievement.ui.components.MultiPickerField
 import com.android.feature.achievement.ui.components.TextInputField
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,6 +114,29 @@ fun AchievementCreateContent(
                         errorMessage = uiState.formErrors.participantType,
                         placeholder = "Pilih jenis (Individu/Tim)"
                     )
+
+                    if (form.participantType == ParticipantType.TEAM) {
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        MultiPickerField(
+                            label = "Anggota Tim",
+                            selectedValues = form.members,
+                            options = uiState.memberCandidates,
+                            onValuesChanged = actions.onUpdateMembers,
+                            placeholder = "Pilih anggota tim lainnya",
+                            isError = uiState.formErrors.members != null,
+                            errorMessage = uiState.formErrors.members
+                        )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        Text(
+                            text = "Kamu otomatis ikut sebagai anggota. Pilih minimal 1 anggota lain.",
+                            fontFamily = CustomFontFamily,
+                            fontSize = 12.sp,
+                            color = TextSecondaryLight
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 

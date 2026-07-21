@@ -6,6 +6,8 @@ import com.android.feature.achievement.domain.model.ParticipantType
 
 data class AchievementFormState(
     val participantType: ParticipantType? = null,
+    /** Teammate user ids for a GROUP submission, NOT including the current (self) user. */
+    val members: List<String> = emptyList(),
     val type: AchievementType? = null,
     val level: AchievementLevel? = null,
     val name: String = "",

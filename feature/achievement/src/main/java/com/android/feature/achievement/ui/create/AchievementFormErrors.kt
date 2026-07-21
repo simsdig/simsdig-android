@@ -2,6 +2,7 @@ package com.android.feature.achievement.ui.create
 
 data class AchievementFormErrors(
     val participantType: String? = null,
+    val members: String? = null,
     val type: String? = null,
     val level: String? = null,
     val name: String? = null,

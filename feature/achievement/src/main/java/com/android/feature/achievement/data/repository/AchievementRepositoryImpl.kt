@@ -5,6 +5,7 @@ import com.android.feature.achievement.data.mapper.AchievementMapper
 import com.android.feature.achievement.data.remote.AchievementApiService
 import com.android.feature.achievement.domain.model.Achievement
 import com.android.feature.achievement.domain.model.CreateAchievement
+import com.android.feature.achievement.domain.model.TeamMemberCandidate
 import com.android.feature.achievement.domain.repository.AchievementRepository
 import retrofit2.HttpException
 import java.io.IOException
@@ -73,6 +74,32 @@ class AchievementRepositoryImpl(
 
             invalidateCache()
             Resource.Success(achievement)
+        } catch (e: IOException) {
+            Resource.Error(AchievementErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(AchievementErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: AchievementErrors.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun getTeamMemberCandidates(search: String?): Resource<List<TeamMemberCandidate>> {
+        return try {
+            val response = retryWithBackoff { apiService.getTeamMemberCandidates(search = search) }
+
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                return Resource.Error(AchievementErrors.httpErrorWithDetail(response.code(), msg))
+            }
+
+            val body = response.body()
+                ?: return Resource.Error(AchievementErrors.EMPTY_RESPONSE)
+
+            if (body.success != true) {
+                return Resource.Error(body.message ?: AchievementErrors.UNEXPECTED_ERROR)
+            }
+
+            Resource.Success(AchievementMapper.toTeamMemberCandidates(body))
         } catch (e: IOException) {
             Resource.Error(AchievementErrors.CONNECTION_ERROR)
         } catch (e: HttpException) {
