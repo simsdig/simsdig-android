@@ -1,5 +1,6 @@
 package com.android.core.common.session
 
+import com.android.core.common.access.Ability
 import kotlinx.coroutines.flow.Flow
 
 interface SessionRepository {
@@ -49,6 +50,14 @@ interface SessionRepository {
     fun getRolesFlow(): Flow<List<String>>
 
     fun hasPermission(permission: String): Flow<Boolean>
+
+    /**
+     * The current user's resolved [Ability] (CASL-style `manage`/`all` wildcard matching over
+     * [getPermissionsFlow]), mirroring iOS/web's permission gating. Prefer this over
+     * [hasPermission] for new gating — it understands `manage:<subject>` and `<action>:all`
+     * wildcards, not just the literal `manage:all` superadmin case.
+     */
+    fun getAbilityFlow(): Flow<Ability>
 
     suspend fun saveBaseUrl(url: String)
 

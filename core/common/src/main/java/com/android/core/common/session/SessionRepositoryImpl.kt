@@ -1,6 +1,7 @@
 package com.android.core.common.session
 
 import com.android.core.common.AuthTokenProvider
+import com.android.core.common.access.Ability
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import okhttp3.OkHttpClient
@@ -106,6 +107,10 @@ class SessionRepositoryImpl(
         return getPermissionsFlow().map { permissions ->
             "manage:all" in permissions || permission in permissions
         }
+    }
+
+    override fun getAbilityFlow(): Flow<Ability> {
+        return getPermissionsFlow().map { permissions -> Ability.from(permissions) }
     }
 
     override suspend fun saveBaseUrl(url: String) {
