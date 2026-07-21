@@ -33,7 +33,7 @@ class CoursesViewModel(
 
     fun onQueryChange(query: String) = _uiState.update { it.copy(query = query) }
 
-    fun onSubjectFilter(subject: String?) = _uiState.update { it.copy(subjectFilter = subject) }
+    fun onSortChange(sort: CourseSort) = _uiState.update { it.copy(sort = sort) }
 
     fun clearError() = _uiState.update { it.copy(error = null) }
 

@@ -8,22 +8,23 @@ data class CoursesUiState(
     val courses: List<Course> = emptyList(),
     val error: String? = null,
     val query: String = "",
-    val subjectFilter: String? = null,
+    val sort: CourseSort = CourseSort.NONE,
 ) {
-    /** Distinct non-blank subjects for the filter chips. */
-    val subjects: List<String>
-        get() = courses.map { it.subject }.filter { it.isNotBlank() }.distinct().sorted()
-
-    /** Courses after applying the search query and subject filter — what the list actually renders. */
+    /** Courses after applying the search query and [sort] — what the list actually renders. */
     val filteredCourses: List<Course>
         get() {
             val q = query.trim()
-            return courses.filter { course ->
-                val matchesSubject = subjectFilter == null || course.subject.equals(subjectFilter, ignoreCase = true)
-                val matchesQuery = q.isBlank() || listOf(
+            val filtered = courses.filter { course ->
+                q.isBlank() || listOf(
                     course.name, course.subject, course.className, course.teacherName,
                 ).any { it.contains(q, ignoreCase = true) }
-                matchesSubject && matchesQuery
+            }
+            return when (sort) {
+                CourseSort.NONE -> filtered
+                CourseSort.NAME -> filtered.sortedBy { it.subject.ifBlank { it.name }.lowercase() }
+                CourseSort.PROGRESS -> filtered.sortedByDescending {
+                    if (it.progressTotal > 0) it.progressCompleted.toFloat() / it.progressTotal else -1f
+                }
             }
         }
 
@@ -31,6 +32,13 @@ data class CoursesUiState(
 
     /** There are courses, but the current search/filter matches none. */
     val isNoResult: Boolean get() = !isLoading && error == null && courses.isNotEmpty() && filteredCourses.isEmpty()
+}
+
+/** Sort criteria for the class grid, picked from the sort button next to the search bar. */
+enum class CourseSort {
+    NONE,
+    NAME,
+    PROGRESS,
 }
 
 /**

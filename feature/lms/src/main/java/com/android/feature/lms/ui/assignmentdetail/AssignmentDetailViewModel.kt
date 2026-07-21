@@ -3,6 +3,7 @@ package com.android.feature.lms.ui.assignmentdetail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.feature.lms.domain.model.SubmissionFileType
 import com.android.feature.lms.domain.model.UploadFile
 import com.android.feature.lms.domain.usecase.GetAssignmentDetailUseCase
 import com.android.feature.lms.domain.usecase.SubmitAssignmentUseCase
@@ -36,7 +37,14 @@ class AssignmentDetailViewModel(
     }
 
     fun pickFile(bytes: ByteArray, fileName: String, mimeType: String) {
-        pickedFile = UploadFile(bytes, fileName, mimeType)
+        val normalized = SubmissionFileType.normalize(mimeType)
+        if (!SubmissionFileType.isAllowed(normalized)) {
+            _effect.trySend(
+                AssignmentDetailEffect.ShowToast("Format file tidak didukung. Unggah ${SubmissionFileType.LABEL}."),
+            )
+            return
+        }
+        pickedFile = UploadFile(bytes, fileName, normalized)
         _uiState.update { it.copy(pickedFileName = fileName) }
     }
 

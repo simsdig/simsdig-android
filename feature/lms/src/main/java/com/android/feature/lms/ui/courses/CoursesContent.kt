@@ -1,26 +1,33 @@
 package com.android.feature.lms.ui.courses
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -28,11 +35,19 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.components.CoreSearchBar
+import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.DividerLight
+import com.android.core.designsystem.theme.Primary
 import com.android.feature.lms.ui.components.CourseCard
 import com.android.feature.lms.ui.components.CourseGridShimmer
 import com.android.feature.lms.ui.components.LmsEmptyState
@@ -44,7 +59,7 @@ fun CoursesContent(
     uiState: CoursesUiState,
     onOpenCourse: (String) -> Unit,
     onQueryChange: (String) -> Unit,
-    onSubjectFilter: (String?) -> Unit,
+    onSortChange: (CourseSort) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -67,18 +82,20 @@ fun CoursesContent(
                 .padding(padding),
         ) {
             if (uiState.courses.isNotEmpty()) {
-                CoreSearchBar(
-                    query = uiState.query,
-                    onQueryChange = onQueryChange,
-                    placeholder = "Cari kelas, mapel, atau guru",
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-                if (uiState.subjects.size > 1) {
-                    SubjectFilterRow(
-                        subjects = uiState.subjects,
-                        selected = uiState.subjectFilter,
-                        onSelect = onSubjectFilter,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    CoreSearchBar(
+                        query = uiState.query,
+                        onQueryChange = onQueryChange,
+                        placeholder = "Cari kelas, mapel, atau guru",
+                        modifier = Modifier.weight(1f),
                     )
+                    CourseSortButton(sort = uiState.sort, onSortChange = onSortChange)
                 }
             }
 
@@ -109,12 +126,12 @@ fun CoursesContent(
                             LmsEmptyState(
                                 icon = Icons.Filled.SearchOff,
                                 title = "Kelas tidak ditemukan",
-                                message = "Coba kata kunci atau filter yang lain.",
+                                message = "Coba kata kunci yang lain.",
                             )
                         }
 
                         else -> LazyVerticalGrid(
-                            columns = GridCells.Adaptive(minSize = 320.dp),
+                            columns = GridCells.Fixed(2),
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -148,32 +165,67 @@ private fun CenteredState(content: @Composable () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Round icon button next to the search bar; opens a dropdown to sort the grid by name or progress. */
 @Composable
-private fun SubjectFilterRow(
-    subjects: List<String>,
-    selected: String?,
-    onSelect: (String?) -> Unit,
+private fun CourseSortButton(
+    sort: CourseSort,
+    onSortChange: (CourseSort) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        item {
-            FilterChip(
-                selected = selected == null,
-                onClick = { onSelect(null) },
-                label = { Text("Semua") },
+    var expanded by remember { mutableStateOf(false) }
+    val active = sort != CourseSort.NONE
+
+    Box(modifier = modifier) {
+        IconButton(
+            onClick = { expanded = true },
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(if (active) Primary.copy(alpha = 0.12f) else BackgroundPaperLight)
+                .border(1.dp, if (active) Primary else DividerLight, CircleShape),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.FilterList,
+                contentDescription = "Urutkan kelas",
+                tint = if (active) Primary else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        items(subjects) { subject ->
-            FilterChip(
-                selected = selected == subject,
-                onClick = { onSelect(if (selected == subject) null else subject) },
-                label = { Text(subject) },
-                colors = FilterChipDefaults.filterChipColors(),
-            )
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = BackgroundPaperLight,
+        ) {
+            CourseSortMenuItem("Default", CourseSort.NONE, sort) {
+                onSortChange(it)
+                expanded = false
+            }
+            CourseSortMenuItem("Nama (A-Z)", CourseSort.NAME, sort) {
+                onSortChange(it)
+                expanded = false
+            }
+            CourseSortMenuItem("Progres tertinggi", CourseSort.PROGRESS, sort) {
+                onSortChange(it)
+                expanded = false
+            }
         }
     }
+}
+
+@Composable
+private fun CourseSortMenuItem(
+    label: String,
+    value: CourseSort,
+    selected: CourseSort,
+    onSelect: (CourseSort) -> Unit,
+) {
+    DropdownMenuItem(
+        text = { Text(label) },
+        onClick = { onSelect(value) },
+        trailingIcon = {
+            if (value == selected) {
+                Icon(imageVector = Icons.Filled.Check, contentDescription = null, tint = Primary)
+            }
+        },
+    )
 }

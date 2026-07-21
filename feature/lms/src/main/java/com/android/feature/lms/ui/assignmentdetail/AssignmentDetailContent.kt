@@ -51,6 +51,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.android.core.designsystem.components.FileUpload
 import com.android.feature.lms.domain.model.AssignmentDetail
 import com.android.feature.lms.domain.model.LmsAttachment
+import com.android.feature.lms.domain.model.SubmissionFileType
 import com.android.feature.lms.domain.model.SubmissionStatus
 import com.android.feature.lms.ui.components.HtmlText
 import com.android.feature.lms.ui.components.LmsColors
@@ -77,11 +78,11 @@ fun AssignmentDetailContent(
     val scope = rememberCoroutineScope()
     var pdfUrl by remember { mutableStateOf<String?>(null) }
 
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let {
             scope.launch(Dispatchers.IO) {
                 val resolver = context.contentResolver
-                val mime = resolver.getType(it) ?: "application/octet-stream"
+                val mime = SubmissionFileType.normalize(resolver.getType(it) ?: "application/octet-stream")
                 var name = "jawaban"
                 resolver.query(it, null, null, null, null)?.use { cursor ->
                     val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -132,7 +133,7 @@ fun AssignmentDetailContent(
                     assignment = uiState.assignment,
                     pickedFileName = uiState.pickedFileName,
                     isSubmitting = uiState.isSubmitting,
-                    onPick = { picker.launch("*/*") },
+                    onPick = { picker.launch(SubmissionFileType.ALLOWED.toTypedArray()) },
                     onSubmit = onSubmit,
                     onOpenAttachment = { pdfUrl = it },
                 )

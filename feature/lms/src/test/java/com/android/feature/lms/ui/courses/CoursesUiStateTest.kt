@@ -43,12 +43,6 @@ class CoursesUiStateTest {
     }
 
     @Test
-    fun `subject filter narrows to that subject`() {
-        val state = CoursesUiState(courses = sample, subjectFilter = "Biologi")
-        assertEquals(listOf("2"), state.filteredCourses.map { it.id })
-    }
-
-    @Test
     fun `blank query returns all courses`() {
         val state = CoursesUiState(courses = sample, query = "   ")
         assertEquals(3, state.filteredCourses.size)
@@ -60,12 +54,6 @@ class CoursesUiStateTest {
         assertTrue(state.filteredCourses.isEmpty())
         assertTrue(state.isNoResult)
         assertFalse(state.isEmpty)
-    }
-
-    @Test
-    fun `subjects are distinct and sorted`() {
-        val state = CoursesUiState(courses = sample)
-        assertEquals(listOf("Biologi", "Fisika", "Matematika"), state.subjects)
     }
 
     @Test

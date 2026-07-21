@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -68,66 +67,46 @@ fun Modifier.shimmerEffect(): Modifier = composed {
 
 private fun Modifier.shimmerBar(): Modifier = clip(RoundedCornerShape(4.dp)).shimmerEffect()
 
-/** Skeleton mirroring the rich "cover card" [CourseCard] while the course grid loads. */
+/** Skeleton mirroring the compact widget [CourseCard] while the course grid loads. */
 @Composable
 fun CourseCardGridShimmer(modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
-        // Cover placeholder.
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(150.dp)
-                .shimmerEffect(),
-        )
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
         ) {
-            // Title.
-            Box(Modifier.fillMaxWidth(0.6f).height(18.dp).shimmerBar())
+            // Cover tile.
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).shimmerEffect())
             Spacer(Modifier.height(12.dp))
-            // Teacher: avatar + name.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(26.dp).clip(CircleShape).shimmerEffect())
-                Spacer(Modifier.width(8.dp))
-                Box(Modifier.fillMaxWidth(0.5f).height(12.dp).shimmerBar())
-            }
-            Spacer(Modifier.height(14.dp))
-            // Academic year / progress label.
-            Box(Modifier.fillMaxWidth(0.45f).height(11.dp).shimmerBar())
+            // Title.
+            Box(Modifier.fillMaxWidth(0.8f).height(16.dp).shimmerBar())
             Spacer(Modifier.height(8.dp))
+            // Teacher/rombel.
+            Box(Modifier.fillMaxWidth(0.5f).height(11.dp).shimmerBar())
+            Spacer(Modifier.height(12.dp))
             // Progress bar.
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(8.dp)
+                    .height(6.dp)
                     .clip(RoundedCornerShape(50))
-                    .shimmerEffect(),
-            )
-            Spacer(Modifier.height(16.dp))
-            // Button.
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .clip(RoundedCornerShape(12.dp))
                     .shimmerEffect(),
             )
         }
     }
 }
 
-/** A responsive grid of [CourseCardGridShimmer] placeholders, matching the real course grid. */
+/** A 2-column grid of [CourseCardGridShimmer] placeholders, matching the real course grid. */
 @Composable
-fun CourseGridShimmer(modifier: Modifier = Modifier, count: Int = 4) {
+fun CourseGridShimmer(modifier: Modifier = Modifier, count: Int = 6) {
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 320.dp),
+        columns = GridCells.Fixed(2),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),

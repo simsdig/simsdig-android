@@ -50,7 +50,7 @@ fun LmsCoursesTabRoute(
         uiState = uiState,
         onOpenCourse = viewModel::openCourse,
         onQueryChange = viewModel::onQueryChange,
-        onSubjectFilter = viewModel::onSubjectFilter,
+        onSortChange = viewModel::onSortChange,
         onRefresh = viewModel::refresh,
         modifier = modifier,
     )

@@ -48,10 +48,14 @@ data class PresignedResultDto(
     @SerializedName("key") val key: String? = null,
 )
 
-// ---- Submission write payloads (best-effort; confirm against live API) ----
+// ---- Submission write payloads (matches POST /assignment-submissions/{id}/attachments) ----
 
+// `kind` is REQUIRED by the backend (enum FILE|LINK); omitting it → 400. `key` is not part of the
+// attachment schema (backend ignores it), so file identity travels via fileUrl.
 data class AddAttachmentRequestDto(
+    @SerializedName("kind") val kind: String = "FILE",
     @SerializedName("fileUrl") val fileUrl: String,
     @SerializedName("fileName") val fileName: String,
-    @SerializedName("key") val key: String? = null,
+    @SerializedName("fileSize") val fileSize: Long? = null,
+    @SerializedName("mimeType") val mimeType: String? = null,
 )

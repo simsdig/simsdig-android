@@ -1,5 +1,7 @@
 package com.android.feature.lms.data.repository
 
+import android.util.Log
+import com.android.core.common.Constant
 import com.android.core.common.Resource
 import com.android.feature.lms.data.mapper.toDetail
 import com.android.feature.lms.data.mapper.toDomain
@@ -22,6 +24,7 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
 import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
@@ -81,38 +84,42 @@ class LmsRepositoryImpl(
                 )
             )
             val presigned = presignedResp.body()?.result
+            Log.d(TAG, "1/presigned code=${presignedResp.code()} fileUrl=${presigned?.fileUrl} key=${presigned?.key}")
             if (!presignedResp.isSuccessful || presigned?.uploadUrl.isNullOrEmpty()) {
-                emit(Resource.Error(ERR_UPLOAD)); return@flow
+                emit(Resource.Error(stepError("presigned", presignedResp, ERR_UPLOAD))); return@flow
             }
 
             // 2. PUT the bytes straight to storage using the auth-stripped upload client.
             val uploaded = uploadToStorage(presigned.uploadUrl!!, file)
-            if (!uploaded) { emit(Resource.Error(ERR_UPLOAD)); return@flow }
+            if (!uploaded) { emit(Resource.Error("$ERR_UPLOAD (storage)")); return@flow }
 
             // 3. Ensure a submission exists.
             val subId = submissionId ?: run {
                 val createResp = api.createSubmission(assignmentId)
                 val created = createResp.body()?.result?.id
+                Log.d(TAG, "3/createSubmission code=${createResp.code()} id=$created")
                 if (!createResp.isSuccessful || created.isNullOrEmpty()) {
-                    emit(Resource.Error(ERR_SUBMIT)); return@flow
+                    emit(Resource.Error(stepError("createSubmission", createResp, ERR_SUBMIT))); return@flow
                 }
                 created
             }
 
             // 4. Attach the uploaded file to the submission.
-            val attachResp = api.addSubmissionAttachment(
-                subId,
-                AddAttachmentRequestDto(
-                    fileUrl = presigned.fileUrl.orEmpty(),
-                    fileName = file.fileName,
-                    key = presigned.key,
-                )
+            val attachBody = AddAttachmentRequestDto(
+                kind = "FILE",
+                fileUrl = presigned.fileUrl?.let { Constant.getAssetUrl(it) }.orEmpty(),
+                fileName = file.fileName,
+                fileSize = file.bytes.size.toLong(),
+                mimeType = file.mimeType,
             )
-            if (!attachResp.isSuccessful) { emit(Resource.Error(ERR_SUBMIT)); return@flow }
+            Log.d(TAG, "4/attach subId=$subId body=$attachBody")
+            val attachResp = api.addSubmissionAttachment(subId, attachBody)
+            if (!attachResp.isSuccessful) { emit(Resource.Error(stepError("attach", attachResp, ERR_SUBMIT))); return@flow }
 
             // 5. Turn it in.
             val submitResp = api.submitSubmission(subId)
-            if (!submitResp.isSuccessful) { emit(Resource.Error(ERR_SUBMIT)); return@flow }
+            Log.d(TAG, "5/submit subId=$subId code=${submitResp.code()}")
+            if (!submitResp.isSuccessful) { emit(Resource.Error(stepError("submit", submitResp, ERR_SUBMIT))); return@flow }
 
             emit(Resource.Success(Unit))
         } catch (e: IOException) {
@@ -137,8 +144,14 @@ class LmsRepositoryImpl(
                 .addHeader("x-amz-acl", "public-read")
                 .build()
             try {
-                uploadClient.newCall(request).execute().use { it.isSuccessful }
+                uploadClient.newCall(request).execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        Log.e(TAG, "2/storage PUT FAILED code=${resp.code} body=${resp.body?.string()}")
+                    }
+                    resp.isSuccessful
+                }
             } catch (e: Exception) {
+                Log.e(TAG, "2/storage PUT exception", e)
                 false
             }
         }
@@ -203,6 +216,24 @@ class LmsRepositoryImpl(
         }
     }
 
+    /**
+     * Log the failed step (code + raw body) and build a user message: the backend envelope
+     * `message` when present, else [fallback], tagged with the failing [step] for triage.
+     */
+    private fun stepError(step: String, response: Response<*>, fallback: String): String {
+        val code = response.code()
+        val raw = response.errorBody()?.string()
+        Log.e(TAG, "$step FAILED code=$code body=$raw")
+        val serverMsg = raw?.takeIf { it.isNotBlank() }?.let {
+            try {
+                JSONObject(it).optString("message", "").ifBlank { null }
+            } catch (_: Exception) {
+                null
+            }
+        }
+        return "${serverMsg ?: fallback} ($step $code)"
+    }
+
     private fun httpError(code: Int): String = when (code) {
         401 -> "Sesi telah berakhir, silakan login kembali"
         403 -> "Anda tidak memiliki akses"
@@ -212,6 +243,7 @@ class LmsRepositoryImpl(
     }
 
     private companion object {
+        const val TAG = "LmsSubmit"
         const val ERR_EMPTY = "Data tidak ditemukan"
         const val ERR_SERVER = "Terjadi kesalahan server"
         const val ERR_CONNECTION = "Masalah koneksi internet"
