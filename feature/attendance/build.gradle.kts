@@ -32,6 +32,7 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.compose)
     implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.compose.material.icons.extended)
 
     // Image loading
     implementation(libs.bundles.coil)
@@ -44,6 +45,10 @@ dependencies {
 
     // GPS — FusedLocationProviderClient used by LocationService
     implementation(libs.play.services.location)
+
+    // Camera preview + QR decoding for lesson-attendance scanning
+    implementation(libs.bundles.camerax)
+    implementation(libs.mlkit.barcode.scanning)
 
     testImplementation(libs.bundles.unit.test)
 }

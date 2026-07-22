@@ -42,7 +42,7 @@ fun BottomBarLayout(
             if (shouldShowBottomBar) {
                 BottomBar(
                     navController = navController,
-                    onScanClick = { rootNavController.navigate(Screen.Attendance.route) }
+                    onScanClick = { rootNavController.navigate(Screen.AttendanceSessionScan.route) }
                 )
             }
         },

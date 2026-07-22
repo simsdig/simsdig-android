@@ -10,4 +10,5 @@ package com.android.feature.attendance.navigation
 object AttendanceRoutes {
     const val MAIN = "attendance"
     const val HISTORY = "attendance/history"
+    const val SESSION_SCAN = "attendance/session/scan"
 }

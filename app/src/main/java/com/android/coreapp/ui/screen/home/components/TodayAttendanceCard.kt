@@ -134,13 +134,6 @@ private fun TimeColumn(
             softWrap = false,
             overflow = TextOverflow.Clip
         )
-        Spacer(modifier = Modifier.height(2.dp))
-        Text(
-            text = "WIB",
-            fontFamily = CustomFontFamily,
-            fontSize = 10.sp,
-            color = TextDisabledLight
-        )
     }
 }
 
