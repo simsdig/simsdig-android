@@ -32,6 +32,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.time.temporal.ChronoUnit
 
 class LetterReviseViewModel(
     private val getLetterDetailUseCase: GetLetterDetailUseCase,
@@ -423,8 +424,13 @@ class LetterReviseViewModel(
         if (startDate.isNotBlank() && endDate.isNotBlank()) {
             val start = parseDate(startDate)
             val end = parseDate(endDate)
-            if (start != null && end != null && end.isBefore(start)) {
-                return "Tanggal selesai tidak boleh kurang dari tanggal mulai"
+            if (start != null && end != null) {
+                if (end.isBefore(start)) {
+                    return "Tanggal selesai tidak boleh kurang dari tanggal mulai"
+                }
+                if (ChronoUnit.DAYS.between(start, end) > 90) {
+                    return "Rentang tanggal maksimal 90 hari"
+                }
             }
         }
         return null
