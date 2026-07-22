@@ -1,20 +1,35 @@
 package com.android.feature.lms.di
 
 import com.android.feature.lms.data.remote.LmsApiService
+import com.android.feature.lms.data.remote.TeacherLmsApiService
 import com.android.feature.lms.data.repository.LmsRepositoryImpl
+import com.android.feature.lms.data.repository.TeacherLmsRepositoryImpl
 import com.android.feature.lms.domain.repository.LmsRepository
+import com.android.feature.lms.domain.repository.TeacherLmsRepository
+import com.android.feature.lms.domain.usecase.ExportCourseReportUseCase
 import com.android.feature.lms.domain.usecase.GetAssignmentDetailUseCase
 import com.android.feature.lms.domain.usecase.GetCourseAssignmentsUseCase
 import com.android.feature.lms.domain.usecase.GetCourseDetailUseCase
+import com.android.feature.lms.domain.usecase.GetCourseGradebookUseCase
 import com.android.feature.lms.domain.usecase.GetCourseMaterialsUseCase
+import com.android.feature.lms.domain.usecase.GetCourseMembersUseCase
+import com.android.feature.lms.domain.usecase.GetCourseProgressUseCase
+import com.android.feature.lms.domain.usecase.GetCourseTopicsUseCase
 import com.android.feature.lms.domain.usecase.GetCoursesUseCase
 import com.android.feature.lms.domain.usecase.GetMaterialDetailUseCase
+import com.android.feature.lms.domain.usecase.GetTeacherCourseDetailUseCase
+import com.android.feature.lms.domain.usecase.GetTeacherCoursesUseCase
+import com.android.feature.lms.domain.usecase.GetTeacherDashboardUseCase
 import com.android.feature.lms.domain.usecase.MarkMaterialCompleteUseCase
+import com.android.feature.lms.domain.usecase.ReorderClassworkUseCase
 import com.android.feature.lms.domain.usecase.SubmitAssignmentUseCase
 import com.android.feature.lms.ui.assignmentdetail.AssignmentDetailViewModel
 import com.android.feature.lms.ui.coursedetail.CourseDetailViewModel
 import com.android.feature.lms.ui.courses.CoursesViewModel
 import com.android.feature.lms.ui.materialdetail.MaterialDetailViewModel
+import com.android.feature.lms.ui.teacher.coursedetail.TeacherCourseDetailViewModel
+import com.android.feature.lms.ui.teacher.courses.TeacherCoursesViewModel
+import com.android.feature.lms.ui.teacher.dashboard.TeacherDashboardViewModel
 import okhttp3.OkHttpClient
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -44,11 +59,43 @@ val lmsModule = module {
     factory { GetMaterialDetailUseCase(get()) }
     factory { MarkMaterialCompleteUseCase(get()) }
     factory { GetCourseAssignmentsUseCase(get()) }
+    factory { GetCourseTopicsUseCase(get()) }
+    factory { ReorderClassworkUseCase(get()) }
     factory { GetAssignmentDetailUseCase(get()) }
     factory { SubmitAssignmentUseCase(get()) }
 
     viewModel { CoursesViewModel(get()) }
-    viewModel { CourseDetailViewModel(get(), get(), get()) }
+    viewModel { CourseDetailViewModel(get(), get(), get(), get()) }
     viewModel { MaterialDetailViewModel(get(), get()) }
     viewModel { AssignmentDetailViewModel(get(), get()) }
+
+    // ---- Teacher monitoring (Milestone 1) ----
+
+    single { get<Retrofit>(qualifier = named("retrofit")).create(TeacherLmsApiService::class.java) }
+
+    single<TeacherLmsRepository> { TeacherLmsRepositoryImpl(api = get()) }
+
+    factory { GetTeacherCoursesUseCase(get()) }
+    factory { GetTeacherCourseDetailUseCase(get()) }
+    factory { GetCourseMembersUseCase(get()) }
+    factory { GetCourseProgressUseCase(get()) }
+    factory { GetCourseGradebookUseCase(get()) }
+    factory { ExportCourseReportUseCase(get()) }
+    factory { GetTeacherDashboardUseCase(get()) }
+
+    viewModel { TeacherCoursesViewModel(get()) }
+    viewModel { TeacherDashboardViewModel(get()) }
+    viewModel {
+        TeacherCourseDetailViewModel(
+            getCourseDetailUseCase = get(),
+            getCourseMembersUseCase = get(),
+            getCourseProgressUseCase = get(),
+            getCourseGradebookUseCase = get(),
+            exportCourseReportUseCase = get(),
+            getCourseMaterialsUseCase = get(),
+            getCourseAssignmentsUseCase = get(),
+            getCourseTopicsUseCase = get(),
+            reorderClassworkUseCase = get(),
+        )
+    }
 }

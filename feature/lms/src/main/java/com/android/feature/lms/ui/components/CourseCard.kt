@@ -98,30 +98,18 @@ fun CourseCard(
             if (hasProgress) {
                 ProgressRow(percent = percent, fraction = fraction, color = progressColor)
             } else if (course.materialCount > 0 || course.assignmentCount > 0) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_notebook_fill_24),
-                        contentDescription = null,
-                        tint = TextSecondaryLight,
-                        modifier = Modifier.size(14.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = workCount,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondaryLight,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                CourseCountRow(text = workCount)
             }
         }
     }
 }
 
-/** Full-width 84dp banner: real cover photo, or a neutral (non subject-tinted) default. */
+/**
+ * Full-width 84dp banner: real cover photo, or a neutral (non subject-tinted) default. Internal
+ * (not private) so the teacher-side course card reuses the exact same cover treatment.
+ */
 @Composable
-private fun CourseCover(coverImage: String, status: String) {
+internal fun CourseCover(coverImage: String, status: String) {
     Box(modifier = Modifier.fillMaxWidth().height(84.dp)) {
         CourseCoverImage(
             coverImage = coverImage,
@@ -145,8 +133,30 @@ private fun CourseCover(coverImage: String, status: String) {
     }
 }
 
+/** Icon + label row for a materi/tugas count fallback. Internal so the teacher card reuses it. */
 @Composable
-private fun OwnerRow(teacherImage: String, label: String) {
+internal fun CourseCountRow(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            painter = painterResource(id = R.drawable.ic_notebook_fill_24),
+            contentDescription = null,
+            tint = TextSecondaryLight,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = TextSecondaryLight,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Avatar + name row. Internal (not private) so the teacher-side course card reuses it too. */
+@Composable
+internal fun OwnerRow(teacherImage: String, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier.size(20.dp).clip(CircleShape).background(BackgroundGreyLight),

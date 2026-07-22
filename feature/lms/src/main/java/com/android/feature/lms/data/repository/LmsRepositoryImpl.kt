@@ -6,14 +6,18 @@ import com.android.core.common.Resource
 import com.android.feature.lms.data.mapper.toDetail
 import com.android.feature.lms.data.mapper.toDomain
 import com.android.feature.lms.data.remote.LmsApiService
+import com.android.feature.lms.data.mapper.toDto
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
 import com.android.feature.lms.data.remote.dto.PresignedRequestDto
+import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
 import com.android.feature.lms.domain.model.Course
 import com.android.feature.lms.domain.model.CourseDetail
 import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.MaterialDetail
+import com.android.feature.lms.domain.model.ReorderClassworkEntry
+import com.android.feature.lms.domain.model.Topic
 import com.android.feature.lms.domain.model.UploadFile
 import com.android.feature.lms.domain.repository.LmsRepository
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +63,12 @@ class LmsRepositoryImpl(
 
     override fun getCourseAssignments(courseId: String): Flow<Resource<List<Assignment>>> =
         apiFlow({ api.getCourseAssignments(courseId) }) { body -> body.result?.map { it.toDomain() }.orEmpty() }
+
+    override fun getCourseTopics(courseId: String): Flow<Resource<List<Topic>>> =
+        apiFlow({ api.getCourseTopics(courseId) }) { body -> body.result?.map { it.toDomain() }.orEmpty() }
+
+    override fun reorderClasswork(courseId: String, items: List<ReorderClassworkEntry>): Flow<Resource<Unit>> =
+        actionFlow { api.reorderClasswork(courseId, ReorderClassworkRequestDto(items.map { it.toDto() })) }
 
     override fun getAssignmentDetail(assignmentId: String): Flow<Resource<AssignmentDetail>> =
         apiObjectFlow(

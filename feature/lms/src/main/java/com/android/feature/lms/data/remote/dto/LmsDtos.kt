@@ -72,8 +72,11 @@ data class MaterialDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("title") val title: String? = null,
     @SerializedName("type") val type: String? = null,
-    @SerializedName("topicName") val topicName: String? = null,
-    @SerializedName("topic") val topic: String? = null,
+    // Confirmed against the OpenAPI schema (courses/{id}/materials): topicId nullable, order always
+    // present, DB-ordered [order asc, createdAt asc]. There is no topicName field on this endpoint —
+    // a topic's title only comes from GET /courses/{id}/topics.
+    @SerializedName("topicId") val topicId: String? = null,
+    @SerializedName("order") val order: Int? = null,
     @SerializedName("completed") val completed: Boolean? = null,
     @SerializedName("isCompleted") val isCompleted: Boolean? = null,
     // Detail fields (best-effort names)
@@ -104,9 +107,32 @@ data class AssignmentDto(
     @SerializedName("maxPoints") val maxPoints: Int? = null,
     @SerializedName("status") val status: String? = null,
     @SerializedName("submissionStatus") val submissionStatus: String? = null,
-    // Speculative, like the rest of this file: if the endpoint omits it the Forum feed orders this
-    // assignment by dueDate instead. Confirm against a live /courses/{id}/assignments response.
-    @SerializedName("createdAt") val createdAt: String? = null,
+    // Confirmed against the OpenAPI schema (courses/{id}/assignments): topicId nullable, order always
+    // present, DB-ordered [order asc, createdAt desc]. No topicName field — same as materials.
+    @SerializedName("topicId") val topicId: String? = null,
+    @SerializedName("order") val order: Int? = null,
+)
+
+/** A course topic ("Bab") — `GET /api/courses/{id}/topics`. Titles for classwork's topicId groups. */
+data class TopicDto(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("order") val order: Int? = null,
+)
+
+// ---- Classwork reorder (PATCH /courses/{id}/classwork/reorder) ----
+
+/** Body is `{items:[...]}`, not a bare array — confirmed against the OpenAPI schema. */
+data class ReorderClassworkRequestDto(
+    @SerializedName("items") val items: List<ReorderClassworkItemDto>,
+)
+
+/** `kind` is UPPERCASE ("MATERIAL"|"ASSIGNMENT"|...); `topicId` is ignored server-side for "TOPIC". */
+data class ReorderClassworkItemDto(
+    @SerializedName("kind") val kind: String,
+    @SerializedName("id") val id: String,
+    @SerializedName("order") val order: Int,
+    @SerializedName("topicId") val topicId: String? = null,
 )
 
 data class AssignmentDetailDto(

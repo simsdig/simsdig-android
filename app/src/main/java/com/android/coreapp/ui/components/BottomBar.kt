@@ -68,14 +68,15 @@ fun BottomBar(
 
     val userTypeEnum = UserType.fromString(userType)
     val isStudent = userTypeEnum == UserType.STUDENT
-    // Presensi via QR scan is a student self-service action; guru & staf record
+    val isTeacher = userTypeEnum == UserType.TEACHER
+    // Presensi pelajaran via QR scan is a student self-service action; guru & staf record
     // attendance elsewhere, so the center scan button is hidden for them.
     val showScanButton = userTypeEnum != UserType.TEACHER && userTypeEnum != UserType.STAFF
 
     val navigationItems = remember(userPermissions, userType) {
         allNavigationItems.filter { item ->
-            // LMS "Kelas" tab is visible only to students.
-            if (item.screen == Screen.Kelas && !isStudent) return@filter false
+            // LMS "Kelas" tab is visible to students (their own classes) and teachers (classes they teach).
+            if (item.screen == Screen.Kelas && !(isStudent || isTeacher)) return@filter false
             val required = item.requiredPermissions
             if (required == null) true
             else "manage:all" in userPermissions || required.any { it in userPermissions }
@@ -142,7 +143,7 @@ fun BottomBar(
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_qr),
-                                contentDescription = "Presensi",
+                                contentDescription = "Presensi Pelajaran",
                                 modifier = Modifier.size(30.dp),
                                 tint = Color.White
                             )

@@ -7,6 +7,8 @@ import com.android.feature.lms.domain.model.Course
 import com.android.feature.lms.domain.model.CourseDetail
 import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.MaterialDetail
+import com.android.feature.lms.domain.model.ReorderClassworkEntry
+import com.android.feature.lms.domain.model.Topic
 import com.android.feature.lms.domain.model.UploadFile
 import kotlinx.coroutines.flow.Flow
 
@@ -16,6 +18,10 @@ interface LmsRepository {
     fun getCourseDetail(courseId: String): Flow<Resource<CourseDetail>>
 
     fun getCourseMaterials(courseId: String): Flow<Resource<List<Material>>>
+
+    fun getCourseTopics(courseId: String): Flow<Resource<List<Topic>>>
+
+    fun reorderClasswork(courseId: String, items: List<ReorderClassworkEntry>): Flow<Resource<Unit>>
 
     fun getMaterialDetail(courseId: String, materialId: String): Flow<Resource<MaterialDetail>>
 

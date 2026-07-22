@@ -9,10 +9,13 @@ import com.android.feature.lms.data.remote.dto.LmsObjectResponse
 import com.android.feature.lms.data.remote.dto.MaterialDto
 import com.android.feature.lms.data.remote.dto.PresignedRequestDto
 import com.android.feature.lms.data.remote.dto.PresignedResponseDto
+import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
 import com.android.feature.lms.data.remote.dto.SubmissionDto
+import com.android.feature.lms.data.remote.dto.TopicDto
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
@@ -40,6 +43,18 @@ interface LmsApiService {
 
     @GET("api/courses/{courseId}/assignments")
     suspend fun getCourseAssignments(@Path("courseId") courseId: String): Response<LmsListResponse<AssignmentDto>>
+
+    // Titles + order for the classwork topicId groups (materials/assignments carry topicId only).
+    @GET("api/courses/{courseId}/topics")
+    suspend fun getCourseTopics(@Path("courseId") courseId: String): Response<LmsListResponse<TopicDto>>
+
+    // Teacher-only (own:course/manage:course). Always returns result:null on success — pure
+    // optimistic-update-with-revert-on-failure, nothing to reconcile.
+    @PATCH("api/courses/{courseId}/classwork/reorder")
+    suspend fun reorderClasswork(
+        @Path("courseId") courseId: String,
+        @Body body: ReorderClassworkRequestDto,
+    ): Response<Unit>
 
     @GET("api/assignments/{assignmentId}")
     suspend fun getAssignmentDetail(@Path("assignmentId") assignmentId: String): Response<LmsObjectResponse<AssignmentDetailDto>>

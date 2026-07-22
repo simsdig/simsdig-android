@@ -6,16 +6,21 @@ import com.android.feature.lms.data.remote.dto.AssignmentDto
 import com.android.feature.lms.data.remote.dto.AttachmentDto
 import com.android.feature.lms.data.remote.dto.CourseDto
 import com.android.feature.lms.data.remote.dto.MaterialDto
+import com.android.feature.lms.data.remote.dto.ReorderClassworkItemDto
 import com.android.feature.lms.data.remote.dto.SubmissionDto
+import com.android.feature.lms.data.remote.dto.TopicDto
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
+import com.android.feature.lms.domain.model.ClassworkKind
 import com.android.feature.lms.domain.model.Course
 import com.android.feature.lms.domain.model.LmsAttachment
 import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.MaterialDetail
 import com.android.feature.lms.domain.model.MaterialType
+import com.android.feature.lms.domain.model.ReorderClassworkEntry
 import com.android.feature.lms.domain.model.Submission
 import com.android.feature.lms.domain.model.SubmissionStatus
+import com.android.feature.lms.domain.model.Topic
 
 /** DTO → domain mappers. All nullability is absorbed here so domain/UI stay null-free. */
 
@@ -58,7 +63,8 @@ fun MaterialDto.toDomain(): Material = Material(
     id = id.orEmpty(),
     title = title.orEmpty(),
     type = MaterialType.fromString(type),
-    topicName = topicName ?: topic,
+    topicId = topicId,
+    order = order ?: 0,
     isCompleted = isCompleted ?: completed ?: false,
     createdAt = createdAt,
 )
@@ -88,7 +94,21 @@ fun AssignmentDto.toDomain(): Assignment = Assignment(
     dueDate = dueDate ?: deadline,
     points = points ?: maxPoints,
     status = SubmissionStatus.fromString(submissionStatus ?: status),
-    createdAt = createdAt,
+    topicId = topicId,
+    order = order ?: 0,
+)
+
+fun TopicDto.toDomain(): Topic = Topic(
+    id = id.orEmpty(),
+    title = title.orEmpty(),
+    order = order ?: 0,
+)
+
+fun ReorderClassworkEntry.toDto(): ReorderClassworkItemDto = ReorderClassworkItemDto(
+    kind = kind.name,
+    id = id,
+    order = order,
+    topicId = topicId,
 )
 
 fun AssignmentDetailDto.toDomain(): AssignmentDetail = AssignmentDetail(

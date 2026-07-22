@@ -19,9 +19,10 @@ data class Material(
     val id: String,
     val title: String,
     val type: MaterialType,
-    val topicName: String?,
+    val topicId: String?,   // null = ungrouped ("#") feed; resolved to a title via the course's Topic list
+    val order: Int,         // sequence within its topic (or the ungrouped feed) — not a global course order
     val isCompleted: Boolean,
-    val createdAt: String? = null,  // ISO-8601 posted date; orders the Forum feed
+    val createdAt: String? = null,
 )
 
 data class MaterialDetail(

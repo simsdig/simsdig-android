@@ -21,14 +21,8 @@ data class Assignment(
     val dueDate: String?,       // ISO-8601; formatted in UI
     val points: Int?,
     val status: SubmissionStatus,
-    /**
-     * ISO-8601 posted date, used to order the Forum feed.
-     *
-     * SPECULATIVE: unlike materials, the assignments endpoint is not confirmed to send this. When
-     * null the feed falls back to [dueDate] for ordering and labels the post accordingly, so the
-     * screen stays honest about which date it is showing.
-     */
-    val createdAt: String? = null,
+    val topicId: String?,   // null = ungrouped ("#") feed; resolved to a title via the course's Topic list
+    val order: Int,         // sequence within its topic (or the ungrouped feed) — not a global course order
 )
 
 data class AssignmentDetail(

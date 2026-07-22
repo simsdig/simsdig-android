@@ -16,7 +16,7 @@ import androidx.navigation.compose.rememberNavController
 import com.android.coreapp.ui.navigation.Screen
 import com.android.feature.announcement.navigation.AnnouncementListTabRoute
 import com.android.coreapp.ui.screen.home.HomeScreen
-import com.android.feature.lms.navigation.LmsCoursesTabRoute
+import com.android.feature.lms.navigation.LmsKelasTabRoute
 import com.android.feature.profile.navigation.ProfileTabRoute
 
 @Composable
@@ -69,7 +69,7 @@ fun BottomBarLayout(
             }
 
             composable(route = Screen.Kelas.route) {
-                LmsCoursesTabRoute(navController = rootNavController)
+                LmsKelasTabRoute(navController = rootNavController)
             }
 
             composable(route = Screen.AnnouncementList.route) {

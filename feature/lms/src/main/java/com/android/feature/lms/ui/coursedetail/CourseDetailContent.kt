@@ -20,9 +20,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -33,7 +31,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,13 +44,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.BorderRadius
-import com.android.feature.lms.domain.model.CourseDetail
-import com.android.feature.lms.domain.model.Material
-import com.android.feature.lms.ui.components.AssignmentRow
 import com.android.feature.lms.ui.components.LmsEmptyState
 import com.android.feature.lms.ui.components.LmsErrorState
 import com.android.feature.lms.ui.components.LmsRowsShimmer
-import com.android.feature.lms.ui.components.MaterialRow
+
+/**
+ * Number of items [overviewTabBody]/the header emit before the classwork sections start in the
+ * Pembelajaran tab's LazyColumn — must stay in sync with [ClassworkTab] below, since the topic
+ * jump menu scrolls to `CLASSWORK_HEADER_ITEMS + sectionIndex`.
+ */
+private const val CLASSWORK_HEADER_ITEMS = 3 // hero + sticky tab bar + "Materi Kelas" title
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -62,7 +67,11 @@ fun CourseDetailContent(
     modifier: Modifier = Modifier,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    val assignmentsCount = uiState.assignments.takeIf { it.loaded }?.items?.size
+    // Shared across both tabs (not re-created per tab) so switching tabs keeps whatever scroll
+    // position was active, and the shared hero's scroll-linked zoom stays consistent either way.
+    val listState = rememberLazyListState()
+    // Set by a topic-menu tap on Ringkasan; consumed by ClassworkTab once it's on screen.
+    var pendingTopicScroll by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
         modifier = modifier,
@@ -70,7 +79,6 @@ fun CourseDetailContent(
         topBar = {
             TopAppBar(
                 title = {
-                    // The hero carries the subject; the bar names the class so the two don't repeat.
                     Text(
                         text = uiState.course?.className?.ifBlank { null }
                             ?: uiState.course?.name?.ifBlank { null }
@@ -102,34 +110,27 @@ fun CourseDetailContent(
         }
 
         when (uiState.selectedTab) {
-            CourseTab.FORUM -> ForumTab(
-                course = course,
+            CourseTab.OVERVIEW -> OverviewTab(
                 uiState = uiState,
                 accent = accent,
-                assignmentsCount = assignmentsCount,
+                listState = listState,
                 onOpenMaterial = onOpenMaterial,
                 onOpenAssignment = onOpenAssignment,
                 onSelectTab = onSelectTab,
+                onOpenTopic = { topicId ->
+                    pendingTopicScroll = topicId
+                    onSelectTab(CourseTab.CLASSWORK)
+                },
                 onRefresh = onRefresh,
                 modifier = Modifier.padding(padding),
             )
 
-            CourseTab.MATERIALS -> MaterialsTab(
-                course = course,
+            CourseTab.CLASSWORK -> ClassworkTab(
                 uiState = uiState,
                 accent = accent,
-                assignmentsCount = assignmentsCount,
-                onOpenMaterial = onOpenMaterial,
-                onSelectTab = onSelectTab,
-                onRefresh = onRefresh,
-                modifier = Modifier.padding(padding),
-            )
-
-            CourseTab.ASSIGNMENTS -> AssignmentsTab(
-                course = course,
-                uiState = uiState,
-                accent = accent,
-                assignmentsCount = assignmentsCount,
+                listState = listState,
+                pendingTopicScroll = pendingTopicScroll,
+                onScrolledToTopic = { pendingTopicScroll = null },
                 onOpenMaterial = onOpenMaterial,
                 onOpenAssignment = onOpenAssignment,
                 onSelectTab = onSelectTab,
@@ -141,28 +142,20 @@ fun CourseDetailContent(
 }
 
 /**
- * Hero + tab pill, prepended to whichever tab's `LazyColumn` is on screen so the header scrolls
+ * Hero + tab pill, prepended to whichever tab's `LazyColumn` is on screen so the cover scrolls
  * away with the rest of the content instead of staying fixed. The tab bar is a sticky header: it
  * scrolls off with the hero, then pins to the top once it reaches it.
  */
 private fun LazyListScope.courseOverviewHeader(
-    course: CourseDetail,
-    materials: TabData<Material>,
-    assignmentsCount: Int?,
+    coverImage: String,
+    status: String,
     listState: LazyListState,
-    onContinue: (String) -> Unit,
     selectedTab: CourseTab,
     accent: Color,
     onSelectTab: (CourseTab) -> Unit,
 ) {
     item(key = "hero") {
-        CourseHero(
-            course = course,
-            materials = materials,
-            assignmentsCount = assignmentsCount,
-            onContinue = onContinue,
-            listState = listState,
-        )
+        CoverBanner(coverImage = coverImage, status = status, listState = listState)
     }
     stickyHeader(key = "tabbar") {
         Column(
@@ -182,10 +175,7 @@ private fun LazyListScope.courseOverviewHeader(
     }
 }
 
-/**
- * Segmented pill tab selector. Three equal-weight segments so the tabs read centered and evenly
- * distributed across the width, with the active segment filled in the subject accent.
- */
+/** Segmented pill tab selector: Ringkasan | Pembelajaran (iOS parity — no Forum). */
 @Composable
 private fun CourseTabBar(
     selected: CourseTab,
@@ -231,51 +221,109 @@ private fun CourseTabBar(
     }
 }
 
-/**
- * The Classroom-style stream: outstanding work first, then every material and assignment merged
- * newest-first.
- *
- * There is no announcements endpoint, so this is synthesized from the two lists the course already
- * fetches — which is why the ViewModel loads both up front instead of per tab.
- */
+/** Ringkasan: title/status/"Diampu oleh", about, stat row, and the Topik jump menu. */
 @Composable
-private fun ForumTab(
-    course: CourseDetail,
+private fun OverviewTab(
     uiState: CourseDetailUiState,
     accent: Color,
-    assignmentsCount: Int?,
+    listState: LazyListState,
     onOpenMaterial: (String) -> Unit,
     onOpenAssignment: (String) -> Unit,
     onSelectTab: (CourseTab) -> Unit,
+    onOpenTopic: (String) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val listState = rememberLazyListState()
-    val feed = uiState.feed
-    val outstanding = uiState.outstanding
-    val error = uiState.feedError
-    val isLoading = uiState.isFeedLoading && feed.isEmpty()
+    val course = uiState.course ?: return
+    val materialsCount = uiState.materials.takeIf { it.loaded }?.items?.size
+    val assignmentsCount = uiState.assignments.takeIf { it.loaded }?.items?.size
 
     PullToRefreshBox(
         isRefreshing = uiState.isRefreshing,
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize(),
     ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             courseOverviewHeader(
-                course = course,
-                materials = uiState.materials,
-                assignmentsCount = assignmentsCount,
+                coverImage = course.coverImage,
+                status = course.status,
                 listState = listState,
-                onContinue = onOpenMaterial,
-                selectedTab = CourseTab.FORUM,
+                selectedTab = CourseTab.OVERVIEW,
                 accent = accent,
                 onSelectTab = onSelectTab,
             )
+
+            overviewTabBody(
+                course = course,
+                materialsCount = materialsCount,
+                assignmentsCount = assignmentsCount,
+                sections = uiState.classworkSections,
+                onOpenTopic = onOpenTopic,
+                onContinue = { item ->
+                    when (item) {
+                        is ClassworkItem.MaterialWork -> onOpenMaterial(item.material.id)
+                        is ClassworkItem.AssignmentWork -> onOpenAssignment(item.assignment.id)
+                    }
+                },
+            )
+
+            item(key = "overview-bottom-space") { Spacer(Modifier.height(48.dp)) }
+        }
+    }
+}
+
+/** Pembelajaran: Materi + Tugas merged into one topic-grouped list — iOS's classwork tab. */
+@Composable
+private fun ClassworkTab(
+    uiState: CourseDetailUiState,
+    accent: Color,
+    listState: LazyListState,
+    pendingTopicScroll: String?,
+    onScrolledToTopic: () -> Unit,
+    onOpenMaterial: (String) -> Unit,
+    onOpenAssignment: (String) -> Unit,
+    onSelectTab: (CourseTab) -> Unit,
+    onRefresh: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val course = uiState.course ?: return
+    val sections = uiState.classworkSections
+    val isLoading = uiState.isClassworkLoading && sections.isEmpty()
+    val error = uiState.classworkError
+
+    LaunchedEffect(pendingTopicScroll, sections) {
+        val targetId = pendingTopicScroll ?: return@LaunchedEffect
+        val index = sections.indexOfFirst { it.id == targetId }
+        if (index >= 0) {
+            listState.animateScrollToItem(CLASSWORK_HEADER_ITEMS + index)
+            onScrolledToTopic()
+        }
+    }
+
+    PullToRefreshBox(
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize(),
+    ) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+            courseOverviewHeader(
+                coverImage = course.coverImage,
+                status = course.status,
+                listState = listState,
+                selectedTab = CourseTab.CLASSWORK,
+                accent = accent,
+                onSelectTab = onSelectTab,
+            )
+
+            item(key = "classwork-title") {
+                Text(
+                    text = "Materi Kelas",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
 
             when {
                 isLoading -> item { LmsRowsShimmer() }
@@ -286,209 +334,27 @@ private fun ForumTab(
                     }
                 }
 
-                feed.isEmpty() -> item {
+                sections.isEmpty() -> item {
                     Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
                         LmsEmptyState(
-                            icon = Icons.Filled.Forum,
-                            title = "Belum ada aktivitas",
+                            icon = Icons.AutoMirrored.Filled.MenuBook,
+                            title = "Belum ada materi",
                             message = "Materi dan tugas dari guru akan muncul di sini.",
                         )
                     }
                 }
 
                 else -> {
-                    if (outstanding.isNotEmpty()) {
-                        item(key = "outstanding") {
-                            OutstandingCard(
-                                assignments = outstanding,
-                                accent = accent,
-                                onOpenAssignment = onOpenAssignment,
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
-                        }
-                    }
-
-                    items(feed, key = { it.id }) { post ->
-                        FeedPost(
-                            item = post,
-                            accent = accent,
+                    items(sections, key = { it.id }) { section ->
+                        ClassworkSectionCard(
+                            section = section,
                             onOpenMaterial = onOpenMaterial,
                             onOpenAssignment = onOpenAssignment,
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
 
-                    item { Spacer(Modifier.height(16.dp)) }
-                }
-            }
-        }
-    }
-}
-
-/** Materials in their teacher-assigned topic buckets — Classroom's "Tugas Kelas" grouping. */
-@Composable
-private fun MaterialsTab(
-    course: CourseDetail,
-    uiState: CourseDetailUiState,
-    accent: Color,
-    assignmentsCount: Int?,
-    onOpenMaterial: (String) -> Unit,
-    onSelectTab: (CourseTab) -> Unit,
-    onRefresh: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val listState = rememberLazyListState()
-    val data = uiState.materials
-    val groups = uiState.materialsByTopic
-    val isLoading = data.isLoading && data.items.isEmpty()
-
-    PullToRefreshBox(
-        isRefreshing = uiState.isRefreshing,
-        onRefresh = onRefresh,
-        modifier = modifier.fillMaxSize(),
-    ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            courseOverviewHeader(
-                course = course,
-                materials = data,
-                assignmentsCount = assignmentsCount,
-                listState = listState,
-                onContinue = onOpenMaterial,
-                selectedTab = CourseTab.MATERIALS,
-                accent = accent,
-                onSelectTab = onSelectTab,
-            )
-
-            when {
-                isLoading -> item { LmsRowsShimmer() }
-
-                data.error != null && data.items.isEmpty() -> item {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-                        LmsErrorState(message = data.error, onRetry = onRefresh)
-                    }
-                }
-
-                data.items.isEmpty() -> item {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-                        LmsEmptyState(
-                            icon = Icons.AutoMirrored.Filled.MenuBook,
-                            title = "Belum ada materi",
-                            message = "Materi dari guru akan muncul di sini.",
-                        )
-                    }
-                }
-
-                else -> {
-                    groups.forEach { (topic, materials) ->
-                        // A single untitled bucket means the teacher never used topics — showing a
-                        // lone "Lainnya" header over the whole list would be noise.
-                        if (topic != null || groups.size > 1) {
-                            item(key = "topic-${topic ?: "__none__"}") {
-                                TopicHeader(title = topic ?: "Lainnya", accent = accent)
-                            }
-                        }
-                        items(materials, key = { it.id }) { material ->
-                            MaterialRow(
-                                material = material,
-                                accent = accent,
-                                onClick = { onOpenMaterial(material.id) },
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
-                        }
-                    }
-
-                    item { Spacer(Modifier.height(16.dp)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TopicHeader(title: String, accent: Color) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        color = accent,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-    )
-}
-
-/** Assignment list — the tab iOS hasn't built yet (deferred on their side), kept as-is on Android. */
-@Composable
-private fun AssignmentsTab(
-    course: CourseDetail,
-    uiState: CourseDetailUiState,
-    accent: Color,
-    assignmentsCount: Int?,
-    onOpenMaterial: (String) -> Unit,
-    onOpenAssignment: (String) -> Unit,
-    onSelectTab: (CourseTab) -> Unit,
-    onRefresh: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val listState = rememberLazyListState()
-    val data = uiState.assignments
-    val isLoading = data.isLoading && data.items.isEmpty()
-
-    PullToRefreshBox(
-        isRefreshing = uiState.isRefreshing,
-        onRefresh = onRefresh,
-        modifier = modifier.fillMaxSize(),
-    ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            courseOverviewHeader(
-                course = course,
-                materials = uiState.materials,
-                assignmentsCount = assignmentsCount,
-                listState = listState,
-                onContinue = onOpenMaterial,
-                selectedTab = CourseTab.ASSIGNMENTS,
-                accent = accent,
-                onSelectTab = onSelectTab,
-            )
-
-            when {
-                isLoading -> item { LmsRowsShimmer() }
-
-                data.error != null && data.items.isEmpty() -> item {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-                        LmsErrorState(message = data.error, onRetry = onRefresh)
-                    }
-                }
-
-                data.items.isEmpty() -> item {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 32.dp), contentAlignment = Alignment.Center) {
-                        LmsEmptyState(
-                            icon = Icons.AutoMirrored.Filled.Assignment,
-                            title = "Belum ada tugas",
-                            message = "Tugas dari guru akan muncul di sini.",
-                        )
-                    }
-                }
-
-                else -> {
-                    items(data.items, key = { it.id }) { assignment ->
-                        AssignmentRow(
-                            assignment = assignment,
-                            accent = accent,
-                            onClick = { onOpenAssignment(assignment.id) },
-                            modifier = Modifier.padding(horizontal = 16.dp),
-                        )
-                    }
-
-                    item { Spacer(Modifier.height(16.dp)) }
+                    item(key = "classwork-bottom-space") { Spacer(Modifier.height(48.dp)) }
                 }
             }
         }

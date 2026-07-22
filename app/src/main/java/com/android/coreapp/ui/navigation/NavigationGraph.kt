@@ -26,6 +26,7 @@ import com.android.feature.extracurricular.navigation.extracurricularNavGraph
 import com.android.feature.jadwal.navigation.jadwalNavGraph
 import com.android.feature.letter.navigation.letterNavGraph
 import com.android.feature.lms.navigation.lmsNavGraph
+import com.android.feature.lms.navigation.teacherLmsNavGraph
 import com.android.feature.profile.navigation.profileNavGraph
 import com.android.feature.roombooking.navigation.roomBookingNavGraph
 
@@ -75,6 +76,7 @@ fun NavigationGraph(startDestination: String) {
         profileNavGraph(navController = navController)
         announcementNavGraph(navController = navController)
         lmsNavGraph(navController = navController)
+        teacherLmsNavGraph(navController = navController)
     }
 }
 

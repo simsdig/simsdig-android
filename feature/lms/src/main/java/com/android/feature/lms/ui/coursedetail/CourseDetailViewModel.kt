@@ -6,6 +6,7 @@ import com.android.core.common.Resource
 import com.android.feature.lms.domain.usecase.GetCourseAssignmentsUseCase
 import com.android.feature.lms.domain.usecase.GetCourseDetailUseCase
 import com.android.feature.lms.domain.usecase.GetCourseMaterialsUseCase
+import com.android.feature.lms.domain.usecase.GetCourseTopicsUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +18,7 @@ class CourseDetailViewModel(
     private val getCourseDetailUseCase: GetCourseDetailUseCase,
     private val getCourseMaterialsUseCase: GetCourseMaterialsUseCase,
     private val getCourseAssignmentsUseCase: GetCourseAssignmentsUseCase,
+    private val getCourseTopicsUseCase: GetCourseTopicsUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CourseDetailUiState())
@@ -33,23 +35,15 @@ class CourseDetailViewModel(
         started = true
         this.courseId = courseId
         loadHeader()
-        // Forum is the landing tab and merges both lists, so neither can wait for its own tab tap.
-        loadTab(CourseTab.MATERIALS, force = false)
-        loadTab(CourseTab.ASSIGNMENTS, force = false)
+        // Both tabs read the same merged classwork (topics + materials + assignments), so all three
+        // load up front rather than per-tab.
+        loadTopics(force = false)
+        loadMaterials(force = false)
+        loadAssignments(force = false)
     }
 
     fun selectTab(tab: CourseTab) {
         _uiState.update { it.copy(selectedTab = tab) }
-        // No-ops once load() has run; kept so a failed initial load can still recover on tab switch.
-        when (tab) {
-            CourseTab.FORUM -> {
-                loadTab(CourseTab.MATERIALS, force = false)
-                loadTab(CourseTab.ASSIGNMENTS, force = false)
-            }
-
-            CourseTab.MATERIALS -> loadTab(CourseTab.MATERIALS, force = false)
-            CourseTab.ASSIGNMENTS -> loadTab(CourseTab.ASSIGNMENTS, force = false)
-        }
     }
 
     fun openMaterial(materialId: String) {
@@ -65,17 +59,17 @@ class CourseDetailViewModel(
         refreshLists()
     }
 
-    /** Pull-to-refresh: reload the header and both lists from scratch. */
+    /** Pull-to-refresh: reload the header and all three lists from scratch. */
     fun refresh() {
         _uiState.update { it.copy(isRefreshing = true) }
         loadHeader()
         refreshLists()
     }
 
-    /** Both lists always refresh together — Forum reads from both, so refreshing one would skew it. */
     private fun refreshLists() {
-        loadTab(CourseTab.MATERIALS, force = true)
-        loadTab(CourseTab.ASSIGNMENTS, force = true)
+        loadTopics(force = true)
+        loadMaterials(force = true)
+        loadAssignments(force = true)
     }
 
     fun back() {
@@ -95,46 +89,58 @@ class CourseDetailViewModel(
         }
     }
 
-    private fun loadTab(tab: CourseTab, force: Boolean) {
-        when (tab) {
-            // Forum owns no list of its own — it renders whatever the other two have fetched.
-            CourseTab.FORUM -> Unit
-
-            CourseTab.MATERIALS -> {
-                if (_uiState.value.materials.loaded && !force) return
-                viewModelScope.launch {
-                    getCourseMaterialsUseCase(courseId).collect { resource ->
-                        _uiState.update { state ->
-                            state.copy(
-                                isRefreshing = state.isRefreshing && resource is Resource.Loading,
-                                materials = when (resource) {
-                                    is Resource.Loading -> state.materials.copy(isLoading = true, error = null)
-                                    is Resource.Success -> TabData(items = resource.data.orEmpty(), loaded = true)
-                                    is Resource.Error -> state.materials.copy(isLoading = false, error = resource.message, loaded = true)
-                                    else -> state.materials
-                                }
-                            )
+    private fun loadTopics(force: Boolean) {
+        if (_uiState.value.topics.loaded && !force) return
+        viewModelScope.launch {
+            getCourseTopicsUseCase(courseId).collect { resource ->
+                _uiState.update { state ->
+                    state.copy(
+                        isRefreshing = state.isRefreshing && resource is Resource.Loading,
+                        topics = when (resource) {
+                            is Resource.Loading -> state.topics.copy(isLoading = true, error = null)
+                            is Resource.Success -> TabData(items = resource.data.orEmpty(), loaded = true)
+                            is Resource.Error -> state.topics.copy(isLoading = false, error = resource.message, loaded = true)
+                            else -> state.topics
                         }
-                    }
+                    )
                 }
             }
+        }
+    }
 
-            CourseTab.ASSIGNMENTS -> {
-                if (_uiState.value.assignments.loaded && !force) return
-                viewModelScope.launch {
-                    getCourseAssignmentsUseCase(courseId).collect { resource ->
-                        _uiState.update { state ->
-                            state.copy(
-                                isRefreshing = state.isRefreshing && resource is Resource.Loading,
-                                assignments = when (resource) {
-                                    is Resource.Loading -> state.assignments.copy(isLoading = true, error = null)
-                                    is Resource.Success -> TabData(items = resource.data.orEmpty(), loaded = true)
-                                    is Resource.Error -> state.assignments.copy(isLoading = false, error = resource.message, loaded = true)
-                                    else -> state.assignments
-                                }
-                            )
+    private fun loadMaterials(force: Boolean) {
+        if (_uiState.value.materials.loaded && !force) return
+        viewModelScope.launch {
+            getCourseMaterialsUseCase(courseId).collect { resource ->
+                _uiState.update { state ->
+                    state.copy(
+                        isRefreshing = state.isRefreshing && resource is Resource.Loading,
+                        materials = when (resource) {
+                            is Resource.Loading -> state.materials.copy(isLoading = true, error = null)
+                            is Resource.Success -> TabData(items = resource.data.orEmpty(), loaded = true)
+                            is Resource.Error -> state.materials.copy(isLoading = false, error = resource.message, loaded = true)
+                            else -> state.materials
                         }
-                    }
+                    )
+                }
+            }
+        }
+    }
+
+    private fun loadAssignments(force: Boolean) {
+        if (_uiState.value.assignments.loaded && !force) return
+        viewModelScope.launch {
+            getCourseAssignmentsUseCase(courseId).collect { resource ->
+                _uiState.update { state ->
+                    state.copy(
+                        isRefreshing = state.isRefreshing && resource is Resource.Loading,
+                        assignments = when (resource) {
+                            is Resource.Loading -> state.assignments.copy(isLoading = true, error = null)
+                            is Resource.Success -> TabData(items = resource.data.orEmpty(), loaded = true)
+                            is Resource.Error -> state.assignments.copy(isLoading = false, error = resource.message, loaded = true)
+                            else -> state.assignments
+                        }
+                    )
                 }
             }
         }
