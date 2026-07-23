@@ -456,6 +456,7 @@ private fun NumberPickerView(
  * (silently no-ops if the field is absent on some OEM build), since there is no public API for it.
  * Background is forced transparent so the Compose highlight pill drawn behind it shows through.
  */
+@Suppress("SoonBlockedPrivateApi")
 private fun NumberPicker.applyPickerColors(selectedColor: Int, wheelColor: Int) {
     setBackgroundColor(AndroidColor.TRANSPARENT)
     for (i in 0 until childCount) {
