@@ -31,3 +31,6 @@ CLAUDE.md
 /*.jpg
 skills-lock.json
 .agents/
+
+# OAuth credentials (never commit)
+client_secret_*.json
