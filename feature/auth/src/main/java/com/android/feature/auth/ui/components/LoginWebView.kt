@@ -179,7 +179,14 @@ private fun extractSessionToken(cookies: String?): String? {
     if (cookies.isNullOrEmpty()) return null
     return cookies.split(";")
         .map { it.trim() }
-        .firstOrNull { it.startsWith("$SESSION_COOKIE_NAME=") }
+        .firstOrNull {
+            val name = it.substringBefore("=")
+            // Production HTTPS often sets Better Auth's cookie with a secure-cookie
+            // prefix (__Secure-/__Host-), which staging/dev over plain http does not.
+            name == SESSION_COOKIE_NAME ||
+                name == "__Secure-$SESSION_COOKIE_NAME" ||
+                name == "__Host-$SESSION_COOKIE_NAME"
+        }
         ?.substringAfter("=")
         ?.substringBefore(".") // Cookie is signed: <token>.<hmac_signature>
         ?.takeIf { it.isNotEmpty() }
