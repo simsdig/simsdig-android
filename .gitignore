@@ -34,3 +34,9 @@ skills-lock.json
 
 # OAuth credentials (never commit)
 client_secret_*.json
+
+# Release signing / Play Store publishing (never commit)
+*.jks
+*.keystore
+play-config.json
+simsdig-*.json

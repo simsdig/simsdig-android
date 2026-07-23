@@ -24,14 +24,19 @@ val hasReleaseSigning = listOf(
 plugins {
     id("coreapp.android.application")
     id("coreapp.android.compose")
+    alias(libs.plugins.play.publisher)
 }
+
+// CI (GitHub Actions) provides a unique, ever-increasing build number; every Play Store
+// upload needs a versionCode higher than the last, so CI builds override the local default.
+val releaseVersionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 4
 
 android {
     namespace = "com.android.coreapp"
 
     defaultConfig {
         applicationId = "com.simsdig.app"
-        versionCode = 4
+        versionCode = releaseVersionCode
         versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -81,6 +86,15 @@ android {
     buildFeatures {
         buildConfig = true
     }
+}
+
+// Google Play publishing (Gradle Play Publisher). Reads the service account key from the
+// ANDROID_PUBLISHER_CREDENTIALS env var (set by CI) — nothing to configure for local builds,
+// and `./gradlew publishProductionReleaseBundle` simply isn't runnable without it.
+play {
+    defaultToAppBundles = true
+    track.set(propertyOrEnv("PLAY_TRACK") ?: "alpha")
+    releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.COMPLETED)
 }
 
 dependencies {
