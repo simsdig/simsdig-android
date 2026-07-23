@@ -101,6 +101,9 @@ data class AttachmentDto(
 data class AssignmentDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("title") val title: String? = null,
+    // Confirmed against the OpenAPI schema (`assignment`): the API sends `dueAt`; `dueDate`/`deadline`
+    // kept as fallbacks only (never actually sent, but harmless to check).
+    @SerializedName("dueAt") val dueAt: String? = null,
     @SerializedName("dueDate") val dueDate: String? = null,
     @SerializedName("deadline") val deadline: String? = null,
     @SerializedName("points") val points: Int? = null,
@@ -140,6 +143,9 @@ data class AssignmentDetailDto(
     @SerializedName("title") val title: String? = null,
     @SerializedName("instructions") val instructions: String? = null,
     @SerializedName("description") val description: String? = null,
+    // Confirmed against the OpenAPI schema (`assignment-detail` extends `assignment`): the API sends
+    // `dueAt`; `dueDate`/`deadline` kept as fallbacks only (never actually sent, but harmless to check).
+    @SerializedName("dueAt") val dueAt: String? = null,
     @SerializedName("dueDate") val dueDate: String? = null,
     @SerializedName("deadline") val deadline: String? = null,
     @SerializedName("points") val points: Int? = null,
