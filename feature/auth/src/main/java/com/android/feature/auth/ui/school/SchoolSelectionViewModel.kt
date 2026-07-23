@@ -51,12 +51,6 @@ class SchoolSelectionViewModel(
                 logoResId = R.drawable.simsdig_logo
             ),
             SchoolUiModel(
-                id = "sman1samarinda-malik",
-                name = "Malik Localhost",
-                domain = "http://10.2.0.6:3000/",
-                logoResId = R.drawable.simsdig_logo
-            ),
-            SchoolUiModel(
                 id = "sman1samarinda",
                 name = "SMAN 1 Samarinda",
                 domain = "https://sims.sman1samarinda.sch.id/",

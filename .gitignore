@@ -27,3 +27,7 @@ CLAUDE.md
 # Stray artifacts (not source)
 /img_1.png
 /Background+Border+Shadow.png
+/*.jpeg
+/*.jpg
+skills-lock.json
+.agents/
