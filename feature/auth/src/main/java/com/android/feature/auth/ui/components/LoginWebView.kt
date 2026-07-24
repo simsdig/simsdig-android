@@ -42,6 +42,17 @@ fun LoginWebView(
     var hasExtractedToken by remember { mutableStateOf(false) }
     var hasInjectedLoginStyle by remember(url) { mutableStateOf(false) }
 
+    // Derive the host that the WebView is allowed to navigate within.
+    // Any navigation to a different host should still stay inside the WebView
+    // (not leak to an external browser) — we just let it load normally.
+    val allowedHost = remember(url) {
+        try {
+            android.net.Uri.parse(url).host
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(lifecycleOwner) {
@@ -109,6 +120,23 @@ fun LoginWebView(
                                         })();
                                     """.trimIndent(), null)
                                 }
+
+                                // FIX #3 — Fallback cookie check on page load.
+                                // In production the server may redirect to the dashboard via an HTTP
+                                // 302 that the WebView follows internally without ever triggering
+                                // shouldOverrideUrlLoading. We therefore also try to extract the
+                                // session cookie once each page finishes loading.
+                                if (!hasExtractedToken && !currentUrl.contains("/login")) {
+                                    val cookies = CookieManager.getInstance().getCookie(currentUrl)
+                                    val token = extractSessionToken(cookies)
+                                    if (!token.isNullOrEmpty()) {
+                                        hasExtractedToken = true
+                                        Log.d(TAG, "Token extracted from session cookie in onPageFinished (production fallback)")
+                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                            onTokenReceived(token)
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -126,9 +154,10 @@ fun LoginWebView(
                             request: WebResourceRequest?
                         ): Boolean {
                             val requestUri = request?.url ?: return false
+                            val scheme = requestUri.scheme ?: return false
 
-                            // Primary: intercept deep link callback
-                            if (requestUri.scheme == DEEP_LINK_SCHEME
+                            // Primary: intercept deep link callback (coreapp://auth/callback)
+                            if (scheme == DEEP_LINK_SCHEME
                                 && requestUri.host == DEEP_LINK_HOST
                                 && requestUri.path == DEEP_LINK_PATH
                             ) {
@@ -146,23 +175,38 @@ fun LoginWebView(
                                 return true
                             }
 
-                            // Fallback: detect redirect away from login (e.g., to dashboard)
-                            // when server fails to redirect via deep link
-                            val urlStr = requestUri.toString()
-                            if (!hasExtractedToken && !urlStr.contains("/login")) {
-                                val cookies = CookieManager.getInstance().getCookie(urlStr)
-                                val token = extractSessionToken(cookies)
-                                if (!token.isNullOrEmpty()) {
-                                    hasExtractedToken = true
-                                    Log.d(TAG, "Token extracted from session cookie (fallback)")
-                                    android.os.Handler(android.os.Looper.getMainLooper()).post {
-                                        onTokenReceived(token)
+                            // FIX #1 — Keep ALL http/https navigation inside the WebView.
+                            // Previously returning false here caused Android to hand off https://
+                            // redirects to the system browser in production. We must return true
+                            // only when we want to block the load, and let the WebView handle
+                            // every http/https URL itself.
+                            if (scheme == "https" || scheme == "http") {
+                                val urlStr = requestUri.toString()
+
+                                // Fallback cookie extraction on redirect away from the login page.
+                                if (!hasExtractedToken && !urlStr.contains("/login")) {
+                                    val cookies = CookieManager.getInstance().getCookie(urlStr)
+                                    val token = extractSessionToken(cookies)
+                                    if (!token.isNullOrEmpty()) {
+                                        hasExtractedToken = true
+                                        Log.d(TAG, "Token extracted from session cookie (shouldOverrideUrlLoading fallback)")
+                                        android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                            onTokenReceived(token)
+                                        }
+                                        // Block the navigation — we have the token; no need to load the dashboard.
+                                        return true
                                     }
-                                    return true
                                 }
+
+                                // No token yet — let the WebView continue loading the URL itself
+                                // instead of handing it off to an external browser.
+                                return false
                             }
 
-                            return false
+                            // Block any other unknown scheme (tel:, intent:, market:, etc.)
+                            // to prevent leaking to external apps.
+                            Log.w(TAG, "Blocked navigation to unknown scheme: $scheme")
+                            return true
                         }
                     }
 
@@ -188,6 +232,10 @@ private fun extractSessionToken(cookies: String?): String? {
                 name == "__Host-$SESSION_COOKIE_NAME"
         }
         ?.substringAfter("=")
-        ?.substringBefore(".") // Cookie is signed: <token>.<hmac_signature>
+        // FIX #2 — Do NOT blindly strip after the first dot.
+        // The raw cookie value is the full signed token produced by Better Auth.
+        // For the WebView/cookie path the server stores the plain session ID (no dot),
+        // but if the value does contain a dot the HMAC suffix starts after the LAST dot,
+        // not the first.  Use the full value so the backend can verify it.
         ?.takeIf { it.isNotEmpty() }
 }

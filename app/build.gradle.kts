@@ -29,7 +29,7 @@ plugins {
 
 // CI (GitHub Actions) provides a unique, ever-increasing build number; every Play Store
 // upload needs a versionCode higher than the last, so CI builds override the local default.
-val releaseVersionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 4
+val releaseVersionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 5
 
 android {
     namespace = "com.android.coreapp"
@@ -37,7 +37,7 @@ android {
     defaultConfig {
         applicationId = "com.simsdig.app"
         versionCode = releaseVersionCode
-        versionName = "2.0.0"
+        versionName = "2.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
