@@ -90,14 +90,20 @@ fun EditFieldSheet(
                     field.options[currentIndex]
                 } else value
 
+                // Legacy/off-list stored values (e.g. "GTT") aren't in the known option list —
+                // add them as a selectable fallback so they stay visible instead of showing blank.
+                val isOffListValue = value.isNotBlank() && currentIndex < 0
+                val displayOptions = if (isOffListValue) field.options + value else field.options
+                val displayOptionValues = if (isOffListValue) field.optionValues + value else field.optionValues
+
                 DropdownField(
                     label = field.label,
                     selectedValue = displayValue,
-                    options = field.options.map { DropdownOption(it, it) },
+                    options = displayOptions.map { DropdownOption(it, it) },
                     onValueSelected = { newDisplayValue ->
-                        val selectedIndex = field.options.indexOf(newDisplayValue)
-                        val newValue = if (selectedIndex >= 0 && selectedIndex < field.optionValues.size) {
-                            field.optionValues[selectedIndex]
+                        val selectedIndex = displayOptions.indexOf(newDisplayValue)
+                        val newValue = if (selectedIndex >= 0 && selectedIndex < displayOptionValues.size) {
+                            displayOptionValues[selectedIndex]
                         } else newDisplayValue
                         onValueChange(newValue)
                     },

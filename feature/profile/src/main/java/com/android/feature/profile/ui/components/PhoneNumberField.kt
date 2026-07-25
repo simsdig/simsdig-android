@@ -1,7 +1,5 @@
 package com.android.feature.profile.ui.components
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,6 +37,11 @@ data class CountryCode(
     val flag: String
 )
 
+// Only Indonesia is supported end-to-end (see EditProfileViewModel.cleanPhoneNumber/saveField,
+// which both assume a "0"/"62" Indonesian local number) — the country box below is a fixed
+// display, not a picker, so the dial code can never drift from +62.
+private val indonesiaCountryCode = CountryCode("ID", "+62", "🇮🇩")
+
 @Composable
 fun PhoneNumberField(
     label: String,
@@ -49,68 +51,47 @@ fun PhoneNumberField(
     isError: Boolean = false,
     errorMessage: String? = null
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    var selectedCountry by remember { mutableStateOf(CountryCode("ID", "+62", "🇮🇩")) }
-
     val phoneComponents = remember(value) {
         if (value.isNotBlank() && value != "-") {
             val phoneValue = value.trim()
             when {
-                phoneValue.startsWith("+62") -> {
-                    selectedCountry = CountryCode("ID", "+62", "🇮🇩")
-                    Pair("+62", phoneValue.removePrefix("+62").trim())
-                }
-                phoneValue.startsWith("62") -> {
-                    selectedCountry = CountryCode("ID", "+62", "🇮🇩")
-                    Pair("+62", phoneValue.removePrefix("62").trim())
-                }
-                phoneValue.startsWith("0") -> {
-                    selectedCountry = CountryCode("ID", "+62", "🇮🇩")
-                    Pair("+62", phoneValue.removePrefix("0").trim())
-                }
-                else -> Pair("+62", phoneValue)
+                phoneValue.startsWith("+62") -> phoneValue.removePrefix("+62").trim()
+                phoneValue.startsWith("62") -> phoneValue.removePrefix("62").trim()
+                phoneValue.startsWith("0") -> phoneValue.removePrefix("0").trim()
+                else -> phoneValue
             }
         } else {
-            Pair("+62", "")
+            ""
         }
     }
 
-    var phoneNumber by remember(value) { mutableStateOf(phoneComponents.second) }
+    var phoneNumber by remember(value) { mutableStateOf(phoneComponents) }
 
     Column(modifier = modifier) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
-            Box {
-                OutlinedTextField(
-                    value = "${selectedCountry.flag} ${selectedCountry.dialCode}",
-                    onValueChange = { },
-                    readOnly = true,
-                    trailingIcon = {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_arrow_down_24),
-                            contentDescription = null,
-                            modifier = Modifier
-                                .size(16.dp)
-                                .rotate(if (expanded) 180f else 0f),
-                            tint = Primary
-                        )
-                    },
-                    modifier = Modifier
-                        .width(130.dp)
-                        .clickable { expanded = true },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Primary,
-                        unfocusedBorderColor = InputBorderLight,
-                        disabledTextColor = TextPrimaryLight,
-                        disabledBorderColor = InputBorderLight
-                    ),
-                    enabled = false,
-                    singleLine = true
-                )
-            }
+            OutlinedTextField(
+                value = "${indonesiaCountryCode.flag} ${indonesiaCountryCode.dialCode}",
+                onValueChange = { },
+                readOnly = true,
+                label = {
+                    Text(
+                        text = "Kode",
+                        fontFamily = CustomFontFamily
+                    )
+                },
+                modifier = Modifier.width(130.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    disabledTextColor = TextPrimaryLight,
+                    disabledBorderColor = InputBorderLight,
+                    disabledLabelColor = TextSecondaryLight
+                ),
+                enabled = false,
+                singleLine = true
+            )
 
             Spacer(modifier = Modifier.width(8.dp))
 
@@ -123,7 +104,7 @@ fun PhoneNumberField(
                     phoneNumber = filtered
                     // Combine with country code
                     val fullNumber = if (filtered.isNotBlank()) {
-                        "${selectedCountry.dialCode}$filtered"
+                        "${indonesiaCountryCode.dialCode}$filtered"
                     } else {
                         ""
                     }

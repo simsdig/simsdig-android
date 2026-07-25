@@ -102,7 +102,7 @@ class EditProfileViewModel(
             it.copy(
                 activeFieldId = field.id,
                 editingValue = initialValue,
-                validationError = null,
+                validationError = it.fieldErrors[field.id],
                 isSheetVisible = true
             )
         }
@@ -259,7 +259,8 @@ class EditProfileViewModel(
                 fieldsBySection = updatedFields.groupBy { f -> f.section },
                 isSheetVisible = false,
                 activeFieldId = null,
-                hasPendingChanges = true
+                hasPendingChanges = true,
+                fieldErrors = it.fieldErrors - activeField.id
             )
         }
     }
@@ -599,7 +600,8 @@ class EditProfileViewModel(
                 fieldsBySection = updatedFields.groupBy { f -> f.section },
                 isSheetVisible = false,
                 activeFieldId = null,
-                hasPendingChanges = true
+                hasPendingChanges = true,
+                fieldErrors = it.fieldErrors - activeField.id
             )
         }
     }
@@ -625,13 +627,27 @@ class EditProfileViewModel(
                 when (resource) {
                     is Resource.Loading -> {}
                     is Resource.Success -> {
-                        _uiState.update { it.copy(isSavingAll = false, hasPendingChanges = false) }
+                        _uiState.update {
+                            it.copy(isSavingAll = false, hasPendingChanges = false, fieldErrors = emptyMap())
+                        }
                         _effect.trySend(EditProfileEffect.ShowToast("Profil berhasil disimpan"))
                         loadCurrentUser(forceRefresh = true)
                     }
                     is Resource.Error -> {
                         _uiState.update { it.copy(isSavingAll = false) }
+                        if (resource.isUnauthorized) {
+                            // TokenAuthenticator already cleared the session and emitted
+                            // SessionExpiredEvent, which redirects to login app-wide — showing
+                            // a "save failed" toast here too would just be a confusing double
+                            // message racing the redirect.
+                            return@collect
+                        }
+                        val fieldErrorMap = resource.fieldErrors
+                            .mapNotNull { fe -> mapServerFieldToUiFieldId(fe.field)?.let { it to fe.message } }
+                            .toMap()
+                        _uiState.update { it.copy(fieldErrors = fieldErrorMap) }
                         _effect.trySend(EditProfileEffect.ShowToast(resource.message ?: "Gagal menyimpan", true))
+                        fieldErrorMap.keys.firstOrNull()?.let { selectField(it) }
                     }
                     else -> {}
                 }
@@ -1420,9 +1436,34 @@ class EditProfileViewModel(
                 label = "NPWP",
                 value = profile.taxNumber ?: "",
                 icon = R.drawable.ic_card_24,
-                isEditable = false,
                 section = FieldSection.EMPLOYMENT,
-                placeholder = "Nomor Pokok Wajib Pajak"
+                placeholder = "Nomor Pokok Wajib Pajak",
+                validator = { value ->
+                    val digitsOnly = value.filter { it.isDigit() }
+                    when {
+                        value.isBlank() -> null
+                        digitsOnly.length !in 15..16 -> "NPWP harus 15 atau 16 digit"
+                        else -> null
+                    }
+                }
+            )
+        )
+        fields.add(
+            EditProfileField(
+                id = "nuptk",
+                label = "NUPTK",
+                value = profile.nuptk ?: "",
+                icon = R.drawable.ic_badge_24,
+                section = FieldSection.EMPLOYMENT,
+                fieldType = FieldType.NUMBER,
+                placeholder = "Nomor Unik Pendidik dan Tenaga Kependidikan",
+                validator = { value ->
+                    when {
+                        value.isBlank() -> null
+                        value.length != 16 -> "NUPTK harus 16 digit"
+                        else -> null
+                    }
+                }
             )
         )
         fields.add(
@@ -1553,7 +1594,20 @@ class EditProfileViewModel(
                 value = profile.spouseOccupation ?: "",
                 icon = R.drawable.ic_work_24,
                 section = FieldSection.MARITAL_INFO,
-                placeholder = "Masukkan pekerjaan pasangan"
+                fieldType = FieldType.DROPDOWN,
+                options = listOf(
+                    "Tidak Bekerja", "Nelayan", "Petani", "Peternak", "PNS/ASN",
+                    "Karyawan Swasta", "Pedagang Kecil", "Pedagang Besar", "Wiraswasta",
+                    "Pengusaha", "Buruh", "Pensiun", "TKI/TKW", "Karyawan BUMN",
+                    "Tidak Berlaku", "Almarhum/Almarhumah", "Lainnya"
+                ),
+                optionValues = listOf(
+                    "UNEMPLOYED", "FISHERMAN", "FARMER", "RANCHER", "GOVERNMENT_OFFICIAL",
+                    "PRIVATE_EMPLOYEE", "SMALL_TRADER", "LARGE_TRADER", "SELF_EMPLOYED",
+                    "ENTREPRENEUR", "LABORER", "RETIRED", "MIGRANT_WORKER", "SOE_EMPLOYEE",
+                    "NOT_APPLICABLE", "DECEASED", "OTHER"
+                ),
+                placeholder = "Pilih pekerjaan pasangan"
             )
         )
         fields.add(
@@ -1588,6 +1642,30 @@ class EditProfileViewModel(
             )
         )
 
+        fields.add(
+            EditProfileField(
+                id = "specialNeeds",
+                label = "Kebutuhan Khusus",
+                value = profile.specialNeeds?.joinToString(",") ?: "",
+                icon = R.drawable.ic_person_24,
+                section = FieldSection.PERSONAL_INFO,
+                fieldType = FieldType.MULTI_SELECT,
+                options = listOf(
+                    "Tunanetra", "Tunarungu", "Tunagrahita Ringan", "Tunagrahita Sedang",
+                    "Tunadaksa Ringan", "Tunadaksa Sedang", "Tunalaras", "Gangguan Bicara",
+                    "Hiperaktif", "Cerdas Istimewa", "Bakat Istimewa", "Kesulitan Belajar",
+                    "Korban Napza", "Indigo", "Down Syndrome", "Autisme"
+                ),
+                optionValues = listOf(
+                    "VISUAL_IMPAIRMENT", "HEARING_IMPAIRMENT", "MILD_INTELLECTUAL", "MODERATE_INTELLECTUAL",
+                    "MILD_PHYSICAL", "MODERATE_PHYSICAL", "BEHAVIORAL", "SPEECH_IMPAIRMENT",
+                    "HYPERACTIVE", "GIFTED_INTELLIGENCE", "GIFTED_TALENT", "LEARNING_DIFFICULTY",
+                    "SUBSTANCE_ABUSE", "INDIGO", "DOWN_SYNDROME", "AUTISM"
+                ),
+                placeholder = "Pilih kebutuhan khusus"
+            )
+        )
+
         addAddressFields(fields, address, selectedAddressCountry)
     }
 
@@ -1600,7 +1678,21 @@ class EditProfileViewModel(
     ) {
         fields.add(EditProfileField("nik", "NIK", profile.nik ?: "", R.drawable.ic_card_24, isEditable = false, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.NIK))
         fields.add(EditProfileField("nip", "NIP", profile.nip ?: "", R.drawable.ic_badge_24, isEditable = false, section = FieldSection.EMPLOYMENT, placeholder = "Nomor Induk Pegawai"))
-        fields.add(EditProfileField("npwp", "NPWP", profile.taxNumber ?: "", R.drawable.ic_card_24, isEditable = false, section = FieldSection.EMPLOYMENT))
+        fields.add(EditProfileField("npwp", "NPWP", profile.taxNumber ?: "", R.drawable.ic_card_24, section = FieldSection.EMPLOYMENT, placeholder = "Nomor Pokok Wajib Pajak", validator = { value ->
+            val digitsOnly = value.filter { it.isDigit() }
+            when {
+                value.isBlank() -> null
+                digitsOnly.length !in 15..16 -> "NPWP harus 15 atau 16 digit"
+                else -> null
+            }
+        }))
+        fields.add(EditProfileField("nuptk", "NUPTK", profile.nuptk ?: "", R.drawable.ic_badge_24, section = FieldSection.EMPLOYMENT, fieldType = FieldType.NUMBER, placeholder = "Nomor Unik Pendidik dan Tenaga Kependidikan", validator = { value ->
+            when {
+                value.isBlank() -> null
+                value.length != 16 -> "NUPTK harus 16 digit"
+                else -> null
+            }
+        }))
         fields.add(EditProfileField("gender", "Jenis Kelamin", profile.gender ?: "", R.drawable.ic_person_24, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.DROPDOWN, options = listOf("Laki-laki", "Perempuan"), optionValues = listOf("MALE", "FEMALE")))
         fields.add(EditProfileField("birthDate", "Tanggal Lahir", profile.birthDate ?: "", R.drawable.ic_calendar_24, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.DATE))
         fields.add(EditProfileField("religion", "Agama", profile.religion ?: "", R.drawable.ic_church_24, section = FieldSection.PERSONAL_INFO, fieldType = FieldType.DROPDOWN, options = listOf("Islam", "Kristen", "Katolik", "Hindu", "Buddha", "Konghucu"), optionValues = listOf("ISLAM", "CHRISTIAN", "CATHOLIC", "HINDU", "BUDDHIST", "CONFUCIAN")))
@@ -1612,7 +1704,17 @@ class EditProfileViewModel(
         fields.add(EditProfileField("maritalStatus", "Status Pernikahan", profile.maritalStatus ?: "", R.drawable.ic_family_24, section = FieldSection.MARITAL_INFO, fieldType = FieldType.DROPDOWN, options = listOf("Belum Menikah", "Menikah", "Cerai Hidup", "Cerai Mati"), optionValues = listOf("SINGLE", "MARRIED", "DIVORCED", "WIDOWED"), placeholder = "Pilih status pernikahan"))
         fields.add(EditProfileField("spouseName", "Nama Pasangan", profile.spouseName ?: "", R.drawable.ic_person_24, section = FieldSection.MARITAL_INFO, placeholder = "Masukkan nama pasangan"))
         fields.add(EditProfileField("spouseNip", "NIP Pasangan", profile.spouseNip ?: "", R.drawable.ic_badge_24, section = FieldSection.MARITAL_INFO, placeholder = "Masukkan NIP pasangan"))
-        fields.add(EditProfileField("spouseOccupation", "Pekerjaan Pasangan", profile.spouseOccupation ?: "", R.drawable.ic_work_24, section = FieldSection.MARITAL_INFO, placeholder = "Masukkan pekerjaan pasangan"))
+        fields.add(EditProfileField("spouseOccupation", "Pekerjaan Pasangan", profile.spouseOccupation ?: "", R.drawable.ic_work_24, section = FieldSection.MARITAL_INFO, fieldType = FieldType.DROPDOWN, options = listOf(
+            "Tidak Bekerja", "Nelayan", "Petani", "Peternak", "PNS/ASN",
+            "Karyawan Swasta", "Pedagang Kecil", "Pedagang Besar", "Wiraswasta",
+            "Pengusaha", "Buruh", "Pensiun", "TKI/TKW", "Karyawan BUMN",
+            "Tidak Berlaku", "Almarhum/Almarhumah", "Lainnya"
+        ), optionValues = listOf(
+            "UNEMPLOYED", "FISHERMAN", "FARMER", "RANCHER", "GOVERNMENT_OFFICIAL",
+            "PRIVATE_EMPLOYEE", "SMALL_TRADER", "LARGE_TRADER", "SELF_EMPLOYED",
+            "ENTREPRENEUR", "LABORER", "RETIRED", "MIGRANT_WORKER", "SOE_EMPLOYEE",
+            "NOT_APPLICABLE", "DECEASED", "OTHER"
+        ), placeholder = "Pilih pekerjaan pasangan"))
 
         fields.add(EditProfileField(
             id = "employmentStatus",
@@ -1643,6 +1745,29 @@ class EditProfileViewModel(
             ),
             placeholder = "Pilih status kepegawaian"
         ))
+        fields.add(
+            EditProfileField(
+                id = "specialNeeds",
+                label = "Kebutuhan Khusus",
+                value = profile.specialNeeds?.joinToString(",") ?: "",
+                icon = R.drawable.ic_person_24,
+                section = FieldSection.PERSONAL_INFO,
+                fieldType = FieldType.MULTI_SELECT,
+                options = listOf(
+                    "Tunanetra", "Tunarungu", "Tunagrahita Ringan", "Tunagrahita Sedang",
+                    "Tunadaksa Ringan", "Tunadaksa Sedang", "Tunalaras", "Gangguan Bicara",
+                    "Hiperaktif", "Cerdas Istimewa", "Bakat Istimewa", "Kesulitan Belajar",
+                    "Korban Napza", "Indigo", "Down Syndrome", "Autisme"
+                ),
+                optionValues = listOf(
+                    "VISUAL_IMPAIRMENT", "HEARING_IMPAIRMENT", "MILD_INTELLECTUAL", "MODERATE_INTELLECTUAL",
+                    "MILD_PHYSICAL", "MODERATE_PHYSICAL", "BEHAVIORAL", "SPEECH_IMPAIRMENT",
+                    "HYPERACTIVE", "GIFTED_INTELLIGENCE", "GIFTED_TALENT", "LEARNING_DIFFICULTY",
+                    "SUBSTANCE_ABUSE", "INDIGO", "DOWN_SYNDROME", "AUTISM"
+                ),
+                placeholder = "Pilih kebutuhan khusus"
+            )
+        )
         addAddressFields(fields, address, selectedAddressCountry)
     }
 
@@ -1794,6 +1919,26 @@ class EditProfileViewModel(
         )
     }
 
+    /**
+     * Maps a backend validation error's dot-path (e.g. `profile.father.nik`,
+     * `profile.address.postalCode`, `profile.taxNumber`) onto this screen's `EditProfileField.id`
+     * so the offending input can be opened/highlighted directly. Best-effort: covers the known
+     * naming conventions (father_/mother_/guardian_ prefixes, address_ prefix, the taxNumber→npwp
+     * id mismatch) and falls back to the last path segment, which matches most top-level fields.
+     */
+    private fun mapServerFieldToUiFieldId(dotPath: String): String? {
+        val segments = dotPath.removePrefix("profile.").removePrefix("user.").split(".")
+        val leaf = segments.lastOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        val root = segments.first()
+        return when {
+            segments.size >= 2 && root in setOf("father", "mother", "guardian") -> "${root}_$leaf"
+            root == "address" && leaf == "postalCode" -> "address_postal_code"
+            segments.size >= 2 && root == "address" -> "address_$leaf"
+            leaf == "taxNumber" -> "npwp"
+            else -> leaf
+        }
+    }
+
     private fun getFieldValue(fields: List<EditProfileField>, fieldId: String): String? {
         return fields.find { it.id == fieldId }?.value?.takeIf { it.isNotBlank() && it != "-" }
     }
@@ -1894,7 +2039,8 @@ class EditProfileViewModel(
                 gender = getFieldValue(fields, "gender"),
                 religion = getFieldValue(fields, "religion"),
                 nip = getFieldValue(fields, "nip"),
-                taxNumber = getFieldValue(fields, "taxNumber"),
+                nuptk = getFieldValue(fields, "nuptk"),
+                taxNumber = getFieldValue(fields, "npwp"),
                 taxName = getFieldValue(fields, "taxName"),
                 employmentStatus = getFieldValue(fields, "employmentStatus"),
                 maritalStatus = getFieldValue(fields, "maritalStatus"),
@@ -1902,6 +2048,8 @@ class EditProfileViewModel(
                 spouseNip = getFieldValue(fields, "spouseNip"),
                 spouseOccupation = getFieldValue(fields, "spouseOccupation"),
                 nationality = nationalityCode,
+                specialNeeds = getFieldValue(fields, "specialNeeds")
+                    ?.split(",")?.filter { it.isNotBlank() }?.ifEmpty { null },
                 address = updateAddress
             )
             UserType.STAFF -> UpdateUserProfile.Staff(
@@ -1913,7 +2061,8 @@ class EditProfileViewModel(
                 religion = getFieldValue(fields, "religion"),
 
                 nip = getFieldValue(fields, "nip"),
-                taxNumber = getFieldValue(fields, "taxNumber"),
+                nuptk = getFieldValue(fields, "nuptk"),
+                taxNumber = getFieldValue(fields, "npwp"),
                 taxName = getFieldValue(fields, "taxName"),
                 employmentStatus = getFieldValue(fields, "employmentStatus"),
                 maritalStatus = getFieldValue(fields, "maritalStatus"),
@@ -1921,6 +2070,8 @@ class EditProfileViewModel(
                 spouseNip = getFieldValue(fields, "spouseNip"),
                 spouseOccupation = getFieldValue(fields, "spouseOccupation"),
                 nationality = nationalityCode,
+                specialNeeds = getFieldValue(fields, "specialNeeds")
+                    ?.split(",")?.filter { it.isNotBlank() }?.ifEmpty { null },
                 address = updateAddress
             )
             UserType.GENERAL -> UpdateUserProfile.General
