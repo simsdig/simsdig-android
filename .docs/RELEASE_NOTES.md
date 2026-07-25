@@ -4,6 +4,31 @@ Histori nama rilis dan catatan rilis (Play Console) untuk SIMSDIG Android.
 
 ---
 
+## 2.0.2 (versionCode 6)
+
+**Nama rilis (Play Console → track release name):**
+```
+2.0.2 (6) – Perbaikan Scan QR Presensi Pelajaran
+```
+
+**Catatan rilis untuk penguji ("What's new", ID — muat dalam limit 500 karakter Play Console):**
+```
+Pembaruan v2.0.2
+
+• Perbaikan scan QR presensi pelajaran yang sebelumnya selalu gagal dengan pesan "QR tidak valid"
+
+Terima kasih sudah membantu menguji aplikasi ini!
+```
+
+**Changelog internal (bukan untuk ditampilkan ke tester):**
+
+Perbaikan:
+- Attendance: parse payload QR presensi pelajaran sebagai string `sessionId:code:timestamp`, bukan JSON — mengikuti format final CR-225. Sebelumnya setiap QR asli gagal di-parse dan menampilkan "QR tidak valid" saat di-scan
+
+Commit range: `8b26245..4751e48`
+
+---
+
 ## 2.0.1 (versionCode 5)
 
 **Nama rilis (Play Console → track release name):**
