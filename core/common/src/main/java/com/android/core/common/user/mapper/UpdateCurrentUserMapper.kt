@@ -112,6 +112,7 @@ object UpdateCurrentUserMapper {
             religion = religion.toPatchable(),
             bloodType = bloodType.toPatchable(),
             nip = nip.toPatchable(),
+            nuptk = nuptk.toPatchable(),
             taxNumber = taxNumber.toPatchable(),
             taxName = taxName.toPatchable(),
             employmentStatus = employmentStatus.toPatchable(),
@@ -120,6 +121,7 @@ object UpdateCurrentUserMapper {
             spouseNip = spouseNip.toPatchable(),
             spouseOccupation = spouseOccupation.toPatchable(),
             nationality = nationality.toPatchable(),
+            specialNeeds = specialNeeds.toPatchable(),
             address = address?.let { Patchable.Value(it.toAddressRequest()) } ?: Patchable.Unset
         )
     }
@@ -134,6 +136,7 @@ object UpdateCurrentUserMapper {
             religion = religion.toPatchable(),
             bloodType = bloodType.toPatchable(),
             nip = nip.toPatchable(),
+            nuptk = nuptk.toPatchable(),
             taxNumber = taxNumber.toPatchable(),
             taxName = taxName.toPatchable(),
             employmentStatus = employmentStatus.toPatchable(),
@@ -142,6 +145,7 @@ object UpdateCurrentUserMapper {
             spouseNip = spouseNip.toPatchable(),
             spouseOccupation = spouseOccupation.toPatchable(),
             nationality = nationality.toPatchable(),
+            specialNeeds = specialNeeds.toPatchable(),
             address = address?.let { Patchable.Value(it.toAddressRequest()) } ?: Patchable.Unset
         )
     }

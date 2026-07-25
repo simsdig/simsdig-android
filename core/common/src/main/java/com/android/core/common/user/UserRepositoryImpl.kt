@@ -6,6 +6,7 @@ import com.android.core.common.user.mapper.UploadImageMapper
 import com.android.core.common.session.AuthPreferences
 import com.android.core.common.user.remote.UserApiService
 import com.android.core.common.Resource
+import com.android.core.common.FieldError
 import com.android.core.common.user.model.CurrentUser
 import com.android.core.common.user.model.UpdateCurrentUserRequest
 import com.android.core.common.user.model.UploadImage
@@ -98,7 +99,12 @@ class UserRepositoryImpl(
         } catch (e: HttpException) {
             val raw = e.response()?.errorBody()?.string()
             Log.e(TAG, "updateCurrentUser FAILED code=${e.code()} body=$raw")
-            Resource.Error(parseBackendError(raw) ?: UNEXPECTED_ERROR)
+            val (message, fieldErrors) = parseBackendError(raw)
+            Resource.Error(
+                message = message ?: UNEXPECTED_ERROR,
+                isUnauthorized = e.code() == 401,
+                fieldErrors = fieldErrors
+            )
         } catch (e: Exception) {
             Resource.Error(e.message ?: UNEXPECTED_ERROR)
         }
@@ -157,24 +163,31 @@ class UserRepositoryImpl(
 
     /**
      * The envelope's top-level `message` is a generic parse-failure string (e.g. "invalid
-     * request parameters or request body"); the actual field that failed lives in `errors[]`
-     * (`{code, field, message}`). Append the first entry so the real cause is visible in the UI.
+     * request parameters or request body"); the actual field(s) that failed live in `errors[]`
+     * (`{code, field, message}`) as dot-paths (e.g. `profile.father.nik`). Parse all of them so
+     * the caller can highlight the offending input, and prefer the first field message (already
+     * user-facing Indonesian text) over the generic top-level one for display.
      */
-    private fun parseBackendError(raw: String?): String? {
-        if (raw.isNullOrBlank()) return null
+    private fun parseBackendError(raw: String?): Pair<String?, List<FieldError>> {
+        if (raw.isNullOrBlank()) return null to emptyList()
         return try {
             val json = JSONObject(raw)
             val topMessage = json.optString("message", "").ifBlank { null }
-            val errors = json.optJSONArray("errors")
-            val firstDetail = if (errors != null && errors.length() > 0) {
-                val e = errors.getJSONObject(0)
-                val field = e.optString("field", "")
-                val msg = e.optString("message", "")
-                if (field.isNotBlank() || msg.isNotBlank()) "$field: $msg".trim(':', ' ') else null
-            } else null
-            listOfNotNull(topMessage, firstDetail).joinToString(" — ").ifBlank { null }
+            val errorsArray = json.optJSONArray("errors")
+            val fieldErrors = buildList {
+                if (errorsArray != null) {
+                    for (i in 0 until errorsArray.length()) {
+                        val e = errorsArray.getJSONObject(i)
+                        val field = e.optString("field", "")
+                        val msg = e.optString("message", "")
+                        if (field.isNotBlank() && msg.isNotBlank()) add(FieldError(field, msg))
+                    }
+                }
+            }
+            val message = fieldErrors.firstOrNull()?.message ?: topMessage
+            message to fieldErrors
         } catch (parseEx: Exception) {
-            null
+            null to emptyList()
         }
     }
 

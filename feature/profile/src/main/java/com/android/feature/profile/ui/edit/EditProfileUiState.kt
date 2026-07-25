@@ -35,6 +35,7 @@ data class EditProfileUiState(
 
     val hasPendingChanges: Boolean = false,
     val isGuardianEnabled: Boolean = false,
+    val fieldErrors: Map<String, String> = emptyMap(),
 
     val selectedAddress: UserAddress? = null,
     val isLocationPickerVisible: Boolean = false,
