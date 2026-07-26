@@ -10,6 +10,16 @@ object TeacherLmsRoutes {
 
     const val TEACHER_DASHBOARD = "lms/teacher/dashboard"
     const val TEACHER_COURSE_DETAIL = "lms/teacher/course/{$ARG_COURSE_ID}"
+    const val TEACHER_COURSE_SETTINGS = "lms/teacher/course/{$ARG_COURSE_ID}/settings"
 
     fun teacherCourseDetail(courseId: String) = "lms/teacher/course/$courseId"
+    fun teacherCourseSettings(courseId: String) = "lms/teacher/course/$courseId/settings"
+
+    /**
+     * [androidx.navigation.NavBackStackEntry.savedStateHandle] key the settings screen sets (on its
+     * *previous* — i.e. the course detail screen's — entry) right after a description/cover save or an
+     * archive/restore toggle, so the detail screen knows to reload its header instead of trusting the
+     * stale snapshot it already has in memory.
+     */
+    const val RESULT_COURSE_CHANGED = "teacherCourse_changed"
 }

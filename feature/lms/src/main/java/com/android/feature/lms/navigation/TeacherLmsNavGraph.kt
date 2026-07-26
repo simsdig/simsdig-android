@@ -1,11 +1,10 @@
 package com.android.feature.lms.navigation
 
-import android.widget.Toast
+import com.android.core.designsystem.components.toast.ToastManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -15,6 +14,7 @@ import androidx.navigation.navArgument
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.user.model.UserType
 import com.android.feature.lms.ui.teacher.coursedetail.TeacherCourseDetailScreen
+import com.android.feature.lms.ui.teacher.coursesettings.TeacherCourseSettingsScreen
 import com.android.feature.lms.ui.teacher.courses.TeacherCoursesContent
 import com.android.feature.lms.ui.teacher.courses.TeacherCoursesEffect
 import com.android.feature.lms.ui.teacher.courses.TeacherCoursesViewModel
@@ -51,7 +51,6 @@ fun TeacherCoursesTabRoute(
 ) {
     val viewModel: TeacherCoursesViewModel = koinViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
 
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
@@ -63,7 +62,7 @@ fun TeacherCoursesTabRoute(
                     navController.navigate(TeacherLmsRoutes.TEACHER_DASHBOARD)
 
                 is TeacherCoursesEffect.ShowToast ->
-                    Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                    ToastManager.showToast(effect.message)
             }
         }
     }
@@ -90,5 +89,13 @@ fun NavGraphBuilder.teacherLmsNavGraph(navController: NavController) {
     ) { backStackEntry ->
         val courseId = backStackEntry.arguments?.getString(TeacherLmsRoutes.ARG_COURSE_ID).orEmpty()
         TeacherCourseDetailScreen(navController = navController, courseId = courseId)
+    }
+
+    composable(
+        route = TeacherLmsRoutes.TEACHER_COURSE_SETTINGS,
+        arguments = listOf(navArgument(TeacherLmsRoutes.ARG_COURSE_ID) { type = NavType.StringType }),
+    ) { backStackEntry ->
+        val courseId = backStackEntry.arguments?.getString(TeacherLmsRoutes.ARG_COURSE_ID).orEmpty()
+        TeacherCourseSettingsScreen(navController = navController, courseId = courseId)
     }
 }

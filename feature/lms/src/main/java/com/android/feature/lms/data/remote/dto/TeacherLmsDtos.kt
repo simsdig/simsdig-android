@@ -31,6 +31,17 @@ data class TeacherCourseDto(
     @SerializedName("reviewedAt") val reviewedAt: String? = null,
 )
 
+/** `PATCH /courses/{courseId}` body — only `description` and `coverImage` are editable; title is derived server-side. */
+data class UpdateCourseRequestDto(
+    @SerializedName("description") val description: String? = null,
+    @SerializedName("coverImage") val coverImage: String? = null,
+)
+
+/** `POST /courses/{courseId}/actions` body — this client only ever sends ARCHIVE/RESTORE. */
+data class CourseActionRequestDto(
+    @SerializedName("action") val action: String,
+)
+
 data class SubjectRefDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("name") val name: String? = null,

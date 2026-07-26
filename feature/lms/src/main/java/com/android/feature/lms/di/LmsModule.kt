@@ -1,5 +1,6 @@
 package com.android.feature.lms.di
 
+import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.feature.lms.data.remote.LmsApiService
 import com.android.feature.lms.data.remote.TeacherLmsApiService
 import com.android.feature.lms.data.repository.LmsRepositoryImpl
@@ -21,13 +22,16 @@ import com.android.feature.lms.domain.usecase.GetTeacherCourseDetailUseCase
 import com.android.feature.lms.domain.usecase.GetTeacherCoursesUseCase
 import com.android.feature.lms.domain.usecase.GetTeacherDashboardUseCase
 import com.android.feature.lms.domain.usecase.MarkMaterialCompleteUseCase
+import com.android.feature.lms.domain.usecase.PerformCourseActionUseCase
 import com.android.feature.lms.domain.usecase.ReorderClassworkUseCase
 import com.android.feature.lms.domain.usecase.SubmitAssignmentUseCase
+import com.android.feature.lms.domain.usecase.UpdateCourseUseCase
 import com.android.feature.lms.ui.assignmentdetail.AssignmentDetailViewModel
 import com.android.feature.lms.ui.coursedetail.CourseDetailViewModel
 import com.android.feature.lms.ui.courses.CoursesViewModel
 import com.android.feature.lms.ui.materialdetail.MaterialDetailViewModel
 import com.android.feature.lms.ui.teacher.coursedetail.TeacherCourseDetailViewModel
+import com.android.feature.lms.ui.teacher.coursesettings.TeacherCourseSettingsViewModel
 import com.android.feature.lms.ui.teacher.courses.TeacherCoursesViewModel
 import com.android.feature.lms.ui.teacher.dashboard.TeacherDashboardViewModel
 import okhttp3.OkHttpClient
@@ -77,6 +81,8 @@ val lmsModule = module {
 
     factory { GetTeacherCoursesUseCase(get()) }
     factory { GetTeacherCourseDetailUseCase(get()) }
+    factory { UpdateCourseUseCase(get()) }
+    factory { PerformCourseActionUseCase(get()) }
     factory { GetCourseMembersUseCase(get()) }
     factory { GetCourseProgressUseCase(get()) }
     factory { GetCourseGradebookUseCase(get()) }
@@ -96,6 +102,15 @@ val lmsModule = module {
             getCourseAssignmentsUseCase = get(),
             getCourseTopicsUseCase = get(),
             reorderClassworkUseCase = get(),
+        )
+    }
+    viewModel {
+        TeacherCourseSettingsViewModel(
+            getCourseDetailUseCase = get(),
+            updateCourseUseCase = get(),
+            performCourseActionUseCase = get(),
+            createPresignedUrlUseCase = get<CreatePresignedUrlUseCase>(),
+            uploadOkHttpClient = get(qualifier = named("uploadOkHttpClient")),
         )
     }
 }

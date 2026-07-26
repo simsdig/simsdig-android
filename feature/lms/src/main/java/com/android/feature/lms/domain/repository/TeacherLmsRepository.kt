@@ -1,6 +1,7 @@
 package com.android.feature.lms.domain.repository
 
 import com.android.core.common.Resource
+import com.android.feature.lms.domain.model.CourseLifecycleAction
 import com.android.feature.lms.domain.model.CourseMember
 import com.android.feature.lms.domain.model.CourseProgressReport
 import com.android.feature.lms.domain.model.Gradebook
@@ -13,6 +14,10 @@ interface TeacherLmsRepository {
     fun getCourses(): Flow<Resource<List<TeacherCourse>>>
 
     fun getCourseDetail(courseId: String): Flow<Resource<TeacherCourseDetail>>
+
+    fun updateCourse(courseId: String, description: String?, coverImage: String?): Flow<Resource<TeacherCourseDetail>>
+
+    fun performCourseAction(courseId: String, action: CourseLifecycleAction): Flow<Resource<TeacherCourseDetail>>
 
     fun getCourseMembers(courseId: String): Flow<Resource<List<CourseMember>>>
 

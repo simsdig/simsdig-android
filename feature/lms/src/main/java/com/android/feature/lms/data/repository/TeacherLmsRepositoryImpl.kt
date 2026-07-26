@@ -4,6 +4,9 @@ import com.android.core.common.Resource
 import com.android.feature.lms.data.mapper.toDetail
 import com.android.feature.lms.data.mapper.toDomain
 import com.android.feature.lms.data.remote.TeacherLmsApiService
+import com.android.feature.lms.data.remote.dto.CourseActionRequestDto
+import com.android.feature.lms.data.remote.dto.UpdateCourseRequestDto
+import com.android.feature.lms.domain.model.CourseLifecycleAction
 import com.android.feature.lms.domain.model.CourseMember
 import com.android.feature.lms.domain.model.CourseProgressReport
 import com.android.feature.lms.domain.model.Gradebook
@@ -30,6 +33,18 @@ class TeacherLmsRepositoryImpl(
     override fun getCourseDetail(courseId: String): Flow<Resource<TeacherCourseDetail>> =
         apiObjectFlow(
             call = { api.getCourseDetail(courseId) },
+            require = { it.result?.toDetail() },
+        )
+
+    override fun updateCourse(courseId: String, description: String?, coverImage: String?): Flow<Resource<TeacherCourseDetail>> =
+        apiObjectFlow(
+            call = { api.updateCourse(courseId, UpdateCourseRequestDto(description = description, coverImage = coverImage)) },
+            require = { it.result?.toDetail() },
+        )
+
+    override fun performCourseAction(courseId: String, action: CourseLifecycleAction): Flow<Resource<TeacherCourseDetail>> =
+        apiObjectFlow(
+            call = { api.performCourseAction(courseId, CourseActionRequestDto(action = action.name)) },
             require = { it.result?.toDetail() },
         )
 
