@@ -69,9 +69,9 @@ fun BottomBar(
     val userTypeEnum = UserType.fromString(userType)
     val isStudent = userTypeEnum == UserType.STUDENT
     val isTeacher = userTypeEnum == UserType.TEACHER
-    // Presensi pelajaran via QR scan is a student self-service action; guru & staf record
-    // attendance elsewhere, so the center scan button is hidden for them.
-    val showScanButton = userTypeEnum != UserType.TEACHER && userTypeEnum != UserType.STAFF
+    // Presensi pelajaran via QR scan is a student self-service action; guru, staf, & role umum
+    // (general) tidak punya kelas untuk di-presensi, jadi tombol scan tengah disembunyikan untuk mereka.
+    val showScanButton = userTypeEnum == UserType.STUDENT
 
     val navigationItems = remember(userPermissions, userType) {
         allNavigationItems.filter { item ->
