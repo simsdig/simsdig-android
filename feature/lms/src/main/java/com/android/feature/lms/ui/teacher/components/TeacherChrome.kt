@@ -58,7 +58,11 @@ fun <T> SegmentedTabs(
             .clip(RoundedCornerShape(BorderRadius.full))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        // Tabs size to their own label instead of splitting the row equally — with labels this
+        // uneven in length ("Nilai" vs "Pembelajaran"), equal-weight squeezes the longest one and
+        // wastes space around the shortest. SpaceBetween keeps the track filled edge-to-edge while
+        // letting each pill breathe.
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         tabs.forEach { tab ->
             val isSelected = tab == selected
@@ -72,11 +76,10 @@ fun <T> SegmentedTabs(
             )
             Box(
                 modifier = Modifier
-                    .weight(1f)
                     .clip(RoundedCornerShape(BorderRadius.full))
                     .background(bg)
                     .clickable { onSelect(tab) }
-                    .padding(vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(

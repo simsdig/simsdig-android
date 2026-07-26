@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,21 +47,32 @@ import com.android.core.designsystem.theme.Warning
 import com.android.feature.lms.domain.model.GradebookItem
 import com.android.feature.lms.domain.model.GradebookItemKind
 import com.android.feature.lms.domain.model.GradebookRow
+import com.android.feature.lms.domain.model.ProgressTotals
+import com.android.feature.lms.domain.model.StudentProgress
 
 /**
- * One student's grades, as a tap-to-expand card instead of a sideways-scrolling matrix — the
- * average (what a teacher scans for first) is always visible; the per-quiz/assignment breakdown
- * only appears once you tap in, so browsing the whole roster never needs horizontal scrolling or a
- * wide, dense table. Score coloring reuses the app's existing 3-band Error/Warning/Success rule
- * (same thresholds used for course/material progress elsewhere), applied to each score's own
- * score/maxScore ratio.
+ * One student's grades AND learning progress, as a single tap-to-expand card instead of two
+ * separate lists — the average score (what a teacher scans for first) plus a quiet progress glance
+ * are always visible; tapping in reveals the full "Progres Belajar" breakdown followed by the
+ * per-quiz/assignment score list, so a teacher never has to cross-reference two sections to see the
+ * whole picture for one student. [progress] is null when the progress report has no row for this
+ * student (e.g. still loading, or the roster diverges) — the card then falls back to grades-only,
+ * same as before the merge. Score coloring reuses the app's existing 3-band Error/Warning/Success
+ * rule (same thresholds used for course/material progress elsewhere), applied to each score's own
+ * score/maxScore ratio, and to the progress percentage itself.
  */
 @Composable
-fun GradebookStudentCard(row: GradebookRow, items: List<GradebookItem>, modifier: Modifier = Modifier) {
+fun GradebookStudentCard(
+    row: GradebookRow,
+    items: List<GradebookItem>,
+    progress: StudentProgress?,
+    totals: ProgressTotals,
+    modifier: Modifier = Modifier,
+) {
     var expanded by remember { mutableStateOf(false) }
     val average = row.average?.let { Math.round(it).toInt() }
     val averageColor = average?.let { scoreBandColor(it, 100) } ?: TextSecondaryLight
-    val expandable = items.isNotEmpty()
+    val expandable = items.isNotEmpty() || progress != null
     val rotation by animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "gradebookChevron")
 
     Surface(
@@ -78,21 +90,26 @@ fun GradebookStudentCard(row: GradebookRow, items: List<GradebookItem>, modifier
             ) {
                 MemberAvatar(imageUrl = row.student.imageUrl)
                 Spacer(Modifier.width(12.dp))
-                Text(
-                    text = row.student.name.ifBlank { "-" },
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = row.student.name.ifBlank { "-" },
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (progress != null) {
+                        Spacer(Modifier.height(5.dp))
+                        ProgressGlance(percent = progress.progress.coerceIn(0, 100))
+                    }
+                }
                 Spacer(Modifier.width(8.dp))
                 AverageBadge(average = average, color = averageColor)
                 if (expandable) {
                     Spacer(Modifier.width(4.dp))
                     Icon(
                         imageVector = Icons.Filled.KeyboardArrowDown,
-                        contentDescription = if (expanded) "Sembunyikan detail" else "Lihat detail nilai",
+                        contentDescription = if (expanded) "Sembunyikan detail" else "Lihat detail nilai dan progres",
                         tint = TextSecondaryLight,
                         modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = rotation },
                     )
@@ -102,12 +119,80 @@ fun GradebookStudentCard(row: GradebookRow, items: List<GradebookItem>, modifier
             AnimatedVisibility(visible = expanded) {
                 Column(modifier = Modifier.fillMaxWidth().padding(start = 13.dp, end = 13.dp, bottom = 13.dp)) {
                     HorizontalDivider(color = DividerLight.copy(alpha = 0.5f))
-                    Spacer(Modifier.height(10.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items.forEach { item -> GradebookItemRow(item = item, score = row.scores[item.id]) }
+                    if (progress != null) {
+                        Spacer(Modifier.height(12.dp))
+                        ProgressDetail(progress = progress, totals = totals)
+                        Spacer(Modifier.height(12.dp))
+                        HorizontalDivider(color = DividerLight.copy(alpha = 0.5f))
+                    }
+                    if (items.isNotEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Rincian Nilai",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextSecondaryLight,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items.forEach { item -> GradebookItemRow(item = item, score = row.scores[item.id]) }
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+/** Compact subtitle under the student's name in the collapsed card — a quiet at-a-glance signal so a teacher can spot low progress without expanding every row. */
+@Composable
+private fun ProgressGlance(percent: Int) {
+    val color = scoreBandColor(percent, 100)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        LinearProgressIndicator(
+            progress = { percent / 100f },
+            modifier = Modifier.width(44.dp).height(4.dp).clip(RoundedCornerShape(50)),
+            color = color,
+            trackColor = color.copy(alpha = 0.15f),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = "Progres $percent%",
+            style = MaterialTheme.typography.labelSmall,
+            color = TextSecondaryLight,
+        )
+    }
+}
+
+/** Full "Progres Belajar" breakdown shown inside the expanded card, above the per-item score list. */
+@Composable
+private fun ProgressDetail(progress: StudentProgress, totals: ProgressTotals) {
+    val percent = progress.progress.coerceIn(0, 100)
+    val color = scoreBandColor(percent, 100)
+
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Progres Belajar",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = TextSecondaryLight,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "$percent%",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = color,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        ProgressBar(fraction = percent / 100f, color = color)
+
+        val hasBreakdown = totals.materials > 0 || totals.quizzes > 0 || totals.assignments > 0
+        if (hasBreakdown) {
+            Spacer(Modifier.height(8.dp))
+            BreakdownRow(progress = progress, totals = totals)
         }
     }
 }
