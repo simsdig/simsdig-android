@@ -15,7 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.android.feature.auth.navigation.AuthRoutes
-import com.android.feature.auth.ui.components.SuccessToast
+import com.android.core.designsystem.components.toast.SuccessToast
 import com.android.feature.auth.ui.login.google.rememberGoogleSignInAction
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest

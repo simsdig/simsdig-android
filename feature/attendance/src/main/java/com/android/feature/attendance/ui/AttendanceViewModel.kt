@@ -4,7 +4,7 @@ import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.feature.attendance.ui.components.ToastType
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.attendance.util.LocationService
 import com.android.core.common.Constant
 import com.android.core.common.Resource

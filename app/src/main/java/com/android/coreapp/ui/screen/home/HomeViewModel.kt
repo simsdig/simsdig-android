@@ -3,7 +3,7 @@ package com.android.coreapp.ui.screen.home
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.coreapp.ui.components.ToastType
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.coreapp.ui.navigation.Screen
 import com.android.core.common.Constant
 import com.android.core.common.Resource

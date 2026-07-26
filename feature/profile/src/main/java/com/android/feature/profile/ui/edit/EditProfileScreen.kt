@@ -21,8 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
-import com.android.feature.profile.ui.components.ErrorToast
-import com.android.feature.profile.ui.components.SuccessToast
+import com.android.core.designsystem.components.toast.ErrorToast
+import com.android.core.designsystem.components.toast.SuccessToast
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel

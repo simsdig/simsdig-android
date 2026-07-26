@@ -14,11 +14,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.attendance.navigation.AttendanceRoutes
-import com.android.feature.attendance.ui.components.ErrorToast
-import com.android.feature.attendance.ui.components.InfoToast
+import com.android.core.designsystem.components.toast.ErrorToast
+import com.android.core.designsystem.components.toast.InfoToast
 import com.android.feature.attendance.ui.components.LoadingOverlay
-import com.android.feature.attendance.ui.components.SuccessToast
-import com.android.feature.attendance.ui.components.ToastType
+import com.android.core.designsystem.components.toast.SuccessToast
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.attendance.ui.components.permission.LocationPermissionHandler
 import com.android.feature.attendance.ui.components.LateWarningDialog
 import com.android.feature.attendance.ui.components.MockLocationWarningDialog

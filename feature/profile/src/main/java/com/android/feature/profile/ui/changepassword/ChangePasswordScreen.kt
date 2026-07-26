@@ -46,7 +46,7 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.profile.R
 import com.android.feature.profile.ui.components.ButtonCustom
-import com.android.feature.profile.ui.components.ErrorToast
+import com.android.core.designsystem.components.toast.ErrorToast
 import com.android.feature.profile.ui.components.LoadingOverlay
 import com.android.feature.profile.ui.components.TextInputField
 import com.android.feature.profile.ui.components.TopBarGeneral

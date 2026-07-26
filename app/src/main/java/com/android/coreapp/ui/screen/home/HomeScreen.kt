@@ -17,10 +17,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavController
-import com.android.coreapp.ui.components.ErrorToast
-import com.android.coreapp.ui.components.InfoToast
-import com.android.coreapp.ui.components.SuccessToast
-import com.android.coreapp.ui.components.ToastType
+import com.android.core.designsystem.components.toast.ErrorToast
+import com.android.core.designsystem.components.toast.InfoToast
+import com.android.core.designsystem.components.toast.SuccessToast
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
 import kotlinx.coroutines.delay

@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.achievement.navigation.AchievementRoutes
-import com.android.feature.achievement.ui.components.ErrorToast
+import com.android.core.designsystem.components.toast.ErrorToast
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel

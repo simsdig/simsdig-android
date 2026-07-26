@@ -1,11 +1,10 @@
 package com.android.feature.roombooking.ui.create
 
-import android.widget.Toast
+import com.android.core.designsystem.components.toast.ToastManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.roombooking.navigation.RoomBookingRoutes
@@ -20,7 +19,6 @@ fun RoomBookingCreateScreen(
     viewModel: RoomBookingCreateViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
 
     LaunchedEffect(roomId) {
         viewModel.start(roomId)
@@ -39,7 +37,7 @@ fun RoomBookingCreateScreen(
                 }
 
                 is RoomBookingCreateEffect.ShowToast ->
-                    Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                    ToastManager.showToast(effect.message)
             }
         }
     }

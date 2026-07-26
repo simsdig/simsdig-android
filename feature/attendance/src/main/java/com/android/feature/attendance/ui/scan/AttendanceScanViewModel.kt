@@ -4,7 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.feature.attendance.domain.usecase.VerifyAttendanceSessionUseCase
-import com.android.feature.attendance.ui.components.ToastType
+import com.android.core.designsystem.components.toast.ToastType
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow

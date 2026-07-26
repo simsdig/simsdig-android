@@ -1,6 +1,6 @@
 package com.android.feature.lms.ui.assignmentdetail
 
-import android.widget.Toast
+import com.android.core.designsystem.components.toast.ToastManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.lms.ui.components.SuccessAnimationOverlay
@@ -25,7 +24,6 @@ fun AssignmentDetailScreen(
     viewModel: AssignmentDetailViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     var celebrating by remember { mutableStateOf(false) }
 
     LaunchedEffect(assignmentId) {
@@ -36,7 +34,7 @@ fun AssignmentDetailScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is AssignmentDetailEffect.ShowToast ->
-                    Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                    ToastManager.showToast(effect.message)
 
                 AssignmentDetailEffect.Celebrate -> celebrating = true
 

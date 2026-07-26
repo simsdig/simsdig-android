@@ -19,8 +19,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.android.feature.letter.ui.components.ErrorToast
-import com.android.feature.letter.ui.components.SuccessToast
+import com.android.core.designsystem.components.toast.ErrorToast
+import com.android.core.designsystem.components.toast.SuccessToast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest

@@ -1,10 +1,9 @@
 package com.android.feature.extracurricular.ui.list
 
-import android.widget.Toast
+import com.android.core.designsystem.components.toast.ToastManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.extracurricular.navigation.ExtracurricularRoutes
@@ -18,7 +17,6 @@ fun ExtracurricularListScreen(
     viewModel: ExtracurricularListViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
@@ -27,7 +25,7 @@ fun ExtracurricularListScreen(
                     navController.navigate(ExtracurricularRoutes.detail(effect.slug))
 
                 is ExtracurricularListEffect.ShowToast ->
-                    Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                    ToastManager.showToast(effect.message)
             }
         }
     }

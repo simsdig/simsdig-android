@@ -13,9 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.android.feature.attendance.ui.components.ErrorToast
-import com.android.feature.attendance.ui.components.SuccessToast
-import com.android.feature.attendance.ui.components.ToastType
+import com.android.core.designsystem.components.toast.ErrorToast
+import com.android.core.designsystem.components.toast.SuccessToast
+import com.android.core.designsystem.components.toast.ToastType
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel

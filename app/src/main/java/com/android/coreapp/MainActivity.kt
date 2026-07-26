@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import com.android.coreapp.ui.components.GlobalToast
+import com.android.core.designsystem.components.toast.GlobalToast
 import com.android.coreapp.ui.navigation.NavigationGraph
 import com.android.coreapp.ui.navigation.Screen
 import com.android.core.designsystem.theme.AppBackgroundBrush

@@ -1,6 +1,6 @@
 package com.android.feature.attendance.ui.scan
 
-import com.android.feature.attendance.ui.components.ToastType
+import com.android.core.designsystem.components.toast.ToastType
 
 data class AttendanceScanUiState(
     val isProcessing: Boolean = false,

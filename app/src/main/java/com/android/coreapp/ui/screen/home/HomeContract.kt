@@ -1,7 +1,7 @@
 package com.android.coreapp.ui.screen.home
 
 import androidx.compose.ui.graphics.Color
-import com.android.coreapp.ui.components.ToastType
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.attendance.domain.model.Attendance
 import com.android.feature.announcement.domain.model.Announcement
 import com.android.feature.jadwal.domain.model.ScheduleEntry

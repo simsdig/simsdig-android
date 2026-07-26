@@ -1,7 +1,7 @@
 package com.android.feature.attendance.ui
 
 import android.net.Uri
-import com.android.feature.attendance.ui.components.ToastType
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.attendance.domain.model.AttendanceSettings
 import com.android.feature.attendance.domain.model.AttendanceStatus
 

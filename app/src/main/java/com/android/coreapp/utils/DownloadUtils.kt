@@ -4,7 +4,8 @@ import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
-import com.android.coreapp.ui.components.ToastType
+import com.android.core.designsystem.components.toast.ToastManager
+import com.android.core.designsystem.components.toast.ToastType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
