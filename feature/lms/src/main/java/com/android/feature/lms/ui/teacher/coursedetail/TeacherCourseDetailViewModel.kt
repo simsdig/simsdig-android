@@ -52,6 +52,9 @@ class TeacherCourseDetailViewModel(
 
     fun back() = _effect.trySend(TeacherCourseDetailEffect.NavigateBack)
 
+    /** Called after returning from the settings screen with an edit/archive/restore applied — the in-memory header snapshot is now stale. */
+    fun reloadHeader() = loadHeader()
+
     fun selectTab(tab: TeacherCourseTab) {
         _uiState.update { it.copy(selectedTab = tab) }
         when (tab) {
@@ -72,7 +75,14 @@ class TeacherCourseDetailViewModel(
         }
     }
 
+    /**
+     * Pull-to-refresh: reload whatever the current tab shows. `isRefreshing` clears itself once the
+     * first of those reloads reports a non-loading result (mirrors the student `CourseDetailViewModel`'s
+     * pattern) — with multiple loaders in flight for one tab (Pembelajaran/Nilai), the spinner can
+     * disappear slightly before the slowest of them actually finishes; a minor, accepted quirk.
+     */
     fun refresh() {
+        _uiState.update { it.copy(isRefreshing = true) }
         when (_uiState.value.selectedTab) {
             TeacherCourseTab.SUMMARY -> loadHeader()
             TeacherCourseTab.MEMBERS -> loadMembers()
@@ -116,10 +126,11 @@ class TeacherCourseDetailViewModel(
     }
 
     /**
-     * Persist a drag-reorder within [section]: optimistically renumbers every item in the section
-     * to its new position (and, for a cross-section move, [section]'s topicId), then PATCHes. On
-     * failure it reverts to the materials/assignments snapshot from just before the drag — the
-     * server never returns updated rows (`result: null`), so there is nothing to reconcile on success.
+     * Persist a drag-reorder within one section: optimistically renumbers every item in [section]
+     * to its new position, then PATCHes. Cross-section moves go through [moveClasswork] instead — it
+     * needs both sections' items renumbered as one atomic operation. On failure this reverts to the
+     * materials/assignments snapshot from just before the drag — the server never returns updated
+     * rows (`result: null`), so there is nothing to reconcile on success.
      */
     fun reorderSection(section: ClassworkSection, newOrder: List<ClassworkItem>) {
         val previousMaterials = _uiState.value.materials
@@ -142,12 +153,7 @@ class TeacherCourseDetailViewModel(
             )
         }
 
-        val payload = newOrder.withIndex().map { (index, item) ->
-            when (item) {
-                is ClassworkItem.MaterialWork -> ReorderClassworkEntry(ClassworkKind.MATERIAL, item.material.id, index, topicId)
-                is ClassworkItem.AssignmentWork -> ReorderClassworkEntry(ClassworkKind.ASSIGNMENT, item.assignment.id, index, topicId)
-            }
-        }
+        val payload = newOrder.withIndex().map { (index, item) -> item.toReorderEntry(index, topicId) }
 
         viewModelScope.launch {
             reorderClassworkUseCase(courseId, payload).collect { resource ->
@@ -159,13 +165,125 @@ class TeacherCourseDetailViewModel(
         }
     }
 
+    /**
+     * Persist a cross-topic drag: [item] leaves [from] and lands in [to] (at the front if
+     * [toFront], else the back). Unlike [reorderSection] this touches TWO sections' worth of items
+     * at once, so both the optimistic state update and the PATCH payload are built here as ONE
+     * atomic operation — not two sequential [reorderSection] calls. Two independent calls used to
+     * be how this worked, each with its own revert-on-error snapshot; an error reverting just the
+     * "remove from source" half could undo the move even after the "add to destination" half had
+     * already succeeded, and a source topic left empty by the move sent a payload with zero entries
+     * for it. Reverts to the pre-drag snapshot on failure, same as [reorderSection].
+     */
+    fun moveClasswork(item: ClassworkItem, from: ClassworkSection, to: ClassworkSection, toFront: Boolean) {
+        val previousMaterials = _uiState.value.materials
+        val previousAssignments = _uiState.value.assignments
+
+        val remaining = from.items.filterNot { it.id == item.id }
+        val target = if (toFront) listOf(item) + to.items else to.items + item
+        val fromTopicId = from.id.takeIf { it != "untopiced" }
+        val toTopicId = to.id.takeIf { it != "untopiced" }
+
+        val placement = buildMap {
+            remaining.withIndex().forEach { (index, entry) -> put(entry.id, index to fromTopicId) }
+            target.withIndex().forEach { (index, entry) -> put(entry.id, index to toTopicId) }
+        }
+
+        _uiState.update { state ->
+            state.copy(
+                materials = state.materials.copy(
+                    data = state.materials.data?.map { material ->
+                        placement["m-${material.id}"]?.let { (index, topicId) -> material.copy(order = index, topicId = topicId) } ?: material
+                    },
+                ),
+                assignments = state.assignments.copy(
+                    data = state.assignments.data?.map { assignment ->
+                        placement["a-${assignment.id}"]?.let { (index, topicId) -> assignment.copy(order = index, topicId = topicId) } ?: assignment
+                    },
+                ),
+            )
+        }
+
+        val payload = remaining.withIndex().map { (index, entry) -> entry.toReorderEntry(index, fromTopicId) } +
+            target.withIndex().map { (index, entry) -> entry.toReorderEntry(index, toTopicId) }
+
+        viewModelScope.launch {
+            reorderClassworkUseCase(courseId, payload).collect { resource ->
+                if (resource is Resource.Error) {
+                    _uiState.update { it.copy(materials = previousMaterials, assignments = previousAssignments) }
+                    _effect.trySend(TeacherCourseDetailEffect.ShowToast(resource.message ?: "Gagal memindahkan ke topik lain"))
+                }
+            }
+        }
+    }
+
+    private fun ClassworkItem.toReorderEntry(order: Int, topicId: String?): ReorderClassworkEntry = when (this) {
+        is ClassworkItem.MaterialWork -> ReorderClassworkEntry(ClassworkKind.MATERIAL, material.id, order, topicId)
+        is ClassworkItem.AssignmentWork -> ReorderClassworkEntry(ClassworkKind.ASSIGNMENT, assignment.id, order, topicId)
+    }
+
+    /** Opens the "Pindah ke topik lain" sheet for [item], remembering which section it's leaving. */
+    fun requestMoveToTopic(item: ClassworkItem, from: ClassworkSection) {
+        _uiState.update { it.copy(moveSheetTarget = MoveClassworkTarget(item, from)) }
+    }
+
+    fun dismissMoveSheet() = _uiState.update { it.copy(moveSheetTarget = null) }
+
+    /**
+     * Commits the sheet's chosen destination topic via [moveClasswork] — the same atomic
+     * persistence path the (unreliable) drag hand-off used. [topicId] may name a topic that
+     * currently has zero items, in which case it has no [ClassworkSection] yet; an empty one is
+     * synthesized here so [moveClasswork] still has somewhere to append the item.
+     */
+    fun confirmMoveToTopic(topicId: String, title: String) {
+        val target = _uiState.value.moveSheetTarget ?: return
+        dismissMoveSheet()
+        val to = _uiState.value.classworkSections.find { it.id == topicId }
+            ?: ClassworkSection(id = topicId, title = title, items = emptyList())
+        moveClasswork(target.item, target.from, to, toFront = false)
+    }
+
+    /**
+     * Persist a drag-reorder of the topics themselves (the "untopiced" bucket never takes part —
+     * it isn't a real topic): optimistically renumbers every topic to its new position, then
+     * PATCHes the same reorder endpoint with `TOPIC` entries (order only, topicId ignored
+     * server-side for these). Reverts to the pre-drag topic snapshot on failure.
+     */
+    fun reorderSections(newOrder: List<ClassworkSection>) {
+        val previousTopics = _uiState.value.topics
+        val orderById = newOrder.withIndex().associate { (index, section) -> section.id to index }
+
+        _uiState.update { state ->
+            state.copy(
+                topics = state.topics.copy(
+                    data = state.topics.data?.map { topic ->
+                        orderById[topic.id]?.let { topic.copy(order = it) } ?: topic
+                    },
+                ),
+            )
+        }
+
+        val payload = newOrder.withIndex().map { (index, section) ->
+            ReorderClassworkEntry(ClassworkKind.TOPIC, section.id, index, topicId = null)
+        }
+
+        viewModelScope.launch {
+            reorderClassworkUseCase(courseId, payload).collect { resource ->
+                if (resource is Resource.Error) {
+                    _uiState.update { it.copy(topics = previousTopics) }
+                    _effect.trySend(TeacherCourseDetailEffect.ShowToast(resource.message ?: "Gagal menyimpan urutan topik"))
+                }
+            }
+        }
+    }
+
     private fun loadHeader() {
         viewModelScope.launch {
             getCourseDetailUseCase(courseId).collect { resource ->
                 when (resource) {
                     is Resource.Loading -> _uiState.update { it.copy(isLoadingHeader = it.course == null, headerError = null) }
-                    is Resource.Success -> _uiState.update { it.copy(isLoadingHeader = false, course = resource.data, headerError = null) }
-                    is Resource.Error -> _uiState.update { it.copy(isLoadingHeader = false, headerError = resource.message) }
+                    is Resource.Success -> _uiState.update { it.copy(isLoadingHeader = false, course = resource.data, headerError = null, isRefreshing = false) }
+                    is Resource.Error -> _uiState.update { it.copy(isLoadingHeader = false, headerError = resource.message, isRefreshing = false) }
                     else -> Unit
                 }
             }
@@ -175,7 +293,7 @@ class TeacherCourseDetailViewModel(
     private fun loadMembers() {
         viewModelScope.launch {
             getCourseMembersUseCase(courseId).collect { resource ->
-                _uiState.update { it.copy(members = it.members.reduce(resource)) }
+                _uiState.update { it.copy(members = it.members.reduce(resource), isRefreshing = it.isRefreshing && resource is Resource.Loading) }
             }
         }
     }
@@ -183,7 +301,7 @@ class TeacherCourseDetailViewModel(
     private fun loadProgress() {
         viewModelScope.launch {
             getCourseProgressUseCase(courseId).collect { resource ->
-                _uiState.update { it.copy(progress = it.progress.reduce(resource)) }
+                _uiState.update { it.copy(progress = it.progress.reduce(resource), isRefreshing = it.isRefreshing && resource is Resource.Loading) }
             }
         }
     }
@@ -191,7 +309,7 @@ class TeacherCourseDetailViewModel(
     private fun loadGradebook() {
         viewModelScope.launch {
             getCourseGradebookUseCase(courseId).collect { resource ->
-                _uiState.update { it.copy(gradebook = it.gradebook.reduce(resource)) }
+                _uiState.update { it.copy(gradebook = it.gradebook.reduce(resource), isRefreshing = it.isRefreshing && resource is Resource.Loading) }
             }
         }
     }
@@ -199,7 +317,7 @@ class TeacherCourseDetailViewModel(
     private fun loadTopics() {
         viewModelScope.launch {
             getCourseTopicsUseCase(courseId).collect { resource ->
-                _uiState.update { it.copy(topics = it.topics.reduce(resource)) }
+                _uiState.update { it.copy(topics = it.topics.reduce(resource), isRefreshing = it.isRefreshing && resource is Resource.Loading) }
             }
         }
     }
@@ -207,7 +325,7 @@ class TeacherCourseDetailViewModel(
     private fun loadMaterials() {
         viewModelScope.launch {
             getCourseMaterialsUseCase(courseId).collect { resource ->
-                _uiState.update { it.copy(materials = it.materials.reduce(resource)) }
+                _uiState.update { it.copy(materials = it.materials.reduce(resource), isRefreshing = it.isRefreshing && resource is Resource.Loading) }
             }
         }
     }
@@ -215,7 +333,7 @@ class TeacherCourseDetailViewModel(
     private fun loadAssignments() {
         viewModelScope.launch {
             getCourseAssignmentsUseCase(courseId).collect { resource ->
-                _uiState.update { it.copy(assignments = it.assignments.reduce(resource)) }
+                _uiState.update { it.copy(assignments = it.assignments.reduce(resource), isRefreshing = it.isRefreshing && resource is Resource.Loading) }
             }
         }
     }

@@ -1,6 +1,5 @@
 package com.android.feature.lms.ui.teacher.coursedetail
 
-import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -9,6 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.android.core.designsystem.components.toast.ToastManager
+import com.android.feature.lms.navigation.TeacherLmsRoutes
 import com.android.feature.lms.util.ReportExporter
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -29,21 +30,29 @@ fun TeacherCourseDetailScreen(
         viewModel.load(courseId)
     }
 
+    // Set by the settings screen (via its previousBackStackEntry) right before popping back after a
+    // description/cover save or archive/restore toggle — the header snapshot already in memory is stale.
+    LaunchedEffect(Unit) {
+        val changed = navController.currentBackStackEntry?.savedStateHandle
+            ?.remove<Boolean>(TeacherLmsRoutes.RESULT_COURSE_CHANGED)
+        if (changed == true) viewModel.reloadHeader()
+    }
+
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 TeacherCourseDetailEffect.NavigateBack -> navController.popBackStack()
 
                 is TeacherCourseDetailEffect.ShowToast ->
-                    Toast.makeText(context, effect.message, Toast.LENGTH_SHORT).show()
+                    ToastManager.showToast(effect.message)
 
                 is TeacherCourseDetailEffect.SaveReport -> scope.launch {
                     runCatching {
                         val uri = ReportExporter.saveToDownloads(context, effect.report)
-                        Toast.makeText(context, "Tersimpan: ${effect.report.fileName}", Toast.LENGTH_SHORT).show()
+                        ToastManager.showToast("Tersimpan: ${effect.report.fileName}")
                         ReportExporter.share(context, uri, effect.report.mimeType)
                     }.onFailure {
-                        Toast.makeText(context, "Gagal menyimpan laporan", Toast.LENGTH_SHORT).show()
+                        ToastManager.showToast("Gagal menyimpan laporan")
                     }
                 }
             }
@@ -53,12 +62,18 @@ fun TeacherCourseDetailScreen(
     TeacherCourseDetailContent(
         uiState = uiState,
         onBack = viewModel::back,
+        onOpenSettings = { navController.navigate(TeacherLmsRoutes.teacherCourseSettings(courseId)) },
         onSelectTab = viewModel::selectTab,
         onRefresh = viewModel::refresh,
         onRequestExport = viewModel::requestExport,
         onDismissExportSheet = viewModel::dismissExportSheet,
         onExportAs = viewModel::exportAs,
         onReorderSection = viewModel::reorderSection,
+        onReorderSections = viewModel::reorderSections,
+        onMoveClasswork = viewModel::moveClasswork,
+        onRequestMoveToTopic = viewModel::requestMoveToTopic,
+        onConfirmMoveToTopic = viewModel::confirmMoveToTopic,
+        onDismissMoveSheet = viewModel::dismissMoveSheet,
         modifier = modifier,
     )
 }

@@ -8,6 +8,7 @@ import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.ReportKind
 import com.android.feature.lms.domain.model.TeacherCourseDetail
 import com.android.feature.lms.domain.model.Topic
+import com.android.feature.lms.ui.coursedetail.ClassworkItem
 import com.android.feature.lms.ui.coursedetail.ClassworkSection
 import com.android.feature.lms.ui.coursedetail.buildClassworkSections
 
@@ -25,11 +26,15 @@ data class TabData<T>(
     val loaded: Boolean = false,
 )
 
+/** The item + its current section, while the "Pindah ke topik lain" sheet is open for it. */
+data class MoveClassworkTarget(val item: ClassworkItem, val from: ClassworkSection)
+
 data class TeacherCourseDetailUiState(
     val isLoadingHeader: Boolean = false,
     val headerError: String? = null,
     val course: TeacherCourseDetail? = null,
     val selectedTab: TeacherCourseTab = TeacherCourseTab.SUMMARY,
+    val isRefreshing: Boolean = false,
     val members: TabData<List<CourseMember>> = TabData(),
     val progress: TabData<CourseProgressReport> = TabData(),
     val gradebook: TabData<Gradebook> = TabData(),
@@ -38,6 +43,7 @@ data class TeacherCourseDetailUiState(
     val assignments: TabData<List<Assignment>> = TabData(),
     val isExporting: Boolean = false,
     val exportSheetFor: ReportKind? = null,
+    val moveSheetTarget: MoveClassworkTarget? = null,
 ) {
     /** Materi + Tugas merged into topic-grouped sections — the Pembelajaran tab's content. */
     val classworkSections: List<ClassworkSection>

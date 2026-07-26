@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Grade
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -40,6 +41,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -67,6 +69,7 @@ import com.android.feature.lms.domain.model.CourseProgressReport
 import com.android.feature.lms.domain.model.CourseTeacher
 import com.android.feature.lms.domain.model.Gradebook
 import com.android.feature.lms.domain.model.GradebookRow
+import com.android.feature.lms.domain.model.ProgressTotals
 import com.android.feature.lms.domain.model.ReportKind
 import com.android.feature.lms.domain.model.TeacherCourseDetail
 import com.android.feature.lms.ui.components.LmsEmptyState
@@ -74,13 +77,13 @@ import com.android.feature.lms.ui.components.LmsErrorState
 import com.android.feature.lms.ui.components.LmsRowsShimmer
 import com.android.feature.lms.ui.coursedetail.ClassworkItem
 import com.android.feature.lms.ui.coursedetail.ClassworkSection
-import com.android.feature.lms.ui.coursedetail.ClassworkSectionCard
+import com.android.feature.lms.ui.coursedetail.ClassworkSectionList
 import com.android.feature.lms.ui.teacher.components.ExportFormatSheet
 import com.android.feature.lms.ui.teacher.components.GradebookStudentCard
 import com.android.feature.lms.ui.teacher.components.MemberAvatar
 import com.android.feature.lms.ui.teacher.components.MemberRow
+import com.android.feature.lms.ui.teacher.components.MoveToTopicSheet
 import com.android.feature.lms.ui.teacher.components.StatTile
-import com.android.feature.lms.ui.teacher.components.StudentProgressRow
 import com.android.feature.lms.ui.teacher.components.TeacherBackButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,12 +91,18 @@ import com.android.feature.lms.ui.teacher.components.TeacherBackButton
 fun TeacherCourseDetailContent(
     uiState: TeacherCourseDetailUiState,
     onBack: () -> Unit,
+    onOpenSettings: () -> Unit,
     onSelectTab: (TeacherCourseTab) -> Unit,
     onRefresh: () -> Unit,
     onRequestExport: (ReportKind) -> Unit,
     onDismissExportSheet: () -> Unit,
     onExportAs: (String) -> Unit,
     onReorderSection: (ClassworkSection, List<ClassworkItem>) -> Unit,
+    onReorderSections: (List<ClassworkSection>) -> Unit,
+    onMoveClasswork: (ClassworkItem, ClassworkSection, ClassworkSection, Boolean) -> Unit,
+    onRequestMoveToTopic: (ClassworkItem, ClassworkSection) -> Unit,
+    onConfirmMoveToTopic: (topicId: String, title: String) -> Unit,
+    onDismissMoveSheet: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -111,6 +120,13 @@ fun TeacherCourseDetailContent(
                     )
                 },
                 navigationIcon = { TeacherBackButton(onClick = onBack) },
+                actions = {
+                    if (uiState.course != null) {
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(imageVector = Icons.Filled.Settings, contentDescription = "Pengaturan Kelas")
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.surface,
                     titleContentColor = MaterialTheme.colorScheme.onSurface,
@@ -152,6 +168,7 @@ fun TeacherCourseDetailContent(
                     error = uiState.headerError,
                     course = uiState.course,
                     selectedTab = uiState.selectedTab,
+                    isRefreshing = uiState.isRefreshing,
                     onSelectTab = onSelectTab,
                     onRetry = onRefresh,
                 )
@@ -160,6 +177,7 @@ fun TeacherCourseDetailContent(
                     tab = uiState.members,
                     course = uiState.course,
                     selectedTab = uiState.selectedTab,
+                    isRefreshing = uiState.isRefreshing,
                     onSelectTab = onSelectTab,
                     onRetry = onRefresh,
                 )
@@ -171,9 +189,13 @@ fun TeacherCourseDetailContent(
                     error = uiState.classworkError,
                     canReorder = uiState.canReorderClasswork,
                     selectedTab = uiState.selectedTab,
+                    isRefreshing = uiState.isRefreshing,
                     onSelectTab = onSelectTab,
                     onRetry = onRefresh,
                     onReorderSection = onReorderSection,
+                    onReorderSections = onReorderSections,
+                    onMoveClasswork = onMoveClasswork,
+                    onRequestMoveToTopic = onRequestMoveToTopic,
                 )
 
                 TeacherCourseTab.GRADES -> GradesTab(
@@ -181,6 +203,7 @@ fun TeacherCourseDetailContent(
                     progressTab = uiState.progress,
                     course = uiState.course,
                     selectedTab = uiState.selectedTab,
+                    isRefreshing = uiState.isRefreshing,
                     onSelectTab = onSelectTab,
                     onRetry = onRefresh,
                 )
@@ -191,6 +214,15 @@ fun TeacherCourseDetailContent(
     if (uiState.exportSheetFor != null) {
         ExportFormatSheet(onDismiss = onDismissExportSheet, onSelect = onExportAs)
     }
+
+    if (uiState.moveSheetTarget != null) {
+        MoveToTopicSheet(
+            topics = uiState.topics.data.orEmpty(),
+            currentTopicId = uiState.moveSheetTarget.from.id,
+            onDismiss = onDismissMoveSheet,
+            onSelect = onConfirmMoveToTopic,
+        )
+    }
 }
 
 @Composable
@@ -199,42 +231,45 @@ private fun SummaryTab(
     error: String?,
     course: TeacherCourseDetail?,
     selectedTab: TeacherCourseTab,
+    isRefreshing: Boolean,
     onSelectTab: (TeacherCourseTab) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Same contentPadding/verticalArrangement as the other three tabs' LazyColumns — otherwise the
-    // header (cover image + tab bar) sits at a different vertical offset on this tab than on
-    // Anggota/Progres/Nilai, and switching tabs visibly jumps the image/tab bar by a few dp.
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        teacherCourseHeader(course = course, selectedTab = selectedTab, onSelectTab = onSelectTab)
+    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRetry, modifier = modifier.fillMaxSize()) {
+        // Same contentPadding/verticalArrangement as the other three tabs' LazyColumns — otherwise
+        // the header (cover image + tab bar) sits at a different vertical offset on this tab than
+        // on Anggota/Progres/Nilai, and switching tabs visibly jumps the image/tab bar by a few dp.
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            teacherCourseHeader(course = course, selectedTab = selectedTab, onSelectTab = onSelectTab)
 
-        when {
-            isLoading && course == null -> item { LmsRowsShimmer(modifier = Modifier.fillParentMaxSize()) }
-            error != null && course == null -> item {
-                LmsErrorState(message = error, onRetry = onRetry, modifier = Modifier.fillParentMaxSize())
-            }
+            when {
+                isLoading && course == null -> item { LmsRowsShimmer(modifier = Modifier.fillParentMaxSize()) }
+                error != null && course == null -> item {
+                    LmsErrorState(message = error, onRetry = onRetry, modifier = Modifier.fillParentMaxSize())
+                }
 
-            course != null -> {
-                item { TeacherCourseHero(course = course) }
+                course != null -> {
+                    item { TeacherCourseHero(course = course) }
 
-                if (course.teachers.isNotEmpty()) {
-                    item {
-                        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-                            Text("Pengajar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(10.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                course.teachers.forEach { teacher -> TeacherRow(teacher) }
+                    if (course.teachers.isNotEmpty()) {
+                        item {
+                            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                                Text("Pengajar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(10.dp))
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    course.teachers.forEach { teacher -> TeacherRow(teacher) }
+                                }
                             }
                         }
                     }
-                }
 
-                item { Spacer(Modifier.height(24.dp)) }
+                    item { Spacer(Modifier.height(24.dp)) }
+                }
             }
         }
     }
@@ -276,6 +311,7 @@ private fun MembersTab(
     tab: TabData<List<CourseMember>>,
     course: TeacherCourseDetail?,
     selectedTab: TeacherCourseTab,
+    isRefreshing: Boolean,
     onSelectTab: (TeacherCourseTab) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
@@ -305,66 +341,68 @@ private fun MembersTab(
     }
     val showSearch = tab.loaded && members.isNotEmpty()
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        teacherCourseHeader(
-            course = course,
-            selectedTab = selectedTab,
-            onSelectTab = onSelectTab,
-            stickyExtra = if (showSearch) {
-                {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        CoreSearchBar(
-                            query = query,
-                            onQueryChange = { query = it },
-                            placeholder = "Cari nama atau NISN siswa",
-                            modifier = Modifier.weight(1f),
-                        )
-                        MemberFilterButton(
-                            nameSort = nameSort,
-                            onNameSortChange = { nameSort = it },
-                            rombelOptions = rombelOptions,
-                            selectedRombel = selectedRombel,
-                            onRombelChange = { selectedRombel = it },
-                        )
+    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRetry, modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            teacherCourseHeader(
+                course = course,
+                selectedTab = selectedTab,
+                onSelectTab = onSelectTab,
+                stickyExtra = if (showSearch) {
+                    {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            CoreSearchBar(
+                                query = query,
+                                onQueryChange = { query = it },
+                                placeholder = "Cari nama atau NISN siswa",
+                                modifier = Modifier.weight(1f),
+                            )
+                            MemberFilterButton(
+                                nameSort = nameSort,
+                                onNameSortChange = { nameSort = it },
+                                rombelOptions = rombelOptions,
+                                selectedRombel = selectedRombel,
+                                onRombelChange = { selectedRombel = it },
+                            )
+                        }
                     }
+                } else {
+                    null
+                },
+            )
+
+            when {
+                tab.isLoading && !tab.loaded -> item { LmsRowsShimmer(modifier = Modifier.fillParentMaxSize()) }
+                tab.error != null && members.isEmpty() -> item {
+                    LmsErrorState(message = tab.error, onRetry = onRetry, modifier = Modifier.fillParentMaxSize())
                 }
-            } else {
-                null
-            },
-        )
+                members.isEmpty() && tab.loaded -> item {
+                    LmsEmptyState(
+                        icon = Icons.Filled.Group,
+                        title = "Belum ada anggota",
+                        message = "Siswa yang terdaftar akan muncul di sini.",
+                        modifier = Modifier.fillParentMaxSize(),
+                    )
+                }
+                filteredMembers.isEmpty() -> item {
+                    LmsEmptyState(
+                        icon = Icons.Filled.SearchOff,
+                        title = "Siswa tidak ditemukan",
+                        message = "Coba kata kunci atau filter yang lain.",
+                        modifier = Modifier.fillParentMaxSize(),
+                    )
+                }
 
-        when {
-            tab.isLoading && !tab.loaded -> item { LmsRowsShimmer(modifier = Modifier.fillParentMaxSize()) }
-            tab.error != null && members.isEmpty() -> item {
-                LmsErrorState(message = tab.error, onRetry = onRetry, modifier = Modifier.fillParentMaxSize())
-            }
-            members.isEmpty() && tab.loaded -> item {
-                LmsEmptyState(
-                    icon = Icons.Filled.Group,
-                    title = "Belum ada anggota",
-                    message = "Siswa yang terdaftar akan muncul di sini.",
-                    modifier = Modifier.fillParentMaxSize(),
-                )
-            }
-            filteredMembers.isEmpty() -> item {
-                LmsEmptyState(
-                    icon = Icons.Filled.SearchOff,
-                    title = "Siswa tidak ditemukan",
-                    message = "Coba kata kunci atau filter yang lain.",
-                    modifier = Modifier.fillParentMaxSize(),
-                )
-            }
-
-            else -> items(filteredMembers, key = { it.id }) { member ->
-                MemberRow(member = member, modifier = Modifier.padding(horizontal = 20.dp))
+                else -> items(filteredMembers, key = { it.id }) { member ->
+                    MemberRow(member = member, modifier = Modifier.padding(horizontal = 20.dp))
+                }
             }
         }
     }
@@ -376,7 +414,8 @@ private const val NeedsAttentionThreshold = 30
 /**
  * Materi + Tugas merged into one topic-grouped list — iOS's Pembelajaran tab, teacher variant: no
  * per-row completion dot, deadlines always neutral (never "Terlambat"), and long-press drag-to-reorder
- * for the course's owner/co-teacher (`canReorder`). Rows don't navigate anywhere yet — Android has no
+ * for the course's owner/co-teacher (`canReorder`) — both within a topic's items and, via
+ * [ClassworkSectionList], across topics themselves. Rows don't navigate anywhere yet — Android has no
  * teacher-facing material/assignment detail screen (the student ones carry submission UI that doesn't
  * belong here).
  */
@@ -388,58 +427,68 @@ private fun MaterialsTab(
     error: String?,
     canReorder: Boolean,
     selectedTab: TeacherCourseTab,
+    isRefreshing: Boolean,
     onSelectTab: (TeacherCourseTab) -> Unit,
     onRetry: () -> Unit,
     onReorderSection: (ClassworkSection, List<ClassworkItem>) -> Unit,
+    onReorderSections: (List<ClassworkSection>) -> Unit,
+    onMoveClasswork: (ClassworkItem, ClassworkSection, ClassworkSection, Boolean) -> Unit,
+    onRequestMoveToTopic: (ClassworkItem, ClassworkSection) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        teacherCourseHeader(course = course, selectedTab = selectedTab, onSelectTab = onSelectTab)
+    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRetry, modifier = modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            teacherCourseHeader(course = course, selectedTab = selectedTab, onSelectTab = onSelectTab)
 
-        item {
-            Text(
-                text = "Materi Kelas",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        }
-
-        when {
-            isLoading && sections.isEmpty() -> item { LmsRowsShimmer(modifier = Modifier.fillParentMaxSize()) }
-
-            error != null && sections.isEmpty() -> item {
-                LmsErrorState(message = error, onRetry = onRetry, modifier = Modifier.fillParentMaxSize())
-            }
-
-            sections.isEmpty() -> item {
-                LmsEmptyState(
-                    icon = Icons.AutoMirrored.Filled.MenuBook,
-                    title = "Belum ada materi",
-                    message = "Materi dan tugas yang kamu buat akan muncul di sini.",
-                    modifier = Modifier.fillParentMaxSize(),
+            item {
+                Text(
+                    text = "Materi Kelas",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
 
-            else -> {
-                items(sections, key = { it.id }) { section ->
-                    ClassworkSectionCard(
-                        section = section,
-                        onOpenMaterial = {},
-                        onOpenAssignment = {},
-                        isTeacher = true,
-                        canReorder = canReorder,
-                        onReorder = { newOrder -> onReorderSection(section, newOrder) },
-                        modifier = Modifier.padding(horizontal = 16.dp),
+            when {
+                isLoading && sections.isEmpty() -> item { LmsRowsShimmer(modifier = Modifier.fillParentMaxSize()) }
+
+                error != null && sections.isEmpty() -> item {
+                    LmsErrorState(message = error, onRetry = onRetry, modifier = Modifier.fillParentMaxSize())
+                }
+
+                sections.isEmpty() -> item {
+                    LmsEmptyState(
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
+                        title = "Belum ada materi",
+                        message = "Materi dan tugas yang kamu buat akan muncul di sini.",
+                        modifier = Modifier.fillParentMaxSize(),
                     )
                 }
 
-                item { Spacer(Modifier.height(24.dp)) }
+                else -> {
+                    item {
+                        ClassworkSectionList(
+                            sections = sections,
+                            onOpenMaterial = {},
+                            onOpenAssignment = {},
+                            isTeacher = true,
+                            canReorderItems = canReorder,
+                            canReorderSections = canReorder,
+                            onReorderItems = onReorderSection,
+                            onReorderSections = onReorderSections,
+                            onMoveItemToSection = onMoveClasswork,
+                            onRequestMoveToTopic = onRequestMoveToTopic,
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                        )
+                    }
+
+                    item { Spacer(Modifier.height(24.dp)) }
+                }
             }
         }
     }
@@ -464,6 +513,7 @@ private fun GradesTab(
     progressTab: TabData<CourseProgressReport>,
     course: TeacherCourseDetail?,
     selectedTab: TeacherCourseTab,
+    isRefreshing: Boolean,
     onSelectTab: (TeacherCourseTab) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
@@ -472,6 +522,9 @@ private fun GradesTab(
     val report = progressTab.data
     var query by rememberSaveable { mutableStateOf("") }
     var sort by rememberSaveable { mutableStateOf(GradeSort.NONE) }
+
+    val progressByStudent = remember(report) { report?.rows.orEmpty().associateBy { it.student.id } }
+    val progressTotals = report?.totals ?: ProgressTotals()
 
     val filtered = remember(gradebook?.rows, query) {
         val rows = gradebook?.rows.orEmpty()
@@ -496,8 +549,9 @@ private fun GradesTab(
     // loading spinner or an error state would be misleading.
     val showSearch = gradebook != null && gradebook.rows.isNotEmpty() && gradebook.items.isNotEmpty()
 
+    PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRetry, modifier = modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -526,13 +580,13 @@ private fun GradesTab(
             },
         )
 
-        // Progress moved here from its own tab — a quiet overview above the gradebook, shown only
-        // once it has something to say. Loading/error states stay compact (no fillParentMaxSize)
-        // since this is now a sub-section, not the whole screen.
+        // Class-wide totals from the progress report — a quiet aggregate above the roster. Each
+        // student's own progress no longer gets a separate list; it now lives inside their Nilai
+        // card below (see GradebookStudentCard), opened via the same dropdown as their scores.
         when {
             progressTab.isLoading && !progressTab.loaded -> item { LmsRowsShimmer(count = 3) }
             report != null && report.rows.isNotEmpty() -> {
-                item { SectionLabel("Progres Belajar", modifier = Modifier.padding(horizontal = 20.dp)) }
+                item { SectionLabel("Ringkasan Kelas", modifier = Modifier.padding(horizontal = 20.dp)) }
                 item {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -542,21 +596,6 @@ private fun GradesTab(
                         StatTile(icon = Icons.Filled.Quiz, value = report.totals.quizzes, label = "Kuis", modifier = Modifier.weight(1f))
                         StatTile(icon = Icons.AutoMirrored.Filled.Assignment, value = report.totals.assignments, label = "Tugas", modifier = Modifier.weight(1f))
                     }
-                }
-
-                val needsAttention = report.rows.filter { it.progress < NeedsAttentionThreshold }
-                val rest = report.rows.filter { it.progress >= NeedsAttentionThreshold }
-
-                if (needsAttention.isNotEmpty()) {
-                    item { SectionLabel("Perlu Perhatian", modifier = Modifier.padding(horizontal = 20.dp)) }
-                    items(needsAttention, key = { "progress-${it.student.id}" }) { row ->
-                        StudentProgressRow(progress = row, totals = report.totals, modifier = Modifier.padding(horizontal = 20.dp))
-                    }
-                    item { SectionLabel("Siswa Lainnya", modifier = Modifier.padding(horizontal = 20.dp)) }
-                }
-
-                items(rest, key = { "progress-${it.student.id}" }) { row ->
-                    StudentProgressRow(progress = row, totals = report.totals, modifier = Modifier.padding(horizontal = 20.dp))
                 }
                 item { HorizontalDivider(color = DividerLight, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
             }
@@ -599,13 +638,53 @@ private fun GradesTab(
                         )
                     }
                 } else {
-                    items(sortedRows, key = { "grade-${it.student.id}" }) { row ->
-                        GradebookStudentCard(row = row, items = gradebook.items, modifier = Modifier.padding(horizontal = 20.dp))
+                    // Only group by "needs attention" under the default order — once a teacher picks
+                    // an explicit score sort, that ordering should win instead of being overridden by
+                    // a progress-based regrouping. Rows with no matching progress row (report still
+                    // loading, or roster mismatch) never count as needing attention.
+                    val needsAttention = if (sort == GradeSort.NONE) {
+                        sortedRows.filter { row -> (progressByStudent[row.student.id]?.progress ?: Int.MAX_VALUE) < NeedsAttentionThreshold }
+                    } else {
+                        emptyList()
+                    }
+
+                    if (needsAttention.isNotEmpty() && needsAttention.size < sortedRows.size) {
+                        item { SectionLabel("Perlu Perhatian", modifier = Modifier.padding(horizontal = 20.dp)) }
+                        items(needsAttention, key = { "grade-${it.student.id}" }) { row ->
+                            GradebookStudentCard(
+                                row = row,
+                                items = gradebook.items,
+                                progress = progressByStudent[row.student.id],
+                                totals = progressTotals,
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                            )
+                        }
+                        item { SectionLabel("Siswa Lainnya", modifier = Modifier.padding(horizontal = 20.dp)) }
+                        items(sortedRows - needsAttention, key = { "grade-${it.student.id}" }) { row ->
+                            GradebookStudentCard(
+                                row = row,
+                                items = gradebook.items,
+                                progress = progressByStudent[row.student.id],
+                                totals = progressTotals,
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                            )
+                        }
+                    } else {
+                        items(sortedRows, key = { "grade-${it.student.id}" }) { row ->
+                            GradebookStudentCard(
+                                row = row,
+                                items = gradebook.items,
+                                progress = progressByStudent[row.student.id],
+                                totals = progressTotals,
+                                modifier = Modifier.padding(horizontal = 20.dp),
+                            )
+                        }
                     }
                     item { Spacer(Modifier.height(72.dp)) } // clears the export FAB
                 }
             }
         }
+    }
     }
 }
 
