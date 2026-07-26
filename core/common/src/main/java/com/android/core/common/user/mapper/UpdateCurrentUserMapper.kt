@@ -23,7 +23,7 @@ object UpdateCurrentUserMapper {
 
     fun toRequest(domain: UpdateCurrentUserRequest): CurrentUserRequest {
         return CurrentUserRequest(
-            type = domain.type?.toTypeStringOrNull(),
+            type = domain.type.toTypePatchable(),
             user = domain.user?.let { user ->
                 UserRequest(
                     secondaryEmail = user.secondaryEmail.toPatchable(),
@@ -36,12 +36,15 @@ object UpdateCurrentUserMapper {
         )
     }
 
-    private fun UserType.toTypeStringOrNull(): String? {
+    // GENERAL (role di luar STUDENT/TEACHER/STAFF, mis. admin) WAJIB kirim `type` sebagai literal
+    // JSON null -- backend menolak request yg field `type`-nya hilang sama sekali dgn "invalid type"
+    // (lihat komentar di `CurrentUserRequest.type`).
+    private fun UserType?.toTypePatchable(): Patchable<String> {
         return when (this) {
-            UserType.STUDENT -> "STUDENT"
-            UserType.TEACHER -> "TEACHER"
-            UserType.STAFF -> "STAFF"
-            UserType.GENERAL -> null
+            UserType.STUDENT -> Patchable.Value("STUDENT")
+            UserType.TEACHER -> Patchable.Value("TEACHER")
+            UserType.STAFF -> Patchable.Value("STAFF")
+            UserType.GENERAL, null -> Patchable.Null
         }
     }
 

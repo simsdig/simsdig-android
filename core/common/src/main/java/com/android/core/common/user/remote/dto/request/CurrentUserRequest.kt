@@ -7,8 +7,14 @@ data class CurrentUserRequest(
 	@field:SerializedName("profile")
 	val profile: ProfileRequest? = null,
 
+	// PATCH /users/me's request schema is a `type`-discriminated oneOf across 4 branches
+	// (STUDENT/TEACHER/STAFF/Basic) and marks `type` `required` in EVERY branch -- the Basic
+	// (non-student/teacher/staff account) branch requires it present as literal JSON `null`, not
+	// omitted. Plain `String?` would get silently omitted when null (see
+	// `PatchableTypeAdapterFactory`'s "omit non-Patchable null" rule), which matches no oneOf
+	// branch and the backend rejects the request. Patchable lets us always send the key.
 	@field:SerializedName("type")
-	val type: String? = null,
+	val type: Patchable<String> = Patchable.Unset,
 
 	@field:SerializedName("user")
 	val user: UserRequest? = null

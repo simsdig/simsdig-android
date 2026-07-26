@@ -20,6 +20,13 @@ class UpdateCurrentUserMapperTest {
         .registerTypeAdapterFactory(PatchableTypeAdapterFactory())
         .create()
 
+    // Mirrors the REAL production Gson (`core:network` `NetworkModule`), which does NOT call
+    // `.serializeNulls()`. The tests above use a separate `.serializeNulls()` Gson and would not
+    // have caught the "type" field silently vanishing in actual network requests.
+    private val prodGson = GsonBuilder()
+        .registerTypeAdapterFactory(PatchableTypeAdapterFactory())
+        .create()
+
     @Test
     fun `unset fields are absent from JSON`() {
         val request = UpdateCurrentUserRequest(
@@ -186,5 +193,38 @@ class UpdateCurrentUserMapperTest {
         assertFalse("hobby should be absent for teacher", json.has("hobby"))
         assertFalse("dream should be absent for teacher", json.has("dream"))
         assertFalse("kpsPkh should be absent for teacher", json.has("kpsPkh"))
+    }
+
+    @Test
+    fun `GENERAL role sends type as literal null, not omitted, under the production Gson config`() {
+        val request = UpdateCurrentUserRequest(type = UserType.GENERAL)
+
+        val dto = UpdateCurrentUserMapper.toRequest(request)
+        val json = prodGson.toJsonTree(dto).asJsonObject
+
+        assertTrue("type key must be present so the backend's oneOf discriminator can match the " +
+            "Basic-profile branch", json.has("type"))
+        assertTrue("type must be JSON null for GENERAL", json.get("type").isJsonNull)
+        assertFalse("profile must be absent for GENERAL (no student/teacher/staff profile)", json.has("profile"))
+    }
+
+    @Test
+    fun `STUDENT TEACHER STAFF still send their literal type string under the production Gson config`() {
+        listOf(UserType.STUDENT to "STUDENT", UserType.TEACHER to "TEACHER", UserType.STAFF to "STAFF")
+            .forEach { (type, expected) ->
+                val request = UpdateCurrentUserRequest(
+                    type = type,
+                    profile = when (type) {
+                        UserType.STUDENT -> UpdateUserProfile.Student()
+                        UserType.TEACHER -> UpdateUserProfile.Teacher()
+                        else -> UpdateUserProfile.Staff()
+                    }
+                )
+
+                val dto = UpdateCurrentUserMapper.toRequest(request)
+                val json = prodGson.toJsonTree(dto).asJsonObject
+
+                assertEquals(expected, json.get("type").asString)
+            }
     }
 }

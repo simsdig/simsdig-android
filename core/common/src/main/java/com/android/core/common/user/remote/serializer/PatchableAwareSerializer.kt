@@ -23,7 +23,7 @@ class PatchableTypeAdapterFactory : TypeAdapterFactory {
 
         return object : TypeAdapter<T>() {
             override fun write(out: JsonWriter, value: T?) {
-                if (value == null) { out.nullValue(); return }
+                if (value == null) { out.writeExplicitNull(); return }
                 out.beginObject()
                 var klass: Class<*>? = value.javaClass
                 while (klass != null && klass != Any::class.java) {
@@ -42,13 +42,13 @@ class PatchableTypeAdapterFactory : TypeAdapterFactory {
                             is Patchable.Unset -> { /* omit key */ }
                             is Patchable.Null -> {
                                 out.name(serializedName)
-                                out.nullValue()
+                                out.writeExplicitNull()
                             }
                             is Patchable.Value<*> -> {
                                 out.name(serializedName)
                                 val inner = fieldValue.value
                                 if (inner == null) {
-                                    out.nullValue()
+                                    out.writeExplicitNull()
                                 } else {
                                     gson.toJson(inner, inner.javaClass, out)
                                 }
@@ -70,5 +70,22 @@ class PatchableTypeAdapterFactory : TypeAdapterFactory {
                 return null
             }
         } as TypeAdapter<T>
+    }
+}
+
+/**
+ * [JsonWriter.nullValue] silently drops the preceding [JsonWriter.name] too when the writer's
+ * `serializeNulls` is off (the app's shared production Gson has it off by default so unrelated
+ * request bodies don't grow stray `"field":null` noise) -- so a plain `out.nullValue()` here would
+ * never actually reach the wire, defeating the whole point of the explicit [Patchable.Null] /
+ * `Value(null)` sentinels. Flip the writer's own flag just for this one write.
+ */
+private fun JsonWriter.writeExplicitNull() {
+    val original = serializeNulls
+    serializeNulls = true
+    try {
+        nullValue()
+    } finally {
+        serializeNulls = original
     }
 }
