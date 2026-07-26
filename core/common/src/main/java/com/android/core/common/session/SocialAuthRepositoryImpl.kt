@@ -19,8 +19,15 @@ class SocialAuthRepositoryImpl(
             )
 
             // 401 = ID token invalid OR the Google account is not linked to a Core account.
+            // A "signup disabled" message specifically means no Core account exists for this
+            // identity at all (self-registration is off) — distinct from a stale/invalid token.
             if (response.code() == HTTP_UNAUTHORIZED) {
-                return Resource.Error(ACCOUNT_NOT_LINKED)
+                val message = extractMessage(response.errorBody()?.string())
+                return if (message == SIGNUP_DISABLED_MESSAGE) {
+                    Resource.Error(ACCOUNT_NOT_REGISTERED)
+                } else {
+                    Resource.Error(ACCOUNT_NOT_LINKED)
+                }
             }
 
             if (!response.isSuccessful) {
@@ -45,6 +52,9 @@ class SocialAuthRepositoryImpl(
 
     private companion object {
         const val HTTP_UNAUTHORIZED = 401
+        // Better Auth's generic OAuth link error message for this specific case — self-registration
+        // is disabled server-side, so no account exists yet for this identity.
+        const val SIGNUP_DISABLED_MESSAGE = "signup disabled"
         // Inlined error strings, matching AuthRepositoryImpl (keeps :core:common free of a :data dep).
         const val EMPTY_RESPONSE = "Data tidak ditemukan"
         const val SERVER_ERROR = "Terjadi kesalahan server"
@@ -53,6 +63,18 @@ class SocialAuthRepositoryImpl(
         const val ACCOUNT_NOT_LINKED =
             "Akun Google belum tertaut atau token tidak valid. Tautkan akun Google Anda di web " +
                 "(Profil > Koneksi Akun Pribadi), lalu coba lagi."
+        const val ACCOUNT_NOT_REGISTERED =
+            "Akun ini belum terdaftar di sekolah. Hubungi pihak sekolah untuk mendaftarkan atau " +
+                "menautkan akun Anda terlebih dahulu."
+    }
+}
+
+private fun extractMessage(body: String?): String? {
+    if (body.isNullOrBlank()) return null
+    return try {
+        JSONObject(body).optString("message", "").ifBlank { null }
+    } catch (_: Exception) {
+        null
     }
 }
 

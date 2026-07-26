@@ -17,6 +17,7 @@ androidxJunit = "1.3.0"
 espressoCore = "3.7.0"
 mockk = "1.13.12"
 turbine = "1.1.0"
+json = "20231013"
 
 # Lifecycle & Activity
 lifecycleRuntime = "2.10.0"
@@ -185,6 +186,9 @@ androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-co
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 mockk-android = { module = "io.mockk:mockk-android", version.ref = "mockk" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
+# Real org.json impl for unit tests — the JVM unit-test classpath otherwise gets AGP's throwing
+# android.jar stub for org.json.JSONObject, which breaks any repository code that parses error bodies.
+json = { module = "org.json:json", version.ref = "json" }
 androidx-compose-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayout" }
 androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
 vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref = "vico" }
@@ -217,8 +221,8 @@ coil = ["coil-compose", "coil-network-okhttp"]
 credential-manager = ["androidx-credentials", "androidx-credentials-play-services-auth", "google-identity-googleid", "play-services-auth"]
 # CameraX stack (preview + analysis) for the lesson-attendance QR scanner.
 camerax = ["androidx-camera-core", "androidx-camera-camera2", "androidx-camera-lifecycle", "androidx-camera-view"]
-# JVM unit-test stack (mockk + coroutines-test + turbine).
-unit-test = ["junit", "mockk", "kotlinx-coroutines-test", "turbine"]
+# JVM unit-test stack (mockk + coroutines-test + turbine + real org.json impl).
+unit-test = ["junit", "mockk", "kotlinx-coroutines-test", "turbine", "json"]
 # Instrumented android-test stack.
 android-test = ["androidx-junit", "androidx-espresso-core"]
 
