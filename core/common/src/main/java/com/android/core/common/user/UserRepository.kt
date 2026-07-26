@@ -10,6 +10,6 @@ interface UserRepository {
     suspend fun getCurrentUser(forceRefresh: Boolean = false): Resource<CurrentUser>
     suspend fun getUserType(): UserType
     suspend fun updateCurrentUser(request: UpdateCurrentUserRequest): Resource<CurrentUser>
-    suspend fun uploadImage(image: String, filename: String = "profile_image.jpg"): Resource<UploadImage>
+    suspend fun uploadImage(imageBytes: ByteArray, filename: String = "profile_image.jpg"): Resource<UploadImage>
     fun clearCache()
 }

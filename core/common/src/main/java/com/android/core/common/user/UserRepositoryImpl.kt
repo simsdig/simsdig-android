@@ -14,7 +14,6 @@ import com.android.core.common.user.model.UserType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
-import android.util.Base64
 import android.util.Log
 import kotlinx.coroutines.delay
 import org.json.JSONObject
@@ -110,10 +109,8 @@ class UserRepositoryImpl(
         }
     }
 
-    override suspend fun uploadImage(image: String, filename: String): Resource<UploadImage> {
+    override suspend fun uploadImage(imageBytes: ByteArray, filename: String): Resource<UploadImage> {
         return try {
-            val imageBytes = Base64.decode(image, Base64.DEFAULT)
-
             val requestBody = imageBytes.toRequestBody(
                 contentType = "image/jpeg".toMediaTypeOrNull(),
                 offset = 0,

@@ -9,10 +9,10 @@ import kotlinx.coroutines.flow.flow
 class UploadImageUseCase(
     private val userRepository: UserRepository
 ) {
-    operator fun invoke(image: String, filename: String = "profile_image.jpg"): Flow<Resource<UploadImage>> = flow {
+    operator fun invoke(imageBytes: ByteArray, filename: String = "profile_image.jpg"): Flow<Resource<UploadImage>> = flow {
         emit(Resource.Loading())
 
-        val result = userRepository.uploadImage(image, filename)
+        val result = userRepository.uploadImage(imageBytes, filename)
         emit(result)
     }
 }

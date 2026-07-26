@@ -540,22 +540,8 @@ fun EditProfileContent(
                 bitmap = uiState.tempCropBitmap,
                 onDismiss = { actions.onDismissCropDialog() },
                 onCropComplete = { croppedBitmap ->
-                    try {
-                        val outputStream = java.io.ByteArrayOutputStream()
-                        var quality = 90
-                        var imageBytes: ByteArray
-                        do {
-                            outputStream.reset()
-                            croppedBitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, quality, outputStream)
-                            imageBytes = outputStream.toByteArray()
-                            quality -= 10
-                        } while (imageBytes.size > 5 * 1024 * 1024 && quality > 10)
-                        outputStream.close()
-                        croppedBitmap.recycle()
-                        actions.onImageCropped(imageBytes, uiState.tempFileName)
-                    } catch (e: Exception) {
-                        actions.onDismissCropDialog()
-                    }
+                    // JPEG re-encoding is CPU-bound; the ViewModel does it off the main thread.
+                    actions.onImageCropped(croppedBitmap, uiState.tempFileName)
                 }
             )
         }

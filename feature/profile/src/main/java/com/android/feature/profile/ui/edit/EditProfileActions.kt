@@ -1,5 +1,6 @@
 package com.android.feature.profile.ui.edit
 
+import android.graphics.Bitmap
 import com.android.core.common.user.model.LocationItem
 import com.android.core.common.user.model.LocationLevel
 
@@ -32,5 +33,5 @@ data class EditProfileActions(
     val onDismissCountryPicker: () -> Unit,
     val onRetryCountriesLoad: () -> Unit,
     val onDismissCropDialog: () -> Unit,
-    val onImageCropped: (ByteArray, String) -> Unit,
+    val onImageCropped: (Bitmap, String) -> Unit,
 )

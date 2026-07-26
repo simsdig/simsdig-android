@@ -1,7 +1,6 @@
 package com.android.feature.profile.ui.edit
 
 import android.graphics.Bitmap
-import android.util.Base64
 import android.util.Patterns
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.ViewModel
@@ -32,12 +31,14 @@ import com.android.feature.profile.domain.usecase.location.GetVillagesUseCase
 import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.core.common.user.UpdateCurrentUserUseCase
 import com.android.core.common.user.UploadImageUseCase
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class EditProfileViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
@@ -171,9 +172,37 @@ class EditProfileViewModel(
         }
     }
 
-    fun imageCropped(imageBytes: ByteArray, filename: String) {
-        uploadImage(imageBytes, filename)
+    fun imageCropped(bitmap: Bitmap, filename: String) {
         _uiState.update { it.copy(isCropDialogVisible = false, tempCropBitmap = null) }
+        viewModelScope.launch {
+            val imageBytes = try {
+                // JPEG re-encoding (possibly several passes to hit the 5 MB cap) is CPU-bound and
+                // was previously done synchronously on the caller's thread (a Compose click
+                // handler), freezing the UI while it ran. Push it off the main thread.
+                withContext(Dispatchers.Default) { compressToJpeg(bitmap) }
+            } catch (e: Exception) {
+                _effect.trySend(EditProfileEffect.ShowToast("Gagal memproses gambar", true))
+                return@launch
+            }
+            uploadImage(imageBytes, filename)
+        }
+    }
+
+    private fun compressToJpeg(bitmap: Bitmap): ByteArray {
+        try {
+            val outputStream = java.io.ByteArrayOutputStream()
+            var quality = 90
+            var imageBytes: ByteArray
+            do {
+                outputStream.reset()
+                bitmap.compress(Bitmap.CompressFormat.JPEG, quality, outputStream)
+                imageBytes = outputStream.toByteArray()
+                quality -= 10
+            } while (imageBytes.size > 5 * 1024 * 1024 && quality > 10)
+            return imageBytes
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     fun clearToasts() {}
@@ -703,41 +732,39 @@ class EditProfileViewModel(
         }
     }
 
-    private fun uploadImage(imageBytes: ByteArray, filename: String) {
-        viewModelScope.launch {
-            val maxSizeBytes = 5 * 1024 * 1024
-            if (imageBytes.size > maxSizeBytes) {
-                _effect.trySend(EditProfileEffect.ShowToast("Ukuran file terlalu besar. Maksimal 5 MB", true))
-                return@launch
-            }
+    private suspend fun uploadImage(imageBytes: ByteArray, filename: String) {
+        val maxSizeBytes = 5 * 1024 * 1024
+        if (imageBytes.size > maxSizeBytes) {
+            _effect.trySend(EditProfileEffect.ShowToast("Ukuran file terlalu besar. Maksimal 5 MB", true))
+            return
+        }
 
-            _uiState.update { it.copy(isUploadingImage = true) }
+        _uiState.update { it.copy(isUploadingImage = true) }
 
-            try {
-                val base64Image = Base64.encodeToString(imageBytes, Base64.NO_WRAP)
-
-                uploadImageUseCase(base64Image, filename).collect { resource ->
-                    when (resource) {
-                        is Resource.Loading -> {}
-                        is Resource.Success -> {
-                            loadCurrentUser(forceRefresh = true)
-                            resource.data?.uploadImage?.let { imageUrl ->
-                                sessionRepository.saveUserProfile(Constant.getAssetUrl(imageUrl))
-                            }
-                            _uiState.update { it.copy(isUploadingImage = false) }
-                            _effect.trySend(EditProfileEffect.ShowToast("Foto berhasil diperbarui"))
+        try {
+            // Uploaded as raw bytes over multipart (see UserApiService.uploadImage) -- no need to
+            // Base64-encode here just to have the repository immediately Base64-decode it back.
+            uploadImageUseCase(imageBytes, filename).collect { resource ->
+                when (resource) {
+                    is Resource.Loading -> {}
+                    is Resource.Success -> {
+                        loadCurrentUser(forceRefresh = true)
+                        resource.data?.uploadImage?.let { imageUrl ->
+                            sessionRepository.saveUserProfile(Constant.getAssetUrl(imageUrl))
                         }
-                        is Resource.Error -> {
-                            _uiState.update { it.copy(isUploadingImage = false) }
-                            _effect.trySend(EditProfileEffect.ShowToast(resource.message ?: "Gagal mengunggah gambar", true))
-                        }
-                        else -> {}
+                        _uiState.update { it.copy(isUploadingImage = false) }
+                        _effect.trySend(EditProfileEffect.ShowToast("Foto berhasil diperbarui"))
                     }
+                    is Resource.Error -> {
+                        _uiState.update { it.copy(isUploadingImage = false) }
+                        _effect.trySend(EditProfileEffect.ShowToast(resource.message ?: "Gagal mengunggah gambar", true))
+                    }
+                    else -> {}
                 }
-            } catch (e: Exception) {
-                _uiState.update { it.copy(isUploadingImage = false) }
-                _effect.trySend(EditProfileEffect.ShowToast(e.message ?: "Terjadi kesalahan", true))
             }
+        } catch (e: Exception) {
+            _uiState.update { it.copy(isUploadingImage = false) }
+            _effect.trySend(EditProfileEffect.ShowToast(e.message ?: "Terjadi kesalahan", true))
         }
     }
 
