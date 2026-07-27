@@ -32,12 +32,23 @@ internal data class ExamStatusVisual(val label: String, val color: Color)
  * The single "what should the student do next" signal for an exam card, derived from
  * [Exam.displayStatus] plus the student's own [Exam.attempt] — never displayStatus alone, since a
  * student who already started an ONGOING exam should show their attempt state, not "sedang berlangsung".
+ *
+ * Exception: an attempt can be left IN_PROGRESS forever — the backend never auto-transitions it
+ * once the window closes (`Exam.dueAt`/`status=CLOSED`), it only stops accepting new answers. Once
+ * [Exam.displayStatus] is FINISHED, an IN_PROGRESS attempt means the student ran out of time
+ * without submitting, not that work is still ongoing.
  */
 internal fun Exam.statusVisual(): ExamStatusVisual {
     val currentAttempt = attempt
     if (currentAttempt != null) {
+        val expired = displayStatus == ExamDisplayStatus.FINISHED
         return when (currentAttempt.status) {
-            ExamAttemptStatus.IN_PROGRESS -> ExamStatusVisual("Sedang dikerjakan", ExamColors.Info)
+            ExamAttemptStatus.IN_PROGRESS ->
+                if (expired) {
+                    ExamStatusVisual("Waktu habis", ExamColors.Warning)
+                } else {
+                    ExamStatusVisual("Sedang dikerjakan", ExamColors.Info)
+                }
             ExamAttemptStatus.SUBMITTED -> ExamStatusVisual("Menunggu penilaian", ExamColors.Warning)
             ExamAttemptStatus.GRADED -> ExamStatusVisual("Selesai dinilai", ExamColors.Success)
             ExamAttemptStatus.LOCKED -> ExamStatusVisual("Terkunci", ExamColors.Muted)

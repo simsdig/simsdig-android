@@ -38,6 +38,10 @@ dependencies {
     // Networking — reuse the shared Retrofit/OkHttp/Gson via Koin qualifiers (no :data / :core:network dep)
     implementation(libs.bundles.retrofit)
 
+    // DataStore — reuse the shared DataStore<Preferences> instance from core.common.di.dataStoreModule
+    // (device-id persistence for exam attempt device binding, AND-48).
+    implementation(libs.androidx.datastore.preferences)
+
     // Koin
     implementation(libs.bundles.koin)
 
