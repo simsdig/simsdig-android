@@ -39,6 +39,8 @@ import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Secondary
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.core.common.access.Ability
+import com.android.core.common.access.AccessCatalog
 import com.android.core.common.user.model.UserType
 import com.android.core.common.session.SessionRepository
 import org.koin.compose.koinInject
@@ -66,17 +68,19 @@ fun BottomBar(
     val userType by sessionRepository.getUserTypeFlow()
         .collectAsState(initial = null)
 
+    val ability by sessionRepository.getAbilityFlow()
+        .collectAsState(initial = Ability.EMPTY)
+
     val userTypeEnum = UserType.fromString(userType)
-    val isStudent = userTypeEnum == UserType.STUDENT
-    val isTeacher = userTypeEnum == UserType.TEACHER
     // Presensi pelajaran via QR scan is a student self-service action; guru, staf, & role umum
     // (general) tidak punya kelas untuk di-presensi, jadi tombol scan tengah disembunyikan untuk mereka.
     val showScanButton = userTypeEnum == UserType.STUDENT
 
-    val navigationItems = remember(userPermissions, userType) {
+    val navigationItems = remember(userPermissions, ability) {
         allNavigationItems.filter { item ->
-            // LMS "Kelas" tab is visible to students (their own classes) and teachers (classes they teach).
-            if (item.screen == Screen.Kelas && !(isStudent || isTeacher)) return@filter false
+            // LMS "Kelas" tab: visible to whoever holds access:course (students/teachers via
+            // own:course/submit:coursework, admins via manage:course) — see AND-56.
+            if (item.screen == Screen.Kelas && !ability.can(AccessCatalog.accessCourse)) return@filter false
             val required = item.requiredPermissions
             if (required == null) true
             else "manage:all" in userPermissions || required.any { it in userPermissions }
