@@ -63,7 +63,7 @@ fun TeacherCourseSettingsScreen(
                     if (idx >= 0 && cursor.moveToFirst()) name = cursor.getString(idx) ?: name
                 }
                 val bytes = resolver.openInputStream(it)?.use { input -> input.readBytes() }
-                if (bytes != null) viewModel.pickCover(bytes, name, mime)
+                if (bytes != null) viewModel.pickCover(bytes, name, mime, it)
             }
         }
     }

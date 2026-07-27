@@ -1,8 +1,8 @@
 package com.android.feature.lms.ui.teacher.coursesettings
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.core.common.Constant
 import com.android.core.common.Resource
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
@@ -58,7 +58,7 @@ class TeacherCourseSettingsViewModel(
         if (text.length <= MAX_DESCRIPTION_LENGTH) _uiState.update { it.copy(descriptionInput = text) }
     }
 
-    fun pickCover(bytes: ByteArray, fileName: String, mimeType: String) {
+    fun pickCover(bytes: ByteArray, fileName: String, mimeType: String, localPreviewUri: Uri) {
         val normalized = SubmissionFileType.normalize(mimeType)
         if (normalized !in ALLOWED_COVER_MIME_TYPES) {
             _effect.trySend(TeacherCourseSettingsEffect.ShowToast("Format gambar tidak didukung. Gunakan JPG, PNG, atau WEBP."))
@@ -71,7 +71,6 @@ class TeacherCourseSettingsViewModel(
                 fileSize = bytes.size.toLong(),
                 type = "COURSE",
                 fileType = normalized,
-                acl = "public-read",
             )
             createPresignedUrlUseCase(request).collect { resource ->
                 when (resource) {
@@ -86,9 +85,15 @@ class TeacherCourseSettingsViewModel(
                         }
                         val uploaded = uploadToStorage(uploadUrl, bytes, normalized)
                         if (uploaded) {
-                            val preview = resource.data?.fileUrl?.let(Constant::getAssetUrl)
+                            // The presigned previewUrl now requires session auth (CR-485) and Coil's
+                            // default loader isn't authenticated, so show the locally-picked image
+                            // instead of round-tripping to the network for this pending preview.
                             _uiState.update {
-                                it.copy(isUploadingCover = false, pendingCoverKey = key, pendingCoverPreview = preview)
+                                it.copy(
+                                    isUploadingCover = false,
+                                    pendingCoverKey = key,
+                                    pendingCoverPreview = localPreviewUri.toString(),
+                                )
                             }
                         } else {
                             _uiState.update { it.copy(isUploadingCover = false) }
@@ -208,7 +213,6 @@ class TeacherCourseSettingsViewModel(
                 .url(url)
                 .put(body)
                 .addHeader("Content-Type", mimeType)
-                .addHeader("x-amz-acl", "public-read")
                 .build()
             try {
                 uploadOkHttpClient.newCall(request).execute().use { it.isSuccessful }

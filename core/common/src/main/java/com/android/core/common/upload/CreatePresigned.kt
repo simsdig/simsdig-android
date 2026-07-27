@@ -5,5 +5,4 @@ data class CreatePresigned(
     val fileSize: Long? = null,
     val type: String? = null,
     val fileType: String? = null,
-    val acl: String? = null
 )

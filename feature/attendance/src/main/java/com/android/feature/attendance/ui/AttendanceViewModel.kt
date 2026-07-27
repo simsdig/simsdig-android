@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.attendance.util.LocationService
-import com.android.core.common.Constant
 import com.android.core.common.Resource
 import com.android.feature.attendance.domain.model.AttendanceMethod
 import com.android.feature.attendance.domain.model.AttendanceStatus
@@ -909,7 +908,6 @@ class AttendanceViewModel(
                 fileSize = bytes.size.toLong(),
                 type = "ATTENDANCE",
                 fileType = "image/jpeg",
-                acl = "public-read"
             )
 
             createPresignedUrlUseCase(reqPresigned).collect { resource ->
@@ -917,14 +915,16 @@ class AttendanceViewModel(
                     is Resource.Loading -> {}
                     is Resource.Success -> {
                         val uploadUrl = resource.data?.uploadUrl
-                        val fileUrl = resource.data?.fileUrl
+                        // Staged/authenticated route (CR-485), not a durable CDN URL — sent as-is in
+                        // the clock-in/out request so the server can promote it.
+                        val previewUrl = resource.data?.previewUrl
                         if (uploadUrl != null) {
-                            val uploadSuccess = uploadFileToUrl(uploadUrl, bytes, "image/jpeg", "public-read")
+                            val uploadSuccess = uploadFileToUrl(uploadUrl, bytes, "image/jpeg")
                             if (uploadSuccess) {
                                 _uiState.update {
                                     it.copy(
                                         isUploadingPhoto = false,
-                                        uploadedPhotoUrl = fileUrl?.let { url -> Constant.getAssetUrl(url) }
+                                        uploadedPhotoUrl = previewUrl
                                     )
                                 }
                                 _effect.trySend(
@@ -962,22 +962,16 @@ class AttendanceViewModel(
         url: String,
         file: ByteArray,
         mimeType: String,
-        acl: String? = null
     ): Boolean = withContext(Dispatchers.IO) {
         try {
             val contentType = mimeType.ifEmpty { "application/octet-stream" }
             val requestBody = file.toRequestBody(contentType.toMediaTypeOrNull())
 
-            val requestBuilder = Request.Builder()
+            val request = Request.Builder()
                 .url(url)
                 .put(requestBody)
                 .addHeader("Content-Type", contentType)
-
-            if (!acl.isNullOrEmpty()) {
-                requestBuilder.addHeader("x-amz-acl", acl)
-            }
-
-            val request = requestBuilder.build()
+                .build()
             val response = uploadOkHttpClient.newCall(request).execute()
             response.use { it.isSuccessful }
         } catch (e: Exception) {

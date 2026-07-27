@@ -1,7 +1,6 @@
 package com.android.feature.lms.data.repository
 
 import android.util.Log
-import com.android.core.common.Constant
 import com.android.core.common.Resource
 import com.android.feature.lms.data.mapper.toDetail
 import com.android.feature.lms.data.mapper.toDomain
@@ -90,11 +89,10 @@ class LmsRepositoryImpl(
                     fileSize = file.bytes.size.toLong(),
                     type = "SUBMISSION",
                     fileType = file.mimeType,
-                    acl = "public-read",
                 )
             )
             val presigned = presignedResp.body()?.result
-            Log.d(TAG, "1/presigned code=${presignedResp.code()} fileUrl=${presigned?.fileUrl} key=${presigned?.key}")
+            Log.d(TAG, "1/presigned code=${presignedResp.code()} previewUrl=${presigned?.previewUrl} key=${presigned?.key}")
             if (!presignedResp.isSuccessful || presigned?.uploadUrl.isNullOrEmpty()) {
                 emit(Resource.Error(stepError("presigned", presignedResp, ERR_UPLOAD))); return@flow
             }
@@ -117,7 +115,10 @@ class LmsRepositoryImpl(
             // 4. Attach the uploaded file to the submission.
             val attachBody = AddAttachmentRequestDto(
                 kind = "FILE",
-                fileUrl = presigned.fileUrl?.let { Constant.getAssetUrl(it) }.orEmpty(),
+                // Staged/authenticated route (CR-485), not a durable CDN URL — sent as-is so the
+                // server can promote it; do NOT wrap with Constant.getAssetUrl (that assumes a
+                // public CDN-relative path, which this no longer is).
+                fileUrl = presigned.previewUrl.orEmpty(),
                 fileName = file.fileName,
                 fileSize = file.bytes.size.toLong(),
                 mimeType = file.mimeType,
@@ -151,7 +152,6 @@ class LmsRepositoryImpl(
                 .url(url)
                 .put(body)
                 .addHeader("Content-Type", contentType)
-                .addHeader("x-amz-acl", "public-read")
                 .build()
             try {
                 uploadClient.newCall(request).execute().use { resp ->

@@ -33,7 +33,6 @@ data class PresignedRequestDto(
     @SerializedName("fileSize") val fileSize: Long,
     @SerializedName("type") val type: String,
     @SerializedName("fileType") val fileType: String,
-    @SerializedName("acl") val acl: String,
 )
 
 data class PresignedResponseDto(
@@ -44,14 +43,17 @@ data class PresignedResponseDto(
 
 data class PresignedResultDto(
     @SerializedName("uploadUrl") val uploadUrl: String? = null,
-    @SerializedName("fileUrl") val fileUrl: String? = null,
+    // Same-origin authenticated route (/api/files/<key>) for a still-staged object (CR-485) — not a
+    // durable public URL. Sent straight through as `fileUrl` below so the server can promote it.
+    @SerializedName("previewUrl") val previewUrl: String? = null,
     @SerializedName("key") val key: String? = null,
 )
 
 // ---- Submission write payloads (matches POST /assignment-submissions/{id}/attachments) ----
 
 // `kind` is REQUIRED by the backend (enum FILE|LINK); omitting it → 400. `key` is not part of the
-// attachment schema (backend ignores it), so file identity travels via fileUrl.
+// attachment schema (backend ignores it), so file identity travels via fileUrl — which post-CR-485
+// must carry the staged `previewUrl`, not a permanent CDN URL, so the server can promote it.
 data class AddAttachmentRequestDto(
     @SerializedName("kind") val kind: String = "FILE",
     @SerializedName("fileUrl") val fileUrl: String,
