@@ -2,6 +2,7 @@ package com.android.feature.cbt.data.remote
 
 import com.android.feature.cbt.data.remote.dto.CbtListResponse
 import com.android.feature.cbt.data.remote.dto.CbtObjectResponse
+import com.android.feature.cbt.data.remote.dto.ExamAttemptAutosaveRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptStartRequestDto
@@ -10,6 +11,7 @@ import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -49,6 +51,26 @@ interface CbtApiService {
      */
     @GET("api/exam-attempts/{attemptId}")
     suspend fun getExamAttempt(
+        @Path("attemptId") attemptId: String,
+    ): Response<CbtObjectResponse<ExamAttemptDetailDto>>
+
+    /**
+     * Autosave (AND-50): upserts only the answers in the body, keyed by `examQuestionId` — a partial
+     * batch is safe to resend. 204 on success. Allowed only while IN_PROGRESS; 400 once submitted or
+     * past `dueAt` outside a 30s grace window. See CbtErrors.saveAnswersErrorMessage.
+     */
+    @PATCH("api/exam-attempts/{attemptId}")
+    suspend fun saveExamAnswers(
+        @Path("attemptId") attemptId: String,
+        @Body body: ExamAttemptAutosaveRequestDto,
+    ): Response<Unit>
+
+    /**
+     * Finalizes an IN_PROGRESS attempt (AND-50); no body — it grades whatever answers were already
+     * autosaved. 400 if already SUBMITTED/GRADED. See CbtErrors.submitErrorMessage.
+     */
+    @POST("api/exam-attempts/{attemptId}/submit")
+    suspend fun submitExamAttempt(
         @Path("attemptId") attemptId: String,
     ): Response<CbtObjectResponse<ExamAttemptDetailDto>>
 }

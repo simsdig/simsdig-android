@@ -1,7 +1,12 @@
 package com.android.feature.cbt.ui.examrunner
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -11,9 +16,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.android.core.designsystem.theme.Error
 import com.android.feature.cbt.navigation.CbtRoutes
+import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -30,6 +38,22 @@ fun ExamRunnerScreen(
 
     LaunchedEffect(examId, attemptId) {
         viewModel.start(examId = examId, attemptId = attemptId)
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.effect.collectLatest { effect ->
+            when (effect) {
+                is ExamRunnerEffect.NavigateToResult -> {
+                    showFinishConfirm = false
+                    // Clears Detail/Start too, not just Runner — their exam/attempt status is now
+                    // stale, so backing out of the result screen should land straight on the list
+                    // (which refreshes itself on resume) rather than through screens showing old data.
+                    navController.navigate(CbtRoutes.examResult(effect.examId)) {
+                        popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
+                    }
+                }
+            }
+        }
     }
 
     // A live exam is easy to back out of by accident (system gesture/button); confirm first rather
@@ -58,28 +82,34 @@ fun ExamRunnerScreen(
     if (showFinishConfirm) {
         val unanswered = uiState.unansweredCount
         AlertDialog(
-            onDismissRequest = { showFinishConfirm = false },
+            onDismissRequest = { if (!uiState.isSubmitting) showFinishConfirm = false },
             title = { Text("Selesaikan ujian?") },
             text = {
-                Text(
-                    if (unanswered > 0) {
-                        "Masih ada $unanswered soal yang belum kamu jawab. Setelah diselesaikan, jawaban tidak bisa diubah lagi."
-                    } else {
-                        "Semua soal sudah kamu jawab. Setelah diselesaikan, jawaban tidak bisa diubah lagi."
-                    },
-                )
+                Column {
+                    Text(
+                        if (unanswered > 0) {
+                            "Masih ada $unanswered soal yang belum kamu jawab. Setelah diselesaikan, jawaban tidak bisa diubah lagi."
+                        } else {
+                            "Semua soal sudah kamu jawab. Setelah diselesaikan, jawaban tidak bisa diubah lagi."
+                        },
+                    )
+                    if (uiState.submitError != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(text = uiState.submitError.orEmpty(), color = Error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showFinishConfirm = false
-                    viewModel.finish()
-                    navController.navigate(CbtRoutes.examResult(examId)) {
-                        popUpTo(CbtRoutes.EXAM_RUNNER) { inclusive = true }
+                TextButton(onClick = viewModel::submit, enabled = !uiState.isSubmitting) {
+                    if (uiState.isSubmitting) {
+                        CircularProgressIndicator(modifier = Modifier.height(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text(if (uiState.submitError != null) "Coba lagi" else "Ya, selesaikan")
                     }
-                }) { Text("Ya, selesaikan") }
+                }
             },
             dismissButton = {
-                TextButton(onClick = { showFinishConfirm = false }) { Text("Batal") }
+                TextButton(onClick = { showFinishConfirm = false }, enabled = !uiState.isSubmitting) { Text("Batal") }
             },
         )
     }

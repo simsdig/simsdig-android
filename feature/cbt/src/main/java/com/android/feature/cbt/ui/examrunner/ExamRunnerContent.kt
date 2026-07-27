@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Timer
@@ -183,7 +184,8 @@ fun ExamRunnerContent(
                         canGoPrevious = uiState.currentIndex > 0,
                         canGoNext = uiState.currentIndex < uiState.questions.lastIndex,
                         isLastQuestion = uiState.currentIndex == uiState.questions.lastIndex,
-                        isLocked = uiState.isLocked,
+                        canFinish = uiState.canFinish,
+                        isSubmitting = uiState.isSubmitting,
                         onPrevious = onPrevious,
                         onNext = onNext,
                         onFinish = onFinish,
@@ -322,13 +324,17 @@ private fun ExamNavigatorSheet(
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = onFinish,
-                enabled = !uiState.isLocked,
+                enabled = uiState.canFinish,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Primary),
             ) {
-                Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(8.dp))
-                Text(text = "Selesai Ujian", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
+                if (uiState.isSubmitting) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                } else {
+                    Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(text = "Selesai Ujian", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
+                }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -424,7 +430,13 @@ private fun RunnerBody(
         if (uiState.isLocked) {
             val (lockIcon, lockColor, lockMessage) = when {
                 uiState.isSubmitted -> Triple(Icons.Filled.CheckCircle, Success500, "Ujian sudah kamu selesaikan.")
+                uiState.isSubmitting -> Triple(Icons.Filled.Lock, Primary, "Mengirim jawaban akhir...")
                 uiState.isTimeUp -> Triple(Icons.Filled.Lock, Error, "Waktu ujian telah habis. Jawaban tidak bisa diubah lagi.")
+                uiState.autosaveBlocked -> Triple(
+                    Icons.Filled.Lock,
+                    Error,
+                    "Ujian ini sudah tidak menerima jawaban baru. Ketuk \"Selesai Ujian\" untuk mengakhiri.",
+                )
                 else -> Triple(Icons.Filled.Lock, Error, "Ujian ini sudah tidak dapat dikerjakan.")
             }
             Row(
@@ -438,6 +450,22 @@ private fun RunnerBody(
                 Icon(imageVector = lockIcon, contentDescription = null, tint = lockColor, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(text = lockMessage, style = MaterialTheme.typography.bodySmall, color = lockColor)
+            }
+        } else if (uiState.isSaving || uiState.saveError != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (uiState.isSaving) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(12.dp),
+                        strokeWidth = 1.5.dp,
+                        color = TextSecondaryLight,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = "Menyimpan jawaban...", style = MaterialTheme.typography.labelSmall, color = TextSecondaryLight)
+                } else {
+                    Icon(imageVector = Icons.Filled.ErrorOutline, contentDescription = null, tint = Error, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = uiState.saveError.orEmpty(), style = MaterialTheme.typography.labelSmall, color = Error)
+                }
             }
         }
 
@@ -511,7 +539,8 @@ private fun RunnerNavigationBar(
     canGoPrevious: Boolean,
     canGoNext: Boolean,
     isLastQuestion: Boolean,
-    isLocked: Boolean,
+    canFinish: Boolean,
+    isSubmitting: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onFinish: () -> Unit,
@@ -535,13 +564,17 @@ private fun RunnerNavigationBar(
         if (isLastQuestion) {
             Button(
                 onClick = onFinish,
-                enabled = !isLocked,
+                enabled = canFinish,
                 modifier = Modifier.weight(1f).height(52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Primary),
             ) {
-                Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(text = "Selesai Ujian", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
+                if (isSubmitting) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                } else {
+                    Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(text = "Selesai Ujian", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
+                }
             }
         } else {
             Button(
