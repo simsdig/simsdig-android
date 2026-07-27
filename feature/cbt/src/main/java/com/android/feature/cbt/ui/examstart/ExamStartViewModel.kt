@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.feature.cbt.data.local.CbtDevicePreferences
+import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,7 +54,12 @@ class ExamStartViewModel(
 
                     is Resource.Success -> {
                         _uiState.update { it.copy(submitting = false) }
-                        _effect.trySend(ExamStartEffect.NavigateToRunner(examId))
+                        val attemptId = result.data?.attemptId
+                        if (attemptId != null) {
+                            _effect.trySend(ExamStartEffect.NavigateToRunner(examId, attemptId))
+                        } else {
+                            _uiState.update { it.copy(submitError = CbtErrors.UNEXPECTED_ERROR) }
+                        }
                     }
 
                     is Resource.Error -> _uiState.update {

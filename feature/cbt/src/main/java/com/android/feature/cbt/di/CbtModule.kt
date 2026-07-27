@@ -4,11 +4,13 @@ import com.android.feature.cbt.data.local.CbtDevicePreferences
 import com.android.feature.cbt.data.remote.CbtApiService
 import com.android.feature.cbt.data.repository.CbtRepositoryImpl
 import com.android.feature.cbt.domain.repository.CbtRepository
+import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
 import com.android.feature.cbt.ui.examdetail.ExamDetailViewModel
 import com.android.feature.cbt.ui.examlist.ExamListViewModel
+import com.android.feature.cbt.ui.examrunner.ExamRunnerViewModel
 import com.android.feature.cbt.ui.examstart.ExamStartViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -26,8 +28,10 @@ val cbtModule = module {
     factory { GetMyExamsUseCase(get()) }
     factory { GetExamDetailUseCase(get()) }
     factory { StartExamAttemptUseCase(get()) }
+    factory { GetExamAttemptUseCase(get()) }
 
     viewModel { ExamListViewModel(get()) }
     viewModel { ExamDetailViewModel(get(), get(), get()) }
     viewModel { ExamStartViewModel(get(), get()) }
+    viewModel { ExamRunnerViewModel(get()) }
 }

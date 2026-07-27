@@ -63,6 +63,37 @@ internal fun Exam.statusVisual(): ExamStatusVisual {
     }
 }
 
+/**
+ * Coarse triage bucket for the roster list — same "attempt overrides displayStatus" reasoning as
+ * [statusVisual], but collapsed to "what should the student do" rather than the precise label.
+ */
+internal enum class ExamListSection(val title: String, val color: Color) {
+    ACTION_NEEDED("Perlu Dikerjakan", ExamColors.Warning),
+    SCHEDULED("Terjadwal", ExamColors.Muted),
+    DONE("Selesai", ExamColors.Success),
+}
+
+internal fun Exam.listSection(): ExamListSection {
+    val currentAttempt = attempt
+    if (currentAttempt != null) {
+        val expired = displayStatus == ExamDisplayStatus.FINISHED
+        return when (currentAttempt.status) {
+            ExamAttemptStatus.IN_PROGRESS ->
+                if (expired) ExamListSection.DONE else ExamListSection.ACTION_NEEDED
+            ExamAttemptStatus.SUBMITTED,
+            ExamAttemptStatus.GRADED,
+            ExamAttemptStatus.LOCKED,
+            -> ExamListSection.DONE
+        }
+    }
+
+    return when (displayStatus) {
+        ExamDisplayStatus.NOT_STARTED, ExamDisplayStatus.SCHEDULED -> ExamListSection.SCHEDULED
+        ExamDisplayStatus.ONGOING -> ExamListSection.ACTION_NEEDED
+        ExamDisplayStatus.FINISHED -> ExamListSection.DONE
+    }
+}
+
 @Composable
 internal fun ExamStatusChip(
     exam: Exam,

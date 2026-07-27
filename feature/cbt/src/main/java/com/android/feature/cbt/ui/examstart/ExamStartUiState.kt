@@ -9,5 +9,5 @@ data class ExamStartUiState(
 
 /** One-off UI effects. User intents are plain public functions on the ViewModel. */
 sealed interface ExamStartEffect {
-    data class NavigateToRunner(val examId: String) : ExamStartEffect
+    data class NavigateToRunner(val examId: String, val attemptId: String) : ExamStartEffect
 }

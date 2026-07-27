@@ -9,6 +9,7 @@ import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.ui.examdetail.ExamDetailScreen
 import com.android.feature.cbt.ui.examlist.ExamListScreen
+import com.android.feature.cbt.ui.examrunner.ExamRunnerScreen
 import com.android.feature.cbt.ui.examstart.ExamStartScreen
 import com.android.feature.cbt.ui.placeholder.ExamPlaceholderScreen
 
@@ -47,15 +48,17 @@ fun NavGraphBuilder.cbtNavGraph(navController: NavController) {
         )
     }
 
-    // Placeholder until AND-49 (exam-taking runner UI) lands.
     composable(
         route = CbtRoutes.EXAM_RUNNER,
-        arguments = listOf(navArgument("examId") { type = NavType.StringType }),
-    ) {
-        ExamPlaceholderScreen(
-            title = "Mengerjakan Ujian",
-            message = "Ujian kamu sudah dimulai. Halaman pengerjaan soal akan segera hadir.",
+        arguments = listOf(
+            navArgument("examId") { type = NavType.StringType },
+            navArgument("attemptId") { type = NavType.StringType },
+        ),
+    ) { backStackEntry ->
+        ExamRunnerScreen(
             navController = navController,
+            examId = backStackEntry.arguments?.getString("examId").orEmpty(),
+            attemptId = backStackEntry.arguments?.getString("attemptId").orEmpty(),
         )
     }
 

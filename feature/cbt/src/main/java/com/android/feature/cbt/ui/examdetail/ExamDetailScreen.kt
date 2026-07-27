@@ -34,7 +34,7 @@ fun ExamDetailScreen(
                     navController.navigate(CbtRoutes.examStart(effect.examId))
 
                 is ExamDetailEffect.NavigateToRunner -> navController.navigate(
-                    CbtRoutes.examRunner(effect.examId)
+                    CbtRoutes.examRunner(effect.examId, effect.attemptId)
                 ) {
                     // Bound now — back from the runner (stub) goes to the list, never back through
                     // this detail screen.

@@ -1,6 +1,8 @@
 package com.android.feature.cbt.ui.examlist
 
 import com.android.feature.cbt.domain.model.Exam
+import com.android.feature.cbt.ui.components.ExamListSection
+import com.android.feature.cbt.ui.components.listSection
 
 data class ExamListUiState(
     val isLoading: Boolean = false,
@@ -13,6 +15,12 @@ data class ExamListUiState(
 
     /** Error with nothing already on screen -> full error state (otherwise a toast is enough). */
     val showError: Boolean get() = !isLoading && error != null && exams.isEmpty()
+
+    /** Roster split into triage buckets, action-needed first; empty buckets are dropped. Order within a bucket is preserved from the API. */
+    internal val groupedExams: List<Pair<ExamListSection, List<Exam>>>
+        get() = ExamListSection.entries
+            .map { section -> section to exams.filter { it.listSection() == section } }
+            .filter { it.second.isNotEmpty() }
 }
 
 /** One-off UI effects. User intents are plain public functions on the ViewModel. */
