@@ -112,6 +112,7 @@ dependencies {
     implementation(project(":feature:calendar"))
     implementation(project(":feature:roombooking"))
     implementation(project(":feature:jadwal"))
+    implementation(project(":feature:cbt"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

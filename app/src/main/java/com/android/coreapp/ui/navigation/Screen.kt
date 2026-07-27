@@ -55,6 +55,9 @@ sealed class Screen(val route: String){
     // Room Booking (Peminjaman Ruangan) — guru & tendik/staf only
     object RoomBookingList: Screen("room-booking/list")
 
+    // CBT (Ujian) — student-only
+    object ExamList: Screen("cbt/exam/list")
+
     // Settings
     object Settings: Screen("settings")
 }

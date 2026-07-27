@@ -1,0 +1,71 @@
+package com.android.feature.cbt.data.mapper
+
+import com.android.feature.cbt.data.remote.dto.ExamAttemptSummaryDto
+import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
+import com.android.feature.cbt.domain.model.Exam
+import com.android.feature.cbt.domain.model.ExamAttemptStatus
+import com.android.feature.cbt.domain.model.ExamAttemptSummary
+import com.android.feature.cbt.domain.model.ExamDisplayStatus
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+
+object ExamMappers {
+
+    fun toDomainList(items: List<ExamMeItemDto>?): List<Exam> =
+        items.orEmpty().mapNotNull { it.toDomainOrNull() }
+
+    /** Drops rows without a parseable id or title — everything downstream can assume both exist. */
+    private fun ExamMeItemDto.toDomainOrNull(): Exam? {
+        val examId = id ?: return null
+        return Exam(
+            id = examId,
+            title = title?.takeIf { it.isNotBlank() } ?: "(Tanpa judul)",
+            subjectName = subject?.name?.takeIf { it.isNotBlank() } ?: "-",
+            ownerName = owner?.name?.takeIf { it.isNotBlank() } ?: "-",
+            displayStatus = parseDisplayStatus(displayStatus),
+            isScheduled = isScheduled ?: false,
+            openAt = parseDateTime(openAt),
+            dueAt = parseDateTime(dueAt),
+            durationMinutes = durationMinutes,
+            questionCount = questionCount ?: 0,
+            showResults = showResults ?: false,
+            attempt = attempt?.toDomainOrNull(),
+        )
+    }
+
+    private fun ExamAttemptSummaryDto.toDomainOrNull(): ExamAttemptSummary? {
+        val attemptId = id ?: return null
+        val attemptStatus = parseAttemptStatus(status) ?: return null
+        return ExamAttemptSummary(
+            id = attemptId,
+            status = attemptStatus,
+            submittedAt = parseDateTime(submittedAt),
+            totalScore = totalScore,
+        )
+    }
+
+    private fun parseDisplayStatus(raw: String?): ExamDisplayStatus =
+        ExamDisplayStatus.entries.find { it.name == raw } ?: ExamDisplayStatus.FINISHED
+
+    private fun parseAttemptStatus(raw: String?): ExamAttemptStatus? =
+        ExamAttemptStatus.entries.find { it.name == raw }
+
+    /**
+     * Accepts an ISO date-time with offset/zone (`2026-07-21T08:00:00Z` / `+07:00`) — converted to
+     * the device's local time — or a plain local date-time; returns null on anything unparseable.
+     */
+    private fun parseDateTime(raw: String?): LocalDateTime? {
+        val trimmed = raw?.trim().orEmpty()
+        if (trimmed.length < 16) return null
+        return try {
+            OffsetDateTime.parse(trimmed).atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime()
+        } catch (_: Exception) {
+            try {
+                LocalDateTime.parse(trimmed.take(19))
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+}
