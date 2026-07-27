@@ -15,6 +15,29 @@ internal object CbtErrors {
     const val UNEXPECTED_ERROR = "Terjadi kesalahan tidak terduga"
     const val SESSION_EXPIRED = "Sesi telah berakhir, silakan login kembali"
 
+    /** 404: the roster guard on attempt-start — an unrostered student is not told the exam even exists. */
+    const val NOT_ROSTERED = "Kamu tidak terdaftar sebagai peserta ujian ini."
+
+    /** 403: the roster guard on `GET /exams/{examId}` (unlike attempt-start, which uses 404 here). */
+    const val EXAM_NOT_ROSTERED_DETAIL = "Kamu tidak terdaftar sebagai peserta ujian ini."
+
+    /** 404: the exam itself doesn't exist. */
+    const val EXAM_NOT_FOUND = "Ujian tidak ditemukan."
+
+    /** 400 with a `passcode` field error: the passcode guard. */
+    const val WRONG_PASSCODE = "Kode akses salah. Periksa kembali kode dari pengawas ujian."
+
+    /** 400 without a `passcode` field error: not-PUBLISHED or outside the openAt..dueAt window. */
+    const val EXAM_NOT_AVAILABLE = "Ujian ini belum bisa dimulai sekarang. Muat ulang daftar ujian lalu coba lagi."
+
+    /** 403: the surface guard (WEB without allowBrowser) — unreachable from this app, which always sends MOBILE. */
+    const val SURFACE_NOT_ALLOWED = "Ujian ini tidak bisa dikerjakan lewat aplikasi ini."
+
+    /** 409: the device-binding guard, checked last. */
+    const val DEVICE_CONFLICT =
+        "Ujian ini sudah dimulai di perangkat lain. Minta panitia ujian melepas ikatan perangkat itu " +
+            "sebelum kamu bisa melanjutkan di sini."
+
     fun httpError(code: Int): String = "Terjadi kesalahan: $code"
 
     fun httpErrorWithDetail(code: Int, detail: String?): String {
@@ -24,6 +47,40 @@ internal object CbtErrors {
             json.optString("message", "").ifBlank { httpError(code) }
         } catch (_: Exception) {
             httpError(code)
+        }
+    }
+
+    /**
+     * Maps a `POST /exams/{examId}/attempts` guard failure to a distinct, actionable Indonesian
+     * message (AND-48). 400 covers three guards (not-published, outside-window, wrong passcode);
+     * only the passcode guard is field-level (`field: "passcode"`), so that's what distinguishes it
+     * from the other two, which share one generic "not available right now" message.
+     */
+    fun attemptStartMessage(code: Int, errorBody: String?): String = when (code) {
+        404 -> NOT_ROSTERED
+        400 -> if (firstErrorField(errorBody) == "passcode") WRONG_PASSCODE else EXAM_NOT_AVAILABLE
+        403 -> SURFACE_NOT_ALLOWED
+        409 -> DEVICE_CONFLICT
+        401 -> SESSION_EXPIRED
+        else -> httpErrorWithDetail(code, errorBody)
+    }
+
+    /** Maps a `GET /exams/{examId}` failure (AND-48 detail screen) to a distinct Indonesian message. */
+    fun examDetailErrorMessage(code: Int, errorBody: String?): String = when (code) {
+        403 -> EXAM_NOT_ROSTERED_DETAIL
+        404 -> EXAM_NOT_FOUND
+        401 -> SESSION_EXPIRED
+        else -> httpErrorWithDetail(code, errorBody)
+    }
+
+    private fun firstErrorField(errorBody: String?): String? {
+        if (errorBody.isNullOrBlank()) return null
+        return try {
+            val errors = JSONObject(errorBody).optJSONArray("errors") ?: return null
+            if (errors.length() == 0) return null
+            errors.getJSONObject(0).optString("field", "").ifBlank { null }
+        } catch (_: Exception) {
+            null
         }
     }
 }

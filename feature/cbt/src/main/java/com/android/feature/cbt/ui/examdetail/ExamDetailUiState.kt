@@ -1,0 +1,61 @@
+package com.android.feature.cbt.ui.examdetail
+
+import com.android.feature.cbt.domain.model.ExamAttemptStatus
+import com.android.feature.cbt.domain.model.ExamDetail
+import com.android.feature.cbt.domain.model.ExamDisplayStatus
+
+data class ExamDetailUiState(
+    val isLoading: Boolean = true,
+    val error: String? = null,
+    val exam: ExamDetail? = null,
+    /** Carried over from the exam list nav args — known before [exam] loads, used for the CTA. */
+    val displayStatus: ExamDisplayStatus = ExamDisplayStatus.NOT_STARTED,
+    val attemptStatus: ExamAttemptStatus? = null,
+    /** True while directly starting/resuming an attempt with no passcode step. */
+    val starting: Boolean = false,
+    val startError: String? = null,
+) {
+    /**
+     * The primary CTA this exam currently offers, or null when nothing can be done yet.
+     *
+     * An IN_PROGRESS attempt on a FINISHED exam means the window closed before the student
+     * submitted — the backend never auto-transitions a stuck attempt, it only stops accepting new
+     * answers — so that combination is blocked rather than offered as RESUME.
+     */
+    val primaryAction: ExamDetailAction?
+        get() = when {
+            exam == null -> null
+            attemptStatus == ExamAttemptStatus.IN_PROGRESS && displayStatus == ExamDisplayStatus.FINISHED -> null
+            attemptStatus == ExamAttemptStatus.IN_PROGRESS -> ExamDetailAction.RESUME
+            attemptStatus == ExamAttemptStatus.SUBMITTED ||
+                attemptStatus == ExamAttemptStatus.GRADED ||
+                attemptStatus == ExamAttemptStatus.LOCKED -> ExamDetailAction.VIEW_RESULT
+            attemptStatus == null && displayStatus == ExamDisplayStatus.ONGOING -> ExamDetailAction.START
+            else -> null
+        }
+
+    /** Explains why there's no CTA yet, shown in place of the (absent) action button. */
+    val blockedMessage: String?
+        get() = if (primaryAction != null || exam == null) {
+            null
+        } else if (attemptStatus == ExamAttemptStatus.IN_PROGRESS && displayStatus == ExamDisplayStatus.FINISHED) {
+            "Waktu pengerjaan ujian ini sudah berakhir sebelum kamu menyelesaikannya."
+        } else when (displayStatus) {
+            ExamDisplayStatus.SCHEDULED -> "Ujian ini belum bisa dikerjakan sebelum jadwalnya dimulai."
+            ExamDisplayStatus.FINISHED -> "Waktu pengerjaan ujian ini sudah berakhir."
+            else -> "Ujian ini belum bisa dibuka."
+        }
+}
+
+enum class ExamDetailAction {
+    START,
+    RESUME,
+    VIEW_RESULT,
+}
+
+/** One-off UI effects. User intents are plain public functions on the ViewModel. */
+sealed interface ExamDetailEffect {
+    data class NavigateToPasscode(val examId: String) : ExamDetailEffect
+    data class NavigateToRunner(val examId: String) : ExamDetailEffect
+    data class NavigateToResult(val examId: String) : ExamDetailEffect
+}

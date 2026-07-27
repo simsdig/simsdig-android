@@ -34,3 +34,27 @@ data class ExamAttemptSummaryDto(
     @SerializedName("submittedAt") val submittedAt: String? = null,
     @SerializedName("totalScore") val totalScore: Int? = null,
 )
+
+/** `exam-detail` schema from `GET /exams/{examId}` — full content for the pre-start detail screen. */
+data class ExamDetailDto(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("title") val title: String? = null,
+    @SerializedName("subject") val subject: ExamSubjectDto? = null,
+    @SerializedName("owner") val owner: ExamOwnerDto? = null,
+    @SerializedName("displayStatus") val displayStatus: String? = null,
+    @SerializedName("description") val description: String? = null,
+    @SerializedName("isScheduled") val isScheduled: Boolean? = null,
+    @SerializedName("openAt") val openAt: String? = null,
+    @SerializedName("dueAt") val dueAt: String? = null,
+    @SerializedName("durationMinutes") val durationMinutes: Int? = null,
+    @SerializedName("questionCount") val questionCount: Int? = null,
+    @SerializedName("questionLimit") val questionLimit: Int? = null,
+    @SerializedName("passingScore") val passingScore: Int? = null,
+    @SerializedName("showResults") val showResults: Boolean? = null,
+    // Always false/null-derived for a student when absent, since `passcode` itself is server-omitted for them.
+    @SerializedName("requiresPasscode") val requiresPasscode: Boolean? = null,
+    @SerializedName("cameraMode") val cameraMode: String? = null,
+    @SerializedName("requireLocation") val requireLocation: Boolean? = null,
+    @SerializedName("enforceIntegrity") val enforceIntegrity: Boolean? = null,
+    @SerializedName("appSwitchLimit") val appSwitchLimit: Int? = null,
+)

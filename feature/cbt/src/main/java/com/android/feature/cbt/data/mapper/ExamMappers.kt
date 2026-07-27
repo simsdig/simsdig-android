@@ -1,10 +1,15 @@
 package com.android.feature.cbt.data.mapper
 
+import com.android.feature.cbt.data.remote.dto.ExamAttemptDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptSummaryDto
+import com.android.feature.cbt.data.remote.dto.ExamDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
 import com.android.feature.cbt.domain.model.Exam
+import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamAttemptSummary
+import com.android.feature.cbt.domain.model.ExamCameraMode
+import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -34,6 +39,46 @@ object ExamMappers {
         )
     }
 
+    /** Drops a response missing its id/examId/status — nothing downstream can act on it anyway. */
+    fun toAttemptStartOrNull(dto: ExamAttemptDto): ExamAttemptStart? {
+        val attemptId = dto.id ?: return null
+        val examId = dto.examId ?: return null
+        val status = parseAttemptStatus(dto.status) ?: return null
+        return ExamAttemptStart(
+            attemptId = attemptId,
+            examId = examId,
+            status = status,
+            startedAt = parseDateTime(dto.startedAt),
+            deadline = parseDateTime(dto.deadline),
+        )
+    }
+
+    /** Drops a response missing its id/title — nothing downstream can render without them. */
+    fun toExamDetailOrNull(dto: ExamDetailDto): ExamDetail? {
+        val examId = dto.id ?: return null
+        return ExamDetail(
+            id = examId,
+            title = dto.title?.takeIf { it.isNotBlank() } ?: "(Tanpa judul)",
+            subjectName = dto.subject?.name?.takeIf { it.isNotBlank() } ?: "-",
+            ownerName = dto.owner?.name?.takeIf { it.isNotBlank() } ?: "-",
+            displayStatus = parseDisplayStatus(dto.displayStatus),
+            description = dto.description?.takeIf { it.isNotBlank() },
+            isScheduled = dto.isScheduled ?: false,
+            openAt = parseDateTime(dto.openAt),
+            dueAt = parseDateTime(dto.dueAt),
+            durationMinutes = dto.durationMinutes,
+            questionCount = dto.questionCount ?: 0,
+            questionLimit = dto.questionLimit,
+            passingScore = dto.passingScore,
+            showResults = dto.showResults ?: false,
+            requiresPasscode = dto.requiresPasscode ?: false,
+            cameraMode = parseCameraMode(dto.cameraMode),
+            requireLocation = dto.requireLocation ?: false,
+            enforceIntegrity = dto.enforceIntegrity ?: false,
+            appSwitchLimit = dto.appSwitchLimit ?: 0,
+        )
+    }
+
     private fun ExamAttemptSummaryDto.toDomainOrNull(): ExamAttemptSummary? {
         val attemptId = id ?: return null
         val attemptStatus = parseAttemptStatus(status) ?: return null
@@ -50,6 +95,9 @@ object ExamMappers {
 
     private fun parseAttemptStatus(raw: String?): ExamAttemptStatus? =
         ExamAttemptStatus.entries.find { it.name == raw }
+
+    private fun parseCameraMode(raw: String?): ExamCameraMode =
+        ExamCameraMode.entries.find { it.name == raw } ?: ExamCameraMode.OFF
 
     /**
      * Accepts an ISO date-time with offset/zone (`2026-07-21T08:00:00Z` / `+07:00`) — converted to

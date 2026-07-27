@@ -4,8 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.feature.cbt.domain.model.Exam
-import com.android.feature.cbt.domain.model.ExamAttemptStatus
-import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
 import com.android.feature.cbt.navigation.CbtRoutes
 import kotlinx.coroutines.channels.Channel
@@ -31,32 +29,13 @@ class ExamListViewModel(
 
     fun refresh() = load(refresh = true)
 
-    /**
-     * Routes to the Start Exam Attempt flow (not started yet, or resuming an in-progress attempt),
-     * or straight to the result screen once the attempt has been submitted/graded/locked.
-     * Exams the student can't act on yet (scheduled, or finished without ever starting) just toast.
-     */
+    /** Always opens the detail screen first — it decides start/resume/result from there (AND-48). */
     fun onExamClick(exam: Exam) {
-        val attempt = exam.attempt
-        val route = when {
-            attempt == null && exam.displayStatus == ExamDisplayStatus.ONGOING -> CbtRoutes.examStart(exam.id)
-            attempt?.status == ExamAttemptStatus.IN_PROGRESS -> CbtRoutes.examStart(exam.id)
-            attempt?.status == ExamAttemptStatus.SUBMITTED ||
-                attempt?.status == ExamAttemptStatus.GRADED ||
-                attempt?.status == ExamAttemptStatus.LOCKED -> CbtRoutes.examResult(exam.id)
-            else -> null
-        }
-
-        if (route != null) {
-            _effect.trySend(ExamListEffect.NavigateToRoute(route))
-        } else {
-            val message = when (exam.displayStatus) {
-                ExamDisplayStatus.SCHEDULED -> "Ujian ini belum bisa dikerjakan sebelum jadwalnya dimulai"
-                ExamDisplayStatus.FINISHED -> "Waktu pengerjaan ujian ini sudah berakhir"
-                else -> "Ujian ini belum bisa dibuka"
-            }
-            _effect.trySend(ExamListEffect.ShowToast(message))
-        }
+        _effect.trySend(
+            ExamListEffect.NavigateToRoute(
+                CbtRoutes.examDetail(exam.id, exam.displayStatus, exam.attempt?.status)
+            )
+        )
     }
 
     private fun load(refresh: Boolean) {

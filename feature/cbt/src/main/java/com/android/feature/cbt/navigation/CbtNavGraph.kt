@@ -5,7 +5,11 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.android.feature.cbt.domain.model.ExamAttemptStatus
+import com.android.feature.cbt.domain.model.ExamDisplayStatus
+import com.android.feature.cbt.ui.examdetail.ExamDetailScreen
 import com.android.feature.cbt.ui.examlist.ExamListScreen
+import com.android.feature.cbt.ui.examstart.ExamStartScreen
 import com.android.feature.cbt.ui.placeholder.ExamPlaceholderScreen
 
 /** Transitions are inherited from the outer NavHost (see :app NavigationGraph). */
@@ -14,14 +18,43 @@ fun NavGraphBuilder.cbtNavGraph(navController: NavController) {
         ExamListScreen(navController = navController)
     }
 
-    // Placeholder until AND-48 (Start Exam Attempt flow) lands.
+    composable(
+        route = CbtRoutes.EXAM_DETAIL,
+        arguments = listOf(
+            navArgument("examId") { type = NavType.StringType },
+            navArgument("displayStatus") { type = NavType.StringType },
+            navArgument("attemptStatus") { type = NavType.StringType },
+        ),
+    ) { backStackEntry ->
+        val attemptStatusArg = backStackEntry.arguments?.getString("attemptStatus")
+        ExamDetailScreen(
+            navController = navController,
+            examId = backStackEntry.arguments?.getString("examId").orEmpty(),
+            displayStatus = ExamDisplayStatus.entries.find {
+                it.name == backStackEntry.arguments?.getString("displayStatus")
+            } ?: ExamDisplayStatus.NOT_STARTED,
+            attemptStatus = ExamAttemptStatus.entries.find { it.name == attemptStatusArg },
+        )
+    }
+
     composable(
         route = CbtRoutes.EXAM_START,
         arguments = listOf(navArgument("examId") { type = NavType.StringType }),
+    ) { backStackEntry ->
+        ExamStartScreen(
+            navController = navController,
+            examId = backStackEntry.arguments?.getString("examId").orEmpty(),
+        )
+    }
+
+    // Placeholder until AND-49 (exam-taking runner UI) lands.
+    composable(
+        route = CbtRoutes.EXAM_RUNNER,
+        arguments = listOf(navArgument("examId") { type = NavType.StringType }),
     ) {
         ExamPlaceholderScreen(
-            title = "Mulai Ujian",
-            message = "Fitur mengerjakan ujian akan segera hadir.",
+            title = "Mengerjakan Ujian",
+            message = "Ujian kamu sudah dimulai. Halaman pengerjaan soal akan segera hadir.",
             navController = navController,
         )
     }

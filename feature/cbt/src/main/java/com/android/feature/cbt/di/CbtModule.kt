@@ -1,10 +1,15 @@
 package com.android.feature.cbt.di
 
+import com.android.feature.cbt.data.local.CbtDevicePreferences
 import com.android.feature.cbt.data.remote.CbtApiService
 import com.android.feature.cbt.data.repository.CbtRepositoryImpl
 import com.android.feature.cbt.domain.repository.CbtRepository
+import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
+import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
+import com.android.feature.cbt.ui.examdetail.ExamDetailViewModel
 import com.android.feature.cbt.ui.examlist.ExamListViewModel
+import com.android.feature.cbt.ui.examstart.ExamStartViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -15,8 +20,14 @@ val cbtModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(CbtApiService::class.java) }
 
     single<CbtRepository> { CbtRepositoryImpl(apiService = get()) }
+    // Reuses the shared DataStore<Preferences> instance from core.common.di.dataStoreModule.
+    single { CbtDevicePreferences(dataStore = get()) }
 
     factory { GetMyExamsUseCase(get()) }
+    factory { GetExamDetailUseCase(get()) }
+    factory { StartExamAttemptUseCase(get()) }
 
     viewModel { ExamListViewModel(get()) }
+    viewModel { ExamDetailViewModel(get(), get(), get()) }
+    viewModel { ExamStartViewModel(get(), get()) }
 }
