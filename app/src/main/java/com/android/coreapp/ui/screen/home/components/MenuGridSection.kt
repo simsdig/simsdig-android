@@ -43,6 +43,7 @@ import com.android.core.common.session.SessionRepository
 import com.android.core.common.user.model.UserType
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Info
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Secondary
@@ -147,6 +148,16 @@ fun MenuGridSection(
                 backgroundColor = Secondary,
                 route = Screen.RoomBookingList.route,
                 requiredAccess = AccessCatalog.createRoomBooking
+            )
+        )
+        // Exam (Ujian / CBT): gated on take:exam, granted to students only.
+        add(
+            MenuItem(
+                icon = R.drawable.ic_exam_24,
+                title = "Ujian",
+                backgroundColor = Error,
+                route = Screen.ExamList.route,
+                requiredAccess = AccessCatalog.takeExam
             )
         )
     }

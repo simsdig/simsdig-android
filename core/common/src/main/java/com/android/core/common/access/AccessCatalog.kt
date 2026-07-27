@@ -45,4 +45,7 @@ object AccessCatalog {
     val manageStudent = Access("manage", "student")
     val manageTeacher = Access("manage", "teacher")
     val manageStaff = Access("manage", "staff")
+
+    // Exam (CBT / Ujian) — student-only take flow
+    val takeExam = Access("take", "exam")
 }
