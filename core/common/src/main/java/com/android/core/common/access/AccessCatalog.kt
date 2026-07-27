@@ -48,4 +48,7 @@ object AccessCatalog {
 
     // Exam (CBT / Ujian) — student-only take flow
     val takeExam = Access("take", "exam")
+
+    // Class / Rombel roster management — assign/move/unassign students between classes
+    val manageClass = Access("manage", "class")
 }

@@ -160,6 +160,16 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.takeExam
             )
         )
+        // Class roster admin (Kelola Kelas / Rombel): gated on manage:class.
+        add(
+            MenuItem(
+                icon = R.drawable.ic_chalkboard_teacher_fill_24,
+                title = "Kelola Kelas",
+                backgroundColor = Info,
+                route = Screen.ClassRosterList.route,
+                requiredAccess = AccessCatalog.manageClass
+            )
+        )
     }
 
     val ability by sessionRepository.getAbilityFlow()

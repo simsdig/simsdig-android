@@ -14,6 +14,7 @@ import com.android.feature.auth.di.authModule
 import com.android.feature.attendance.di.attendanceModule
 import com.android.feature.calendar.di.calendarModule
 import com.android.feature.cbt.di.cbtModule
+import com.android.feature.classroster.di.classRosterModule
 import com.android.feature.extracurricular.di.extracurricularModule
 import com.android.feature.jadwal.di.jadwalModule
 import com.android.feature.letter.di.letterModule
@@ -51,7 +52,8 @@ class CoreApplication : Application() {
                     calendarModule,
                     roomBookingModule,
                     jadwalModule,
-                    cbtModule
+                    cbtModule,
+                    classRosterModule
                 )
             )
         }
