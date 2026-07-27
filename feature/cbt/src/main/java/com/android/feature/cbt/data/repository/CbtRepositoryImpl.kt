@@ -3,10 +3,14 @@ package com.android.feature.cbt.data.repository
 import com.android.core.common.Resource
 import com.android.feature.cbt.data.mapper.ExamMappers
 import com.android.feature.cbt.data.remote.CbtApiService
+import com.android.feature.cbt.data.remote.dto.ExamAnswerDto
+import com.android.feature.cbt.data.remote.dto.ExamAttemptAutosaveRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptStartRequestDto
 import com.android.feature.cbt.domain.model.Exam
+import com.android.feature.cbt.domain.model.ExamAnswerResponse
 import com.android.feature.cbt.domain.model.ExamAttemptDetail
 import com.android.feature.cbt.domain.model.ExamAttemptStart
+import com.android.feature.cbt.domain.model.ExamAttemptSubmitResult
 import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.domain.repository.CbtRepository
 import retrofit2.HttpException
@@ -151,6 +155,81 @@ class CbtRepositoryImpl(
                 ?: return Resource.Error(CbtErrors.UNEXPECTED_ERROR)
 
             Resource.Success(detail)
+        } catch (e: IOException) {
+            Resource.Error(CbtErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(CbtErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: CbtErrors.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun saveExamAnswers(
+        attemptId: String,
+        answers: Map<String, ExamAnswerResponse>,
+    ): Resource<Unit> {
+        if (answers.isEmpty()) return Resource.Success(Unit)
+
+        return try {
+            // Unlike attempt-start, the docs guarantee this upserts per examQuestionId and is safe to
+            // resend, so a transient failure gets the same retry treatment as a GET.
+            val response = retryWithBackoff {
+                apiService.saveExamAnswers(
+                    attemptId = attemptId,
+                    body = ExamAttemptAutosaveRequestDto(
+                        answers = answers.map { (questionId, answer) ->
+                            ExamAnswerDto(
+                                examQuestionId = questionId,
+                                response = ExamMappers.toAnswerRequestDto(answer),
+                            )
+                        },
+                    ),
+                )
+            }
+
+            if (!response.isSuccessful) {
+                return Resource.Error(
+                    message = CbtErrors.saveAnswersErrorMessage(response.code(), response.errorBody()?.string()),
+                    isUnauthorized = response.code() == 401,
+                )
+            }
+
+            Resource.Success(Unit)
+        } catch (e: IOException) {
+            Resource.Error(CbtErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(CbtErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: CbtErrors.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun submitExamAttempt(attemptId: String): Resource<ExamAttemptSubmitResult> {
+        // No retry: submit isn't the safe upsert saveExamAnswers is. The duplicate-submit guard is
+        // client-side (ViewModel) plus the server's own 400 on an attempt that's already closed.
+        return try {
+            val response = apiService.submitExamAttempt(attemptId)
+
+            if (!response.isSuccessful) {
+                return Resource.Error(
+                    message = CbtErrors.submitErrorMessage(response.code(), response.errorBody()?.string()),
+                    isUnauthorized = response.code() == 401,
+                )
+            }
+
+            val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
+            if (body.success != true) {
+                return Resource.Error(body.message ?: CbtErrors.UNEXPECTED_ERROR)
+            }
+
+            val dto = body.result ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
+            val result = ExamMappers.toSubmitResultOrNull(dto)
+                ?: return Resource.Error(CbtErrors.UNEXPECTED_ERROR)
+
+            // The list's cached attempt summary is now stale (status/score just changed).
+            cache = null
+
+            Resource.Success(result)
         } catch (e: IOException) {
             Resource.Error(CbtErrors.CONNECTION_ERROR)
         } catch (e: HttpException) {

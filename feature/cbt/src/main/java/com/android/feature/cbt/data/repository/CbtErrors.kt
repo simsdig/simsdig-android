@@ -27,6 +27,14 @@ internal object CbtErrors {
     /** 403/404 on `GET /exam-attempts/{attemptId}`: not this student's attempt, or it doesn't exist. */
     const val EXAM_ATTEMPT_NOT_FOUND = "Sesi ujian tidak ditemukan. Coba buka kembali dari daftar ujian."
 
+    /**
+     * 400 on `PATCH /exam-attempts/{attemptId}` or `POST .../submit` (AND-50): the attempt no longer
+     * accepts changes — either already SUBMITTED/GRADED, or (autosave only) past the exam's `dueAt`
+     * plus the 30s grace window. The two causes aren't distinguishable from the response alone, and
+     * both call for the same client reaction: stop trying to save/submit and let the student finish.
+     */
+    const val ATTEMPT_CLOSED = "Ujian ini sudah tidak menerima perubahan jawaban."
+
     /** 400 with a `passcode` field error: the passcode guard. */
     const val WRONG_PASSCODE = "Kode akses salah. Periksa kembali kode dari pengawas ujian."
 
@@ -78,6 +86,22 @@ internal object CbtErrors {
 
     /** Maps a `GET /exam-attempts/{attemptId}` failure (AND-49 runner) to a distinct Indonesian message. */
     fun examAttemptErrorMessage(code: Int, errorBody: String?): String = when (code) {
+        403, 404 -> EXAM_ATTEMPT_NOT_FOUND
+        401 -> SESSION_EXPIRED
+        else -> httpErrorWithDetail(code, errorBody)
+    }
+
+    /** Maps a `PATCH /exam-attempts/{attemptId}` failure (AND-50 autosave) to a distinct Indonesian message. */
+    fun saveAnswersErrorMessage(code: Int, errorBody: String?): String = when (code) {
+        400 -> ATTEMPT_CLOSED
+        403, 404 -> EXAM_ATTEMPT_NOT_FOUND
+        401 -> SESSION_EXPIRED
+        else -> httpErrorWithDetail(code, errorBody)
+    }
+
+    /** Maps a `POST /exam-attempts/{attemptId}/submit` failure (AND-50) to a distinct Indonesian message. */
+    fun submitErrorMessage(code: Int, errorBody: String?): String = when (code) {
+        400 -> ATTEMPT_CLOSED
         403, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)

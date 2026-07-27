@@ -3,31 +3,48 @@ package com.android.feature.cbt.ui.examrunner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.domain.model.ExamAnswerResponse
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamQuestionType
 import com.android.feature.cbt.domain.model.emptyResponseFor
 import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
+import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
+import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDateTime
 
-/** Loads the attempt once (guarded by [started], see the AND-48 view models) and ticks its countdown. */
+/** Loads the attempt once (guarded by [started], see the AND-48 view models), ticks its countdown,
+ *  debounce-autosaves answers as the student edits them, and submits on request (AND-50). */
 class ExamRunnerViewModel(
     private val getExamAttempt: GetExamAttemptUseCase,
+    private val saveExamAnswers: SaveExamAnswersUseCase,
+    private val submitExamAttempt: SubmitExamAttemptUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExamRunnerUiState())
     val uiState = _uiState.asStateFlow()
 
+    // Buffered so a same-frame result + navigate pair is never dropped (see roombooking precedent).
+    private val _effect = Channel<ExamRunnerEffect>(Channel.BUFFERED)
+    val effect = _effect.receiveAsFlow()
+
     private var started = false
     private var countdownJob: Job? = null
+
+    // Question ids answered locally since the last successful autosave.
+    private val dirtyQuestionIds = mutableSetOf<String>()
+    private var debounceJob: Job? = null
+    private var isAutosaving = false
 
     fun start(examId: String, attemptId: String) {
         if (started) return
@@ -98,6 +115,11 @@ class ExamRunnerViewModel(
                 val remaining = Duration.between(LocalDateTime.now(), deadline).seconds
                 if (remaining <= 0) {
                     _uiState.update { it.copy(remainingSeconds = 0, isTimeUp = true) }
+                    // The server enforces dueAt as a hard wall regardless; finalize here too, so a
+                    // student who lets the clock run out still ends up graded instead of stuck
+                    // IN_PROGRESS forever. The 30s grace window on both endpoints exists for exactly
+                    // this landing-late case.
+                    submit()
                     break
                 }
                 _uiState.update {
@@ -108,27 +130,127 @@ class ExamRunnerViewModel(
         }
     }
 
-    /**
-     * The student confirmed "Selesai Ujian". Locks the runner immediately so nothing more can be
-     * changed; sending the actual submission to the server (`POST .../submit`) is AND-50's job.
-     */
-    fun finish() {
-        countdownJob?.cancel()
-        _uiState.update { it.copy(isSubmitted = true) }
-    }
-
     fun selectAnswer(questionId: String, response: ExamAnswerResponse) {
         if (_uiState.value.isLocked) return
+        dirtyQuestionIds += questionId
         _uiState.update { it.copy(answers = it.answers + (questionId to response)) }
+        scheduleAutosave()
     }
 
     fun goToQuestion(index: Int) {
         _uiState.update { state ->
             if (index in state.questions.indices) state.copy(currentIndex = index) else state
         }
+        // Moving on from a question is a natural commit point — don't make it wait for the debounce.
+        if (dirtyQuestionIds.isNotEmpty()) {
+            debounceJob?.cancel()
+            runAutosaveCycle()
+        }
     }
 
     fun nextQuestion() = goToQuestion(_uiState.value.currentIndex + 1)
 
     fun previousQuestion() = goToQuestion(_uiState.value.currentIndex - 1)
+
+    private fun scheduleAutosave() {
+        debounceJob?.cancel()
+        debounceJob = viewModelScope.launch {
+            delay(AUTOSAVE_DEBOUNCE_MS)
+            runAutosaveCycle()
+        }
+    }
+
+    /** Fires the actual PATCH in its own coroutine so a later edit's debounce reschedule (which only
+     *  cancels the wait) never cancels an already in-flight save. */
+    private fun runAutosaveCycle() {
+        if (isAutosaving) return
+        viewModelScope.launch {
+            isAutosaving = true
+            try {
+                saveDirtyAnswersNow()
+            } finally {
+                isAutosaving = false
+            }
+            // Anything dirtied while this save was in flight (or left over on failure) still needs a
+            // follow-up, even without another edit to trigger one.
+            if (dirtyQuestionIds.isNotEmpty() && !_uiState.value.autosaveBlocked) {
+                scheduleAutosave()
+            }
+        }
+    }
+
+    /** Sends whatever is currently dirty, awaited. Used by the debounce cycle and by [submit]'s
+     *  pre-finalize flush; PATCH's upsert semantics make concurrent calls harmless if they overlap. */
+    private suspend fun saveDirtyAnswersNow() {
+        if (dirtyQuestionIds.isEmpty()) return
+        val state = _uiState.value
+        if (state.autosaveBlocked) return
+
+        val idsToSave = dirtyQuestionIds.toSet()
+        val payload = idsToSave.associateWith { state.answers.getValue(it) }
+
+        _uiState.update { it.copy(isSaving = true) }
+        when (val result = saveExamAnswers(state.attemptId, payload)) {
+            is Resource.Success -> _uiState.update { current ->
+                // Only drop ids whose value hasn't changed again since we snapshotted payload above —
+                // anything edited mid-flight stays dirty for the next cycle.
+                dirtyQuestionIds -= idsToSave.filter { current.answers[it] == payload[it] }.toSet()
+                current.copy(isSaving = false, saveError = null)
+            }
+
+            is Resource.Error -> _uiState.update {
+                it.copy(
+                    isSaving = false,
+                    saveError = result.message,
+                    autosaveBlocked = it.autosaveBlocked || result.message == CbtErrors.ATTEMPT_CLOSED,
+                )
+            }
+
+            else -> Unit
+        }
+    }
+
+    /** Submits the attempt, confirmed by the student or fired automatically when time runs out.
+     *  Guards against a duplicate call synchronously, before any suspension point. */
+    fun submit() {
+        val state = _uiState.value
+        if (state.isSubmitting || state.isSubmitted) return
+        debounceJob?.cancel()
+        _uiState.update { it.copy(isSubmitting = true, submitError = null) }
+
+        viewModelScope.launch {
+            // Submit carries no body of its own — it grades whatever's already stored server-side —
+            // so flush anything still dirty first. Best-effort: proceed to submit regardless of the
+            // flush's own outcome, since the deadline (or the student's tap) doesn't wait for it.
+            saveDirtyAnswersNow()
+
+            submitExamAttempt(state.attemptId).collect { result ->
+                when (result) {
+                    is Resource.Loading -> Unit
+
+                    is Resource.Success -> {
+                        countdownJob?.cancel()
+                        _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
+                        _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId))
+                    }
+
+                    is Resource.Error -> if (result.message == CbtErrors.ATTEMPT_CLOSED) {
+                        // Already SUBMITTED/GRADED server-side (a race, or a previous session already
+                        // finished it) — the desired end state is already true, so treat it as done.
+                        countdownJob?.cancel()
+                        _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
+                        _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId))
+                    } else {
+                        _uiState.update { it.copy(isSubmitting = false, submitError = result.message) }
+                    }
+
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    private companion object {
+        const val AUTOSAVE_DEBOUNCE_MS = 800L
+    }
 }

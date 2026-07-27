@@ -27,6 +27,14 @@ class ExamListViewModel(
         load(refresh = false)
     }
 
+    /**
+     * Called when this screen re-enters the resumed state (see ExamListScreen's lifecycle observer,
+     * matching HomeViewModel's precedent) — cache-first, not forced: submitting an attempt already
+     * nulls the repository's cache (AND-50), so this transparently refetches after finishing an exam
+     * while still reusing a still-fresh cache after a no-op trip through the detail screen.
+     */
+    fun onResume() = load(refresh = false)
+
     fun refresh() = load(refresh = true)
 
     /** Always opens the detail screen first — it decides start/resume/result from there (AND-48). */

@@ -2,8 +2,10 @@ package com.android.feature.cbt.domain.repository
 
 import com.android.core.common.Resource
 import com.android.feature.cbt.domain.model.Exam
+import com.android.feature.cbt.domain.model.ExamAnswerResponse
 import com.android.feature.cbt.domain.model.ExamAttemptDetail
 import com.android.feature.cbt.domain.model.ExamAttemptStart
+import com.android.feature.cbt.domain.model.ExamAttemptSubmitResult
 import com.android.feature.cbt.domain.model.ExamDetail
 
 interface CbtRepository {
@@ -27,4 +29,17 @@ interface CbtRepository {
 
     /** The exam-taking runner's questions/answers (`GET /exam-attempts/{attemptId}`). */
     suspend fun getExamAttempt(attemptId: String): Resource<ExamAttemptDetail>
+
+    /**
+     * Autosaves [answers] keyed by exam question id (`PATCH /exam-attempts/{attemptId}`, AND-50).
+     * Upserted per question — pass only what changed since the last save; omitted questions are left
+     * untouched server-side. Documented as safe to resend on a transient failure.
+     */
+    suspend fun saveExamAnswers(attemptId: String, answers: Map<String, ExamAnswerResponse>): Resource<Unit>
+
+    /**
+     * Finalizes an IN_PROGRESS attempt (`POST /exam-attempts/{attemptId}/submit`, AND-50); scores
+     * every question, unanswered ones included. Fails with 400 if already SUBMITTED/GRADED.
+     */
+    suspend fun submitExamAttempt(attemptId: String): Resource<ExamAttemptSubmitResult>
 }

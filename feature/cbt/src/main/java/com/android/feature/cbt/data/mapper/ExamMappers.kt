@@ -5,7 +5,9 @@ import com.android.feature.cbt.data.remote.dto.ExamAnswerResponseDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptSummaryDto
+import com.android.feature.cbt.data.remote.dto.ExamBlankAnswerDto
 import com.android.feature.cbt.data.remote.dto.ExamDetailDto
+import com.android.feature.cbt.data.remote.dto.ExamMatchPairDto
 import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
 import com.android.feature.cbt.data.remote.dto.ExamQuestionContentDto
 import com.android.feature.cbt.data.remote.dto.ExamQuestionDto
@@ -15,6 +17,7 @@ import com.android.feature.cbt.domain.model.ExamAnswerResponse
 import com.android.feature.cbt.domain.model.ExamAttemptDetail
 import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
+import com.android.feature.cbt.domain.model.ExamAttemptSubmitResult
 import com.android.feature.cbt.domain.model.ExamAttemptSummary
 import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamDetail
@@ -22,6 +25,8 @@ import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.domain.model.ExamOption
 import com.android.feature.cbt.domain.model.ExamQuestion
 import com.android.feature.cbt.domain.model.ExamQuestionType
+import com.google.gson.JsonArray
+import com.google.gson.JsonPrimitive
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -191,6 +196,50 @@ object ExamMappers {
 
             ExamQuestionType.ESSAY -> ExamAnswerResponse.Essay(text = dto.text.orEmpty())
         }
+    }
+
+    /**
+     * Reverse of [mapAnswerResponse]: serializes a domain answer back to the wire shape for
+     * `PATCH /exam-attempts/{attemptId}` (AND-50). The sealed subtype alone determines which field
+     * is populated, so unlike the read direction this needs no [ExamQuestionType] to disambiguate.
+     */
+    fun toAnswerRequestDto(response: ExamAnswerResponse): ExamAnswerResponseDto = when (response) {
+        is ExamAnswerResponse.SingleChoice -> ExamAnswerResponseDto(
+            selected = response.selectedOptionId?.let { JsonPrimitive(it) },
+        )
+
+        is ExamAnswerResponse.MultipleChoice -> ExamAnswerResponseDto(
+            selected = JsonArray().apply { response.selectedOptionIds.forEach { add(it) } },
+        )
+
+        is ExamAnswerResponse.TrueFalseAnswer -> ExamAnswerResponseDto(
+            value = response.value?.let { JsonPrimitive(it) },
+        )
+
+        is ExamAnswerResponse.ShortAnswer -> ExamAnswerResponseDto(text = response.text)
+
+        is ExamAnswerResponse.Matching -> ExamAnswerResponseDto(
+            pairs = response.pairs.map { (leftId, rightId) -> ExamMatchPairDto(leftId = leftId, rightId = rightId) },
+        )
+
+        is ExamAnswerResponse.Ordering -> ExamAnswerResponseDto(order = response.order)
+
+        is ExamAnswerResponse.FillBlank -> ExamAnswerResponseDto(
+            blanks = response.blanks.map { (id, text) -> ExamBlankAnswerDto(id = id, text = text) },
+        )
+
+        is ExamAnswerResponse.Numeric -> ExamAnswerResponseDto(
+            value = response.value?.let { JsonPrimitive(it) },
+        )
+
+        is ExamAnswerResponse.Essay -> ExamAnswerResponseDto(text = response.text)
+    }
+
+    /** Drops a submit response missing its id/status — nothing downstream can act on it anyway. */
+    fun toSubmitResultOrNull(dto: ExamAttemptDetailDto): ExamAttemptSubmitResult? {
+        val attemptId = dto.id ?: return null
+        val status = parseAttemptStatus(dto.status) ?: return null
+        return ExamAttemptSubmitResult(attemptId = attemptId, status = status)
     }
 
     private fun ExamAttemptSummaryDto.toDomainOrNull(): ExamAttemptSummary? {

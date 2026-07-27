@@ -7,7 +7,9 @@ import com.android.feature.cbt.domain.repository.CbtRepository
 import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
+import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
+import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
 import com.android.feature.cbt.ui.examdetail.ExamDetailViewModel
 import com.android.feature.cbt.ui.examlist.ExamListViewModel
 import com.android.feature.cbt.ui.examrunner.ExamRunnerViewModel
@@ -29,9 +31,11 @@ val cbtModule = module {
     factory { GetExamDetailUseCase(get()) }
     factory { StartExamAttemptUseCase(get()) }
     factory { GetExamAttemptUseCase(get()) }
+    factory { SaveExamAnswersUseCase(get()) }
+    factory { SubmitExamAttemptUseCase(get()) }
 
     viewModel { ExamListViewModel(get()) }
     viewModel { ExamDetailViewModel(get(), get(), get()) }
     viewModel { ExamStartViewModel(get(), get()) }
-    viewModel { ExamRunnerViewModel(get()) }
+    viewModel { ExamRunnerViewModel(get(), get(), get()) }
 }
