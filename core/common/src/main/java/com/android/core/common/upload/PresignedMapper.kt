@@ -9,13 +9,12 @@ internal object PresignedMapper {
         fileSize = createPresigned.fileSize,
         type = createPresigned.type,
         fileType = createPresigned.fileType,
-        acl = createPresigned.acl
     )
 
     fun toDomain(response: PresignedResponse): Presigned = Presigned(
         success = response.success,
         uploadUrl = response.result?.uploadUrl,
-        fileUrl = response.result?.fileUrl,
+        previewUrl = response.result?.previewUrl,
         key = response.result?.key,
         message = response.message,
         errors = response.errors

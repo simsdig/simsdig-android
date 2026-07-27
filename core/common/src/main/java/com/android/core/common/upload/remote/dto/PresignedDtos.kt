@@ -5,7 +5,6 @@ import com.google.gson.annotations.SerializedName
 data class PresignedRequest(
     @field:SerializedName("fileName") val fileName: String? = null,
     @field:SerializedName("fileSize") val fileSize: Long? = null,
-    @field:SerializedName("acl") val acl: String? = null,
     @field:SerializedName("type") val type: String? = null,
     @field:SerializedName("fileType") val fileType: String? = null,
 )
@@ -21,7 +20,10 @@ data class PresignedResponse(
 
 data class ResultPresigned(
     @field:SerializedName("uploadUrl") val uploadUrl: String? = null,
-    @field:SerializedName("fileUrl") val fileUrl: String? = null,
+    // Same-origin authenticated route (/api/files/<key>) for a still-staged (not yet promoted)
+    // object. Requires the caller's session; not a public CDN URL. Pass this value straight back
+    // into the owning resource's create/update request so the server can promote it (CR-485).
+    @field:SerializedName("previewUrl") val previewUrl: String? = null,
     @field:SerializedName("key") val key: String? = null,
     @field:SerializedName("expiresIn") val expiresIn: Int? = null,
 )

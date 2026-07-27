@@ -2,7 +2,6 @@ package com.android.feature.achievement.ui.create
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.core.common.Constant
 import com.android.core.common.Resource
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
@@ -208,7 +207,6 @@ class AchievementCreateViewModel(
                 // SUBMISSION}. "ACHIEVEMENT" is not valid → 400 before any S3 upload; use DOCUMENT.
                 type = "DOCUMENT",
                 fileType = mimeType,
-                acl = "public-read"
             )
 
             createPresignedUrlUseCase(reqPresigned).collect { resource ->
@@ -221,23 +219,24 @@ class AchievementCreateViewModel(
                     }
                     is Resource.Success -> {
                         val uploadUrl = resource.data?.uploadUrl
-                        val fileUrl = resource.data?.fileUrl
+                        // Staged/authenticated route (CR-485), not a durable CDN URL — passed straight
+                        // through to the create request alongside key so the server can promote it.
+                        val previewUrl = resource.data?.previewUrl
                         val key = resource.data?.key
                         if (uploadUrl != null) {
-                            val ok = uploadFileToUrl(uploadUrl, file, mimeType, "public-read")
+                            val ok = uploadFileToUrl(uploadUrl, file, mimeType)
                             if (ok) {
-                                val assetUrl = fileUrl?.let { Constant.getAssetUrl(it) }
                                 _uiState.update {
                                     if (isPhoto) {
                                         it.copy(
                                             isUploadingPhoto = false,
-                                            formState = it.formState.copy(photoKey = key, photoUrl = assetUrl),
+                                            formState = it.formState.copy(photoKey = key, photoUrl = previewUrl),
                                             formErrors = it.formErrors.copy(photo = null)
                                         )
                                     } else {
                                         it.copy(
                                             isUploadingAttachment = false,
-                                            formState = it.formState.copy(attachmentKey = key, attachmentUrl = assetUrl),
+                                            formState = it.formState.copy(attachmentKey = key, attachmentUrl = previewUrl),
                                             formErrors = it.formErrors.copy(attachment = null)
                                         )
                                     }
@@ -263,7 +262,6 @@ class AchievementCreateViewModel(
         url: String,
         file: ByteArray,
         mimeType: String,
-        acl: String?
     ): Boolean = withContext(Dispatchers.IO) {
         try {
             val contentType = mimeType.ifEmpty { "application/octet-stream" }
@@ -272,7 +270,6 @@ class AchievementCreateViewModel(
                 .url(url)
                 .put(requestBody)
                 .addHeader("Content-Type", contentType)
-            if (!acl.isNullOrEmpty()) builder.addHeader("x-amz-acl", acl)
             uploadOkHttpClient.newCall(builder.build()).execute().use { it.isSuccessful }
         } catch (e: Exception) {
             false
