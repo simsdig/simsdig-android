@@ -1,0 +1,7 @@
+package com.android.feature.classroster.domain.usecase
+
+import com.android.feature.classroster.domain.repository.ClassRosterRepository
+
+class AssignStudentsToClassUseCase(private val repository: ClassRosterRepository) {
+    operator fun invoke(classId: String, studentIds: List<String>) = repository.assignStudents(classId, studentIds)
+}

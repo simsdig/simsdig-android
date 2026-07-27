@@ -58,6 +58,9 @@ sealed class Screen(val route: String){
     // CBT (Ujian) — student-only
     object ExamList: Screen("cbt/exam/list")
 
+    // Class Roster (Kelola Kelas / Rombel) — admin only, manage:class
+    object ClassRosterList: Screen("class-roster/list")
+
     // Settings
     object Settings: Screen("settings")
 }
