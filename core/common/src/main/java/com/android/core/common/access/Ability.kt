@@ -38,7 +38,10 @@ data class Ability(private val rules: List<AccessRule>) {
 
             // LMS pages are shared by teacher/student/admin permissions — derive one
             // `access:course` rule so the menu and gating hinge on a single pair.
-            if (permissions.contains("own:course") || permissions.contains("submit:coursework")) {
+            if (permissions.contains("own:course") ||
+                permissions.contains("submit:coursework") ||
+                permissions.contains("manage:course")
+            ) {
                 rules += AccessRule("access", "course")
             }
             // Facility managers can also submit room bookings — a different subject the
