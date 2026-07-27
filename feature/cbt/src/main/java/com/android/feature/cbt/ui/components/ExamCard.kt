@@ -8,17 +8,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Success500
 import com.android.core.designsystem.theme.TextSecondaryLight
@@ -44,7 +39,7 @@ fun ExamCard(
     Card(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         border = BorderStroke(1.dp, DividerLight),
@@ -68,51 +63,51 @@ fun ExamCard(
                 ExamStatusChip(exam = exam)
             }
 
-            Spacer(Modifier.height(8.dp))
-            MetaRow(icon = Icons.Filled.Person, text = "${exam.subjectName} • ${exam.ownerName}")
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "${exam.subjectName} • ${exam.ownerName}",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondaryLight,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
 
             if (exam.isScheduled && exam.openAt != null && exam.dueAt != null) {
-                Spacer(Modifier.height(6.dp))
-                MetaRow(
-                    icon = Icons.Filled.Schedule,
+                Spacer(Modifier.height(2.dp))
+                Text(
                     text = "${ExamDateUtils.windowDateTime(exam.openAt)} — ${ExamDateUtils.windowDateTime(exam.dueAt)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondaryLight,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                MetaRow(icon = Icons.AutoMirrored.Filled.HelpOutline, text = "${exam.questionCount} Soal")
-                exam.durationMinutes?.let { minutes ->
-                    Spacer(Modifier.width(16.dp))
-                    MetaRow(icon = Icons.Filled.Timer, text = "$minutes Menit")
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(color = DividerLight)
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val details = buildString {
+                    append("${exam.questionCount} Soal")
+                    exam.durationMinutes?.let { append(" • $it Menit") }
+                }
+                Text(text = details, style = MaterialTheme.typography.labelSmall, color = TextSecondaryLight)
+
+                val attempt = exam.attempt
+                if (attempt != null && attempt.status == ExamAttemptStatus.GRADED && exam.showResults) {
+                    Text(
+                        text = "Nilai ${attempt.totalScore ?: "-"}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Success500,
+                    )
                 }
             }
-
-            val attempt = exam.attempt
-            if (attempt != null && attempt.status == ExamAttemptStatus.GRADED && exam.showResults) {
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "Nilai: ${attempt.totalScore ?: "-"}",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Success500,
-                )
-            }
         }
-    }
-}
-
-@Composable
-private fun MetaRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(imageVector = icon, contentDescription = null, tint = TextSecondaryLight, modifier = Modifier.size(14.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall,
-            color = TextSecondaryLight,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

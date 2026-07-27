@@ -2,6 +2,7 @@ package com.android.feature.cbt.data.remote
 
 import com.android.feature.cbt.data.remote.dto.CbtListResponse
 import com.android.feature.cbt.data.remote.dto.CbtObjectResponse
+import com.android.feature.cbt.data.remote.dto.ExamAttemptDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptStartRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamDetailDto
@@ -41,4 +42,13 @@ interface CbtApiService {
     suspend fun getExamDetail(
         @Path("examId") examId: String,
     ): Response<CbtObjectResponse<ExamDetailDto>>
+
+    /**
+     * The exam-taking runner's data source (AND-49): the attempt's shuffled questions and answers
+     * saved so far. `answerKey`/`points` are always null for the student who owns the attempt.
+     */
+    @GET("api/exam-attempts/{attemptId}")
+    suspend fun getExamAttempt(
+        @Path("attemptId") attemptId: String,
+    ): Response<CbtObjectResponse<ExamAttemptDetailDto>>
 }

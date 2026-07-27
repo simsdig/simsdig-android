@@ -1,16 +1,27 @@
 package com.android.feature.cbt.data.mapper
 
+import com.android.feature.cbt.data.remote.dto.ExamAnswerDto
+import com.android.feature.cbt.data.remote.dto.ExamAnswerResponseDto
+import com.android.feature.cbt.data.remote.dto.ExamAttemptDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptSummaryDto
 import com.android.feature.cbt.data.remote.dto.ExamDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
+import com.android.feature.cbt.data.remote.dto.ExamQuestionContentDto
+import com.android.feature.cbt.data.remote.dto.ExamQuestionDto
+import com.android.feature.cbt.data.remote.dto.ExamQuestionOptionDto
 import com.android.feature.cbt.domain.model.Exam
+import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.feature.cbt.domain.model.ExamAttemptDetail
 import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamAttemptSummary
 import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
+import com.android.feature.cbt.domain.model.ExamOption
+import com.android.feature.cbt.domain.model.ExamQuestion
+import com.android.feature.cbt.domain.model.ExamQuestionType
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -77,6 +88,109 @@ object ExamMappers {
             enforceIntegrity = dto.enforceIntegrity ?: false,
             appSwitchLimit = dto.appSwitchLimit ?: 0,
         )
+    }
+
+    /** Drops a response missing its id/examId/status, or any question missing its id/type/text. */
+    fun toAttemptDetailOrNull(dto: ExamAttemptDetailDto): ExamAttemptDetail? {
+        val attemptId = dto.id ?: return null
+        val examId = dto.examId ?: return null
+        val status = parseAttemptStatus(dto.status) ?: return null
+
+        val questions = dto.questions.orEmpty().mapNotNull { it.toDomainOrNull() }
+        val questionsById = questions.associateBy { it.id }
+
+        val answers = dto.answers.orEmpty().mapNotNull { answerDto ->
+            val questionId = answerDto.examQuestionId ?: return@mapNotNull null
+            val question = questionsById[questionId] ?: return@mapNotNull null
+            val response = mapAnswerResponse(question.type, answerDto.response) ?: return@mapNotNull null
+            questionId to response
+        }.toMap()
+
+        return ExamAttemptDetail(
+            attemptId = attemptId,
+            examId = examId,
+            status = status,
+            deadline = parseDateTime(dto.deadline),
+            questions = questions,
+            answers = answers,
+        )
+    }
+
+    /** Drops a question missing its id, an unrecognized [ExamQuestionDto.type], or blank text. */
+    private fun ExamQuestionDto.toDomainOrNull(): ExamQuestion? {
+        val questionId = id ?: return null
+        val questionType = ExamQuestionType.entries.find { it.name == type } ?: return null
+        val questionText = text?.takeIf { it.isNotBlank() } ?: return null
+        val content = content ?: ExamQuestionContentDto()
+
+        return ExamQuestion(
+            id = questionId,
+            order = order ?: 0,
+            type = questionType,
+            text = questionText,
+            options = content.options.toOptionList(),
+            matchingLeft = content.left.toOptionList(),
+            matchingRight = content.right.toOptionList(),
+            orderingItems = content.items.toOptionList(),
+            blankIds = content.blanks.orEmpty().mapNotNull { it.id },
+            numericUnit = content.unit?.takeIf { it.isNotBlank() },
+        )
+    }
+
+    private fun List<ExamQuestionOptionDto>?.toOptionList(): List<ExamOption> =
+        orEmpty().mapNotNull { dto ->
+            val optionId = dto.id ?: return@mapNotNull null
+            val optionText = dto.text ?: return@mapNotNull null
+            ExamOption(id = optionId, text = optionText)
+        }
+
+    /**
+     * Interprets [dto] against [type] since the JSON field a response lives in ("selected", "value")
+     * is shared by more than one type — only the paired question's type disambiguates it (see
+     * ExamAnswerResponseDto). Returns null when [dto] itself is null (no saved answer yet).
+     */
+    private fun mapAnswerResponse(type: ExamQuestionType, dto: ExamAnswerResponseDto?): ExamAnswerResponse? {
+        if (dto == null) return null
+        return when (type) {
+            ExamQuestionType.MULTIPLE_CHOICE -> ExamAnswerResponse.SingleChoice(
+                selectedOptionId = dto.selected?.takeIf { it.isJsonPrimitive }?.asString,
+            )
+
+            ExamQuestionType.MULTIPLE_ANSWER -> ExamAnswerResponse.MultipleChoice(
+                selectedOptionIds = dto.selected?.takeIf { it.isJsonArray }?.asJsonArray
+                    ?.mapNotNull { it.takeIf { element -> element.isJsonPrimitive }?.asString }
+                    ?.toSet() ?: emptySet(),
+            )
+
+            ExamQuestionType.TRUE_FALSE -> ExamAnswerResponse.TrueFalseAnswer(
+                value = dto.value?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean,
+            )
+
+            ExamQuestionType.SHORT_ANSWER -> ExamAnswerResponse.ShortAnswer(text = dto.text.orEmpty())
+
+            ExamQuestionType.MATCHING -> ExamAnswerResponse.Matching(
+                pairs = dto.pairs.orEmpty().mapNotNull { pair ->
+                    val leftId = pair.leftId ?: return@mapNotNull null
+                    val rightId = pair.rightId ?: return@mapNotNull null
+                    leftId to rightId
+                }.toMap(),
+            )
+
+            ExamQuestionType.ORDERING -> ExamAnswerResponse.Ordering(order = dto.order.orEmpty())
+
+            ExamQuestionType.FILL_BLANK -> ExamAnswerResponse.FillBlank(
+                blanks = dto.blanks.orEmpty().mapNotNull { blank ->
+                    val blankId = blank.id ?: return@mapNotNull null
+                    blankId to blank.text.orEmpty()
+                }.toMap(),
+            )
+
+            ExamQuestionType.NUMERIC -> ExamAnswerResponse.Numeric(
+                value = dto.value?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble,
+            )
+
+            ExamQuestionType.ESSAY -> ExamAnswerResponse.Essay(text = dto.text.orEmpty())
+        }
     }
 
     private fun ExamAttemptSummaryDto.toDomainOrNull(): ExamAttemptSummary? {

@@ -1,0 +1,558 @@
+package com.android.feature.cbt.ui.examrunner
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.TimerOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.components.Dimens
+import com.android.core.designsystem.theme.BackgroundBodySolid
+import com.android.core.designsystem.theme.BackgroundDefaultLight
+import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.DividerLight
+import com.android.core.designsystem.theme.Error
+import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.Secondary500
+import com.android.core.designsystem.theme.Success500
+import com.android.core.designsystem.theme.TextPrimaryLight
+import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.core.designsystem.theme.Warning700
+import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.feature.cbt.domain.model.ExamQuestion
+import com.android.feature.cbt.domain.model.ExamQuestionType
+import com.android.feature.cbt.domain.model.emptyResponseFor
+import com.android.feature.cbt.domain.model.isAnswered
+import com.android.feature.cbt.ui.components.CbtEmptyState
+import com.android.feature.cbt.ui.components.CbtErrorState
+import com.android.feature.cbt.ui.util.ExamDateUtils
+import com.android.feature.cbt.ui.util.ExamRichTextUtils
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ExamRunnerContent(
+    uiState: ExamRunnerUiState,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
+    onJumpToQuestion: (Int) -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onFinish: () -> Unit,
+    onResponseChange: (questionId: String, ExamAnswerResponse) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var showNavigator by remember { mutableStateOf(false) }
+    val showProgress = !uiState.isLoading && uiState.error == null && uiState.questions.isNotEmpty()
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = BackgroundDefaultLight,
+        topBar = {
+            Column {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = if (uiState.questions.isEmpty()) {
+                                "Mengerjakan Ujian"
+                            } else {
+                                "Soal ${uiState.currentIndex + 1} dari ${uiState.questions.size}"
+                            },
+                            fontFamily = CustomFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 18.sp,
+                            color = TextPrimaryLight,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Kembali",
+                                tint = TextPrimaryLight,
+                            )
+                        }
+                    },
+                    actions = {
+                        if (!uiState.isLoading && uiState.error == null) {
+                            ExamTimerBadge(uiState = uiState, modifier = Modifier.padding(end = 12.dp))
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight),
+                )
+                if (showProgress) {
+                    val progress by animateFloatAsState(
+                        targetValue = uiState.answeredCount.toFloat() / uiState.questions.size.toFloat(),
+                        animationSpec = tween(300),
+                        label = "answerProgress",
+                    )
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().height(3.dp),
+                        color = Primary,
+                        trackColor = DividerLight,
+                        strokeCap = StrokeCap.Butt,
+                        drawStopIndicator = {},
+                    )
+                }
+            }
+        },
+    ) { innerPadding ->
+        val question = uiState.currentQuestion
+        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            when {
+                uiState.isLoading -> Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = Primary)
+                }
+
+                uiState.error != null -> Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CbtErrorState(message = uiState.error, onRetry = onRetry)
+                }
+
+                question != null -> {
+                    Box(modifier = Modifier.weight(1f)) {
+                        RunnerBody(
+                            uiState = uiState,
+                            question = question,
+                            response = uiState.answers[question.id] ?: emptyResponseFor(question.type),
+                            enabled = !uiState.isLocked,
+                            onResponseChange = { onResponseChange(question.id, it) },
+                            onShowNavigator = { showNavigator = true },
+                        )
+                    }
+                    RunnerNavigationBar(
+                        canGoPrevious = uiState.currentIndex > 0,
+                        canGoNext = uiState.currentIndex < uiState.questions.lastIndex,
+                        isLastQuestion = uiState.currentIndex == uiState.questions.lastIndex,
+                        isLocked = uiState.isLocked,
+                        onPrevious = onPrevious,
+                        onNext = onNext,
+                        onFinish = onFinish,
+                    )
+                }
+
+                // Loaded successfully but the attempt has no questions (e.g. the exam's question
+                // bank was emptied after the student's questions were frozen onto the attempt).
+                else -> Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    CbtEmptyState(
+                        icon = Icons.AutoMirrored.Filled.HelpOutline,
+                        title = "Tidak ada soal",
+                        message = "Ujian ini belum memiliki soal untuk dikerjakan.",
+                    )
+                }
+            }
+        }
+    }
+
+    if (showNavigator) {
+        ExamNavigatorSheet(
+            uiState = uiState,
+            onDismiss = { showNavigator = false },
+            onJumpToQuestion = {
+                onJumpToQuestion(it)
+                showNavigator = false
+            },
+            onFinish = {
+                showNavigator = false
+                onFinish()
+            },
+        )
+    }
+}
+
+/**
+ * The countdown as a draining ring rather than a flat chip — the one place this screen spends its
+ * visual budget, since the ring is a constant, ambient reminder of the one thing an exam runner is
+ * actually about: time pressure. Color escalates the same way [CountdownChip] used to.
+ */
+@Composable
+private fun ExamTimerBadge(uiState: ExamRunnerUiState, modifier: Modifier = Modifier) {
+    val (icon, label, color) = when {
+        uiState.isTimeUp -> Triple(Icons.Filled.Lock, "Waktu habis", Error)
+        uiState.isUnscheduled -> Triple(Icons.Filled.TimerOff, "Tidak dibatasi waktu", Secondary500)
+        else -> {
+            val seconds = uiState.remainingSeconds ?: 0
+            val urgency = when {
+                seconds <= 60 -> Error
+                seconds <= 300 -> Warning700
+                else -> Success500
+            }
+            Triple(Icons.Filled.Timer, ExamDateUtils.remainingTime(seconds), urgency)
+        }
+    }
+    val fraction = uiState.timerFraction
+    val animatedFraction by animateFloatAsState(targetValue = fraction ?: 1f, label = "timerRing")
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(color.copy(alpha = 0.12f))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        if (fraction != null) {
+            Box(modifier = Modifier.size(16.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(
+                    progress = { animatedFraction },
+                    modifier = Modifier.size(16.dp),
+                    color = color,
+                    trackColor = color.copy(alpha = 0.22f),
+                    strokeWidth = 2.dp,
+                    strokeCap = StrokeCap.Round,
+                )
+            }
+        } else {
+            Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+        }
+        Spacer(Modifier.width(6.dp))
+        Text(text = label, style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExamNavigatorSheet(
+    uiState: ExamRunnerUiState,
+    onDismiss: () -> Unit,
+    onJumpToQuestion: (Int) -> Unit,
+    onFinish: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = BackgroundBodySolid,
+        sheetState = rememberModalBottomSheetState(),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp)) {
+            Text(
+                text = "Navigasi Soal",
+                style = MaterialTheme.typography.titleLarge,
+                fontFamily = CustomFontFamily,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimaryLight,
+            )
+            Text(
+                text = "${uiState.answeredCount} dari ${uiState.questions.size} soal sudah dijawab",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondaryLight,
+            )
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                LegendDot(color = Success500, label = "Terjawab")
+                LegendDot(color = Primary, label = "Sedang dibuka")
+                LegendDot(color = Color.Transparent, borderColor = DividerLight, label = "Belum")
+            }
+            Spacer(Modifier.height(16.dp))
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(5),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.heightIn(max = 320.dp),
+            ) {
+                items(uiState.questions.size) { index ->
+                    val question = uiState.questions[index]
+                    val answered = uiState.answers[question.id]?.isAnswered(question) == true
+                    QuestionChip(
+                        number = index + 1,
+                        isCurrent = index == uiState.currentIndex,
+                        isAnswered = answered,
+                        onClick = { onJumpToQuestion(index) },
+                        size = 44.dp,
+                    )
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+            Button(
+                onClick = onFinish,
+                enabled = !uiState.isLocked,
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Primary),
+            ) {
+                Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(text = "Selesai Ujian", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, label: String, borderColor: Color = Color.Transparent) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(color)
+                .border(width = 1.dp, color = borderColor, shape = CircleShape),
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextSecondaryLight)
+    }
+}
+
+@Composable
+private fun QuestionChip(
+    number: Int,
+    isCurrent: Boolean,
+    isAnswered: Boolean,
+    onClick: () -> Unit,
+    size: Dp = 36.dp,
+) {
+    val background = when {
+        isCurrent -> Primary
+        isAnswered -> Success500.copy(alpha = 0.16f)
+        else -> Color.Transparent
+    }
+    val contentColor = when {
+        isCurrent -> Color.White
+        isAnswered -> Success500
+        else -> TextSecondaryLight
+    }
+    val borderColor = if (isCurrent || isAnswered) Color.Transparent else DividerLight
+
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(background)
+            .border(width = 1.dp, color = borderColor, shape = CircleShape)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "$number",
+            style = MaterialTheme.typography.labelMedium,
+            color = contentColor,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/** Indonesian label for the small type badge on the question card. */
+private fun ExamQuestionType.label(): String = when (this) {
+    ExamQuestionType.MULTIPLE_CHOICE -> "Pilihan Ganda"
+    ExamQuestionType.MULTIPLE_ANSWER -> "Pilihan Ganda Kompleks"
+    ExamQuestionType.TRUE_FALSE -> "Benar / Salah"
+    ExamQuestionType.SHORT_ANSWER -> "Isian Singkat"
+    ExamQuestionType.MATCHING -> "Menjodohkan"
+    ExamQuestionType.ORDERING -> "Mengurutkan"
+    ExamQuestionType.FILL_BLANK -> "Isian Rumpang"
+    ExamQuestionType.NUMERIC -> "Isian Angka"
+    ExamQuestionType.ESSAY -> "Esai"
+}
+
+@Composable
+private fun RunnerBody(
+    uiState: ExamRunnerUiState,
+    question: ExamQuestion,
+    response: ExamAnswerResponse,
+    enabled: Boolean,
+    onResponseChange: (ExamAnswerResponse) -> Unit,
+    onShowNavigator: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Dimens.CONTENT_VERTICAL_PADDING),
+        verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING),
+    ) {
+        if (uiState.isLocked) {
+            val (lockIcon, lockColor, lockMessage) = when {
+                uiState.isSubmitted -> Triple(Icons.Filled.CheckCircle, Success500, "Ujian sudah kamu selesaikan.")
+                uiState.isTimeUp -> Triple(Icons.Filled.Lock, Error, "Waktu ujian telah habis. Jawaban tidak bisa diubah lagi.")
+                else -> Triple(Icons.Filled.Lock, Error, "Ujian ini sudah tidak dapat dikerjakan.")
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
+                    .background(lockColor.copy(alpha = 0.10f))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(imageVector = lockIcon, contentDescription = null, tint = lockColor, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(text = lockMessage, style = MaterialTheme.typography.bodySmall, color = lockColor)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onShowNavigator,
+            ),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "${uiState.answeredCount} dari ${uiState.questions.size} terjawab",
+                style = MaterialTheme.typography.labelMedium,
+                color = TextSecondaryLight,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "Lihat semua soal",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Icon(
+                    imageVector = Icons.Filled.GridView,
+                    contentDescription = null,
+                    tint = Primary,
+                    modifier = Modifier.padding(start = 4.dp).size(14.dp),
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Dimens.CARD_CORNER_RADIUS))
+                .background(BackgroundPaperLight)
+                .border(width = 1.dp, color = DividerLight, shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS))
+                .padding(Dimens.CONTENT_HORIZONTAL_PADDING),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = question.type.label(),
+                style = MaterialTheme.typography.labelSmall,
+                color = Primary,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Primary.copy(alpha = 0.10f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+            )
+            Text(
+                text = ExamRichTextUtils.plainText(question.text),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = TextPrimaryLight,
+            )
+            QuestionAnswerField(
+                question = question,
+                response = response,
+                enabled = enabled,
+                onResponseChange = onResponseChange,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RunnerNavigationBar(
+    canGoPrevious: Boolean,
+    canGoNext: Boolean,
+    isLastQuestion: Boolean,
+    isLocked: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onFinish: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(BackgroundPaperLight)
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        OutlinedButton(
+            onClick = onPrevious,
+            enabled = canGoPrevious,
+            modifier = Modifier.weight(1f).height(52.dp),
+        ) {
+            Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(text = "Sebelumnya", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
+        }
+        if (isLastQuestion) {
+            Button(
+                onClick = onFinish,
+                enabled = !isLocked,
+                modifier = Modifier.weight(1f).height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Primary),
+            ) {
+                Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(text = "Selesai Ujian", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
+            }
+        } else {
+            Button(
+                onClick = onNext,
+                enabled = canGoNext,
+                modifier = Modifier.weight(1f).height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Primary),
+            ) {
+                Text(text = "Selanjutnya", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
+                Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}

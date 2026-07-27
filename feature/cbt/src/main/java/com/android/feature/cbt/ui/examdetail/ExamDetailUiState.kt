@@ -56,6 +56,6 @@ enum class ExamDetailAction {
 /** One-off UI effects. User intents are plain public functions on the ViewModel. */
 sealed interface ExamDetailEffect {
     data class NavigateToPasscode(val examId: String) : ExamDetailEffect
-    data class NavigateToRunner(val examId: String) : ExamDetailEffect
+    data class NavigateToRunner(val examId: String, val attemptId: String) : ExamDetailEffect
     data class NavigateToResult(val examId: String) : ExamDetailEffect
 }

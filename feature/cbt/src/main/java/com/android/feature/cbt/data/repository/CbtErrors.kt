@@ -24,6 +24,9 @@ internal object CbtErrors {
     /** 404: the exam itself doesn't exist. */
     const val EXAM_NOT_FOUND = "Ujian tidak ditemukan."
 
+    /** 403/404 on `GET /exam-attempts/{attemptId}`: not this student's attempt, or it doesn't exist. */
+    const val EXAM_ATTEMPT_NOT_FOUND = "Sesi ujian tidak ditemukan. Coba buka kembali dari daftar ujian."
+
     /** 400 with a `passcode` field error: the passcode guard. */
     const val WRONG_PASSCODE = "Kode akses salah. Periksa kembali kode dari pengawas ujian."
 
@@ -69,6 +72,13 @@ internal object CbtErrors {
     fun examDetailErrorMessage(code: Int, errorBody: String?): String = when (code) {
         403 -> EXAM_NOT_ROSTERED_DETAIL
         404 -> EXAM_NOT_FOUND
+        401 -> SESSION_EXPIRED
+        else -> httpErrorWithDetail(code, errorBody)
+    }
+
+    /** Maps a `GET /exam-attempts/{attemptId}` failure (AND-49 runner) to a distinct Indonesian message. */
+    fun examAttemptErrorMessage(code: Int, errorBody: String?): String = when (code) {
+        403, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
     }

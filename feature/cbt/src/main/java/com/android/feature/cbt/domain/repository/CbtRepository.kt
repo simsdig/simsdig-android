@@ -2,6 +2,7 @@ package com.android.feature.cbt.domain.repository
 
 import com.android.core.common.Resource
 import com.android.feature.cbt.domain.model.Exam
+import com.android.feature.cbt.domain.model.ExamAttemptDetail
 import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamDetail
 
@@ -23,4 +24,7 @@ interface CbtRepository {
         passcode: String?,
         deviceId: String,
     ): Resource<ExamAttemptStart>
+
+    /** The exam-taking runner's questions/answers (`GET /exam-attempts/{attemptId}`). */
+    suspend fun getExamAttempt(attemptId: String): Resource<ExamAttemptDetail>
 }
