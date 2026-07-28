@@ -79,7 +79,8 @@ data class ExamRunnerUiState(
 sealed interface ExamRunnerEffect {
     /** [locked] distinguishes an integrity lockout (AND-51) from a normal finish, so the result
      *  screen can show the right one. */
-    data class NavigateToResult(val examId: String, val locked: Boolean = false) : ExamRunnerEffect
+    data class NavigateToResult(val examId: String, val attemptId: String, val locked: Boolean = false) :
+        ExamRunnerEffect
 
     /** Shown as a toast after an app-switch report that actually incremented the count (AND-51) — a
      *  no-op report (`enforceIntegrity` disabled) never fires this. */

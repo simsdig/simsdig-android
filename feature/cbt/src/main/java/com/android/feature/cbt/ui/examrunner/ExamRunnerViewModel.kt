@@ -326,7 +326,7 @@ class ExamRunnerViewModel(
                         micPollJob?.cancel()
                         locationReportJob?.cancel()
                         _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
-                        _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId))
+                        _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
                     }
 
                     is Resource.Error -> if (result.message == CbtErrors.ATTEMPT_CLOSED) {
@@ -336,7 +336,7 @@ class ExamRunnerViewModel(
                         micPollJob?.cancel()
                         locationReportJob?.cancel()
                         _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
-                        _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId))
+                        _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
                     } else {
                         _uiState.update { it.copy(isSubmitting = false, submitError = result.message) }
                     }
@@ -371,7 +371,9 @@ class ExamRunnerViewModel(
                                 micPollJob?.cancel()
                                 locationReportJob?.cancel()
                                 _uiState.update { it.copy(isAppSwitchLocked = true) }
-                                _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, locked = true))
+                                _effect.trySend(
+                                    ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId, locked = true)
+                                )
                             }
                             // Only warn when this report actually moved the count — a no-op response
                             // (enforceIntegrity disabled) leaves it unchanged, per AND-51's DoD.

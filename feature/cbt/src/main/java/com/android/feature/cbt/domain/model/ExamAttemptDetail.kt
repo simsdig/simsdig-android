@@ -19,9 +19,9 @@ enum class ExamQuestionType {
 data class ExamOption(val id: String, val text: String)
 
 /**
- * A frozen exam question as seen by the student inside their own attempt (`answerKey` and `points`
- * are never sent to a student, so they have no representation here). [text] is sanitized HTML from
- * the server, stripped to plain text at render time the same way [ExamDetail.description] is.
+ * A frozen exam question as seen by the student inside their own attempt (`answerKey` is never sent
+ * to a student, so it has no representation here). [text] is sanitized HTML from the server,
+ * stripped to plain text at render time the same way [ExamDetail.description] is.
  */
 data class ExamQuestion(
     val id: String,
@@ -39,6 +39,9 @@ data class ExamQuestion(
     val blankIds: List<String> = emptyList(),
     /** NUMERIC, e.g. "kg". Null when the question has no unit. */
     val numericUnit: String? = null,
+    /** Points this question is worth. Null for a student when the exam's `showPoints` is false —
+     *  the same per-audience stripping the server applies to `answerKey`. */
+    val points: Int? = null,
 )
 
 /**
@@ -95,6 +98,18 @@ fun ExamAnswerResponse.isAnswered(question: ExamQuestion): Boolean = when (this)
 }
 
 /**
+ * Grading for one saved answer (AND-54): all three fields stay null for a student until the attempt
+ * is GRADED and the exam's `showResults` is enabled — the server strips them itself, this is just
+ * their client-side shape. [earnedPoints] additionally respects `showPoints` independently of
+ * `showResults` (an owner can reveal correctness/feedback while still withholding the point count).
+ */
+data class ExamAnswerGrading(
+    val isCorrect: Boolean?,
+    val earnedPoints: Int?,
+    val feedback: String?,
+)
+
+/**
  * Full attempt content for the exam-taking runner, as returned by `GET /exam-attempts/{attemptId}`.
  * [questions] arrive in the server-shuffled order for this attempt (per `Exam.shuffleQuestions`) —
  * the runner must render them as-is, never re-sort by [ExamQuestion.order].
@@ -108,6 +123,11 @@ data class ExamAttemptDetail(
     val questions: List<ExamQuestion>,
     /** Answers saved so far, keyed by [ExamQuestion.id]. Empty until the first autosave (AND-50). */
     val answers: Map<String, ExamAnswerResponse>,
+    /** Grading per answered question, keyed by [ExamQuestion.id] (AND-54). Absent for a question with
+     *  no saved answer, or while grading is withheld — see [ExamAnswerGrading]. */
+    val answerGrading: Map<String, ExamAnswerGrading> = emptyMap(),
+    /** Normalized 0-100 score (AND-54). Null until the attempt is GRADED. */
+    val totalScore: Int? = null,
     /** Switches recorded so far (AND-51) — seeds the runner so a resumed attempt (relaunch after an
      *  earlier violation) starts from the true count instead of assuming zero. */
     val appSwitchCount: Int,

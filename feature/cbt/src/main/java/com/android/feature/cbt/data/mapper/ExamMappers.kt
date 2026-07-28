@@ -15,6 +15,7 @@ import com.android.feature.cbt.data.remote.dto.ExamQuestionContentDto
 import com.android.feature.cbt.data.remote.dto.ExamQuestionDto
 import com.android.feature.cbt.data.remote.dto.ExamQuestionOptionDto
 import com.android.feature.cbt.domain.model.Exam
+import com.android.feature.cbt.domain.model.ExamAnswerGrading
 import com.android.feature.cbt.domain.model.ExamAnswerResponse
 import com.android.feature.cbt.domain.model.ExamAppSwitchResult
 import com.android.feature.cbt.domain.model.ExamAttemptDetail
@@ -90,6 +91,7 @@ object ExamMappers {
             questionLimit = dto.questionLimit,
             passingScore = dto.passingScore,
             showResults = dto.showResults ?: false,
+            showPoints = dto.showPoints ?: false,
             requiresPasscode = dto.requiresPasscode ?: false,
             cameraMode = parseCameraMode(dto.cameraMode),
             requireLocation = dto.requireLocation ?: false,
@@ -114,6 +116,17 @@ object ExamMappers {
             questionId to response
         }.toMap()
 
+        // Grading (AND-54): kept in its own map, keyed the same way as [answers], so the runner's
+        // existing edit-state usage of `answers` is untouched by a field it never reads.
+        val answerGrading = dto.answers.orEmpty().mapNotNull { answerDto ->
+            val questionId = answerDto.examQuestionId ?: return@mapNotNull null
+            questionId to ExamAnswerGrading(
+                isCorrect = answerDto.isCorrect,
+                earnedPoints = answerDto.earnedPoints,
+                feedback = answerDto.feedback?.takeIf { it.isNotBlank() },
+            )
+        }.toMap()
+
         return ExamAttemptDetail(
             attemptId = attemptId,
             examId = examId,
@@ -121,6 +134,8 @@ object ExamMappers {
             deadline = parseDateTime(dto.deadline),
             questions = questions,
             answers = answers,
+            answerGrading = answerGrading,
+            totalScore = dto.totalScore,
             appSwitchCount = dto.appSwitchCount ?: 0,
         )
     }
@@ -143,6 +158,7 @@ object ExamMappers {
             orderingItems = content.items.toOptionList(),
             blankIds = content.blanks.orEmpty().mapNotNull { it.id },
             numericUnit = content.unit?.takeIf { it.isNotBlank() },
+            points = points,
         )
     }
 

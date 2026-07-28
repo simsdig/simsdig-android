@@ -17,6 +17,7 @@ import com.android.feature.cbt.domain.usecase.UploadAudioChunkUseCase
 import com.android.feature.cbt.domain.usecase.UploadCameraFrameUseCase
 import com.android.feature.cbt.ui.examdetail.ExamDetailViewModel
 import com.android.feature.cbt.ui.examlist.ExamListViewModel
+import com.android.feature.cbt.ui.examresult.ExamResultViewModel
 import com.android.feature.cbt.ui.examrunner.ExamRunnerViewModel
 import com.android.feature.cbt.ui.examstart.ExamStartViewModel
 import com.android.feature.cbt.util.LocationService
@@ -51,6 +52,7 @@ val cbtModule = module {
     viewModel { ExamListViewModel(get()) }
     viewModel { ExamDetailViewModel(get(), get(), get(), get()) }
     viewModel { ExamStartViewModel(get(), get(), get()) }
+    viewModel { ExamResultViewModel(getExamAttempt = get(), getExamDetail = get()) }
     viewModel {
         ExamRunnerViewModel(
             getExamAttempt = get(),

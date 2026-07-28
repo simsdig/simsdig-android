@@ -172,7 +172,7 @@ fun ExamRunnerScreen(
                         // Clears Detail/Start too, not just Runner — their exam/attempt status is now
                         // stale, so backing out of the result screen should land straight on the list
                         // (which refreshes itself on resume) rather than through screens showing old data.
-                        navController.navigate(CbtRoutes.examResult(effect.examId, effect.locked)) {
+                        navController.navigate(CbtRoutes.examResult(effect.examId, effect.attemptId, effect.locked)) {
                             popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
                         }
                     }

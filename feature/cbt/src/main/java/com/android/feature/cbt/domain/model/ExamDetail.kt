@@ -27,6 +27,10 @@ data class ExamDetail(
     val questionLimit: Int?,
     val passingScore: Int?,
     val showResults: Boolean,
+    /** Whether a graded question's point value (max and earned) is revealed, independent of
+     *  [showResults] — an owner can show the overall score/correctness while still withholding the
+     *  point breakdown, or vice versa. */
+    val showPoints: Boolean,
     /** Whether starting requires an access code — the passcode itself is never sent to a student. */
     val requiresPasscode: Boolean,
     val cameraMode: ExamCameraMode,

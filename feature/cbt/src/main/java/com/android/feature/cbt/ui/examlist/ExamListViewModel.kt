@@ -41,7 +41,7 @@ class ExamListViewModel(
     fun onExamClick(exam: Exam) {
         _effect.trySend(
             ExamListEffect.NavigateToRoute(
-                CbtRoutes.examDetail(exam.id, exam.displayStatus, exam.attempt?.status)
+                CbtRoutes.examDetail(exam.id, exam.displayStatus, exam.attempt?.status, exam.attempt?.id)
             )
         )
     }

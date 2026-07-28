@@ -19,6 +19,7 @@ fun ExamDetailScreen(
     examId: String,
     displayStatus: ExamDisplayStatus,
     attemptStatus: ExamAttemptStatus?,
+    attemptId: String?,
     modifier: Modifier = Modifier,
     viewModel: ExamDetailViewModel = koinViewModel(),
 ) {
@@ -31,8 +32,13 @@ fun ExamDetailScreen(
         onPermanentlyDenied = viewModel::onLocationPermissionDenied,
     )
 
-    LaunchedEffect(examId, displayStatus, attemptStatus) {
-        viewModel.start(examId = examId, displayStatus = displayStatus, attemptStatus = attemptStatus)
+    LaunchedEffect(examId, displayStatus, attemptStatus, attemptId) {
+        viewModel.start(
+            examId = examId,
+            displayStatus = displayStatus,
+            attemptStatus = attemptStatus,
+            attemptId = attemptId,
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -50,7 +56,7 @@ fun ExamDetailScreen(
                 }
 
                 is ExamDetailEffect.NavigateToResult ->
-                    navController.navigate(CbtRoutes.examResult(effect.examId))
+                    navController.navigate(CbtRoutes.examResult(effect.examId, effect.attemptId, effect.locked))
 
                 ExamDetailEffect.RequestLocationPermission -> requestLocationPermission()
             }
