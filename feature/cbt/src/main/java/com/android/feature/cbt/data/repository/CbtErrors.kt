@@ -49,6 +49,14 @@ internal object CbtErrors {
         "Ujian ini sudah dimulai di perangkat lain. Minta panitia ujian melepas ikatan perangkat itu " +
             "sebelum kamu bisa melanjutkan di sini."
 
+    /** 403 on `POST /exam-attempts/{attemptId}/camera`: the exam's `cameraMode` is OFF. Not shown
+     *  to the student — the caller treats this as "capture disabled" (AND-52 DoD). */
+    const val CAMERA_CAPTURE_DISABLED = "Fitur kamera pengawasan tidak aktif untuk ujian ini."
+
+    /** 403 on `POST /exam-attempts/{attemptId}/audio`: the committee doesn't currently have this
+     *  attempt unmuted. Not shown to the student — treated as "capture disabled" (AND-52 DoD). */
+    const val AUDIO_CAPTURE_DISABLED = "Mikrofon tidak sedang diaktifkan oleh panitia ujian."
+
     fun httpError(code: Int): String = "Terjadi kesalahan: $code"
 
     fun httpErrorWithDetail(code: Int, detail: String?): String {
@@ -111,6 +119,33 @@ internal object CbtErrors {
     fun appSwitchErrorMessage(code: Int, errorBody: String?): String = when (code) {
         400 -> ATTEMPT_CLOSED
         403, 404 -> EXAM_ATTEMPT_NOT_FOUND
+        401 -> SESSION_EXPIRED
+        else -> httpErrorWithDetail(code, errorBody)
+    }
+
+    /** Maps a `POST /exam-attempts/{attemptId}/camera` failure (AND-52) to a distinct Indonesian
+     *  message. 403 is a benign "cameraMode is OFF" signal, distinguishable from a real 404 (the
+     *  attempt itself doesn't exist/isn't this student's) only by status code. */
+    fun cameraFrameErrorMessage(code: Int, errorBody: String?): String = when (code) {
+        403 -> CAMERA_CAPTURE_DISABLED
+        400, 404 -> EXAM_ATTEMPT_NOT_FOUND
+        401 -> SESSION_EXPIRED
+        else -> httpErrorWithDetail(code, errorBody)
+    }
+
+    /** Maps a `GET /exam-attempts/{attemptId}/mic` failure (AND-52) to a distinct Indonesian message. */
+    fun microphoneStateErrorMessage(code: Int, errorBody: String?): String = when (code) {
+        403, 404 -> EXAM_ATTEMPT_NOT_FOUND
+        401 -> SESSION_EXPIRED
+        else -> httpErrorWithDetail(code, errorBody)
+    }
+
+    /** Maps a `POST /exam-attempts/{attemptId}/audio` failure (AND-52) to a distinct Indonesian
+     *  message. 403 is a benign "not currently unmuted" signal (a local mute-state race, since the
+     *  client only records after its own poll says unmuted). */
+    fun audioChunkErrorMessage(code: Int, errorBody: String?): String = when (code) {
+        403 -> AUDIO_CAPTURE_DISABLED
+        400, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
     }

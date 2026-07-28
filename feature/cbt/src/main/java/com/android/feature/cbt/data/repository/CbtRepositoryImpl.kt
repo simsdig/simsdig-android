@@ -14,6 +14,8 @@ import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptSubmitResult
 import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.domain.repository.CbtRepository
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -272,10 +274,92 @@ class CbtRepositoryImpl(
         }
     }
 
+    override suspend fun uploadCameraFrame(attemptId: String, jpegBytes: ByteArray): Resource<Unit> {
+        // No retry: a stale frame resent late is worse than just letting the next ~15s tick post a
+        // fresh one — same reasoning as reportAppSwitch, for a different (time-sensitivity) reason.
+        return try {
+            val response = apiService.uploadCameraFrame(
+                attemptId = attemptId,
+                body = jpegBytes.toRequestBody(IMAGE_JPEG.toMediaType()),
+            )
+
+            if (!response.isSuccessful) {
+                return Resource.Error(
+                    message = CbtErrors.cameraFrameErrorMessage(response.code(), response.errorBody()?.string()),
+                    isUnauthorized = response.code() == 401,
+                )
+            }
+
+            Resource.Success(Unit)
+        } catch (e: IOException) {
+            Resource.Error(CbtErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(CbtErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: CbtErrors.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun getMicrophoneState(attemptId: String): Resource<Boolean> {
+        // No retry: polled on its own short interval, so a transient miss self-heals next tick.
+        return try {
+            val response = apiService.getMicrophoneState(attemptId)
+
+            if (!response.isSuccessful) {
+                return Resource.Error(
+                    message = CbtErrors.microphoneStateErrorMessage(response.code(), response.errorBody()?.string()),
+                    isUnauthorized = response.code() == 401,
+                )
+            }
+
+            val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
+            if (body.success != true) {
+                return Resource.Error(body.message ?: CbtErrors.UNEXPECTED_ERROR)
+            }
+
+            val dto = body.result ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
+            Resource.Success(ExamMappers.toMicrophoneUnmuted(dto))
+        } catch (e: IOException) {
+            Resource.Error(CbtErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(CbtErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: CbtErrors.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun uploadAudioChunk(attemptId: String, webmBytes: ByteArray): Resource<Unit> {
+        // No retry: the client only records while its own poll says unmuted, so a 403 here is a
+        // mute-state race, not a failure worth re-sending a stale chunk for.
+        return try {
+            val response = apiService.uploadAudioChunk(
+                attemptId = attemptId,
+                body = webmBytes.toRequestBody(AUDIO_WEBM.toMediaType()),
+            )
+
+            if (!response.isSuccessful) {
+                return Resource.Error(
+                    message = CbtErrors.audioChunkErrorMessage(response.code(), response.errorBody()?.string()),
+                    isUnauthorized = response.code() == 401,
+                )
+            }
+
+            Resource.Success(Unit)
+        } catch (e: IOException) {
+            Resource.Error(CbtErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(CbtErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: CbtErrors.UNEXPECTED_ERROR)
+        }
+    }
+
     private fun isFresh(): Boolean =
         (System.currentTimeMillis() - cacheTimestamp) < cacheValidityDuration
 
     private companion object {
         const val MAX_PAGE_SIZE = 1000
+        const val IMAGE_JPEG = "image/jpeg"
+        const val AUDIO_WEBM = "audio/webm"
     }
 }

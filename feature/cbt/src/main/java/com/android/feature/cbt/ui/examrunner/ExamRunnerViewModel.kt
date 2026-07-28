@@ -1,5 +1,6 @@
 package com.android.feature.cbt.ui.examrunner
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
@@ -9,9 +10,13 @@ import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamQuestionType
 import com.android.feature.cbt.domain.model.emptyResponseFor
 import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
+import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
+import com.android.feature.cbt.domain.usecase.GetMicrophoneStateUseCase
 import com.android.feature.cbt.domain.usecase.ReportAppSwitchUseCase
 import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
+import com.android.feature.cbt.domain.usecase.UploadAudioChunkUseCase
+import com.android.feature.cbt.domain.usecase.UploadCameraFrameUseCase
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -25,12 +30,20 @@ import java.time.Duration
 import java.time.LocalDateTime
 
 /** Loads the attempt once (guarded by [started], see the AND-48 view models), ticks its countdown,
- *  debounce-autosaves answers as the student edits them, and submits on request (AND-50). */
+ *  debounce-autosaves answers as the student edits them, and submits on request (AND-50). Also
+ *  loads the exam's `cameraMode` and polls the microphone mute state (AND-52) — the runner screen's
+ *  capture controllers (CameraX / MediaRecorder, both Android-API-bound so they stay in the UI
+ *  layer) react to that state and hand captured bytes back via [onCameraFrameCaptured] /
+ *  [onAudioChunkCaptured]. */
 class ExamRunnerViewModel(
     private val getExamAttempt: GetExamAttemptUseCase,
+    private val getExamDetail: GetExamDetailUseCase,
     private val saveExamAnswers: SaveExamAnswersUseCase,
     private val submitExamAttempt: SubmitExamAttemptUseCase,
     private val reportAppSwitch: ReportAppSwitchUseCase,
+    private val uploadCameraFrame: UploadCameraFrameUseCase,
+    private val getMicrophoneState: GetMicrophoneStateUseCase,
+    private val uploadAudioChunk: UploadAudioChunkUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExamRunnerUiState())
@@ -52,11 +65,17 @@ class ExamRunnerViewModel(
     // request returns (e.g. a rapid background/foreground/background flick).
     private var isReportingAppSwitch = false
 
+    // AND-52: mic mute-state polling, independent of the countdown/attempt-load flows above.
+    private var micPollJob: Job? = null
+    private var isUploadingCameraFrame = false
+    private var isUploadingAudioChunk = false
+
     fun start(examId: String, attemptId: String) {
         if (started) return
         started = true
         _uiState.update { it.copy(examId = examId, attemptId = attemptId) }
         load(attemptId)
+        loadCameraMode(examId)
     }
 
     fun retry() {
@@ -103,6 +122,10 @@ class ExamRunnerViewModel(
                             )
                         }
                         startCountdown(attempt.deadline)
+                        // Only once the true status is known — a resumed SUBMITTED/GRADED/LOCKED
+                        // attempt should never poll at all (isLocked, checked at the top of the
+                        // loop, would otherwise take one extra tick to catch up from its default).
+                        startMicPolling(attemptId)
                     }
 
                     is Resource.Error -> _uiState.update { it.copy(isLoading = false, error = result.message) }
@@ -134,6 +157,36 @@ class ExamRunnerViewModel(
                     it.copy(remainingSeconds = remaining, totalSeconds = it.totalSeconds ?: remaining)
                 }
                 delay(1000)
+            }
+        }
+    }
+
+    /** Independent of [load] — a failure here just leaves [ExamRunnerUiState.cameraMode] at its
+     *  default OFF, disabling capture without touching anything the student sees (AND-52 DoD:
+     *  capture failures never block the exam). */
+    private fun loadCameraMode(examId: String) {
+        viewModelScope.launch {
+            getExamDetail(examId).collect { result ->
+                if (result is Resource.Success) {
+                    result.data?.let { detail -> _uiState.update { it.copy(cameraMode = detail.cameraMode) } }
+                }
+            }
+        }
+    }
+
+    /** Tracks the committee's mute/unmute toggle (AND-52) for as long as the attempt is
+     *  IN_PROGRESS; the runner screen's recording controller reacts to [ExamRunnerUiState.micUnmuted].
+     *  A transient poll failure just leaves the last known state in place — the next tick self-heals. */
+    private fun startMicPolling(attemptId: String) {
+        micPollJob?.cancel()
+        micPollJob = viewModelScope.launch {
+            while (isActive) {
+                if (_uiState.value.isLocked) break
+                when (val result = getMicrophoneState(attemptId)) {
+                    is Resource.Success -> _uiState.update { it.copy(micUnmuted = result.data ?: false) }
+                    else -> Unit
+                }
+                delay(MIC_POLL_INTERVAL_MS)
             }
         }
     }
@@ -238,6 +291,7 @@ class ExamRunnerViewModel(
 
                     is Resource.Success -> {
                         countdownJob?.cancel()
+                        micPollJob?.cancel()
                         _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
                         _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId))
                     }
@@ -246,6 +300,7 @@ class ExamRunnerViewModel(
                         // Already SUBMITTED/GRADED server-side (a race, or a previous session already
                         // finished it) — the desired end state is already true, so treat it as done.
                         countdownJob?.cancel()
+                        micPollJob?.cancel()
                         _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
                         _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId))
                     } else {
@@ -279,6 +334,7 @@ class ExamRunnerViewModel(
                             // route away just as submit()'s own success path does.
                             data.locked -> {
                                 countdownJob?.cancel()
+                                micPollJob?.cancel()
                                 _uiState.update { it.copy(isAppSwitchLocked = true) }
                                 _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, locked = true))
                             }
@@ -307,7 +363,49 @@ class ExamRunnerViewModel(
         }
     }
 
+    /** Called by the runner screen's camera capture controller roughly every 15s while
+     *  [ExamRunnerUiState.cameraMode] allows it (AND-52). Fire-and-forget: a dropped frame is
+     *  superseded by the next tick, and a failure here must never interrupt the exam (DoD). */
+    fun onCameraFrameCaptured(jpegBytes: ByteArray) {
+        val state = _uiState.value
+        if (state.attemptId.isEmpty() || state.isLocked || isUploadingCameraFrame) return
+
+        isUploadingCameraFrame = true
+        viewModelScope.launch {
+            try {
+                when (val result = uploadCameraFrame(state.attemptId, jpegBytes)) {
+                    is Resource.Error -> Log.w(TAG, "Camera frame upload failed: ${result.message}")
+                    else -> Unit
+                }
+            } finally {
+                isUploadingCameraFrame = false
+            }
+        }
+    }
+
+    /** Called by the runner screen's recording controller once per microphone chunk captured while
+     *  [ExamRunnerUiState.micUnmuted] is true (AND-52). Fire-and-forget, same reasoning as
+     *  [onCameraFrameCaptured]. */
+    fun onAudioChunkCaptured(webmBytes: ByteArray) {
+        val state = _uiState.value
+        if (state.attemptId.isEmpty() || state.isLocked || isUploadingAudioChunk) return
+
+        isUploadingAudioChunk = true
+        viewModelScope.launch {
+            try {
+                when (val result = uploadAudioChunk(state.attemptId, webmBytes)) {
+                    is Resource.Error -> Log.w(TAG, "Audio chunk upload failed: ${result.message}")
+                    else -> Unit
+                }
+            } finally {
+                isUploadingAudioChunk = false
+            }
+        }
+    }
+
     private companion object {
+        const val TAG = "ExamRunnerViewModel"
         const val AUTOSAVE_DEBOUNCE_MS = 800L
+        const val MIC_POLL_INTERVAL_MS = 5000L
     }
 }

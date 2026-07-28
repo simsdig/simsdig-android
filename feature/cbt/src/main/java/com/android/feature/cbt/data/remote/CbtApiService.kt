@@ -9,6 +9,8 @@ import com.android.feature.cbt.data.remote.dto.ExamAttemptDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptStartRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
+import com.android.feature.cbt.data.remote.dto.ExamMicrophoneStateDto
+import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -86,4 +88,36 @@ interface CbtApiService {
     suspend fun reportAppSwitch(
         @Path("attemptId") attemptId: String,
     ): Response<CbtObjectResponse<ExamAppSwitchResultDto>>
+
+    /**
+     * Uploads one webcam proctoring frame (AND-52): raw JPEG bytes (client crops to 720p 16:9,
+     * high quality; the server does its own lossy compression), max 4MB. 204 on success. Only
+     * while IN_PROGRESS and the exam's `cameraMode` is OPTIONAL or MANDATORY — 403 when OFF, which
+     * the caller treats as "capture disabled", not an error. See CbtErrors.cameraFrameErrorMessage.
+     */
+    @POST("api/exam-attempts/{attemptId}/camera")
+    suspend fun uploadCameraFrame(
+        @Path("attemptId") attemptId: String,
+        @Body body: RequestBody,
+    ): Response<Unit>
+
+    /**
+     * Whether the committee currently has this attempt's microphone unmuted (AND-52). Polled by
+     * the runner while IN_PROGRESS; recording only happens while `unmuted` is true.
+     */
+    @GET("api/exam-attempts/{attemptId}/mic")
+    suspend fun getMicrophoneState(
+        @Path("attemptId") attemptId: String,
+    ): Response<CbtObjectResponse<ExamMicrophoneStateDto>>
+
+    /**
+     * Uploads one short microphone chunk (AND-52): raw `audio/webm` opus bytes, a few seconds.
+     * 204 on success. Refused with 403 unless the committee currently has this attempt unmuted —
+     * the caller treats that as "capture disabled", not an error. See CbtErrors.audioChunkErrorMessage.
+     */
+    @POST("api/exam-attempts/{attemptId}/audio")
+    suspend fun uploadAudioChunk(
+        @Path("attemptId") attemptId: String,
+        @Body body: RequestBody,
+    ): Response<Unit>
 }

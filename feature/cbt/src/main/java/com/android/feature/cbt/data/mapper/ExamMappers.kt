@@ -10,6 +10,7 @@ import com.android.feature.cbt.data.remote.dto.ExamBlankAnswerDto
 import com.android.feature.cbt.data.remote.dto.ExamDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamMatchPairDto
 import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
+import com.android.feature.cbt.data.remote.dto.ExamMicrophoneStateDto
 import com.android.feature.cbt.data.remote.dto.ExamQuestionContentDto
 import com.android.feature.cbt.data.remote.dto.ExamQuestionDto
 import com.android.feature.cbt.data.remote.dto.ExamQuestionOptionDto
@@ -254,6 +255,9 @@ object ExamMappers {
             locked = dto.locked ?: false,
         )
     }
+
+    /** Default false (muted) on a missing field — the safer default is to not record. */
+    fun toMicrophoneUnmuted(dto: ExamMicrophoneStateDto): Boolean = dto.unmuted ?: false
 
     private fun ExamAttemptSummaryDto.toDomainOrNull(): ExamAttemptSummary? {
         val attemptId = id ?: return null

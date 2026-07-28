@@ -51,4 +51,24 @@ interface CbtRepository {
      * a single real switch.
      */
     suspend fun reportAppSwitch(attemptId: String): Resource<ExamAppSwitchResult>
+
+    /**
+     * Uploads one 720p 16:9 JPEG webcam proctoring frame (`POST /exam-attempts/{attemptId}/camera`,
+     * AND-52). Raw bytes, max 4MB. 403 when the exam's `cameraMode` is OFF — the caller treats
+     * that as "capture disabled", not a surfaced error.
+     */
+    suspend fun uploadCameraFrame(attemptId: String, jpegBytes: ByteArray): Resource<Unit>
+
+    /**
+     * Whether the committee currently has this attempt's microphone unmuted
+     * (`GET /exam-attempts/{attemptId}/mic`, AND-52). Polled by the runner while IN_PROGRESS.
+     */
+    suspend fun getMicrophoneState(attemptId: String): Resource<Boolean>
+
+    /**
+     * Uploads one short microphone chunk while unmuted (`POST /exam-attempts/{attemptId}/audio`,
+     * AND-52). Raw `audio/webm` opus bytes. 403 when the committee isn't currently listening — the
+     * caller treats that as "capture disabled", not a surfaced error.
+     */
+    suspend fun uploadAudioChunk(attemptId: String, webmBytes: ByteArray): Resource<Unit>
 }
