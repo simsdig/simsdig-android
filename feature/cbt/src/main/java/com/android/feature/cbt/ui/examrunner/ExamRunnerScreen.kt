@@ -32,7 +32,10 @@ import androidx.navigation.NavController
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.core.designsystem.theme.Error
+import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.navigation.CbtRoutes
+import com.android.feature.cbt.ui.examrunner.capture.ExamAudioCapture
+import com.android.feature.cbt.ui.examrunner.capture.ExamCameraCapture
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
@@ -123,6 +126,20 @@ fun ExamRunnerScreen(
             activity?.setExamFilterObscuredTouches(false)
         }
     }
+
+    // Webcam/microphone proctoring capture (AND-52) — both headless (no preview UI), gated the
+    // same way the lock-down effects above are. Camera additionally requires the exam's own
+    // cameraMode to allow it; microphone capture is independent of cameraMode, gated purely by the
+    // committee's mute/unmute toggle polled into uiState.micUnmuted.
+    ExamCameraCapture(
+        active = examActive && uiState.cameraMode != ExamCameraMode.OFF,
+        onFrameCaptured = viewModel::onCameraFrameCaptured,
+    )
+    ExamAudioCapture(
+        active = examActive,
+        micUnmuted = uiState.micUnmuted,
+        onChunkCaptured = viewModel::onAudioChunkCaptured,
+    )
 
     // The runner is the sole foreground destination while an attempt is being sat (the exit/finish
     // dialogs above are the only other UI, and both stay on this same screen), so an ON_STOP here

@@ -42,6 +42,9 @@ dependencies {
     // (device-id persistence for exam attempt device binding, AND-48).
     implementation(libs.androidx.datastore.preferences)
 
+    // Front-camera webcam frame capture for exam proctoring (AND-52); no preview UI, ImageCapture only.
+    implementation(libs.bundles.camerax)
+
     // Koin
     implementation(libs.bundles.koin)
 

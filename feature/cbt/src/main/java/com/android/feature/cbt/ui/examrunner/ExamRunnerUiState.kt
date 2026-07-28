@@ -1,6 +1,7 @@
 package com.android.feature.cbt.ui.examrunner
 
 import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamQuestion
 import com.android.feature.cbt.domain.model.isAnswered
 import java.time.LocalDateTime
@@ -46,6 +47,12 @@ data class ExamRunnerUiState(
      *  attempt LOCKED — scored exactly like a normal submit, just for a reason other than the
      *  student's own tap. */
     val isAppSwitchLocked: Boolean = false,
+    /** Fetched independently of the attempt itself (AND-52) via the exam detail endpoint — a
+     *  failure to load it just leaves capture disabled (stays OFF), never blocking the exam. */
+    val cameraMode: ExamCameraMode = ExamCameraMode.OFF,
+    /** Committee's mute/unmute toggle for this attempt (AND-52), refreshed by polling while
+     *  IN_PROGRESS. The recording controller only records while this is true. */
+    val micUnmuted: Boolean = false,
 ) {
     val currentQuestion: ExamQuestion? get() = questions.getOrNull(currentIndex)
     val isUnscheduled: Boolean get() = !isLoading && error == null && deadline == null
