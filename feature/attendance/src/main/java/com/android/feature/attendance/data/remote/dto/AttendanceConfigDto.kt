@@ -1,0 +1,64 @@
+package com.android.feature.attendance.data.remote.dto
+
+import com.google.gson.annotations.SerializedName
+
+// NOTE: the backend `meta` envelope field is intentionally omitted — never read here, and
+// Gson simply ignores the unmapped JSON key.
+
+data class AttendanceConfigResponse(
+    @field:SerializedName("success") val success: Boolean? = null,
+    @field:SerializedName("message") val message: String? = null,
+    @field:SerializedName("result") val result: AttendanceConfigDto? = null
+)
+
+data class AttendanceConfigDto(
+    @field:SerializedName("serverTime") val serverTime: String? = null,
+    @field:SerializedName("timeZone") val timeZone: String? = null,
+    @field:SerializedName("zones") val zones: List<AttendanceZoneDto>? = null,
+    @field:SerializedName("slots") val slots: List<AttendanceSlotDto>? = null,
+    @field:SerializedName("reasons") val reasons: List<AttendanceReasonDto>? = null
+)
+
+data class AttendanceZoneDto(
+    @field:SerializedName("id") val id: String? = null,
+    @field:SerializedName("name") val name: String? = null,
+    @field:SerializedName("points") val points: List<AttendanceZonePointDto>? = null
+)
+
+data class AttendanceZonePointDto(
+    @field:SerializedName("lat") val lat: Double? = null,
+    @field:SerializedName("lng") val lng: Double? = null
+)
+
+data class AttendanceSlotDto(
+    @field:SerializedName("slotId") val slotId: String? = null,
+    @field:SerializedName("code") val code: String? = null,
+    @field:SerializedName("label") val label: String? = null,
+    @field:SerializedName("kind") val kind: String? = null,
+    @field:SerializedName("requiresCheckOut") val requiresCheckOut: Boolean? = null,
+    @field:SerializedName("requiresGeofence") val requiresGeofence: Boolean? = null,
+    @field:SerializedName("photoPolicy") val photoPolicy: String? = null,
+    @field:SerializedName("window") val window: AttendanceSlotWindowDto? = null,
+    @field:SerializedName("state") val state: String? = null,
+    @field:SerializedName("outcome") val outcome: String? = null,
+    @field:SerializedName("checkInAt") val checkInAt: String? = null,
+    @field:SerializedName("checkOutAt") val checkOutAt: String? = null
+)
+
+data class AttendanceSlotWindowDto(
+    @field:SerializedName("checkInOpenAt") val checkInOpenAt: String? = null,
+    @field:SerializedName("startAt") val startAt: String? = null,
+    @field:SerializedName("checkInCloseAt") val checkInCloseAt: String? = null,
+    @field:SerializedName("checkOutOpenAt") val checkOutOpenAt: String? = null,
+    @field:SerializedName("endAt") val endAt: String? = null,
+    @field:SerializedName("checkOutCloseAt") val checkOutCloseAt: String? = null,
+    @field:SerializedName("lateToleranceMinutes") val lateToleranceMinutes: Int? = null,
+    @field:SerializedName("earlyLeaveToleranceMinutes") val earlyLeaveToleranceMinutes: Int? = null
+)
+
+data class AttendanceReasonDto(
+    @field:SerializedName("id") val id: String? = null,
+    @field:SerializedName("code") val code: String? = null,
+    @field:SerializedName("label") val label: String? = null,
+    @field:SerializedName("requiresEvidence") val requiresEvidence: Boolean? = null
+)

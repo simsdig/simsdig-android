@@ -33,28 +33,26 @@ import com.android.core.designsystem.theme.TextDisabledLight
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.coreapp.ui.components.shimmerEffect
-import com.android.feature.attendance.domain.model.Attendance
-import com.android.feature.attendance.domain.model.AttendanceStatus
+import com.android.feature.attendance.domain.model.AttendanceSlot
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 
 /**
  * Beranda widget "Presensi" (square, matches iOS TodayAttendanceCard): two time columns
- * (Masuk/Pulang) on top, a full-width CTA pill below. State reads from
- * [Attendance.checkInAt]/[checkOutAt]; red marks a late check-in or early check-out.
+ * (Masuk/Pulang) on top, a full-width CTA pill below. State reads from today's active
+ * [AttendanceSlot] from GET /attendance/me/config — the same bootstrap payload the main
+ * attendance screen uses, so this widget never re-derives its own attendance rules.
  */
 @Composable
 fun TodayAttendanceCard(
-    attendance: Attendance?,
+    attendance: AttendanceSlot?,
     isLoading: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val checkedIn = attendance?.checkInAt != null
     val checkedOut = attendance?.checkOutAt != null
-    val isLate = attendance?.status == AttendanceStatus.LATE
-    val isEarlyLeave = (attendance?.earlyLeaveMinutes ?: 0) > 0
     val showLoading = isLoading && attendance == null
 
     SquareCard(modifier = modifier, onClick = onClick) {
@@ -69,22 +67,14 @@ fun TodayAttendanceCard(
                         modifier = Modifier.weight(1f),
                         label = "Masuk",
                         time = attendance?.checkInAt.toClockTime(),
-                        state = when {
-                            !checkedIn -> TimeState.NONE
-                            isLate -> TimeState.LATE
-                            else -> TimeState.ON_TIME
-                        }
+                        state = if (checkedIn) TimeState.ON_TIME else TimeState.NONE
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     TimeColumn(
                         modifier = Modifier.weight(1f),
                         label = "Pulang",
                         time = attendance?.checkOutAt.toClockTime(),
-                        state = when {
-                            !checkedOut -> TimeState.NONE
-                            isEarlyLeave -> TimeState.LATE
-                            else -> TimeState.ON_TIME
-                        }
+                        state = if (checkedOut) TimeState.ON_TIME else TimeState.NONE
                     )
                 }
             }

@@ -2,26 +2,33 @@ package com.android.feature.attendance.ui
 
 import android.net.Uri
 import com.android.core.designsystem.components.toast.ToastType
-import com.android.feature.attendance.domain.model.AttendanceSettings
-import com.android.feature.attendance.domain.model.AttendanceStatus
+import com.android.feature.attendance.domain.model.AttendanceConfig
+import com.android.feature.attendance.domain.model.AttendanceReason
+import com.android.feature.attendance.domain.model.AttendanceSlot
+import com.android.feature.attendance.domain.model.PhotoPolicy
 
 data class AttendanceUiState(
     val isInitialLoading: Boolean = true,
-    val hasLoadedSettings: Boolean = false,
-    val hasLoadedTodayStatus: Boolean = false,
+    val hasLoadedConfig: Boolean = false,
     val hasLoadedLocation: Boolean = false,
     val isLoading: Boolean = false,
     val currentTime: String = "",
     val currentDate: String = "",
 
-    // Attendance Status
+    // Bootstrap config — everything rendered below is driven by this, never hardcoded.
+    val config: AttendanceConfig? = null,
+    // Today only ever surfaces one DAILY slot; picking the first keeps this a single-button
+    // screen while staying forward-compatible with a future PRAYER slot without a redesign.
+    val activeSlot: AttendanceSlot? = null,
+
+    // Derived from activeSlot.state/checkInAt/checkOutAt — kept as booleans/strings so the
+    // existing ClockActionButton/PresenceCard widgets don't need to change shape.
     val hasClockedIn: Boolean = false,
     val hasClockedOut: Boolean = false,
     val clockInTime: String? = null,
     val clockOutTime: String? = null,
     val checkInMemo: String? = null,
     val checkOutMemo: String? = null,
-    val attendanceStatus: AttendanceStatus? = null,
 
     // Location
     val locationState: LocationFetchState = LocationFetchState.Idle,
@@ -32,8 +39,7 @@ data class AttendanceUiState(
     val showMockLocationDialog: Boolean = false,
     val locationErrorMessage: String? = null,
 
-    // Zone & Time Window
-    val settings: AttendanceSettings? = null,
+    // Zone + server-decided window state
     val isUserInsideZone: Boolean = false,
     val isWithinClockInWindow: Boolean = false,
     val isWithinClockOutWindow: Boolean = false,
@@ -43,13 +49,13 @@ data class AttendanceUiState(
     val lateMessage: String = "",
     val userType: String? = null,
 
-    // Status Selection (for outside zone)
-    val showStatusPicker: Boolean = false,
-    val selectedStatus: AttendanceStatus? = null,
-    val draftStatus: AttendanceStatus? = null,
-    val draftMemo: String = "",
+    // Reason selection (outside-zone bypass), rendered entirely from config.reasons
+    val showReasonPicker: Boolean = false,
+    val selectedReason: AttendanceReason? = null,
+    val draftReason: AttendanceReason? = null,
+    val draftNote: String = "",
 
-    // Button States
+    // Button states
     val isClockInEnabled: Boolean = false,
     val isClockOutEnabled: Boolean = false,
 
@@ -58,12 +64,20 @@ data class AttendanceUiState(
     val memo: String = "",
     val isCameraAvailable: Boolean = true,
     val isUploadingPhoto: Boolean = false,
-    val uploadedPhotoUrl: String? = null,
+    // The staged S3 key from POST /presigned (type=ATTENDANCE) — the punch request wants the
+    // key itself, never a URL, unlike every other upload flow in this app.
+    val uploadedPhotoKey: String? = null,
+    // Durable (non-cache) copy of the captured photo, written as soon as it's captured — the
+    // source of truth for the offline queue, since a presigned key stages for only ~24h.
+    val localPhotoFilePath: String? = null,
 
     // Submission
     val isSubmitting: Boolean = false,
     val isRefreshing: Boolean = false
-)
+) {
+    val isPhotoRequired: Boolean
+        get() = activeSlot?.photoPolicy == PhotoPolicy.REQUIRED || selectedReason?.requiresEvidence == true
+}
 
 enum class LocationFetchState {
     Idle, Fetching, Success, Error

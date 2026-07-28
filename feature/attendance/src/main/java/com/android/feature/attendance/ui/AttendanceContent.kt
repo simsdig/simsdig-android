@@ -42,8 +42,9 @@ import androidx.core.content.FileProvider
 import com.android.feature.attendance.R
 import com.android.feature.attendance.ui.components.TopBarGeneral
 import com.android.feature.attendance.ui.components.permission.rememberCameraPermissionRequester
-import com.android.feature.attendance.ui.components.AttendanceStatusPickerDialog
+import com.android.feature.attendance.ui.components.AttendanceReasonPickerDialog
 import com.android.feature.attendance.ui.components.ClockActionButton
+import com.android.feature.attendance.ui.components.PhotoCaptureSection
 import com.android.feature.attendance.ui.components.PresenceCard
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -83,7 +84,6 @@ fun AttendanceContent(
         }
     }
 
-    @Suppress("unused")
     val requestCameraPermission = rememberCameraPermissionRequester(
         onPermissionGranted = {
             val photoFile = File.createTempFile(
@@ -147,6 +147,20 @@ fun AttendanceContent(
                     LateNotice(message = uiState.lateMessage)
                 }
 
+                // Photo capture — mandatory when the active slot's photoPolicy is REQUIRED or the
+                // selected reason requires evidence; otherwise optional. Never rendered as a
+                // client-invented rule, just a reflection of what config/reasons already said.
+                if (!uiState.hasClockedOut) {
+                    PhotoCaptureSection(
+                        capturedPhotoUri = uiState.capturedPhotoUri,
+                        isCameraAvailable = uiState.isCameraAvailable,
+                        isUploading = uiState.isUploadingPhoto,
+                        isRequired = uiState.isPhotoRequired,
+                        onCaptureClick = { requestCameraPermission() },
+                        onRemovePhoto = { actions.onRemovePhoto() }
+                    )
+                }
+
                 ClockActionButton(
                     hasClockedIn = uiState.hasClockedIn,
                     hasClockedOut = uiState.hasClockedOut,
@@ -170,16 +184,16 @@ fun AttendanceContent(
             }
         } // end PullToRefreshBox
 
-        // Status Picker Dialog (outside-zone flow) — unchanged.
-        AttendanceStatusPickerDialog(
-            isVisible = uiState.showStatusPicker,
-            userType = uiState.userType ?: "student",
-            selectedStatus = uiState.draftStatus,
-            note = uiState.draftMemo,
-            onStatusSelected = { status -> actions.onStatusSelected(status) },
-            onNoteChanged = { note -> actions.onStatusPickerNoteChanged(note) },
-            onConfirm = { actions.onStatusPickerConfirmed() },
-            onDismiss = { actions.onStatusPickerDismissed() }
+        // Reason Picker Dialog (outside-zone flow) — options come entirely from config.reasons.
+        AttendanceReasonPickerDialog(
+            isVisible = uiState.showReasonPicker,
+            reasons = uiState.config?.reasons ?: emptyList(),
+            selectedReason = uiState.draftReason,
+            note = uiState.draftNote,
+            onReasonSelected = { reason -> actions.onReasonSelected(reason) },
+            onNoteChanged = { note -> actions.onReasonPickerNoteChanged(note) },
+            onConfirm = { actions.onReasonPickerConfirmed() },
+            onDismiss = { actions.onReasonPickerDismissed() }
         )
     }
 }

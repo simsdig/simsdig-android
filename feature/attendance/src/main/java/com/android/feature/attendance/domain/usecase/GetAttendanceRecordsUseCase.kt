@@ -1,7 +1,7 @@
 package com.android.feature.attendance.domain.usecase
 
 import com.android.core.common.Resource
-import com.android.feature.attendance.domain.model.Attendance
+import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.repository.AttendanceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -12,11 +12,10 @@ class GetAttendanceRecordsUseCase(
     operator fun invoke(
         page: Int = 1,
         limit: Int = 10,
-        month: Int? = null,
-        year: Int? = null
-    ): Flow<Resource<List<Attendance>>> = flow {
+        from: String? = null,
+        to: String? = null
+    ): Flow<Resource<List<AttendanceRecord>>> = flow {
         emit(Resource.Loading())
-        val result = attendanceRepository.getAttendanceRecords(page, limit, month, year)
-        emit(result)
+        emit(attendanceRepository.getHistory(page, limit, from, to))
     }
 }

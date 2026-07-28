@@ -41,7 +41,12 @@ class AttendanceScanViewModel(
         val parsed = parseAttendanceQrPayload(rawValue)
         if (parsed == null) {
             viewModelScope.launch {
-                _effect.send(AttendanceScanEffect.ShowToast("QR tidak valid untuk presensi pelajaran", ToastType.ERROR))
+                _effect.send(
+                    AttendanceScanEffect.ShowToast(
+                        "QR tidak valid untuk presensi pelajaran. Arahkan kamera ke kode yang benar untuk mencoba lagi.",
+                        ToastType.ERROR
+                    )
+                )
                 delay(SCAN_COOLDOWN_MS)
                 _uiState.update { it.copy(isProcessing = false) }
             }
@@ -61,9 +66,15 @@ class AttendanceScanViewModel(
                         _effect.send(AttendanceScanEffect.NavigateBack)
                     }
                     is Resource.Error -> {
+                        // The backend doesn't expose a machine-readable "expired vs. rotated vs.
+                        // wrong class" distinction (see AND-60 research), so the clearest retry
+                        // path available is surfacing its message verbatim plus an explicit nudge
+                        // to rescan — the code rotates on a timer, so a fresh scan is always live.
+                        val backendMessage = resource.message?.trim()?.takeIf { it.isNotBlank() }
+                            ?: "Gagal memverifikasi presensi"
                         _effect.send(
                             AttendanceScanEffect.ShowToast(
-                                resource.message ?: "Gagal memverifikasi presensi",
+                                "$backendMessage. Kode QR berganti berkala — arahkan kamera ke kode terbaru untuk mencoba lagi.",
                                 ToastType.ERROR
                             )
                         )

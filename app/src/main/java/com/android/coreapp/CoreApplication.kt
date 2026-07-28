@@ -1,7 +1,9 @@
 package com.android.coreapp
 
 import android.app.Application
+import androidx.work.Configuration
 import com.android.coreapp.di.viewModelModule
+import com.android.feature.attendance.worker.AttendanceWorkerFactory
 import com.android.core.common.di.dataStoreModule
 import com.android.core.common.session.di.sessionModule
 import com.android.core.common.settings.di.settingsModule
@@ -23,9 +25,19 @@ import com.android.feature.profile.di.profileModule
 import com.android.feature.roombooking.di.roomBookingModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
+import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 
-class CoreApplication : Application() {
+class CoreApplication : Application(), Configuration.Provider {
+
+    // Read lazily by WorkManager's on-demand init — only triggered by the first
+    // WorkManager.getInstance(context) call, which happens well after onCreate() has started
+    // Koin, since the default androidx-startup initializer is removed from the manifest.
+    override val workManagerConfiguration: Configuration
+        get() = Configuration.Builder()
+            .setWorkerFactory(GlobalContext.get().get<AttendanceWorkerFactory>())
+            .build()
+
     override fun onCreate() {
         super.onCreate()
 
