@@ -21,6 +21,7 @@ data class AchievementCreateActions(
     val onUpdateName: (String) -> Unit,
     val onUpdateOrganizer: (String) -> Unit,
     val onUpdateRank: (String) -> Unit,
+    val onUpdateNoRank: (Boolean) -> Unit,
     val onSelectDate: (String) -> Unit,
     val onRemovePhoto: () -> Unit,
     val onRemoveAttachment: () -> Unit,

@@ -7,6 +7,7 @@ data class AchievementFormErrors(
     val level: String? = null,
     val name: String? = null,
     val organizer: String? = null,
+    val rank: String? = null,
     val date: String? = null,
     val photo: String? = null,
     val attachment: String? = null

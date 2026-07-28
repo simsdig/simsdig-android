@@ -108,10 +108,28 @@ class AchievementCreateViewModel(
 
     fun updateRank(value: String) {
         val digits = value.filter { c -> c.isDigit() }
-        // Rank is a 1-indexed placement ("juara ke-N") — a lone "0" isn't a valid rank, so it's
-        // treated as not-yet-entered rather than accepted (see submit()'s payload for why).
+        // Rank is a 1-indexed placement ("juara ke-N") — a lone "0" isn't a valid typed placement;
+        // "no rank" is expressed explicitly via the noRank toggle instead (see updateNoRank()).
         val sanitized = if (digits == "0") "" else digits
-        _uiState.update { it.copy(formState = it.formState.copy(rank = sanitized)) }
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(rank = sanitized),
+                formErrors = it.formErrors.copy(rank = null)
+            )
+        }
+    }
+
+    fun updateNoRank(value: Boolean) {
+        _uiState.update {
+            it.copy(
+                formState = it.formState.copy(
+                    noRank = value,
+                    // Checking "Tidak ada peringkat" replaces any typed value with the explicit 0.
+                    rank = if (value) "" else it.formState.rank
+                ),
+                formErrors = it.formErrors.copy(rank = null)
+            )
+        }
     }
 
     fun selectDate(value: String) {
@@ -312,6 +330,8 @@ class AchievementCreateViewModel(
                 else -> null
             },
             organizer = if (form.organizer.isBlank()) "Penyelenggara wajib diisi" else null,
+            // Required unless the user explicitly picked "Tidak ada peringkat" (which sends rank=0).
+            rank = if (!form.noRank && form.rank.isBlank()) "Peringkat wajib diisi" else null,
             date = if (form.date.isBlank()) "Tanggal wajib diisi" else null,
             photo = if (form.photoUrl.isNullOrBlank()) "Foto prestasi wajib diunggah" else null,
             attachment = if (form.attachmentUrl.isNullOrBlank()) "Sertifikat/lampiran wajib diunggah" else null
@@ -321,7 +341,7 @@ class AchievementCreateViewModel(
 
         return listOf(
             errors.participantType, errors.members, errors.type, errors.level, errors.name,
-            errors.organizer, errors.date, errors.photo, errors.attachment
+            errors.organizer, errors.rank, errors.date, errors.photo, errors.attachment
         ).all { it == null }
     }
 
@@ -352,9 +372,9 @@ class AchievementCreateViewModel(
                 name = form.name,
                 date = formatToIsoDate(form.date),
                 organizer = form.organizer,
-                // `rank` is genuinely optional — backend rejects 0 as an invalid placement, so a
-                // blank/cleared field must send null, not a synthesized 0 (QA: #119).
-                rank = form.rank.toIntOrNull(),
+                // Backend requires rank (min 0, max 9999); validateForm() already blocked submit
+                // unless noRank is set or rank was typed, so this is never a silent fallback.
+                rank = if (form.noRank) 0 else form.rank.toInt(),
                 photoKey = form.photoKey,
                 photoUrl = form.photoUrl,
                 attachmentKey = form.attachmentKey,

@@ -8,7 +8,7 @@ data class CreateAchievement(
     val name: String,
     val date: String,
     val organizer: String,
-    val rank: Int? = null,
+    val rank: Int,
     val photoKey: String? = null,
     val photoUrl: String? = null,
     val attachmentKey: String? = null,

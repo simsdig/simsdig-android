@@ -1,9 +1,11 @@
 package com.android.feature.achievement.ui.create
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -189,12 +192,39 @@ fun AchievementCreateContent(
                     Spacer(modifier = Modifier.height(16.dp))
 
                     TextInputField(
-                        label = "Peringkat (opsional)",
+                        label = "Peringkat",
                         value = form.rank,
                         onValueChange = actions.onUpdateRank,
                         placeholder = "Contoh: 1",
+                        enabled = !form.noRank,
+                        isError = uiState.formErrors.rank != null,
+                        errorMessage = uiState.formErrors.rank,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                     )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable { actions.onUpdateNoRank(!form.noRank) }
+                            .padding(vertical = 4.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = form.noRank,
+                            onCheckedChange = actions.onUpdateNoRank
+                        )
+
+                        Text(
+                            text = "Tidak ada peringkat",
+                            fontSize = 14.sp,
+                            fontFamily = CustomFontFamily,
+                            color = TextPrimaryLight,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
