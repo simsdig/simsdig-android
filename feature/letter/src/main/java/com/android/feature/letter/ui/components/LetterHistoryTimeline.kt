@@ -295,7 +295,23 @@ private fun TimelineItem(
                 }
             }
 
-            if (!historyItem.attachment.isNullOrEmpty()) {
+            val historyAttachments = historyItem.attachments
+            if (!historyAttachments.isNullOrEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    historyAttachments.forEach { attachment ->
+                        AttachmentItem(
+                            fileName = attachment.key.substringAfterLast("/"),
+                            url = attachment.key,
+                            onPreview = {
+                                previewUrl = attachment.key
+                                previewFileName = attachment.key
+                                showPreview = true
+                            }
+                        )
+                    }
+                }
+            } else if (!historyItem.attachment.isNullOrEmpty()) {
+                // Legacy entries written before letters supported multiple attachments.
                 AttachmentItem(
                     fileName = historyItem.attachment.toString().substringAfterLast("/"),
                     url = historyItem.attachment!!,

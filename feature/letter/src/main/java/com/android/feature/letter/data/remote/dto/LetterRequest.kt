@@ -9,8 +9,8 @@ data class LetterRequest(
 	@field:SerializedName("recipientIds")
 	val recipientIds: List<String?>? = null,
 
-	@field:SerializedName("attachment")
-	val attachment: String? = null,
+	@field:SerializedName("attachments")
+	val attachments: List<LetterAttachmentDto>? = null,
 
 	@field:SerializedName("subject")
 	val subject: String? = null,

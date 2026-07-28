@@ -21,7 +21,7 @@ data class LetterCreateActions(
     val onSelectEndDate: (String) -> Unit,
     val onSelectStartTime: (String) -> Unit,
     val onSelectEndTime: (String) -> Unit,
-    val onRemoveAttachment: () -> Unit,
+    val onRemoveAttachment: (Int) -> Unit,
     val onSubmit: () -> Unit,
     val onNavigateBack: () -> Unit,
 )

@@ -240,7 +240,7 @@ fun LetterCreateContent(
 
                 // Section 4: Lampiran
                 SectionCard(
-                    title = "Lampiran Pendukung"
+                    title = "Lampiran Pendukung (${uiState.formState.attachments.size}/$MAX_LETTER_ATTACHMENTS)"
                 ) {
                     if (uiState.isUploadingAttachment) {
                         Box(
@@ -255,32 +255,38 @@ fun LetterCreateContent(
                                 color = TextPrimaryLight
                             )
                         }
-                    } else if (uiState.formState.attachmentFileName.isNotEmpty()) {
-                        TextInputField(
-                            label = "File Terlampir",
-                            value = uiState.formState.attachmentFileName,
-                            onValueChange = {},
-                            readOnly = true,
-                            isError = uiState.formErrors.attachment != null,
-                            errorMessage = uiState.formErrors.attachment,
-                            trailingIcon = {
-                                IconButton(onClick = actions.onRemoveAttachment) {
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_close_24),
-                                        contentDescription = "Hapus",
-                                        tint = TextPrimaryLight
-                                    )
-                                }
-                            }
-                        )
                     } else {
-                        FileUpload(
-                            title = "Upload Dokumen",
-                            subtitle = "Format File PNG, JPEG, JPG atau PDF(Maks. 5MB)",
-                            onClick = onPickAttachment,
-                            isError = uiState.formErrors.attachment != null,
-                            errorMessage = uiState.formErrors.attachment
-                        )
+                        uiState.formState.attachments.forEachIndexed { index, attachment ->
+                            if (index > 0) Spacer(modifier = Modifier.height(12.dp))
+                            TextInputField(
+                                label = "File Terlampir",
+                                value = attachment.fileName,
+                                onValueChange = {},
+                                readOnly = true,
+                                trailingIcon = {
+                                    IconButton(onClick = { actions.onRemoveAttachment(index) }) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_close_24),
+                                            contentDescription = "Hapus",
+                                            tint = TextPrimaryLight
+                                        )
+                                    }
+                                }
+                            )
+                        }
+
+                        if (uiState.formState.attachments.size < MAX_LETTER_ATTACHMENTS) {
+                            if (uiState.formState.attachments.isNotEmpty()) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
+                            FileUpload(
+                                title = "Upload Dokumen",
+                                subtitle = "Format File PNG, JPEG, JPG atau PDF (Maks. 5MB, maks. $MAX_LETTER_ATTACHMENTS file)",
+                                onClick = onPickAttachment,
+                                isError = uiState.formErrors.attachment != null,
+                                errorMessage = uiState.formErrors.attachment
+                            )
+                        }
                     }
                 }
 

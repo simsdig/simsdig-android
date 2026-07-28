@@ -6,6 +6,7 @@ import com.android.feature.letter.data.remote.dto.Applicant
 import com.android.feature.letter.data.remote.dto.HistoryDetailItem
 import com.android.feature.letter.data.remote.dto.HistoryItem
 import com.android.feature.letter.data.remote.dto.LetterActionRequest
+import com.android.feature.letter.data.remote.dto.LetterAttachmentDto
 import com.android.feature.letter.data.remote.dto.LetterDetailResponse
 import com.android.feature.letter.data.remote.dto.LetterRequest
 import com.android.feature.letter.data.remote.dto.LetterResponse
@@ -21,6 +22,7 @@ import com.android.feature.letter.domain.model.CreateLetter
 import com.android.feature.letter.domain.model.History
 import com.android.feature.letter.domain.model.Letter
 import com.android.feature.letter.domain.model.LetterActions
+import com.android.feature.letter.domain.model.LetterAttachment
 import com.android.feature.letter.domain.model.LetterDetail
 import com.android.feature.letter.domain.model.ListRecipients
 import com.android.feature.letter.domain.model.UserInfo
@@ -32,7 +34,7 @@ object LetterMapper {
         return LetterRequest(
             reason = createLetter.reason,
             recipientIds = createLetter.recipientIds,
-            attachment = createLetter.attachment,
+            attachments = createLetter.attachments.map { it.toDto() },
             subject = createLetter.subject,
             letterType = createLetter.letterType,
             beginDate = createLetter.beginDate,
@@ -46,7 +48,9 @@ object LetterMapper {
             beginDate = resubmitLetter.beginDate,
             reason = resubmitLetter.reason,
             recipientIds = resubmitLetter.recipientIds,
-            attachment = resubmitLetter.attachment,
+            // RESUBMIT's attachments field is optional with minItems 1 when present — an empty
+            // list is sent as null so Gson omits the key entirely, leaving attachments untouched.
+            attachments = resubmitLetter.attachments.takeIf { it.isNotEmpty() }?.map { it.toDto() },
             endDate = resubmitLetter.endDate,
             subject = resubmitLetter.subject,
             action = resubmitLetter.actions
@@ -92,7 +96,7 @@ object LetterMapper {
             beginDate = beginDate,
             endDate = endDate,
             recipientIds = recipients?.mapNotNull { it?.id },
-            attachment = attachment,
+            attachments = attachments?.mapNotNull { it?.toDomain() },
             isPrinted = isPrinted,
             createdAt = createdAt,
             updatedAt = updatedAt,
@@ -112,7 +116,7 @@ object LetterMapper {
             letterDate = letterDate,
             letterNumber = letterNumber,
             letterResult = letterResult,
-            attachment = attachment,
+            attachments = attachments?.mapNotNull { it?.toDomain() },
             isPrinted = isPrinted,
             status = status,
             createdAt = createdAt,
@@ -135,7 +139,7 @@ object LetterMapper {
             letterDate = letterDate,
             letterNumber = letterNumber,
             letterResult = letterResult,
-            attachment = attachment,
+            attachments = attachments?.mapNotNull { it?.toDomain() },
             isPrinted = isPrinted,
             status = status,
             createdAt = createdAt,
@@ -206,6 +210,7 @@ object LetterMapper {
             actor = actor?.toUserInfo(),
             note = note,
             attachment = attachment,
+            attachments = attachments?.mapNotNull { it?.toDomain() },
             status = status,
             timestamp = timestamp
         )
@@ -215,9 +220,19 @@ object LetterMapper {
         return History(
             actor = actor?.toUserInfo(),
             note = note,
-            attachment = attachment?.toString(),
+            attachment = attachment,
+            attachments = attachments?.mapNotNull { it?.toDomain() },
             status = status,
             timestamp = timestamp
         )
+    }
+
+    private fun LetterAttachmentDto.toDomain(): LetterAttachment? {
+        if (type == null || key == null) return null
+        return LetterAttachment(type = type, key = key)
+    }
+
+    private fun LetterAttachment.toDto(): LetterAttachmentDto {
+        return LetterAttachmentDto(type = type, key = key)
     }
 }

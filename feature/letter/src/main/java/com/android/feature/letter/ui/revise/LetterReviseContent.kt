@@ -45,6 +45,7 @@ import com.android.feature.letter.ui.components.SectionCard
 import com.android.feature.letter.ui.components.TextInputField
 import com.android.core.designsystem.components.TimePickerField
 import com.android.feature.letter.domain.model.LetterType
+import com.android.feature.letter.ui.create.MAX_LETTER_ATTACHMENTS
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -235,7 +236,7 @@ fun LetterReviseContent(
 
                 // Section 4: Lampiran
                 SectionCard(
-                    title = "Lampiran Pendukung (Opsional)"
+                    title = "Lampiran Pendukung (Opsional) (${uiState.formState.attachments.size}/$MAX_LETTER_ATTACHMENTS)"
                 ) {
                     if (uiState.isUploadingAttachment) {
                         Box(
@@ -251,16 +252,17 @@ fun LetterReviseContent(
                             )
                         }
                     } else {
-                        val hasAttachment = uiState.formState.attachmentFileName.isNotEmpty()
+                        val hasAttachment = uiState.formState.attachments.isNotEmpty()
 
-                        if (hasAttachment) {
+                        uiState.formState.attachments.forEachIndexed { index, attachment ->
+                            if (index > 0) Spacer(modifier = Modifier.height(12.dp))
                             TextInputField(
                                 label = "File Terlampir",
-                                value = uiState.formState.attachmentFileName,
+                                value = attachment.fileName,
                                 onValueChange = {},
                                 readOnly = true,
                                 trailingIcon = {
-                                    IconButton(onClick = actions.onRemoveAttachment) {
+                                    IconButton(onClick = { actions.onRemoveAttachment(index) }) {
                                         Icon(
                                             painter = painterResource(id = R.drawable.ic_close_24),
                                             contentDescription = "Hapus",
@@ -269,16 +271,18 @@ fun LetterReviseContent(
                                     }
                                 }
                             )
-                            Spacer(modifier = Modifier.height(12.dp))
                         }
 
-                        // Selalu tampilkan tombol upload agar lampiran yang sudah ada (dimuat
-                        // dari surat lama saat revisi) tetap bisa diganti tanpa harus hapus dulu.
-                        FileUpload(
-                            title = if (hasAttachment) "Ganti Dokumen" else "Upload Dokumen",
-                            subtitle = "Format File PNG, JPEG, JPG atau PDF(Maks. 5MB)",
-                            onClick = onPickAttachment
-                        )
+                        if (uiState.formState.attachments.size < MAX_LETTER_ATTACHMENTS) {
+                            if (hasAttachment) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                            }
+                            FileUpload(
+                                title = if (hasAttachment) "Tambah Lampiran" else "Upload Dokumen",
+                                subtitle = "Format File PNG, JPEG, JPG atau PDF (Maks. 5MB, maks. $MAX_LETTER_ATTACHMENTS file)",
+                                onClick = onPickAttachment
+                            )
+                        }
                     }
                 }
 

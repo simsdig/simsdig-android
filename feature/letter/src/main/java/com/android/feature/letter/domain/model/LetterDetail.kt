@@ -10,7 +10,7 @@ data class LetterDetail(
     val letterDate: String? = null,
     val letterNumber: String? = null,
     val letterResult: String? = null,
-    val attachment: String? = null,
+    val attachments: List<LetterAttachment>? = null,
     val isPrinted: Boolean? = null,
     val status: String? = null,
     val createdAt: String? = null,

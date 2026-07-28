@@ -35,11 +35,12 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.letter.util.downloadFile
 import com.android.core.common.Constant
+import com.android.feature.letter.domain.model.LetterAttachment
 
 @Composable
 fun LetterDetailsCard(
     reason: String?,
-    attachment: String?
+    attachments: List<LetterAttachment>
 ) {
     var showPreview by remember { mutableStateOf(false) }
     var previewUrl by remember { mutableStateOf("") }
@@ -99,11 +100,11 @@ fun LetterDetailsCard(
                 }
             }
 
-            if (!attachment.isNullOrEmpty()) {
+            if (attachments.isNotEmpty()) {
                 if (!reason.isNullOrEmpty()) {
                     HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
                 }
-                
+
                 Column(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -114,15 +115,19 @@ fun LetterDetailsCard(
                         color = TextSecondaryLight,
                         fontFamily = CustomFontFamily
                     )
-                    AttachmentItem(
-                        fileName = attachment,
-                        url = attachment,
-                        onPreview = {
-                            previewUrl = attachment
-                            previewFileName = attachment
-                            showPreview = true
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        attachments.forEach { attachment ->
+                            AttachmentItem(
+                                fileName = attachment.key,
+                                url = attachment.key,
+                                onPreview = {
+                                    previewUrl = attachment.key
+                                    previewFileName = attachment.key
+                                    showPreview = true
+                                }
+                            )
                         }
-                    )
+                    }
                 }
             }
         }
