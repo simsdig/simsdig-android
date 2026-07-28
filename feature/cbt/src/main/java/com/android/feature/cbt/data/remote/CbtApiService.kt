@@ -2,6 +2,7 @@ package com.android.feature.cbt.data.remote
 
 import com.android.feature.cbt.data.remote.dto.CbtListResponse
 import com.android.feature.cbt.data.remote.dto.CbtObjectResponse
+import com.android.feature.cbt.data.remote.dto.ExamAppSwitchResultDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptAutosaveRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDto
@@ -73,4 +74,16 @@ interface CbtApiService {
     suspend fun submitExamAttempt(
         @Path("attemptId") attemptId: String,
     ): Response<CbtObjectResponse<ExamAttemptDetailDto>>
+
+    /**
+     * Reports that the student left the exam app (AND-51). No body; increments `appSwitchCount`
+     * server-side and writes an APP_SWITCH audit event. A no-op (`locked: false`, count unchanged)
+     * when the exam's `enforceIntegrity` is disabled. On reaching `appSwitchLimit` the attempt is
+     * scored as a normal submit and parked LOCKED. Allowed only while IN_PROGRESS; 400 once
+     * SUBMITTED/GRADED/LOCKED. See CbtErrors.appSwitchErrorMessage.
+     */
+    @POST("api/exam-attempts/{attemptId}/app-switch")
+    suspend fun reportAppSwitch(
+        @Path("attemptId") attemptId: String,
+    ): Response<CbtObjectResponse<ExamAppSwitchResultDto>>
 }

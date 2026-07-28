@@ -429,6 +429,11 @@ private fun RunnerBody(
     ) {
         if (uiState.isLocked) {
             val (lockIcon, lockColor, lockMessage) = when {
+                uiState.isAppSwitchLocked -> Triple(
+                    Icons.Filled.Lock,
+                    Error,
+                    "Ujian dikunci karena kamu melebihi batas keluar dari aplikasi. Hubungi pengawas ujian untuk membuka kembali.",
+                )
                 uiState.isSubmitted -> Triple(Icons.Filled.CheckCircle, Success500, "Ujian sudah kamu selesaikan.")
                 uiState.isSubmitting -> Triple(Icons.Filled.Lock, Primary, "Mengirim jawaban akhir...")
                 uiState.isTimeUp -> Triple(Icons.Filled.Lock, Error, "Waktu ujian telah habis. Jawaban tidak bisa diubah lagi.")

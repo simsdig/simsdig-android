@@ -1,5 +1,7 @@
 package com.android.feature.cbt.ui.examrunner
 
+import android.app.Activity
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -10,19 +12,81 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.android.core.designsystem.components.toast.ToastManager
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.core.designsystem.theme.Error
 import com.android.feature.cbt.navigation.CbtRoutes
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
+
+/** Hides (or restores) both system bars. Immersive-sticky: a swipe from the edge still reveals
+ *  them transiently — there's no public API for a normal app to block that swipe outright. */
+private fun Activity.setExamFullscreen(enabled: Boolean) {
+    val controller = WindowInsetsControllerCompat(window, window.decorView)
+    WindowCompat.setDecorFitsSystemWindows(window, !enabled)
+    if (enabled) {
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    } else {
+        controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+}
+
+/** Screen pinning (Lock Task Mode without a Device Owner) — a soft deterrent, not a hard
+ *  block: the student can still exit via the long-press Back+Overview (or swipe-up-and-hold on
+ *  gesture nav) unpin gesture. True prevention needs the device enrolled as Device Owner, which
+ *  isn't feasible for BYOD student phones — see AND-51's own onAppBackgrounded()/server-side lock
+ *  for the enforcement that actually can't be bypassed this way. Swallows failures silently: some
+ *  OEMs disable/restrict screen pinning, and that's not worth surfacing to the student mid-exam. */
+private fun Activity.setExamLockTask(enabled: Boolean) {
+    try {
+        if (enabled) startLockTask() else stopLockTask()
+    } catch (_: IllegalArgumentException) {
+        // stopLockTask() called while not pinned (e.g. the OEM silently refused startLockTask).
+    } catch (_: SecurityException) {
+        // Screen pinning disabled/unavailable on this device.
+    }
+}
+
+/** FLAG_SECURE: blocks screenshots and screen recording of this window specifically (also blacks
+ *  it out in the Recents thumbnail and on non-secure displays/casting). This is a real, complete
+ *  block — unlike fullscreen/lock task above, there's no user gesture that bypasses it. It cannot
+ *  stop someone photographing the screen with a second device; no software fix exists for that. */
+private fun Activity.setExamScreenCaptureBlocked(enabled: Boolean) {
+    if (enabled) {
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+    } else {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+}
+
+/** Floating/overlay apps (chat heads, floating browsers) draw in a window type
+ *  (TYPE_APPLICATION_OVERLAY) that a regular app has no authority to disable for other apps —
+ *  that requires Device Owner + DevicePolicyManager, not feasible for BYOD student phones (same
+ *  constraint as screen pinning above). The practical mitigation available to a normal app is
+ *  rejecting touches while something else is drawn on top, so an overlay can't be used to
+ *  tap-jack the exam UI beneath it — the floating bubble itself still shows, but interacting
+ *  with our screen through it does nothing. */
+private fun Activity.setExamFilterObscuredTouches(enabled: Boolean) {
+    window.decorView.filterTouchesWhenObscured = enabled
+}
 
 @Composable
 fun ExamRunnerScreen(
@@ -35,9 +99,43 @@ fun ExamRunnerScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showExitConfirm by remember { mutableStateOf(false) }
     var showFinishConfirm by remember { mutableStateOf(false) }
+    val activity = LocalContext.current as? Activity
 
     LaunchedEffect(examId, attemptId) {
         viewModel.start(examId = examId, attemptId = attemptId)
+    }
+
+    // Fullscreen + screen pinning only while an attempt is actually being sat — not during
+    // loading/error, and released the instant it's locked/submitted so the student isn't stuck
+    // pinned on what's about to become the result placeholder.
+    val examActive = !uiState.isLoading && uiState.error == null && !uiState.isLocked
+    LaunchedEffect(examActive) {
+        activity?.setExamFullscreen(examActive)
+        activity?.setExamLockTask(examActive)
+        activity?.setExamScreenCaptureBlocked(examActive)
+        activity?.setExamFilterObscuredTouches(examActive)
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            activity?.setExamFullscreen(false)
+            activity?.setExamLockTask(false)
+            activity?.setExamScreenCaptureBlocked(false)
+            activity?.setExamFilterObscuredTouches(false)
+        }
+    }
+
+    // The runner is the sole foreground destination while an attempt is being sat (the exit/finish
+    // dialogs above are the only other UI, and both stay on this same screen), so an ON_STOP here
+    // means the student actually left the app (AND-51) rather than just navigated in-graph.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                viewModel.onAppBackgrounded()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     LaunchedEffect(Unit) {
@@ -48,10 +146,20 @@ fun ExamRunnerScreen(
                     // Clears Detail/Start too, not just Runner — their exam/attempt status is now
                     // stale, so backing out of the result screen should land straight on the list
                     // (which refreshes itself on resume) rather than through screens showing old data.
-                    navController.navigate(CbtRoutes.examResult(effect.examId)) {
+                    navController.navigate(CbtRoutes.examResult(effect.examId, effect.locked)) {
                         popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
                     }
                 }
+
+                is ExamRunnerEffect.ShowAppSwitchWarning ->
+                    // Longer duration + a buzz: this needs to register even if the student's eyes
+                    // are on the question rather than the toast, unlike routine confirmations.
+                    ToastManager.showToast(
+                        message = effect.message,
+                        type = ToastType.WARNING,
+                        durationMs = 5000L,
+                        vibrate = true,
+                    )
             }
         }
     }

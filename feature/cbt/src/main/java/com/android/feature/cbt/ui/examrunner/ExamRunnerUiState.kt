@@ -38,14 +38,25 @@ data class ExamRunnerUiState(
     /** True once the server has confirmed the attempt is finalized (submitted just now, or found to
      *  already be SUBMITTED/GRADED when a submit was attempted). */
     val isSubmitted: Boolean = false,
+    /** Switches reported so far (AND-51), seeded from the loaded attempt and updated after each
+     *  report — the runner's own record of the last known count, so it can tell an incrementing
+     *  report (`enforceIntegrity` on) apart from a no-op one (disabled) by comparing against it. */
+    val appSwitchCount: Int = 0,
+    /** True once an app-switch report reached the exam's `appSwitchLimit` and the server parked the
+     *  attempt LOCKED — scored exactly like a normal submit, just for a reason other than the
+     *  student's own tap. */
+    val isAppSwitchLocked: Boolean = false,
 ) {
     val currentQuestion: ExamQuestion? get() = questions.getOrNull(currentIndex)
     val isUnscheduled: Boolean get() = !isLoading && error == null && deadline == null
     /** Answering/autosaving is blocked: time ran out, the attempt was already closed, or it's finalized. */
-    val isLocked: Boolean get() = isTimeUp || isReadOnly || isSubmitting || isSubmitted || autosaveBlocked
+    val isLocked: Boolean
+        get() = isTimeUp || isReadOnly || isSubmitting || isSubmitted || autosaveBlocked || isAppSwitchLocked
     /** "Selesai Ujian" stays tappable through every lock reason above except a submit already in
-     *  flight or already finalized — a timed-out or autosave-blocked attempt still needs a way out. */
-    val canFinish: Boolean get() = !isSubmitting && !isSubmitted
+     *  flight or already finalized — a timed-out or autosave-blocked attempt still needs a way out.
+     *  An integrity lock is excluded too: the attempt is already scored server-side and the runner
+     *  is navigating away, so there is nothing left to submit. */
+    val canFinish: Boolean get() = !isSubmitting && !isSubmitted && !isAppSwitchLocked
     val answeredCount: Int get() = questions.count { answers[it.id]?.isAnswered(it) == true }
     val unansweredCount: Int get() = questions.size - answeredCount
     /** Fraction of time left, for the countdown ring. Null when unscheduled or not yet ticked once. */
@@ -59,5 +70,11 @@ data class ExamRunnerUiState(
 
 /** One-off UI effects. User intents are plain public functions on the ViewModel. */
 sealed interface ExamRunnerEffect {
-    data class NavigateToResult(val examId: String) : ExamRunnerEffect
+    /** [locked] distinguishes an integrity lockout (AND-51) from a normal finish, so the result
+     *  screen can show the right one. */
+    data class NavigateToResult(val examId: String, val locked: Boolean = false) : ExamRunnerEffect
+
+    /** Shown as a toast after an app-switch report that actually incremented the count (AND-51) — a
+     *  no-op report (`enforceIntegrity` disabled) never fires this. */
+    data class ShowAppSwitchWarning(val message: String) : ExamRunnerEffect
 }

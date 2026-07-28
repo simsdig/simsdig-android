@@ -11,6 +11,7 @@ data class ExamAttemptDetailDto(
     @SerializedName("deadline") val deadline: String? = null,
     @SerializedName("questions") val questions: List<ExamQuestionDto>? = null,
     @SerializedName("answers") val answers: List<ExamAnswerDto>? = null,
+    @SerializedName("appSwitchCount") val appSwitchCount: Int? = null,
 )
 
 data class ExamQuestionOptionDto(

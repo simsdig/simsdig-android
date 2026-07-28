@@ -107,6 +107,14 @@ internal object CbtErrors {
         else -> httpErrorWithDetail(code, errorBody)
     }
 
+    /** Maps a `POST /exam-attempts/{attemptId}/app-switch` failure (AND-51) to a distinct Indonesian message. */
+    fun appSwitchErrorMessage(code: Int, errorBody: String?): String = when (code) {
+        400 -> ATTEMPT_CLOSED
+        403, 404 -> EXAM_ATTEMPT_NOT_FOUND
+        401 -> SESSION_EXPIRED
+        else -> httpErrorWithDetail(code, errorBody)
+    }
+
     private fun firstErrorField(errorBody: String?): String? {
         if (errorBody.isNullOrBlank()) return null
         return try {
