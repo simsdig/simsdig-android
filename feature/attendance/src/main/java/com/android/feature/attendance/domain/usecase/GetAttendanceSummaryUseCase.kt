@@ -9,9 +9,8 @@ import kotlinx.coroutines.flow.flow
 class GetAttendanceSummaryUseCase(
     private val attendanceRepository: AttendanceRepository
 ) {
-    operator fun invoke(): Flow<Resource<AttendanceSummary>> = flow {
+    operator fun invoke(period: String = "30d"): Flow<Resource<AttendanceSummary>> = flow {
         emit(Resource.Loading())
-        val result = attendanceRepository.getAttendanceSummary()
-        emit(result)
+        emit(attendanceRepository.getSummary(period))
     }
 }

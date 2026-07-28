@@ -2,7 +2,7 @@ package com.android.coreapp.ui.screen.home
 
 import androidx.compose.ui.graphics.Color
 import com.android.core.designsystem.components.toast.ToastType
-import com.android.feature.attendance.domain.model.Attendance
+import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.announcement.domain.model.Announcement
 import com.android.feature.jadwal.domain.model.ScheduleEntry
 import com.android.core.common.access.Access
@@ -17,7 +17,7 @@ data class HomeUiState(
     val userType: UserType = UserType.GENERAL,
     val isSessionValid: Boolean = true,
     val isUpdateDetailVisible: Boolean = false,
-    val todayAttendance: Attendance? = null,
+    val todayAttendance: AttendanceSlot? = null,
     val isAttendanceLoading: Boolean = false,
     val attendanceError: String? = null,
     val todaySchedule: List<ScheduleEntry> = emptyList(),

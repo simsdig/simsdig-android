@@ -1,7 +1,7 @@
 package com.android.feature.attendance.ui
 
 import android.net.Uri
-import com.android.feature.attendance.domain.model.AttendanceStatus
+import com.android.feature.attendance.domain.model.AttendanceReason
 
 /**
  * Lambda holder that funnels the stateless [AttendanceContent]'s callbacks into the
@@ -18,10 +18,10 @@ data class AttendanceActions(
     val onRetryLocation: () -> Unit = {},
     val onClockIn: () -> Unit = {},
     val onClockOut: () -> Unit = {},
-    val onStatusSelected: (AttendanceStatus) -> Unit = {},
-    val onStatusPickerNoteChanged: (String) -> Unit = {},
-    val onStatusPickerConfirmed: () -> Unit = {},
-    val onStatusPickerDismissed: () -> Unit = {},
+    val onReasonSelected: (AttendanceReason) -> Unit = {},
+    val onReasonPickerNoteChanged: (String) -> Unit = {},
+    val onReasonPickerConfirmed: () -> Unit = {},
+    val onReasonPickerDismissed: () -> Unit = {},
     val onRefresh: () -> Unit = {}
 ) {
     companion object {
@@ -35,10 +35,10 @@ data class AttendanceActions(
             onRetryLocation = viewModel::retryLocation,
             onClockIn = viewModel::clockIn,
             onClockOut = viewModel::clockOut,
-            onStatusSelected = viewModel::onStatusSelected,
-            onStatusPickerNoteChanged = viewModel::onStatusPickerNoteChanged,
-            onStatusPickerConfirmed = viewModel::onStatusPickerConfirmed,
-            onStatusPickerDismissed = viewModel::onStatusPickerDismissed,
+            onReasonSelected = viewModel::onReasonSelected,
+            onReasonPickerNoteChanged = viewModel::onReasonPickerNoteChanged,
+            onReasonPickerConfirmed = viewModel::onReasonPickerConfirmed,
+            onReasonPickerDismissed = viewModel::onReasonPickerDismissed,
             onRefresh = viewModel::refresh
         )
     }

@@ -98,14 +98,14 @@ fun MenuGridSection(
                 route = Screen.Calendar.route
             )
         )
-        // Attendance (presensi): gated on create:attendance (self clock-in/out).
+        // Attendance (presensi): gated on submit:attendance (self clock-in/out).
         add(
             MenuItem(
                 icon = R.drawable.ic_qr,
                 title = "Presensi",
                 backgroundColor = Success,
                 route = Screen.Attendance.route,
-                requiredAccess = AccessCatalog.createAttendance
+                requiredAccess = AccessCatalog.submitAttendance
             )
         )
         if (userType != UserType.GENERAL) {

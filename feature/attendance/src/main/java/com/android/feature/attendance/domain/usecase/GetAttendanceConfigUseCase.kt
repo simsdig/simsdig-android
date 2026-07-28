@@ -1,17 +1,17 @@
 package com.android.feature.attendance.domain.usecase
 
 import com.android.core.common.Resource
-import com.android.feature.attendance.domain.model.Attendance
+import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.repository.AttendanceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-class GetTodayAttendanceUseCase(
+/** Bootstraps the day-attendance screen and re-fetches the refreshed slot state after every punch. */
+class GetAttendanceConfigUseCase(
     private val attendanceRepository: AttendanceRepository
 ) {
-    operator fun invoke(): Flow<Resource<Attendance?>> = flow {
+    operator fun invoke(): Flow<Resource<AttendanceConfig>> = flow {
         emit(Resource.Loading())
-        val result = attendanceRepository.getTodayAttendance()
-        emit(result)
+        emit(attendanceRepository.getConfig())
     }
 }

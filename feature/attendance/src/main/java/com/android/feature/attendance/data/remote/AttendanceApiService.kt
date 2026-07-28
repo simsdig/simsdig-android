@@ -1,11 +1,10 @@
 package com.android.feature.attendance.data.remote
 
-import com.android.feature.attendance.data.remote.dto.ClockRequestDto
-import com.android.feature.attendance.data.remote.dto.AttendanceListResponse
-import com.android.feature.attendance.data.remote.dto.AttendanceResponse
-import com.android.feature.attendance.data.remote.dto.AttendanceTodayResponse
+import com.android.feature.attendance.data.remote.dto.AttendanceConfigResponse
+import com.android.feature.attendance.data.remote.dto.AttendancePunchRequestDto
+import com.android.feature.attendance.data.remote.dto.AttendanceRecordListResponse
+import com.android.feature.attendance.data.remote.dto.AttendanceRecordResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceSummaryResponse
-import com.android.feature.attendance.data.remote.dto.AttendanceSettingsResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -14,32 +13,25 @@ import retrofit2.http.Query
 
 interface AttendanceApiService {
 
-    @POST("api/attendance/check-in")
-    suspend fun clockIn(
-        @Body request: ClockRequestDto
-    ): Response<AttendanceResponse>
+    @GET("api/attendance/me/config")
+    suspend fun getConfig(): Response<AttendanceConfigResponse>
 
-    @POST("api/attendance/check-out")
-    suspend fun clockOut(
-        @Body request: ClockRequestDto
-    ): Response<AttendanceResponse>
+    @POST("api/attendance/me/check-in")
+    suspend fun checkIn(@Body request: AttendancePunchRequestDto): Response<AttendanceRecordResponse>
 
-    @GET("api/attendance/history")
-    suspend fun getAttendanceRecords(
+    @POST("api/attendance/me/check-out")
+    suspend fun checkOut(@Body request: AttendancePunchRequestDto): Response<AttendanceRecordResponse>
+
+    @GET("api/attendance/me/history")
+    suspend fun getHistory(
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = 10,
-        @Query("month") month: Int? = null,
-        @Query("year") year: Int? = null
-    ): Response<AttendanceListResponse>
-
-    @GET("api/attendance/today")
-    suspend fun getTodayAttendance(): Response<AttendanceTodayResponse>
+        @Query("from") from: String? = null,
+        @Query("to") to: String? = null
+    ): Response<AttendanceRecordListResponse>
 
     @GET("api/attendance/summary")
-    suspend fun getAttendanceSummary(
+    suspend fun getSummary(
         @Query("period") period: String = "30d"
     ): Response<AttendanceSummaryResponse>
-
-    @GET("api/settings/attendance")
-    suspend fun getAttendanceSettings(): Response<AttendanceSettingsResponse>
 }

@@ -10,10 +10,13 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.YearMonth
 
 /**
  * MVVM (blueprint §3): the legacy MVI events are discrete public functions. Effects stay on the
- * [AttendanceHistoryEffect] Channel.
+ * [AttendanceHistoryEffect] Channel. The month/year picker UX is unchanged — only the API
+ * underneath moved from month/year query params to an ISO from/to date range, so this class
+ * converts the picker's selection into that range before calling the use case.
  */
 class AttendanceHistoryViewModel(
     private val getAttendanceRecordsUseCase: GetAttendanceRecordsUseCase
@@ -67,12 +70,16 @@ class AttendanceHistoryViewModel(
 
     private fun loadHistory(page: Int) {
         val state = _uiState.value
+        val yearMonth = YearMonth.of(state.selectedYear, state.selectedMonth)
+        val from = yearMonth.atDay(1).toString()
+        val to = yearMonth.atEndOfMonth().toString()
+
         viewModelScope.launch {
             getAttendanceRecordsUseCase(
                 page = page,
                 limit = PAGE_SIZE,
-                month = state.selectedMonth,
-                year = state.selectedYear
+                from = from,
+                to = to
             ).collect { resource ->
                 when (resource) {
                     is Resource.Loading -> {

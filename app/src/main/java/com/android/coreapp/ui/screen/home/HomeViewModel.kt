@@ -13,7 +13,7 @@ import com.android.core.common.user.model.UserType
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.GetSessionUseCase
 import com.android.core.common.session.SignOutUseCase
-import com.android.feature.attendance.domain.usecase.GetTodayAttendanceUseCase
+import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.announcement.domain.usecase.GetAnnouncementsUseCase
 import com.android.feature.jadwal.domain.model.ScheduleEntry
 import com.android.feature.jadwal.domain.usecase.GetSchedulesUseCase
@@ -33,7 +33,7 @@ class HomeViewModel(
     private val signOutUseCase: SignOutUseCase,
     private val sessionRepository: SessionRepository,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val getTodayAttendanceUseCase: GetTodayAttendanceUseCase,
+    private val getAttendanceConfigUseCase: GetAttendanceConfigUseCase,
     private val getSchoolSettingsUseCase: GetSchoolSettingsUseCase,
     private val getAnnouncementsUseCase: GetAnnouncementsUseCase,
     private val getSchedulesUseCase: GetSchedulesUseCase
@@ -156,11 +156,11 @@ class HomeViewModel(
             is HomeEvent.OnMenuClick -> {
                 viewModelScope.launch {
                     // The attendance widget navigates straight to Screen.Attendance.route,
-                    // bypassing MenuGridSection's tile-level create:attendance filter — re-check
+                    // bypassing MenuGridSection's tile-level submit:attendance filter — re-check
                     // here so a user without the permission gets a toast instead of the screen.
                     if (event.route == Screen.Attendance.route) {
                         val ability = Ability.from(sessionRepository.getPermissions())
-                        if (!ability.can(AccessCatalog.createAttendance)) {
+                        if (!ability.can(AccessCatalog.submitAttendance)) {
                             _effect.trySend(
                                 HomeEffect.ShowToast(
                                     "Anda tidak memiliki akses ke fitur Presensi",
@@ -252,7 +252,7 @@ class HomeViewModel(
     }
 
     private suspend fun collectTodayAttendance() {
-        getTodayAttendanceUseCase().collect { resource ->
+        getAttendanceConfigUseCase().collect { resource ->
             when (resource) {
                 is Resource.Loading -> {
                     _uiState.update { it.copy(isAttendanceLoading = true, attendanceError = null) }
@@ -260,7 +260,11 @@ class HomeViewModel(
                 is Resource.Success -> {
                     lastAttendanceFetchTime = System.currentTimeMillis()
                     _uiState.update {
-                        it.copy(isAttendanceLoading = false, todayAttendance = resource.data, attendanceError = null)
+                        it.copy(
+                            isAttendanceLoading = false,
+                            todayAttendance = resource.data?.slots?.firstOrNull(),
+                            attendanceError = null
+                        )
                     }
                 }
                 is Resource.Error -> {

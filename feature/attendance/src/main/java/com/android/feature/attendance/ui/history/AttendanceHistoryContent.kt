@@ -44,14 +44,13 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Info
 import com.android.core.designsystem.theme.Primary
-import com.android.core.designsystem.theme.Secondary
 import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning
 import com.android.feature.attendance.util.DateUtils
-import com.android.feature.attendance.domain.model.Attendance
-import com.android.feature.attendance.domain.model.AttendanceStatus
+import com.android.feature.attendance.domain.model.AttendanceOutcome
+import com.android.feature.attendance.domain.model.AttendanceRecord
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -186,7 +185,7 @@ fun AttendanceHistoryContent(
 
 @Composable
 private fun AttendanceHistoryItem(
-    record: Attendance,
+    record: AttendanceRecord,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -216,9 +215,7 @@ private fun AttendanceHistoryItem(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = record.date?.let {
-                            DateUtils.formatDate(DateUtils.parseIsoToMillis(it))
-                        } ?: "-",
+                        text = DateUtils.formatDate(DateUtils.parseIsoToMillis(record.date)),
                         fontFamily = CustomFontFamily,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -226,9 +223,7 @@ private fun AttendanceHistoryItem(
                     )
                 }
 
-                record.status?.let { status ->
-                    StatusBadge(status = status)
-                }
+                OutcomeBadge(outcome = record.outcome)
             }
 
             Row(
@@ -238,7 +233,7 @@ private fun AttendanceHistoryItem(
                 ClockTimeCard(
                     label = "Masuk",
                     time = record.checkInAt?.extractDisplayTime(),
-                    memo = record.checkInMemo,
+                    memo = if (record.isLate) "Terlambat ${record.lateMinutes} menit" else null,
                     accentColor = Success,
                     modifier = Modifier.weight(1f)
                 )
@@ -246,9 +241,19 @@ private fun AttendanceHistoryItem(
                 ClockTimeCard(
                     label = "Keluar",
                     time = record.checkOutAt?.extractDisplayTime(),
-                    memo = record.checkOutMemo,
+                    memo = if (record.isEarlyLeave) "Pulang cepat ${record.earlyLeaveMinutes} menit" else null,
                     accentColor = Primary,
                     modifier = Modifier.weight(1f)
+                )
+            }
+
+            if (!record.note.isNullOrBlank()) {
+                Text(
+                    text = record.note,
+                    fontFamily = CustomFontFamily,
+                    fontSize = 12.sp,
+                    fontStyle = FontStyle.Italic,
+                    color = TextSecondaryLight.copy(alpha = 0.8f)
                 )
             }
         }
@@ -370,18 +375,15 @@ private fun HistoryErrorCard(
 }
 
 @Composable
-private fun StatusBadge(
-    status: AttendanceStatus,
+private fun OutcomeBadge(
+    outcome: AttendanceOutcome,
     modifier: Modifier = Modifier
 ) {
-    val (bgColor, textColor) = when (status) {
-        AttendanceStatus.PRESENT -> Success.copy(alpha = 0.12f) to Success
-        AttendanceStatus.LATE -> Warning.copy(alpha = 0.12f) to Warning
-        AttendanceStatus.ABSENT -> Error.copy(alpha = 0.12f) to Error
-        AttendanceStatus.SICK -> Info.copy(alpha = 0.12f) to Info
-        AttendanceStatus.PERMISSION -> Primary.copy(alpha = 0.12f) to Primary
-        AttendanceStatus.BUSINESS_TRIP -> Secondary.copy(alpha = 0.12f) to Secondary
-        AttendanceStatus.HOLIDAY -> TextSecondaryLight.copy(alpha = 0.12f) to TextSecondaryLight
+    val (bgColor, textColor, label) = when (outcome) {
+        AttendanceOutcome.PRESENT -> Triple(Success.copy(alpha = 0.12f), Success, "Hadir")
+        AttendanceOutcome.EXCUSED -> Triple(Info.copy(alpha = 0.12f), Info, "Izin")
+        AttendanceOutcome.ABSENT -> Triple(Error.copy(alpha = 0.12f), Error, "Alpha")
+        AttendanceOutcome.PENDING -> Triple(Warning.copy(alpha = 0.12f), Warning, "Menunggu")
     }
 
     Box(
@@ -391,7 +393,7 @@ private fun StatusBadge(
             .padding(horizontal = 10.dp, vertical = 4.dp)
     ) {
         Text(
-            text = status.label,
+            text = label,
             fontFamily = CustomFontFamily,
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium,

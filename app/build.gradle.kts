@@ -140,4 +140,8 @@ dependencies {
 
     // Location
     implementation(libs.play.services.location)
+
+    // WorkManager — CoreApplication implements Configuration.Provider to hand it the
+    // Koin-aware WorkerFactory that feature:attendance's offline punch queue needs.
+    implementation(libs.androidx.work.runtime.ktx)
 }

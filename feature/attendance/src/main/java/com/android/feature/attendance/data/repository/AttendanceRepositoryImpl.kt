@@ -1,49 +1,37 @@
 package com.android.feature.attendance.data.repository
 
-import android.util.Log
+import com.android.core.common.Resource
 import com.android.feature.attendance.data.mapper.AttendanceMapper
 import com.android.feature.attendance.data.remote.AttendanceApiService
-import com.android.core.common.Resource
-import com.android.feature.attendance.domain.model.Attendance
+import com.android.feature.attendance.data.remote.dto.AttendancePunchRequestDto
+import com.android.feature.attendance.data.remote.dto.AttendanceRecordResponse
+import com.android.feature.attendance.domain.model.AttendanceConfig
+import com.android.feature.attendance.domain.model.AttendancePunchRequest
+import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSummary
-import com.android.feature.attendance.domain.model.AttendanceSettings
-import com.android.feature.attendance.domain.model.ClockRequest
 import com.android.feature.attendance.domain.repository.AttendanceRepository
 import retrofit2.HttpException
+import retrofit2.Response
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class AttendanceRepositoryImpl(
     private val apiService: AttendanceApiService
 ) : AttendanceRepository {
 
-    companion object {
-        private const val TAG = "AttendanceRepo"
-    }
-
-    override suspend fun clockIn(request: ClockRequest): Resource<Attendance> {
+    override suspend fun getConfig(): Resource<AttendanceConfig> {
         return try {
-            val dto = AttendanceMapper.toRequest(request)
-            val response = apiService.clockIn(dto)
-
+            val response = retryWithBackoff { apiService.getConfig() }
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
                 return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
             }
-
-            val body = response.body()
-                ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
-
+            val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
             if (body.success != true) {
                 return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
-
-            val attendance = AttendanceMapper.toDomain(body)
+            val config = AttendanceMapper.toDomain(body)
                 ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
-
-            Resource.Success(attendance)
+            Resource.Success(config)
         } catch (e: IOException) {
             Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
@@ -53,231 +41,91 @@ class AttendanceRepositoryImpl(
         }
     }
 
-    override suspend fun clockOut(request: ClockRequest): Resource<Attendance> {
-        return try {
-            val dto = AttendanceMapper.toRequest(request.copy(status = null))
-            val response = apiService.clockOut(dto)
+    override suspend fun checkIn(request: AttendancePunchRequest): Resource<AttendanceRecord> =
+        punch(request) { apiService.checkIn(it) }
 
-            if (!response.isSuccessful) {
-                val msg = response.errorBody()?.string()
-                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
-            }
-
-            val body = response.body()
-                ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
-
-            if (body.success != true) {
-                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
-            }
-
-            val attendance = AttendanceMapper.toDomain(body)
-                ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
-
-            Resource.Success(attendance)
-        } catch (e: IOException) {
-            Resource.Error(ErrorMessages.CONNECTION_ERROR)
-        } catch (e: HttpException) {
-            Resource.Error(ErrorMessages.SERVER_ERROR)
-        } catch (e: Exception) {
-            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
-        }
-    }
-
-    override suspend fun getAttendanceRecords(
-        page: Int,
-        limit: Int,
-        month: Int?,
-        year: Int?
-    ): Resource<List<Attendance>> {
-        return try {
-            val response = retryWithBackoff {
-                apiService.getAttendanceRecords(page, limit, month, year)
-            }
-
-            if (!response.isSuccessful) {
-                val msg = response.errorBody()?.string()
-                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
-            }
-
-            val body = response.body()
-                ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
-
-            if (body.success != true) {
-                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
-            }
-
-            val records = AttendanceMapper.toDomainList(body)
-            Resource.Success(records)
-        } catch (e: IOException) {
-            Resource.Error(ErrorMessages.CONNECTION_ERROR)
-        } catch (e: HttpException) {
-            Resource.Error(ErrorMessages.SERVER_ERROR)
-        } catch (e: Exception) {
-            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
-        }
-    }
-
-    override suspend fun getTodayAttendance(): Resource<Attendance?> {
-        return try {
-            val response = retryWithBackoff { apiService.getTodayAttendance() }
-
-            Log.d(TAG, "getTodayAttendance: HTTP ${response.code()}")
-
-            if (!response.isSuccessful) {
-                val msg = response.errorBody()?.string()
-                Log.e(TAG, "getTodayAttendance: FAILED - code=${response.code()}, error=$msg")
-                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
-            }
-
-            val body = response.body()
-            if (body == null) {
-                Log.w(TAG, "getTodayAttendance: body is NULL, trying history fallback")
-                return fallbackFromHistory()
-            }
-
-            Log.d(TAG, "getTodayAttendance: success=${body.success}, result=${body.result}, message=${body.message}")
-
-            if (body.success != true) {
-                Log.w(TAG, "getTodayAttendance: success != true, message=${body.message}")
-                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
-            }
-
-            val attendance = AttendanceMapper.toDomain(body)
-
-            if (attendance != null) {
-                Log.d(TAG, "getTodayAttendance: OK id=${attendance.id}, status=${attendance.status}, checkIn=${attendance.checkInAt}")
-                return Resource.Success(attendance)
-            }
-
-            // Primary endpoint returned null result — fallback to history
-            Log.w(TAG, "getTodayAttendance: result null from /today, trying history fallback")
-            fallbackFromHistory()
-        } catch (e: IOException) {
-            Log.e(TAG, "getTodayAttendance: IOException", e)
-            Resource.Error(ErrorMessages.CONNECTION_ERROR)
-        } catch (e: HttpException) {
-            Log.e(TAG, "getTodayAttendance: HttpException code=${e.code()}", e)
-            Resource.Error(ErrorMessages.SERVER_ERROR)
-        } catch (e: Exception) {
-            Log.e(TAG, "getTodayAttendance: Exception", e)
-            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
-        }
-    }
+    override suspend fun checkOut(request: AttendancePunchRequest): Resource<AttendanceRecord> =
+        punch(request) { apiService.checkOut(it) }
 
     /**
-     * Fallback: fetch attendance history and find today's record by date.
-     * Used when GET /api/attendance/today returns null result.
+     * Unlike every other call here, a connectivity failure is NOT retried-then-swallowed into a
+     * generic error — it's tagged `isOffline = true` so the ViewModel can queue the punch for
+     * offline replay instead of just showing an error (the punch carries an idempotency key, so
+     * the retry-with-backoff below is safe: a retried attempt that actually landed server-side
+     * just returns the same record again).
      */
-    private suspend fun fallbackFromHistory(): Resource<Attendance?> {
+    private suspend fun punch(
+        request: AttendancePunchRequest,
+        call: suspend (AttendancePunchRequestDto) -> Response<AttendanceRecordResponse>
+    ): Resource<AttendanceRecord> {
         return try {
-            val historyResponse = retryWithBackoff { apiService.getAttendanceRecords() }
-
-            if (!historyResponse.isSuccessful) {
-                Log.w(TAG, "fallbackFromHistory: history request failed code=${historyResponse.code()}")
-                return Resource.Success(null)
-            }
-
-            val historyBody = historyResponse.body()
-            if (historyBody == null || historyBody.success != true) {
-                Log.w(TAG, "fallbackFromHistory: history body null or not success")
-                return Resource.Success(null)
-            }
-
-            val records = AttendanceMapper.toDomainList(historyBody)
-            val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
-
-            val todayRecord = records.find { record ->
-                record.date?.startsWith(todayStr) == true
-            }
-
-            if (todayRecord != null) {
-                Log.d(TAG, "fallbackFromHistory: FOUND today's record id=${todayRecord.id}, status=${todayRecord.status}")
-            } else {
-                Log.d(TAG, "fallbackFromHistory: no record for $todayStr in ${records.size} history items")
-            }
-
-            Resource.Success(todayRecord)
-        } catch (e: Exception) {
-            Log.e(TAG, "fallbackFromHistory: failed", e)
-            Resource.Success(null)
-        }
-    }
-
-    override suspend fun getAttendanceSummary(): Resource<AttendanceSummary> {
-        return try {
-            val response = retryWithBackoff { apiService.getAttendanceSummary() }
-
+            val dto = AttendanceMapper.toRequestDto(request)
+            val response = retryWithBackoff { call(dto) }
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
                 return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
             }
-
-            val body = response.body()
-                ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
-
+            val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
             if (body.success != true) {
                 return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
+            val record = AttendanceMapper.toDomain(body)
+                ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
+            Resource.Success(record)
+        } catch (e: IOException) {
+            Resource.Error(ErrorMessages.CONNECTION_ERROR, isOffline = true)
+        } catch (e: HttpException) {
+            Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
+    }
 
+    override suspend fun getHistory(
+        page: Int,
+        limit: Int,
+        from: String?,
+        to: String?
+    ): Resource<List<AttendanceRecord>> {
+        return try {
+            val response = retryWithBackoff { apiService.getHistory(page, limit, from, to) }
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
+            }
+            val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
+            if (body.success != true) {
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
+            }
+            Resource.Success(AttendanceMapper.toDomainList(body))
+        } catch (e: IOException) {
+            Resource.Error(ErrorMessages.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun getSummary(period: String): Resource<AttendanceSummary> {
+        return try {
+            val response = retryWithBackoff { apiService.getSummary(period) }
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
+            }
+            val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
+            if (body.success != true) {
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
+            }
             val summary = AttendanceMapper.toSummaryDomain(body)
                 ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
-
             Resource.Success(summary)
         } catch (e: IOException) {
             Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
             Resource.Error(ErrorMessages.SERVER_ERROR)
         } catch (e: Exception) {
-            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
-        }
-    }
-
-    override suspend fun getAttendanceSettings(userType: String?): Resource<AttendanceSettings> {
-        return try {
-            val response = retryWithBackoff { apiService.getAttendanceSettings() }
-            Log.d(TAG, "getAttendanceSettings: HTTP ${response.code()}, userType=$userType")
-
-            if (!response.isSuccessful) {
-                val msg = response.errorBody()?.string()
-                Log.e(TAG, "getAttendanceSettings: FAILED - code=${response.code()}, error=$msg")
-                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
-            }
-
-            val body = response.body()
-                ?: run {
-                    Log.e(TAG, "getAttendanceSettings: body is NULL")
-                    return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
-                }
-
-            if (body.success != true) {
-                Log.w(TAG, "getAttendanceSettings: success != true, message=${body.message}")
-                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
-            }
-
-            Log.d(TAG, "getAttendanceSettings: raw result=${body.result}")
-            val settings = AttendanceMapper.toSettingsDomain(body, userType)
-                ?: run {
-                    Log.e(TAG, "getAttendanceSettings: mapper returned NULL")
-                    return Resource.Error(ErrorMessages.PARSE_ERROR)
-                }
-
-            Log.d(
-                TAG,
-                "getAttendanceSettings: mapped timezone=${settings.timezone}, " +
-                        "checkOutEnd=${settings.checkOutEnd}, " +
-                        "lateTolerance=${settings.lateToleranceMinutes}, " +
-                        "scheduleCount=${settings.schedule.size}"
-            )
-
-            Resource.Success(settings)
-        } catch (e: IOException) {
-            Log.e(TAG, "getAttendanceSettings: IOException", e)
-            Resource.Error(ErrorMessages.CONNECTION_ERROR)
-        } catch (e: HttpException) {
-            Log.e(TAG, "getAttendanceSettings: HttpException code=${e.code()}", e)
-            Resource.Error(ErrorMessages.SERVER_ERROR)
-        } catch (e: Exception) {
-            Log.e(TAG, "getAttendanceSettings: Exception", e)
             Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
     }

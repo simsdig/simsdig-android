@@ -12,10 +12,11 @@ object AccessCatalog {
     val createLetter = Access("create", "letter")
     val processLetter = Access("process", "letter")
 
-    // Attendance
+    // Attendance — action names match Core's post-AND-60 permission scheme (CR-504:
+    // submit/read/manage attendance), not the old create/read/update one.
     val readAttendance = Access("read", "attendance") // view others' records
-    val createAttendance = Access("create", "attendance") // self clock-in/out
-    val updateAttendance = Access("update", "attendance")
+    val submitAttendance = Access("submit", "attendance") // self clock-in/out
+    val manageAttendance = Access("manage", "attendance") // admin correction/manual entry (web-only)
 
     // Class timetable (Jadwal Pelajaran)
     val readSchedule = Access("read", "schedule")

@@ -37,15 +37,19 @@ import com.android.core.designsystem.theme.Info
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.feature.attendance.domain.model.AttendanceStatus
+import com.android.feature.attendance.domain.model.AttendanceReason
 
+/**
+ * Reason picker for the outside-zone check-in bypass. Options come entirely from
+ * [AttendanceConfig.reasons] (the school's own catalogue) — nothing here is hardcoded.
+ */
 @Composable
-fun AttendanceStatusPickerDialog(
+fun AttendanceReasonPickerDialog(
     isVisible: Boolean,
-    userType: String = "student",
-    selectedStatus: AttendanceStatus?,
+    reasons: List<AttendanceReason>,
+    selectedReason: AttendanceReason?,
     note: String,
-    onStatusSelected: (AttendanceStatus) -> Unit,
+    onReasonSelected: (AttendanceReason) -> Unit,
     onNoteChanged: (String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -53,17 +57,7 @@ fun AttendanceStatusPickerDialog(
 ) {
     if (!isVisible) return
 
-    val availableStatuses = when (userType.lowercase()) {
-        "teacher", "staff", "guru", "tendik" -> listOf(
-            AttendanceStatus.PERMISSION to "Izin",
-            AttendanceStatus.SICK to "Sakit",
-            AttendanceStatus.BUSINESS_TRIP to "Dinas Luar"
-        )
-        else -> listOf(
-            AttendanceStatus.PERMISSION to "Izin",
-            AttendanceStatus.SICK to "Sakit"
-        )
-    }
+    val noteRequired = selectedReason?.requiresEvidence == true
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -89,19 +83,17 @@ fun AttendanceStatusPickerDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Icon
                 Icon(
                     painter = painterResource(id = R.drawable.ic_description_24),
-                    contentDescription = "Status Selection",
+                    contentDescription = "Pilih alasan",
                     modifier = Modifier.size(48.dp),
                     tint = Info
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Title
                 Text(
-                    text = "Pilih Status Presensi",
+                    text = "Pilih Alasan Presensi",
                     fontSize = 19.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimaryLight,
@@ -111,9 +103,8 @@ fun AttendanceStatusPickerDialog(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Description
                 Text(
-                    text = "Anda berada di luar zona sekolah. Silakan pilih status presensi.",
+                    text = "Anda berada di luar zona sekolah. Silakan pilih alasan presensi.",
                     fontSize = 12.sp,
                     color = TextSecondaryLight,
                     fontFamily = CustomFontFamily,
@@ -123,16 +114,15 @@ fun AttendanceStatusPickerDialog(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Status Buttons
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    availableStatuses.forEach { (status, label) ->
-                        val isSelected = selectedStatus == status
+                    reasons.forEach { reason ->
+                        val isSelected = selectedReason?.id == reason.id
                         val borderColor = if (isSelected) Primary.copy(alpha = 0.45f) else DividerLight
                         OutlinedButton(
-                            onClick = { onStatusSelected(status) },
+                            onClick = { onReasonSelected(reason) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(46.dp),
@@ -144,7 +134,7 @@ fun AttendanceStatusPickerDialog(
                             )
                         ) {
                             Text(
-                                text = if (isSelected) "✓ $label" else label,
+                                text = if (isSelected) "✓ ${reason.label}" else reason.label,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 fontFamily = CustomFontFamily,
@@ -157,7 +147,7 @@ fun AttendanceStatusPickerDialog(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Keterangan (wajib)",
+                    text = if (noteRequired) "Keterangan (wajib)" else "Keterangan (opsional)",
                     fontFamily = CustomFontFamily,
                     fontSize = 12.sp,
                     color = TextSecondaryLight,
@@ -208,7 +198,7 @@ fun AttendanceStatusPickerDialog(
 
                     Button(
                         onClick = onConfirm,
-                        enabled = selectedStatus != null && note.isNotBlank(),
+                        enabled = selectedReason != null && (!noteRequired || note.isNotBlank()),
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp),

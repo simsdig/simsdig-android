@@ -46,6 +46,10 @@ dependencies {
     // GPS — FusedLocationProviderClient used by LocationService
     implementation(libs.play.services.location)
 
+    // Offline punch queue — replays a check-in/out made while offline once connectivity returns
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.datastore.preferences)
+
     // Camera preview + QR decoding for lesson-attendance scanning
     implementation(libs.bundles.camerax)
     implementation(libs.mlkit.barcode.scanning)

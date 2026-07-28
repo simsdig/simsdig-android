@@ -16,6 +16,10 @@ sealed class Resource<T>(
         message: String,
         data: T? = null,
         val isUnauthorized: Boolean = false,
-        val fieldErrors: List<FieldError> = emptyList()
+        val fieldErrors: List<FieldError> = emptyList(),
+        // Set by a repository when the failure is a genuine connectivity drop (IOException),
+        // so a caller can decide to queue the request for offline replay instead of just
+        // surfacing an error (see feature/attendance's offline punch queue).
+        val isOffline: Boolean = false
     ) : Resource<T>(data, message)
 }

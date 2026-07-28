@@ -28,7 +28,7 @@ internal class UploadRepositoryImpl(
 
             Resource.Success(PresignedMapper.toDomain(body))
         } catch (e: IOException) {
-            Resource.Error(ERR_CONNECTION)
+            Resource.Error(ERR_CONNECTION, isOffline = true)
         } catch (e: HttpException) {
             Resource.Error(ERR_SERVER)
         } catch (e: Exception) {

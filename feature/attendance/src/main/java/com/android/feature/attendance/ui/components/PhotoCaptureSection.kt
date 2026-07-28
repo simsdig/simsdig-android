@@ -36,13 +36,14 @@ fun PhotoCaptureSection(
     capturedPhotoUri: Uri?,
     isCameraAvailable: Boolean,
     isUploading: Boolean = false,
+    isRequired: Boolean = false,
     onCaptureClick: () -> Unit,
     onRemovePhoto: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
-            text = "Foto (Opsional)",
+            text = if (isRequired) "Foto (Wajib)" else "Foto (Opsional)",
             fontFamily = CustomFontFamily,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,

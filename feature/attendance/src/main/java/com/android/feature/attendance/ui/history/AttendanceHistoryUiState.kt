@@ -1,9 +1,9 @@
 package com.android.feature.attendance.ui.history
 
-import com.android.feature.attendance.domain.model.Attendance
+import com.android.feature.attendance.domain.model.AttendanceRecord
 
 data class AttendanceHistoryUiState(
-    val attendanceRecords: List<Attendance> = emptyList(),
+    val attendanceRecords: List<AttendanceRecord> = emptyList(),
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
     val isEndReached: Boolean = false,

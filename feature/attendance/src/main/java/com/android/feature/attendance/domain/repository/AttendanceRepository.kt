@@ -1,27 +1,25 @@
 package com.android.feature.attendance.domain.repository
 
 import com.android.core.common.Resource
-import com.android.feature.attendance.domain.model.Attendance
+import com.android.feature.attendance.domain.model.AttendanceConfig
+import com.android.feature.attendance.domain.model.AttendancePunchRequest
+import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSummary
-import com.android.feature.attendance.domain.model.AttendanceSettings
-import com.android.feature.attendance.domain.model.ClockRequest
 
 interface AttendanceRepository {
 
-    suspend fun clockIn(request: ClockRequest): Resource<Attendance>
+    suspend fun getConfig(): Resource<AttendanceConfig>
 
-    suspend fun clockOut(request: ClockRequest): Resource<Attendance>
+    suspend fun checkIn(request: AttendancePunchRequest): Resource<AttendanceRecord>
 
-    suspend fun getAttendanceRecords(
+    suspend fun checkOut(request: AttendancePunchRequest): Resource<AttendanceRecord>
+
+    suspend fun getHistory(
         page: Int = 1,
         limit: Int = 10,
-        month: Int? = null,
-        year: Int? = null
-    ): Resource<List<Attendance>>
+        from: String? = null,
+        to: String? = null
+    ): Resource<List<AttendanceRecord>>
 
-    suspend fun getTodayAttendance(): Resource<Attendance?>
-
-    suspend fun getAttendanceSummary(): Resource<AttendanceSummary>
-
-    suspend fun getAttendanceSettings(userType: String? = null): Resource<AttendanceSettings>
+    suspend fun getSummary(period: String = "30d"): Resource<AttendanceSummary>
 }
