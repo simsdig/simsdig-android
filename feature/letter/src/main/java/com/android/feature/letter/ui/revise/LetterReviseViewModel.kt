@@ -7,12 +7,15 @@ import com.android.core.common.Resource
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.feature.letter.domain.model.LetterActions
+import com.android.feature.letter.domain.model.LetterAttachment
 import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.usecase.GetLetterDetailUseCase
 import com.android.feature.letter.domain.usecase.GetListrecipientsUseCase
 import com.android.feature.letter.domain.usecase.UpdateLetterUseCase
 import com.android.feature.letter.ui.components.DropdownOption
+import com.android.feature.letter.ui.create.LetterAttachmentForm
 import com.android.feature.letter.ui.create.LetterFormErrors
+import com.android.feature.letter.ui.create.MAX_LETTER_ATTACHMENTS
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -178,26 +181,19 @@ class LetterReviseViewModel(
     }
 
     fun pickAttachment(file: ByteArray, fileName: String, mimeType: String) {
-        _uiState.update {
-            it.copy(
-                formState = it.formState.copy(
-                    attachmentFile = file,
-                    attachmentFileName = fileName
-                ),
-                isUploadingAttachment = true
-            )
+        if (_uiState.value.formState.attachments.size >= MAX_LETTER_ATTACHMENTS) {
+            sendEffect(LetterReviseEffect.ShowToast("Maksimal $MAX_LETTER_ATTACHMENTS lampiran", true))
+            return
         }
+        _uiState.update { it.copy(isUploadingAttachment = true) }
         uploadAttachment(file, fileName, mimeType)
     }
 
-    fun removeAttachment() {
+    fun removeAttachment(index: Int) {
         _uiState.update {
             it.copy(
                 formState = it.formState.copy(
-                    attachmentFile = null,
-                    attachmentFileName = "",
-                    attachmentUrl = null,
-                    attachmentDescription = ""
+                    attachments = it.formState.attachments.filterIndexed { i, _ -> i != index }
                 )
             )
         }
@@ -225,6 +221,13 @@ class LetterReviseViewModel(
                         val letterType = mapLetterType(letter.letterType)
 
                         val ccIds = letter.recipients?.mapNotNull { it.id } ?: emptyList()
+                        val attachments = letter.attachments?.map {
+                            LetterAttachmentForm(
+                                fileName = it.key.substringAfterLast('/'),
+                                key = it.key,
+                                type = it.type
+                            )
+                        } ?: emptyList()
 
                         _uiState.update {
                             it.copy(
@@ -237,8 +240,7 @@ class LetterReviseViewModel(
                                     startTime = startTime,
                                     endDate = endDate,
                                     endTime = endTime,
-                                    attachmentUrl = letter.attachment,
-                                    attachmentFileName = if (!letter.attachment.isNullOrEmpty()) letter.attachment!!.substringAfterLast('/') else "",
+                                    attachments = attachments,
                                     isPrinted = letter.isPrinted ?: false,
                                     ccList = ccIds
                                 ),
@@ -297,17 +299,22 @@ class LetterReviseViewModel(
 
                     is Resource.Success -> {
                         val uploadUrl = resource.data?.uploadUrl
-                        // Staged/authenticated route (CR-485), not a durable CDN URL — sent as-is in
-                        // the letter revise request so the server can promote it.
-                        val previewUrl = resource.data?.previewUrl
-                        if (uploadUrl != null) {
+                        // Staged key (CR-498) sent back to the letter create/resubmit request so
+                        // the server can promote it — reverses AND-55's previewUrl-only contract.
+                        val key = resource.data?.key
+                        if (uploadUrl != null && key != null) {
                             val uploadSuccess = uploadFileToUrl(uploadUrl, file, mimeType)
                             if (uploadSuccess) {
+                                val attachment = LetterAttachmentForm(
+                                    fileName = fileName,
+                                    key = key,
+                                    type = LetterAttachment.typeFromMimeType(mimeType)
+                                )
                                 _uiState.update {
                                     it.copy(
                                         isUploadingAttachment = false,
                                         formState = it.formState.copy(
-                                            attachmentUrl = previewUrl
+                                            attachments = it.formState.attachments + attachment
                                         )
                                     )
                                 }
@@ -378,16 +385,7 @@ class LetterReviseViewModel(
     }
 
     private fun handleUploadError(message: String) {
-        _uiState.update {
-            it.copy(
-                isUploadingAttachment = false,
-                formState = it.formState.copy(
-                    attachmentFile = null,
-                    attachmentFileName = "",
-                    attachmentUrl = null
-                )
-            )
-        }
+        _uiState.update { it.copy(isUploadingAttachment = false) }
         sendEffect(LetterReviseEffect.ShowToast(message, true))
     }
 
@@ -521,7 +519,7 @@ class LetterReviseViewModel(
                     beginDate = beginDateIso,
                     reason = formState.description,
                     recipientIds = formState.ccList,
-                    attachment = formState.attachmentUrl ?: "",
+                    attachments = formState.attachments.map { LetterAttachment(type = it.type, key = it.key) },
                     endDate = endDateIso,
                     subject = formState.title,
                     isPrinted = formState.isPrinted,

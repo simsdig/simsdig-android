@@ -165,7 +165,7 @@ private fun LetterDetailView(
 
         LetterDetailsCard(
             reason = letter.reason,
-            attachment = letter.attachment
+            attachments = letter.attachments ?: emptyList()
         )
 
         if (!letter.recipients.isNullOrEmpty()) {

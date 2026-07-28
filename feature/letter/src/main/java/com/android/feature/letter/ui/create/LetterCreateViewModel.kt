@@ -7,6 +7,7 @@ import com.android.core.common.Resource
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.feature.letter.domain.model.CreateLetter
+import com.android.feature.letter.domain.model.LetterAttachment
 import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.usecase.CreateLetterUseCase
 import com.android.feature.letter.domain.usecase.GetAvailableLetterTypesUseCase
@@ -95,12 +96,6 @@ class LetterCreateViewModel(
                 formState = it.formState.copy(ccList = ccList),
                 formErrors = it.formErrors.copy(cc = if (ccList.isEmpty()) it.formErrors.cc else null)
             )
-        }
-    }
-
-    fun updateAttachmentDescription(description: String) {
-        _uiState.update {
-            it.copy(formState = it.formState.copy(attachmentDescription = description))
         }
     }
 
@@ -207,26 +202,19 @@ class LetterCreateViewModel(
     }
 
     fun pickAttachment(file: ByteArray, fileName: String, mimeType: String) {
-        _uiState.update {
-            it.copy(
-                formState = it.formState.copy(
-                    attachmentFile = file,
-                    attachmentFileName = fileName
-                ),
-                isUploadingAttachment = true
-            )
+        if (_uiState.value.formState.attachments.size >= MAX_LETTER_ATTACHMENTS) {
+            sendEffect(LetterCreateEffect.ShowToast("Maksimal $MAX_LETTER_ATTACHMENTS lampiran", true))
+            return
         }
+        _uiState.update { it.copy(isUploadingAttachment = true) }
         uploadAttachment(file, fileName, mimeType)
     }
 
-    fun removeAttachment() {
+    fun removeAttachment(index: Int) {
         _uiState.update {
             it.copy(
                 formState = it.formState.copy(
-                    attachmentFile = null,
-                    attachmentFileName = "",
-                    attachmentUrl = null,
-                    attachmentDescription = ""
+                    attachments = it.formState.attachments.filterIndexed { i, _ -> i != index }
                 )
             )
         }
@@ -260,17 +248,22 @@ class LetterCreateViewModel(
 
                     is Resource.Success -> {
                         val uploadUrl = resource.data?.uploadUrl
-                        // Staged/authenticated route (CR-485), not a durable CDN URL — sent as-is in
-                        // the letter create request so the server can promote it.
-                        val previewUrl = resource.data?.previewUrl
-                        if (uploadUrl != null) {
+                        // Staged key (CR-498) sent back to the letter create/resubmit request so
+                        // the server can promote it — reverses AND-55's previewUrl-only contract.
+                        val key = resource.data?.key
+                        if (uploadUrl != null && key != null) {
                             val uploadSuccess = uploadFileToUrl(uploadUrl, file, mimeType)
                             if (uploadSuccess) {
+                                val attachment = LetterAttachmentForm(
+                                    fileName = fileName,
+                                    key = key,
+                                    type = LetterAttachment.typeFromMimeType(mimeType)
+                                )
                                 _uiState.update {
                                     it.copy(
                                         isUploadingAttachment = false,
                                         formState = it.formState.copy(
-                                            attachmentUrl = previewUrl
+                                            attachments = it.formState.attachments + attachment
                                         )
                                     )
                                 }
@@ -341,16 +334,7 @@ class LetterCreateViewModel(
     }
 
     private fun handleUploadError(message: String) {
-        _uiState.update {
-            it.copy(
-                isUploadingAttachment = false,
-                formState = it.formState.copy(
-                    attachmentFile = null,
-                    attachmentFileName = "",
-                    attachmentUrl = null
-                )
-            )
-        }
+        _uiState.update { it.copy(isUploadingAttachment = false) }
         sendEffect(LetterCreateEffect.ShowToast(message, true))
     }
 
@@ -432,7 +416,7 @@ class LetterCreateViewModel(
             endDate = if (dateRequired && formState.endDate.isBlank()) "Tanggal selesai wajib diisi" else dateError,
             startTime = if (timeRequired && formState.startTime.isBlank()) "Waktu mulai wajib diisi" else null,
             endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else timeError,
-            attachment = if (formState.attachmentUrl.isNullOrBlank()) "Lampiran pendukung wajib diunggah" else null,
+            attachment = if (formState.attachments.isEmpty()) "Lampiran pendukung wajib diunggah" else null,
             cc = if (formState.ccList.isEmpty()) "Penerima surat wajib diisi minimal 1 orang" else null
         )
 
@@ -486,7 +470,7 @@ class LetterCreateViewModel(
                     beginDate = beginDateIso,
                     reason = formState.description,
                     recipientIds = formState.ccList,
-                    attachment = formState.attachmentUrl ?: "",
+                    attachments = formState.attachments.map { LetterAttachment(type = it.type, key = it.key) },
                     endDate = endDateIso,
                     subject = formState.title,
                     isPrinted = formState.isPrinted,

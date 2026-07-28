@@ -40,8 +40,13 @@ data class HistoryItem(
 	@field:SerializedName("note")
 	val note: String? = null,
 
+	// Legacy single-key field, present on entries written before letters supported multiple
+	// attachments (and for the published letter attached on approval).
 	@field:SerializedName("attachment")
 	val attachment: String? = null,
+
+	@field:SerializedName("attachments")
+	val attachments: List<LetterAttachmentDto?>? = null,
 
 	@field:SerializedName("status")
 	val status: String? = null,
@@ -121,8 +126,8 @@ data class ResultLetter(
 	@field:SerializedName("createdAt")
 	val createdAt: String? = null,
 
-	@field:SerializedName("attachment")
-	val attachment: String? = null,
+	@field:SerializedName("attachments")
+	val attachments: List<LetterAttachmentDto?>? = null,
 
 	@field:SerializedName("recipients")
 	val recipients: List<RecipientsItem?>? = null,

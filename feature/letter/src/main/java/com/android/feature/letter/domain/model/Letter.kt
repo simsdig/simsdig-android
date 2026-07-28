@@ -8,7 +8,7 @@ data class Letter(
     val beginDate: String? = null,
     val endDate: String? = null,
     val recipientIds: List<String>? = null,
-    val attachment: String? = null,
+    val attachments: List<LetterAttachment>? = null,
     val isPrinted: Boolean? = null,
     val createdAt: String? = null,
     val updatedAt: String? = null,
