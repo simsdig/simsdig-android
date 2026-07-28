@@ -5,6 +5,7 @@ import com.android.feature.cbt.data.mapper.ExamMappers
 import com.android.feature.cbt.data.remote.CbtApiService
 import com.android.feature.cbt.data.remote.dto.ExamAnswerDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptAutosaveRequestDto
+import com.android.feature.cbt.data.remote.dto.ExamAttemptLocationRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptStartRequestDto
 import com.android.feature.cbt.domain.model.Exam
 import com.android.feature.cbt.domain.model.ExamAnswerResponse
@@ -67,6 +68,8 @@ class CbtRepositoryImpl(
         examId: String,
         passcode: String?,
         deviceId: String,
+        latitude: Double?,
+        longitude: Double?,
     ): Resource<ExamAttemptStart> {
         // No retry: a mutating POST must not be blindly re-sent (would risk re-submitting a wrong
         // passcode, or hitting the device-binding guard repeatedly on a transient hiccup).
@@ -76,6 +79,8 @@ class CbtRepositoryImpl(
                 body = ExamAttemptStartRequestDto(
                     passcode = passcode?.trim()?.takeIf { it.isNotEmpty() },
                     deviceId = deviceId,
+                    latitude = latitude,
+                    longitude = longitude,
                 ),
             )
 
@@ -340,6 +345,36 @@ class CbtRepositoryImpl(
             if (!response.isSuccessful) {
                 return Resource.Error(
                     message = CbtErrors.audioChunkErrorMessage(response.code(), response.errorBody()?.string()),
+                    isUnauthorized = response.code() == 401,
+                )
+            }
+
+            Resource.Success(Unit)
+        } catch (e: IOException) {
+            Resource.Error(CbtErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(CbtErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: CbtErrors.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun reportExamLocation(
+        attemptId: String,
+        latitude: Double,
+        longitude: Double,
+    ): Resource<Unit> {
+        // No retry: periodic and self-healing like the mic/camera calls above — a stale position
+        // resent late is worse than just waiting for the next 5-minute tick to report a fresh one.
+        return try {
+            val response = apiService.reportExamLocation(
+                attemptId = attemptId,
+                body = ExamAttemptLocationRequestDto(latitude = latitude, longitude = longitude),
+            )
+
+            if (!response.isSuccessful) {
+                return Resource.Error(
+                    message = CbtErrors.locationReportErrorMessage(response.code(), response.errorBody()?.string()),
                     isUnauthorized = response.code() == 401,
                 )
             }

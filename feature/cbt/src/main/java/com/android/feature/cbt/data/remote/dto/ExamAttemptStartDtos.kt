@@ -2,11 +2,15 @@ package com.android.feature.cbt.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-/** `exam-attempt-start-request` — payload for `POST /exams/{examId}/attempts`. */
+/** `exam-attempt-start-request` — payload for `POST /exams/{examId}/attempts`. [latitude]/
+ *  [longitude] are mobile-only (AND-53): required by the server when the exam's `requireLocation`
+ *  is true (the join is blocked without them), best-effort otherwise. */
 data class ExamAttemptStartRequestDto(
     @SerializedName("passcode") val passcode: String? = null,
     @SerializedName("deviceId") val deviceId: String,
     @SerializedName("surface") val surface: String = "MOBILE",
+    @SerializedName("latitude") val latitude: Double? = null,
+    @SerializedName("longitude") val longitude: Double? = null,
 )
 
 /**

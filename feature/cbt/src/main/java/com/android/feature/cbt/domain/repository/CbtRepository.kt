@@ -20,12 +20,16 @@ interface CbtRepository {
     /**
      * Starts a fresh attempt (pass the exam's passcode), or resumes an existing one on this device
      * (omit [passcode] — it's never re-checked once an attempt exists). See CbtErrors for the
-     * distinct guard-failure messages.
+     * distinct guard-failure messages. [latitude]/[longitude] (AND-53) must be supplied when the
+     * exam's `requireLocation` is true — the caller is expected to have already obtained a fix
+     * and blocked the call otherwise, per that flag's documented "join is blocked" contract.
      */
     suspend fun startExamAttempt(
         examId: String,
         passcode: String?,
         deviceId: String,
+        latitude: Double? = null,
+        longitude: Double? = null,
     ): Resource<ExamAttemptStart>
 
     /** The exam-taking runner's questions/answers (`GET /exam-attempts/{attemptId}`). */
@@ -71,4 +75,11 @@ interface CbtRepository {
      * caller treats that as "capture disabled", not a surfaced error.
      */
     suspend fun uploadAudioChunk(attemptId: String, webmBytes: ByteArray): Resource<Unit>
+
+    /**
+     * Re-reports the student's live position while sitting the exam (`POST
+     * /exam-attempts/{attemptId}/location`, AND-53), fired once on runner mount and every 5
+     * minutes while IN_PROGRESS so the committee's monitoring view reflects the latest position.
+     */
+    suspend fun reportExamLocation(attemptId: String, latitude: Double, longitude: Double): Resource<Unit>
 }

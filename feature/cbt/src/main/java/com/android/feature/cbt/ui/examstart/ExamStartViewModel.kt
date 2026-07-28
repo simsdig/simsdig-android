@@ -6,6 +6,7 @@ import com.android.core.common.Resource
 import com.android.feature.cbt.data.local.CbtDevicePreferences
 import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
+import com.android.feature.cbt.util.LocationService
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +18,7 @@ import kotlinx.coroutines.launch
 class ExamStartViewModel(
     private val startExamAttempt: StartExamAttemptUseCase,
     private val devicePreferences: CbtDevicePreferences,
+    private val locationService: LocationService,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExamStartUiState())
@@ -29,10 +31,14 @@ class ExamStartViewModel(
     private var examId: String = ""
     private var started = false
 
-    fun start(examId: String) {
+    // Carried over via nav args from the detail screen's already-loaded ExamDetail (AND-53).
+    private var requireLocation: Boolean = false
+
+    fun start(examId: String, requireLocation: Boolean) {
         if (started) return
         started = true
         this.examId = examId
+        this.requireLocation = requireLocation
     }
 
     fun onPasscodeChange(value: String) =
@@ -42,15 +48,52 @@ class ExamStartViewModel(
         val state = _uiState.value
         if (state.submitting) return
         if (state.passcode.isBlank()) {
-            _uiState.update { it.copy(submitError = "Masukkan kode akses ujian") }
+            _uiState.update { it.copy(submitError = "Masukkan kode akses ujian", locationUnavailable = false) }
             return
         }
 
+        _uiState.update { it.copy(submitting = true, submitError = null, locationUnavailable = false) }
+        if (requireLocation) {
+            _effect.trySend(ExamStartEffect.RequestLocationPermission)
+        } else {
+            beginStart(latitude = null, longitude = null)
+        }
+    }
+
+    /** Called back once [ExamStartEffect.RequestLocationPermission] resolved to a grant. */
+    fun onLocationPermissionGranted() {
+        viewModelScope.launch {
+            val location = locationService.getCurrentLocation()
+            if (location == null) {
+                _uiState.update {
+                    it.copy(submitting = false, submitError = CbtErrors.LOCATION_UNAVAILABLE, locationUnavailable = true)
+                }
+            } else {
+                beginStart(latitude = location.latitude, longitude = location.longitude)
+            }
+        }
+    }
+
+    /** Called back once [ExamStartEffect.RequestLocationPermission] resolved to a denial (soft or permanent). */
+    fun onLocationPermissionDenied() {
+        _uiState.update {
+            it.copy(submitting = false, submitError = CbtErrors.LOCATION_REQUIRED, locationUnavailable = false)
+        }
+    }
+
+    private fun beginStart(latitude: Double?, longitude: Double?) {
+        val passcode = _uiState.value.passcode
         viewModelScope.launch {
             val deviceId = devicePreferences.getOrCreateDeviceId()
-            startExamAttempt(examId = examId, passcode = state.passcode, deviceId = deviceId).collect { result ->
+            startExamAttempt(
+                examId = examId,
+                passcode = passcode,
+                deviceId = deviceId,
+                latitude = latitude,
+                longitude = longitude,
+            ).collect { result ->
                 when (result) {
-                    is Resource.Loading -> _uiState.update { it.copy(submitting = true, submitError = null) }
+                    is Resource.Loading -> Unit // submitting already true from submit()
 
                     is Resource.Success -> {
                         _uiState.update { it.copy(submitting = false) }
@@ -58,12 +101,14 @@ class ExamStartViewModel(
                         if (attemptId != null) {
                             _effect.trySend(ExamStartEffect.NavigateToRunner(examId, attemptId))
                         } else {
-                            _uiState.update { it.copy(submitError = CbtErrors.UNEXPECTED_ERROR) }
+                            _uiState.update {
+                                it.copy(submitError = CbtErrors.UNEXPECTED_ERROR, locationUnavailable = false)
+                            }
                         }
                     }
 
                     is Resource.Error -> _uiState.update {
-                        it.copy(submitting = false, submitError = result.message)
+                        it.copy(submitting = false, submitError = result.message, locationUnavailable = false)
                     }
 
                     else -> Unit

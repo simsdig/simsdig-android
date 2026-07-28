@@ -13,8 +13,11 @@ object CbtRoutes {
         "cbt/exam/$examId/detail?displayStatus=${displayStatus.name}&attemptStatus=${attemptStatus?.name ?: "NONE"}"
 
     // Passcode entry, only reached when the detail screen reports `requiresPasscode = true`.
-    const val EXAM_START = "cbt/exam/{examId}/start"
-    fun examStart(examId: String) = "cbt/exam/$examId/start"
+    // requireLocation is carried over from the detail screen's already-loaded ExamDetail (AND-53)
+    // so the passcode screen never has to re-fetch it just to know whether to gate on location.
+    const val EXAM_START = "cbt/exam/{examId}/start?requireLocation={requireLocation}"
+    fun examStart(examId: String, requireLocation: Boolean) =
+        "cbt/exam/$examId/start?requireLocation=$requireLocation"
 
     // attemptId is always already known by the caller (both start() and resume() return it from
     // POST /exams/{examId}/attempts), so it's carried here instead of the runner re-fetching it via

@@ -14,6 +14,12 @@ data class ExamDetailUiState(
     /** True while directly starting/resuming an attempt with no passcode step. */
     val starting: Boolean = false,
     val startError: String? = null,
+    /** True specifically when [startError] is `CbtErrors.LOCATION_UNAVAILABLE` (AND-53) — a GPS
+     *  fix couldn't be obtained even though permission was granted. Drives whether the action bar
+     *  offers [com.android.feature.cbt.ui.components.LocationSettingsButton] alongside the error
+     *  text, distinct from a plain permission denial (which already has its own "Buka Pengaturan"
+     *  path via the rationale dialog). */
+    val locationUnavailable: Boolean = false,
 ) {
     /**
      * The primary CTA this exam currently offers, or null when nothing can be done yet.
@@ -55,7 +61,15 @@ enum class ExamDetailAction {
 
 /** One-off UI effects. User intents are plain public functions on the ViewModel. */
 sealed interface ExamDetailEffect {
-    data class NavigateToPasscode(val examId: String) : ExamDetailEffect
+    /** [requireLocation] is carried over from the already-loaded [ExamDetail] (AND-53) so the
+     *  passcode screen never has to re-fetch it just to know whether to gate on location. */
+    data class NavigateToPasscode(val examId: String, val requireLocation: Boolean) : ExamDetailEffect
     data class NavigateToRunner(val examId: String, val attemptId: String) : ExamDetailEffect
     data class NavigateToResult(val examId: String) : ExamDetailEffect
+
+    /** Fired by [beginStart][com.android.feature.cbt.ui.examdetail.ExamDetailViewModel.onPrimaryAction]
+     *  when the exam's `requireLocation` is true (AND-53); the screen triggers
+     *  `rememberLocationPermissionRequester` in response and reports the outcome back via
+     *  `onLocationPermissionGranted`/`onLocationPermissionDenied`. */
+    data object RequestLocationPermission : ExamDetailEffect
 }

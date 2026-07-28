@@ -40,11 +40,15 @@ fun NavGraphBuilder.cbtNavGraph(navController: NavController) {
 
     composable(
         route = CbtRoutes.EXAM_START,
-        arguments = listOf(navArgument("examId") { type = NavType.StringType }),
+        arguments = listOf(
+            navArgument("examId") { type = NavType.StringType },
+            navArgument("requireLocation") { type = NavType.BoolType; defaultValue = false },
+        ),
     ) { backStackEntry ->
         ExamStartScreen(
             navController = navController,
             examId = backStackEntry.arguments?.getString("examId").orEmpty(),
+            requireLocation = backStackEntry.arguments?.getBoolean("requireLocation") ?: false,
         )
     }
 

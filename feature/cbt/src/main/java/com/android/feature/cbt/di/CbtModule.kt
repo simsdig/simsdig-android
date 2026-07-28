@@ -9,6 +9,7 @@ import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.GetMicrophoneStateUseCase
 import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
 import com.android.feature.cbt.domain.usecase.ReportAppSwitchUseCase
+import com.android.feature.cbt.domain.usecase.ReportExamLocationUseCase
 import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
@@ -18,6 +19,8 @@ import com.android.feature.cbt.ui.examdetail.ExamDetailViewModel
 import com.android.feature.cbt.ui.examlist.ExamListViewModel
 import com.android.feature.cbt.ui.examrunner.ExamRunnerViewModel
 import com.android.feature.cbt.ui.examstart.ExamStartViewModel
+import com.android.feature.cbt.util.LocationService
+import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
@@ -30,6 +33,8 @@ val cbtModule = module {
     single<CbtRepository> { CbtRepositoryImpl(apiService = get()) }
     // Reuses the shared DataStore<Preferences> instance from core.common.di.dataStoreModule.
     single { CbtDevicePreferences(dataStore = get()) }
+    // GPS fix for exam location reporting (AND-53), same as feature/attendance's wiring.
+    single { LocationService(androidContext()) }
 
     factory { GetMyExamsUseCase(get()) }
     factory { GetExamDetailUseCase(get()) }
@@ -41,10 +46,11 @@ val cbtModule = module {
     factory { UploadCameraFrameUseCase(get()) }
     factory { GetMicrophoneStateUseCase(get()) }
     factory { UploadAudioChunkUseCase(get()) }
+    factory { ReportExamLocationUseCase(get()) }
 
     viewModel { ExamListViewModel(get()) }
-    viewModel { ExamDetailViewModel(get(), get(), get()) }
-    viewModel { ExamStartViewModel(get(), get()) }
+    viewModel { ExamDetailViewModel(get(), get(), get(), get()) }
+    viewModel { ExamStartViewModel(get(), get(), get()) }
     viewModel {
         ExamRunnerViewModel(
             getExamAttempt = get(),
@@ -55,6 +61,8 @@ val cbtModule = module {
             uploadCameraFrame = get(),
             getMicrophoneState = get(),
             uploadAudioChunk = get(),
+            reportExamLocation = get(),
+            locationService = get(),
         )
     }
 }

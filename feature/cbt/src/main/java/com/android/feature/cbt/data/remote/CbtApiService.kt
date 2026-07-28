@@ -6,6 +6,7 @@ import com.android.feature.cbt.data.remote.dto.ExamAppSwitchResultDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptAutosaveRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDto
+import com.android.feature.cbt.data.remote.dto.ExamAttemptLocationRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptStartRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
@@ -119,5 +120,17 @@ interface CbtApiService {
     suspend fun uploadAudioChunk(
         @Path("attemptId") attemptId: String,
         @Body body: RequestBody,
+    ): Response<Unit>
+
+    /**
+     * Re-reports the student's geolocation while taking the exam (AND-53), so the committee's
+     * "Lokasi Peserta" live monitoring view reflects their latest position. 204 on success. Only
+     * the student who owns the attempt may report, and only while it is IN_PROGRESS. Called once
+     * on runner mount and every 5 minutes thereafter.
+     */
+    @POST("api/exam-attempts/{attemptId}/location")
+    suspend fun reportExamLocation(
+        @Path("attemptId") attemptId: String,
+        @Body body: ExamAttemptLocationRequestDto,
     ): Response<Unit>
 }
