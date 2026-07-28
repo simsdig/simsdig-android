@@ -65,11 +65,20 @@ fun NavGraphBuilder.cbtNavGraph(navController: NavController) {
     // Placeholder until AND-54 (post-submit result screen) lands.
     composable(
         route = CbtRoutes.EXAM_RESULT,
-        arguments = listOf(navArgument("examId") { type = NavType.StringType }),
-    ) {
+        arguments = listOf(
+            navArgument("examId") { type = NavType.StringType },
+            navArgument("locked") { type = NavType.BoolType; defaultValue = false },
+        ),
+    ) { backStackEntry ->
+        val locked = backStackEntry.arguments?.getBoolean("locked") ?: false
         ExamPlaceholderScreen(
-            title = "Hasil Ujian",
-            message = "Halaman hasil ujian akan segera hadir.",
+            title = if (locked) "Ujian Terkunci" else "Hasil Ujian",
+            message = if (locked) {
+                "Ujian ini dikunci karena kamu melebihi batas keluar dari aplikasi selama ujian. " +
+                    "Jawabanmu tetap tersimpan dan sudah dinilai; hubungi pengawas ujian untuk membuka kembali."
+            } else {
+                "Halaman hasil ujian akan segera hadir."
+            },
             navController = navController,
         )
     }

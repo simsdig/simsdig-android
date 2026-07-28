@@ -22,6 +22,8 @@ object CbtRoutes {
     const val EXAM_RUNNER = "cbt/exam/{examId}/runner/{attemptId}"
     fun examRunner(examId: String, attemptId: String) = "cbt/exam/$examId/runner/$attemptId"
 
-    const val EXAM_RESULT = "cbt/exam/{examId}/result"
-    fun examResult(examId: String) = "cbt/exam/$examId/result"
+    // locked distinguishes an integrity lockout (AND-51) from a normal finish, so the placeholder
+    // (and eventually AND-54's real result screen) can show the right one.
+    const val EXAM_RESULT = "cbt/exam/{examId}/result?locked={locked}"
+    fun examResult(examId: String, locked: Boolean = false) = "cbt/exam/$examId/result?locked=$locked"
 }

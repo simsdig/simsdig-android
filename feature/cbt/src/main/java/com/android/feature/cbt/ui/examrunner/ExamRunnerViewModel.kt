@@ -9,6 +9,7 @@ import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamQuestionType
 import com.android.feature.cbt.domain.model.emptyResponseFor
 import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
+import com.android.feature.cbt.domain.usecase.ReportAppSwitchUseCase
 import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
 import kotlinx.coroutines.Job
@@ -29,6 +30,7 @@ class ExamRunnerViewModel(
     private val getExamAttempt: GetExamAttemptUseCase,
     private val saveExamAnswers: SaveExamAnswersUseCase,
     private val submitExamAttempt: SubmitExamAttemptUseCase,
+    private val reportAppSwitch: ReportAppSwitchUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExamRunnerUiState())
@@ -45,6 +47,10 @@ class ExamRunnerViewModel(
     private val dirtyQuestionIds = mutableSetOf<String>()
     private var debounceJob: Job? = null
     private var isAutosaving = false
+
+    // Guards against piling up overlapping reports if more than one ON_STOP fires before the first
+    // request returns (e.g. a rapid background/foreground/background flick).
+    private var isReportingAppSwitch = false
 
     fun start(examId: String, attemptId: String) {
         if (started) return
@@ -92,6 +98,8 @@ class ExamRunnerViewModel(
                                 currentIndex = 0,
                                 deadline = attempt.deadline,
                                 isReadOnly = attempt.status != ExamAttemptStatus.IN_PROGRESS,
+                                appSwitchCount = attempt.appSwitchCount,
+                                isAppSwitchLocked = attempt.status == ExamAttemptStatus.LOCKED,
                             )
                         }
                         startCountdown(attempt.deadline)
@@ -246,6 +254,55 @@ class ExamRunnerViewModel(
 
                     else -> Unit
                 }
+            }
+        }
+    }
+
+    /** Called when the runner screen detects the app was backgrounded (AND-51) — the exam is only
+     *  ever the single foreground destination while an attempt is being sat, so an ON_STOP on its
+     *  own lifecycle owner means the student actually left the app, not just navigated in-graph. */
+    fun onAppBackgrounded() {
+        val state = _uiState.value
+        if (state.isLoading || state.error != null || state.isLocked || isReportingAppSwitch) return
+
+        isReportingAppSwitch = true
+        viewModelScope.launch {
+            try {
+                when (val result = reportAppSwitch(state.attemptId)) {
+                    is Resource.Success -> {
+                        val data = result.data ?: return@launch
+                        val previousCount = _uiState.value.appSwitchCount
+                        _uiState.update { it.copy(appSwitchCount = data.appSwitchCount) }
+
+                        when {
+                            // Scored exactly like a normal submit server-side — stop the clock and
+                            // route away just as submit()'s own success path does.
+                            data.locked -> {
+                                countdownJob?.cancel()
+                                _uiState.update { it.copy(isAppSwitchLocked = true) }
+                                _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, locked = true))
+                            }
+                            // Only warn when this report actually moved the count — a no-op response
+                            // (enforceIntegrity disabled) leaves it unchanged, per AND-51's DoD.
+                            data.appSwitchCount != previousCount -> {
+                                // Kept short on purpose — this shows over live exam content, so it
+                                // needs to register at a glance rather than be read in full.
+                                val message = if (data.remainingWarnings > 0) {
+                                    "Pelanggaran terdeteksi! Sisa peringatan: ${data.remainingWarnings}."
+                                } else {
+                                    "Pelanggaran terakhir! Ujian otomatis terkunci jika terulang."
+                                }
+                                _effect.trySend(ExamRunnerEffect.ShowAppSwitchWarning(message))
+                            }
+                        }
+                    }
+                    // A transient network error, or 400 because the attempt already closed elsewhere
+                    // (SUBMITTED/GRADED/LOCKED) — nothing actionable client-side either way; the next
+                    // autosave/submit or screen reload will surface the true state if it matters.
+                    else -> Unit
+                }
+            } finally {
+                isReportingAppSwitch = false
             }
         }
     }

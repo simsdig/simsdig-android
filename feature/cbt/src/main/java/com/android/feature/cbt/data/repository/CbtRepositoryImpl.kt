@@ -8,6 +8,7 @@ import com.android.feature.cbt.data.remote.dto.ExamAttemptAutosaveRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptStartRequestDto
 import com.android.feature.cbt.domain.model.Exam
 import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.feature.cbt.domain.model.ExamAppSwitchResult
 import com.android.feature.cbt.domain.model.ExamAttemptDetail
 import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptSubmitResult
@@ -228,6 +229,38 @@ class CbtRepositoryImpl(
 
             // The list's cached attempt summary is now stale (status/score just changed).
             cache = null
+
+            Resource.Success(result)
+        } catch (e: IOException) {
+            Resource.Error(CbtErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(CbtErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: CbtErrors.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun reportAppSwitch(attemptId: String): Resource<ExamAppSwitchResult> {
+        // No retry: unlike saveExamAnswers, each call increments a counter server-side, so
+        // resending a timed-out request would over-report a single real app switch.
+        return try {
+            val response = apiService.reportAppSwitch(attemptId)
+
+            if (!response.isSuccessful) {
+                return Resource.Error(
+                    message = CbtErrors.appSwitchErrorMessage(response.code(), response.errorBody()?.string()),
+                    isUnauthorized = response.code() == 401,
+                )
+            }
+
+            val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
+            if (body.success != true) {
+                return Resource.Error(body.message ?: CbtErrors.UNEXPECTED_ERROR)
+            }
+
+            val dto = body.result ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
+            val result = ExamMappers.toAppSwitchResultOrNull(dto)
+                ?: return Resource.Error(CbtErrors.UNEXPECTED_ERROR)
 
             Resource.Success(result)
         } catch (e: IOException) {

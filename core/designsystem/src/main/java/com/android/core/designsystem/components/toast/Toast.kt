@@ -1,5 +1,10 @@
 package com.android.core.designsystem.components.toast
 
+import android.content.Context
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -20,18 +25,24 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.android.core.designsystem.R
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -49,7 +60,11 @@ enum class ToastType { SUCCESS, ERROR, WARNING, INFO }
 
 data class ToastData(
     val message: String,
-    val type: ToastType
+    val type: ToastType,
+    val durationMs: Long = 3000L,
+    /** Buzzes the device once when the toast appears — for alerts easy to miss on-screen
+     *  (e.g. a fullscreen exam runner) rather than routine confirmations. */
+    val vibrate: Boolean = false,
 )
 
 /**
@@ -61,15 +76,36 @@ object ToastManager {
     private val _toastEvents = MutableSharedFlow<ToastData>()
     val toastEvents = _toastEvents.asSharedFlow()
 
-    suspend fun showToast(message: String, type: ToastType = ToastType.INFO) {
-        _toastEvents.emit(ToastData(message, type))
+    suspend fun showToast(
+        message: String,
+        type: ToastType = ToastType.INFO,
+        durationMs: Long = 3000L,
+        vibrate: Boolean = false,
+    ) {
+        _toastEvents.emit(ToastData(message, type, durationMs, vibrate))
     }
 
-    fun showToastGlobal(message: String, type: ToastType = ToastType.INFO) {
+    fun showToastGlobal(
+        message: String,
+        type: ToastType = ToastType.INFO,
+        durationMs: Long = 3000L,
+        vibrate: Boolean = false,
+    ) {
         kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Main) {
-            _toastEvents.emit(ToastData(message, type))
+            _toastEvents.emit(ToastData(message, type, durationMs, vibrate))
         }
     }
+}
+
+private fun vibrateOnce(context: Context) {
+    val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+        manager.defaultVibrator
+    } else {
+        @Suppress("DEPRECATION")
+        context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+    }
+    vibrator.vibrate(VibrationEffect.createOneShot(300, VibrationEffect.DEFAULT_AMPLITUDE))
 }
 
 @Composable
@@ -77,15 +113,42 @@ fun GlobalToast() {
     var visible by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var type by remember { mutableStateOf(ToastType.INFO) }
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
 
-    androidx.compose.runtime.LaunchedEffect(Unit) {
+    // A vibrate-worthy toast can arrive while the app is backgrounded (e.g. the exam-runner
+    // report resolves within ~150ms of ON_STOP, well before the student switches back) — Android
+    // silently drops Vibrator calls from apps not in the foreground, with no exception raised.
+    // The toast itself doesn't need this: its `visible` state just gets painted once the window
+    // regains focus, but a vibration has no such replay, so queue it for the next ON_RESUME instead.
+    var pendingVibrate by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
         ToastManager.toastEvents.collectLatest { data ->
             message = data.message
             type = data.type
             visible = true
-            delay(3000)
+            if (data.vibrate) {
+                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    vibrateOnce(context)
+                } else {
+                    pendingVibrate = true
+                }
+            }
+            delay(data.durationMs)
             visible = false
         }
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && pendingVibrate) {
+                pendingVibrate = false
+                vibrateOnce(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     Box(

@@ -3,6 +3,7 @@ package com.android.feature.cbt.domain.repository
 import com.android.core.common.Resource
 import com.android.feature.cbt.domain.model.Exam
 import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.feature.cbt.domain.model.ExamAppSwitchResult
 import com.android.feature.cbt.domain.model.ExamAttemptDetail
 import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptSubmitResult
@@ -42,4 +43,12 @@ interface CbtRepository {
      * every question, unanswered ones included. Fails with 400 if already SUBMITTED/GRADED.
      */
     suspend fun submitExamAttempt(attemptId: String): Resource<ExamAttemptSubmitResult>
+
+    /**
+     * Reports that the student left the exam app while attempting it
+     * (`POST /exam-attempts/{attemptId}/app-switch`, AND-51). Unlike autosave, not safe to retry:
+     * each call increments the server's counter, so resending a timed-out request would over-report
+     * a single real switch.
+     */
+    suspend fun reportAppSwitch(attemptId: String): Resource<ExamAppSwitchResult>
 }

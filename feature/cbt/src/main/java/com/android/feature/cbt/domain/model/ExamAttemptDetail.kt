@@ -108,4 +108,7 @@ data class ExamAttemptDetail(
     val questions: List<ExamQuestion>,
     /** Answers saved so far, keyed by [ExamQuestion.id]. Empty until the first autosave (AND-50). */
     val answers: Map<String, ExamAnswerResponse>,
+    /** Switches recorded so far (AND-51) — seeds the runner so a resumed attempt (relaunch after an
+     *  earlier violation) starts from the true count instead of assuming zero. */
+    val appSwitchCount: Int,
 )

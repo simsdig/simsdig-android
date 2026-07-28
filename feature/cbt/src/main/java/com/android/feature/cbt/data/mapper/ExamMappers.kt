@@ -2,6 +2,7 @@ package com.android.feature.cbt.data.mapper
 
 import com.android.feature.cbt.data.remote.dto.ExamAnswerDto
 import com.android.feature.cbt.data.remote.dto.ExamAnswerResponseDto
+import com.android.feature.cbt.data.remote.dto.ExamAppSwitchResultDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptSummaryDto
@@ -14,6 +15,7 @@ import com.android.feature.cbt.data.remote.dto.ExamQuestionDto
 import com.android.feature.cbt.data.remote.dto.ExamQuestionOptionDto
 import com.android.feature.cbt.domain.model.Exam
 import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.feature.cbt.domain.model.ExamAppSwitchResult
 import com.android.feature.cbt.domain.model.ExamAttemptDetail
 import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
@@ -118,6 +120,7 @@ object ExamMappers {
             deadline = parseDateTime(dto.deadline),
             questions = questions,
             answers = answers,
+            appSwitchCount = dto.appSwitchCount ?: 0,
         )
     }
 
@@ -240,6 +243,16 @@ object ExamMappers {
         val attemptId = dto.id ?: return null
         val status = parseAttemptStatus(dto.status) ?: return null
         return ExamAttemptSubmitResult(attemptId = attemptId, status = status)
+    }
+
+    /** Drops a response missing its count — nothing downstream (warn-or-lock) can act on it anyway. */
+    fun toAppSwitchResultOrNull(dto: ExamAppSwitchResultDto): ExamAppSwitchResult? {
+        val count = dto.appSwitchCount ?: return null
+        return ExamAppSwitchResult(
+            appSwitchCount = count,
+            remainingWarnings = dto.remainingWarnings ?: 0,
+            locked = dto.locked ?: false,
+        )
     }
 
     private fun ExamAttemptSummaryDto.toDomainOrNull(): ExamAttemptSummary? {

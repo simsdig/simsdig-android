@@ -12,6 +12,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.android.core.designsystem.components.toast.GlobalToast
+import com.android.coreapp.ui.components.permission.NotificationPermissionRequester
 import com.android.coreapp.ui.navigation.NavigationGraph
 import com.android.coreapp.ui.navigation.Screen
 import com.android.core.designsystem.theme.AppBackgroundBrush
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity() {
                         startDestination = Screen.Splash.route
                     )
                     GlobalToast()
+                    NotificationPermissionRequester()
                 }
             }
         }
