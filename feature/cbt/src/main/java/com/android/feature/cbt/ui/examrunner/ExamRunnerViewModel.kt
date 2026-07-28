@@ -13,10 +13,12 @@ import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.GetMicrophoneStateUseCase
 import com.android.feature.cbt.domain.usecase.ReportAppSwitchUseCase
+import com.android.feature.cbt.domain.usecase.ReportExamLocationUseCase
 import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.UploadAudioChunkUseCase
 import com.android.feature.cbt.domain.usecase.UploadCameraFrameUseCase
+import com.android.feature.cbt.util.LocationService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -34,7 +36,8 @@ import java.time.LocalDateTime
  *  loads the exam's `cameraMode` and polls the microphone mute state (AND-52) — the runner screen's
  *  capture controllers (CameraX / MediaRecorder, both Android-API-bound so they stay in the UI
  *  layer) react to that state and hand captured bytes back via [onCameraFrameCaptured] /
- *  [onAudioChunkCaptured]. */
+ *  [onAudioChunkCaptured]. Also periodically reports the student's live position (AND-53) — see
+ *  [startLocationReporting]. */
 class ExamRunnerViewModel(
     private val getExamAttempt: GetExamAttemptUseCase,
     private val getExamDetail: GetExamDetailUseCase,
@@ -44,6 +47,8 @@ class ExamRunnerViewModel(
     private val uploadCameraFrame: UploadCameraFrameUseCase,
     private val getMicrophoneState: GetMicrophoneStateUseCase,
     private val uploadAudioChunk: UploadAudioChunkUseCase,
+    private val reportExamLocation: ReportExamLocationUseCase,
+    private val locationService: LocationService,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExamRunnerUiState())
@@ -69,6 +74,9 @@ class ExamRunnerViewModel(
     private var micPollJob: Job? = null
     private var isUploadingCameraFrame = false
     private var isUploadingAudioChunk = false
+
+    // AND-53: periodic live-location reporting, same lifecycle as micPollJob above.
+    private var locationReportJob: Job? = null
 
     fun start(examId: String, attemptId: String) {
         if (started) return
@@ -126,6 +134,7 @@ class ExamRunnerViewModel(
                         // attempt should never poll at all (isLocked, checked at the top of the
                         // loop, would otherwise take one extra tick to catch up from its default).
                         startMicPolling(attemptId)
+                        startLocationReporting(attemptId)
                     }
 
                     is Resource.Error -> _uiState.update { it.copy(isLoading = false, error = result.message) }
@@ -187,6 +196,29 @@ class ExamRunnerViewModel(
                     else -> Unit
                 }
                 delay(MIC_POLL_INTERVAL_MS)
+            }
+        }
+    }
+
+    /** Reports the student's live position (AND-53) once immediately and every 5 minutes
+     *  thereafter for as long as the attempt stays IN_PROGRESS, so the committee's "Lokasi
+     *  Peserta" monitoring view reflects their latest position. Started from the same place and
+     *  guarded the same way as [startMicPolling] above. A fix or report failure just skips that
+     *  tick and waits for the next one — never surfaced to the student (same reasoning as
+     *  [onCameraFrameCaptured]/[onAudioChunkCaptured]). */
+    private fun startLocationReporting(attemptId: String) {
+        locationReportJob?.cancel()
+        locationReportJob = viewModelScope.launch {
+            while (isActive) {
+                if (_uiState.value.isLocked) break
+                val location = locationService.getCurrentLocation()
+                if (location != null) {
+                    when (val result = reportExamLocation(attemptId, location.latitude, location.longitude)) {
+                        is Resource.Error -> Log.w(TAG, "Location report failed: ${result.message}")
+                        else -> Unit
+                    }
+                }
+                delay(LOCATION_REPORT_INTERVAL_MS)
             }
         }
     }
@@ -292,6 +324,7 @@ class ExamRunnerViewModel(
                     is Resource.Success -> {
                         countdownJob?.cancel()
                         micPollJob?.cancel()
+                        locationReportJob?.cancel()
                         _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
                         _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
                     }
@@ -301,6 +334,7 @@ class ExamRunnerViewModel(
                         // finished it) — the desired end state is already true, so treat it as done.
                         countdownJob?.cancel()
                         micPollJob?.cancel()
+                        locationReportJob?.cancel()
                         _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
                         _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
                     } else {
@@ -335,6 +369,7 @@ class ExamRunnerViewModel(
                             data.locked -> {
                                 countdownJob?.cancel()
                                 micPollJob?.cancel()
+                                locationReportJob?.cancel()
                                 _uiState.update { it.copy(isAppSwitchLocked = true) }
                                 _effect.trySend(
                                     ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId, locked = true)
@@ -409,5 +444,6 @@ class ExamRunnerViewModel(
         const val TAG = "ExamRunnerViewModel"
         const val AUTOSAVE_DEBOUNCE_MS = 800L
         const val MIC_POLL_INTERVAL_MS = 5000L
+        const val LOCATION_REPORT_INTERVAL_MS = 5 * 60 * 1000L
     }
 }

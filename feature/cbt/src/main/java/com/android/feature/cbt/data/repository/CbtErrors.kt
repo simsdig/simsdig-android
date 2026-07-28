@@ -57,6 +57,13 @@ internal object CbtErrors {
      *  attempt unmuted. Not shown to the student — treated as "capture disabled" (AND-52 DoD). */
     const val AUDIO_CAPTURE_DISABLED = "Mikrofon tidak sedang diaktifkan oleh panitia ujian."
 
+    /** Client-side guard (AND-53): `ExamDetail.requireLocation` is true but the student denied
+     *  (or permanently denied) the location permission request before start/resume. */
+    const val LOCATION_REQUIRED = "Ujian ini mewajibkan akses lokasi. Aktifkan izin lokasi untuk memulai ujian."
+
+    /** Client-side guard (AND-53): permission was granted but a GPS fix couldn't be obtained in time. */
+    const val LOCATION_UNAVAILABLE = "Tidak dapat mengambil lokasi. Pastikan GPS aktif dan coba lagi."
+
     fun httpError(code: Int): String = "Terjadi kesalahan: $code"
 
     fun httpErrorWithDetail(code: Int, detail: String?): String {
@@ -146,6 +153,15 @@ internal object CbtErrors {
     fun audioChunkErrorMessage(code: Int, errorBody: String?): String = when (code) {
         403 -> AUDIO_CAPTURE_DISABLED
         400, 404 -> EXAM_ATTEMPT_NOT_FOUND
+        401 -> SESSION_EXPIRED
+        else -> httpErrorWithDetail(code, errorBody)
+    }
+
+    /** Maps a `POST /exam-attempts/{attemptId}/location` failure (AND-53) to an Indonesian message.
+     *  Never surfaced to the student (the report is logged and silently skipped on failure, same as
+     *  camera/mic capture) — kept only for consistent logging. */
+    fun locationReportErrorMessage(code: Int, errorBody: String?): String = when (code) {
+        400, 403, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
     }

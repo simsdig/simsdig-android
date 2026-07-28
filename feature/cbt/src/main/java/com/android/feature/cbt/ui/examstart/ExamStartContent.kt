@@ -39,6 +39,7 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.feature.cbt.ui.components.LocationSettingsButton
 import com.android.feature.cbt.ui.components.PasscodeField
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -138,6 +139,11 @@ private fun PasscodeForm(
             enabled = !uiState.submitting,
             onSubmit = onSubmit,
         )
+
+        if (uiState.locationUnavailable) {
+            Spacer(Modifier.height(12.dp))
+            LocationSettingsButton()
+        }
 
         Spacer(Modifier.height(24.dp))
 

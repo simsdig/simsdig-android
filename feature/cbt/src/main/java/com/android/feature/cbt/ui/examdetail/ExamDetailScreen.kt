@@ -9,6 +9,7 @@ import androidx.navigation.NavController
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.navigation.CbtRoutes
+import com.android.feature.cbt.ui.components.permission.rememberLocationPermissionRequester
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
@@ -24,6 +25,13 @@ fun ExamDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    // AND-53: only triggered when the exam's requireLocation is true (ExamDetailEffect.RequestLocationPermission).
+    val requestLocationPermission = rememberLocationPermissionRequester(
+        onPermissionGranted = viewModel::onLocationPermissionGranted,
+        onPermissionDenied = viewModel::onLocationPermissionDenied,
+        onPermanentlyDenied = viewModel::onLocationPermissionDenied,
+    )
+
     LaunchedEffect(examId, displayStatus, attemptStatus, attemptId) {
         viewModel.start(
             examId = examId,
@@ -37,7 +45,7 @@ fun ExamDetailScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is ExamDetailEffect.NavigateToPasscode ->
-                    navController.navigate(CbtRoutes.examStart(effect.examId))
+                    navController.navigate(CbtRoutes.examStart(effect.examId, effect.requireLocation))
 
                 is ExamDetailEffect.NavigateToRunner -> navController.navigate(
                     CbtRoutes.examRunner(effect.examId, effect.attemptId)
@@ -49,6 +57,8 @@ fun ExamDetailScreen(
 
                 is ExamDetailEffect.NavigateToResult ->
                     navController.navigate(CbtRoutes.examResult(effect.examId, effect.attemptId, effect.locked))
+
+                ExamDetailEffect.RequestLocationPermission -> requestLocationPermission()
             }
         }
     }

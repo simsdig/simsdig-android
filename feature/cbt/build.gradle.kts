@@ -45,6 +45,9 @@ dependencies {
     // Front-camera webcam frame capture for exam proctoring (AND-52); no preview UI, ImageCapture only.
     implementation(libs.bundles.camerax)
 
+    // GPS fix for exam location reporting (AND-53), same dep as feature/attendance's LocationService.
+    implementation(libs.play.services.location)
+
     // Koin
     implementation(libs.bundles.koin)
 
