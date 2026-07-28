@@ -137,6 +137,7 @@ fun AchievementCreateScreen(
             onUpdateName = viewModel::updateName,
             onUpdateOrganizer = viewModel::updateOrganizer,
             onUpdateRank = viewModel::updateRank,
+            onUpdateNoRank = viewModel::updateNoRank,
             onSelectDate = viewModel::selectDate,
             onRemovePhoto = viewModel::removePhoto,
             onRemoveAttachment = viewModel::removeAttachment,
