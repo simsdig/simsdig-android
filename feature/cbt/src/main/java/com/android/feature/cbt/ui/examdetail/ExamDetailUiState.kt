@@ -11,6 +11,9 @@ data class ExamDetailUiState(
     /** Carried over from the exam list nav args — known before [exam] loads, used for the CTA. */
     val displayStatus: ExamDisplayStatus = ExamDisplayStatus.NOT_STARTED,
     val attemptStatus: ExamAttemptStatus? = null,
+    /** Also carried over from the list — null/blank when the student has no attempt yet. Only used
+     *  to hand off to the result route's VIEW_RESULT action (AND-54). */
+    val attemptId: String? = null,
     /** True while directly starting/resuming an attempt with no passcode step. */
     val starting: Boolean = false,
     val startError: String? = null,
@@ -57,5 +60,5 @@ enum class ExamDetailAction {
 sealed interface ExamDetailEffect {
     data class NavigateToPasscode(val examId: String) : ExamDetailEffect
     data class NavigateToRunner(val examId: String, val attemptId: String) : ExamDetailEffect
-    data class NavigateToResult(val examId: String) : ExamDetailEffect
+    data class NavigateToResult(val examId: String, val attemptId: String, val locked: Boolean) : ExamDetailEffect
 }

@@ -33,11 +33,18 @@ class ExamDetailViewModel(
     private var started = false
 
     /** Called once with the nav args carried over from the exam list. */
-    fun start(examId: String, displayStatus: ExamDisplayStatus, attemptStatus: ExamAttemptStatus?) {
+    fun start(
+        examId: String,
+        displayStatus: ExamDisplayStatus,
+        attemptStatus: ExamAttemptStatus?,
+        attemptId: String?,
+    ) {
         if (started) return
         started = true
         this.examId = examId
-        _uiState.update { it.copy(displayStatus = displayStatus, attemptStatus = attemptStatus) }
+        _uiState.update {
+            it.copy(displayStatus = displayStatus, attemptStatus = attemptStatus, attemptId = attemptId)
+        }
         load()
     }
 
@@ -71,7 +78,13 @@ class ExamDetailViewModel(
         val state = _uiState.value
         when (state.primaryAction) {
             ExamDetailAction.RESUME -> attemptStart(passcode = null)
-            ExamDetailAction.VIEW_RESULT -> _effect.trySend(ExamDetailEffect.NavigateToResult(examId))
+            ExamDetailAction.VIEW_RESULT -> _effect.trySend(
+                ExamDetailEffect.NavigateToResult(
+                    examId = examId,
+                    attemptId = state.attemptId.orEmpty(),
+                    locked = state.attemptStatus == ExamAttemptStatus.LOCKED,
+                )
+            )
             ExamDetailAction.START -> if (state.exam?.requiresPasscode == true) {
                 _effect.trySend(ExamDetailEffect.NavigateToPasscode(examId))
             } else {

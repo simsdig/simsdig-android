@@ -9,9 +9,9 @@ import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.ui.examdetail.ExamDetailScreen
 import com.android.feature.cbt.ui.examlist.ExamListScreen
+import com.android.feature.cbt.ui.examresult.ExamResultScreen
 import com.android.feature.cbt.ui.examrunner.ExamRunnerScreen
 import com.android.feature.cbt.ui.examstart.ExamStartScreen
-import com.android.feature.cbt.ui.placeholder.ExamPlaceholderScreen
 
 /** Transitions are inherited from the outer NavHost (see :app NavigationGraph). */
 fun NavGraphBuilder.cbtNavGraph(navController: NavController) {
@@ -25,6 +25,7 @@ fun NavGraphBuilder.cbtNavGraph(navController: NavController) {
             navArgument("examId") { type = NavType.StringType },
             navArgument("displayStatus") { type = NavType.StringType },
             navArgument("attemptStatus") { type = NavType.StringType },
+            navArgument("attemptId") { type = NavType.StringType; defaultValue = "" },
         ),
     ) { backStackEntry ->
         val attemptStatusArg = backStackEntry.arguments?.getString("attemptStatus")
@@ -35,6 +36,7 @@ fun NavGraphBuilder.cbtNavGraph(navController: NavController) {
                 it.name == backStackEntry.arguments?.getString("displayStatus")
             } ?: ExamDisplayStatus.NOT_STARTED,
             attemptStatus = ExamAttemptStatus.entries.find { it.name == attemptStatusArg },
+            attemptId = backStackEntry.arguments?.getString("attemptId")?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -62,24 +64,19 @@ fun NavGraphBuilder.cbtNavGraph(navController: NavController) {
         )
     }
 
-    // Placeholder until AND-54 (post-submit result screen) lands.
     composable(
         route = CbtRoutes.EXAM_RESULT,
         arguments = listOf(
             navArgument("examId") { type = NavType.StringType },
+            navArgument("attemptId") { type = NavType.StringType },
             navArgument("locked") { type = NavType.BoolType; defaultValue = false },
         ),
     ) { backStackEntry ->
-        val locked = backStackEntry.arguments?.getBoolean("locked") ?: false
-        ExamPlaceholderScreen(
-            title = if (locked) "Ujian Terkunci" else "Hasil Ujian",
-            message = if (locked) {
-                "Ujian ini dikunci karena kamu melebihi batas keluar dari aplikasi selama ujian. " +
-                    "Jawabanmu tetap tersimpan dan sudah dinilai; hubungi pengawas ujian untuk membuka kembali."
-            } else {
-                "Halaman hasil ujian akan segera hadir."
-            },
+        ExamResultScreen(
             navController = navController,
+            examId = backStackEntry.arguments?.getString("examId").orEmpty(),
+            attemptId = backStackEntry.arguments?.getString("attemptId").orEmpty(),
+            locked = backStackEntry.arguments?.getBoolean("locked") ?: false,
         )
     }
 }

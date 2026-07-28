@@ -51,6 +51,7 @@ data class ExamDetailDto(
     @SerializedName("questionLimit") val questionLimit: Int? = null,
     @SerializedName("passingScore") val passingScore: Int? = null,
     @SerializedName("showResults") val showResults: Boolean? = null,
+    @SerializedName("showPoints") val showPoints: Boolean? = null,
     // Always false/null-derived for a student when absent, since `passcode` itself is server-omitted for them.
     @SerializedName("requiresPasscode") val requiresPasscode: Boolean? = null,
     @SerializedName("cameraMode") val cameraMode: String? = null,
