@@ -17,8 +17,18 @@ class StartExamAttemptUseCase(
         examId: String,
         passcode: String?,
         deviceId: String,
+        latitude: Double? = null,
+        longitude: Double? = null,
     ): Flow<Resource<ExamAttemptStart>> = flow {
         emit(Resource.Loading())
-        emit(repository.startExamAttempt(examId = examId, passcode = passcode, deviceId = deviceId))
+        emit(
+            repository.startExamAttempt(
+                examId = examId,
+                passcode = passcode,
+                deviceId = deviceId,
+                latitude = latitude,
+                longitude = longitude,
+            )
+        )
     }
 }

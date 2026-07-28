@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.cbt.navigation.CbtRoutes
+import com.android.feature.cbt.ui.components.permission.rememberLocationPermissionRequester
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
@@ -14,13 +15,21 @@ import org.koin.androidx.compose.koinViewModel
 fun ExamStartScreen(
     navController: NavController,
     examId: String,
+    requireLocation: Boolean,
     modifier: Modifier = Modifier,
     viewModel: ExamStartViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(examId) {
-        viewModel.start(examId = examId)
+    // AND-53: only triggered when requireLocation is true (ExamStartEffect.RequestLocationPermission).
+    val requestLocationPermission = rememberLocationPermissionRequester(
+        onPermissionGranted = viewModel::onLocationPermissionGranted,
+        onPermissionDenied = viewModel::onLocationPermissionDenied,
+        onPermanentlyDenied = viewModel::onLocationPermissionDenied,
+    )
+
+    LaunchedEffect(examId, requireLocation) {
+        viewModel.start(examId = examId, requireLocation = requireLocation)
     }
 
     LaunchedEffect(Unit) {
@@ -33,6 +42,8 @@ fun ExamStartScreen(
                     // the passcode or detail screens.
                     popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
                 }
+
+                ExamStartEffect.RequestLocationPermission -> requestLocationPermission()
             }
         }
     }

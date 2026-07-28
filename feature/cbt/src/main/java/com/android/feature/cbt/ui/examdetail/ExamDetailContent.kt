@@ -55,6 +55,7 @@ import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
+import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Secondary500
 import com.android.core.designsystem.theme.TextPrimaryLight
@@ -62,6 +63,8 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.ui.components.CbtErrorState
+import com.android.feature.cbt.ui.components.LocationSettingsButton
+import com.android.feature.cbt.ui.components.rememberLocationEnabledState
 import com.android.feature.cbt.ui.util.ExamDateUtils
 import com.android.feature.cbt.ui.util.ExamRichTextUtils
 
@@ -215,11 +218,20 @@ private fun ExamDetailBody(exam: ExamDetail, modifier: Modifier = Modifier) {
                     )
                 }
                 if (exam.requireLocation) {
+                    val locationEnabled = rememberLocationEnabledState()
                     DetailInfoRow(
                         icon = Icons.Filled.LocationOn,
                         label = "Lokasi",
-                        value = "Wajib diaktifkan sebelum bergabung",
+                        value = if (locationEnabled) {
+                            "Wajib diaktifkan sebelum bergabung"
+                        } else {
+                            "Lokasi perangkatmu sedang nonaktif"
+                        },
+                        valueColor = if (locationEnabled) TextPrimaryLight else Error,
                     )
+                    if (!locationEnabled) {
+                        LocationSettingsButton(modifier = Modifier.padding(start = 28.dp, top = 6.dp))
+                    }
                 }
                 if (exam.enforceIntegrity) {
                     DetailInfoRow(
@@ -256,7 +268,7 @@ private fun InfoCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun DetailInfoRow(icon: ImageVector, label: String, value: String) {
+private fun DetailInfoRow(icon: ImageVector, label: String, value: String, valueColor: Color = TextPrimaryLight) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         verticalAlignment = Alignment.Top,
@@ -265,7 +277,7 @@ private fun DetailInfoRow(icon: ImageVector, label: String, value: String) {
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextSecondaryLight)
-            Text(text = value, style = MaterialTheme.typography.bodyMedium, color = TextPrimaryLight)
+            Text(text = value, style = MaterialTheme.typography.bodyMedium, color = valueColor)
         }
     }
 }
@@ -297,6 +309,9 @@ private fun ExamDetailActionBar(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
+            if (uiState.locationUnavailable) {
+                LocationSettingsButton(modifier = Modifier.padding(bottom = 8.dp))
+            }
         }
 
         val blockedMessage = uiState.blockedMessage

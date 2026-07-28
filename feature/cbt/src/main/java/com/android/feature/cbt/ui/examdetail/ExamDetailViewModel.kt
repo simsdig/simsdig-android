@@ -9,6 +9,7 @@ import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
+import com.android.feature.cbt.util.LocationService
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +21,7 @@ class ExamDetailViewModel(
     private val getExamDetail: GetExamDetailUseCase,
     private val startExamAttempt: StartExamAttemptUseCase,
     private val devicePreferences: CbtDevicePreferences,
+    private val locationService: LocationService,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExamDetailUiState())
@@ -70,23 +72,68 @@ class ExamDetailViewModel(
     fun onPrimaryAction() {
         val state = _uiState.value
         when (state.primaryAction) {
-            ExamDetailAction.RESUME -> attemptStart(passcode = null)
+            ExamDetailAction.RESUME -> beginStart()
             ExamDetailAction.VIEW_RESULT -> _effect.trySend(ExamDetailEffect.NavigateToResult(examId))
             ExamDetailAction.START -> if (state.exam?.requiresPasscode == true) {
-                _effect.trySend(ExamDetailEffect.NavigateToPasscode(examId))
+                _effect.trySend(ExamDetailEffect.NavigateToPasscode(examId, state.exam.requireLocation))
             } else {
-                attemptStart(passcode = null)
+                beginStart()
             }
             null -> Unit
         }
     }
 
-    private fun attemptStart(passcode: String?) {
+    /** Called back once [ExamDetailEffect.RequestLocationPermission] resolved to a grant. */
+    fun onLocationPermissionGranted() {
+        viewModelScope.launch {
+            val location = locationService.getCurrentLocation()
+            if (location == null) {
+                _uiState.update {
+                    it.copy(starting = false, startError = CbtErrors.LOCATION_UNAVAILABLE, locationUnavailable = true)
+                }
+            } else {
+                attemptStart(passcode = null, latitude = location.latitude, longitude = location.longitude)
+            }
+        }
+    }
+
+    /** Called back once [ExamDetailEffect.RequestLocationPermission] resolved to a denial (soft or permanent). */
+    fun onLocationPermissionDenied() {
+        _uiState.update {
+            it.copy(starting = false, startError = CbtErrors.LOCATION_REQUIRED, locationUnavailable = false)
+        }
+    }
+
+    /**
+     * Resume, or a fresh start with no passcode step — both call [attemptStart] with no passcode.
+     * When the exam's `requireLocation` is true (AND-53), a location fix must be obtained first;
+     * the screen requests permission in response to [ExamDetailEffect.RequestLocationPermission]
+     * and reports the outcome via [onLocationPermissionGranted]/[onLocationPermissionDenied]. The
+     * passcode path's own location gate lives in `ExamStartViewModel` instead, since this method
+     * is never reached when a passcode is required.
+     */
+    private fun beginStart() {
+        if (_uiState.value.starting) return
+        _uiState.update { it.copy(starting = true, startError = null, locationUnavailable = false) }
+        if (_uiState.value.exam?.requireLocation == true) {
+            _effect.trySend(ExamDetailEffect.RequestLocationPermission)
+        } else {
+            attemptStart(passcode = null)
+        }
+    }
+
+    private fun attemptStart(passcode: String?, latitude: Double? = null, longitude: Double? = null) {
         viewModelScope.launch {
             val deviceId = devicePreferences.getOrCreateDeviceId()
-            startExamAttempt(examId = examId, passcode = passcode, deviceId = deviceId).collect { result ->
+            startExamAttempt(
+                examId = examId,
+                passcode = passcode,
+                deviceId = deviceId,
+                latitude = latitude,
+                longitude = longitude,
+            ).collect { result ->
                 when (result) {
-                    is Resource.Loading -> _uiState.update { it.copy(starting = true, startError = null) }
+                    is Resource.Loading -> Unit // starting already true from beginStart()
 
                     is Resource.Success -> {
                         _uiState.update { it.copy(starting = false) }
@@ -94,12 +141,14 @@ class ExamDetailViewModel(
                         if (attemptId != null) {
                             _effect.trySend(ExamDetailEffect.NavigateToRunner(examId, attemptId))
                         } else {
-                            _uiState.update { it.copy(startError = CbtErrors.UNEXPECTED_ERROR) }
+                            _uiState.update {
+                                it.copy(startError = CbtErrors.UNEXPECTED_ERROR, locationUnavailable = false)
+                            }
                         }
                     }
 
                     is Resource.Error -> _uiState.update {
-                        it.copy(starting = false, startError = result.message)
+                        it.copy(starting = false, startError = result.message, locationUnavailable = false)
                     }
 
                     else -> Unit

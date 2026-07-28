@@ -34,6 +34,7 @@ import com.android.core.designsystem.components.toast.ToastType
 import com.android.core.designsystem.theme.Error
 import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.navigation.CbtRoutes
+import com.android.feature.cbt.ui.components.permission.LocationPermissionHandler
 import com.android.feature.cbt.ui.examrunner.capture.ExamAudioCapture
 import com.android.feature.cbt.ui.examrunner.capture.ExamCameraCapture
 import kotlinx.coroutines.flow.collectLatest
@@ -104,150 +105,159 @@ fun ExamRunnerScreen(
     var showFinishConfirm by remember { mutableStateOf(false) }
     val activity = LocalActivity.current
 
-    LaunchedEffect(examId, attemptId) {
-        viewModel.start(examId = examId, attemptId = attemptId)
-    }
-
-    // Fullscreen + screen pinning only while an attempt is actually being sat — not during
-    // loading/error, and released the instant it's locked/submitted so the student isn't stuck
-    // pinned on what's about to become the result placeholder.
-    val examActive = !uiState.isLoading && uiState.error == null && !uiState.isLocked
-    LaunchedEffect(examActive) {
-        activity?.setExamFullscreen(examActive)
-        activity?.setExamLockTask(examActive)
-        activity?.setExamScreenCaptureBlocked(examActive)
-        activity?.setExamFilterObscuredTouches(examActive)
-    }
-    DisposableEffect(Unit) {
-        onDispose {
-            activity?.setExamFullscreen(false)
-            activity?.setExamLockTask(false)
-            activity?.setExamScreenCaptureBlocked(false)
-            activity?.setExamFilterObscuredTouches(false)
+    // Location permission (AND-53) gates the whole runner, reusing the same content-wrapping
+    // handler feature/attendance uses for clock-in: nothing below (attempt load, timer, capture,
+    // answering) starts until the student grants location, and a denial navigates back out of the
+    // runner entirely — unlike the camera/mic proctoring further down, which degrades gracefully.
+    LocationPermissionHandler(
+        onPermissionResult = {},
+        navController = navController,
+    ) {
+        LaunchedEffect(examId, attemptId) {
+            viewModel.start(examId = examId, attemptId = attemptId)
         }
-    }
 
-    // Webcam/microphone proctoring capture (AND-52) — both headless (no preview UI), gated the
-    // same way the lock-down effects above are. Camera additionally requires the exam's own
-    // cameraMode to allow it; microphone capture is independent of cameraMode, gated purely by the
-    // committee's mute/unmute toggle polled into uiState.micUnmuted.
-    ExamCameraCapture(
-        active = examActive && uiState.cameraMode != ExamCameraMode.OFF,
-        onFrameCaptured = viewModel::onCameraFrameCaptured,
-    )
-    ExamAudioCapture(
-        active = examActive,
-        micUnmuted = uiState.micUnmuted,
-        onChunkCaptured = viewModel::onAudioChunkCaptured,
-    )
-
-    // The runner is the sole foreground destination while an attempt is being sat (the exit/finish
-    // dialogs above are the only other UI, and both stay on this same screen), so an ON_STOP here
-    // means the student actually left the app (AND-51) rather than just navigated in-graph.
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                viewModel.onAppBackgrounded()
+        // Fullscreen + screen pinning only while an attempt is actually being sat — not during
+        // loading/error, and released the instant it's locked/submitted so the student isn't stuck
+        // pinned on what's about to become the result placeholder.
+        val examActive = !uiState.isLoading && uiState.error == null && !uiState.isLocked
+        LaunchedEffect(examActive) {
+            activity?.setExamFullscreen(examActive)
+            activity?.setExamLockTask(examActive)
+            activity?.setExamScreenCaptureBlocked(examActive)
+            activity?.setExamFilterObscuredTouches(examActive)
+        }
+        DisposableEffect(Unit) {
+            onDispose {
+                activity?.setExamFullscreen(false)
+                activity?.setExamLockTask(false)
+                activity?.setExamScreenCaptureBlocked(false)
+                activity?.setExamFilterObscuredTouches(false)
             }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
 
-    LaunchedEffect(Unit) {
-        viewModel.effect.collectLatest { effect ->
-            when (effect) {
-                is ExamRunnerEffect.NavigateToResult -> {
-                    showFinishConfirm = false
-                    // Clears Detail/Start too, not just Runner — their exam/attempt status is now
-                    // stale, so backing out of the result screen should land straight on the list
-                    // (which refreshes itself on resume) rather than through screens showing old data.
-                    navController.navigate(CbtRoutes.examResult(effect.examId, effect.locked)) {
-                        popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
-                    }
-                }
-
-                is ExamRunnerEffect.ShowAppSwitchWarning ->
-                    // Longer duration + a buzz: this needs to register even if the student's eyes
-                    // are on the question rather than the toast, unlike routine confirmations.
-                    ToastManager.showToast(
-                        message = effect.message,
-                        type = ToastType.WARNING,
-                        durationMs = 5000L,
-                        vibrate = true,
-                    )
-            }
-        }
-    }
-
-    // A live exam is easy to back out of by accident (system gesture/button); confirm first rather
-    // than silently leaving the countdown running unattended. A locked/errored attempt has nothing
-    // left to lose, so back out immediately.
-    val guardExit = !uiState.isLoading && uiState.error == null && !uiState.isLocked
-    BackHandler(enabled = guardExit) { showExitConfirm = true }
-
-    if (showExitConfirm) {
-        AlertDialog(
-            onDismissRequest = { showExitConfirm = false },
-            title = { Text("Keluar dari ujian?") },
-            text = { Text("Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.") },
-            confirmButton = {
-                TextButton(onClick = {
-                    showExitConfirm = false
-                    navController.popBackStack()
-                }) { Text("Keluar") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExitConfirm = false }) { Text("Batal") }
-            },
+        // Webcam/microphone proctoring capture (AND-52) — both headless (no preview UI), gated the
+        // same way the lock-down effects above are. Camera additionally requires the exam's own
+        // cameraMode to allow it; microphone capture is independent of cameraMode, gated purely by the
+        // committee's mute/unmute toggle polled into uiState.micUnmuted.
+        ExamCameraCapture(
+            active = examActive && uiState.cameraMode != ExamCameraMode.OFF,
+            onFrameCaptured = viewModel::onCameraFrameCaptured,
         )
-    }
+        ExamAudioCapture(
+            active = examActive,
+            micUnmuted = uiState.micUnmuted,
+            onChunkCaptured = viewModel::onAudioChunkCaptured,
+        )
 
-    if (showFinishConfirm) {
-        val unanswered = uiState.unansweredCount
-        AlertDialog(
-            onDismissRequest = { if (!uiState.isSubmitting) showFinishConfirm = false },
-            title = { Text("Selesaikan ujian?") },
-            text = {
-                Column {
-                    Text(
-                        if (unanswered > 0) {
-                            "Masih ada $unanswered soal yang belum kamu jawab. Setelah diselesaikan, jawaban tidak bisa diubah lagi."
+        // The runner is the sole foreground destination while an attempt is being sat (the exit/finish
+        // dialogs above are the only other UI, and both stay on this same screen), so an ON_STOP here
+        // means the student actually left the app (AND-51) rather than just navigated in-graph.
+        val lifecycleOwner = LocalLifecycleOwner.current
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, event ->
+                if (event == Lifecycle.Event.ON_STOP) {
+                    viewModel.onAppBackgrounded()
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+
+        LaunchedEffect(Unit) {
+            viewModel.effect.collectLatest { effect ->
+                when (effect) {
+                    is ExamRunnerEffect.NavigateToResult -> {
+                        showFinishConfirm = false
+                        // Clears Detail/Start too, not just Runner — their exam/attempt status is now
+                        // stale, so backing out of the result screen should land straight on the list
+                        // (which refreshes itself on resume) rather than through screens showing old data.
+                        navController.navigate(CbtRoutes.examResult(effect.examId, effect.locked)) {
+                            popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
+                        }
+                    }
+
+                    is ExamRunnerEffect.ShowAppSwitchWarning ->
+                        // Longer duration + a buzz: this needs to register even if the student's eyes
+                        // are on the question rather than the toast, unlike routine confirmations.
+                        ToastManager.showToast(
+                            message = effect.message,
+                            type = ToastType.WARNING,
+                            durationMs = 5000L,
+                            vibrate = true,
+                        )
+                }
+            }
+        }
+
+        // A live exam is easy to back out of by accident (system gesture/button); confirm first rather
+        // than silently leaving the countdown running unattended. A locked/errored attempt has nothing
+        // left to lose, so back out immediately.
+        val guardExit = !uiState.isLoading && uiState.error == null && !uiState.isLocked
+        BackHandler(enabled = guardExit) { showExitConfirm = true }
+
+        if (showExitConfirm) {
+            AlertDialog(
+                onDismissRequest = { showExitConfirm = false },
+                title = { Text("Keluar dari ujian?") },
+                text = { Text("Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.") },
+                confirmButton = {
+                    TextButton(onClick = {
+                        showExitConfirm = false
+                        navController.popBackStack()
+                    }) { Text("Keluar") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showExitConfirm = false }) { Text("Batal") }
+                },
+            )
+        }
+
+        if (showFinishConfirm) {
+            val unanswered = uiState.unansweredCount
+            AlertDialog(
+                onDismissRequest = { if (!uiState.isSubmitting) showFinishConfirm = false },
+                title = { Text("Selesaikan ujian?") },
+                text = {
+                    Column {
+                        Text(
+                            if (unanswered > 0) {
+                                "Masih ada $unanswered soal yang belum kamu jawab. Setelah diselesaikan, jawaban tidak bisa diubah lagi."
+                            } else {
+                                "Semua soal sudah kamu jawab. Setelah diselesaikan, jawaban tidak bisa diubah lagi."
+                            },
+                        )
+                        if (uiState.submitError != null) {
+                            Spacer(Modifier.height(8.dp))
+                            Text(text = uiState.submitError.orEmpty(), color = Error, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = viewModel::submit, enabled = !uiState.isSubmitting) {
+                        if (uiState.isSubmitting) {
+                            CircularProgressIndicator(modifier = Modifier.height(16.dp), strokeWidth = 2.dp)
                         } else {
-                            "Semua soal sudah kamu jawab. Setelah diselesaikan, jawaban tidak bisa diubah lagi."
-                        },
-                    )
-                    if (uiState.submitError != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(text = uiState.submitError.orEmpty(), color = Error, style = MaterialTheme.typography.bodySmall)
+                            Text(if (uiState.submitError != null) "Coba lagi" else "Ya, selesaikan")
+                        }
                     }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = viewModel::submit, enabled = !uiState.isSubmitting) {
-                    if (uiState.isSubmitting) {
-                        CircularProgressIndicator(modifier = Modifier.height(16.dp), strokeWidth = 2.dp)
-                    } else {
-                        Text(if (uiState.submitError != null) "Coba lagi" else "Ya, selesaikan")
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showFinishConfirm = false }, enabled = !uiState.isSubmitting) { Text("Batal") }
-            },
+                },
+                dismissButton = {
+                    TextButton(onClick = { showFinishConfirm = false }, enabled = !uiState.isSubmitting) { Text("Batal") }
+                },
+            )
+        }
+
+        ExamRunnerContent(
+            uiState = uiState,
+            onBack = { if (guardExit) showExitConfirm = true else navController.popBackStack() },
+            onRetry = viewModel::retry,
+            onJumpToQuestion = viewModel::goToQuestion,
+            onPrevious = viewModel::previousQuestion,
+            onNext = viewModel::nextQuestion,
+            onFinish = { showFinishConfirm = true },
+            onResponseChange = viewModel::selectAnswer,
+            modifier = modifier,
         )
     }
-
-    ExamRunnerContent(
-        uiState = uiState,
-        onBack = { if (guardExit) showExitConfirm = true else navController.popBackStack() },
-        onRetry = viewModel::retry,
-        onJumpToQuestion = viewModel::goToQuestion,
-        onPrevious = viewModel::previousQuestion,
-        onNext = viewModel::nextQuestion,
-        onFinish = { showFinishConfirm = true },
-        onResponseChange = viewModel::selectAnswer,
-        modifier = modifier,
-    )
 }
