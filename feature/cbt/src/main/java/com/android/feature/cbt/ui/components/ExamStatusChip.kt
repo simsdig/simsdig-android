@@ -3,12 +3,18 @@ package com.android.feature.cbt.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.HourglassTop
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.Info500
 import com.android.core.designsystem.theme.Secondary500
@@ -38,11 +44,16 @@ internal data class ExamStatusVisual(val label: String, val color: Color)
  * [Exam.displayStatus] is FINISHED, an IN_PROGRESS attempt means the student ran out of time
  * without submitting, not that work is still ongoing.
  */
-internal fun Exam.statusVisual(): ExamStatusVisual {
-    val currentAttempt = attempt
-    if (currentAttempt != null) {
+internal fun Exam.statusVisual(): ExamStatusVisual = examStatusVisual(displayStatus, attempt?.status)
+
+/**
+ * Primitive form of [Exam.statusVisual], shared with screens that don't hold a full [Exam] —
+ * e.g. the detail screen, which only carries [ExamDisplayStatus]/[ExamAttemptStatus] as nav args.
+ */
+internal fun examStatusVisual(displayStatus: ExamDisplayStatus, attemptStatus: ExamAttemptStatus?): ExamStatusVisual {
+    if (attemptStatus != null) {
         val expired = displayStatus == ExamDisplayStatus.FINISHED
-        return when (currentAttempt.status) {
+        return when (attemptStatus) {
             ExamAttemptStatus.IN_PROGRESS ->
                 if (expired) {
                     ExamStatusVisual("Waktu habis", ExamColors.Warning)
@@ -66,18 +77,23 @@ internal fun Exam.statusVisual(): ExamStatusVisual {
 /**
  * Coarse triage bucket for the roster list — same "attempt overrides displayStatus" reasoning as
  * [statusVisual], but collapsed to "what should the student do" rather than the precise label.
+ *
+ * [icon] is the bucket's shape, recognizable at a glance across every card in the section; the
+ * precise color nuance for a given exam still comes from [statusVisual] rather than [color] here.
  */
-internal enum class ExamListSection(val title: String, val color: Color) {
-    ACTION_NEEDED("Perlu Dikerjakan", ExamColors.Warning),
-    SCHEDULED("Terjadwal", ExamColors.Muted),
-    DONE("Selesai", ExamColors.Success),
+internal enum class ExamListSection(val title: String, val color: Color, val icon: ImageVector) {
+    ACTION_NEEDED("Perlu Dikerjakan", ExamColors.Warning, Icons.Filled.EditNote),
+    SCHEDULED("Terjadwal", ExamColors.Muted, Icons.Filled.HourglassTop),
+    DONE("Selesai", ExamColors.Success, Icons.Filled.TaskAlt),
 }
 
-internal fun Exam.listSection(): ExamListSection {
-    val currentAttempt = attempt
-    if (currentAttempt != null) {
+internal fun Exam.listSection(): ExamListSection = examListSection(displayStatus, attempt?.status)
+
+/** Primitive form of [Exam.listSection] — see [examStatusVisual] for why this exists. */
+internal fun examListSection(displayStatus: ExamDisplayStatus, attemptStatus: ExamAttemptStatus?): ExamListSection {
+    if (attemptStatus != null) {
         val expired = displayStatus == ExamDisplayStatus.FINISHED
-        return when (currentAttempt.status) {
+        return when (attemptStatus) {
             ExamAttemptStatus.IN_PROGRESS ->
                 if (expired) ExamListSection.DONE else ExamListSection.ACTION_NEEDED
             ExamAttemptStatus.SUBMITTED,
@@ -100,13 +116,21 @@ internal fun ExamStatusChip(
     modifier: Modifier = Modifier,
 ) {
     val visual = exam.statusVisual()
+    StatusPill(label = visual.label, color = visual.color, modifier = modifier)
+}
+
+/** The pill shape behind [ExamStatusChip], factored out so screens without an [Exam] (the detail
+ *  screen, which only has an [ExamStatusVisual] derived from nav args) can render the same chip. */
+@Composable
+internal fun StatusPill(label: String, color: Color, modifier: Modifier = Modifier) {
     Text(
-        text = visual.label,
+        text = label,
         style = MaterialTheme.typography.labelSmall,
-        color = visual.color,
+        fontWeight = FontWeight.SemiBold,
+        color = color,
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))
-            .background(visual.color.copy(alpha = 0.12f))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .background(color.copy(alpha = 0.12f))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
     )
 }

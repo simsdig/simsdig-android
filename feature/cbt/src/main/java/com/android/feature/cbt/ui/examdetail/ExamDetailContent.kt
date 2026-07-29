@@ -1,7 +1,9 @@
 package com.android.feature.cbt.ui.examdetail
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,18 +16,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -39,15 +47,20 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.components.Dimens
@@ -60,10 +73,17 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Secondary500
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamDetail
+import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.ui.components.CbtErrorState
+import com.android.feature.cbt.ui.components.ExamListSection
+import com.android.feature.cbt.ui.components.ExamStatusVisual
 import com.android.feature.cbt.ui.components.LocationSettingsButton
+import com.android.feature.cbt.ui.components.StatusPill
+import com.android.feature.cbt.ui.components.examListSection
+import com.android.feature.cbt.ui.components.examStatusVisual
 import com.android.feature.cbt.ui.components.rememberLocationEnabledState
 import com.android.feature.cbt.ui.util.ExamDateUtils
 import com.android.feature.cbt.ui.util.ExamRichTextUtils
@@ -126,7 +146,11 @@ fun ExamDetailContent(
 
                 uiState.exam != null -> {
                     Box(modifier = Modifier.weight(1f)) {
-                        ExamDetailBody(exam = uiState.exam)
+                        ExamDetailBody(
+                            exam = uiState.exam,
+                            displayStatus = uiState.displayStatus,
+                            attemptStatus = uiState.attemptStatus,
+                        )
                     }
                     ExamDetailActionBar(uiState = uiState, onPrimaryAction = onPrimaryAction)
                 }
@@ -138,7 +162,15 @@ fun ExamDetailContent(
 }
 
 @Composable
-private fun ExamDetailBody(exam: ExamDetail, modifier: Modifier = Modifier) {
+private fun ExamDetailBody(
+    exam: ExamDetail,
+    displayStatus: ExamDisplayStatus,
+    attemptStatus: ExamAttemptStatus?,
+    modifier: Modifier = Modifier,
+) {
+    val visual = examStatusVisual(displayStatus, attemptStatus)
+    val section = examListSection(displayStatus, attemptStatus)
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -146,19 +178,10 @@ private fun ExamDetailBody(exam: ExamDetail, modifier: Modifier = Modifier) {
             .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Dimens.CONTENT_VERTICAL_PADDING),
         verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING),
     ) {
-        Column {
-            Text(
-                text = exam.title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimaryLight,
-            )
-            Spacer(Modifier.height(6.dp))
-            DetailMetaRow(icon = Icons.Filled.Person, text = "${exam.subjectName} • ${exam.ownerName}")
-        }
+        ExamTicketHero(exam = exam, visual = visual, section = section)
 
         if (exam.description != null) {
-            InfoCard(title = "Instruksi") {
+            InfoCard(title = "Instruksi", icon = Icons.Filled.Description) {
                 Text(
                     text = ExamRichTextUtils.plainText(exam.description),
                     style = MaterialTheme.typography.bodyMedium,
@@ -167,31 +190,12 @@ private fun ExamDetailBody(exam: ExamDetail, modifier: Modifier = Modifier) {
             }
         }
 
-        InfoCard(title = "Informasi Ujian") {
+        InfoCard(title = "Informasi Ujian", icon = Icons.Filled.Info) {
             if (exam.isScheduled && exam.openAt != null && exam.dueAt != null) {
                 DetailInfoRow(
                     icon = Icons.Filled.Schedule,
                     label = "Jadwal",
                     value = "${ExamDateUtils.windowDateTime(exam.openAt)} — ${ExamDateUtils.windowDateTime(exam.dueAt)}",
-                )
-            }
-            DetailInfoRow(
-                icon = Icons.Filled.Timer,
-                label = "Durasi",
-                value = exam.durationMinutes?.let { "$it menit" } ?: "Tidak dibatasi waktu",
-            )
-            DetailInfoRow(
-                icon = Icons.AutoMirrored.Filled.HelpOutline,
-                label = "Jumlah soal",
-                value = exam.questionLimit?.takeIf { it != exam.questionCount }
-                    ?.let { "$it dari ${exam.questionCount} soal" }
-                    ?: "${exam.questionCount} soal",
-            )
-            if (exam.passingScore != null) {
-                DetailInfoRow(
-                    icon = Icons.Filled.CheckCircle,
-                    label = "Nilai kelulusan",
-                    value = "${exam.passingScore}",
                 )
             }
             DetailInfoRow(
@@ -205,7 +209,7 @@ private fun ExamDetailBody(exam: ExamDetail, modifier: Modifier = Modifier) {
         }
 
         if (exam.cameraMode != ExamCameraMode.OFF || exam.requireLocation || exam.enforceIntegrity) {
-            InfoCard(title = "Pengawasan") {
+            InfoCard(title = "Pengawasan", icon = Icons.Filled.Shield) {
                 if (exam.cameraMode != ExamCameraMode.OFF) {
                     DetailInfoRow(
                         icon = Icons.Filled.CameraAlt,
@@ -219,18 +223,30 @@ private fun ExamDetailBody(exam: ExamDetail, modifier: Modifier = Modifier) {
                 }
                 if (exam.requireLocation) {
                     val locationEnabled = rememberLocationEnabledState()
-                    DetailInfoRow(
-                        icon = Icons.Filled.LocationOn,
-                        label = "Lokasi",
-                        value = if (locationEnabled) {
-                            "Wajib diaktifkan sebelum bergabung"
-                        } else {
-                            "Lokasi perangkatmu sedang nonaktif"
-                        },
-                        valueColor = if (locationEnabled) TextPrimaryLight else Error,
-                    )
-                    if (!locationEnabled) {
-                        LocationSettingsButton(modifier = Modifier.padding(start = 28.dp, top = 6.dp))
+                    if (locationEnabled) {
+                        DetailInfoRow(
+                            icon = Icons.Filled.LocationOn,
+                            label = "Lokasi",
+                            value = "Wajib diaktifkan sebelum bergabung",
+                        )
+                    } else {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp)
+                                .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
+                                .background(Error.copy(alpha = 0.08f))
+                                .padding(12.dp),
+                        ) {
+                            DetailInfoRow(
+                                icon = Icons.Filled.LocationOn,
+                                label = "Lokasi",
+                                value = "Nonaktif — aktifkan sebelum memulai ujian",
+                                valueColor = Error,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            LocationSettingsButton()
+                        }
                     }
                 }
                 if (exam.enforceIntegrity) {
@@ -245,8 +261,135 @@ private fun ExamDetailBody(exam: ExamDetail, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * The screen's opening thesis, framed like the "kartu ujian" every student already recognizes:
+ * status + title up top, a torn-stub divider, then the at-a-glance facts (duration/questions/
+ * passing score) laid out like a ticket stub instead of being buried further down as plain rows.
+ */
 @Composable
-private fun InfoCard(title: String, content: @Composable () -> Unit) {
+private fun ExamTicketHero(
+    exam: ExamDetail,
+    visual: ExamStatusVisual,
+    section: ExamListSection,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .background(visual.color.copy(alpha = 0.07f))
+            .border(BorderStroke(1.dp, visual.color.copy(alpha = 0.28f)), RoundedCornerShape(24.dp))
+            .padding(20.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            StatusPill(label = visual.label, color = visual.color)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(visual.color.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = section.icon,
+                    contentDescription = null,
+                    tint = visual.color,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(14.dp))
+        Text(
+            text = exam.title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = TextPrimaryLight,
+        )
+        Spacer(Modifier.height(6.dp))
+        DetailMetaRow(icon = Icons.Filled.Person, text = "${exam.subjectName} • ${exam.ownerName}")
+
+        Spacer(Modifier.height(18.dp))
+        TicketDivider(color = visual.color.copy(alpha = 0.35f))
+        Spacer(Modifier.height(16.dp))
+
+        ExamStatStrip(exam = exam)
+    }
+}
+
+private data class StatCellData(val icon: ImageVector, val value: String, val label: String)
+
+@Composable
+private fun ExamStatStrip(exam: ExamDetail, modifier: Modifier = Modifier) {
+    val stats = buildList {
+        add(
+            StatCellData(
+                icon = Icons.Filled.Timer,
+                value = exam.durationMinutes?.toString() ?: "∞",
+                label = if (exam.durationMinutes != null) "Menit" else "Tanpa Batas",
+            ),
+        )
+        add(
+            StatCellData(
+                icon = Icons.AutoMirrored.Filled.HelpOutline,
+                value = "${exam.questionLimit ?: exam.questionCount}",
+                label = if (exam.questionLimit != null && exam.questionLimit != exam.questionCount) {
+                    "dari ${exam.questionCount} Soal"
+                } else {
+                    "Soal"
+                },
+            ),
+        )
+        if (exam.passingScore != null) {
+            add(StatCellData(icon = Icons.Filled.CheckCircle, value = "${exam.passingScore}", label = "Nilai Lulus"))
+        }
+    }
+
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        stats.forEachIndexed { index, stat ->
+            if (index > 0) {
+                Box(modifier = Modifier.width(1.dp).height(32.dp).background(DividerLight))
+            }
+            StatCell(data = stat, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun StatCell(data: StatCellData, modifier: Modifier = Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(imageVector = data.icon, contentDescription = null, tint = TextSecondaryLight, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.height(4.dp))
+        Text(text = data.value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = TextPrimaryLight)
+        Text(
+            text = data.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = TextSecondaryLight,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/** The hero's "torn stub" seam between the briefing header and the at-a-glance facts below it. */
+@Composable
+private fun TicketDivider(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.fillMaxWidth().height(1.dp)) {
+        drawLine(
+            color = color,
+            start = Offset(0f, size.height / 2f),
+            end = Offset(size.width, size.height / 2f),
+            strokeWidth = 2.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()), 0f),
+        )
+    }
+}
+
+@Composable
+private fun InfoCard(title: String, icon: ImageVector, content: @Composable () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS),
@@ -255,13 +398,17 @@ private fun InfoCard(title: String, content: @Composable () -> Unit) {
         border = BorderStroke(1.dp, DividerLight),
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimaryLight,
-            )
-            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(imageVector = icon, contentDescription = null, tint = TextSecondaryLight, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimaryLight,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
             content()
         }
     }
@@ -291,57 +438,71 @@ private fun DetailMetaRow(icon: ImageVector, text: String) {
     }
 }
 
+/** A compact icon+text note, used by the action bar for the blocked-state explanation and the
+ *  start-error message so both read as the same "here's what's going on" idiom. */
+@Composable
+private fun NoteBox(icon: ImageVector, color: Color, text: String, modifier: Modifier = Modifier) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
+            .background(color.copy(alpha = 0.08f))
+            .padding(12.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text = text, style = MaterialTheme.typography.bodySmall, color = TextSecondaryLight, modifier = Modifier.weight(1f))
+    }
+}
+
 @Composable
 private fun ExamDetailActionBar(
     uiState: ExamDetailUiState,
     onPrimaryAction: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(BackgroundPaperLight)
-            .padding(horizontal = 20.dp, vertical = 16.dp),
-    ) {
-        if (uiState.startError != null) {
-            Text(
-                text = uiState.startError,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(bottom = 8.dp),
-            )
-            if (uiState.locationUnavailable) {
-                LocationSettingsButton(modifier = Modifier.padding(bottom = 8.dp))
-            }
-        }
-
-        val blockedMessage = uiState.blockedMessage
-        if (blockedMessage != null) {
-            Text(
-                text = blockedMessage,
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondaryLight,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            )
-            return@Column
-        }
-
-        val label = when (uiState.primaryAction) {
-            ExamDetailAction.RESUME -> "Lanjutkan Ujian"
-            ExamDetailAction.VIEW_RESULT -> "Lihat Hasil"
-            ExamDetailAction.START -> "Mulai Ujian"
-            null -> return@Column
-        }
-
-        Button(
-            onClick = onPrimaryAction,
-            enabled = !uiState.starting,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Primary),
+    Surface(color = BackgroundPaperLight, shadowElevation = 8.dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = 16.dp),
         ) {
-            if (uiState.starting) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
-            } else {
-                Text(text = label, fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            if (uiState.startError != null) {
+                NoteBox(icon = Icons.Filled.ErrorOutline, color = Error, text = uiState.startError)
+                if (uiState.locationUnavailable) {
+                    Spacer(Modifier.height(8.dp))
+                    LocationSettingsButton()
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+
+            val blockedMessage = uiState.blockedMessage
+            if (blockedMessage != null) {
+                NoteBox(icon = Icons.Filled.Info, color = Secondary500, text = blockedMessage)
+                return@Column
+            }
+
+            val action = uiState.primaryAction ?: return@Column
+            val (label, icon) = when (action) {
+                ExamDetailAction.RESUME -> "Lanjutkan Ujian" to Icons.AutoMirrored.Filled.ArrowForward
+                ExamDetailAction.VIEW_RESULT -> "Lihat Hasil" to Icons.Filled.Visibility
+                ExamDetailAction.START -> "Mulai Ujian" to Icons.Filled.PlayArrow
+            }
+
+            Button(
+                onClick = onPrimaryAction,
+                enabled = !uiState.starting,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(52.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Primary),
+            ) {
+                if (uiState.starting) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
+                } else {
+                    Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(text = label, fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                }
             }
         }
     }
