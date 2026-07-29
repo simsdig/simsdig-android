@@ -3,20 +3,20 @@ package com.android.feature.attendance.data.mapper
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigResponse
 import com.android.feature.attendance.data.remote.dto.AttendancePunchRequestDto
 import com.android.feature.attendance.data.remote.dto.AttendanceReasonDto
+import com.android.feature.attendance.data.remote.dto.AttendanceRecapResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordDto
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordListResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceSlotDto
 import com.android.feature.attendance.data.remote.dto.AttendanceSlotWindowDto
-import com.android.feature.attendance.data.remote.dto.AttendanceSummaryResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceZoneDto
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.model.AttendanceReason
+import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSlot
-import com.android.feature.attendance.domain.model.AttendanceSummary
 import com.android.feature.attendance.domain.model.AttendanceZone
 import com.android.feature.attendance.domain.model.GeofencePoint
 import com.android.feature.attendance.domain.model.PhotoPolicy
@@ -134,14 +134,18 @@ object AttendanceMapper {
         )
     }
 
-    fun toSummaryDomain(response: AttendanceSummaryResponse): AttendanceSummary? {
+    fun toRecapDomain(response: AttendanceRecapResponse): AttendanceRecap? {
         val result = response.result ?: return null
-        return AttendanceSummary(
+        val from = result.from ?: return null
+        val to = result.to ?: return null
+        return AttendanceRecap(
+            from = from,
+            to = to,
+            pending = result.pending ?: 0,
             present = result.present ?: 0,
-            permit = result.permit ?: 0,
-            sick = result.sick ?: 0,
-            onDuty = result.onDuty ?: 0,
-            alpha = result.alpha ?: 0,
+            excused = result.excused ?: 0,
+            absent = result.absent ?: 0,
+            late = result.late ?: 0,
             total = result.total ?: 0
         )
     }

@@ -37,7 +37,6 @@ sealed class Screen(val route: String){
     // Attendance
     object Attendance: Screen("attendance")
     object AttendanceHistory: Screen("attendance/history")
-    object AttendanceSessionScan: Screen("attendance/session/scan")
 
     // Achievement (Prestasi)
     object AchievementList: Screen("achievement/list")

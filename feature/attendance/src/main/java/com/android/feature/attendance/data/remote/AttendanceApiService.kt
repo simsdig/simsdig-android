@@ -2,9 +2,9 @@ package com.android.feature.attendance.data.remote
 
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigResponse
 import com.android.feature.attendance.data.remote.dto.AttendancePunchRequestDto
+import com.android.feature.attendance.data.remote.dto.AttendanceRecapResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordListResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordResponse
-import com.android.feature.attendance.data.remote.dto.AttendanceSummaryResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -30,8 +30,9 @@ interface AttendanceApiService {
         @Query("to") to: String? = null
     ): Response<AttendanceRecordListResponse>
 
-    @GET("api/attendance/summary")
-    suspend fun getSummary(
-        @Query("period") period: String = "30d"
-    ): Response<AttendanceSummaryResponse>
+    @GET("api/attendance/me/recap")
+    suspend fun getRecap(
+        @Query("from") from: String,
+        @Query("to") to: String
+    ): Response<AttendanceRecapResponse>
 }
