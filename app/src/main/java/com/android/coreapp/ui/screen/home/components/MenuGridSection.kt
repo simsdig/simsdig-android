@@ -86,7 +86,7 @@ fun MenuGridSection(
                 title = "Surat",
                 backgroundColor = Info,
                 route = Screen.LetterList.route,
-                requiredAccess = AccessCatalog.viewLetters
+                requiredAccess = AccessCatalog.submitLetter
             )
         )
         // School calendar (holidays + events): visible to every signed-in user.
@@ -117,14 +117,14 @@ fun MenuGridSection(
                     route = Screen.AchievementList.route
                 )
             )
-            // Class timetable (Jadwal Pelajaran): gated on read:schedule.
+            // Class timetable (Jadwal Pelajaran): read:schedule was retired outright in CR-553
+            // (the route is authenticated-only now), so this is gated on user type alone.
             add(
                 MenuItem(
                     icon = R.drawable.ic_clock_fill_24,
                     title = "Jadwal",
                     backgroundColor = Secondary,
-                    route = Screen.Jadwal.route,
-                    requiredAccess = AccessCatalog.readSchedule
+                    route = Screen.Jadwal.route
                 )
             )
         }

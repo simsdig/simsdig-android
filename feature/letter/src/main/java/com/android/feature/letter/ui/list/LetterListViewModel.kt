@@ -37,7 +37,7 @@ class LetterListViewModel(
     private fun observeCreateLetterAccess() {
         viewModelScope.launch {
             sessionRepository.getAbilityFlow().collect { ability ->
-                _uiState.update { it.copy(canCreateLetter = ability.can(AccessCatalog.createLetter)) }
+                _uiState.update { it.copy(canCreateLetter = ability.can(AccessCatalog.submitLetter)) }
             }
         }
     }
