@@ -14,6 +14,7 @@ import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.model.AttendanceReason
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.LocationData
+import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.usecase.ClockInUseCase
 import com.android.feature.attendance.domain.usecase.ClockOutUseCase
@@ -234,9 +235,21 @@ class AttendanceViewModel(
             Instant.parse(config.serverTime).toEpochMilli() - System.currentTimeMillis()
         }.getOrDefault(0L)
 
-        // Today only ever surfaces one DAILY slot in practice; picking the first keeps this a
-        // single-button screen while staying forward-compatible with a future PRAYER slot.
-        val slot = config.slots.firstOrNull()
+        // Today is assumed to surface one DAILY slot — but if the server ever returns more than
+        // one (multi-shift schedule, a stray PRAYER slot, a leftover test slot), blindly taking
+        // index 0 can silently show the WRONG slot's status while the real actionable one sits
+        // unused in the array. Prefer whichever DAILY slot is actually actionable right now.
+        if (config.slots.size > 1) {
+            Log.w(
+                TAG,
+                "applyConfig(): server returned ${config.slots.size} slots " +
+                    "(${config.slots.joinToString { "${it.code}:${it.kind}:${it.state}" }}) — " +
+                    "picking the most actionable one instead of index 0"
+            )
+        }
+        val slot = config.slots.firstOrNull {
+            it.kind == SlotKind.DAILY && (it.state == SlotState.CHECK_IN || it.state == SlotState.CHECK_OUT)
+        } ?: config.slots.firstOrNull { it.kind == SlotKind.DAILY } ?: config.slots.firstOrNull()
 
         _uiState.update {
             it.copy(
@@ -414,8 +427,14 @@ class AttendanceViewModel(
     private fun performClockIn() {
         val state = _uiState.value
         val slot = state.activeSlot
+        val hasValidLocation = state.locationState == LocationFetchState.Success && !state.isMockLocationDetected
 
-        if (slot == null || !state.isClockInEnabled) {
+        // Deliberately NOT the same gate as `isClockInEnabled`: that flag also requires being
+        // inside the zone (or a reason already picked), which would make the "outside zone → open
+        // picker" branch below unreachable on the very first tap that needs it.
+        val isEligibleToClockIn = hasValidLocation && slot?.state == SlotState.CHECK_IN
+
+        if (slot == null || !isEligibleToClockIn) {
             _effect.trySend(AttendanceEffect.ShowToast(clockInDisabledMessage(state), ToastType.ERROR))
             return
         }

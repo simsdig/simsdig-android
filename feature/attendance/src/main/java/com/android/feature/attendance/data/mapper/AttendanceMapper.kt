@@ -1,5 +1,6 @@
 package com.android.feature.attendance.data.mapper
 
+import android.util.Log
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigResponse
 import com.android.feature.attendance.data.remote.dto.AttendancePunchRequestDto
 import com.android.feature.attendance.data.remote.dto.AttendanceReasonDto
@@ -26,6 +27,8 @@ import com.android.feature.attendance.domain.model.SlotWindow
 
 object AttendanceMapper {
 
+    private const val TAG = "AttendanceMapper"
+
     fun toRequestDto(request: AttendancePunchRequest): AttendancePunchRequestDto {
         return AttendancePunchRequestDto(
             slotId = request.slotId,
@@ -42,11 +45,15 @@ object AttendanceMapper {
     fun toDomain(response: AttendanceConfigResponse): AttendanceConfig? {
         val result = response.result ?: return null
         val serverTime = result.serverTime ?: return null
+        val slots = result.slots?.mapNotNull { it.toDomain() } ?: emptyList()
+        if (slots.isEmpty()) {
+            Log.w(TAG, "getConfig(): server returned zero slots — no daily slot assigned to this user, button will stay disabled")
+        }
         return AttendanceConfig(
             serverTime = serverTime,
             timeZone = result.timeZone ?: "Asia/Jakarta",
             zones = result.zones?.mapNotNull { it.toDomain() } ?: emptyList(),
-            slots = result.slots?.mapNotNull { it.toDomain() } ?: emptyList(),
+            slots = slots,
             reasons = result.reasons?.mapNotNull { it.toDomain() } ?: emptyList()
         )
     }
@@ -76,6 +83,10 @@ object AttendanceMapper {
 
     private fun AttendanceSlotDto.toDomain(): AttendanceSlot? {
         val id = slotId ?: return null
+        val parsedState = SlotState.fromString(state)
+        if (state == null || !SlotState.entries.any { it.name.equals(state, ignoreCase = true) }) {
+            Log.w(TAG, "getConfig(): slot '$code' has unrecognized state '$state', falling back to $parsedState — button will read as disabled/not-open")
+        }
         return AttendanceSlot(
             slotId = id,
             code = code ?: "",
@@ -85,7 +96,7 @@ object AttendanceMapper {
             requiresGeofence = requiresGeofence ?: true,
             photoPolicy = PhotoPolicy.fromString(photoPolicy),
             window = window?.toDomain() ?: SlotWindow(),
-            state = SlotState.fromString(state),
+            state = parsedState,
             outcome = AttendanceOutcome.fromString(outcome),
             checkInAt = checkInAt,
             checkOutAt = checkOutAt
