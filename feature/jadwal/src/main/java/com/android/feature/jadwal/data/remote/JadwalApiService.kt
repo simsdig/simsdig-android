@@ -8,7 +8,8 @@ import retrofit2.http.Query
 interface JadwalApiService {
 
     /**
-     * Class timetable entries. Requires `read:schedule`.
+     * Class timetable entries. `read:schedule` was retired outright in CR-553 — the route is
+     * authenticated-only now, no permission required.
      *
      * All filters are optional; left unset here so the whole readable timetable is
      * returned and the client filters (by day / class) locally. If the backend later

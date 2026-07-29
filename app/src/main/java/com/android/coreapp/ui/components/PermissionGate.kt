@@ -11,7 +11,7 @@ import org.koin.compose.koinInject
 /**
  * Shows [content] only if the signed-in user's [com.android.core.common.access.Ability] grants
  * [access] (`manage`/`all` wildcards included, e.g. `manage:all` or `manage:letter` both satisfy
- * `view:letter`) — mirrors iOS/web's CASL-style gating. Falls back to [fallback] (or nothing)
+ * `submit:letter`) — mirrors iOS/web's CASL-style gating. Falls back to [fallback] (or nothing)
  * otherwise.
  */
 @Composable

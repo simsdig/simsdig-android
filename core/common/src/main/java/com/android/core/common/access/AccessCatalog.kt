@@ -6,20 +6,16 @@ package com.android.core.common.access
  * three platforms stay in lock-step. Add a member here rather than inlining raw strings.
  */
 object AccessCatalog {
-    // Letters
-    val viewLetters = Access("view", "letter") // own letters
-    val viewAllLetters = Access("view", "all-letters")
-    val createLetter = Access("create", "letter")
-    val processLetter = Access("process", "letter")
+    // Letters — CR-553 collapsed the old five (create/view/process/view-all/view-user) down to
+    // two independent permissions; `verify:letter` does not imply `submit:letter` or vice versa.
+    val submitLetter = Access("submit", "letter") // raise a letter and see your own
+    val verifyLetter = Access("verify", "letter") // see everyone's letters, approve/reject/revise (web-only for now)
 
     // Attendance — action names match Core's post-AND-60 permission scheme (CR-504:
     // submit/read/manage attendance), not the old create/read/update one.
     val readAttendance = Access("read", "attendance") // view others' records
     val submitAttendance = Access("submit", "attendance") // self clock-in/out
     val manageAttendance = Access("manage", "attendance") // admin correction/manual entry (web-only)
-
-    // Class timetable (Jadwal Pelajaran)
-    val readSchedule = Access("read", "schedule")
 
     // Achievements
     val verifyAchievement = Access("verify", "achievement")
@@ -38,9 +34,6 @@ object AccessCatalog {
 
     // Content / posts
     val ownPost = Access("own", "post")
-
-    // Alumni
-    val viewAlumni = Access("view", "alumni")
 
     // Directory (Siswa / Guru / Tendik)
     val manageStudent = Access("manage", "student")
