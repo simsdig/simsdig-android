@@ -40,10 +40,7 @@ fun BottomBarLayout(
     Scaffold(
         bottomBar = {
             if (shouldShowBottomBar) {
-                BottomBar(
-                    navController = navController,
-                    onScanClick = { rootNavController.navigate(Screen.AttendanceSessionScan.route) }
-                )
+                BottomBar(navController = navController)
             }
         },
         containerColor = Color.Transparent,

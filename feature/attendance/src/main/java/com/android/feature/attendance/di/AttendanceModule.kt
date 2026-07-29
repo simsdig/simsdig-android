@@ -6,20 +6,15 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.remote.AttendanceApiService
-import com.android.feature.attendance.data.remote.AttendanceSessionApiService
 import com.android.feature.attendance.data.repository.AttendanceRepositoryImpl
-import com.android.feature.attendance.data.repository.AttendanceSessionRepositoryImpl
 import com.android.feature.attendance.domain.repository.AttendanceRepository
-import com.android.feature.attendance.domain.repository.AttendanceSessionRepository
 import com.android.feature.attendance.domain.usecase.ClockInUseCase
 import com.android.feature.attendance.domain.usecase.ClockOutUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
+import com.android.feature.attendance.domain.usecase.GetAttendanceRecapUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
-import com.android.feature.attendance.domain.usecase.GetAttendanceSummaryUseCase
-import com.android.feature.attendance.domain.usecase.VerifyAttendanceSessionUseCase
 import com.android.feature.attendance.ui.AttendanceViewModel
 import com.android.feature.attendance.ui.history.AttendanceHistoryViewModel
-import com.android.feature.attendance.ui.scan.AttendanceScanViewModel
 import com.android.feature.attendance.util.AttendancePhotoFileStore
 import com.android.feature.attendance.util.LocationService
 import com.android.feature.attendance.worker.AttendanceOfflineScheduler
@@ -48,10 +43,8 @@ private val Context.attendanceQueueDataStore: DataStore<Preferences> by preferen
  */
 val attendanceModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(AttendanceApiService::class.java) }
-    single { get<Retrofit>(qualifier = named("retrofit")).create(AttendanceSessionApiService::class.java) }
 
     single<AttendanceRepository> { AttendanceRepositoryImpl(apiService = get()) }
-    single<AttendanceSessionRepository> { AttendanceSessionRepositoryImpl(apiService = get()) }
 
     single { LocationService(androidContext()) }
 
@@ -65,9 +58,8 @@ val attendanceModule = module {
     factory { ClockInUseCase(get()) }
     factory { ClockOutUseCase(get()) }
     factory { GetAttendanceRecordsUseCase(get()) }
-    factory { GetAttendanceSummaryUseCase(get()) }
+    factory { GetAttendanceRecapUseCase(get()) }
     factory { GetAttendanceConfigUseCase(get()) }
-    factory { VerifyAttendanceSessionUseCase(get()) }
 
     viewModel<AttendanceViewModel> {
         AttendanceViewModel(
@@ -85,5 +77,4 @@ val attendanceModule = module {
     }
 
     viewModel { AttendanceHistoryViewModel(get()) }
-    viewModel { AttendanceScanViewModel(get()) }
 }

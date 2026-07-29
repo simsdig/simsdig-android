@@ -7,8 +7,8 @@ import com.android.feature.attendance.data.remote.dto.AttendancePunchRequestDto
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordResponse
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
+import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceRecord
-import com.android.feature.attendance.domain.model.AttendanceSummary
 import com.android.feature.attendance.domain.repository.AttendanceRepository
 import retrofit2.HttpException
 import retrofit2.Response
@@ -107,9 +107,9 @@ class AttendanceRepositoryImpl(
         }
     }
 
-    override suspend fun getSummary(period: String): Resource<AttendanceSummary> {
+    override suspend fun getRecap(from: String, to: String): Resource<AttendanceRecap> {
         return try {
-            val response = retryWithBackoff { apiService.getSummary(period) }
+            val response = retryWithBackoff { apiService.getRecap(from, to) }
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
                 return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
@@ -118,9 +118,9 @@ class AttendanceRepositoryImpl(
             if (body.success != true) {
                 return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
-            val summary = AttendanceMapper.toSummaryDomain(body)
+            val recap = AttendanceMapper.toRecapDomain(body)
                 ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
-            Resource.Success(summary)
+            Resource.Success(recap)
         } catch (e: IOException) {
             Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {

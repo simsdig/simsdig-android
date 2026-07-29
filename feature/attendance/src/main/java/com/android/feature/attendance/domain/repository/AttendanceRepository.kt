@@ -3,8 +3,8 @@ package com.android.feature.attendance.domain.repository
 import com.android.core.common.Resource
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
+import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceRecord
-import com.android.feature.attendance.domain.model.AttendanceSummary
 
 interface AttendanceRepository {
 
@@ -21,5 +21,5 @@ interface AttendanceRepository {
         to: String? = null
     ): Resource<List<AttendanceRecord>>
 
-    suspend fun getSummary(period: String = "30d"): Resource<AttendanceSummary>
+    suspend fun getRecap(from: String, to: String): Resource<AttendanceRecap>
 }

@@ -50,9 +50,5 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.datastore.preferences)
 
-    // Camera preview + QR decoding for lesson-attendance scanning
-    implementation(libs.bundles.camerax)
-    implementation(libs.mlkit.barcode.scanning)
-
     testImplementation(libs.bundles.unit.test)
 }
