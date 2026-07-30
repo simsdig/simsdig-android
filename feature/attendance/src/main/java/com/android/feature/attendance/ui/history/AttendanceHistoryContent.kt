@@ -1,6 +1,7 @@
 package com.android.feature.attendance.ui.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,10 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -30,14 +27,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.feature.attendance.R
-import com.android.feature.attendance.ui.components.TopBarGeneral
-import com.android.feature.attendance.ui.components.MonthYearPicker
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -45,15 +39,31 @@ import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Info
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Success
+import com.android.core.designsystem.theme.TextDisabledLight
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.core.designsystem.theme.Warning
-import com.android.feature.attendance.util.DateUtils
+import com.android.core.designsystem.theme.WarningDark
+import com.android.feature.attendance.R
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceRecord
+import com.android.feature.attendance.ui.components.MonthRecapCard
+import com.android.feature.attendance.ui.components.MonthYearPicker
+import com.android.feature.attendance.ui.components.TopBarGeneral
+import com.android.feature.attendance.util.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+
+// ============================================================================
+// RIWAYAT PRESENSI
+//
+// The page used to open on a bare paginated list: one card per day, each holding
+// two boxed sub-cards for Masuk and Keluar, and no answer anywhere to the
+// question people actually come here with — how did this month go. The month's
+// totals now lead, from the recap endpoint the feature already had wired but
+// never called, and each day collapses to a single row: a date block tinted by
+// its outcome, the two times as one span, and only the flags that apply.
+// ============================================================================
 
 @Composable
 fun AttendanceHistoryContent(
@@ -66,10 +76,7 @@ fun AttendanceHistoryContent(
 ) {
     Scaffold(
         topBar = {
-            TopBarGeneral(
-                title = "Riwayat Presensi",
-                onBackClick = onNavigateBack
-            )
+            TopBarGeneral(title = "Riwayat Presensi", onBackClick = onNavigateBack)
         },
         containerColor = BackgroundDefaultLight
     ) { paddingValues ->
@@ -78,80 +85,49 @@ fun AttendanceHistoryContent(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 16.dp)
+                .padding(horizontal = 20.dp)
+                .padding(top = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             MonthYearPicker(
                 selectedMonth = uiState.selectedMonth,
                 selectedYear = uiState.selectedYear,
-                onMonthYearChanged = { month, year ->
-                    onMonthYearChanged(month, year)
-                },
-                modifier = Modifier.padding(bottom = 16.dp)
+                onMonthYearChanged = onMonthYearChanged
+            )
+
+            // The summary leads: it answers the question in one glance, and the list below is the
+            // detail behind it rather than the other way round.
+            MonthRecapCard(
+                recap = uiState.recap,
+                monthLabel = uiState.recapPeriodLabel
             )
 
             when {
-                uiState.isLoading -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 48.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(32.dp),
-                            color = Primary,
-                            strokeWidth = 3.dp
-                        )
-                    }
-                }
+                uiState.isLoading -> LoadingBlock()
 
-                !uiState.historyError.isNullOrBlank() && uiState.attendanceRecords.isEmpty() -> {
-                    HistoryErrorCard(
-                        message = uiState.historyError,
-                        onRetry = { onRefresh() }
-                    )
-                }
+                !uiState.historyError.isNullOrBlank() && uiState.attendanceRecords.isEmpty() ->
+                    HistoryErrorCard(message = uiState.historyError, onRetry = onRefresh)
 
-                uiState.attendanceRecords.isEmpty() -> {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                    ) {
-                        Text(
-                            text = "Belum ada riwayat presensi\nuntuk periode ini",
-                            fontFamily = CustomFontFamily,
-                            fontSize = 14.sp,
-                            color = TextSecondaryLight,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 32.dp)
-                        )
-                    }
-                }
+                uiState.attendanceRecords.isEmpty() -> EmptyBlock()
 
                 else -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        uiState.attendanceRecords.forEachIndexed { index, record ->
-                            AttendanceHistoryItem(record = record)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionLabel("RINCIAN HARIAN")
 
-                            if (index == uiState.attendanceRecords.lastIndex - 2
-                                && !uiState.isEndReached
-                                && !uiState.isLoadingMore
+                        uiState.attendanceRecords.forEachIndexed { index, record ->
+                            AttendanceHistoryRow(record = record)
+
+                            if (index == uiState.attendanceRecords.lastIndex - 2 &&
+                                !uiState.isEndReached &&
+                                !uiState.isLoadingMore
                             ) {
-                                LaunchedEffect(uiState.attendanceRecords.size) {
-                                    onLoadMore()
-                                }
+                                LaunchedEffect(uiState.attendanceRecords.size) { onLoadMore() }
                             }
                         }
 
                         if (uiState.isLoadingMore) {
                             Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 8.dp),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 CircularProgressIndicator(
@@ -162,88 +138,88 @@ fun AttendanceHistoryContent(
                             }
                         }
 
-                        if (uiState.isEndReached && uiState.attendanceRecords.isNotEmpty()) {
+                        if (uiState.isEndReached) {
                             Text(
-                                text = "Semua riwayat telah ditampilkan",
+                                text = "Semua riwayat bulan ini sudah ditampilkan",
                                 fontFamily = CustomFontFamily,
-                                fontSize = 12.sp,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
                                 color = TextSecondaryLight,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
                             )
                         }
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
-private fun AttendanceHistoryItem(
-    record: AttendanceRecord,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        fontFamily = CustomFontFamily,
+        fontSize = 10.5.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.2.sp,
+        color = TextSecondaryLight,
+        modifier = Modifier.padding(start = 4.dp, bottom = 2.dp)
+    )
+}
+
+/**
+ * One day, one row. The date block carries the outcome as a tint and the badge names it, so the
+ * verdict is never colour-only. Times read as a single span because that's how a day is remembered —
+ * not as two independent stamps in two separate boxes.
+ */
+@Composable
+private fun AttendanceHistoryRow(record: AttendanceRecord, modifier: Modifier = Modifier) {
+    val millis = DateUtils.parseIsoToMillis(record.date)
+    val outcome = record.outcome.presentation()
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(BackgroundPaperLight)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        DateBlock(millis = millis, tint = outcome.color)
+
+        Spacer(Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_calendar_24),
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = Primary
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = DateUtils.formatDate(DateUtils.parseIsoToMillis(record.date)),
-                        fontFamily = CustomFontFamily,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = TextPrimaryLight
-                    )
-                }
-
-                OutcomeBadge(outcome = record.outcome)
+                Text(
+                    text = millis.format("EEEE"),
+                    fontFamily = CustomFontFamily,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextSecondaryLight
+                )
+                OutcomeBadge(label = outcome.label, color = outcome.color)
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                ClockTimeCard(
-                    label = "Masuk",
-                    time = record.checkInAt?.extractDisplayTime(),
-                    memo = if (record.isLate) "Terlambat ${record.lateMinutes} menit" else null,
-                    accentColor = Success,
-                    modifier = Modifier.weight(1f)
-                )
+            Spacer(Modifier.height(3.dp))
 
-                ClockTimeCard(
-                    label = "Keluar",
-                    time = record.checkOutAt?.extractDisplayTime(),
-                    memo = if (record.isEarlyLeave) "Pulang cepat ${record.earlyLeaveMinutes} menit" else null,
-                    accentColor = Primary,
-                    modifier = Modifier.weight(1f)
+            TimeSpan(record = record)
+
+            val flags = record.flags()
+            if (flags != null) {
+                Text(
+                    text = flags,
+                    fontFamily = CustomFontFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = WarningDark,
+                    modifier = Modifier.padding(top = 3.dp)
                 )
             }
 
@@ -251,9 +227,11 @@ private fun AttendanceHistoryItem(
                 Text(
                     text = record.note,
                     fontFamily = CustomFontFamily,
-                    fontSize = 12.sp,
-                    fontStyle = FontStyle.Italic,
-                    color = TextSecondaryLight.copy(alpha = 0.8f)
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Normal,
+                    color = TextSecondaryLight.copy(alpha = 0.85f),
+                    maxLines = 2,
+                    modifier = Modifier.padding(top = 3.dp)
                 )
             }
         }
@@ -261,165 +239,264 @@ private fun AttendanceHistoryItem(
 }
 
 @Composable
-private fun ClockTimeCard(
-    label: String,
-    time: String?,
-    memo: String?,
-    accentColor: Color,
-    modifier: Modifier = Modifier
-) {
+private fun DateBlock(millis: Long, tint: Color) {
     Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(accentColor.copy(alpha = 0.06f))
-            .padding(10.dp)
+        modifier = Modifier
+            .size(width = 44.dp, height = 46.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(tint.copy(alpha = 0.12f)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_time_24),
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = accentColor
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                text = label,
-                fontFamily = CustomFontFamily,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
-                color = TextSecondaryLight
-            )
-        }
         Text(
-            text = time ?: "--:--",
+            text = millis.format("d"),
             fontFamily = CustomFontFamily,
-            fontSize = 16.sp,
+            fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
-            color = if (time != null) TextPrimaryLight else TextSecondaryLight.copy(alpha = 0.5f),
-            modifier = Modifier.padding(top = 2.dp)
+            color = TextPrimaryLight,
+            style = TextStyle(fontFeatureSettings = "tnum")
         )
-        if (!memo.isNullOrBlank()) {
-            Text(
-                text = memo,
-                fontFamily = CustomFontFamily,
-                fontSize = 11.sp,
-                fontStyle = FontStyle.Italic,
-                color = TextSecondaryLight.copy(alpha = 0.7f),
-                maxLines = 2,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
+        Text(
+            text = millis.format("MMM").uppercase(),
+            fontFamily = CustomFontFamily,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.6.sp,
+            color = TextSecondaryLight
+        )
     }
 }
 
 @Composable
-private fun HistoryErrorCard(
-    message: String,
-    onRetry: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Error.copy(alpha = 0.06f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_error_24),
-                contentDescription = null,
-                modifier = Modifier.size(28.dp),
-                tint = Error
-            )
+private fun TimeSpan(record: AttendanceRecord) {
+    val checkIn = record.checkInAt?.displayTime()
+    val checkOut = record.checkOutAt?.displayTime()
+
+    if (checkIn == null && checkOut == null) {
+        Text(
+            text = "Tidak ada presensi",
+            fontFamily = CustomFontFamily,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextDisabledLight
+        )
+        return
+    }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = checkIn ?: "--:--",
+            fontFamily = CustomFontFamily,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (checkIn != null) TextPrimaryLight else TextDisabledLight,
+            style = TextStyle(fontFeatureSettings = "tnum")
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_arrow_forward_24),
+            contentDescription = "sampai",
+            tint = TextSecondaryLight.copy(alpha = 0.6f),
+            modifier = Modifier.size(13.dp).padding(horizontal = 1.dp)
+        )
+        Spacer(Modifier.width(3.dp))
+        Text(
+            text = checkOut ?: "--:--",
+            fontFamily = CustomFontFamily,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (checkOut != null) TextPrimaryLight else TextDisabledLight,
+            style = TextStyle(fontFeatureSettings = "tnum")
+        )
+        record.workMinutes?.takeIf { it > 0 }?.let { minutes ->
+            Spacer(Modifier.width(8.dp))
             Text(
-                text = "Gagal memuat riwayat",
+                text = "· ${minutes.asWorkDuration()}",
                 fontFamily = CustomFontFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimaryLight
-            )
-            Text(
-                text = message,
-                fontFamily = CustomFontFamily,
-                fontSize = 12.sp,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
                 color = TextSecondaryLight,
-                textAlign = TextAlign.Center
+                style = TextStyle(fontFeatureSettings = "tnum")
             )
-            Button(
-                onClick = onRetry,
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Primary),
-                modifier = Modifier.padding(top = 4.dp)
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_refresh_24),
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Coba Lagi",
-                    fontFamily = CustomFontFamily,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
         }
     }
 }
 
 @Composable
-private fun OutcomeBadge(
-    outcome: AttendanceOutcome,
-    modifier: Modifier = Modifier
-) {
-    val (bgColor, textColor, label) = when (outcome) {
-        AttendanceOutcome.PRESENT -> Triple(Success.copy(alpha = 0.12f), Success, "Hadir")
-        AttendanceOutcome.EXCUSED -> Triple(Info.copy(alpha = 0.12f), Info, "Izin")
-        AttendanceOutcome.ABSENT -> Triple(Error.copy(alpha = 0.12f), Error, "Alpha")
-        AttendanceOutcome.PENDING -> Triple(Warning.copy(alpha = 0.12f), Warning, "Menunggu")
-    }
-
+private fun OutcomeBadge(label: String, color: Color) {
     Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(bgColor)
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+        modifier = Modifier
+            .clip(RoundedCornerShape(7.dp))
+            .background(color.copy(alpha = 0.12f))
+            .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(
             text = label,
             fontFamily = CustomFontFamily,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            color = textColor
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = color
         )
     }
 }
 
-private fun String.extractDisplayTime(): String? {
-    return try {
-        val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.getDefault())
-        inputFormat.timeZone = TimeZone.getTimeZone("UTC")
-        val outputFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-        outputFormat.timeZone = TimeZone.getDefault()
-        val date = inputFormat.parse(this)
-        date?.let { outputFormat.format(it) }
-    } catch (e: Exception) {
-        try {
-            val fallbackFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.getDefault())
-            fallbackFormat.timeZone = TimeZone.getTimeZone("UTC")
-            val outputFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-            outputFormat.timeZone = TimeZone.getDefault()
-            val date = fallbackFormat.parse(this)
-            date?.let { outputFormat.format(it) }
-        } catch (e2: Exception) {
-            null
+@Composable
+private fun LoadingBlock() {
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 48.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(30.dp),
+            color = Primary,
+            strokeWidth = 3.dp
+        )
+    }
+}
+
+@Composable
+private fun EmptyBlock() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(BackgroundPaperLight)
+            .padding(vertical = 34.dp, horizontal = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_calendar_24),
+            contentDescription = null,
+            tint = TextDisabledLight,
+            modifier = Modifier.size(26.dp)
+        )
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Belum ada riwayat presensi",
+            fontFamily = CustomFontFamily,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextPrimaryLight
+        )
+        Text(
+            text = "Pilih bulan lain untuk melihat periode sebelumnya.",
+            fontFamily = CustomFontFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = TextSecondaryLight,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 3.dp)
+        )
+    }
+}
+
+@Composable
+private fun HistoryErrorCard(message: String, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Error.copy(alpha = 0.06f))
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_error_24),
+            contentDescription = null,
+            tint = Error,
+            modifier = Modifier.size(26.dp)
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Riwayat gagal dimuat",
+            fontFamily = CustomFontFamily,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = TextPrimaryLight
+        )
+        Text(
+            text = message,
+            fontFamily = CustomFontFamily,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = TextSecondaryLight,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 3.dp)
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(Primary)
+                .clickable { onRetry() }
+                .padding(horizontal = 16.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_refresh_24),
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(14.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = "Coba lagi",
+                fontFamily = CustomFontFamily,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White
+            )
         }
     }
+}
+
+// ---- presentation helpers ---------------------------------------------------
+
+private data class OutcomePresentation(val label: String, val color: Color)
+
+@Composable
+private fun AttendanceOutcome.presentation(): OutcomePresentation = when (this) {
+    AttendanceOutcome.PRESENT -> OutcomePresentation("Hadir", Success)
+    AttendanceOutcome.EXCUSED -> OutcomePresentation("Izin", Info)
+    AttendanceOutcome.ABSENT -> OutcomePresentation("Alpa", Error)
+    AttendanceOutcome.PENDING -> OutcomePresentation("Menunggu", WarningDark)
+}
+
+/**
+ * Only the exceptions, joined into one line. A day where nothing went sideways says nothing here,
+ * which is what makes the days that did stand out.
+ */
+private fun AttendanceRecord.flags(): String? {
+    val parts = buildList {
+        if (isLate && lateMinutes > 0) add("Terlambat $lateMinutes menit")
+        if (isEarlyLeave && earlyLeaveMinutes > 0) add("Pulang cepat $earlyLeaveMinutes menit")
+        if (missingCheckIn) add("Tanpa presensi masuk")
+        if (missingCheckOut) add("Tanpa presensi keluar")
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}
+
+private fun Int.asWorkDuration(): String {
+    val hours = this / 60
+    val minutes = this % 60
+    return if (hours > 0) "${hours}j ${minutes}m" else "${minutes}m"
+}
+
+private fun Long.format(pattern: String): String =
+    SimpleDateFormat(pattern, Locale("id", "ID")).format(this)
+
+/** ISO 8601 UTC to local "HH:mm". Returns null on anything unparseable rather than showing a guess. */
+private fun String.displayTime(): String? {
+    val patterns = listOf("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'")
+    val output = SimpleDateFormat("HH:mm", Locale.getDefault()).apply {
+        timeZone = TimeZone.getDefault()
+    }
+    patterns.forEach { pattern ->
+        runCatching {
+            val input = SimpleDateFormat(pattern, Locale.getDefault()).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+            }
+            input.parse(this)?.let { return output.format(it) }
+        }
+    }
+    return null
 }

@@ -67,6 +67,7 @@ val attendanceModule = module {
             clockInUseCase = get(),
             clockOutUseCase = get(),
             getAttendanceConfigUseCase = get(),
+            getAttendanceRecapUseCase = get(),
             createPresignedUrlUseCase = get(),
             uploadOkHttpClient = get(named("uploadOkHttpClient")),
             sessionRepository = get<SessionRepository>(),
@@ -76,5 +77,5 @@ val attendanceModule = module {
         )
     }
 
-    viewModel { AttendanceHistoryViewModel(get()) }
+    viewModel { AttendanceHistoryViewModel(get(), get()) }
 }

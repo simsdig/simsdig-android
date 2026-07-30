@@ -1,0 +1,364 @@
+package com.android.feature.attendance.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.theme.BackgroundBodySolid
+import com.android.core.designsystem.theme.CoreAppTheme
+import com.android.feature.attendance.domain.model.AttendanceConfig
+import com.android.feature.attendance.domain.model.AttendanceReason
+import com.android.feature.attendance.domain.model.AttendanceRecap
+import com.android.feature.attendance.domain.model.AttendanceSlot
+import com.android.feature.attendance.domain.model.PhotoPolicy
+import com.android.feature.attendance.domain.model.SlotKind
+import com.android.feature.attendance.domain.model.SlotState
+import com.android.feature.attendance.domain.model.SlotWindow
+import com.android.feature.attendance.ui.AttendanceRole
+import com.android.feature.attendance.ui.AttendanceUiState
+import com.android.feature.attendance.ui.LocationFetchState
+
+// ============================================================================
+// Previews for the redesigned presensi surfaces, on the real body colour so the
+// paper cards read the way they will in the app. Every state that changes the
+// hero's shape is here — the states are the design.
+// ============================================================================
+
+private val previewReasons = listOf(
+    AttendanceReason(id = "1", code = "IZIN", label = "Izin", requiresEvidence = false),
+    AttendanceReason(id = "2", code = "SAKIT", label = "Sakit", requiresEvidence = true),
+    AttendanceReason(id = "3", code = "DINAS", label = "Dinas luar / rapat", requiresEvidence = false),
+    AttendanceReason(id = "4", code = "DARURAT", label = "Keadaan darurat", requiresEvidence = true)
+)
+
+private fun previewWindow(
+    checkInOpenAt: String? = "06:30",
+    startAt: String? = "07:00",
+    checkInCloseAt: String? = "07:30",
+    checkOutOpenAt: String? = "15:00",
+    endAt: String? = "15:00",
+    checkOutCloseAt: String? = "16:30"
+) = SlotWindow(
+    checkInOpenAt = checkInOpenAt,
+    startAt = startAt,
+    checkInCloseAt = checkInCloseAt,
+    checkOutOpenAt = checkOutOpenAt,
+    endAt = endAt,
+    checkOutCloseAt = checkOutCloseAt
+)
+
+private fun previewSlot(
+    state: SlotState = SlotState.CHECK_IN,
+    photoPolicy: PhotoPolicy = PhotoPolicy.OPTIONAL,
+    window: SlotWindow = previewWindow()
+) = AttendanceSlot(
+    slotId = "slot-1",
+    code = "DAILY",
+    label = "Presensi Harian",
+    kind = SlotKind.DAILY,
+    requiresCheckOut = true,
+    requiresGeofence = true,
+    photoPolicy = photoPolicy,
+    window = window,
+    state = state,
+    outcome = null,
+    checkInAt = null,
+    checkOutAt = null
+)
+
+private fun previewState(
+    at: String = "06:52",
+    date: String = "Selasa, 7 Juli 2026",
+    slot: AttendanceSlot? = previewSlot(),
+    role: AttendanceRole = AttendanceRole.STUDENT,
+    insideZone: Boolean = true,
+    clockInTime: String? = null,
+    clockOutTime: String? = null,
+    locationState: LocationFetchState = LocationFetchState.Success,
+    accuracy: Float? = 12f,
+    mockLocation: Boolean = false,
+    selectedReason: AttendanceReason? = null,
+    reasonNote: String = "",
+    memo: String = ""
+): AttendanceUiState {
+    val (h, m) = at.split(':').map { it.toInt() }
+    return AttendanceUiState(
+        currentDate = date,
+        nowSecondOfDay = h * 3600 + m * 60,
+        config = AttendanceConfig(
+            serverTime = "2026-07-07T00:00:00.000Z",
+            timeZone = "Asia/Makassar",
+            zones = emptyList(),
+            slots = listOfNotNull(slot),
+            reasons = previewReasons
+        ),
+        activeSlot = slot,
+        role = role,
+        userName = "Fauzan Gifari",
+        locationState = locationState,
+        accuracy = accuracy,
+        isMockLocationDetected = mockLocation,
+        isUserInsideZone = insideZone,
+        hasClockedIn = clockInTime != null,
+        hasClockedOut = clockOutTime != null,
+        clockInTime = clockInTime,
+        clockOutTime = clockOutTime,
+        hasEnteredClockOutPeriod = slot?.state == SlotState.CHECK_OUT,
+        isWithinClockInWindow = slot?.state == SlotState.CHECK_IN,
+        isWithinClockOutWindow = slot?.state == SlotState.CHECK_OUT,
+        selectedReason = selectedReason,
+        reasonNote = reasonNote,
+        memo = memo
+    )
+}
+
+@Composable
+private fun PreviewCanvas(content: @Composable () -> Unit) {
+    CoreAppTheme {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(BackgroundBodySolid)
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            content()
+        }
+    }
+}
+
+@Preview(name = "Kartu presensi — alur normal", showBackground = true, widthDp = 380, heightDp = 1500)
+@Composable
+private fun DayArcCardHappyPathPreview() {
+    PreviewCanvas {
+        // Window open, inside the zone, nothing punched — the arc barely started.
+        DayArcCard(uiState = previewState(at = "06:52"), onRetryLocation = {})
+
+        // Past the start time: still actionable, now warning that it counts as late.
+        DayArcCard(uiState = previewState(at = "07:14"), onRetryLocation = {})
+
+        // Checked in, mid-day, waiting for the check-out window to open.
+        DayArcCard(
+            uiState = previewState(
+                at = "11:20",
+                slot = previewSlot(state = SlotState.NOT_OPEN),
+                clockInTime = "06:53"
+            ),
+            onRetryLocation = {}
+        )
+
+        // Check-out window open — the metric is time spent at school.
+        DayArcCard(
+            uiState = previewState(
+                at = "15:06",
+                slot = previewSlot(state = SlotState.CHECK_OUT),
+                clockInTime = "06:53"
+            ),
+            onRetryLocation = {}
+        )
+
+        // Done. Both beads filled, the marker gone, the day measured.
+        DayArcCard(
+            uiState = previewState(
+                at = "15:34",
+                slot = previewSlot(state = SlotState.DONE),
+                clockInTime = "06:53",
+                clockOutTime = "15:12"
+            ),
+            onRetryLocation = {}
+        )
+    }
+}
+
+@Preview(name = "Kartu presensi — kondisi tepi", showBackground = true, widthDp = 380, heightDp = 1500)
+@Composable
+private fun DayArcCardEdgeCasesPreview() {
+    PreviewCanvas {
+        // Outside the zone as a student: an exception, so it reads as one.
+        DayArcCard(uiState = previewState(insideZone = false), onRetryLocation = {})
+
+        // The same position as a teacher: routine dinas luar, reported in a neutral tone.
+        DayArcCard(
+            uiState = previewState(insideZone = false, role = AttendanceRole.TEACHER),
+            onRetryLocation = {}
+        )
+
+        // Before the window opens.
+        DayArcCard(
+            uiState = previewState(at = "05:40", slot = previewSlot(state = SlotState.NOT_OPEN)),
+            onRetryLocation = {}
+        )
+
+        // Missed entirely.
+        DayArcCard(
+            uiState = previewState(at = "17:40", slot = previewSlot(state = SlotState.CLOSED)),
+            onRetryLocation = {}
+        )
+
+        // Fake GPS: outranks every gate, and the strip is the retry.
+        DayArcCard(
+            uiState = previewState(mockLocation = true, locationState = LocationFetchState.Error),
+            onRetryLocation = {}
+        )
+
+        // No window times from the server — same words, no invented geometry.
+        DayArcCard(
+            uiState = previewState(
+                slot = previewSlot(
+                    window = previewWindow(
+                        checkInOpenAt = null,
+                        checkInCloseAt = null,
+                        endAt = null,
+                        checkOutCloseAt = null
+                    )
+                )
+            ),
+            onRetryLocation = {}
+        )
+    }
+}
+
+@Preview(name = "Syarat presensi", showBackground = true, widthDp = 380, heightDp = 900)
+@Composable
+private fun RequirementChecklistPreview() {
+    PreviewCanvas {
+        // Inside the zone, photo optional: just the two quiet rows.
+        RequirementChecklist(
+            uiState = previewState(),
+            onCapturePhoto = {},
+            onRemovePhoto = {},
+            onOpenReasonPicker = {},
+            onMemoChanged = {}
+        )
+
+        // Photo mandated by the slot's own policy.
+        RequirementChecklist(
+            uiState = previewState(slot = previewSlot(photoPolicy = PhotoPolicy.REQUIRED)),
+            onCapturePhoto = {},
+            onRemovePhoto = {},
+            onOpenReasonPicker = {},
+            onMemoChanged = {}
+        )
+
+        // Outside the zone, nothing chosen yet.
+        RequirementChecklist(
+            uiState = previewState(insideZone = false),
+            onCapturePhoto = {},
+            onRemovePhoto = {},
+            onOpenReasonPicker = {},
+            onMemoChanged = {}
+        )
+
+        // A reason that demands evidence, keterangan still empty.
+        RequirementChecklist(
+            uiState = previewState(insideZone = false, selectedReason = previewReasons[1]),
+            onCapturePhoto = {},
+            onRemovePhoto = {},
+            onOpenReasonPicker = {},
+            onMemoChanged = {}
+        )
+
+        // Satisfied, as a teacher — the group is titled for dinas luar.
+        RequirementChecklist(
+            uiState = previewState(
+                insideZone = false,
+                role = AttendanceRole.TEACHER,
+                selectedReason = previewReasons[1],
+                reasonNote = "Rapat dinas di Dinas Pendidikan Kota."
+            ),
+            onCapturePhoto = {},
+            onRemovePhoto = {},
+            onOpenReasonPicker = {},
+            onMemoChanged = {}
+        )
+    }
+}
+
+@Preview(name = "Action bar", showBackground = true, widthDp = 380, heightDp = 900)
+@Composable
+private fun AttendanceActionBarPreview() {
+    CoreAppTheme {
+        Column(
+            modifier = Modifier.fillMaxWidth().background(BackgroundBodySolid),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            // Ready: the label is the action and nothing else.
+            AttendanceActionBar(previewState(), {}, {}, {}, {})
+
+            // Not open yet: greyed out, and the note says when.
+            AttendanceActionBar(
+                previewState(at = "05:40", slot = previewSlot(state = SlotState.NOT_OPEN)),
+                {}, {}, {}, {}
+            )
+
+            // Outside the zone: live, because tapping does exactly what the label says.
+            AttendanceActionBar(previewState(insideZone = false), {}, {}, {}, {})
+
+            // Photo mandated: the button becomes the camera.
+            AttendanceActionBar(
+                previewState(slot = previewSlot(photoPolicy = PhotoPolicy.REQUIRED)),
+                {}, {}, {}, {}
+            )
+
+            // Check-out.
+            AttendanceActionBar(
+                previewState(
+                    at = "15:06",
+                    slot = previewSlot(state = SlotState.CHECK_OUT),
+                    clockInTime = "06:53"
+                ),
+                {}, {}, {}, {}
+            )
+
+            // Finished: a confirmation where the button was.
+            AttendanceActionBar(
+                previewState(
+                    at = "15:34",
+                    slot = previewSlot(state = SlotState.DONE),
+                    clockInTime = "06:53",
+                    clockOutTime = "15:12"
+                ),
+                {}, {}, {}, {}
+            )
+        }
+    }
+}
+
+@Preview(name = "Rekap bulan", showBackground = true, widthDp = 380, heightDp = 600)
+@Composable
+private fun MonthRecapCardPreview() {
+    PreviewCanvas {
+        MonthRecapCard(
+            recap = AttendanceRecap(
+                from = "2026-07-01",
+                to = "2026-07-31",
+                pending = 1,
+                present = 18,
+                excused = 2,
+                absent = 1,
+                late = 3,
+                total = 22
+            ),
+            monthLabel = "Juli 2026"
+        )
+
+        // A clean month: no absence segment to draw at all.
+        MonthRecapCard(
+            recap = AttendanceRecap(
+                from = "2026-06-01",
+                to = "2026-06-30",
+                present = 21,
+                total = 21
+            ),
+            monthLabel = "Juni 2026"
+        )
+
+        // Nothing recorded yet, or the endpoint failed.
+        MonthRecapCard(recap = null, monthLabel = "Agustus 2026")
+    }
+}
