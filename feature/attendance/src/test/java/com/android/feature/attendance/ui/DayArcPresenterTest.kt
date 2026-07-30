@@ -300,6 +300,74 @@ class DayArcPresenterTest {
     }
 
     @Test
+    fun `leaving from outside the zone is reported, not treated as ready to punch`() {
+        // The check-out gate is open and the day is measured, but the reader is outside the fence —
+        // saying "Siap presensi pulang" here would promise a punch that still needs a reason first.
+        val arc = DayArcPresenter.derive(
+            state(
+                at = "15:20",
+                slot = slot(state = SlotState.CHECK_OUT),
+                clockInTime = "06:42",
+                insideZone = false
+            )
+        )
+
+        assertEquals("Kamu di luar area sekolah", arc.headline)
+        assertEquals(ArcTone.WARNING, arc.tone)
+        // The stay so far is still worth showing — it's what the check-out will record.
+        assertEquals("8j 38m", arc.metric)
+    }
+
+    @Test
+    fun `dinas luar at the check-out gate reads as information for staff`() {
+        val arc = DayArcPresenter.derive(
+            state(
+                at = "15:20",
+                slot = slot(state = SlotState.CHECK_OUT),
+                clockInTime = "06:42",
+                insideZone = false,
+                role = AttendanceRole.TEACHER
+            )
+        )
+
+        assertEquals("Di luar area sekolah", arc.headline)
+        assertEquals(ArcTone.INFO, arc.tone)
+    }
+
+    @Test
+    fun `nothing is live when there is no span for the marker to travel`() {
+        val bare = slot(window = window(checkInOpenAt = null, checkOutCloseAt = null, endAt = null, checkInCloseAt = null))
+
+        val arc = DayArcPresenter.derive(state(at = "08:00", slot = bare))
+
+        assertFalse(arc.hasSpan)
+        assertFalse(arc.isLive)
+    }
+
+    @Test
+    fun `an open check-out gate is check-out mode even without a check-in stamp`() {
+        // A missed morning: the server closed the check-in gate unstamped and opened check-out. This
+        // file used to derive its own `hasClockedIn && !hasClockedOut`, which called that "Belum ada
+        // jadwal presensi" while the action bar — reading the shared predicate — offered a live
+        // "Presensi pulang" right underneath it. Both read AttendanceUiState.isCheckOutMode now.
+        val s = state(at = "15:20", slot = slot(state = SlotState.CHECK_OUT))
+        val arc = DayArcPresenter.derive(s)
+
+        assertTrue(s.isCheckOutMode)
+        assertEquals("Siap presensi pulang", arc.headline)
+        // No stamp to measure from, so there is no stay to report — but the gate is still offered.
+        assertNull(arc.metric)
+    }
+
+    @Test
+    fun `an unstamped morning reads as missed once the server opens check-out`() {
+        val arc = DayArcPresenter.derive(state(at = "15:20", slot = slot(state = SlotState.CHECK_OUT)))
+
+        val masuk = arc.gates.first { it.label == "masuk" }
+        assertEquals(GateStatus.MISSED, masuk.status)
+    }
+
+    @Test
     fun `unparseable window times are rejected rather than guessed`() {
         assertNull("".toSecondOfDay())
         assertNull("25:00".toSecondOfDay())

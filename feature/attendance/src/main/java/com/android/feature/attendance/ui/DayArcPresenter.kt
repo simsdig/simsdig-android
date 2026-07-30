@@ -109,7 +109,11 @@ object DayArcPresenter {
             null
         }
 
-        val isCheckOutMode = state.hasClockedIn && !state.hasClockedOut
+        // Read, never recomputed. This file used to derive its own `hasClockedIn && !hasClockedOut`,
+        // which disagreed with the shared predicate whenever the server opened the check-out gate
+        // without a check-in stamp (a missed morning): the action bar offered a live "Presensi
+        // pulang" while the card underneath it said "Belum ada jadwal presensi".
+        val isCheckOutMode = state.isCheckOutMode
         val outsideZoneTone = if (role.outsideZoneIsRoutine) ArcTone.INFO else ArcTone.WARNING
 
         // Location trouble outranks everything: none of the states below can be acted on without a
@@ -130,6 +134,17 @@ object DayArcPresenter {
                 caption = "di sekolah",
                 tone = ArcTone.NEUTRAL,
                 live = false
+            )
+
+            // Leaving from outside the zone needs a reason just like arriving from outside it does,
+            // so the card says where the reader stands rather than a flat "ready" they'd then be
+            // stopped on.
+            isCheckOutMode && slot?.state == SlotState.CHECK_OUT && !state.isUserInsideZone -> Verdict(
+                headline = if (role.outsideZoneIsRoutine) "Di luar area sekolah" else "Kamu di luar area sekolah",
+                metric = elapsedSeconds?.asDurationText(),
+                caption = elapsedSeconds?.let { "di sekolah" },
+                tone = outsideZoneTone,
+                live = true
             )
 
             isCheckOutMode && slot?.state == SlotState.CHECK_OUT -> Verdict(
@@ -211,9 +226,9 @@ object DayArcPresenter {
             metricCaption = verdict.caption,
             tone = verdict.tone,
             progress = progress,
-            // A live label on a day that has no span left to travel would animate a marker that
-            // can't move, so liveness needs both.
-            isLive = verdict.live,
+            // A live label on a day with no span would animate a marker that has nowhere to travel,
+            // so liveness genuinely needs both — it isn't enough for the comment to say so.
+            isLive = verdict.live && span != null,
             gates = gates,
             hasSpan = span != null
         )
@@ -268,6 +283,9 @@ object DayArcPresenter {
                 state.hasClockedIn -> GateStatus.PASSED
                 slot?.state == SlotState.CHECK_IN -> GateStatus.ACTIVE
                 slot?.state == SlotState.CLOSED || slot?.state == SlotState.DONE -> GateStatus.MISSED
+                // The server already moved on to the check-out gate and nothing was stamped here —
+                // the morning is gone, not still ahead of the reader.
+                slot?.state == SlotState.CHECK_OUT -> GateStatus.MISSED
                 state.hasClockedOut -> GateStatus.MISSED
                 else -> GateStatus.PENDING
             }

@@ -19,7 +19,12 @@ data class AttendanceHistoryUiState(
      */
     val recap: AttendanceRecap? = null,
     /** The period the summary covers, e.g. "Juli 2026". */
-    val recapPeriodLabel: String = ""
+    val recapPeriodLabel: String = "",
+    /**
+     * The school's timezone, so a punch reads the same here as on the attendance screen. Null until
+     * config lands (or if it fails), and the formatter falls back to the device's zone.
+     */
+    val timeZoneId: String? = null
 )
 
 sealed interface AttendanceHistoryEffect {

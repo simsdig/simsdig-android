@@ -7,6 +7,7 @@ import com.android.feature.attendance.domain.model.AttendanceReason
 import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.PhotoPolicy
+import com.android.feature.attendance.domain.model.SlotState
 
 data class AttendanceUiState(
     val isInitialLoading: Boolean = true,
@@ -117,9 +118,26 @@ data class AttendanceUiState(
     val isCheckOutMode: Boolean
         get() = hasClockedIn || (!hasClockedOut && hasEnteredClockOutPeriod)
 
-    /** The outside-zone bypass applies to check-in only, and only while today is still open. */
+    /**
+     * Nothing left to do today. The action bar and the requirement checklist both read this, so the
+     * bar can't report a finished day while the checklist is still asking for a photo.
+     */
+    val isDayComplete: Boolean
+        get() = hasClockedOut || activeSlot?.state == SlotState.DONE
+
+    /**
+     * A reason justifies a punch made from outside the zone — so it's needed whenever a punch is
+     * actually on offer from out there, at either gate.
+     *
+     * This used to read `!isCheckOutMode && …`, which made check-out from outside the zone
+     * unreachable: no reason row appeared, the action bar still offered a live "Presensi selesai",
+     * and the tap died in `performClockOut`'s inside-zone gate with a toast. Guru and tendik on
+     * dinas luar could check in and then never check out. The punch endpoint takes `reasonCode` on
+     * both gates (they share one request schema), so the bypass belongs on both.
+     */
     val requiresReason: Boolean
-        get() = !isCheckOutMode && !isUserInsideZone && !hasClockedIn && !hasClockedOut
+        get() = !isUserInsideZone && !isDayComplete &&
+            (activeSlot?.state == SlotState.CHECK_IN || activeSlot?.state == SlotState.CHECK_OUT)
 
     /**
      * A required photo counts the moment it's captured, not when it finishes uploading — a photo
