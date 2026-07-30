@@ -34,7 +34,6 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.letter.util.downloadFile
-import com.android.core.common.Constant
 import com.android.feature.letter.domain.model.LetterAttachment
 
 @Composable
@@ -139,9 +138,8 @@ fun LetterDetailsCard(
             url = previewUrl,
             fileName = previewFileName,
             onDismiss = { showPreview = false },
-            onDownload = {
-                val fullUrl = Constant.getAssetUrl(previewUrl)
-                downloadFile(context, fullUrl, previewFileName.substringAfterLast("/"))
+            onDownload = { downloadUrl ->
+                downloadFile(context, downloadUrl, previewFileName.substringAfterLast("/"))
                 showPreview = false
             }
         )

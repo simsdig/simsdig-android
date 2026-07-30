@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
+import com.android.feature.attendance.data.local.AttendanceEvidenceStore
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.remote.AttendanceApiService
 import com.android.feature.attendance.data.repository.AttendanceRepositoryImpl
@@ -27,6 +28,10 @@ import org.koin.dsl.module
 import retrofit2.Retrofit
 
 private val Context.attendanceQueueDataStore: DataStore<Preferences> by preferencesDataStore(name = "attendance_offline_queue")
+
+// Separate from the queue: the queue empties as punches land, while this outlives them by a day so
+// the screen can show what was sent. Mixing them in one file would make "clear the queue" ambiguous.
+private val Context.attendanceEvidenceDataStore: DataStore<Preferences> by preferencesDataStore(name = "attendance_punch_evidence")
 
 /**
  * Koin wiring for the attendance feature. Aggregated by :app in
@@ -52,6 +57,10 @@ val attendanceModule = module {
     single(named("attendanceQueueDataStore")) { androidContext().attendanceQueueDataStore }
     single { AttendanceOfflineQueueStore(get(named("attendanceQueueDataStore"))) }
     single { AttendancePhotoFileStore(androidContext()) }
+
+    // Evidence kept for today's punches (photo + note + declared status) — see AttendancePunchEvidence.
+    single(named("attendanceEvidenceDataStore")) { androidContext().attendanceEvidenceDataStore }
+    single { AttendanceEvidenceStore(get(named("attendanceEvidenceDataStore")), get()) }
     single { AttendanceOfflineScheduler(androidContext()) }
     single { AttendanceWorkerFactory() }
 
@@ -68,11 +77,13 @@ val attendanceModule = module {
             clockOutUseCase = get(),
             getAttendanceConfigUseCase = get(),
             getAttendanceRecapUseCase = get(),
+            getAttendanceRecordsUseCase = get(),
             createPresignedUrlUseCase = get(),
             uploadOkHttpClient = get(named("uploadOkHttpClient")),
             sessionRepository = get<SessionRepository>(),
             photoFileStore = get(),
             offlineQueueStore = get(),
+            evidenceStore = get(),
             offlineScheduler = get()
         )
     }

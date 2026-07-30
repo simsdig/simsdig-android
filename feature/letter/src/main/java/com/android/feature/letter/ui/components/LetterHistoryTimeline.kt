@@ -37,7 +37,6 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning
 import com.android.feature.letter.util.downloadFile
-import com.android.core.common.Constant
 import com.android.feature.letter.domain.model.History
 
 @Composable
@@ -330,9 +329,8 @@ private fun TimelineItem(
             url = previewUrl,
             fileName = previewFileName,
             onDismiss = { showPreview = false },
-            onDownload = {
-                val fullUrl = Constant.getAssetUrl(previewUrl)
-                downloadFile(context, fullUrl, previewFileName)
+            onDownload = { downloadUrl ->
+                downloadFile(context, downloadUrl, previewFileName)
                 showPreview = false
             }
         )

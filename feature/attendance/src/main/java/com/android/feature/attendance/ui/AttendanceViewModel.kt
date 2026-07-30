@@ -10,8 +10,10 @@ import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.attendance.domain.model.AttendanceConfig
+import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.model.AttendanceReason
+import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.LocationData
 import com.android.feature.attendance.domain.model.SlotKind
@@ -20,10 +22,13 @@ import com.android.feature.attendance.domain.usecase.ClockInUseCase
 import com.android.feature.attendance.domain.usecase.ClockOutUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecapUseCase
+import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
 import com.android.feature.attendance.domain.usecase.LateTolerance
 import com.android.feature.attendance.domain.usecase.ZoneDetector
+import com.android.feature.attendance.data.local.AttendanceEvidenceStore
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.local.AttendancePendingPunch
+import com.android.feature.attendance.data.local.AttendancePunchEvidence
 import com.android.feature.attendance.util.AttendancePhoto
 import com.android.feature.attendance.util.AttendancePhotoFileStore
 import com.android.feature.attendance.util.LocationService
@@ -65,11 +70,13 @@ class AttendanceViewModel(
     private val clockOutUseCase: ClockOutUseCase,
     private val getAttendanceConfigUseCase: GetAttendanceConfigUseCase,
     private val getAttendanceRecapUseCase: GetAttendanceRecapUseCase,
+    private val getAttendanceRecordsUseCase: GetAttendanceRecordsUseCase,
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
     private val uploadOkHttpClient: OkHttpClient,
     private val sessionRepository: SessionRepository,
     private val photoFileStore: AttendancePhotoFileStore,
     private val offlineQueueStore: AttendanceOfflineQueueStore,
+    private val evidenceStore: AttendanceEvidenceStore,
     private val offlineScheduler: AttendanceOfflineScheduler
 ) : ViewModel() {
 
@@ -83,6 +90,13 @@ class AttendanceViewModel(
         private const val TAG = "AttendanceViewModel"
         private val DEFAULT_TIMEZONE = TimeZone.getDefault().id
         private val HOUR_MINUTE = DateTimeFormatter.ofPattern("HH:mm", Locale("id", "ID"))
+
+        /**
+         * How many of today's rows to ask history for. One per slot, so a single day can only ever
+         * return a handful — but asking for exactly one would silently pick another slot's row on a
+         * multi-slot day.
+         */
+        private const val TODAY_RECORD_LIMIT = 5
     }
 
     // Server-time trust: an offset captured once per config fetch, applied on top of the
@@ -104,8 +118,10 @@ class AttendanceViewModel(
         loadIdentity()
         viewModelScope.launch {
             // Recap follows config rather than racing it: its month range is built in the school's
-            // timezone, which only the config knows.
+            // timezone, which only the config knows. Today's evidence follows for the same reason,
+            // plus it needs the slot the config picked.
             loadConfig()
+            refreshTodayEvidence()
             loadRecap()
         }
         startClock()
@@ -139,10 +155,7 @@ class AttendanceViewModel(
      * summary nobody asked to load.
      */
     private suspend fun loadRecap() {
-        val today = ZonedDateTime.ofInstant(
-            Instant.ofEpochMilli(System.currentTimeMillis() + serverTimeOffsetMillis),
-            displayZoneId
-        ).toLocalDate()
+        val today = nowInSchoolZone().toLocalDate()
         val monthStart = today.withDayOfMonth(1)
         val monthEnd = today.withDayOfMonth(today.lengthOfMonth())
         val periodLabel = monthStart.format(
@@ -163,10 +176,83 @@ class AttendanceViewModel(
         }
     }
 
+    /**
+     * Today's evidence: the note and declared status the server holds, plus the photo only this
+     * device has.
+     *
+     * The record comes from `/attendance/me/history` narrowed to today rather than from the punch
+     * response, so it survives a refresh, a relaunch and a punch made elsewhere — `/me/config` says
+     * *when* the punches happened and nothing about what was sent with them. The photo has no
+     * server-side source at all; see [AttendancePunchEvidence].
+     *
+     * Local evidence is read first and unconditionally: it needs no network, and a failed history
+     * call should still leave the photo on screen.
+     */
+    private suspend fun refreshTodayEvidence() {
+        val today = nowInSchoolZone().toLocalDate().toString()
+        val slotId = _uiState.value.activeSlot?.slotId
+
+        runCatching {
+            evidenceStore.pruneOtherDates(today)
+            evidenceStore.getForDate(today)
+        }.onSuccess { local ->
+            // A slot filter only when there is a slot to filter by — an entry saved for today's slot
+            // must not vanish because the config hasn't landed yet.
+            val forSlot = local.filter { slotId == null || it.slotId == slotId }
+            _uiState.update {
+                it.copy(
+                    checkInEvidence = forSlot.lastOrNull { entry -> entry.isCheckIn },
+                    checkOutEvidence = forSlot.lastOrNull { entry -> !entry.isCheckIn }
+                )
+            }
+            sweepOrphanedPhotos(local)
+        }.onFailure { e ->
+            Log.w(TAG, "Local punch evidence unavailable", e)
+        }
+
+        getAttendanceRecordsUseCase(page = 1, limit = TODAY_RECORD_LIMIT, from = today, to = today)
+            .collect { resource ->
+                when (resource) {
+                    is Resource.Success -> {
+                        val records = resource.data.orEmpty()
+                        val record = records.firstOrNull { it.slotId == slotId } ?: records.firstOrNull()
+                        _uiState.update { it.copy(todayRecord = record) }
+                    }
+                    // Best-effort, exactly like the recap: the card falls back to what the device
+                    // kept rather than raising a second error toast for a summary nobody asked for.
+                    is Resource.Error -> Log.w(TAG, "Today's record unavailable: ${resource.message}")
+                    else -> {}
+                }
+            }
+    }
+
+    /**
+     * Deletes stored photos nothing points at any more.
+     *
+     * The three owners of a path are today's evidence, the offline queue, and the capture currently
+     * in hand; a file outside all three is unreachable. Run alongside the evidence refresh because
+     * that is where the first of those lists is already being read.
+     */
+    private suspend fun sweepOrphanedPhotos(todayEvidence: List<AttendancePunchEvidence>) {
+        runCatching {
+            val keep = buildSet {
+                todayEvidence.forEach { entry -> entry.photoFilePath?.let(::add) }
+                offlineQueueStore.getAll().forEach { entry -> entry.localPhotoFilePath?.let(::add) }
+                _uiState.value.localPhotoFilePath?.let(::add)
+            }
+            photoFileStore.deleteUnreferenced(keep)
+        }.onFailure { e ->
+            Log.w(TAG, "Photo sweep skipped", e)
+        }
+    }
+
     // ---- Public intents (were MVI events) ------------------------------------
 
     fun loadAttendanceStatus() {
-        viewModelScope.launch { loadConfig() }
+        viewModelScope.launch {
+            loadConfig()
+            refreshTodayEvidence()
+        }
     }
 
     fun retryLocation() = fetchLocation()
@@ -243,7 +329,9 @@ class AttendanceViewModel(
             val locationJob = launch { refreshLocation() }
             configJob.join()
             locationJob.join()
-            // Follows config: the recap's month range is resolved in the school's timezone.
+            // Both follow config: the recap's month range and today's date are resolved in the
+            // school's timezone, and the evidence lookup needs the slot config picked.
+            refreshTodayEvidence()
             loadRecap()
             _uiState.update { it.copy(isRefreshing = false) }
         }
@@ -326,15 +414,11 @@ class AttendanceViewModel(
         val config = state.config ?: return
         val slot = state.activeSlot
 
-        val userLocation = LocationData(
-            latitude = latitude,
-            longitude = longitude,
-            accuracy = state.accuracy ?: 50f,
-            timestamp = System.currentTimeMillis()
-        )
-
-        val isInsideZone = slot?.requiresGeofence == false ||
-            ZoneDetector.isInsideAnyZone(userLocation, config.zones)
+        // Accuracy is deliberately not part of this: it belongs in the payload (the server stores it
+        // for audit) and in `LocationService`'s decision to accept a fix at all, but it used to widen
+        // the fence by its own value here — a boundary the server does not share.
+        val isInsideZone = !ZoneDetector.isGeofenceEnforced(slot, config.zones) ||
+            ZoneDetector.isInsideAnyZone(latitude, longitude, config.zones)
 
         _uiState.update {
             it.copy(
@@ -359,9 +443,12 @@ class AttendanceViewModel(
         // Symmetric with check-in: a reason is what makes a punch from outside the zone legitimate,
         // and the server accepts `reasonCode` on both gates. Requiring the zone here is what used to
         // trap anyone on dinas luar — checked in from outside, then unable to ever check out.
+        // The `requiresGeofence == false` escape this used to carry as well is gone: an unenforced
+        // geofence now reads as inside the zone at the one place that decides it
+        // ([updateZoneStatus]), so repeating the exception here only invited the two to disagree.
         val isClockOutEnabled = hasValidLocation &&
             slot?.state == SlotState.CHECK_OUT &&
-            (state.isUserInsideZone || slot.requiresGeofence == false || state.selectedReason != null)
+            (state.isUserInsideZone || state.selectedReason != null)
 
         _uiState.update {
             it.copy(
@@ -399,6 +486,18 @@ class AttendanceViewModel(
 
     private fun safeZoneId(timezone: String): ZoneId =
         runCatching { ZoneId.of(timezone) }.getOrElse { ZoneId.of(DEFAULT_TIMEZONE) }
+
+    /**
+     * "Now" as the school reckons it: the server-corrected instant read in the school's timezone.
+     *
+     * Every date this class derives goes through here — the recap's month range and the day the
+     * evidence is filed under alike. A phone in WIB at a WITA school is an hour from midnight away
+     * from filing a punch under the wrong date otherwise.
+     */
+    private fun nowInSchoolZone(): ZonedDateTime = ZonedDateTime.ofInstant(
+        Instant.ofEpochMilli(System.currentTimeMillis() + serverTimeOffsetMillis),
+        displayZoneId
+    )
 
     fun fetchLocation() {
         viewModelScope.launch { refreshLocation() }
@@ -477,16 +576,9 @@ class AttendanceViewModel(
         // Outside zone: a reason is mandatory, and some reasons additionally require a
         // written note — chosen inline on the card itself, validated here at submit time
         // (same pattern as the photo-required check below) rather than blocking the button.
-        if (!state.isUserInsideZone) {
-            val reason = state.selectedReason
-            if (reason == null) {
-                _effect.trySend(AttendanceEffect.ShowToast("Pilih alasan presensi terlebih dahulu", ToastType.WARNING))
-                return
-            }
-            if (reason.requiresEvidence && state.reasonNote.isBlank()) {
-                _effect.trySend(AttendanceEffect.ShowToast("Keterangan wajib diisi", ToastType.WARNING))
-                return
-            }
+        if (!state.isUserInsideZone && state.selectedReason == null) {
+            _effect.trySend(AttendanceEffect.ShowToast("Pilih status presensi terlebih dahulu", ToastType.WARNING))
+            return
         }
 
         // Photo presence (not upload completion) is what's mandatory — offline capture is still
@@ -520,16 +612,9 @@ class AttendanceViewModel(
         }
 
         // Leaving from outside the zone needs the same justification arriving from outside it does.
-        if (!state.isUserInsideZone) {
-            val reason = state.selectedReason
-            if (reason == null) {
-                _effect.trySend(AttendanceEffect.ShowToast("Pilih alasan presensi terlebih dahulu", ToastType.WARNING))
-                return
-            }
-            if (reason.requiresEvidence && state.reasonNote.isBlank()) {
-                _effect.trySend(AttendanceEffect.ShowToast("Keterangan wajib diisi", ToastType.WARNING))
-                return
-            }
+        if (!state.isUserInsideZone && state.selectedReason == null) {
+            _effect.trySend(AttendanceEffect.ShowToast("Pilih status presensi terlebih dahulu", ToastType.WARNING))
+            return
         }
 
         if (state.isPhotoRequired && state.capturedPhotoUri == null) {
@@ -591,23 +676,15 @@ class AttendanceViewModel(
             // inside the fence gets sent from outside it with no reasonCode, to be refused by the
             // server with a message that explains nothing. ZoneDetector tolerates GPS accuracy, so
             // two consecutive fixes near the boundary genuinely can disagree.
-            if (!_uiState.value.isUserInsideZone) {
-                val reason = _uiState.value.selectedReason
-                if (reason == null) {
-                    _uiState.update { it.copy(isSubmitting = false) }
-                    _effect.trySend(
-                        AttendanceEffect.ShowToast(
-                            "Lokasi terbaru ada di luar zona. Pilih alasan terlebih dahulu.",
-                            ToastType.WARNING
-                        )
+            if (!_uiState.value.isUserInsideZone && _uiState.value.selectedReason == null) {
+                _uiState.update { it.copy(isSubmitting = false) }
+                _effect.trySend(
+                    AttendanceEffect.ShowToast(
+                        "Lokasi terbaru ada di luar zona. Pilih status terlebih dahulu.",
+                        ToastType.WARNING
                     )
-                    return@launch
-                }
-                if (reason.requiresEvidence && intendedNote.isBlank()) {
-                    _uiState.update { it.copy(isSubmitting = false) }
-                    _effect.trySend(AttendanceEffect.ShowToast("Keterangan wajib diisi", ToastType.WARNING))
-                    return@launch
-                }
+                )
+                return@launch
             }
 
             // A photo captured while offline never got a key — if connectivity is back by the
@@ -655,13 +732,27 @@ class AttendanceViewModel(
                     is Resource.Loading -> {}
                     is Resource.Success -> {
                         val record = resource.data
+                        // Filed before the state below drops the path, and deliberately NOT deleted:
+                        // this photo is the only copy of what was just sent, since no /me payload
+                        // returns one. The store owns the file from here — it prunes it tomorrow.
+                        evidenceStore.save(
+                            AttendancePunchEvidence(
+                                date = record?.date?.takeIf { it.isNotBlank() }
+                                    ?: nowInSchoolZone().toLocalDate().toString(),
+                                slotId = slot.slotId,
+                                isCheckIn = isCheckIn,
+                                photoFilePath = state.localPhotoFilePath,
+                                note = request.note,
+                                reasonCode = state.selectedReason?.code,
+                                reasonLabel = state.selectedReason?.label,
+                                recordedAtEpochMillis = System.currentTimeMillis()
+                            )
+                        )
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
                                 lateMinutes = record?.lateMinutes ?: 0,
                                 lateMessage = if (record?.isLate == true) LateTolerance.generateLateMessage(record.lateMinutes) else "",
-                                checkInMemo = if (isCheckIn) (record?.note ?: intendedNote.ifBlank { null }) else it.checkInMemo,
-                                checkOutMemo = if (!isCheckIn) (record?.note ?: intendedNote.ifBlank { null }) else it.checkOutMemo,
                                 capturedPhotoUri = null,
                                 uploadedPhotoKey = null,
                                 localPhotoFilePath = null,
@@ -670,14 +761,14 @@ class AttendanceViewModel(
                                 reasonNote = ""
                             )
                         }
-                        val verb = if (isCheckIn) "masuk" else "keluar"
-                        val timeText = (if (isCheckIn) record?.checkInAt else record?.checkOutAt)?.extractTime()
-                        val successMessage = if (timeText != null) "Berhasil presensi $verb pada $timeText" else "Berhasil presensi $verb"
-                        _effect.trySend(AttendanceEffect.ShowToast(successMessage, ToastType.SUCCESS))
+                        _effect.trySend(
+                            AttendanceEffect.ShowToast(punchSuccessMessage(record, isCheckIn), ToastType.SUCCESS)
+                        )
                         if (record?.isLate == true) {
                             _effect.trySend(AttendanceEffect.ShowLateWarningDialog(record.lateMinutes))
                         }
                         loadConfig()
+                        refreshTodayEvidence()
                     }
                     is Resource.Error -> {
                         _uiState.update { it.copy(isSubmitting = false) }
@@ -722,6 +813,31 @@ class AttendanceViewModel(
                     is Resource.Idle -> {}
                 }
             }
+        }
+    }
+
+    /**
+     * What the punch actually became, not merely that it was accepted.
+     *
+     * Every punch used to be announced as "Berhasil presensi masuk", so a day the server recorded as
+     * Izin — exactly what declaring Sakit or Dinas Luar produces, since a reason's `effect` maps it
+     * to [AttendanceOutcome.EXCUSED] — was reported as an ordinary present. That mapping lives
+     * server-side and `effect` isn't in the mobile config at all, so the verdict is read from the
+     * record the punch returns rather than guessed from the reason that was chosen.
+     *
+     * Only a surprising verdict is named. A check-in leaves the day [AttendanceOutcome.PENDING] by
+     * definition — the day isn't over — and saying so on every ordinary morning would report a
+     * problem that isn't one.
+     */
+    private fun punchSuccessMessage(record: AttendanceRecord?, isCheckIn: Boolean): String {
+        val verb = if (isCheckIn) "masuk" else "keluar"
+        val at = (if (isCheckIn) record?.checkInAt else record?.checkOutAt)?.extractTime()
+        val whenText = if (at != null) " pada $at" else ""
+
+        return when (record?.outcome) {
+            AttendanceOutcome.EXCUSED, AttendanceOutcome.ABSENT ->
+                "Presensi $verb$whenText tercatat sebagai ${record.outcome.label}"
+            else -> "Berhasil presensi $verb$whenText"
         }
     }
 

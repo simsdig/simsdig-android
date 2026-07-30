@@ -29,19 +29,29 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.android.core.common.Constant
+import com.android.core.common.Resource
+import com.android.core.common.files.ResolveAssetUrlUseCase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import org.koin.compose.koinInject
 import java.io.File
 import java.io.FileOutputStream
 
-/** Downloads a PDF by URL to cache and renders each page. Resolves relative URLs via Constant. */
+/**
+ * Downloads a PDF to cache and renders each page.
+ *
+ * @param url the stored reference for the attachment. Course material and submission files can live
+ *   in a private bucket folder, whose CDN URL answers `403` — [ResolveAssetUrlUseCase] exchanges
+ *   those for a short-lived presigned URL and passes public assets straight through, so this plain
+ *   downloader never has to carry the session itself.
+ */
 @Composable
 fun PdfViewer(
     url: String,
     modifier: Modifier = Modifier,
+    resolveAssetUrl: ResolveAssetUrlUseCase = koinInject(),
 ) {
     val context = LocalContext.current
     var pdfFile by remember { mutableStateOf<File?>(null) }
@@ -49,18 +59,33 @@ fun PdfViewer(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(url) {
+        pdfFile = null
+        errorMessage = null
+        isLoading = true
+
         if (url.isBlank()) {
             isLoading = false
             return@LaunchedEffect
         }
+
+        val resolvedUrl = when (val result = resolveAssetUrl(url)) {
+            is Resource.Success -> result.data.orEmpty()
+            else -> {
+                errorMessage = result.message ?: "Gagal memuat PDF"
+                isLoading = false
+                return@LaunchedEffect
+            }
+        }
+
         withContext(Dispatchers.IO) {
             try {
-                val fullUrl = Constant.getAssetUrl(url)
-                val fileName = "lms_pdf_${fullUrl.hashCode()}.pdf"
+                // Named after the stored reference, not the resolved URL: a presigned URL carries a
+                // fresh signature on every resolve, so caching by it would re-download every open.
+                val fileName = "lms_pdf_${url.hashCode()}.pdf"
                 val file = File(context.cacheDir, fileName)
                 if (!file.exists() || file.length() == 0L) {
                     val client = OkHttpClient()
-                    val request = Request.Builder().url(fullUrl).build()
+                    val request = Request.Builder().url(resolvedUrl).build()
                     val response = client.newCall(request).execute()
                     if (!response.isSuccessful) throw Exception("Gagal mengunduh PDF: ${response.code}")
                     response.body?.byteStream()?.use { input ->
