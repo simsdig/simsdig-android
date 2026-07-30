@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecapUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
 import kotlinx.coroutines.channels.Channel
@@ -24,7 +25,8 @@ import java.util.Locale
  */
 class AttendanceHistoryViewModel(
     private val getAttendanceRecordsUseCase: GetAttendanceRecordsUseCase,
-    private val getAttendanceRecapUseCase: GetAttendanceRecapUseCase
+    private val getAttendanceRecapUseCase: GetAttendanceRecapUseCase,
+    private val getAttendanceConfigUseCase: GetAttendanceConfigUseCase
 ) : ViewModel() {
 
     companion object {
@@ -41,6 +43,31 @@ class AttendanceHistoryViewModel(
     init {
         loadHistory(page = 1)
         loadRecap()
+        loadTimeZone()
+    }
+
+    /**
+     * The school's timezone, so a punch reads the same here as it does on the attendance screen.
+     *
+     * Both screens used to format stamps in the *device's* zone, which was at least self-consistent;
+     * once the attendance screen started using the school's, this one had to follow or the same punch
+     * would show two different times on two screens of the same feature. Indonesia spans three zones,
+     * so a phone set to WIB looking at a WITA school is one setting away.
+     *
+     * Fetched rather than passed in, so entering this screen by any route gets the right answer. On
+     * failure the formatter falls back to the device zone, which is the old behaviour.
+     */
+    private fun loadTimeZone() {
+        viewModelScope.launch {
+            getAttendanceConfigUseCase().collect { resource ->
+                when (resource) {
+                    is Resource.Success ->
+                        _uiState.update { it.copy(timeZoneId = resource.data?.timeZone) }
+                    is Resource.Error -> Log.w(TAG, "Timezone unavailable: ${resource.message}")
+                    else -> {}
+                }
+            }
+        }
     }
 
     fun onMonthYearChanged(month: Int, year: Int) {

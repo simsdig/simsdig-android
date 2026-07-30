@@ -132,6 +132,17 @@ object DayArcPresenter {
                 live = false
             )
 
+            // Leaving from outside the zone needs a reason just like arriving from outside it does,
+            // so the card says where the reader stands rather than a flat "ready" they'd then be
+            // stopped on.
+            isCheckOutMode && slot?.state == SlotState.CHECK_OUT && !state.isUserInsideZone -> Verdict(
+                headline = if (role.outsideZoneIsRoutine) "Di luar area sekolah" else "Kamu di luar area sekolah",
+                metric = elapsedSeconds?.asDurationText(),
+                caption = elapsedSeconds?.let { "di sekolah" },
+                tone = outsideZoneTone,
+                live = true
+            )
+
             isCheckOutMode && slot?.state == SlotState.CHECK_OUT -> Verdict(
                 headline = "Siap presensi ${role.checkOutNoun}",
                 metric = elapsedSeconds?.asDurationText(),
@@ -211,9 +222,9 @@ object DayArcPresenter {
             metricCaption = verdict.caption,
             tone = verdict.tone,
             progress = progress,
-            // A live label on a day that has no span left to travel would animate a marker that
-            // can't move, so liveness needs both.
-            isLive = verdict.live,
+            // A live label on a day with no span would animate a marker that has nowhere to travel,
+            // so liveness genuinely needs both — it isn't enough for the comment to say so.
+            isLive = verdict.live && span != null,
             gates = gates,
             hasSpan = span != null
         )

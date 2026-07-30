@@ -101,7 +101,7 @@ fun AttendanceActionBar(
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            if (uiState.hasClockedOut || uiState.activeSlot?.state == SlotState.DONE) {
+            if (uiState.isDayComplete) {
                 FinishedStrip()
                 return@Column
             }
@@ -224,11 +224,16 @@ private fun actionPlan(uiState: AttendanceUiState): ActionPlan {
             background = Primary
         )
 
+        // A photo this device can't take is not a step the reader can complete, so it reads as a
+        // block with its real cause rather than a dead "Ambil foto" button.
+        !uiState.isPhotoSatisfied && !uiState.isCameraAvailable ->
+            blocked("Kamera tidak tersedia, dan presensi ini wajib berfoto. Hubungi admin sekolah.", errorInk)
+
         !uiState.isPhotoSatisfied -> ActionPlan(
             label = "Ambil foto",
             note = "Presensi ini wajib disertai foto.",
             noteTone = errorInk,
-            enabled = uiState.isCameraAvailable,
+            enabled = true,
             target = ActionTarget.CAMERA,
             background = Primary
         )
@@ -242,7 +247,10 @@ private fun actionPlan(uiState: AttendanceUiState): ActionPlan {
             background = eventualColour
         )
 
-        slot.state == SlotState.CHECK_IN -> ActionPlan(
+        // `!hasClockedIn` matters: after a punch lands, `isCheckOutMode` flips and the label becomes
+        // "Presensi pulang" — but if the server hasn't moved the slot off CHECK_IN yet, this branch
+        // would hand that label a check-in target and submit a duplicate punch.
+        slot.state == SlotState.CHECK_IN && !uiState.hasClockedIn -> ActionPlan(
             label = eventualLabel,
             note = null,
             noteTone = null,

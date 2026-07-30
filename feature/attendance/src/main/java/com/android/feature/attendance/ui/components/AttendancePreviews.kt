@@ -84,7 +84,8 @@ private fun previewState(
     mockLocation: Boolean = false,
     selectedReason: AttendanceReason? = null,
     reasonNote: String = "",
-    memo: String = ""
+    memo: String = "",
+    cameraAvailable: Boolean = true
 ): AttendanceUiState {
     val (h, m) = at.split(':').map { it.toInt() }
     return AttendanceUiState(
@@ -113,9 +114,23 @@ private fun previewState(
         isWithinClockOutWindow = slot?.state == SlotState.CHECK_OUT,
         selectedReason = selectedReason,
         reasonNote = reasonNote,
-        memo = memo
+        memo = memo,
+        isCameraAvailable = cameraAvailable
     )
 }
+
+/** The check-out gate, from outside the fence — the case that used to have no way through. */
+private fun leavingFromOutside(
+    role: AttendanceRole = AttendanceRole.TEACHER,
+    selectedReason: AttendanceReason? = null
+) = previewState(
+    at = "15:20",
+    slot = previewSlot(state = SlotState.CHECK_OUT),
+    role = role,
+    insideZone = false,
+    clockInTime = "06:53",
+    selectedReason = selectedReason
+)
 
 @Composable
 private fun PreviewCanvas(content: @Composable () -> Unit) {
@@ -200,6 +215,10 @@ private fun DayArcCardEdgeCasesPreview() {
             onRetryLocation = {}
         )
 
+        // Dinas luar leaving the site: the check-out gate is open but the reader is outside the
+        // fence, so the card reports that rather than a flat "ready".
+        DayArcCard(uiState = leavingFromOutside(), onRetryLocation = {})
+
         // Fake GPS: outranks every gate, and the strip is the retry.
         DayArcCard(
             uiState = previewState(mockLocation = true, locationState = LocationFetchState.Error),
@@ -263,6 +282,15 @@ private fun RequirementChecklistPreview() {
             onMemoChanged = {}
         )
 
+        // At the check-out gate from outside the fence: the reason row is offered here too.
+        RequirementChecklist(
+            uiState = leavingFromOutside(),
+            onCapturePhoto = {},
+            onRemovePhoto = {},
+            onOpenReasonPicker = {},
+            onMemoChanged = {}
+        )
+
         // Satisfied, as a teacher — the group is titled for dinas luar.
         RequirementChecklist(
             uiState = previewState(
@@ -311,6 +339,25 @@ private fun AttendanceActionBarPreview() {
                     at = "15:06",
                     slot = previewSlot(state = SlotState.CHECK_OUT),
                     clockInTime = "06:53"
+                ),
+                {}, {}, {}, {}
+            )
+
+            // Check-out from outside the fence: the button becomes the reason step instead of
+            // offering a punch that would be refused.
+            AttendanceActionBar(leavingFromOutside(), {}, {}, {}, {})
+
+            // Reason given — now it really is the check-out.
+            AttendanceActionBar(
+                leavingFromOutside(selectedReason = previewReasons[2]),
+                {}, {}, {}, {}
+            )
+
+            // Photo mandated but the camera is unavailable: blocked, with the actual cause.
+            AttendanceActionBar(
+                previewState(
+                    slot = previewSlot(photoPolicy = PhotoPolicy.REQUIRED),
+                    cameraAvailable = false
                 ),
                 {}, {}, {}, {}
             )

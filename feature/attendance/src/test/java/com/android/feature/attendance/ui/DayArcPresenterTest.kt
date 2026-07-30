@@ -300,6 +300,51 @@ class DayArcPresenterTest {
     }
 
     @Test
+    fun `leaving from outside the zone is reported, not treated as ready to punch`() {
+        // The check-out gate is open and the day is measured, but the reader is outside the fence —
+        // saying "Siap presensi pulang" here would promise a punch that still needs a reason first.
+        val arc = DayArcPresenter.derive(
+            state(
+                at = "15:20",
+                slot = slot(state = SlotState.CHECK_OUT),
+                clockInTime = "06:42",
+                insideZone = false
+            )
+        )
+
+        assertEquals("Kamu di luar area sekolah", arc.headline)
+        assertEquals(ArcTone.WARNING, arc.tone)
+        // The stay so far is still worth showing — it's what the check-out will record.
+        assertEquals("8j 38m", arc.metric)
+    }
+
+    @Test
+    fun `dinas luar at the check-out gate reads as information for staff`() {
+        val arc = DayArcPresenter.derive(
+            state(
+                at = "15:20",
+                slot = slot(state = SlotState.CHECK_OUT),
+                clockInTime = "06:42",
+                insideZone = false,
+                role = AttendanceRole.TEACHER
+            )
+        )
+
+        assertEquals("Di luar area sekolah", arc.headline)
+        assertEquals(ArcTone.INFO, arc.tone)
+    }
+
+    @Test
+    fun `nothing is live when there is no span for the marker to travel`() {
+        val bare = slot(window = window(checkInOpenAt = null, checkOutCloseAt = null, endAt = null, checkInCloseAt = null))
+
+        val arc = DayArcPresenter.derive(state(at = "08:00", slot = bare))
+
+        assertFalse(arc.hasSpan)
+        assertFalse(arc.isLive)
+    }
+
+    @Test
     fun `unparseable window times are rejected rather than guessed`() {
         assertNull("".toSecondOfDay())
         assertNull("25:00".toSecondOfDay())

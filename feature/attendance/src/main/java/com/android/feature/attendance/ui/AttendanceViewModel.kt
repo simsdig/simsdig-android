@@ -42,8 +42,8 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import java.text.SimpleDateFormat
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -81,16 +81,32 @@ class AttendanceViewModel(
     companion object {
         private const val TAG = "AttendanceViewModel"
         private val DEFAULT_TIMEZONE = TimeZone.getDefault().id
+        private val HOUR_MINUTE = DateTimeFormatter.ofPattern("HH:mm", Locale("id", "ID"))
     }
 
     // Server-time trust: an offset captured once per config fetch, applied on top of the
     // device's monotonic clock for the live per-second ticker — never the raw device wall clock.
     private var serverTimeOffsetMillis: Long = 0L
 
+    /**
+     * The school's own timezone, from the config. Every displayed time on this screen is resolved
+     * through it — the ticker, the recap's month range, and the punch stamps alike.
+     *
+     * The stamps used to be formatted in the *device's* timezone while the arc's "now" came from the
+     * school's, so a phone set to WIB looking at a WITA school placed the check-in bead an hour off
+     * and reported an hour of extra time at school (or, before check-out, a negative duration that
+     * made the metric disappear). Indonesia spans three zones, so this was one setting away.
+     */
+    private var displayZoneId: ZoneId = ZoneId.of(DEFAULT_TIMEZONE)
+
     init {
         loadIdentity()
-        loadConfig()
-        loadRecap()
+        viewModelScope.launch {
+            // Recap follows config rather than racing it: its month range is built in the school's
+            // timezone, which only the config knows.
+            loadConfig()
+            loadRecap()
+        }
         startClock()
     }
 
@@ -121,37 +137,36 @@ class AttendanceViewModel(
      * and the strip says it has nothing to show, rather than surfacing a second error toast for a
      * summary nobody asked to load.
      */
-    private fun loadRecap() {
-        viewModelScope.launch {
-            val zoneId = safeZoneId(_uiState.value.config?.timeZone ?: DEFAULT_TIMEZONE)
-            val today = ZonedDateTime.ofInstant(
-                Instant.ofEpochMilli(System.currentTimeMillis() + serverTimeOffsetMillis),
-                zoneId
-            ).toLocalDate()
-            val monthStart = today.withDayOfMonth(1)
-            val monthEnd = today.withDayOfMonth(today.lengthOfMonth())
-            val periodLabel = monthStart.format(
-                DateTimeFormatter.ofPattern("MMMM yyyy", Locale("id", "ID"))
-            )
+    private suspend fun loadRecap() {
+        val today = ZonedDateTime.ofInstant(
+            Instant.ofEpochMilli(System.currentTimeMillis() + serverTimeOffsetMillis),
+            displayZoneId
+        ).toLocalDate()
+        val monthStart = today.withDayOfMonth(1)
+        val monthEnd = today.withDayOfMonth(today.lengthOfMonth())
+        val periodLabel = monthStart.format(
+            DateTimeFormatter.ofPattern("MMMM yyyy", Locale("id", "ID"))
+        )
 
-            _uiState.update { it.copy(recapPeriodLabel = periodLabel) }
+        _uiState.update { it.copy(recapPeriodLabel = periodLabel) }
 
-            getAttendanceRecapUseCase(
-                from = monthStart.toString(),
-                to = monthEnd.toString()
-            ).collect { resource ->
-                when (resource) {
-                    is Resource.Success -> _uiState.update { it.copy(recap = resource.data) }
-                    is Resource.Error -> Log.w(TAG, "Recap unavailable: ${resource.message}")
-                    else -> {}
-                }
+        getAttendanceRecapUseCase(
+            from = monthStart.toString(),
+            to = monthEnd.toString()
+        ).collect { resource ->
+            when (resource) {
+                is Resource.Success -> _uiState.update { it.copy(recap = resource.data) }
+                is Resource.Error -> Log.w(TAG, "Recap unavailable: ${resource.message}")
+                else -> {}
             }
         }
     }
 
     // ---- Public intents (were MVI events) ------------------------------------
 
-    fun loadAttendanceStatus() = loadConfig()
+    fun loadAttendanceStatus() {
+        viewModelScope.launch { loadConfig() }
+    }
 
     fun retryLocation() = fetchLocation()
 
@@ -214,42 +229,46 @@ class AttendanceViewModel(
 
     // --------------------------------------------------------------------------
 
+    /**
+     * Pull-to-refresh used to `launch { loadConfig() }` and friends and then `join()` them — but each
+     * of those functions launched its own coroutine internally and returned immediately, so all three
+     * joins completed before a single request had left the device and the spinner vanished within a
+     * frame. They're suspend functions now, so this actually waits for the work it's reporting on.
+     */
     private fun performRefresh() {
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
             val configJob = launch { loadConfig() }
-            val locationJob = launch { fetchLocation() }
-            val recapJob = launch { loadRecap() }
+            val locationJob = launch { refreshLocation() }
             configJob.join()
             locationJob.join()
-            recapJob.join()
+            // Follows config: the recap's month range is resolved in the school's timezone.
+            loadRecap()
             _uiState.update { it.copy(isRefreshing = false) }
         }
     }
 
-    private fun loadConfig() {
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            getAttendanceConfigUseCase().collect { resource ->
-                when (resource) {
-                    is Resource.Loading -> {}
-                    is Resource.Success -> {
-                        resource.data?.let { applyConfig(it) }
-                        _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true) }
-                    }
-                    is Resource.Error -> {
-                        _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true) }
-                        _effect.trySend(
-                            AttendanceEffect.ShowToast(
-                                resource.message ?: "Gagal memuat data presensi",
-                                ToastType.ERROR
-                            )
-                        )
-                    }
-                    is Resource.Idle -> {}
+    private suspend fun loadConfig() {
+        _uiState.update { it.copy(isLoading = true) }
+        getAttendanceConfigUseCase().collect { resource ->
+            when (resource) {
+                is Resource.Loading -> {}
+                is Resource.Success -> {
+                    resource.data?.let { applyConfig(it) }
+                    _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true) }
                 }
-                updateInitialLoadingState()
+                is Resource.Error -> {
+                    _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true) }
+                    _effect.trySend(
+                        AttendanceEffect.ShowToast(
+                            resource.message ?: "Gagal memuat data presensi",
+                            ToastType.ERROR
+                        )
+                    )
+                }
+                is Resource.Idle -> {}
             }
+            updateInitialLoadingState()
         }
     }
 
@@ -257,6 +276,9 @@ class AttendanceViewModel(
         serverTimeOffsetMillis = runCatching {
             Instant.parse(config.serverTime).toEpochMilli() - System.currentTimeMillis()
         }.getOrDefault(0L)
+
+        // Set before any stamp below is formatted — extractTime() reads it.
+        displayZoneId = safeZoneId(config.timeZone)
 
         // Today is assumed to surface one DAILY slot — but if the server ever returns more than
         // one (multi-shift schedule, a stray PRAYER slot, a leftover test slot), blindly taking
@@ -333,9 +355,12 @@ class AttendanceViewModel(
             slot?.state == SlotState.CHECK_IN &&
             (state.isUserInsideZone || state.selectedReason != null)
 
+        // Symmetric with check-in: a reason is what makes a punch from outside the zone legitimate,
+        // and the server accepts `reasonCode` on both gates. Requiring the zone here is what used to
+        // trap anyone on dinas luar — checked in from outside, then unable to ever check out.
         val isClockOutEnabled = hasValidLocation &&
             slot?.state == SlotState.CHECK_OUT &&
-            (state.isUserInsideZone || slot.requiresGeofence == false)
+            (state.isUserInsideZone || slot.requiresGeofence == false || state.selectedReason != null)
 
         _uiState.update {
             it.copy(
@@ -352,11 +377,9 @@ class AttendanceViewModel(
             val timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss", localeId)
 
             while (isActive) {
-                val state = _uiState.value
-                val zoneId = safeZoneId(state.config?.timeZone ?: DEFAULT_TIMEZONE)
                 val now = ZonedDateTime.ofInstant(
                     Instant.ofEpochMilli(System.currentTimeMillis() + serverTimeOffsetMillis),
-                    zoneId
+                    displayZoneId
                 )
                 _uiState.update {
                     it.copy(
@@ -377,54 +400,56 @@ class AttendanceViewModel(
         runCatching { ZoneId.of(timezone) }.getOrElse { ZoneId.of(DEFAULT_TIMEZONE) }
 
     fun fetchLocation() {
-        viewModelScope.launch {
-            _uiState.update {
-                it.copy(
-                    locationState = LocationFetchState.Fetching,
-                    showMockLocationDialog = false,
-                    locationErrorMessage = null
-                )
-            }
+        viewModelScope.launch { refreshLocation() }
+    }
 
-            when (val result = locationService.getCurrentLocation()) {
-                is Resource.Success -> {
-                    val location = result.data ?: return@launch
-                    _uiState.update {
-                        it.copy(
-                            locationState = LocationFetchState.Success,
-                            hasLoadedLocation = true,
-                            latitude = location.latitude,
-                            longitude = location.longitude,
-                            accuracy = location.accuracy,
-                            isMockLocationDetected = false,
-                            showMockLocationDialog = false,
-                            locationErrorMessage = null
-                        )
-                    }
-                    updateInitialLoadingState()
-                    updateZoneStatus(location.latitude, location.longitude)
-                }
-                is Resource.Error -> {
-                    val isMockLocation = result.data?.isMock == true || result.message == LocationService.MOCK_LOCATION_ERROR_MESSAGE
-                    _uiState.update {
-                        it.copy(
-                            locationState = LocationFetchState.Error,
-                            hasLoadedLocation = true,
-                            latitude = result.data?.latitude,
-                            longitude = result.data?.longitude,
-                            accuracy = result.data?.accuracy,
-                            isMockLocationDetected = isMockLocation,
-                            showMockLocationDialog = isMockLocation,
-                            locationErrorMessage = result.message
-                        )
-                    }
-                    updateInitialLoadingState()
-                    _effect.trySend(
-                        AttendanceEffect.ShowToast(result.message ?: "Gagal mengambil lokasi", ToastType.ERROR)
+    private suspend fun refreshLocation() {
+        _uiState.update {
+            it.copy(
+                locationState = LocationFetchState.Fetching,
+                showMockLocationDialog = false,
+                locationErrorMessage = null
+            )
+        }
+
+        when (val result = locationService.getCurrentLocation()) {
+            is Resource.Success -> {
+                val location = result.data ?: return
+                _uiState.update {
+                    it.copy(
+                        locationState = LocationFetchState.Success,
+                        hasLoadedLocation = true,
+                        latitude = location.latitude,
+                        longitude = location.longitude,
+                        accuracy = location.accuracy,
+                        isMockLocationDetected = false,
+                        showMockLocationDialog = false,
+                        locationErrorMessage = null
                     )
                 }
-                else -> {}
+                updateInitialLoadingState()
+                updateZoneStatus(location.latitude, location.longitude)
             }
+            is Resource.Error -> {
+                val isMockLocation = result.data?.isMock == true || result.message == LocationService.MOCK_LOCATION_ERROR_MESSAGE
+                _uiState.update {
+                    it.copy(
+                        locationState = LocationFetchState.Error,
+                        hasLoadedLocation = true,
+                        latitude = result.data?.latitude,
+                        longitude = result.data?.longitude,
+                        accuracy = result.data?.accuracy,
+                        isMockLocationDetected = isMockLocation,
+                        showMockLocationDialog = isMockLocation,
+                        locationErrorMessage = result.message
+                    )
+                }
+                updateInitialLoadingState()
+                _effect.trySend(
+                    AttendanceEffect.ShowToast(result.message ?: "Gagal mengambil lokasi", ToastType.ERROR)
+                )
+            }
+            else -> {}
         }
     }
 
@@ -476,8 +501,14 @@ class AttendanceViewModel(
     private fun performClockOut() {
         val state = _uiState.value
         val slot = state.activeSlot
+        val hasValidLocation = state.locationState == LocationFetchState.Success && !state.isMockLocationDetected
 
-        if (slot == null || !state.isClockOutEnabled) {
+        // Same reasoning as performClockIn: gating on `isClockOutEnabled` would also demand a zone
+        // (or an already-picked reason), which makes the reason/note validation below unreachable on
+        // the first tap that needs it.
+        val isEligibleToClockOut = hasValidLocation && slot?.state == SlotState.CHECK_OUT
+
+        if (slot == null || !isEligibleToClockOut) {
             _effect.trySend(AttendanceEffect.ShowToast(clockOutDisabledMessage(state), ToastType.ERROR))
             return
         }
@@ -485,6 +516,19 @@ class AttendanceViewModel(
         if (state.isMockLocationDetected) {
             handleMockLocationBlocked(state.locationErrorMessage)
             return
+        }
+
+        // Leaving from outside the zone needs the same justification arriving from outside it does.
+        if (!state.isUserInsideZone) {
+            val reason = state.selectedReason
+            if (reason == null) {
+                _effect.trySend(AttendanceEffect.ShowToast("Pilih alasan presensi terlebih dahulu", ToastType.WARNING))
+                return
+            }
+            if (reason.requiresEvidence && state.reasonNote.isBlank()) {
+                _effect.trySend(AttendanceEffect.ShowToast("Keterangan wajib diisi", ToastType.WARNING))
+                return
+            }
         }
 
         if (state.isPhotoRequired && state.capturedPhotoUri == null) {
@@ -633,28 +677,16 @@ class AttendanceViewModel(
         }
     }
 
-    /** Parses an ISO 8601 UTC timestamp and formats it as local time (HH:mm). */
-    private fun String.extractTime(): String? {
-        return try {
-            val inputFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.getDefault())
-            inputFormat.timeZone = TimeZone.getTimeZone("UTC")
-            val outputFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-            outputFormat.timeZone = TimeZone.getDefault()
-            val date = inputFormat.parse(this)
-            date?.let { outputFormat.format(it) }
-        } catch (e: Exception) {
-            try {
-                val fallbackFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.getDefault())
-                fallbackFormat.timeZone = TimeZone.getTimeZone("UTC")
-                val outputFormat = SimpleDateFormat("HH:mm", Locale.getDefault())
-                outputFormat.timeZone = TimeZone.getDefault()
-                val date = fallbackFormat.parse(this)
-                date?.let { outputFormat.format(it) }
-            } catch (e2: Exception) {
-                null
-            }
-        }
-    }
+    /**
+     * An ISO 8601 instant as "HH:mm" **in the school's timezone** — the same zone the ticker and the
+     * day arc run on. Formatting these in the device's zone instead is what put the check-in bead an
+     * hour off the arc for a phone whose timezone doesn't match the school's.
+     */
+    private fun String.extractTime(): String? = runCatching {
+        OffsetDateTime.parse(this).atZoneSameInstant(displayZoneId)
+    }.recoverCatching {
+        Instant.parse(this).atZone(displayZoneId)
+    }.getOrNull()?.format(HOUR_MINUTE)
 
     private fun clockInDisabledMessage(state: AttendanceUiState): String {
         return when {
@@ -675,7 +707,8 @@ class AttendanceViewModel(
             state.hasClockedOut -> "Anda sudah presensi keluar hari ini"
             state.activeSlot?.state == SlotState.CLOSED -> "Presensi keluar sudah ditutup"
             state.activeSlot?.state == SlotState.NOT_OPEN -> "Belum waktunya presensi keluar"
-            !state.isUserInsideZone -> "Anda di luar zona presensi"
+            !state.isUserInsideZone && state.selectedReason == null ->
+                "Anda di luar zona. Pilih alasan terlebih dahulu"
             else -> "Presensi keluar tidak dapat dilakukan saat ini"
         }
     }

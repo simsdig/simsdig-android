@@ -75,10 +75,11 @@ fun RequirementChecklist(
     modifier: Modifier = Modifier
 ) {
     val showReason = uiState.requiresReason
-    // Once today is closed there is nothing left to satisfy, so the whole group goes away rather
-        // than lingering as a read-only form.
-    val showPhoto = !uiState.hasClockedOut
-    val showMemo = !uiState.hasClockedOut && !showReason
+    // Once today is done there is nothing left to satisfy, so the whole group goes away rather than
+    // lingering as a read-only form. Same predicate the action bar uses, so the bar can't be
+    // reporting a finished day while these rows still ask for things.
+    val showPhoto = !uiState.isDayComplete
+    val showMemo = !uiState.isDayComplete && !showReason
 
     if (!showReason && !showPhoto && !showMemo) return
 

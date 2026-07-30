@@ -77,5 +77,5 @@ val attendanceModule = module {
         )
     }
 
-    viewModel { AttendanceHistoryViewModel(get(), get()) }
+    viewModel { AttendanceHistoryViewModel(get(), get(), get()) }
 }

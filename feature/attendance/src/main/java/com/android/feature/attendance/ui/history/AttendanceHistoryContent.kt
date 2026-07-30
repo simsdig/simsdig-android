@@ -51,8 +51,11 @@ import com.android.feature.attendance.ui.components.MonthYearPicker
 import com.android.feature.attendance.ui.components.TopBarGeneral
 import com.android.feature.attendance.util.DateUtils
 import java.text.SimpleDateFormat
+import java.time.Instant
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.TimeZone
 
 // ============================================================================
 // RIWAYAT PRESENSI
@@ -115,7 +118,7 @@ fun AttendanceHistoryContent(
                         SectionLabel("RINCIAN HARIAN")
 
                         uiState.attendanceRecords.forEachIndexed { index, record ->
-                            AttendanceHistoryRow(record = record)
+                            AttendanceHistoryRow(record = record, zoneId = uiState.timeZoneId)
 
                             if (index == uiState.attendanceRecords.lastIndex - 2 &&
                                 !uiState.isEndReached &&
@@ -175,7 +178,11 @@ private fun SectionLabel(text: String) {
  * not as two independent stamps in two separate boxes.
  */
 @Composable
-private fun AttendanceHistoryRow(record: AttendanceRecord, modifier: Modifier = Modifier) {
+private fun AttendanceHistoryRow(
+    record: AttendanceRecord,
+    zoneId: String?,
+    modifier: Modifier = Modifier
+) {
     val millis = DateUtils.parseIsoToMillis(record.date)
     val outcome = record.outcome.presentation()
 
@@ -209,7 +216,7 @@ private fun AttendanceHistoryRow(record: AttendanceRecord, modifier: Modifier = 
 
             Spacer(Modifier.height(3.dp))
 
-            TimeSpan(record = record)
+            TimeSpan(record = record, zoneId = zoneId)
 
             val flags = record.flags()
             if (flags != null) {
@@ -268,9 +275,9 @@ private fun DateBlock(millis: Long, tint: Color) {
 }
 
 @Composable
-private fun TimeSpan(record: AttendanceRecord) {
-    val checkIn = record.checkInAt?.displayTime()
-    val checkOut = record.checkOutAt?.displayTime()
+private fun TimeSpan(record: AttendanceRecord, zoneId: String?) {
+    val checkIn = record.checkInAt?.displayTime(zoneId)
+    val checkOut = record.checkOutAt?.displayTime(zoneId)
 
     if (checkIn == null && checkOut == null) {
         Text(
@@ -484,19 +491,15 @@ private fun Int.asWorkDuration(): String {
 private fun Long.format(pattern: String): String =
     SimpleDateFormat(pattern, Locale("id", "ID")).format(this)
 
-/** ISO 8601 UTC to local "HH:mm". Returns null on anything unparseable rather than showing a guess. */
-private fun String.displayTime(): String? {
-    val patterns = listOf("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'")
-    val output = SimpleDateFormat("HH:mm", Locale.getDefault()).apply {
-        timeZone = TimeZone.getDefault()
-    }
-    patterns.forEach { pattern ->
-        runCatching {
-            val input = SimpleDateFormat(pattern, Locale.getDefault()).apply {
-                timeZone = TimeZone.getTimeZone("UTC")
-            }
-            input.parse(this)?.let { return output.format(it) }
-        }
-    }
-    return null
+/**
+ * An ISO 8601 instant as "HH:mm" in [zoneId] — the school's timezone, so a punch reads the same here
+ * as it does on the attendance screen. Falls back to the device's zone when config hasn't landed.
+ * Returns null on anything unparseable rather than showing a guess.
+ */
+private fun String.displayTime(zoneId: String?): String? {
+    val zone = runCatching { ZoneId.of(zoneId) }.getOrElse { ZoneId.systemDefault() }
+    return runCatching { OffsetDateTime.parse(this).atZoneSameInstant(zone) }
+        .recoverCatching { Instant.parse(this).atZone(zone) }
+        .getOrNull()
+        ?.format(DateTimeFormatter.ofPattern("HH:mm", Locale("id", "ID")))
 }
