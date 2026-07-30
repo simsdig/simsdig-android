@@ -541,6 +541,13 @@ class AttendanceViewModel(
 
     private fun submitPunch(slot: AttendanceSlot, isCheckIn: Boolean) {
         viewModelScope.launch {
+            // What the reader actually typed, captured before the fresh fix below can erase it:
+            // `updateZoneStatus` blanks `reasonNote` the moment a fix lands inside the zone, and the
+            // general `memo` field is hidden while the reason row is showing — so the fallback the
+            // request used to take was a field that is always empty in this flow. A note that took
+            // effort to write was disappearing between the tap and the payload.
+            val intendedNote = _uiState.value.reasonNote.ifBlank { _uiState.value.memo }
+
             _uiState.update { it.copy(isSubmitting = true, locationState = LocationFetchState.Fetching) }
 
             val freshLocation = when (val locResult = locationService.getCurrentLocation()) {
@@ -577,6 +584,31 @@ class AttendanceViewModel(
                 return@launch
             }
 
+            // The gates in performClockIn/Out ran against the fix the screen was already holding.
+            // This is the fix actually being submitted, and `updateZoneStatus` has just re-judged the
+            // zone from it — so the outside-zone rule has to be re-checked here or a punch validated
+            // inside the fence gets sent from outside it with no reasonCode, to be refused by the
+            // server with a message that explains nothing. ZoneDetector tolerates GPS accuracy, so
+            // two consecutive fixes near the boundary genuinely can disagree.
+            if (!_uiState.value.isUserInsideZone) {
+                val reason = _uiState.value.selectedReason
+                if (reason == null) {
+                    _uiState.update { it.copy(isSubmitting = false) }
+                    _effect.trySend(
+                        AttendanceEffect.ShowToast(
+                            "Lokasi terbaru ada di luar zona. Pilih alasan terlebih dahulu.",
+                            ToastType.WARNING
+                        )
+                    )
+                    return@launch
+                }
+                if (reason.requiresEvidence && intendedNote.isBlank()) {
+                    _uiState.update { it.copy(isSubmitting = false) }
+                    _effect.trySend(AttendanceEffect.ShowToast("Keterangan wajib diisi", ToastType.WARNING))
+                    return@launch
+                }
+            }
+
             // A photo captured while offline never got a key — if connectivity is back by the
             // time the user actually taps submit, retry the upload once so the fast path (a key
             // sent directly) still wins over deferring to the offline queue.
@@ -586,10 +618,6 @@ class AttendanceViewModel(
             }
 
             val state = _uiState.value
-            // The reason's own justification wins over the general note when a reason is active
-            // (outside-zone flow) — they're independent fields now, only one of them is ever the
-            // "note" this particular punch actually means.
-            val effectiveNote = if (state.selectedReason != null) state.reasonNote else state.memo
             val request = AttendancePunchRequest(
                 slotId = slot.slotId,
                 latitude = freshLocation.latitude,
@@ -597,7 +625,7 @@ class AttendanceViewModel(
                 accuracyMeters = freshLocation.accuracy,
                 photoKey = state.uploadedPhotoKey,
                 reasonCode = state.selectedReason?.code,
-                note = effectiveNote.ifBlank { null },
+                note = intendedNote.ifBlank { null },
                 clientRequestId = UUID.randomUUID().toString()
             )
 
@@ -612,8 +640,8 @@ class AttendanceViewModel(
                                 isSubmitting = false,
                                 lateMinutes = record?.lateMinutes ?: 0,
                                 lateMessage = if (record?.isLate == true) LateTolerance.generateLateMessage(record.lateMinutes) else "",
-                                checkInMemo = if (isCheckIn) (record?.note ?: effectiveNote.ifBlank { null }) else it.checkInMemo,
-                                checkOutMemo = if (!isCheckIn) (record?.note ?: effectiveNote.ifBlank { null }) else it.checkOutMemo,
+                                checkInMemo = if (isCheckIn) (record?.note ?: intendedNote.ifBlank { null }) else it.checkInMemo,
+                                checkOutMemo = if (!isCheckIn) (record?.note ?: intendedNote.ifBlank { null }) else it.checkOutMemo,
                                 capturedPhotoUri = null,
                                 uploadedPhotoKey = null,
                                 localPhotoFilePath = null,

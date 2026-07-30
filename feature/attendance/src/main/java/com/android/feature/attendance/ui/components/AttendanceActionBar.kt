@@ -209,6 +209,15 @@ private fun actionPlan(uiState: AttendanceUiState): ActionPlan {
             blocked("Waktu $what hari ini sudah ditutup.", errorInk)
         }
 
+        // Neither gate is actually on offer — typically a punch that landed while the server still
+        // reports the old slot state. This has to outrank the requirement rows below it: those ask
+        // for a reason or a photo to unlock a button that no branch would hand a target anyway, so
+        // the reader would fill them in and *then* meet a dead button. The `!hasClockedIn` guard on
+        // the check-in branch further down only holds if nothing jumps the queue ahead of it.
+        !(isCheckOut && slot.state == SlotState.CHECK_OUT) &&
+            !(!isCheckOut && slot.state == SlotState.CHECK_IN) ->
+            blocked("Presensi belum bisa dilakukan sekarang.", mutedInk)
+
         // A reason is the first thing a punch from outside the zone needs, and the button becomes
         // the step that provides it rather than greying out and waiting for a toast to explain.
         !uiState.isReasonSatisfied -> ActionPlan(
@@ -247,9 +256,10 @@ private fun actionPlan(uiState: AttendanceUiState): ActionPlan {
             background = eventualColour
         )
 
-        // `!hasClockedIn` matters: after a punch lands, `isCheckOutMode` flips and the label becomes
-        // "Presensi pulang" — but if the server hasn't moved the slot off CHECK_IN yet, this branch
-        // would hand that label a check-in target and submit a duplicate punch.
+        // `!hasClockedIn` restates what the gate guard above already established, and stays as the
+        // local statement of the rule: after a punch lands, `isCheckOutMode` flips and the label
+        // becomes "Presensi pulang" — handing that label a check-in target here would submit a
+        // duplicate punch.
         slot.state == SlotState.CHECK_IN && !uiState.hasClockedIn -> ActionPlan(
             label = eventualLabel,
             note = null,

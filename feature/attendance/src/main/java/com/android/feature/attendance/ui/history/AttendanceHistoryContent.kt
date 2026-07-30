@@ -56,6 +56,7 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.TimeZone
 
 // ============================================================================
 // RIWAYAT PRESENSI
@@ -194,7 +195,7 @@ private fun AttendanceHistoryRow(
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        DateBlock(millis = millis, tint = outcome.color)
+        DateBlock(millis = millis, tint = outcome.color, zoneId = zoneId)
 
         Spacer(Modifier.width(12.dp))
 
@@ -205,7 +206,7 @@ private fun AttendanceHistoryRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = millis.format("EEEE"),
+                    text = millis.format("EEEE", zoneId),
                     fontFamily = CustomFontFamily,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
@@ -246,7 +247,7 @@ private fun AttendanceHistoryRow(
 }
 
 @Composable
-private fun DateBlock(millis: Long, tint: Color) {
+private fun DateBlock(millis: Long, tint: Color, zoneId: String?) {
     Column(
         modifier = Modifier
             .size(width = 44.dp, height = 46.dp)
@@ -256,7 +257,7 @@ private fun DateBlock(millis: Long, tint: Color) {
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = millis.format("d"),
+            text = millis.format("d", zoneId),
             fontFamily = CustomFontFamily,
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
@@ -264,7 +265,7 @@ private fun DateBlock(millis: Long, tint: Color) {
             style = TextStyle(fontFeatureSettings = "tnum")
         )
         Text(
-            text = millis.format("MMM").uppercase(),
+            text = millis.format("MMM", zoneId).uppercase(),
             fontFamily = CustomFontFamily,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
@@ -488,8 +489,28 @@ private fun Int.asWorkDuration(): String {
     return if (hours > 0) "${hours}j ${minutes}m" else "${minutes}m"
 }
 
-private fun Long.format(pattern: String): String =
-    SimpleDateFormat(pattern, Locale("id", "ID")).format(this)
+/**
+ * A date part in [zoneId] — the school's timezone, the same one [displayTime] resolves the stamps
+ * through. Formatting the day in the device's zone while the times beside it used the school's is the
+ * half of the timezone fix that got missed: a record stamped at UTC midnight renders as the previous
+ * day on any device west of UTC, directly under a check-in time that says otherwise.
+ */
+private fun Long.format(pattern: String, zoneId: String?): String =
+    SimpleDateFormat(pattern, Locale("id", "ID"))
+        .apply { timeZone = zoneId.asTimeZone() }
+        .format(this)
+
+/**
+ * The school's zone, or the device's while config hasn't landed. One resolver for both the dates and
+ * the times on this screen, so the two can't drift back apart.
+ *
+ * Deliberately not [TimeZone.getTimeZone], which answers GMT for anything it doesn't recognise —
+ * silently, and seven hours off for this audience. [ZoneId.of] throws on garbage instead.
+ */
+private fun String?.asZoneId(): ZoneId =
+    runCatching { ZoneId.of(this) }.getOrElse { ZoneId.systemDefault() }
+
+private fun String?.asTimeZone(): TimeZone = TimeZone.getTimeZone(asZoneId())
 
 /**
  * An ISO 8601 instant as "HH:mm" in [zoneId] — the school's timezone, so a punch reads the same here
@@ -497,7 +518,7 @@ private fun Long.format(pattern: String): String =
  * Returns null on anything unparseable rather than showing a guess.
  */
 private fun String.displayTime(zoneId: String?): String? {
-    val zone = runCatching { ZoneId.of(zoneId) }.getOrElse { ZoneId.systemDefault() }
+    val zone = zoneId.asZoneId()
     return runCatching { OffsetDateTime.parse(this).atZoneSameInstant(zone) }
         .recoverCatching { Instant.parse(this).atZone(zone) }
         .getOrNull()

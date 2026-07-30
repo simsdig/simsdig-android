@@ -109,7 +109,11 @@ object DayArcPresenter {
             null
         }
 
-        val isCheckOutMode = state.hasClockedIn && !state.hasClockedOut
+        // Read, never recomputed. This file used to derive its own `hasClockedIn && !hasClockedOut`,
+        // which disagreed with the shared predicate whenever the server opened the check-out gate
+        // without a check-in stamp (a missed morning): the action bar offered a live "Presensi
+        // pulang" while the card underneath it said "Belum ada jadwal presensi".
+        val isCheckOutMode = state.isCheckOutMode
         val outsideZoneTone = if (role.outsideZoneIsRoutine) ArcTone.INFO else ArcTone.WARNING
 
         // Location trouble outranks everything: none of the states below can be acted on without a
@@ -279,6 +283,9 @@ object DayArcPresenter {
                 state.hasClockedIn -> GateStatus.PASSED
                 slot?.state == SlotState.CHECK_IN -> GateStatus.ACTIVE
                 slot?.state == SlotState.CLOSED || slot?.state == SlotState.DONE -> GateStatus.MISSED
+                // The server already moved on to the check-out gate and nothing was stamped here —
+                // the morning is gone, not still ahead of the reader.
+                slot?.state == SlotState.CHECK_OUT -> GateStatus.MISSED
                 state.hasClockedOut -> GateStatus.MISSED
                 else -> GateStatus.PENDING
             }
