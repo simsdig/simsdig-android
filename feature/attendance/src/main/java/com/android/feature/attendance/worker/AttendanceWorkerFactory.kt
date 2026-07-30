@@ -5,6 +5,7 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import com.android.core.common.upload.CreatePresignedUrlUseCase
+import com.android.feature.attendance.data.local.AttendanceEvidenceStore
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.domain.repository.AttendanceRepository
 import com.android.feature.attendance.util.AttendancePhotoFileStore
@@ -23,6 +24,7 @@ class AttendanceWorkerFactory : WorkerFactory(), KoinComponent {
     private val attendanceRepository: AttendanceRepository by inject()
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase by inject()
     private val photoFileStore: AttendancePhotoFileStore by inject()
+    private val evidenceStore: AttendanceEvidenceStore by inject()
     private val uploadOkHttpClient: OkHttpClient by inject(named("uploadOkHttpClient"))
 
     override fun createWorker(
@@ -38,6 +40,7 @@ class AttendanceWorkerFactory : WorkerFactory(), KoinComponent {
                 attendanceRepository,
                 createPresignedUrlUseCase,
                 photoFileStore,
+                evidenceStore,
                 uploadOkHttpClient
             )
             else -> null

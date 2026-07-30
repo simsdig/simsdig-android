@@ -1,11 +1,15 @@
 package com.android.feature.attendance.ui
 
+import com.android.feature.attendance.domain.model.AttendanceConfig
+import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceReason
+import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SlotWindow
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -111,12 +115,20 @@ class AttendanceUiStateTest {
     }
 
     @Test
-    fun `a reason that demands evidence is unsatisfied until the note is written`() {
+    fun `a reason that demands evidence asks for the photo, not for a written note`() {
+        // `requiresEvidence` is defined as "forces a photo, overriding the slot policy upward" — it
+        // says nothing about text, and iOS labels the text "Catatan (opsional)". Demanding a note
+        // here was this client's own rule, and it blocked the punch on a field nobody required.
         val blank = state(insideZone = false, reason = sick)
-        assertFalse(blank.isReasonSatisfied)
 
-        val written = state(insideZone = false, reason = sick, reasonNote = "Surat dokter menyusul.")
-        assertTrue(written.isReasonSatisfied)
+        assertTrue(blank.isReasonSatisfied)
+        assertTrue(blank.isPhotoRequired)
+        assertFalse(blank.isPhotoSatisfied)
+    }
+
+    @Test
+    fun `outside the zone a status still has to be chosen`() {
+        assertFalse(state(insideZone = false).isReasonSatisfied)
     }
 
     // ---- day completion -----------------------------------------------------
@@ -145,8 +157,92 @@ class AttendanceUiStateTest {
     }
 
     @Test
-    fun `a reason demanding evidence makes the photo mandatory on its own`() {
+    fun `any declared status makes the photo mandatory, flag or no flag`() {
+        // `dinas` carries requiresEvidence = false, and so does PERMIT ("Izin") in the server's own
+        // seed — the server would take either with no evidence at all. A claim to be elsewhere is
+        // exactly the claim that needs a photo, so the app asks on all of them, as iOS does. Stricter
+        // than the server in the safe direction: it can only block a punch that would have been
+        // accepted, never cause one to be refused.
         assertTrue(state(insideZone = false, reason = sick).isPhotoRequired)
-        assertFalse(state(insideZone = false, reason = dinas).isPhotoRequired)
+        assertTrue(state(insideZone = false, reason = dinas).isPhotoRequired)
+        // Inside the zone nothing is declared, so the slot's own policy is all that speaks.
+        assertFalse(state(insideZone = true).isPhotoRequired)
+    }
+
+    // ---- the status catalogue ------------------------------------------------
+
+    @Test
+    fun `Tanpa Keterangan is not a status anyone may declare about themselves`() {
+        // UNEXCUSED is the verdict for an absence nobody explained. The server publishes it anyway
+        // because that row leaves allowSelfSubmit at its default of true, so the filter is the app's.
+        val unexcused = AttendanceReason(id = "3", code = "UNEXCUSED", label = "Tanpa Keterangan", requiresEvidence = false)
+        val withConfig = state(insideZone = false).copy(
+            config = AttendanceConfig(
+                serverTime = "2026-07-30T07:00:00+08:00",
+                timeZone = "Asia/Makassar",
+                zones = emptyList(),
+                slots = emptyList(),
+                reasons = listOf(sick, unexcused, dinas)
+            )
+        )
+
+        assertEquals(listOf(sick, dinas), withConfig.selectableReasons)
+    }
+
+    // ---- the evidence card ---------------------------------------------------
+
+    private fun record(note: String? = null, reasonId: String? = null) = AttendanceRecord(
+        id = "rec-1",
+        date = "2026-07-30",
+        slotId = "slot-1",
+        outcome = AttendanceOutcome.PRESENT,
+        reasonId = reasonId,
+        checkInAt = "2026-07-30T07:05:00+08:00",
+        checkOutAt = null,
+        isLate = false,
+        lateMinutes = 0,
+        isEarlyLeave = false,
+        earlyLeaveMinutes = 0,
+        missingCheckIn = false,
+        missingCheckOut = true,
+        workMinutes = null,
+        note = note
+    )
+
+    private fun withCatalogue(state: AttendanceUiState) = state.copy(
+        config = AttendanceConfig(
+            serverTime = "2026-07-30T07:00:00+08:00",
+            timeZone = "Asia/Makassar",
+            zones = emptyList(),
+            slots = emptyList(),
+            reasons = listOf(sick, dinas)
+        )
+    )
+
+    @Test
+    fun `the day's status is named through the catalogue that named it`() {
+        // The record carries a reasonId and no label — the names live in config.reasons.
+        val declared = withCatalogue(state(clockedIn = true)).copy(todayRecord = record(reasonId = "1"))
+        assertEquals("Sakit", declared.todayReasonLabel)
+
+        // A reason the catalogue no longer publishes must not become an id on screen.
+        val stale = withCatalogue(state(clockedIn = true)).copy(todayRecord = record(reasonId = "99"))
+        assertEquals(null, stale.todayReasonLabel)
+    }
+
+    @Test
+    fun `a blank note is not a note`() {
+        assertEquals(null, state(clockedIn = true).copy(todayRecord = record(note = "   ")).todayNote)
+        assertEquals("Sakit demam", state(clockedIn = true).copy(todayRecord = record(note = "Sakit demam")).todayNote)
+    }
+
+    @Test
+    fun `the evidence card stays away until a punch has actually landed`() {
+        // Nothing punched yet: a note left over from an earlier state is not evidence of anything.
+        assertFalse(state().copy(todayRecord = record(note = "catatan")).hasPunchEvidence)
+        // Punched, but nothing was sent with it and the device kept nothing — no card either.
+        assertFalse(state(clockedIn = true).hasPunchEvidence)
+        // Punched with a note the server holds: enough to show, even on a phone that sent nothing.
+        assertTrue(state(clockedIn = true).copy(todayRecord = record(note = "catatan")).hasPunchEvidence)
     }
 }

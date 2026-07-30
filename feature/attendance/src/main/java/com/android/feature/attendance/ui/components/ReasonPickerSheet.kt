@@ -71,8 +71,10 @@ fun ReasonPickerSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val needsNote = selectedReason?.requiresEvidence == true
-    val canConfirm = selectedReason != null && (!needsNote || note.isNotBlank())
+    // Choosing a status is the whole requirement. The keterangan is offered alongside it and used to
+    // be mandatory for a `requiresEvidence` reason — a rule invented here, not in the contract, where
+    // `requiresEvidence` means a photo. It reads as optional now, as it does on iOS.
+    val canConfirm = selectedReason != null
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -96,10 +98,13 @@ fun ReasonPickerSheet(
             )
             Spacer(Modifier.height(4.dp))
             Text(
+                // The photo is named here, once, because it is now attached to every status rather
+                // than to the few carrying `requiresEvidence` — a per-option "Perlu foto" label
+                // repeated on every row would only say the same thing four times.
                 text = if (role.outsideZoneIsRoutine) {
-                    "Presensi dari luar area sekolah perlu satu alasan supaya bisa diverifikasi."
+                    "Presensi dari luar area sekolah perlu satu alasan dan satu foto supaya bisa diverifikasi."
                 } else {
-                    "Kamu sedang di luar area sekolah. Pilih alasannya supaya presensi bisa diproses."
+                    "Kamu sedang di luar area sekolah. Pilih alasannya dan ambil foto supaya presensi bisa diproses."
                 },
                 fontFamily = CustomFontFamily,
                 fontSize = 12.5.sp,
@@ -124,7 +129,9 @@ fun ReasonPickerSheet(
                 }
             }
 
-            if (needsNote) {
+            // Offered as soon as a status is chosen, not gated on `requiresEvidence`: a keterangan
+            // helps whoever verifies this whatever the status, and demanding it helped no one.
+            if (selectedReason != null) {
                 Spacer(Modifier.height(18.dp))
                 NoteField(value = note, onValueChange = onNoteChanged)
             }
@@ -181,27 +188,17 @@ private fun ReasonOption(
             .padding(horizontal = 14.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = reason.label,
-                fontFamily = CustomFontFamily,
-                fontSize = 14.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                color = TextPrimaryLight
-            )
-            if (reason.requiresEvidence) {
-                // `requiresEvidence` means the server demands a photo with this reason; the screen
-                // asks for a written keterangan alongside it. Naming only the keterangan left the
-                // photo to ambush the reader one step later, at the action bar.
-                Text(
-                    text = "Perlu keterangan & foto",
-                    fontFamily = CustomFontFamily,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = TextSecondaryLight
-                )
-            }
-        }
+        // Just the label. The photo requirement moved to the sheet's own subtitle once it stopped
+        // depending on `requiresEvidence`: a badge on some rows and not others implied the unbadged
+        // ones were cheaper, and they are not.
+        Text(
+            text = reason.label,
+            fontFamily = CustomFontFamily,
+            fontSize = 14.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            color = TextPrimaryLight,
+            modifier = Modifier.weight(1f)
+        )
         if (isSelected) {
             Spacer(Modifier.width(10.dp))
             Icon(
@@ -228,12 +225,12 @@ private fun NoteField(value: String, onValueChange: (String) -> Unit) {
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = "WAJIB",
+                text = "OPSIONAL",
                 fontFamily = CustomFontFamily,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.8.sp,
-                color = Error
+                color = TextSecondaryLight
             )
         }
         Spacer(Modifier.height(8.dp))

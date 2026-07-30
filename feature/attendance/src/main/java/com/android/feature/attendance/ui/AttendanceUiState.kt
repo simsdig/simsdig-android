@@ -2,9 +2,11 @@ package com.android.feature.attendance.ui
 
 import android.net.Uri
 import com.android.core.designsystem.components.toast.ToastType
+import com.android.feature.attendance.data.local.AttendancePunchEvidence
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendanceReason
 import com.android.feature.attendance.domain.model.AttendanceRecap
+import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotState
@@ -35,8 +37,17 @@ data class AttendanceUiState(
     val hasClockedOut: Boolean = false,
     val clockInTime: String? = null,
     val clockOutTime: String? = null,
-    val checkInMemo: String? = null,
-    val checkOutMemo: String? = null,
+
+    // What was actually sent with today's punches, so the screen can show it back.
+    //
+    // The photo has no server-side source at all (see [AttendancePunchEvidence]), so it is read from
+    // the device; [todayRecord] is the server's own copy of the day, which is what keeps the note
+    // and the declared status on screen after a refresh, a relaunch, or a punch made on another
+    // device. These two used to be a pair of `checkInMemo`/`checkOutMemo` strings set only in the
+    // moment a punch succeeded — nothing rendered them, and a refresh erased them.
+    val checkInEvidence: AttendancePunchEvidence? = null,
+    val checkOutEvidence: AttendancePunchEvidence? = null,
+    val todayRecord: AttendanceRecord? = null,
 
     // Location
     val locationState: LocationFetchState = LocationFetchState.Idle,
@@ -105,8 +116,31 @@ data class AttendanceUiState(
     val isSubmitting: Boolean = false,
     val isRefreshing: Boolean = false
 ) {
+    /**
+     * The slot's policy is the floor; declaring a status raises it.
+     *
+     * Every declared status needs a photo, not only the ones carrying `requiresEvidence` — `SICK`,
+     * `OFFICIAL_DUTY` and `DISPENSATION` set that flag but `PERMIT` ("Izin") leaves it at its
+     * default of false, so the server would take an Izin with no evidence at all. The school wants a
+     * photo behind every claim of being elsewhere, and iOS asks for one on all of them.
+     *
+     * Being stricter than the server is safe in this direction only: a punch this blocks would have
+     * been accepted, never the reverse, so no request is ever refused because of it.
+     */
     val isPhotoRequired: Boolean
-        get() = activeSlot?.photoPolicy == PhotoPolicy.REQUIRED || selectedReason?.requiresEvidence == true
+        get() = activeSlot?.photoPolicy == PhotoPolicy.REQUIRED || selectedReason != null
+
+    /**
+     * The statuses this reader may actually declare about themselves.
+     *
+     * `UNEXCUSED` ("Tanpa Keterangan") is dropped. It is the verdict for an absence nobody explained,
+     * which is not something anyone declares — but the server publishes it anyway, because that row
+     * leaves `allowSelfSubmit` at its default of true while `LEAVE` sets it false. The rest of the
+     * catalogue arrives already filtered by role and by that flag, so this is the one exception, and
+     * iOS drops the same code for the same reason.
+     */
+    val selectableReasons: List<AttendanceReason>
+        get() = config?.reasons?.filter { it.code != UNEXCUSED_REASON_CODE }.orEmpty()
 
     /**
      * Whether the screen is working the check-out gate rather than the check-in one.
@@ -146,10 +180,44 @@ data class AttendanceUiState(
     val isPhotoSatisfied: Boolean
         get() = !isPhotoRequired || capturedPhotoUri != null
 
-    /** A reason satisfies the bypass once chosen, plus a keterangan when that reason demands one. */
+    /**
+     * A declared status satisfies the outside-zone requirement the moment one is chosen.
+     *
+     * A written keterangan used to be mandatory alongside it whenever the reason carried
+     * `requiresEvidence` — a rule this client invented. The contract defines `requiresEvidence` as
+     * "forces a photo, overriding the slot policy upward", and says nothing about text; the iOS
+     * client asks only for the photo and labels the text "Catatan (opsional)". So the note is
+     * optional here too, and [isPhotoSatisfied] carries what the reason actually demands.
+     */
     val isReasonSatisfied: Boolean
-        get() = !requiresReason ||
-            selectedReason?.let { !it.requiresEvidence || reasonNote.isNotBlank() } == true
+        get() = !requiresReason || selectedReason != null
+
+    /**
+     * The status the server actually filed today under, resolved through the catalogue that named it.
+     *
+     * The record carries a `reasonId` and no label — the names live in `config.reasons`, which is the
+     * same list the picker is built from, so a school renaming a reason renames it here too.
+     */
+    val todayReasonLabel: String?
+        get() = todayRecord?.reasonId?.let { id -> config?.reasons?.firstOrNull { it.id == id }?.label }
+
+    /**
+     * The day's note as the server holds it — one per record, not per gate.
+     *
+     * Both punches write to the same field, so this is shown once for the day rather than attributed
+     * to a gate; a note the device still remembers per gate is rendered on that gate's row instead.
+     */
+    val todayNote: String?
+        get() = todayRecord?.note?.takeIf { it.isNotBlank() }
+
+    /** Whether there is anything to show at all — no punch today means no evidence card. */
+    val hasPunchEvidence: Boolean
+        get() = (hasClockedIn || hasClockedOut) &&
+            (checkInEvidence != null || checkOutEvidence != null || todayNote != null || todayReasonLabel != null)
+
+    private companion object {
+        const val UNEXCUSED_REASON_CODE = "UNEXCUSED"
+    }
 }
 
 enum class LocationFetchState {

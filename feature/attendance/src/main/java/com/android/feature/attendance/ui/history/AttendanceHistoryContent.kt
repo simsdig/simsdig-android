@@ -461,13 +461,17 @@ private fun HistoryErrorCard(message: String, onRetry: () -> Unit) {
 
 private data class OutcomePresentation(val label: String, val color: Color)
 
+/** Colour is this screen's business; the wording is [AttendanceOutcome.label]'s, so a verdict can't be named one thing here and another in a toast. */
 @Composable
-private fun AttendanceOutcome.presentation(): OutcomePresentation = when (this) {
-    AttendanceOutcome.PRESENT -> OutcomePresentation("Hadir", Success)
-    AttendanceOutcome.EXCUSED -> OutcomePresentation("Izin", Info)
-    AttendanceOutcome.ABSENT -> OutcomePresentation("Alpa", Error)
-    AttendanceOutcome.PENDING -> OutcomePresentation("Menunggu", WarningDark)
-}
+private fun AttendanceOutcome.presentation(): OutcomePresentation = OutcomePresentation(
+    label = label,
+    color = when (this) {
+        AttendanceOutcome.PRESENT -> Success
+        AttendanceOutcome.EXCUSED -> Info
+        AttendanceOutcome.ABSENT -> Error
+        AttendanceOutcome.PENDING -> WarningDark
+    }
+)
 
 /**
  * Only the exceptions, joined into one line. A day where nothing went sideways says nothing here,

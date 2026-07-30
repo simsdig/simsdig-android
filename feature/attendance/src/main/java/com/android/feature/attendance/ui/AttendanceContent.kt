@@ -48,27 +48,12 @@ import com.android.feature.attendance.R
 import com.android.feature.attendance.ui.components.AttendanceActionBar
 import com.android.feature.attendance.ui.components.DayArcCard
 import com.android.feature.attendance.ui.components.MonthRecapCard
+import com.android.feature.attendance.ui.components.PunchEvidenceCard
 import com.android.feature.attendance.ui.components.ReasonPickerSheet
 import com.android.feature.attendance.ui.components.RequirementChecklist
 import com.android.feature.attendance.ui.components.TopBarGeneral
 import com.android.feature.attendance.ui.components.permission.rememberCameraPermissionRequester
 import java.io.File
-
-// ============================================================================
-// PRESENSI — assembly.
-//
-// Reading order, top to bottom, is the order the question gets answered:
-//
-//   who am I          greeting + role
-//   where do I stand  the day arc, its two gates, one line of location truth
-//   what's missing    only the requirements that actually apply right now
-//   how's my month    the recap that /me/recap could always have provided
-//   what can I do     one action, pinned to the bottom bar
-//
-// The old column put the action last in a scroll that started with a 46sp wall
-// clock and passed through an always-open note field and an always-open photo
-// dropzone. Nothing scrolls out of reach now.
-// ============================================================================
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -138,12 +123,6 @@ fun AttendanceContent(
                     .padding(top = 12.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                GreetingHeader(
-                    name = uiState.userName,
-                    role = uiState.role,
-                    secondOfDay = uiState.nowSecondOfDay
-                )
-
                 DayArcCard(
                     uiState = uiState,
                     onRetryLocation = { actions.onRetryLocation() }
@@ -163,6 +142,10 @@ fun AttendanceContent(
                     onMemoChanged = { actions.onMemoChanged(it) }
                 )
 
+                // Directly under the checklist: what today still needs, then what was already sent.
+                // The card hides itself when no punch has landed yet.
+                PunchEvidenceCard(uiState = uiState)
+
                 MonthRecapCard(
                     recap = uiState.recap,
                     monthLabel = uiState.recapPeriodLabel
@@ -175,45 +158,13 @@ fun AttendanceContent(
 
     if (uiState.isReasonSheetVisible) {
         ReasonPickerSheet(
-            reasons = uiState.config?.reasons ?: emptyList(),
+            reasons = uiState.selectableReasons,
             selectedReason = uiState.selectedReason,
             note = uiState.reasonNote,
             role = uiState.role,
             onReasonSelected = { actions.onReasonSelected(it) },
             onNoteChanged = { actions.onReasonNoteChanged(it) },
             onDismiss = { actions.onDismissReasonPicker() }
-        )
-    }
-}
-
-/**
- * Who's looking. The role line is the only place the three audiences are named, and it's honest about
- * what the session actually knows — neither class/rombel nor subject is cached, so it doesn't pretend
- * to know them.
- */
-@Composable
-private fun GreetingHeader(
-    name: String?,
-    role: AttendanceRole,
-    secondOfDay: Int
-) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = if (name.isNullOrBlank()) greetingFor(secondOfDay) else "${greetingFor(secondOfDay)}, $name",
-            fontFamily = CustomFontFamily,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = (-0.3).sp,
-            color = MainColor,
-            maxLines = 2
-        )
-        Text(
-            text = role.identityLabel,
-            fontFamily = CustomFontFamily,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Medium,
-            color = TextSecondaryLight,
-            modifier = Modifier.padding(top = 2.dp)
         )
     }
 }

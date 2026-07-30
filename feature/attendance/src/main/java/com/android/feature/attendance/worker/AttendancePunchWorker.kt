@@ -6,8 +6,10 @@ import androidx.work.WorkerParameters
 import com.android.core.common.Resource
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
+import com.android.feature.attendance.data.local.AttendanceEvidenceStore
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.local.AttendancePendingPunch
+import com.android.feature.attendance.data.local.AttendancePunchEvidence
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.repository.AttendanceRepository
 import com.android.feature.attendance.util.AttendancePhoto
@@ -32,6 +34,7 @@ class AttendancePunchWorker(
     private val attendanceRepository: AttendanceRepository,
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
     private val photoFileStore: AttendancePhotoFileStore,
+    private val evidenceStore: AttendanceEvidenceStore,
     private val uploadOkHttpClient: OkHttpClient
 ) : CoroutineWorker(context, params) {
 
@@ -83,7 +86,30 @@ class AttendancePunchWorker(
 
         return when (result) {
             is Resource.Success -> {
-                entry.localPhotoFilePath?.let(photoFileStore::delete)
+                // A punch that replayed from the queue leaves the same evidence a live one does, so
+                // the screen shows the photo it held all along instead of dropping it on delivery.
+                // The record's own `date` is the only date this worker can trust — it has no config
+                // and so no school timezone; without one there is nowhere to file the photo, and
+                // keeping it would just orphan a file the store would never prune.
+                val date = result.data?.date?.takeIf { it.isNotBlank() }
+                if (date != null) {
+                    evidenceStore.save(
+                        AttendancePunchEvidence(
+                            date = date,
+                            slotId = entry.slotId,
+                            isCheckIn = entry.isCheckIn,
+                            photoFilePath = file?.absolutePath,
+                            note = entry.note,
+                            reasonCode = entry.reasonCode,
+                            // No config here to turn the code into the school's own label; the card
+                            // falls back to the record's reason for the check-in row.
+                            reasonLabel = null,
+                            recordedAtEpochMillis = entry.queuedAtEpochMillis
+                        )
+                    )
+                } else {
+                    entry.localPhotoFilePath?.let(photoFileStore::delete)
+                }
                 true
             }
             is Resource.Error -> {

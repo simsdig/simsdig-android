@@ -218,10 +218,12 @@ private fun actionPlan(uiState: AttendanceUiState): ActionPlan {
             !(!isCheckOut && slot.state == SlotState.CHECK_IN) ->
             blocked("Presensi belum bisa dilakukan sekarang.", mutedInk)
 
-        // A reason is the first thing a punch from outside the zone needs, and the button becomes
-        // the step that provides it rather than greying out and waiting for a toast to explain.
+        // A declared status is the first thing a punch from outside the zone needs, and the button
+        // becomes the step that provides it rather than greying out and waiting for a toast to
+        // explain. Only one thing can be missing now that the keterangan is optional, so the label
+        // no longer has to choose between two.
         !uiState.isReasonSatisfied -> ActionPlan(
-            label = if (uiState.selectedReason == null) "Pilih alasan" else "Lengkapi keterangan",
+            label = "Pilih status",
             note = if (role.outsideZoneIsRoutine) {
                 "Presensi dari luar area perlu alasan agar bisa diverifikasi."
             } else {

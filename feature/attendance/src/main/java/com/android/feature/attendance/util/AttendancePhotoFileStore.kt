@@ -24,4 +24,21 @@ class AttendancePhotoFileStore(private val context: Context) {
     fun delete(path: String) {
         runCatching { File(path).delete() }
     }
+
+    /**
+     * Deletes every stored photo nothing points at any more.
+     *
+     * A successful punch used to drop its `localPhotoFilePath` from the ViewModel's state without
+     * deleting the file, so this folder grew by one full-resolution JPEG per punch and never
+     * shrank — only the offline-queue replay path ever cleaned up after itself. [keep] is the union
+     * of what still has an owner (queued punches, today's evidence, the capture in hand); anything
+     * else is unreachable by definition, because a path is only ever reachable through one of them.
+     */
+    fun deleteUnreferenced(keep: Set<String>) {
+        runCatching {
+            directory.listFiles()?.forEach { file ->
+                if (file.absolutePath !in keep) file.delete()
+            }
+        }
+    }
 }

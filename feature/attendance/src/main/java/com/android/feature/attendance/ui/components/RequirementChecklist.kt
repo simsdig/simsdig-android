@@ -135,20 +135,20 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun ReasonRow(uiState: AttendanceUiState, onClick: () -> Unit) {
     val reason = uiState.selectedReason
-    val needsNote = reason?.requiresEvidence == true && uiState.reasonNote.isBlank()
     val tone = if (uiState.role.outsideZoneIsRoutine) Info else WarningDark
 
     RequirementRow(
         onClick = onClick,
         leading = { RowIcon(R.drawable.ic_location_24, tone) },
-        label = if (uiState.role.outsideZoneIsRoutine) "Alasan dinas luar" else "Alasan di luar area",
+        label = if (uiState.role.outsideZoneIsRoutine) "Status dinas luar" else "Status di luar area",
+        // The keterangan is optional, so it's shown when written and never reported as missing —
+        // this row used to say "keterangan belum diisi" about a field nothing required.
         value = when {
-            reason == null -> "Pilih alasan"
-            needsNote -> "${reason.label} · keterangan belum diisi"
+            reason == null -> "Pilih status"
             uiState.reasonNote.isNotBlank() -> "${reason.label} · ${uiState.reasonNote}"
             else -> reason.label
         },
-        valueColor = if (reason == null || needsNote) tone else TextSecondaryLight,
+        valueColor = if (reason == null) tone else TextSecondaryLight,
         isSatisfied = uiState.isReasonSatisfied,
         isRequired = true
     )
