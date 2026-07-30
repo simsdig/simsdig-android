@@ -1,8 +1,10 @@
 package com.android.feature.attendance.ui.history
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.feature.attendance.domain.usecase.GetAttendanceRecapUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,6 +13,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.YearMonth
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * MVVM (blueprint §3): the legacy MVI events are discrete public functions. Effects stay on the
@@ -19,11 +23,13 @@ import java.time.YearMonth
  * converts the picker's selection into that range before calling the use case.
  */
 class AttendanceHistoryViewModel(
-    private val getAttendanceRecordsUseCase: GetAttendanceRecordsUseCase
+    private val getAttendanceRecordsUseCase: GetAttendanceRecordsUseCase,
+    private val getAttendanceRecapUseCase: GetAttendanceRecapUseCase
 ) : ViewModel() {
 
     companion object {
         private const val PAGE_SIZE = 10
+        private const val TAG = "AttendanceHistoryVM"
     }
 
     private val _uiState = MutableStateFlow(AttendanceHistoryUiState())
@@ -34,6 +40,7 @@ class AttendanceHistoryViewModel(
 
     init {
         loadHistory(page = 1)
+        loadRecap()
     }
 
     fun onMonthYearChanged(month: Int, year: Int) {
@@ -44,10 +51,13 @@ class AttendanceHistoryViewModel(
                 currentPage = 1,
                 attendanceRecords = emptyList(),
                 isEndReached = false,
-                historyError = null
+                historyError = null,
+                // Dropped rather than left showing last month's totals above this month's list.
+                recap = null
             )
         }
         loadHistory(page = 1)
+        loadRecap()
     }
 
     fun loadMore() {
@@ -66,6 +76,31 @@ class AttendanceHistoryViewModel(
             )
         }
         loadHistory(page = 1)
+        loadRecap()
+    }
+
+    /**
+     * Totals for the same month the list is paged from. Best-effort and silent on failure — the list
+     * is the page's job, and a missing summary shouldn't produce a second error for the same screen.
+     */
+    private fun loadRecap() {
+        val state = _uiState.value
+        val yearMonth = YearMonth.of(state.selectedYear, state.selectedMonth)
+        val periodLabel = yearMonth.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale("id", "ID")))
+        _uiState.update { it.copy(recapPeriodLabel = periodLabel) }
+
+        viewModelScope.launch {
+            getAttendanceRecapUseCase(
+                from = yearMonth.atDay(1).toString(),
+                to = yearMonth.atEndOfMonth().toString()
+            ).collect { resource ->
+                when (resource) {
+                    is Resource.Success -> _uiState.update { it.copy(recap = resource.data) }
+                    is Resource.Error -> Log.w(TAG, "Recap unavailable: ${resource.message}")
+                    else -> {}
+                }
+            }
+        }
     }
 
     private fun loadHistory(page: Int) {

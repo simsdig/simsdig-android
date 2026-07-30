@@ -19,6 +19,7 @@ import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.usecase.ClockInUseCase
 import com.android.feature.attendance.domain.usecase.ClockOutUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
+import com.android.feature.attendance.domain.usecase.GetAttendanceRecapUseCase
 import com.android.feature.attendance.domain.usecase.LateTolerance
 import com.android.feature.attendance.domain.usecase.ZoneDetector
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
@@ -43,7 +44,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.text.SimpleDateFormat
 import java.time.Instant
-import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -63,6 +63,7 @@ class AttendanceViewModel(
     private val clockInUseCase: ClockInUseCase,
     private val clockOutUseCase: ClockOutUseCase,
     private val getAttendanceConfigUseCase: GetAttendanceConfigUseCase,
+    private val getAttendanceRecapUseCase: GetAttendanceRecapUseCase,
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
     private val uploadOkHttpClient: OkHttpClient,
     private val sessionRepository: SessionRepository,
@@ -87,18 +88,63 @@ class AttendanceViewModel(
     private var serverTimeOffsetMillis: Long = 0L
 
     init {
-        loadUserType()
+        loadIdentity()
         loadConfig()
+        loadRecap()
         startClock()
     }
 
-    private fun loadUserType() {
+    /**
+     * Name and role for the header. Role is wording only — see [AttendanceRole]; the API, the slot
+     * and the rules are identical for students, teachers and staff.
+     */
+    private fun loadIdentity() {
         viewModelScope.launch {
             try {
                 val userType = sessionRepository.getCachedUserType()
-                _uiState.update { it.copy(userType = userType) }
+                val userName = sessionRepository.getCachedUserName()
+                _uiState.update {
+                    it.copy(
+                        userType = userType,
+                        userName = userName,
+                        role = AttendanceRole.fromUserType(userType)
+                    )
+                }
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to load userType", e)
+                Log.e(TAG, "Failed to load cached identity", e)
+            }
+        }
+    }
+
+    /**
+     * Own outcome totals for the current calendar month. Best-effort: a failure leaves [recap] null
+     * and the strip says it has nothing to show, rather than surfacing a second error toast for a
+     * summary nobody asked to load.
+     */
+    private fun loadRecap() {
+        viewModelScope.launch {
+            val zoneId = safeZoneId(_uiState.value.config?.timeZone ?: DEFAULT_TIMEZONE)
+            val today = ZonedDateTime.ofInstant(
+                Instant.ofEpochMilli(System.currentTimeMillis() + serverTimeOffsetMillis),
+                zoneId
+            ).toLocalDate()
+            val monthStart = today.withDayOfMonth(1)
+            val monthEnd = today.withDayOfMonth(today.lengthOfMonth())
+            val periodLabel = monthStart.format(
+                DateTimeFormatter.ofPattern("MMMM yyyy", Locale("id", "ID"))
+            )
+
+            _uiState.update { it.copy(recapPeriodLabel = periodLabel) }
+
+            getAttendanceRecapUseCase(
+                from = monthStart.toString(),
+                to = monthEnd.toString()
+            ).collect { resource ->
+                when (resource) {
+                    is Resource.Success -> _uiState.update { it.copy(recap = resource.data) }
+                    is Resource.Error -> Log.w(TAG, "Recap unavailable: ${resource.message}")
+                    else -> {}
+                }
             }
         }
     }
@@ -114,7 +160,11 @@ class AttendanceViewModel(
     fun clockOut() = performClockOut()
 
     fun onMemoChanged(memo: String) {
-        _uiState.update { it.copy(memo = memo, draftNote = memo) }
+        _uiState.update { it.copy(memo = memo) }
+    }
+
+    fun onReasonNoteChanged(note: String) {
+        _uiState.update { it.copy(reasonNote = note) }
     }
 
     fun onPhotoCaptured(uri: Uri?) {
@@ -148,45 +198,16 @@ class AttendanceViewModel(
     }
 
     fun onReasonSelected(reason: AttendanceReason) {
-        _uiState.update { it.copy(draftReason = reason) }
+        _uiState.update { it.copy(selectedReason = reason) }
+        updateButtonStates()
     }
 
-    fun onReasonPickerNoteChanged(note: String) {
-        _uiState.update { it.copy(draftNote = note) }
+    fun openReasonPicker() {
+        _uiState.update { it.copy(isReasonSheetVisible = true) }
     }
 
-    fun onReasonPickerConfirmed() {
-        val draftReason = _uiState.value.draftReason
-        val draftNote = _uiState.value.draftNote
-        when {
-            draftReason == null -> _effect.trySend(
-                AttendanceEffect.ShowToast("Pilih alasan presensi terlebih dahulu", ToastType.WARNING)
-            )
-            draftReason.requiresEvidence && draftNote.isBlank() -> _effect.trySend(
-                AttendanceEffect.ShowToast("Keterangan wajib diisi", ToastType.WARNING)
-            )
-            else -> {
-                _uiState.update {
-                    it.copy(
-                        selectedReason = draftReason,
-                        memo = draftNote,
-                        showReasonPicker = false
-                    )
-                }
-                updateButtonStates()
-                performClockIn()
-            }
-        }
-    }
-
-    fun onReasonPickerDismissed() {
-        _uiState.update {
-            it.copy(
-                showReasonPicker = false,
-                draftReason = it.selectedReason,
-                draftNote = it.memo
-            )
-        }
+    fun dismissReasonPicker() {
+        _uiState.update { it.copy(isReasonSheetVisible = false) }
     }
 
     fun refresh() = performRefresh()
@@ -198,8 +219,10 @@ class AttendanceViewModel(
             _uiState.update { it.copy(isRefreshing = true) }
             val configJob = launch { loadConfig() }
             val locationJob = launch { fetchLocation() }
+            val recapJob = launch { loadRecap() }
             configJob.join()
             locationJob.join()
+            recapJob.join()
             _uiState.update { it.copy(isRefreshing = false) }
         }
     }
@@ -291,12 +314,10 @@ class AttendanceViewModel(
             ZoneDetector.isInsideAnyZone(userLocation, config.zones)
 
         _uiState.update {
-            val nextSelectedReason = if (isInsideZone) null else it.selectedReason
             it.copy(
                 isUserInsideZone = isInsideZone,
-                selectedReason = nextSelectedReason,
-                draftReason = if (isInsideZone) null else it.draftReason,
-                showReasonPicker = false
+                selectedReason = if (isInsideZone) null else it.selectedReason,
+                reasonNote = if (isInsideZone) "" else it.reasonNote
             )
         }
 
@@ -341,32 +362,15 @@ class AttendanceViewModel(
                     it.copy(
                         currentDate = now.format(dateFormatter),
                         currentTime = now.format(timeFormatter),
-                        activeCountdownText = buildCountdownText(state, now)
+                        // The day arc positions its fill, its marker and its countdown against this.
+                        // The wall-clock strings above are kept for the date line only — the arc
+                        // replaced the ticking HH:mm:ss hero that used to consume them.
+                        nowSecondOfDay = now.toLocalTime().toSecondOfDay()
                     )
                 }
                 delay(1000)
             }
         }
-    }
-
-    /** Formats a readable countdown to the window's own server-supplied close time — display only, not a rule. */
-    private fun buildCountdownText(state: AttendanceUiState, now: ZonedDateTime): String? {
-        val slot = state.activeSlot ?: return null
-        val closeAt = when (slot.state) {
-            SlotState.CHECK_IN -> slot.window.checkInCloseAt
-            SlotState.CHECK_OUT -> slot.window.checkOutCloseAt
-            else -> null
-        } ?: return null
-
-        val closeTime = runCatching {
-            LocalTime.parse(closeAt, DateTimeFormatter.ofPattern("HH:mm"))
-        }.getOrNull() ?: return null
-
-        val remainingSeconds = closeTime.toSecondOfDay() - now.toLocalTime().toSecondOfDay()
-        if (remainingSeconds < 0) return null
-
-        val label = if (slot.state == SlotState.CHECK_OUT) "Sisa waktu presensi keluar" else "Sisa waktu presensi masuk"
-        return "$label: ${String.format(Locale.US, "%02d:%02d", remainingSeconds / 60, remainingSeconds % 60)}"
     }
 
     private fun safeZoneId(timezone: String): ZoneId =
@@ -430,8 +434,8 @@ class AttendanceViewModel(
         val hasValidLocation = state.locationState == LocationFetchState.Success && !state.isMockLocationDetected
 
         // Deliberately NOT the same gate as `isClockInEnabled`: that flag also requires being
-        // inside the zone (or a reason already picked), which would make the "outside zone → open
-        // picker" branch below unreachable on the very first tap that needs it.
+        // inside the zone (or a reason already picked), which would make the outside-zone
+        // reason/note validation below unreachable on the very first tap that needs it.
         val isEligibleToClockIn = hasValidLocation && slot?.state == SlotState.CHECK_IN
 
         if (slot == null || !isEligibleToClockIn) {
@@ -444,10 +448,19 @@ class AttendanceViewModel(
             return
         }
 
-        // Outside zone with no reason chosen yet → open the picker instead of proceeding.
-        if (!state.isUserInsideZone && state.selectedReason == null) {
-            _uiState.update { it.copy(showReasonPicker = true, draftReason = null, draftNote = "") }
-            return
+        // Outside zone: a reason is mandatory, and some reasons additionally require a
+        // written note — chosen inline on the card itself, validated here at submit time
+        // (same pattern as the photo-required check below) rather than blocking the button.
+        if (!state.isUserInsideZone) {
+            val reason = state.selectedReason
+            if (reason == null) {
+                _effect.trySend(AttendanceEffect.ShowToast("Pilih alasan presensi terlebih dahulu", ToastType.WARNING))
+                return
+            }
+            if (reason.requiresEvidence && state.reasonNote.isBlank()) {
+                _effect.trySend(AttendanceEffect.ShowToast("Keterangan wajib diisi", ToastType.WARNING))
+                return
+            }
         }
 
         // Photo presence (not upload completion) is what's mandatory — offline capture is still
@@ -529,6 +542,10 @@ class AttendanceViewModel(
             }
 
             val state = _uiState.value
+            // The reason's own justification wins over the general note when a reason is active
+            // (outside-zone flow) — they're independent fields now, only one of them is ever the
+            // "note" this particular punch actually means.
+            val effectiveNote = if (state.selectedReason != null) state.reasonNote else state.memo
             val request = AttendancePunchRequest(
                 slotId = slot.slotId,
                 latitude = freshLocation.latitude,
@@ -536,7 +553,7 @@ class AttendanceViewModel(
                 accuracyMeters = freshLocation.accuracy,
                 photoKey = state.uploadedPhotoKey,
                 reasonCode = state.selectedReason?.code,
-                note = state.memo.ifBlank { null },
+                note = effectiveNote.ifBlank { null },
                 clientRequestId = UUID.randomUUID().toString()
             )
 
@@ -551,15 +568,14 @@ class AttendanceViewModel(
                                 isSubmitting = false,
                                 lateMinutes = record?.lateMinutes ?: 0,
                                 lateMessage = if (record?.isLate == true) LateTolerance.generateLateMessage(record.lateMinutes) else "",
-                                checkInMemo = if (isCheckIn) (record?.note ?: it.memo.ifBlank { null }) else it.checkInMemo,
-                                checkOutMemo = if (!isCheckIn) (record?.note ?: it.memo.ifBlank { null }) else it.checkOutMemo,
+                                checkInMemo = if (isCheckIn) (record?.note ?: effectiveNote.ifBlank { null }) else it.checkInMemo,
+                                checkOutMemo = if (!isCheckIn) (record?.note ?: effectiveNote.ifBlank { null }) else it.checkOutMemo,
                                 capturedPhotoUri = null,
                                 uploadedPhotoKey = null,
                                 localPhotoFilePath = null,
                                 memo = "",
                                 selectedReason = null,
-                                draftReason = null,
-                                draftNote = ""
+                                reasonNote = ""
                             )
                         }
                         val verb = if (isCheckIn) "masuk" else "keluar"
@@ -596,8 +612,7 @@ class AttendanceViewModel(
                                     localPhotoFilePath = null,
                                     memo = "",
                                     selectedReason = null,
-                                    draftReason = null,
-                                    draftNote = ""
+                                    reasonNote = ""
                                 )
                             }
                             _effect.trySend(

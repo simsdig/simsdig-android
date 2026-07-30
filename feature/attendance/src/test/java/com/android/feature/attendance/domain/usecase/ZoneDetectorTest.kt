@@ -64,4 +64,31 @@ class ZoneDetectorTest {
     fun `empty zone list is never inside`() {
         assertFalse(ZoneDetector.isInsideAnyZone(location(0.5, 0.5), emptyList()))
     }
+
+    @Test
+    fun `point just outside the polygon edge counts as inside within the fix's own accuracy`() {
+        val zone = AttendanceZone(
+            id = "zone-1",
+            name = "Kampus A",
+            points = square(0.0 to 0.0, 0.0 to 1.0, 1.0 to 1.0, 1.0 to 0.0)
+        )
+        // ~30m north of the zone's northern edge (1 degree lat =~ 111,320m), with a GPS fix
+        // reporting 50m accuracy — should still count as inside, not bounce to the reason picker.
+        val justOutside = LocationData(latitude = 1.00027, longitude = 0.5, accuracy = 50f, timestamp = 0L)
+
+        assertTrue(ZoneDetector.isInsideAnyZone(justOutside, listOf(zone)))
+    }
+
+    @Test
+    fun `point far outside the polygon edge stays outside even with accuracy tolerance`() {
+        val zone = AttendanceZone(
+            id = "zone-1",
+            name = "Kampus A",
+            points = square(0.0 to 0.0, 0.0 to 1.0, 1.0 to 1.0, 1.0 to 0.0)
+        )
+        // ~500m north of the zone's northern edge — well beyond a realistic 50m accuracy tolerance.
+        val farOutside = LocationData(latitude = 1.0045, longitude = 0.5, accuracy = 50f, timestamp = 0L)
+
+        assertFalse(ZoneDetector.isInsideAnyZone(farOutside, listOf(zone)))
+    }
 }

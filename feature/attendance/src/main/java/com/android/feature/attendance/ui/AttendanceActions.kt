@@ -19,9 +19,9 @@ data class AttendanceActions(
     val onClockIn: () -> Unit = {},
     val onClockOut: () -> Unit = {},
     val onReasonSelected: (AttendanceReason) -> Unit = {},
-    val onReasonPickerNoteChanged: (String) -> Unit = {},
-    val onReasonPickerConfirmed: () -> Unit = {},
-    val onReasonPickerDismissed: () -> Unit = {},
+    val onReasonNoteChanged: (String) -> Unit = {},
+    val onOpenReasonPicker: () -> Unit = {},
+    val onDismissReasonPicker: () -> Unit = {},
     val onRefresh: () -> Unit = {}
 ) {
     companion object {
@@ -36,9 +36,9 @@ data class AttendanceActions(
             onClockIn = viewModel::clockIn,
             onClockOut = viewModel::clockOut,
             onReasonSelected = viewModel::onReasonSelected,
-            onReasonPickerNoteChanged = viewModel::onReasonPickerNoteChanged,
-            onReasonPickerConfirmed = viewModel::onReasonPickerConfirmed,
-            onReasonPickerDismissed = viewModel::onReasonPickerDismissed,
+            onReasonNoteChanged = viewModel::onReasonNoteChanged,
+            onOpenReasonPicker = viewModel::openReasonPicker,
+            onDismissReasonPicker = viewModel::dismissReasonPicker,
             onRefresh = viewModel::refresh
         )
     }
