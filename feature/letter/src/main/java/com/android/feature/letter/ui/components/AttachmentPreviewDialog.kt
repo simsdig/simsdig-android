@@ -22,7 +22,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,7 +44,8 @@ import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.android.feature.letter.R
 import com.android.feature.letter.ui.components.PdfViewer
-import com.android.core.common.Constant
+import com.android.core.common.Resource
+import com.android.core.common.files.ResolveAssetUrlUseCase
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -47,15 +54,44 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Secondary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.core.designsystem.theme.Error as ErrorColor
+import org.koin.compose.koinInject
 
+/**
+ * @param url the stored reference for the attachment — an object key such as
+ *   `core/letters/17-ab/surat.pdf`. Letter attachments live in a private bucket folder, so this is
+ *   exchanged for a short-lived presigned URL before anything tries to load it; the CDN URL those
+ *   keys used to be pasted onto answers `403`.
+ * @param onDownload receives the resolved, directly downloadable URL — never the raw key.
+ *
+ * The resolve is injected as a use case rather than hoisted into a ViewModel because all three
+ * callers (details card, reply card, history timeline) own their own preview state and hand this
+ * dialog nothing but a key.
+ */
 @Composable
 fun AttachmentPreviewDialog(
     url: String,
     fileName: String,
     onDismiss: () -> Unit,
-    onDownload: () -> Unit
+    onDownload: (String) -> Unit,
+    resolveAssetUrl: ResolveAssetUrlUseCase = koinInject()
 ) {
-    val fullUrl = Constant.getAssetUrl(url)
+    var resolvedUrl by remember(url) { mutableStateOf<String?>(null) }
+    var resolveError by remember(url) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(url) {
+        resolvedUrl = null
+        resolveError = null
+        when (val result = resolveAssetUrl(url)) {
+            is Resource.Success -> resolvedUrl = result.data
+            is Resource.Error -> resolveError = result.message
+            else -> Unit
+        }
+    }
+
+    // The file type is read off the key, not off the resolved URL: a presigned URL ends in its
+    // signature query string, so an extension test against it never matches.
+    val referenceForType = url.substringBefore('?')
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -125,17 +161,31 @@ fun AttachmentPreviewDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     when {
-                        fullUrl.endsWith(".pdf", ignoreCase = true) -> {
+                        resolveError != null -> {
+                            Text(
+                                text = resolveError!!,
+                                fontSize = 13.sp,
+                                color = ErrorColor,
+                                fontFamily = CustomFontFamily,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(24.dp)
+                            )
+                        }
+                        resolvedUrl == null -> {
+                            CircularProgressIndicator(color = Primary)
+                        }
+                        referenceForType.endsWith(".pdf", ignoreCase = true) -> {
                             PdfViewer(
-                                url = fullUrl,
+                                url = resolvedUrl!!,
+                                cacheKey = url,
                                 modifier = Modifier.fillMaxWidth().height(400.dp)
                             )
                         }
-                        fullUrl.endsWith(".jpg", ignoreCase = true) ||
-                        fullUrl.endsWith(".jpeg", ignoreCase = true) ||
-                        fullUrl.endsWith(".png", ignoreCase = true) -> {
+                        referenceForType.endsWith(".jpg", ignoreCase = true) ||
+                        referenceForType.endsWith(".jpeg", ignoreCase = true) ||
+                        referenceForType.endsWith(".png", ignoreCase = true) -> {
                             AsyncImage(
-                                model = fullUrl,
+                                model = resolvedUrl,
                                 contentDescription = fileName,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -200,8 +250,11 @@ fun AttachmentPreviewDialog(
                     }
                     
                     Button(
-                        onClick = onDownload,
+                        onClick = { resolvedUrl?.let(onDownload) },
                         modifier = Modifier.weight(1f),
+                        // DownloadManager cannot carry the session, so it can only be handed the
+                        // presigned URL — there is nothing to download until the resolve lands.
+                        enabled = resolvedUrl != null,
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Primary

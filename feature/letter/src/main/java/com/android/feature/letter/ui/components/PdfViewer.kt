@@ -37,10 +37,17 @@ import okhttp3.Request
 import java.io.File
 import java.io.FileOutputStream
 
+/**
+ * @param cacheKey what the on-disk cache is named after. Defaults to [url], but a presigned URL is
+ *   different on every resolve (it carries a fresh signature and expiry), so a caller loading a
+ *   private object should pass the stable object key instead — otherwise every open re-downloads
+ *   the same file under a new name.
+ */
 @Composable
 fun PdfViewer(
     url: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cacheKey: String = url
 ) {
     val context = LocalContext.current
     var pdfFile by remember { mutableStateOf<File?>(null) }
@@ -58,7 +65,7 @@ fun PdfViewer(
                 // Pastikan URL memiliki scheme (http/https)
                 val fullUrl = Constant.getAssetUrl(url)
                 
-                val fileName = "temp_pdf_${fullUrl.hashCode()}.pdf"
+                val fileName = "temp_pdf_${cacheKey.hashCode()}.pdf"
                 val file = File(context.cacheDir, fileName)
 
                 if (!file.exists() || file.length() == 0L) {

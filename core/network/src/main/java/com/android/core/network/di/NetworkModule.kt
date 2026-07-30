@@ -129,6 +129,33 @@ val networkModule = module {
             .build()
     }
 
+    // Client for the authenticated private-file route (GET api/files/<key>), which serves letters,
+    // assignment submissions, alumni diplomas and staged temp/ uploads — objects written with a
+    // private ACL whose CDN URL answers 403.
+    //
+    // Deliberately does NOT follow the 307: the whole point of the call is the presigned URL in
+    // `Location`, which carries its own SigV4 signature and is rejected by the storage host if a
+    // request also presents an Authorization header. Not following it also means the session never
+    // leaves this school's host. OriginHeaderInterceptor is added on top of the shared client's
+    // interceptors (host rewrite + Bearer + logging) because this request carries the session
+    // cookie, and a cookie-bearing request with no Origin is what the backend answers with 403
+    // MISSING_OR_NULL_ORIGIN — the same trap the iOS asset session sidesteps.
+    single(named("privateFileOkHttpClient")) {
+        get<OkHttpClient>().newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .addInterceptor(OriginHeaderInterceptor())
+            .build()
+    }
+
+    single(named("privateFileRetrofit")) {
+        Retrofit.Builder()
+            .baseUrl(BuildConfig.BASE_URL)
+            .client(get(named("privateFileOkHttpClient")))
+            .addConverterFactory(GsonConverterFactory.create(get<Gson>()))
+            .build()
+    }
+
     single { AuthInterceptor(authPreferences = get()) }
 
     single { TokenAuthenticator(get()) }
