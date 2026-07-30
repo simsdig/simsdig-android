@@ -13,16 +13,37 @@ import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotState
+import android.util.Log
 import com.google.gson.GsonBuilder
+import io.mockk.every
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class AttendanceMapperTest {
 
     private val gson = GsonBuilder().serializeNulls().create()
+
+    /**
+     * The mapper warns via [Log] whenever the server hands it something it has to discard — a slot
+     * with an unknown state, a reason with no code. The JVM test classpath gets AGP's throwing
+     * android.jar stub, so exercising those paths at all means stubbing it.
+     */
+    @Before
+    fun silenceAndroidLog() {
+        mockkStatic(Log::class)
+        every { Log.w(any<String>(), any<String>()) } returns 0
+        every { Log.e(any<String>(), any<String>(), any()) } returns 0
+    }
+
+    @After
+    fun releaseAndroidLog() = unmockkStatic(Log::class)
 
     @Test
     fun `toRequestDto serializes slotId, photoKey and clientRequestId`() {
@@ -113,6 +134,46 @@ class AttendanceMapperTest {
         assertEquals(PhotoPolicy.REQUIRED, config.slots.first().photoPolicy)
         assertEquals(1, config.reasons.size)
         assertEquals(true, config.reasons.first().requiresEvidence)
+    }
+
+    @Test
+    fun `a reason without a code is dropped rather than offered`() {
+        // `code` is what the punch sends as reasonCode, and the server accepts only codes its own
+        // catalogue returned. A blank one used to survive as `code = ""`, putting a reason in the
+        // picker whose every use came back 422.
+        val response = AttendanceConfigResponse(
+            success = true,
+            result = AttendanceConfigDto(
+                serverTime = "2026-07-30T07:00:00Z",
+                timeZone = "Asia/Jakarta",
+                reasons = listOf(
+                    AttendanceReasonDto(id = "reason-1", code = "SICK", label = "Sakit", requiresEvidence = true),
+                    AttendanceReasonDto(id = "reason-2", code = null, label = "Tanpa kode", requiresEvidence = false),
+                    AttendanceReasonDto(id = "reason-3", code = "  ", label = "Kode kosong", requiresEvidence = false)
+                )
+            )
+        )
+
+        val reasons = AttendanceMapper.toDomain(response)!!.reasons
+
+        assertEquals(1, reasons.size)
+        assertEquals("SICK", reasons.first().code)
+    }
+
+    @Test
+    fun `a reason with no label falls back to its code, never to an empty row`() {
+        val response = AttendanceConfigResponse(
+            success = true,
+            result = AttendanceConfigDto(
+                serverTime = "2026-07-30T07:00:00Z",
+                timeZone = "Asia/Jakarta",
+                reasons = listOf(AttendanceReasonDto(id = "reason-1", code = "DINAS", label = null))
+            )
+        )
+
+        val reason = AttendanceMapper.toDomain(response)!!.reasons.single()
+
+        assertEquals("DINAS", reason.label)
     }
 
     @Test

@@ -190,8 +190,11 @@ private fun ReasonOption(
                 color = TextPrimaryLight
             )
             if (reason.requiresEvidence) {
+                // `requiresEvidence` means the server demands a photo with this reason; the screen
+                // asks for a written keterangan alongside it. Naming only the keterangan left the
+                // photo to ambush the reader one step later, at the action bar.
                 Text(
-                    text = "Perlu keterangan",
+                    text = "Perlu keterangan & foto",
                     fontFamily = CustomFontFamily,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,

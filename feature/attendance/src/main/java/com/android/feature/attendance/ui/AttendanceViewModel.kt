@@ -24,6 +24,7 @@ import com.android.feature.attendance.domain.usecase.LateTolerance
 import com.android.feature.attendance.domain.usecase.ZoneDetector
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.local.AttendancePendingPunch
+import com.android.feature.attendance.util.AttendancePhoto
 import com.android.feature.attendance.util.AttendancePhotoFileStore
 import com.android.feature.attendance.util.LocationService
 import com.android.feature.attendance.worker.AttendanceOfflineScheduler
@@ -613,8 +614,27 @@ class AttendanceViewModel(
             // time the user actually taps submit, retry the upload once so the fast path (a key
             // sent directly) still wins over deferring to the offline queue.
             val localPhotoPath = _uiState.value.localPhotoFilePath
-            if (_uiState.value.uploadedPhotoKey == null && localPhotoPath != null) {
+            val photoRefusal = if (_uiState.value.uploadedPhotoKey == null && localPhotoPath != null) {
                 retryPendingPhotoUpload(localPhotoPath)
+            } else {
+                null
+            }
+
+            // The server refuses a punch that owes it photo evidence and arrives without a
+            // `photoKey`, and it refuses it with a 422 the reader can do nothing about — on a screen
+            // that had already accepted their photo. If staging that photo was *refused* (as opposed
+            // to unreachable), stop here and say so, because both sending and queuing would only
+            // reproduce the same refusal. An unreachable server falls through: the queue replays the
+            // photo and the punch together once there's a connection.
+            if (_uiState.value.isPhotoRequired && _uiState.value.uploadedPhotoKey == null && photoRefusal != null) {
+                _uiState.update { it.copy(isSubmitting = false) }
+                _effect.trySend(
+                    AttendanceEffect.ShowToast(
+                        "Presensi ini wajib berfoto, tapi fotonya gagal diunggah: $photoRefusal",
+                        ToastType.ERROR
+                    )
+                )
+                return@launch
             }
 
             val state = _uiState.value
@@ -780,19 +800,24 @@ class AttendanceViewModel(
     }
 
     private fun uploadPhoto(bytes: ByteArray, fileName: String) {
-        // Persist a durable copy first, regardless of connectivity — this is the source of truth
-        // for the offline queue (a presigned key stages for only ~24h, the file doesn't expire).
-        val localPath = photoFileStore.save(bytes)
-        _uiState.update { it.copy(localPhotoFilePath = localPath) }
-
         viewModelScope.launch {
             _uiState.update { it.copy(isUploadingPhoto = true) }
 
+            // Downscale before anything else touches these bytes, including the durable copy below:
+            // the capture intent hands back a full-resolution frame that /presigned refuses outright,
+            // and the queued file has to be the same one that will eventually upload.
+            val photo = withContext(Dispatchers.IO) { AttendancePhoto.prepareForUpload(bytes) }
+
+            // Persist a durable copy first, regardless of connectivity — this is the source of truth
+            // for the offline queue (a presigned key stages for only ~24h, the file doesn't expire).
+            val localPath = withContext(Dispatchers.IO) { photoFileStore.save(photo) }
+            _uiState.update { it.copy(localPhotoFilePath = localPath) }
+
             val reqPresigned = CreatePresigned(
                 fileName = fileName,
-                fileSize = bytes.size.toLong(),
-                type = "ATTENDANCE",
-                fileType = "image/jpeg"
+                fileSize = photo.size.toLong(),
+                type = AttendancePhoto.PRESIGNED_TYPE,
+                fileType = AttendancePhoto.MIME_TYPE
             )
 
             createPresignedUrlUseCase(reqPresigned).collect { resource ->
@@ -804,7 +829,7 @@ class AttendanceViewModel(
                         // unlike every other upload flow in this app, which sends `previewUrl`.
                         val key = resource.data?.key
                         if (uploadUrl != null && key != null) {
-                            val uploadSuccess = uploadFileToUrl(uploadUrl, bytes, "image/jpeg")
+                            val uploadSuccess = uploadFileToUrl(uploadUrl, photo, AttendancePhoto.MIME_TYPE)
                             if (uploadSuccess) {
                                 _uiState.update { it.copy(isUploadingPhoto = false, uploadedPhotoKey = key) }
                                 _effect.trySend(AttendanceEffect.ShowToast("Foto berhasil diupload", ToastType.SUCCESS))
@@ -818,15 +843,29 @@ class AttendanceViewModel(
                         }
                     }
                     is Resource.Error -> {
-                        // Even on failure (typically offline) the photo already survives on disk
-                        // via `localPhotoFilePath` — a subsequent offline submit still queues fine.
+                        // Offline is genuinely recoverable — the photo already survives on disk via
+                        // `localPhotoFilePath`, and a submit from here queues and replays it.
+                        //
+                        // A refusal is not, and used to wear the same reassuring wording: the reader
+                        // was told the photo was safe, then the punch was refused for missing
+                        // evidence with no way to connect the two. It reads as an error now, and
+                        // submitPunch refuses to send a punch this would doom.
                         _uiState.update { it.copy(isUploadingPhoto = false) }
-                        val message = if (resource.isOffline) {
-                            "Foto tersimpan, akan diunggah otomatis saat online"
+                        if (resource.isOffline) {
+                            _effect.trySend(
+                                AttendanceEffect.ShowToast(
+                                    "Foto tersimpan, akan diunggah otomatis saat online",
+                                    ToastType.WARNING
+                                )
+                            )
                         } else {
-                            resource.message ?: "Gagal menyiapkan upload foto"
+                            _effect.trySend(
+                                AttendanceEffect.ShowToast(
+                                    resource.message ?: "Gagal menyiapkan upload foto",
+                                    ToastType.ERROR
+                                )
+                            )
                         }
-                        _effect.trySend(AttendanceEffect.ShowToast(message, ToastType.WARNING))
                     }
                     is Resource.Idle -> {}
                 }
@@ -834,22 +873,35 @@ class AttendanceViewModel(
         }
     }
 
-    /** Best-effort, silent retry right before submit — a photo captured offline only got a local file, no key yet. */
-    private suspend fun retryPendingPhotoUpload(localPath: String) {
-        val bytes = runCatching { java.io.File(localPath).readBytes() }.getOrNull() ?: return
+    /**
+     * One more attempt at staging the photo, right before submit — a photo captured offline only got
+     * a local file, no key yet.
+     *
+     * Returns why the server refused it, or null when it succeeded or merely couldn't be reached.
+     * The distinction is what [submitPunch] needs: a refusal will be refused identically on replay,
+     * so the punch must not be sent or queued, while an unreachable server is exactly what the
+     * offline queue exists for.
+     */
+    private suspend fun retryPendingPhotoUpload(localPath: String): String? {
+        val file = java.io.File(localPath)
+        val bytes = runCatching { file.readBytes() }.getOrNull() ?: return null
         val reqPresigned = CreatePresigned(
-            fileName = java.io.File(localPath).name,
+            fileName = file.name,
             fileSize = bytes.size.toLong(),
-            type = "ATTENDANCE",
-            fileType = "image/jpeg"
+            type = AttendancePhoto.PRESIGNED_TYPE,
+            fileType = AttendancePhoto.MIME_TYPE
         )
         val presignedResource = createPresignedUrlUseCase(reqPresigned).first { it !is Resource.Loading }
-        val presigned = (presignedResource as? Resource.Success)?.data ?: return
-        val uploadUrl = presigned.uploadUrl ?: return
-        val key = presigned.key ?: return
-        if (uploadFileToUrl(uploadUrl, bytes, "image/jpeg")) {
+        if (presignedResource is Resource.Error) {
+            return if (presignedResource.isOffline) null else presignedResource.message ?: "Foto gagal diunggah"
+        }
+        val presigned = (presignedResource as? Resource.Success)?.data ?: return null
+        val uploadUrl = presigned.uploadUrl ?: return null
+        val key = presigned.key ?: return null
+        if (uploadFileToUrl(uploadUrl, bytes, AttendancePhoto.MIME_TYPE)) {
             _uiState.update { it.copy(uploadedPhotoKey = key) }
         }
+        return null
     }
 
     private suspend fun uploadFileToUrl(url: String, file: ByteArray, mimeType: String): Boolean =

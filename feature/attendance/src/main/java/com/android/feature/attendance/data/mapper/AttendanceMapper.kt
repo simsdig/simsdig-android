@@ -73,10 +73,19 @@ object AttendanceMapper {
 
     private fun AttendanceReasonDto.toDomain(): AttendanceReason? {
         val reasonId = id ?: return null
+        // `code` is what a punch sends as `reasonCode`, and the server only accepts a code its own
+        // catalogue handed out. A row without one used to become `code = ""`, which put a reason in
+        // the picker whose every use was refused — so drop it rather than offer a dead choice. The
+        // config contract marks `code` required, so this is a server that broke its own schema.
+        val reasonCode = code?.takeIf { it.isNotBlank() }
+        if (reasonCode == null) {
+            Log.w(TAG, "getConfig(): reason '$reasonId' came back without a code — dropped, since selecting it would be rejected")
+            return null
+        }
         return AttendanceReason(
             id = reasonId,
-            code = code ?: "",
-            label = label ?: code ?: "",
+            code = reasonCode,
+            label = label?.takeIf { it.isNotBlank() } ?: reasonCode,
             requiresEvidence = requiresEvidence ?: false
         )
     }

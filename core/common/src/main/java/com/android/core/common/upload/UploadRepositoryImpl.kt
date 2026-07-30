@@ -36,12 +36,41 @@ internal class UploadRepositoryImpl(
         }
     }
 
+    /**
+     * The server's own explanation, envelope message plus field-level detail.
+     *
+     * Reading only `message` hid which field /presigned objected to, and this endpoint rejects on
+     * exact enum values (`type`, `fileType`) and on `fileSize` — precisely the things a caller gets
+     * wrong. An upload refused for an unaccepted `type` reported nothing but "Terjadi kesalahan:
+     * 400", which is how the attendance photo went on failing silently.
+     */
     private fun httpErrorWithDetail(code: Int, detail: String?): String {
-        if (detail.isNullOrBlank()) return "Terjadi kesalahan: $code"
+        val fallback = "Terjadi kesalahan: $code"
+        if (detail.isNullOrBlank()) return fallback
         return try {
-            JSONObject(detail).optString("message", "").ifBlank { "Terjadi kesalahan: $code" }
+            val json = JSONObject(detail)
+            val envelope = json.optString("message", "").trim()
+            val fields = json.optJSONArray("errors")?.let { errors ->
+                (0 until errors.length()).mapNotNull { index ->
+                    errors.optJSONObject(index)?.let { entry ->
+                        val field = entry.optString("field", "").trim()
+                        val message = entry.optString("message", "").trim()
+                        when {
+                            message.isBlank() -> null
+                            field.isBlank() || field == "_root" -> message
+                            else -> "$field: $message"
+                        }
+                    }
+                }.distinct()
+            }.orEmpty()
+
+            (listOf(envelope) + fields)
+                .filter { it.isNotBlank() }
+                .distinct()
+                .joinToString(" — ")
+                .ifBlank { fallback }
         } catch (_: Exception) {
-            "Terjadi kesalahan: $code"
+            fallback
         }
     }
 

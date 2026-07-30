@@ -10,6 +10,7 @@ import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.local.AttendancePendingPunch
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.repository.AttendanceRepository
+import com.android.feature.attendance.util.AttendancePhoto
 import com.android.feature.attendance.util.AttendancePhotoFileStore
 import kotlinx.coroutines.flow.first
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -51,9 +52,16 @@ class AttendancePunchWorker(
 
     /** Returns true if this entry is resolved (either succeeded or was rejected for a non-connectivity reason) and can be dropped from the queue. */
     private suspend fun replay(entry: AttendancePendingPunch): Boolean {
-        val photoKey = entry.localPhotoFilePath?.let { path ->
-            val file = File(path)
-            if (!file.exists()) null else uploadPhoto(file) ?: return false
+        val file = entry.localPhotoFilePath?.let(::File)?.takeIf { it.exists() }
+        val photoKey = when (val staged = file?.let { stagePhoto(it) }) {
+            null -> null // no photo on this entry
+            is PhotoStaging.Staged -> staged.key
+            // Unreachable, not refused — the whole point of the queue. Leave it for the next attempt.
+            PhotoStaging.Unreachable -> return false
+            // Refused, and a refusal replays identically, so retrying forever would just pin this
+            // entry in the queue for good. Let the punch go without the key and let the server
+            // decide: if it owed evidence, the rejection below resolves the entry honestly.
+            PhotoStaging.Refused -> null
         }
 
         val request = AttendancePunchRequest(
@@ -92,32 +100,53 @@ class AttendancePunchWorker(
         }
     }
 
-    private suspend fun uploadPhoto(file: File): String? {
-        val bytes = file.readBytes()
+    /**
+     * Whether a queued photo made it to staging — and, when it didn't, whether waiting could ever
+     * help. Collapsing both failures into one null is what let a permanently refused upload keep
+     * this entry in the queue on an endless retry.
+     */
+    private sealed interface PhotoStaging {
+        data class Staged(val key: String) : PhotoStaging
+        data object Unreachable : PhotoStaging
+        data object Refused : PhotoStaging
+    }
+
+    private suspend fun stagePhoto(file: File): PhotoStaging {
+        // Downscaled again here, not only where it was captured: a punch queued by an older build
+        // left a full-resolution frame on disk, and that file outlives the upgrade.
+        // `prepareForUpload` is a size check and nothing more once the bytes already fit.
+        val bytes = runCatching { file.readBytes() }
+            .getOrNull()
+            ?.let(AttendancePhoto::prepareForUpload)
+            ?: return PhotoStaging.Refused
         val reqPresigned = CreatePresigned(
             fileName = file.name,
             fileSize = bytes.size.toLong(),
-            type = "ATTENDANCE",
-            fileType = "image/jpeg"
+            type = AttendancePhoto.PRESIGNED_TYPE,
+            fileType = AttendancePhoto.MIME_TYPE
         )
 
         val presignedResource = createPresignedUrlUseCase(reqPresigned).first { it !is Resource.Loading }
-        if (presignedResource !is Resource.Success) return null
-        val presigned = presignedResource.data ?: return null
-        val uploadUrl = presigned.uploadUrl ?: return null
-        val key = presigned.key ?: return null
+        if (presignedResource is Resource.Error) {
+            return if (presignedResource.isOffline) PhotoStaging.Unreachable else PhotoStaging.Refused
+        }
+        val presigned = (presignedResource as? Resource.Success)?.data ?: return PhotoStaging.Refused
+        val uploadUrl = presigned.uploadUrl ?: return PhotoStaging.Refused
+        val key = presigned.key ?: return PhotoStaging.Refused
 
-        val requestBody = bytes.toRequestBody("image/jpeg".toMediaTypeOrNull())
+        val requestBody = bytes.toRequestBody(AttendancePhoto.MIME_TYPE.toMediaTypeOrNull())
         val putRequest = Request.Builder()
             .url(uploadUrl)
             .put(requestBody)
-            .addHeader("Content-Type", "image/jpeg")
+            .addHeader("Content-Type", AttendancePhoto.MIME_TYPE)
             .build()
 
+        // A failed PUT to S3 is treated as worth waiting on: unlike a refused presign it's usually
+        // the connection, and the staged key stays valid for hours.
         val uploadSucceeded = runCatching {
             uploadOkHttpClient.newCall(putRequest).execute().use { it.isSuccessful }
         }.getOrDefault(false)
 
-        return if (uploadSucceeded) key else null
+        return if (uploadSucceeded) PhotoStaging.Staged(key) else PhotoStaging.Unreachable
     }
 }

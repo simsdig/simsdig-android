@@ -19,11 +19,30 @@ internal object ErrorMessages {
 
     fun httpError(code: Int): String = "Terjadi kesalahan: $code"
 
+    /**
+     * The server's own explanation for a refusal, envelope message plus field-level detail.
+     *
+     * `errors[]` is where the API puts the reason a request was rejected — it's guaranteed non-empty
+     * on any error response — and this used to read only `message`, which on a 422 is often just the
+     * generic status text. So every validation failure reached the reader as "Terjadi kesalahan: 422"
+     * with nothing to act on, and nothing to report either.
+     */
     fun httpErrorWithDetail(code: Int, detail: String?): String {
         if (detail.isNullOrBlank()) return httpError(code)
         return try {
             val json = JSONObject(detail)
-            json.optString("message", "").ifBlank { httpError(code) }
+            val envelope = json.optString("message", "").trim()
+            val fields = json.optJSONArray("errors")?.let { errors ->
+                (0 until errors.length())
+                    .mapNotNull { errors.optJSONObject(it)?.optString("message")?.trim()?.ifBlank { null } }
+                    .distinct()
+            }.orEmpty()
+
+            (listOf(envelope) + fields)
+                .filter { it.isNotBlank() }
+                .distinct()
+                .joinToString(" — ")
+                .ifBlank { httpError(code) }
         } catch (_: Exception) {
             httpError(code)
         }
