@@ -22,6 +22,12 @@ data class HomeUiState(
     val attendanceError: String? = null,
     val todaySchedule: List<ScheduleEntry> = emptyList(),
     val isScheduleLoading: Boolean = false,
+    /**
+     * Permission gates for the two home widgets, which sit outside `MenuGridSection`'s tile
+     * filter and so must be gated on the same permissions their destinations are.
+     */
+    val canSubmitAttendance: Boolean = false,
+    val canReadSchedule: Boolean = false,
     val announcements: List<Announcement> = emptyList(),
     val isAnnouncementsLoading: Boolean = false,
     val appShortName: String = "SIMSDIG",
@@ -69,5 +75,10 @@ data class MenuItem(
      * a self-service surface), matching iOS/web's CASL-style menu gating. See [Access].
      */
     val requiredAccess: Access? = null,
+    /**
+     * Gate on the literal grant instead of `Ability.can`, so the `manage`/`all` wildcards don't
+     * open the tile. For surfaces an admin administers but never uses themselves — see Ujian.
+     */
+    val exactAccess: Boolean = false,
     val subtitle: String? = null
 )

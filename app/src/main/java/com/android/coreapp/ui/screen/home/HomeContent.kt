@@ -45,7 +45,6 @@ import com.android.coreapp.ui.screen.home.components.SectionHeader
 import com.android.coreapp.ui.screen.home.components.StickyBarHome
 import com.android.coreapp.ui.screen.home.components.TodayAttendanceCard
 import com.android.coreapp.ui.screen.home.components.TopBarHome
-import com.android.core.common.user.model.UserType
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.SkyGradientBottom
 import com.android.core.designsystem.theme.SkyGradientTop
@@ -119,13 +118,20 @@ fun HomeContent(
                             .padding(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        TodayAttendanceCard(
-                            attendance = uiState.todayAttendance,
-                            isLoading = uiState.isAttendanceLoading,
-                            onClick = { onEvent(HomeEvent.OnMenuClick("attendance")) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (uiState.userType != UserType.GENERAL) {
+                        // Both widgets are gated on the permission their destination needs, the
+                        // same pair MenuGridSection filters its tiles on. A widget the user may
+                        // not open leaves its half empty rather than shifting the other wide.
+                        if (uiState.canSubmitAttendance) {
+                            TodayAttendanceCard(
+                                attendance = uiState.todayAttendance,
+                                isLoading = uiState.isAttendanceLoading,
+                                onClick = { onEvent(HomeEvent.OnMenuClick("attendance")) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                        if (uiState.canReadSchedule) {
                             SchedulePreviewCard(
                                 entries = uiState.todaySchedule,
                                 isLoading = uiState.isScheduleLoading,
@@ -156,8 +162,7 @@ fun HomeContent(
                             },
                             onFeatureComingSoon = {
                                 onEvent(HomeEvent.OnFeatureComingSoon)
-                            },
-                            userType = uiState.userType
+                            }
                         )
                     }
 

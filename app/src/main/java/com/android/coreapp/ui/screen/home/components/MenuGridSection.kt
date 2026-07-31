@@ -1,5 +1,7 @@
 package com.android.coreapp.ui.screen.home.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -10,21 +12,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,43 +39,41 @@ import com.android.coreapp.ui.screen.home.MenuItem
 import com.android.core.common.access.Ability
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
-import com.android.core.common.user.model.UserType
-import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Info
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Secondary
 import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextPrimaryLight
-import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import org.koin.compose.koinInject
 
-/** Grid geometry shared by the home grid and the "Semua Layanan" sheet. */
+/** Grid geometry shared across pages of the services carousel. */
 private const val GRID_COLUMNS = 4
+private const val GRID_ROWS = 2
+
+/** Services per page; once the list overflows one page, it pages instead of opening a sheet. */
+private const val PAGE_SIZE = GRID_COLUMNS * GRID_ROWS
 
 /**
- * When the visible services (including the trailing "Lainnya" tile) would exceed this many cells,
- * the home grid collapses to the first [MAX_VISIBLE_CELLS] - 1 services + "Lainnya"; the full list
- * then lives in the bottom sheet.
- */
-private const val MAX_VISIBLE_CELLS = GRID_COLUMNS * 2
-
-/**
- * Layanan grid: a static 4-column grid of service icons (up to two rows on the home screen).
+ * Layanan grid: a 4-column grid of service icons, up to two rows per page.
  *
- * The last cell is a "Lainnya" tile whenever the full service list doesn't fit; tapping it opens a
- * [ModalBottomSheet] listing every service. Services are filtered by [userType] and the user's
- * permissions before anything is shown.
+ * When the service list overflows a single page, it splits into multiple pages the user swipes
+ * through (with a dot indicator) instead of opening a "Lainnya" bottom sheet. Every page is padded
+ * to a fixed 2-row height, so the grid never resizes — whether there's one page or several.
+ *
+ * Every service is gated on a permission the backend itself checks — never on `user.type` — so the
+ * grid stays in lock-step with iOS/web and with what the API will actually serve. The single
+ * exception is Kalender, which has no route-level permission server-side (see below).
  */
 @Composable
 fun MenuGridSection(
     modifier: Modifier = Modifier,
     onMenuClick: (MenuItem) -> Unit,
     onFeatureComingSoon: () -> Unit,
-    userType: UserType = UserType.GENERAL,
     sessionRepository: SessionRepository = koinInject()
 ) {
     val allMenuItems = buildList {
@@ -89,7 +86,10 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.submitLetter
             )
         )
-        // School calendar (holidays + events): visible to every signed-in user.
+        // School calendar (holidays + events): the only ungated tile, and not by choice —
+        // GET api/school-calendar enforces no route-level permission ("Returns school calendar
+        // data for authenticated users"), so there is nothing to gate on. Give it a permission
+        // server-side and this becomes a requiredAccess like every other tile.
         add(
             MenuItem(
                 icon = R.drawable.ic_calendar_blank_fill_24,
@@ -108,36 +108,38 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.submitAttendance
             )
         )
-        if (userType != UserType.GENERAL) {
-            add(
-                MenuItem(
-                    icon = R.drawable.ic_trophy_fill_24,
-                    title = "Prestasi",
-                    backgroundColor = Warning,
-                    route = Screen.AchievementList.route
-                )
+        // Achievements (Prestasi): gated on the derived access:achievement — the backend admits
+        // either submit:achievement or verify:achievement on GET/POST /api/achievements.
+        add(
+            MenuItem(
+                icon = R.drawable.ic_trophy_fill_24,
+                title = "Prestasi",
+                backgroundColor = Warning,
+                route = Screen.AchievementList.route,
+                requiredAccess = AccessCatalog.accessAchievement
             )
-            // Class timetable (Jadwal Pelajaran): read:schedule was retired outright in CR-553
-            // (the route is authenticated-only now), so this is gated on user type alone.
-            add(
-                MenuItem(
-                    icon = R.drawable.ic_clock_fill_24,
-                    title = "Jadwal",
-                    backgroundColor = Secondary,
-                    route = Screen.Jadwal.route
-                )
+        )
+        // Class timetable (Jadwal Pelajaran): GET /api/schedules requires read:schedule.
+        add(
+            MenuItem(
+                icon = R.drawable.ic_clock_fill_24,
+                title = "Jadwal",
+                backgroundColor = Secondary,
+                route = Screen.Jadwal.route,
+                requiredAccess = AccessCatalog.readSchedule
             )
-        }
-        if (userType == UserType.STUDENT) {
-            add(
-                MenuItem(
-                    icon = R.drawable.ic_basketball_fill_24,
-                    title = "Ekskul",
-                    backgroundColor = TextPrimaryLight,
-                    route = Screen.ExtracurricularList.route
-                )
+        )
+        // Extracurricular (Ekskul): gated on the derived access:extracurricular, so the one tile
+        // covers the student browse list and the advisor's clubs alike.
+        add(
+            MenuItem(
+                icon = R.drawable.ic_basketball_fill_24,
+                title = "Ekskul",
+                backgroundColor = TextPrimaryLight,
+                route = Screen.ExtracurricularList.route,
+                requiredAccess = AccessCatalog.accessExtracurricular
             )
-        }
+        )
         // Room booking (Peminjaman Ruangan): gated on the create:room-booking permission
         // itself (not user.type) — matches iOS/web, and lets facility managers (who get it
         // as a derived rule off manage:facility) submit bookings too.
@@ -150,14 +152,17 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.createRoomBooking
             )
         )
-        // Exam (Ujian / CBT): gated on take:exam, granted to students only.
+        // Exam (Ujian / CBT): gated on take:exam. Students only — an admin holding `manage:all`
+        // runs exams on the web but never sits one, so the wildcard must not surface this tile
+        // for them; hence the literal match rather than Ability.can.
         add(
             MenuItem(
                 icon = R.drawable.ic_exam_24,
                 title = "Ujian",
                 backgroundColor = Error,
                 route = Screen.ExamList.route,
-                requiredAccess = AccessCatalog.takeExam
+                requiredAccess = AccessCatalog.takeExam,
+                exactAccess = true
             )
         )
         // Class roster admin (Kelola Kelas / Rombel): gated on manage:class.
@@ -175,59 +180,51 @@ fun MenuGridSection(
     val ability by sessionRepository.getAbilityFlow()
         .collectAsState(initial = Ability.EMPTY)
 
-    val menuItems = remember(ability, userType) {
+    val menuItems = remember(ability) {
         allMenuItems.filter { item ->
-            val required = item.requiredAccess
-            required == null || ability.can(required)
+            val required = item.requiredAccess ?: return@filter true
+            if (item.exactAccess) ability.canExactly(required) else ability.can(required)
         }
     }
-
-    var showAllServices by remember { mutableStateOf(false) }
 
     val onItemClick: (MenuItem) -> Unit = { item ->
         if (item.route.isNotEmpty()) onMenuClick(item) else onFeatureComingSoon()
     }
 
-    // The home grid always ends with a "Lainnya" tile that opens the full list, so it shows at most
-    // MAX_VISIBLE_CELLS - 1 services; any remainder lives only in the sheet.
-    val primaryItems = menuItems.take(MAX_VISIBLE_CELLS - 1)
-
-    val cells = buildList<ServiceCell> {
-        primaryItems.forEach { add(ServiceCell.Service(it)) }
-        add(ServiceCell.More)
+    // Once the services overflow one page, split into PAGE_SIZE-sized pages the user swipes
+    // through. Every page — including a lone first page with few items — is padded to a full
+    // page so the grid's height stays fixed regardless of item count or page count.
+    val pages = remember(menuItems) {
+        menuItems.chunked(PAGE_SIZE).map { page -> page + List(PAGE_SIZE - page.size) { null } }
     }
 
-    ServiceGrid(
-        cells = cells,
-        onServiceClick = onItemClick,
-        onMoreClick = { showAllServices = true },
-        modifier = modifier.fillMaxWidth()
-    )
+    val pagerState = rememberPagerState { pages.size }
 
-    if (showAllServices) {
-        AllServicesSheet(
-            items = menuItems,
-            onItemClick = { item ->
-                showAllServices = false
-                onItemClick(item)
-            },
-            onDismiss = { showAllServices = false }
-        )
+    Column(modifier = modifier.fillMaxWidth()) {
+        HorizontalPager(state = pagerState, verticalAlignment = Alignment.Top) { page ->
+            ServiceGrid(
+                items = pages[page],
+                onServiceClick = onItemClick,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+
+        if (pages.size > 1) {
+            Spacer(modifier = Modifier.height(16.dp))
+            PageIndicator(
+                pageCount = pages.size,
+                currentPage = pagerState.currentPage,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
     }
 }
 
-/** A single slot in the services grid: either a real service or the trailing "Lainnya" opener. */
-private sealed interface ServiceCell {
-    data class Service(val item: MenuItem) : ServiceCell
-    data object More : ServiceCell
-}
-
-/** Renders [cells] as a static grid of [GRID_COLUMNS] equal-width columns, wrapping into rows. */
+/** Renders [items] as a static grid of [GRID_COLUMNS] equal-width columns; `null` pads empty cells. */
 @Composable
 private fun ServiceGrid(
-    cells: List<ServiceCell>,
+    items: List<MenuItem?>,
     onServiceClick: (MenuItem) -> Unit,
-    onMoreClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val itemSpacing = 12.dp
@@ -237,32 +234,30 @@ private fun ServiceGrid(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(rowSpacing)
     ) {
-        cells.chunked(GRID_COLUMNS).forEach { rowCells ->
+        items.chunked(GRID_COLUMNS).forEach { rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(itemSpacing)
             ) {
-                rowCells.forEach { cell ->
-                    when (cell) {
-                        is ServiceCell.Service -> ServiceTile(
-                            icon = cell.item.icon,
-                            title = cell.item.title,
-                            tint = cell.item.backgroundColor,
-                            onClick = { onServiceClick(cell.item) },
+                rowItems.forEach { item ->
+                    if (item != null) {
+                        ServiceTile(
+                            icon = item.icon,
+                            title = item.title,
+                            tint = item.backgroundColor,
+                            onClick = { onServiceClick(item) },
                             modifier = Modifier.weight(1f)
                         )
-
-                        ServiceCell.More -> ServiceTile(
-                            icon = R.drawable.ic_squares_four_fill_24,
-                            title = "Lainnya",
-                            tint = Primary,
-                            onClick = onMoreClick,
-                            modifier = Modifier.weight(1f)
-                        )
+                    } else {
+                        // A same-sized blank tile, not a bare Spacer — an all-padding row must
+                        // still claim a real tile's height, or it collapses to 0 and the page
+                        // ends up shorter than the others (icons drift to mid-pager instead of
+                        // sitting at the top).
+                        EmptyServiceTile(modifier = Modifier.weight(1f))
                     }
                 }
                 // Pad the final row so the remaining columns keep their width.
-                repeat(GRID_COLUMNS - rowCells.size) {
+                repeat(GRID_COLUMNS - rowItems.size) {
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
@@ -270,53 +265,28 @@ private fun ServiceGrid(
     }
 }
 
-/** Bottom sheet listing every available service in the same grid layout. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Dot indicator for the services pager: the active dot stretches into a pill. */
 @Composable
-private fun AllServicesSheet(
-    items: List<MenuItem>,
-    onItemClick: (MenuItem) -> Unit,
-    onDismiss: () -> Unit
+private fun PageIndicator(
+    pageCount: Int,
+    currentPage: Int,
+    modifier: Modifier = Modifier
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = BackgroundBodySolid,
-        sheetState = rememberModalBottomSheetState()
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 16.dp)
-        ) {
-            Text(
-                text = "Semua Layanan",
-                fontFamily = CustomFontFamily,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimaryLight
+        repeat(pageCount) { index ->
+            val isActive = index == currentPage
+            val width by animateDpAsState(if (isActive) 20.dp else 6.dp, label = "dotWidth")
+            val color by animateColorAsState(if (isActive) Primary else DividerLight, label = "dotColor")
+            Box(
+                modifier = Modifier
+                    .height(6.dp)
+                    .width(width)
+                    .background(color = color, shape = CircleShape)
             )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "Pilih layanan yang ingin kamu buka",
-                fontFamily = CustomFontFamily,
-                fontSize = 13.sp,
-                color = TextSecondaryLight
-            )
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            ServiceGrid(
-                cells = items.map { ServiceCell.Service(it) },
-                onServiceClick = onItemClick,
-                onMoreClick = {},
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }
@@ -365,8 +335,32 @@ private fun ServiceTile(
             fontWeight = FontWeight.Medium,
             color = TextPrimaryLight,
             textAlign = TextAlign.Center,
+            minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/**
+ * Blank stand-in for a padded grid cell — same icon-box + label footprint as [ServiceTile] so a
+ * row of only padding cells still claims a real row's height instead of collapsing to 0.
+ */
+@Composable
+private fun EmptyServiceTile(modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(modifier = Modifier.size(56.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "",
+            fontFamily = CustomFontFamily,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            minLines = 2,
+            maxLines = 2
         )
     }
 }

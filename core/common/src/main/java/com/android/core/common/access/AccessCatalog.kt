@@ -17,11 +17,39 @@ object AccessCatalog {
     val submitAttendance = Access("submit", "attendance") // self clock-in/out
     val manageAttendance = Access("manage", "attendance") // admin correction/manual entry (web-only)
 
-    // Achievements
-    val verifyAchievement = Access("verify", "achievement")
+    // Achievements — `access:achievement` is derived in Ability from submit/verify (CR-450).
+    /**
+     * Gates the Prestasi surface as a whole. The backend admits either role on
+     * `GET`/`POST /api/achievements` ("Requires … either `submit:achievement` or
+     * `verify:achievement`"), so the tile hinges on this derived pair rather than on
+     * `submit`/`verify` separately.
+     */
+    val accessAchievement = Access("access", "achievement")
+    val submitAchievement = Access("submit", "achievement") // raise an achievement you took part in
+    val verifyAchievement = Access("verify", "achievement") // record for anyone, auto-approved
 
-    // Extracurricular
+    // Extracurricular — `access:extracurricular` is derived in Ability from the student pair
+    // or the advisor's (CR-560).
+    /**
+     * Gates the Ekstrakurikuler tile, the single door to both surfaces (student browse and the
+     * advisor console). Derived in [Ability], since one tile leads to both.
+     */
+    val accessExtracurricular = Access("access", "extracurricular")
+
+    /**
+     * The student pair CR-560 introduced: browse published clubs, register, and see your own
+     * registrations. Checked **literally** on the server (`checkPermission`, an `includes` test),
+     * not through CASL — so `manage:all` does not satisfy the API itself.
+     */
+    val submitExtracurricular = Access("submit", "extracurricular")
+    val ownExtracurricular = Access("own", "extracurricular") // the advisor's own clubs
     val manageExtracurricular = Access("manage", "extracurricular")
+
+    /**
+     * Class timetable (Jadwal Pelajaran) — `GET /api/schedules` documents
+     * "Requires authenticated session. Requires `read:schedule` permission."
+     */
+    val readSchedule = Access("read", "schedule")
 
     // Facility / room booking
     val createRoomBooking = Access("create", "room-booking")
