@@ -49,7 +49,19 @@ data class PresignedResultDto(
     @SerializedName("key") val key: String? = null,
 )
 
-// ---- Submission write payloads (matches POST /assignment-submissions/{id}/attachments) ----
+// ---- Submission write payloads ----
+
+/**
+ * Body for `POST /assignments/{assignmentId}/submissions`. The endpoint declares an
+ * `application/json` requestBody, so it must be sent even when empty: a bodiless Retrofit `@POST`
+ * emits `Content-Length: 0` with no `Content-Type`, which the server-side JSON validator rejects.
+ * [textContent] stays null for a file-only turn-in (Gson omits nulls → `{}`, a valid JSON object).
+ */
+data class CreateSubmissionRequestDto(
+    @SerializedName("textContent") val textContent: String? = null,
+)
+
+// (matches POST /assignment-submissions/{id}/attachments)
 
 // `kind` is REQUIRED by the backend (enum FILE|LINK); omitting it → 400. `key` is not part of the
 // attachment schema (backend ignores it), so file identity travels via fileUrl — which post-CR-485

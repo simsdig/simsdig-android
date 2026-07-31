@@ -1,0 +1,138 @@
+package com.android.feature.lms.data.mapper
+
+import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
+import com.android.feature.lms.data.remote.dto.AssignmentDto
+import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
+import com.android.feature.lms.domain.model.MaterialType
+import com.android.feature.lms.domain.model.SubmissionStatus
+import com.google.gson.Gson
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+/**
+ * Guards how the student's own submission is read off the wire (AND-62).
+ *
+ * The `assignment` schema — inherited by `assignment-detail` — exposes it as `mySubmission`, not
+ * `submission`. Reading the wrong key left `submissionId` permanently null, so every turn-in
+ * re-created a submission and the detail screen could never show a submitted state.
+ */
+class SubmissionMappingTest {
+
+    private val gson = Gson()
+
+    @Test
+    fun `assignment detail reads the submission off mySubmission`() {
+        val json = """
+            {
+              "id": "a1",
+              "title": "Tugas Aljabar",
+              "description": "<p>Kerjakan nomor 1-5</p>",
+              "dueAt": "2026-08-01T16:00:00.000Z",
+              "maxPoints": 100,
+              "attachments": [],
+              "mySubmission": {
+                "id": "s1",
+                "status": "SUBMITTED",
+                "score": null,
+                "submittedAt": "2026-07-30T09:12:00.000Z"
+              }
+            }
+        """.trimIndent()
+
+        val detail = gson.fromJson(json, AssignmentDetailDto::class.java).toDomain()
+
+        assertEquals("s1", detail.submission?.id)
+        assertEquals(SubmissionStatus.SUBMITTED, detail.submission?.status)
+        assertEquals("2026-07-30T09:12:00.000Z", detail.submission?.submittedAt)
+        assertNull(detail.submission?.grade)
+        // The summary shape carries neither of these — they come from GET /assignments/{id}/submissions.
+        assertEquals(emptyList<Any>(), detail.submission?.attachments)
+        assertNull(detail.submission?.feedback)
+    }
+
+    @Test
+    fun `assignment detail with no submission yet maps to null`() {
+        val json = """{"id":"a1","title":"Tugas","attachments":[],"mySubmission":null}"""
+
+        assertNull(gson.fromJson(json, AssignmentDetailDto::class.java).toDomain().submission)
+    }
+
+    @Test
+    fun `list item status comes from mySubmission, not the assignment lifecycle`() {
+        // `status` here is the assignment's own PUBLISHED/CLOSED lifecycle. Reading it as a
+        // submission status made every tugas render as "Belum dikumpulkan".
+        val json = """
+            {
+              "id": "a1",
+              "title": "Tugas",
+              "status": "PUBLISHED",
+              "order": 0,
+              "mySubmission": { "id": "s1", "status": "GRADED", "score": 88, "submittedAt": null }
+            }
+        """.trimIndent()
+
+        assertEquals(
+            SubmissionStatus.GRADED,
+            gson.fromJson(json, AssignmentDto::class.java).toDomain().status,
+        )
+    }
+
+    @Test
+    fun `list item with no submission falls back to not submitted`() {
+        val json = """{"id":"a1","title":"Tugas","status":"PUBLISHED","order":0,"mySubmission":null}"""
+
+        assertEquals(
+            SubmissionStatus.NOT_SUBMITTED,
+            gson.fromJson(json, AssignmentDto::class.java).toDomain().status,
+        )
+    }
+
+    @Test
+    fun `full submission carries feedback, score and file attachments`() {
+        val json = """
+            {
+              "id": "s1",
+              "assignmentId": "a1",
+              "status": "RETURNED",
+              "textContent": null,
+              "submittedAt": "2026-07-30T09:12:00.000Z",
+              "score": 70,
+              "feedback": "Nomor 3 belum benar, perbaiki ya.",
+              "gradedAt": "2026-07-30T11:00:00.000Z",
+              "attachments": [
+                {
+                  "id": "att1",
+                  "kind": "FILE",
+                  "fileUrl": "https://school.test/api/files/temp/abc.pdf",
+                  "fileName": "jawaban.pdf",
+                  "fileSize": 1024,
+                  "mimeType": "application/pdf",
+                  "linkUrl": null
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val submission = gson.fromJson(json, AssignmentSubmissionDto::class.java).toDomain()
+
+        assertEquals(SubmissionStatus.RETURNED, submission.status)
+        assertEquals(70.0, submission.grade)
+        assertEquals("Nomor 3 belum benar, perbaiki ya.", submission.feedback)
+        assertEquals(1, submission.attachments.size)
+        assertEquals("jawaban.pdf", submission.attachments.first().name)
+        assertEquals("https://school.test/api/files/temp/abc.pdf", submission.attachments.first().url)
+        // `kind: FILE` stands in for the material-style `type` field these attachments never carry.
+        assertEquals(MaterialType.DOCUMENT, submission.attachments.first().type)
+    }
+
+    @Test
+    fun `only DRAFT, RETURNED and not-started submissions still accept work`() {
+        assertEquals(true, SubmissionStatus.NOT_SUBMITTED.isEditable)
+        assertEquals(true, SubmissionStatus.DRAFT.isEditable)
+        assertEquals(true, SubmissionStatus.RETURNED.isEditable)
+        assertEquals(false, SubmissionStatus.SUBMITTED.isEditable)
+        assertEquals(false, SubmissionStatus.LATE.isEditable)
+        assertEquals(false, SubmissionStatus.GRADED.isEditable)
+    }
+}

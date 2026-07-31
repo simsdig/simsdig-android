@@ -3,14 +3,16 @@ package com.android.feature.lms.data.remote
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
 import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
 import com.android.feature.lms.data.remote.dto.AssignmentDto
+import com.android.feature.lms.data.remote.dto.AssignmentRosterEntryDto
+import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
 import com.android.feature.lms.data.remote.dto.CourseDto
+import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
 import com.android.feature.lms.data.remote.dto.LmsListResponse
 import com.android.feature.lms.data.remote.dto.LmsObjectResponse
 import com.android.feature.lms.data.remote.dto.MaterialDto
 import com.android.feature.lms.data.remote.dto.PresignedRequestDto
 import com.android.feature.lms.data.remote.dto.PresignedResponseDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
-import com.android.feature.lms.data.remote.dto.SubmissionDto
 import com.android.feature.lms.data.remote.dto.TopicDto
 import retrofit2.Response
 import retrofit2.http.Body
@@ -64,8 +66,20 @@ interface LmsApiService {
     @POST("api/presigned")
     suspend fun createPresigned(@Body body: PresignedRequestDto): Response<PresignedResponseDto>
 
+    // A student gets exactly one entry — their own submission — with `student` null. It is the only
+    // source of the student's own attachments/feedback: `assignment.mySubmission` is a summary.
+    @GET("api/assignments/{assignmentId}/submissions")
+    suspend fun getAssignmentSubmissions(
+        @Path("assignmentId") assignmentId: String,
+    ): Response<LmsListResponse<AssignmentRosterEntryDto>>
+
+    // Idempotent: returns the existing DRAFT if there is one, 409 once it has been submitted. The
+    // `@Body` is REQUIRED even when empty — the endpoint declares an application/json requestBody.
     @POST("api/assignments/{assignmentId}/submissions")
-    suspend fun createSubmission(@Path("assignmentId") assignmentId: String): Response<LmsObjectResponse<SubmissionDto>>
+    suspend fun createSubmission(
+        @Path("assignmentId") assignmentId: String,
+        @Body body: CreateSubmissionRequestDto,
+    ): Response<LmsObjectResponse<AssignmentSubmissionDto>>
 
     @POST("api/assignment-submissions/{submissionId}/attachments")
     suspend fun addSubmissionAttachment(

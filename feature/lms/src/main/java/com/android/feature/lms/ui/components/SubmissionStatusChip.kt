@@ -33,6 +33,8 @@ internal fun SubmissionStatus.visual(): StatusVisual = when (this) {
     SubmissionStatus.NOT_SUBMITTED -> StatusVisual("Belum dikumpulkan", LmsColors.Warning)
     SubmissionStatus.DRAFT -> StatusVisual("Draf", LmsColors.Muted)
     SubmissionStatus.SUBMITTED -> StatusVisual("Dikumpulkan", LmsColors.Info)
+    // Accepted, but after the deadline (the assignment allowed late turn-ins).
+    SubmissionStatus.LATE -> StatusVisual("Terlambat", LmsColors.Warning)
     SubmissionStatus.GRADED -> StatusVisual("Dinilai", LmsColors.Success)
     SubmissionStatus.RETURNED -> StatusVisual("Dikembalikan", LmsColors.Success)
 }
