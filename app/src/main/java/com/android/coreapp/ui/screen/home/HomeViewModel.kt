@@ -8,6 +8,7 @@ import com.android.coreapp.ui.navigation.Screen
 import com.android.core.common.Constant
 import com.android.core.common.Resource
 import com.android.core.common.access.Ability
+import com.android.core.common.access.Access
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.user.model.UserType
 import com.android.core.common.session.SessionRepository
@@ -47,12 +48,21 @@ class HomeViewModel(
 
     private var lastAttendanceFetchTime: Long = 0L
 
+    /** A permission a home widget's destination needs, and the feature name to name in the toast. */
+    private data class WidgetGate(val access: Access, val label: String)
+
     companion object {
         private const val TAG = "HomeViewModel"
         private const val ATTENDANCE_CACHE_DURATION_MS = 30_000L
+
+        private val WIDGET_GATES = mapOf(
+            Screen.Attendance.route to WidgetGate(AccessCatalog.submitAttendance, "Presensi"),
+            Screen.Jadwal.route to WidgetGate(AccessCatalog.readSchedule, "Jadwal")
+        )
     }
 
     init {
+        observeAbility()
         loadUserData()
         syncSession()
         loadTodayAttendance()
@@ -65,6 +75,23 @@ class HomeViewModel(
         val now = System.currentTimeMillis()
         if (now - lastAttendanceFetchTime > ATTENDANCE_CACHE_DURATION_MS) {
             loadTodayAttendance()
+        }
+    }
+
+    /**
+     * Keeps the two home widgets in step with the permission list, which `syncSession` refreshes
+     * on every visit — so a grant revoked on the web disappears here without a re-login.
+     */
+    private fun observeAbility() {
+        viewModelScope.launch {
+            sessionRepository.getAbilityFlow().collect { ability ->
+                _uiState.update {
+                    it.copy(
+                        canSubmitAttendance = ability.can(AccessCatalog.submitAttendance),
+                        canReadSchedule = ability.can(AccessCatalog.readSchedule)
+                    )
+                }
+            }
         }
     }
 
@@ -155,15 +182,15 @@ class HomeViewModel(
             }
             is HomeEvent.OnMenuClick -> {
                 viewModelScope.launch {
-                    // The attendance widget navigates straight to Screen.Attendance.route,
-                    // bypassing MenuGridSection's tile-level submit:attendance filter — re-check
-                    // here so a user without the permission gets a toast instead of the screen.
-                    if (event.route == Screen.Attendance.route) {
+                    // The two home widgets navigate straight to their routes, bypassing
+                    // MenuGridSection's tile filter — re-check here so a user without the
+                    // permission gets a toast instead of a screen the API will 403.
+                    WIDGET_GATES[event.route]?.let { gate ->
                         val ability = Ability.from(sessionRepository.getPermissions())
-                        if (!ability.can(AccessCatalog.submitAttendance)) {
+                        if (!ability.can(gate.access)) {
                             _effect.trySend(
                                 HomeEffect.ShowToast(
-                                    "Anda tidak memiliki akses ke fitur Presensi",
+                                    "Anda tidak memiliki akses ke fitur ${gate.label}",
                                     ToastType.WARNING
                                 )
                             )
