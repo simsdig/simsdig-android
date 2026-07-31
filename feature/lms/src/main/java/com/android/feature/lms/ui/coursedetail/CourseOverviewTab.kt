@@ -25,7 +25,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -43,6 +42,7 @@ import com.android.core.designsystem.theme.BackgroundGreyLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.lms.R
 import com.android.feature.lms.domain.model.CourseDetail
+import com.android.feature.lms.ui.components.LmsCard
 
 /**
  * The Ringkasan tab's content: title/status/"Diampu oleh", "Tentang Kelas", the "Ringkasan" stat
@@ -66,12 +66,7 @@ fun LazyListScope.overviewTabBody(
                 Spacer(Modifier.height(24.dp))
                 SectionLabel("Tentang Kelas")
                 Spacer(Modifier.height(8.dp))
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 1.dp,
-                ) {
+                LmsCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = course.description,
                         style = MaterialTheme.typography.bodyMedium,
@@ -99,12 +94,7 @@ fun LazyListScope.overviewTabBody(
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 SectionLabel("Topik")
                 Spacer(Modifier.height(8.dp))
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 1.dp,
-                ) {
+                LmsCard(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(horizontal = 12.dp)) {
                         sections.forEachIndexed { index, section ->
                             if (index > 0) HairlineDivider()
@@ -155,12 +145,7 @@ private fun OverviewHeader(course: CourseDetail) {
 /** One grouped card of stat columns split by hairline dividers — iOS's App Store-style info row. */
 @Composable
 private fun SummaryRow(course: CourseDetail, materialsCount: Int?, assignmentsCount: Int?) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-    ) {
+    LmsCard(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
             SummaryStat(modifier = Modifier.weight(1f), iconRes = R.drawable.ic_notebook_fill_24, value = materialsCount, label = "Materi")
             StatDivider()

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.BackgroundBodySolid
+import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextSecondaryLight
@@ -95,7 +96,9 @@ private fun TopicOption(title: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.background)
+            // Paper, not `background` — the latter is transparent in dark mode so the root
+            // gradient showed straight through what is supposed to be an opaque card.
+            .background(BackgroundPaperLight)
             .border(1.dp, DividerLight, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 14.dp),

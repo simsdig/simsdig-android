@@ -3,18 +3,15 @@ package com.android.feature.lms.ui.teacher.coursedetail
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -27,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.BackgroundBodySolid
@@ -35,9 +31,7 @@ import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning
 import com.android.feature.lms.domain.model.TeacherCourseDetail
-import com.android.feature.lms.ui.components.CourseCoverImage
-import com.android.feature.lms.ui.components.CourseStatusBadge
-import com.android.feature.lms.ui.components.courseStatusStyle
+import com.android.feature.lms.ui.components.CourseCoverBanner
 import com.android.feature.lms.ui.components.formatDate
 import com.android.feature.lms.ui.teacher.components.SegmentedTabs
 import com.android.feature.lms.ui.teacher.components.StatTile
@@ -64,7 +58,8 @@ fun LazyListScope.teacherCourseHeader(
 ) {
     if (course != null) {
         item(key = "cover") {
-            TeacherCourseCoverBanner(coverImage = course.course.coverImage, status = course.course.status)
+            // Same banner the student side renders — full-bleed photo, status pill, no scrim.
+            CourseCoverBanner(coverImage = course.course.coverImage, status = course.course.status)
         }
     }
     stickyHeader(key = "tabBar") {
@@ -81,38 +76,11 @@ fun LazyListScope.teacherCourseHeader(
     }
 }
 
-private val CoverHeight = 180.dp
-
-/**
- * Full-bleed cover photo shown once, above the tab bar, shared across all four tabs — the class's
- * identity (photo + lifecycle status) shouldn't disappear or re-render when switching Detail /
- * Anggota / Progres / Nilai, the way it would if it were nested inside just one tab's scroll content.
- * Static (no scroll-linked motion, unlike the student hero) since it's now persistent chrome rather
- * than the first item of a scrolling list.
- */
-@Composable
-fun TeacherCourseCoverBanner(coverImage: String, status: String, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxWidth().height(CoverHeight)) {
-        CourseCoverImage(coverImage = coverImage, modifier = Modifier.fillMaxSize())
-
-        val style = courseStatusStyle(status)
-        if (style != null) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(10.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)),
-            ) {
-                CourseStatusBadge(style)
-            }
-        }
-    }
-}
-
 /**
  * Detail tab's text content: title, meta, description, status note, and the Siswa/Materi/Kuis/Tugas
- * count grid. The cover photo itself lives in [TeacherCourseCoverBanner], shown once above the tab bar.
+ * count grid. The cover photo itself is [CourseCoverBanner], emitted once above the tab bar — the
+ * class's identity (photo + lifecycle status) shouldn't disappear or re-render when switching
+ * Detail / Anggota / Progres / Nilai, the way it would if it were nested inside just one tab.
  */
 @Composable
 internal fun TeacherCourseHero(course: TeacherCourseDetail, modifier: Modifier = Modifier) {

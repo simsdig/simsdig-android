@@ -61,6 +61,7 @@ import com.android.feature.lms.domain.model.LmsAttachment
 import com.android.feature.lms.domain.model.MaterialDetail
 import com.android.feature.lms.domain.model.MaterialType
 import com.android.feature.lms.ui.components.HtmlText
+import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
 import com.android.feature.lms.ui.components.LmsErrorState
 import com.android.feature.lms.ui.components.PdfViewer
@@ -210,12 +211,7 @@ fun MaterialDetailContent(
 @Composable
 private fun MaterialHeaderCard(material: MaterialDetail) {
     val accent = MaterialTheme.colorScheme.primary
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-    ) {
+    LmsCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -318,12 +314,7 @@ private fun CompletionPill(isCompleted: Boolean) {
 /** A "paper"-like surface that carries the material body for comfortable reading. */
 @Composable
 private fun ReadingCard(html: String) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-    ) {
+    LmsCard(modifier = Modifier.fillMaxWidth()) {
         HtmlText(
             html = html,
             modifier = Modifier
@@ -335,12 +326,7 @@ private fun ReadingCard(html: String) {
 
 @Composable
 private fun EmptyMaterialNote() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-    ) {
+    LmsCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

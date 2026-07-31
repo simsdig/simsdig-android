@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.BorderRadius
+import com.android.feature.lms.ui.components.CourseCoverBanner
 import com.android.feature.lms.ui.components.LmsEmptyState
 import com.android.feature.lms.ui.components.LmsErrorState
 import com.android.feature.lms.ui.components.LmsRowsShimmer
@@ -149,13 +150,12 @@ fun CourseDetailContent(
 private fun LazyListScope.courseOverviewHeader(
     coverImage: String,
     status: String,
-    listState: LazyListState,
     selectedTab: CourseTab,
     accent: Color,
     onSelectTab: (CourseTab) -> Unit,
 ) {
     item(key = "hero") {
-        CoverBanner(coverImage = coverImage, status = status, listState = listState)
+        CourseCoverBanner(coverImage = coverImage, status = status)
     }
     stickyHeader(key = "tabbar") {
         Column(
@@ -247,7 +247,6 @@ private fun OverviewTab(
             courseOverviewHeader(
                 coverImage = course.coverImage,
                 status = course.status,
-                listState = listState,
                 selectedTab = CourseTab.OVERVIEW,
                 accent = accent,
                 onSelectTab = onSelectTab,
@@ -309,7 +308,6 @@ private fun ClassworkTab(
             courseOverviewHeader(
                 coverImage = course.coverImage,
                 status = course.status,
-                listState = listState,
                 selectedTab = CourseTab.CLASSWORK,
                 accent = accent,
                 onSelectTab = onSelectTab,
@@ -321,7 +319,7 @@ private fun ClassworkTab(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
 
@@ -350,7 +348,7 @@ private fun ClassworkTab(
                             section = section,
                             onOpenMaterial = onOpenMaterial,
                             onOpenAssignment = onOpenAssignment,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         )
                     }
 

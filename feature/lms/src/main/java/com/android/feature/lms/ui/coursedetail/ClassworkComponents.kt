@@ -64,6 +64,7 @@ import androidx.compose.ui.zIndex
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Warning
 import com.android.feature.lms.domain.model.MaterialType
+import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
 import com.android.feature.lms.ui.components.formatDate
 import java.time.LocalDate
@@ -82,9 +83,8 @@ private fun MaterialType.rowIcon(): ImageVector = when (this) {
  * dividers between rows, all inside ONE solid card — iOS's `ClassworkSectionView`. The header used
  * to sit outside the card, transparent over the screen's (non-white) body background, so a topic
  * with several items visually read as two mismatched pieces; header and items now share a single
- * `Surface` (`colorScheme.surface` — pure white in light, the equivalent dark card tone in dark) so
- * the whole topic is one uniform card in both themes. Collapse state is local/ephemeral (resets on
- * tab switch), matching iOS.
+ * [LmsCard] so the whole topic is one uniform card in both themes. Collapse state is
+ * local/ephemeral (resets on tab switch), matching iOS.
  *
  * [isTeacher] suppresses the student-relative completion dot and deadline urgency (iOS:
  * `ClassworkRow.isTeacher`). [canReorder] additionally enables long-press drag reordering within
@@ -112,18 +112,13 @@ internal fun ClassworkSectionCard(
     var isExpanded by remember(section.id) { mutableStateOf(true) }
     val chevronRotation by animateFloatAsState(targetValue = if (isExpanded) 90f else 0f, label = "sectionChevron")
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+    LmsCard(modifier = modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { isExpanded = !isExpanded }
-                    .padding(vertical = 4.dp),
+                    .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (sectionDragHandle != null) {
@@ -597,9 +592,9 @@ private fun ClassworkRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (dragHandle != null) {
             dragHandle()
