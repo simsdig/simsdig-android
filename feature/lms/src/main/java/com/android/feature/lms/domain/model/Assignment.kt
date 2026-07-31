@@ -1,12 +1,21 @@
 package com.android.feature.lms.domain.model
 
+/** Mirrors the server enum DRAFT|SUBMITTED|LATE|GRADED|RETURNED, plus a local "never started". */
 enum class SubmissionStatus {
-    NOT_SUBMITTED, DRAFT, SUBMITTED, GRADED, RETURNED;
+    NOT_SUBMITTED, DRAFT, SUBMITTED, LATE, GRADED, RETURNED;
+
+    /**
+     * Whether the student may still attach work. The backend only accepts attachments (and a
+     * submit) while the submission is DRAFT or RETURNED — anything else answers 400.
+     */
+    val isEditable: Boolean
+        get() = this == NOT_SUBMITTED || this == DRAFT || this == RETURNED
 
     companion object {
         fun fromString(value: String?): SubmissionStatus = when (value?.uppercase()) {
             "DRAFT" -> DRAFT
             "SUBMITTED", "TURNED_IN" -> SUBMITTED
+            "LATE" -> LATE
             "GRADED" -> GRADED
             "RETURNED" -> RETURNED
             else -> NOT_SUBMITTED
@@ -35,11 +44,16 @@ data class AssignmentDetail(
     val submission: Submission?,             // the student's own submission, if any
 )
 
-/** The student's submission for an assignment. */
+/**
+ * The student's submission for an assignment. `assignment.mySubmission` only carries the summary
+ * (id/status/grade/submittedAt); [feedback] and [attachments] are filled in from
+ * `GET /assignments/{id}/submissions`, which a student sees only their own row of.
+ */
 data class Submission(
     val id: String,
     val status: SubmissionStatus,
     val grade: Double?,
     val submittedAt: String?,
-    val attachments: List<LmsAttachment>,
+    val feedback: String? = null,
+    val attachments: List<LmsAttachment> = emptyList(),
 )

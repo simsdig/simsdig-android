@@ -75,6 +75,7 @@ import com.android.feature.lms.domain.model.MaterialType
 import com.android.feature.lms.domain.model.SubmissionFileType
 import com.android.feature.lms.domain.model.SubmissionStatus
 import com.android.feature.lms.ui.components.HtmlText
+import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
 import com.android.feature.lms.ui.components.LmsErrorState
 import com.android.feature.lms.ui.components.PdfViewer
@@ -233,12 +234,13 @@ private fun AssignmentBody(
 
         SectionContainer(title = "Pekerjaan Saya") {
             val submission = assignment.submission
+            val status = submission?.status ?: SubmissionStatus.NOT_SUBMITTED
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SubmissionStatusChip(status = submission?.status ?: SubmissionStatus.NOT_SUBMITTED)
+                SubmissionStatusChip(status = status)
                 submission?.grade?.let {
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Nilai: ${formatGrade(it)}",
+                        text = "Nilai: ${formatGrade(it)}" + (assignment.points?.let { max -> " / $max" } ?: ""),
                         style = MaterialTheme.typography.bodyMedium,
                         color = LmsColors.Success,
                         fontWeight = FontWeight.SemiBold,
@@ -254,33 +256,67 @@ private fun AssignmentBody(
                 )
             }
 
-            Spacer(Modifier.height(16.dp))
-            FileUpload(
-                title = pickedFileName ?: "Unggah Jawaban",
-                subtitle = "Format PDF, gambar, atau dokumen (maks. 5MB)",
-                onClick = onPick,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = onSubmit,
-                enabled = pickedFileName != null && !isSubmitting,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        strokeWidth = 2.dp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                } else {
-                    Icon(Icons.Filled.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Kumpulkan", fontWeight = FontWeight.SemiBold)
+            submission?.feedback?.let { feedback ->
+                Spacer(Modifier.height(12.dp))
+                TeacherFeedback(feedback = feedback)
+            }
+
+            val myFiles = submission?.attachments.orEmpty()
+            if (myFiles.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "Berkas yang dikumpulkan",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                myFiles.forEach { attachment ->
+                    Spacer(Modifier.height(8.dp))
+                    AttachmentItem(attachment = attachment, onClick = { onOpenAttachment(attachment.url) })
                 }
+            }
+
+            // The backend only accepts attachments (and a submit) while the submission is DRAFT or
+            // RETURNED — showing the form for a SUBMITTED/LATE/GRADED one would only earn a 400.
+            if (status.isEditable) {
+                Spacer(Modifier.height(16.dp))
+                FileUpload(
+                    title = pickedFileName ?: "Unggah Jawaban",
+                    subtitle = "Format PDF, gambar, atau dokumen (maks. 5MB)",
+                    onClick = onPick,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = onSubmit,
+                    enabled = pickedFileName != null && !isSubmitting,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    if (isSubmitting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                        )
+                    } else {
+                        Icon(Icons.Filled.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = if (status == SubmissionStatus.RETURNED) "Kumpulkan Ulang" else "Kumpulkan",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+            } else {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "Tugas ini sudah dikumpulkan. Hubungi guru jika ingin merevisi jawaban.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
@@ -301,12 +337,7 @@ private fun AssignmentHeaderCard(
     status: SubmissionStatus,
 ) {
     val accent = LmsColors.Info
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-    ) {
+    LmsCard(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -387,6 +418,7 @@ private fun StatusPill(status: SubmissionStatus) {
         SubmissionStatus.NOT_SUBMITTED -> Icons.Filled.RadioButtonUnchecked
         SubmissionStatus.DRAFT -> Icons.Filled.EditNote
         SubmissionStatus.SUBMITTED -> Icons.Filled.CheckCircle
+        SubmissionStatus.LATE -> Icons.Filled.Schedule
         SubmissionStatus.GRADED -> Icons.Filled.Grade
         SubmissionStatus.RETURNED -> Icons.Filled.Replay
     }
@@ -405,6 +437,31 @@ private fun StatusPill(status: SubmissionStatus) {
             fontWeight = FontWeight.Medium,
             color = visual.color,
         )
+    }
+}
+
+/** The teacher's note on a graded or returned submission — the student's only reply channel here. */
+@Composable
+private fun TeacherFeedback(feedback: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = LmsColors.Info.copy(alpha = 0.08f),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                text = "Catatan Guru",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = LmsColors.Info,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = feedback,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
     }
 }
 
@@ -433,12 +490,7 @@ private fun parseLocalDate(raw: String): LocalDate? = try {
 
 @Composable
 private fun EmptyAssignmentNote() {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-    ) {
+    LmsCard(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

@@ -105,6 +105,9 @@ data class ProgressTotalsDto(
 )
 
 data class ProgressRowDto(
+    // The live API sends this ref as `member`, NOT `student` as the published schema claims —
+    // verified against a real staging response. Reading only `student` left every row identity-less.
+    @SerializedName("member") val member: StudentRefDto? = null,
     @SerializedName("student") val student: StudentRefDto? = null,
     @SerializedName("materialsCompleted") val materialsCompleted: Int? = null,
     @SerializedName("quizzesCompleted") val quizzesCompleted: Int? = null,
@@ -125,6 +128,9 @@ data class GradebookItemDto(
 )
 
 data class GradebookRowDto(
+    // Same as ProgressRowDto: the wire key is `member`; `student` is the (wrong) documented name,
+    // kept as a fallback in case the server ever aligns with its own schema.
+    @SerializedName("member") val member: StudentRefDto? = null,
     @SerializedName("student") val student: StudentRefDto? = null,
     @SerializedName("scores") val scores: List<GradebookScoreDto>? = null,
     @SerializedName("average") val average: Double? = null,

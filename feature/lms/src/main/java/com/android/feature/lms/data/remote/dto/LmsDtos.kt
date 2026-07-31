@@ -96,6 +96,10 @@ data class AttachmentDto(
     @SerializedName("url") val url: String? = null,
     @SerializedName("fileUrl") val fileUrl: String? = null,
     @SerializedName("type") val type: String? = null,
+    // `assignment-attachment` / `submission-attachment` carry a FILE|LINK `kind` instead of `type`,
+    // and a LINK's target in `linkUrl` rather than `fileUrl`.
+    @SerializedName("kind") val kind: String? = null,
+    @SerializedName("linkUrl") val linkUrl: String? = null,
 )
 
 data class AssignmentDto(
@@ -114,6 +118,9 @@ data class AssignmentDto(
     // present, DB-ordered [order asc, createdAt desc]. No topicName field — same as materials.
     @SerializedName("topicId") val topicId: String? = null,
     @SerializedName("order") val order: Int? = null,
+    // The caller's own submission summary — the ONLY source of the student's turn-in state here.
+    // `status` above is the assignment's own lifecycle (PUBLISHED|CLOSED), never a submission status.
+    @SerializedName("mySubmission") val mySubmission: SubmissionSummaryDto? = null,
 )
 
 /** A course topic ("Bab") — `GET /api/courses/{id}/topics`. Titles for classwork's topicId groups. */
@@ -151,15 +158,42 @@ data class AssignmentDetailDto(
     @SerializedName("points") val points: Int? = null,
     @SerializedName("maxPoints") val maxPoints: Int? = null,
     @SerializedName("attachments") val attachments: List<AttachmentDto>? = null,
-    @SerializedName("submission") val submission: SubmissionDto? = null,
+    // The `assignment` schema (inherited by `assignment-detail`) names this `mySubmission`;
+    // `submission` never arrives and is kept only as a harmless fallback.
+    @SerializedName("mySubmission") val mySubmission: SubmissionSummaryDto? = null,
+    @SerializedName("submission") val submission: SubmissionSummaryDto? = null,
 )
 
-data class SubmissionDto(
+/**
+ * The caller's own submission as embedded in an `assignment` — a summary only: `{ id, status,
+ * score, submittedAt }`. No feedback, no attachments; those live on the full `assignment-submission`
+ * returned by `GET /assignments/{id}/submissions` ([AssignmentSubmissionDto]).
+ */
+data class SubmissionSummaryDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("status") val status: String? = null,
-    @SerializedName("grade") val grade: Double? = null,
     @SerializedName("score") val score: Double? = null,
     @SerializedName("submittedAt") val submittedAt: String? = null,
+)
+
+/** Full `assignment-submission`: the create/roster shape, with feedback and attachments. */
+data class AssignmentSubmissionDto(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("assignmentId") val assignmentId: String? = null,
+    @SerializedName("status") val status: String? = null,
+    @SerializedName("textContent") val textContent: String? = null,
+    @SerializedName("submittedAt") val submittedAt: String? = null,
+    @SerializedName("score") val score: Double? = null,
+    @SerializedName("feedback") val feedback: String? = null,
     @SerializedName("gradedAt") val gradedAt: String? = null,
     @SerializedName("attachments") val attachments: List<AttachmentDto>? = null,
+)
+
+/**
+ * One row of `GET /assignments/{id}/submissions`. Teachers get the whole roster (one entry per
+ * student); a student gets a single entry — their own — with `student` null.
+ */
+data class AssignmentRosterEntryDto(
+    @SerializedName("student") val student: CourseOwnerDto? = null,
+    @SerializedName("submission") val submission: AssignmentSubmissionDto? = null,
 )

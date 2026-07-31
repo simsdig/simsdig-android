@@ -7,6 +7,7 @@ import com.android.feature.lms.data.mapper.toDomain
 import com.android.feature.lms.data.remote.LmsApiService
 import com.android.feature.lms.data.mapper.toDto
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
+import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
 import com.android.feature.lms.data.remote.dto.PresignedRequestDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
 import com.android.feature.lms.domain.model.Assignment
@@ -16,6 +17,7 @@ import com.android.feature.lms.domain.model.CourseDetail
 import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.MaterialDetail
 import com.android.feature.lms.domain.model.ReorderClassworkEntry
+import com.android.feature.lms.domain.model.Submission
 import com.android.feature.lms.domain.model.Topic
 import com.android.feature.lms.domain.model.UploadFile
 import com.android.feature.lms.domain.repository.LmsRepository
@@ -69,11 +71,49 @@ class LmsRepositoryImpl(
     override fun reorderClasswork(courseId: String, items: List<ReorderClassworkEntry>): Flow<Resource<Unit>> =
         actionFlow { api.reorderClasswork(courseId, ReorderClassworkRequestDto(items.map { it.toDto() })) }
 
-    override fun getAssignmentDetail(assignmentId: String): Flow<Resource<AssignmentDetail>> =
-        apiObjectFlow(
-            call = { api.getAssignmentDetail(assignmentId) },
-            require = { it.result?.toDomain() },
-        )
+    /**
+     * The assignment plus the student's own submission. `assignment.mySubmission` is a summary
+     * ({id,status,score,submittedAt}) with no feedback or attachments, so once a submission exists
+     * this also reads `GET /assignments/{id}/submissions` — where a student gets exactly one row,
+     * their own — and merges the full shape in. That read is best-effort: if it fails the screen
+     * still renders from the summary rather than erroring out.
+     */
+    override fun getAssignmentDetail(assignmentId: String): Flow<Resource<AssignmentDetail>> = flow {
+        emit(Resource.Loading())
+        try {
+            val response = api.getAssignmentDetail(assignmentId)
+            if (!response.isSuccessful) {
+                emit(Resource.Error(httpError(response.code()))); return@flow
+            }
+            val detail = response.body()?.result?.toDomain()
+                ?: run { emit(Resource.Error(ERR_PARSE)); return@flow }
+
+            val full = detail.submission?.let { summary -> fetchOwnSubmission(assignmentId, summary.id) }
+            emit(Resource.Success(if (full != null) detail.copy(submission = full) else detail))
+        } catch (e: IOException) {
+            emit(Resource.Error(ERR_CONNECTION))
+        } catch (e: HttpException) {
+            emit(Resource.Error(ERR_SERVER))
+        } catch (e: Exception) {
+            emit(Resource.Error(e.message ?: ERR_UNEXPECTED))
+        }
+    }
+
+    /** The caller's own roster row, matched by id (a student's list holds only that one entry). */
+    private suspend fun fetchOwnSubmission(assignmentId: String, submissionId: String): Submission? =
+        try {
+            val response = api.getAssignmentSubmissions(assignmentId)
+            if (!response.isSuccessful) {
+                Log.w(TAG, "submissions read failed code=${response.code()} — falling back to mySubmission")
+                null
+            } else {
+                val rows = response.body()?.result.orEmpty().mapNotNull { it.submission }
+                (rows.firstOrNull { it.id == submissionId } ?: rows.singleOrNull())?.toDomain()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "submissions read threw — falling back to mySubmission", e)
+            null
+        }
 
     override fun submitAssignment(
         assignmentId: String,
@@ -101,9 +141,10 @@ class LmsRepositoryImpl(
             val uploaded = uploadToStorage(presigned.uploadUrl!!, file)
             if (!uploaded) { emit(Resource.Error("$ERR_UPLOAD (storage)")); return@flow }
 
-            // 3. Ensure a submission exists.
+            // 3. Ensure a submission exists. The endpoint is idempotent (it hands back the existing
+            // DRAFT), but it declares an application/json requestBody — hence the explicit body.
             val subId = submissionId ?: run {
-                val createResp = api.createSubmission(assignmentId)
+                val createResp = api.createSubmission(assignmentId, CreateSubmissionRequestDto())
                 val created = createResp.body()?.result?.id
                 Log.d(TAG, "3/createSubmission code=${createResp.code()} id=$created")
                 if (!createResp.isSuccessful || created.isNullOrEmpty()) {
@@ -227,21 +268,31 @@ class LmsRepositoryImpl(
     }
 
     /**
-     * Log the failed step (code + raw body) and build a user message: the backend envelope
-     * `message` when present, else [fallback], tagged with the failing [step] for triage.
+     * Log the failed step (HTTP code + raw body) and build a user message. The envelope's
+     * `errors[0]` is the specific one — it carries the stable `CR-<dd><nnnn>` code (assignment
+     * domain block is `CR-16xxxx`) and the field-level message — so it wins over the generic
+     * top-level `message`. The failing [step] and both codes are appended for triage.
      */
     private fun stepError(step: String, response: Response<*>, fallback: String): String {
-        val code = response.code()
+        val httpCode = response.code()
         val raw = response.errorBody()?.string()
-        Log.e(TAG, "$step FAILED code=$code body=$raw")
-        val serverMsg = raw?.takeIf { it.isNotBlank() }?.let {
+        Log.e(TAG, "$step FAILED code=$httpCode body=$raw")
+
+        val envelope = raw?.takeIf { it.isNotBlank() }?.let {
             try {
-                JSONObject(it).optString("message", "").ifBlank { null }
+                JSONObject(it)
             } catch (_: Exception) {
                 null
             }
         }
-        return "${serverMsg ?: fallback} ($step $code)"
+        val firstError = envelope?.optJSONArray("errors")?.optJSONObject(0)
+        val errorCode = firstError?.optString("code", "")?.ifBlank { null }
+        val serverMsg = firstError?.optString("message", "")?.ifBlank { null }
+            ?: envelope?.optString("message", "")?.ifBlank { null }
+
+        if (errorCode != null) Log.e(TAG, "$step error code=$errorCode message=$serverMsg")
+        val trace = listOfNotNull(step, errorCode, httpCode.toString()).joinToString(" ")
+        return "${serverMsg ?: fallback} ($trace)"
     }
 
     private fun httpError(code: Int): String = when (code) {

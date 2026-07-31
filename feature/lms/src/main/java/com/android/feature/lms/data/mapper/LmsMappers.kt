@@ -3,11 +3,12 @@ package com.android.feature.lms.data.mapper
 import com.android.core.common.Constant
 import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
 import com.android.feature.lms.data.remote.dto.AssignmentDto
+import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
 import com.android.feature.lms.data.remote.dto.AttachmentDto
 import com.android.feature.lms.data.remote.dto.CourseDto
 import com.android.feature.lms.data.remote.dto.MaterialDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkItemDto
-import com.android.feature.lms.data.remote.dto.SubmissionDto
+import com.android.feature.lms.data.remote.dto.SubmissionSummaryDto
 import com.android.feature.lms.data.remote.dto.TopicDto
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
@@ -84,8 +85,11 @@ fun MaterialDto.toDetail(): MaterialDetail = MaterialDetail(
 fun AttachmentDto.toDomain(): LmsAttachment = LmsAttachment(
     id = id.orEmpty(),
     name = name ?: fileName.orEmpty(),
-    url = url ?: fileUrl.orEmpty(),
-    type = MaterialType.fromString(type),
+    // A LINK attachment carries its target in `linkUrl`; only a FILE has `fileUrl`.
+    url = url ?: fileUrl ?: linkUrl.orEmpty(),
+    // `kind` (FILE|LINK) is what the assignment/submission attachment schemas send; "FILE" already
+    // resolves to DOCUMENT, so the same mapping covers both shapes.
+    type = MaterialType.fromString(type ?: kind),
 )
 
 fun AssignmentDto.toDomain(): Assignment = Assignment(
@@ -93,7 +97,9 @@ fun AssignmentDto.toDomain(): Assignment = Assignment(
     title = title.orEmpty(),
     dueDate = dueAt ?: dueDate ?: deadline,
     points = points ?: maxPoints,
-    status = SubmissionStatus.fromString(submissionStatus ?: status),
+    // `status` on the assignment is its own lifecycle (PUBLISHED|CLOSED) — reading it as a
+    // submission status made every tugas look "Belum dikumpulkan". The turn-in state is mySubmission.
+    status = SubmissionStatus.fromString(mySubmission?.status ?: submissionStatus),
     topicId = topicId,
     order = order ?: 0,
 )
@@ -118,13 +124,23 @@ fun AssignmentDetailDto.toDomain(): AssignmentDetail = AssignmentDetail(
     dueDate = dueAt ?: dueDate ?: deadline,
     points = points ?: maxPoints,
     attachments = attachments?.map { it.toDomain() }.orEmpty(),
-    submission = submission?.toDomain(),
+    submission = (mySubmission ?: submission)?.toDomain(),
 )
 
-fun SubmissionDto.toDomain(): Submission = Submission(
+/** Summary shape off `assignment.mySubmission` — no feedback/attachments exist on it. */
+fun SubmissionSummaryDto.toDomain(): Submission = Submission(
     id = id.orEmpty(),
     status = SubmissionStatus.fromString(status),
-    grade = grade ?: score,
+    grade = score,
     submittedAt = submittedAt,
+)
+
+/** Full shape off `POST`/`GET /assignments/{id}/submissions`, carrying feedback and attachments. */
+fun AssignmentSubmissionDto.toDomain(): Submission = Submission(
+    id = id.orEmpty(),
+    status = SubmissionStatus.fromString(status),
+    grade = score,
+    submittedAt = submittedAt,
+    feedback = feedback?.takeIf { it.isNotBlank() },
     attachments = attachments?.map { it.toDomain() }.orEmpty(),
 )

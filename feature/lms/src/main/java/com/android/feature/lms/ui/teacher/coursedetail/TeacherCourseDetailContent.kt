@@ -642,15 +642,21 @@ private fun GradesTab(
                     // an explicit score sort, that ordering should win instead of being overridden by
                     // a progress-based regrouping. Rows with no matching progress row (report still
                     // loading, or roster mismatch) never count as needing attention.
+                    // A LazyColumn key MUST be unique or Compose throws and takes the screen down —
+                    // so the row's position, not its student id, is what guarantees uniqueness here.
+                    // A blank or repeated id is a data problem to fix at the mapper (it once made
+                    // every key collapse to "grade-"), never something the UI should crash over.
+                    val keyed = sortedRows.mapIndexed { index, row -> "grade-$index-${row.student.id}" to row }
+
                     val needsAttention = if (sort == GradeSort.NONE) {
-                        sortedRows.filter { row -> (progressByStudent[row.student.id]?.progress ?: Int.MAX_VALUE) < NeedsAttentionThreshold }
+                        keyed.filter { (_, row) -> (progressByStudent[row.student.id]?.progress ?: Int.MAX_VALUE) < NeedsAttentionThreshold }
                     } else {
                         emptyList()
                     }
 
                     if (needsAttention.isNotEmpty() && needsAttention.size < sortedRows.size) {
                         item { SectionLabel("Perlu Perhatian", modifier = Modifier.padding(horizontal = 20.dp)) }
-                        items(needsAttention, key = { "grade-${it.student.id}" }) { row ->
+                        items(needsAttention, key = { it.first }) { (_, row) ->
                             GradebookStudentCard(
                                 row = row,
                                 items = gradebook.items,
@@ -660,7 +666,7 @@ private fun GradesTab(
                             )
                         }
                         item { SectionLabel("Siswa Lainnya", modifier = Modifier.padding(horizontal = 20.dp)) }
-                        items(sortedRows - needsAttention, key = { "grade-${it.student.id}" }) { row ->
+                        items(keyed - needsAttention.toSet(), key = { it.first }) { (_, row) ->
                             GradebookStudentCard(
                                 row = row,
                                 items = gradebook.items,
@@ -670,7 +676,7 @@ private fun GradesTab(
                             )
                         }
                     } else {
-                        items(sortedRows, key = { "grade-${it.student.id}" }) { row ->
+                        items(keyed, key = { it.first }) { (_, row) ->
                             GradebookStudentCard(
                                 row = row,
                                 items = gradebook.items,

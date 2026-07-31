@@ -95,7 +95,7 @@ fun TeacherCourseProgressDto.toDomain(): CourseProgressReport = CourseProgressRe
 )
 
 fun ProgressRowDto.toDomain(): StudentProgress = StudentProgress(
-    student = student?.toDomain() ?: MemberRef(id = "", name = ""),
+    student = (member ?: student)?.toDomain() ?: MemberRef(id = "", name = ""),
     materialsCompleted = materialsCompleted ?: 0,
     quizzesCompleted = quizzesCompleted ?: 0,
     assignmentsSubmitted = assignmentsSubmitted ?: 0,
@@ -115,7 +115,7 @@ fun GradebookItemDto.toDomain(): GradebookItem = GradebookItem(
 )
 
 fun GradebookRowDto.toDomain(): GradebookRow = GradebookRow(
-    student = student?.toDomain() ?: MemberRef(id = "", name = ""),
+    student = (member ?: student)?.toDomain() ?: MemberRef(id = "", name = ""),
     scores = scores?.associate { it.itemId.orEmpty() to it.score }.orEmpty(),
     average = average,
 )
