@@ -32,7 +32,14 @@ class AttendancePunchNotifier(private val context: Context) {
     }
 
     fun notifyFailure(entry: AttendanceFailedPunch) {
-        if (!canPost()) return
+        // Inlined rather than kept in a helper: lint only credits a POST_NOTIFICATIONS check when it
+        // dominates the notify() call within the same body.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         ensureChannel()
 
         val gate = if (entry.isCheckIn) "masuk" else "keluar"
@@ -77,14 +84,6 @@ class AttendancePunchNotifier(private val context: Context) {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-    }
-
-    private fun canPost(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
-        return ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
     }
 
     private fun ensureChannel() {
