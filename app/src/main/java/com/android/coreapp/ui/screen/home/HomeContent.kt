@@ -124,6 +124,7 @@ fun HomeContent(
                         if (uiState.canSubmitAttendance) {
                             TodayAttendanceCard(
                                 attendance = uiState.todayAttendance,
+                                timeZone = uiState.attendanceTimeZone,
                                 isLoading = uiState.isAttendanceLoading,
                                 onClick = { onEvent(HomeEvent.OnMenuClick("attendance")) },
                                 modifier = Modifier.weight(1f)
