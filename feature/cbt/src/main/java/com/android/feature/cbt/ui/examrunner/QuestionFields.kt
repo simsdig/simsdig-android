@@ -58,6 +58,7 @@ import com.android.feature.cbt.domain.model.ExamAnswerResponse
 import com.android.feature.cbt.domain.model.ExamOption
 import com.android.feature.cbt.domain.model.ExamQuestion
 import com.android.feature.cbt.domain.model.ExamQuestionType
+import com.android.feature.cbt.ui.components.ExamRichText
 
 /** Dispatches to the type-specific renderer for [question], round-tripping through [ExamAnswerResponse]. */
 @Composable
@@ -211,10 +212,9 @@ private fun SingleChoiceField(
             ) {
                 OptionLetterBadge(letter = optionLetter(index), selected = selected, enabled = enabled)
                 Spacer(Modifier.width(12.dp))
-                Text(
-                    text = option.text,
+                ExamRichText(
+                    html = option.text,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextPrimaryLight,
                     modifier = Modifier.weight(1f),
                 )
                 if (selected) {
@@ -262,10 +262,9 @@ private fun MultipleAnswerField(
             ) {
                 OptionLetterBadge(letter = optionLetter(index), selected = checked, enabled = enabled)
                 Spacer(Modifier.width(12.dp))
-                Text(
-                    text = option.text,
+                ExamRichText(
+                    html = option.text,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextPrimaryLight,
                     modifier = Modifier.weight(1f),
                 )
                 if (checked) {

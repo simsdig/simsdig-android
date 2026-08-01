@@ -86,8 +86,8 @@ import com.android.feature.cbt.domain.model.emptyResponseFor
 import com.android.feature.cbt.domain.model.isAnswered
 import com.android.feature.cbt.ui.components.CbtEmptyState
 import com.android.feature.cbt.ui.components.CbtErrorState
+import com.android.feature.cbt.ui.components.ExamRichText
 import com.android.feature.cbt.ui.util.ExamDateUtils
-import com.android.feature.cbt.ui.util.ExamRichTextUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -523,11 +523,10 @@ private fun RunnerBody(
                     .background(Primary.copy(alpha = 0.10f))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
-            Text(
-                text = ExamRichTextUtils.plainText(question.text),
+            ExamRichText(
+                html = question.text,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = TextPrimaryLight,
             )
             QuestionAnswerField(
                 question = question,

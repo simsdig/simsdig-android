@@ -35,6 +35,9 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
 
+    // Remote images inside a question stem or an answer option (CR-579 rich options, AND-71).
+    implementation(libs.bundles.coil)
+
     // Networking — reuse the shared Retrofit/OkHttp/Gson via Koin qualifiers (no :data / :core:network dep)
     implementation(libs.bundles.retrofit)
 

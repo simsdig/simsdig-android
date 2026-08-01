@@ -57,10 +57,12 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning700
 import com.android.feature.cbt.domain.model.ExamAnswerGrading
 import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.feature.cbt.domain.model.ExamOption
 import com.android.feature.cbt.domain.model.ExamQuestion
 import com.android.feature.cbt.domain.model.ExamQuestionType
 import com.android.feature.cbt.ui.components.CbtErrorState
-import com.android.feature.cbt.ui.util.ExamRichTextUtils
+import com.android.feature.cbt.ui.components.ExamRichText
+import com.android.feature.cbt.ui.util.ExamRichContent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -316,20 +318,28 @@ private fun QuestionResultCard(
             }
         }
 
-        Text(
-            text = ExamRichTextUtils.plainText(question.text),
+        ExamRichText(
+            html = question.text,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
-            color = TextPrimaryLight,
         )
 
         Column {
             Text(text = "Jawabanmu", style = MaterialTheme.typography.labelSmall, color = TextSecondaryLight)
-            Text(
-                text = describeAnswer(question, response),
-                style = MaterialTheme.typography.bodyMedium,
-                color = TextPrimaryLight,
-            )
+            // A chosen option can be an image or a formula, so it is replayed through the same
+            // renderer the attempt screen used; every other answer type is plain text by contract.
+            val chosenOptions = chosenOptions(question, response)
+            if (chosenOptions != null) {
+                chosenOptions.forEach { option ->
+                    ExamRichText(html = option.text, style = MaterialTheme.typography.bodyMedium)
+                }
+            } else {
+                Text(
+                    text = describeAnswer(question, response),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextPrimaryLight,
+                )
+            }
         }
 
         if (showPoints && grading.earnedPoints != null) {
@@ -365,6 +375,26 @@ private fun QuestionResultCard(
 }
 
 /**
+ * The options the student picked, when the question is one whose options carry rich content
+ * (MULTIPLE_CHOICE / MULTIPLE_ANSWER, CR-579). Null for every other type — including MATCHING and
+ * ORDERING, whose items stayed plain text — and for an unanswered question, both of which fall back
+ * to [describeAnswer].
+ */
+private fun chosenOptions(question: ExamQuestion, response: ExamAnswerResponse?): List<ExamOption>? {
+    val selectedIds = when (response) {
+        is ExamAnswerResponse.SingleChoice -> listOfNotNull(response.selectedOptionId)
+        is ExamAnswerResponse.MultipleChoice -> response.selectedOptionIds.toList()
+        else -> return null
+    }
+    if (question.type != ExamQuestionType.MULTIPLE_CHOICE && question.type != ExamQuestionType.MULTIPLE_ANSWER) {
+        return null
+    }
+    return selectedIds
+        .mapNotNull { id -> question.options.find { it.id == id } }
+        .takeIf { it.isNotEmpty() }
+}
+
+/**
  * A plain-text summary of the student's own response, for a read-only review. There is no correct
  * answer to reveal alongside it — the server never sends `answerKey` to a student, on any surface.
  */
@@ -372,10 +402,13 @@ private fun describeAnswer(question: ExamQuestion, response: ExamAnswerResponse?
     if (response == null) return "Tidak dijawab"
     return when (response) {
         is ExamAnswerResponse.SingleChoice ->
-            question.options.find { it.id == response.selectedOptionId }?.text ?: "Tidak dijawab"
+            question.options.find { it.id == response.selectedOptionId }
+                ?.let { ExamRichContent.plainText(it.text) }
+                ?.takeIf { it.isNotBlank() } ?: "Tidak dijawab"
 
         is ExamAnswerResponse.MultipleChoice -> response.selectedOptionIds
-            .mapNotNull { id -> question.options.find { it.id == id }?.text }
+            .mapNotNull { id -> question.options.find { it.id == id }?.let { ExamRichContent.plainText(it.text) } }
+            .filter { it.isNotBlank() }
             .takeIf { it.isNotEmpty() }
             ?.joinToString(", ") ?: "Tidak dijawab"
 
@@ -414,6 +447,6 @@ private fun describeAnswer(question: ExamQuestion, response: ExamAnswerResponse?
         } ?: "Tidak dijawab"
 
         is ExamAnswerResponse.Essay ->
-            ExamRichTextUtils.plainText(response.text).takeIf { it.isNotBlank() } ?: "Tidak dijawab"
+            ExamRichContent.plainText(response.text).takeIf { it.isNotBlank() } ?: "Tidak dijawab"
     }
 }
