@@ -24,6 +24,7 @@ import com.android.feature.auth.navigation.authNavGraph
 import com.android.feature.calendar.navigation.calendarNavGraph
 import com.android.feature.cbt.navigation.cbtNavGraph
 import com.android.feature.classroster.navigation.classRosterNavGraph
+import com.android.feature.directory.navigation.directoryNavGraph
 import com.android.feature.extracurricular.navigation.extracurricularNavGraph
 import com.android.feature.jadwal.navigation.jadwalNavGraph
 import com.android.feature.letter.navigation.letterNavGraph
@@ -81,6 +82,7 @@ fun NavigationGraph(startDestination: String) {
         teacherLmsNavGraph(navController = navController)
         cbtNavGraph(navController = navController)
         classRosterNavGraph(navController = navController)
+        directoryNavGraph(navController = navController)
     }
 }
 
