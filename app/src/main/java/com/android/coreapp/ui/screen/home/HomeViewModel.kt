@@ -290,6 +290,7 @@ class HomeViewModel(
                         it.copy(
                             isAttendanceLoading = false,
                             todayAttendance = resource.data?.slots?.firstOrNull(),
+                            attendanceTimeZone = resource.data?.timeZone,
                             attendanceError = null
                         )
                     }

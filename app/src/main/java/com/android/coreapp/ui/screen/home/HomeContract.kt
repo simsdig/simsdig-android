@@ -18,6 +18,12 @@ data class HomeUiState(
     val isSessionValid: Boolean = true,
     val isUpdateDetailVisible: Boolean = false,
     val todayAttendance: AttendanceSlot? = null,
+    /**
+     * The school's timezone, from the same config the slot came from. The window times are
+     * wall-clock, so the widget needs it to read a stamp — and to tell on time from late — in the
+     * zone the school reckons in rather than the one the phone happens to be set to.
+     */
+    val attendanceTimeZone: String? = null,
     val isAttendanceLoading: Boolean = false,
     val attendanceError: String? = null,
     val todaySchedule: List<ScheduleEntry> = emptyList(),
