@@ -68,6 +68,14 @@ object AccessCatalog {
     val manageTeacher = Access("manage", "teacher")
     val manageStaff = Access("manage", "staff")
 
+    /**
+     * Account-level administration: `GET`/`PATCH /api/users/{userId}`, deactivation and admin
+     * password reset. Deliberately separate from the three directory permissions — Core's seeder
+     * grants the Operator role every permission *except* `manage:user` and `manage:role`, so an
+     * operator browses and edits the directory while the account surface stays out of reach.
+     */
+    val manageUser = Access("manage", "user")
+
     // Exam (CBT / Ujian) — student-only take flow
     val takeExam = Access("take", "exam")
 

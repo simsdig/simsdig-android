@@ -1,5 +1,7 @@
 package com.android.feature.directory.domain.model
 
+import com.android.core.common.user.editor.ProfileOptions
+
 /**
  * One row in any of the three directories.
  *
@@ -31,15 +33,12 @@ data class DirectoryPerson(
     val birthDate: String?,
     /**
      * Raw server value. Free-form `String?` in Prisma, so an unrecognised code still renders (as
-     * itself) instead of vanishing; [EmploymentStatus] only supplies the known labels and the
-     * filter options.
+     * itself) instead of vanishing — which is exactly what [ProfileOptions.labelFor] does.
      */
     val employmentStatus: String?,
 ) {
     val employmentStatusLabel: String?
-        get() = employmentStatus?.takeIf { it.isNotBlank() }?.let { raw ->
-            EmploymentStatus.fromApi(raw)?.label ?: raw
-        }
+        get() = ProfileOptions.labelFor(ProfileOptions.employmentStatus, employmentStatus)
 }
 
 /** A page of directory rows plus the cursor the caller needs to ask for the next one. */

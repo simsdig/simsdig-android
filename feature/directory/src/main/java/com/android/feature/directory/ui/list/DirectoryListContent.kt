@@ -44,7 +44,7 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.directory.domain.model.DirectoryPerson
-import com.android.feature.directory.domain.model.EmploymentStatus
+import com.android.core.common.user.editor.ProfileOption
 import com.android.feature.directory.domain.model.Gender
 import com.android.feature.directory.ui.components.DirectoryEmptyState
 import com.android.feature.directory.ui.components.DirectoryErrorState
@@ -57,7 +57,7 @@ fun DirectoryListContent(
     uiState: DirectoryListUiState,
     onQueryChange: (String) -> Unit,
     onGenderChange: (Gender?) -> Unit,
-    onEmploymentStatusChange: (EmploymentStatus?) -> Unit,
+    onEmploymentStatusChange: (ProfileOption?) -> Unit,
     onPersonClick: (DirectoryPerson) -> Unit,
     onLoadMore: () -> Unit,
     onRefresh: () -> Unit,

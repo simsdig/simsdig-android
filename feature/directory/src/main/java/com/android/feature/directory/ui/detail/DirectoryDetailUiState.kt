@@ -1,0 +1,16 @@
+package com.android.feature.directory.ui.detail
+
+import com.android.feature.directory.domain.model.DirectoryUserDetail
+
+data class DirectoryDetailUiState(
+    val loading: Boolean = false,
+    val refreshing: Boolean = false,
+    val detail: DirectoryUserDetail? = null,
+    val error: String? = null,
+) {
+    val showError: Boolean get() = !loading && error != null && detail == null
+}
+
+sealed interface DirectoryDetailEffect {
+    data class ShowToast(val message: String) : DirectoryDetailEffect
+}

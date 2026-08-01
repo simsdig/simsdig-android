@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.feature.directory.domain.model.DirectoryKind
 import com.android.feature.directory.domain.model.DirectoryPerson
-import com.android.feature.directory.domain.model.EmploymentStatus
+import com.android.core.common.user.editor.ProfileOption
 import com.android.feature.directory.domain.model.Gender
 import com.android.feature.directory.domain.usecase.GetDirectoryPeopleUseCase
 import kotlinx.coroutines.Job
@@ -71,7 +71,7 @@ class DirectoryListViewModel(
         loadFirstPage(refresh = false)
     }
 
-    fun onEmploymentStatusChange(status: EmploymentStatus?) {
+    fun onEmploymentStatusChange(status: ProfileOption?) {
         _uiState.update { it.copy(selectedEmploymentStatus = status) }
         loadFirstPage(refresh = false)
     }
@@ -82,7 +82,7 @@ class DirectoryListViewModel(
     }
 
     fun openPerson(person: DirectoryPerson) {
-        _effect.trySend(DirectoryListEffect.NavigateToDetail(person.userId))
+        _effect.trySend(DirectoryListEffect.NavigateToDetail(person.id, person.userId))
     }
 
     fun refresh() = loadFirstPage(refresh = true)
@@ -121,7 +121,7 @@ class DirectoryListViewModel(
             gender = state.selectedGender?.apiValue,
             employmentStatus = state.selectedEmploymentStatus
                 ?.takeIf { state.kind.supportsEmploymentStatus }
-                ?.apiValue,
+                ?.value,
         ).collect { result ->
             when (result) {
                 is Resource.Loading -> _uiState.update {

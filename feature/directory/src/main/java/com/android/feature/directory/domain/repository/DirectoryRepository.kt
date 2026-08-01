@@ -3,6 +3,7 @@ package com.android.feature.directory.domain.repository
 import com.android.core.common.Resource
 import com.android.feature.directory.domain.model.DirectoryKind
 import com.android.feature.directory.domain.model.DirectoryPage
+import com.android.feature.directory.domain.model.DirectoryUserDetail
 import kotlinx.coroutines.flow.Flow
 
 interface DirectoryRepository {
@@ -19,4 +20,19 @@ interface DirectoryRepository {
         gender: String? = null,
         employmentStatus: String? = null,
     ): Flow<Resource<DirectoryPage>>
+
+    /**
+     * The full record for one person.
+     *
+     * The role-scoped detail endpoint is the base — it is gated on the same permission that opened
+     * the list, so it always answers. [withAccount] additionally reads `GET /api/users/{userId}`
+     * for the account fields and the roles; pass it only when the session holds `manage:user`. If
+     * that second read fails the base record is still emitted, minus the roles.
+     */
+    fun getPersonDetail(
+        kind: DirectoryKind,
+        profileId: String,
+        userId: String,
+        withAccount: Boolean,
+    ): Flow<Resource<DirectoryUserDetail>>
 }

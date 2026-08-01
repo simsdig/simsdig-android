@@ -8,6 +8,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.feature.directory.domain.model.DirectoryKind
+import com.android.feature.directory.navigation.DirectoryRoutes
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
@@ -25,10 +26,13 @@ fun DirectoryListScreen(
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {
-                // The detail screen lands in AND-74; until then the row acknowledges the tap
-                // rather than navigating to a route that does not exist.
-                is DirectoryListEffect.NavigateToDetail ->
-                    ToastManager.showToast("Detail pengguna belum tersedia")
+                is DirectoryListEffect.NavigateToDetail -> navController.navigate(
+                    DirectoryRoutes.detail(
+                        kind = kind,
+                        profileId = effect.profileId,
+                        userId = effect.userId,
+                    ),
+                )
 
                 is DirectoryListEffect.ShowToast -> ToastManager.showToast(effect.message)
             }

@@ -1,10 +1,14 @@
 package com.android.feature.directory.data.remote
 
 import com.android.feature.directory.data.remote.dto.DirectoryListResponse
+import com.android.feature.directory.data.remote.dto.DirectoryObjectResponse
 import com.android.feature.directory.data.remote.dto.DirectoryPersonnelDto
 import com.android.feature.directory.data.remote.dto.DirectoryStudentDto
+import com.android.feature.directory.data.remote.dto.DirectoryUserDetailDto
+import com.google.gson.JsonObject
 import retrofit2.Response
 import retrofit2.http.GET
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
@@ -52,4 +56,32 @@ interface DirectoryApiService {
         @Query("sortBy") sortBy: String? = null,
         @Query("sortOrder") sortOrder: String? = null,
     ): Response<DirectoryListResponse<DirectoryPersonnelDto>>
+
+    /**
+     * The account record plus the roles the person holds. Gated on `manage:user` (or self), which
+     * the three directory permissions do **not** imply — an Operator reaches the role-scoped
+     * endpoints below but 403s here, so callers must treat this one as optional.
+     *
+     * The profile it returns is normalized (address GeoJSON rewritten, off-enum parent values
+     * coalesced to null); the role-scoped endpoints return the raw row.
+     */
+    @GET("api/users/{userId}")
+    suspend fun getUserDetail(
+        @Path("userId") userId: String,
+    ): Response<DirectoryObjectResponse<DirectoryUserDetailDto>>
+
+    @GET("api/students/{studentId}")
+    suspend fun getStudentDetail(
+        @Path("studentId") studentId: String,
+    ): Response<DirectoryObjectResponse<JsonObject>>
+
+    @GET("api/teachers/{teacherId}")
+    suspend fun getTeacherDetail(
+        @Path("teacherId") teacherId: String,
+    ): Response<DirectoryObjectResponse<JsonObject>>
+
+    @GET("api/staff/{staffId}")
+    suspend fun getStaffDetail(
+        @Path("staffId") staffId: String,
+    ): Response<DirectoryObjectResponse<JsonObject>>
 }
