@@ -169,11 +169,42 @@ fun MenuGridSection(
         // Class roster admin (Kelola Kelas / Rombel): gated on manage:class.
         add(
             MenuItem(
-                icon = R.drawable.ic_chalkboard_teacher_fill_24,
+                icon = R.drawable.ic_users_three_fill_24,
                 title = "Rombel",
                 backgroundColor = Info,
                 route = Screen.ClassRosterList.route,
                 requiredAccess = AccessCatalog.manageClass
+            )
+        )
+        // Direktori Pengguna (AND-72): three separate tiles rather than one, because the three
+        // populations are three independent permissions server-side — an operator who only holds
+        // `manage:student` must see Siswa alone, not a combined directory they're half locked out
+        // of. Routes land in AND-73…AND-75; until then the tiles fall through to "coming soon".
+        add(
+            MenuItem(
+                icon = R.drawable.ic_student_fill_24,
+                title = "Siswa",
+                backgroundColor = Primary,
+                route = "",
+                requiredAccess = AccessCatalog.manageStudent
+            )
+        )
+        add(
+            MenuItem(
+                icon = R.drawable.ic_chalkboard_teacher_fill_24,
+                title = "Guru",
+                backgroundColor = Warning,
+                route = "",
+                requiredAccess = AccessCatalog.manageTeacher
+            )
+        )
+        add(
+            MenuItem(
+                icon = R.drawable.ic_identification_badge_fill_24,
+                title = "Tendik",
+                backgroundColor = Secondary,
+                route = "",
+                requiredAccess = AccessCatalog.manageStaff
             )
         )
     }
