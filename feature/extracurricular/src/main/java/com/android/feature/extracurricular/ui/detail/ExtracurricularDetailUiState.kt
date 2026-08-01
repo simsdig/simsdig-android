@@ -9,6 +9,8 @@ data class ExtracurricularDetailUiState(
     val error: String? = null,
     val isJoining: Boolean = false,
     val joinState: JoinState = JoinState.Idle,
+    /** The advisor's reason, when the application was turned down and they gave one. */
+    val rejectionNote: String? = null,
     val showConfirm: Boolean = false,
 ) {
     val showError: Boolean get() = !isLoading && detail == null && error != null

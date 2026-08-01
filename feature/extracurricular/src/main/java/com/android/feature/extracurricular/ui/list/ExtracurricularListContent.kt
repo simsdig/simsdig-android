@@ -1,6 +1,10 @@
 package com.android.feature.extracurricular.ui.list
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -24,8 +29,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -34,11 +44,14 @@ import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Inter
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.extracurricular.ui.components.EmptyExtracurricularState
 import com.android.feature.extracurricular.ui.components.ExtracurricularCard
 import com.android.feature.extracurricular.ui.components.ExtracurricularCardShimmer
+import com.android.feature.extracurricular.ui.components.rememberReducedMotion
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,9 +112,9 @@ fun ExtracurricularListContent(
                     uiState.isLoading -> LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        items(6) { ExtracurricularCardShimmer() }
+                        items(3) { ExtracurricularCardShimmer() }
                     }
 
                     uiState.showError -> ErrorState(
@@ -123,23 +136,98 @@ fun ExtracurricularListContent(
                         },
                     )
 
-                    else -> LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        items(uiState.visible, key = { it.id }) { item ->
-                            ExtracurricularCard(
-                                item = item,
-                                joinState = uiState.joinStateOf(item.id),
-                                onClick = { onOpenDetail(item.slug) },
-                            )
+                    else -> {
+                        // One entrance per club, not per appearance: ids already shown stay put
+                        // when the row scrolls back into view.
+                        val entered = remember { mutableSetOf<String>() }
+                        val reducedMotion = rememberReducedMotion()
+
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            item {
+                                ResultCount(
+                                    shown = uiState.visible.size,
+                                    total = uiState.all.size,
+                                    isFiltered = uiState.query.isNotBlank(),
+                                )
+                            }
+
+                            itemsIndexed(uiState.visible, key = { _, item -> item.id }) { index, item ->
+                                StaggeredEntrance(
+                                    index = index,
+                                    skipAnimation = reducedMotion || !entered.add(item.id),
+                                ) {
+                                    ExtracurricularCard(
+                                        item = item,
+                                        joinState = uiState.joinStateOf(item.id),
+                                        onClick = { onOpenDetail(item.slug) },
+                                    )
+                                }
+                            }
+                            item { Spacer(modifier = Modifier.height(80.dp)) }
                         }
-                        item { Spacer(modifier = Modifier.height(80.dp)) }
                     }
                 }
             }
         }
+    }
+}
+
+/**
+ * Standing head-count above the wall of posters. While a search is running it reports the cut
+ * ("3 dari 12 klub"), which is the one thing the filtered list itself cannot say.
+ */
+@Composable
+private fun ResultCount(shown: Int, total: Int, isFiltered: Boolean) {
+    val label = when {
+        isFiltered -> "$shown DARI $total KLUB"
+        else -> "$total KLUB"
+    }
+    Text(
+        text = label,
+        fontFamily = Inter,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 1.2.sp,
+        color = TextSecondaryLight,
+        modifier = Modifier.padding(top = 2.dp, bottom = 2.dp),
+    )
+}
+
+/**
+ * Cards rise into place one after another on first load — a single orchestrated moment that gives
+ * the posters an arrival, rather than scattering animation across the screen. Capped at the first
+ * handful so a long catalogue never feels like it is dealing itself out.
+ */
+@Composable
+private fun StaggeredEntrance(
+    index: Int,
+    skipAnimation: Boolean,
+    content: @Composable () -> Unit,
+) {
+    val visible = remember { mutableStateOf(skipAnimation) }
+    LaunchedEffect(Unit) {
+        if (!visible.value) {
+            delay(index.coerceAtMost(5) * 55L)
+            visible.value = true
+        }
+    }
+    val progress by animateFloatAsState(
+        targetValue = if (visible.value) 1f else 0f,
+        animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing),
+        label = "cardEntrance",
+    )
+    Box(
+        modifier = Modifier
+            .graphicsLayer {
+                alpha = progress
+                translationY = (1f - progress) * 28.dp.toPx()
+            },
+    ) {
+        content()
     }
 }
 

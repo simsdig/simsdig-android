@@ -6,6 +6,7 @@ import com.android.core.common.Resource
 import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.feature.extracurricular.data.local.ExtracurricularJoinPreferences
 import com.android.feature.extracurricular.domain.usecase.GetExtracurricularsUseCase
+import com.android.feature.extracurricular.domain.usecase.GetMyMembershipsUseCase
 import com.android.feature.extracurricular.ui.toJoinState
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 
 class ExtracurricularListViewModel(
     private val getExtracurriculars: GetExtracurricularsUseCase,
+    private val getMyMemberships: GetMyMembershipsUseCase,
     private val joinPreferences: ExtracurricularJoinPreferences,
     private val getCurrentUser: GetCurrentUserUseCase,
 ) : ViewModel() {
@@ -29,6 +31,7 @@ class ExtracurricularListViewModel(
     init {
         load(refresh = false)
         observeJoinStates()
+        loadMemberships(forceRefresh = false)
     }
 
     /**
@@ -48,6 +51,22 @@ class ExtracurricularListViewModel(
         }
     }
 
+    /**
+     * The server's own answer, which overrides the locally recorded outcomes above: a request
+     * approved or turned down after the student last opened the club is only visible here.
+     * A failure (403 for a pembina, who never joins anything) leaves the local map standing.
+     */
+    private fun loadMemberships(forceRefresh: Boolean) {
+        viewModelScope.launch {
+            getMyMemberships(forceRefresh).collect { result ->
+                if (result !is Resource.Success) return@collect
+                val states = result.data.orEmpty()
+                    .associate { it.extracurricularId to it.status.toJoinState() }
+                _uiState.update { it.copy(serverJoinStates = states, serverMembershipsLoaded = true) }
+            }
+        }
+    }
+
     private suspend fun awaitUserId(): String? {
         var id: String? = null
         getCurrentUser().collect { resource ->
@@ -56,7 +75,10 @@ class ExtracurricularListViewModel(
         return id
     }
 
-    fun refresh() = load(refresh = true)
+    fun refresh() {
+        load(refresh = true)
+        loadMemberships(forceRefresh = true)
+    }
 
     fun onQueryChange(query: String) {
         _uiState.update { it.copy(query = query) }

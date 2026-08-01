@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.Groups
@@ -53,6 +54,7 @@ import coil3.compose.AsyncImage
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextPrimaryLight
@@ -114,6 +116,7 @@ fun ExtracurricularDetailContent(
                 BottomCtaBar(
                     joinState = uiState.joinState,
                     isJoining = uiState.isJoining,
+                    rejectionNote = uiState.rejectionNote,
                     onApplyClick = onApplyClick,
                 )
             }
@@ -344,6 +347,7 @@ private fun Section(
 private fun BottomCtaBar(
     joinState: JoinState,
     isJoining: Boolean,
+    rejectionNote: String?,
     onApplyClick: () -> Unit,
 ) {
     Surface(color = BackgroundPaperLight, shadowElevation = 8.dp) {
@@ -365,6 +369,28 @@ private fun BottomCtaBar(
                     icon = Icons.Filled.Schedule,
                     text = "Menunggu Persetujuan",
                 )
+
+                // No button: the member row outlives the rejection, so re-applying only
+                // earns a 409. The advisor's note, when there is one, says why.
+                JoinState.Rejected -> Column {
+                    JoinStatusBanner(
+                        color = Error,
+                        icon = Icons.Filled.Cancel,
+                        text = "Pengajuan Ditolak",
+                    )
+                    if (!rejectionNote.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = rejectionNote,
+                            fontFamily = CustomFontFamily,
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp,
+                            color = TextSecondaryLight,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
 
                 JoinState.Idle -> ButtonCustom(
                     text = if (isJoining) "Memproses..." else "Ajukan Bergabung",
@@ -416,10 +442,21 @@ private fun MembershipPill(
     modifier: Modifier = Modifier,
 ) {
     if (joinState == JoinState.Idle) return
-    val joined = joinState == JoinState.Joined
-    val color: Color = if (joined) Success else Warning
-    val icon: ImageVector = if (joined) Icons.Filled.CheckCircle else Icons.Filled.Schedule
-    val text = if (joined) "Sudah bergabung" else "Menunggu persetujuan"
+    val color: Color = when (joinState) {
+        JoinState.Joined -> Success
+        JoinState.Rejected -> Error
+        else -> Warning
+    }
+    val icon: ImageVector = when (joinState) {
+        JoinState.Joined -> Icons.Filled.CheckCircle
+        JoinState.Rejected -> Icons.Filled.Cancel
+        else -> Icons.Filled.Schedule
+    }
+    val text = when (joinState) {
+        JoinState.Joined -> "Sudah bergabung"
+        JoinState.Rejected -> "Pengajuan ditolak"
+        else -> "Menunggu persetujuan"
+    }
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(999.dp))

@@ -3,7 +3,7 @@ package com.android.feature.extracurricular.data.remote
 import com.android.feature.extracurricular.data.remote.dto.ExtracurricularDetailResponse
 import com.android.feature.extracurricular.data.remote.dto.ExtracurricularListResponse
 import com.android.feature.extracurricular.data.remote.dto.ExtracurricularMemberResponse
-import com.android.feature.extracurricular.data.remote.dto.ExtracurricularRecordResponse
+import com.android.feature.extracurricular.data.remote.dto.ExtracurricularMembershipListResponse
 import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -12,27 +12,49 @@ import retrofit2.http.Query
 
 interface ExtracurricularApiService {
 
-    /** Public list of PUBLISHED clubs. Items include `id` (used for join) and `slug` (used for detail). */
-    @GET("api/public/extracurriculars")
-    suspend fun getExtracurriculars(
+    /**
+     * Student catalogue of PUBLISHED clubs — the same projection as the public list plus the
+     * advisor and the weekly schedules. Gated on `submit:extracurricular`.
+     */
+    @GET("api/extracurriculars/browse")
+    suspend fun getBrowse(
         @Query("search") search: String? = null,
         @Query("sortBy") sortBy: String? = "title",
         @Query("sortOrder") sortOrder: String? = "asc",
         @Query("limit") limit: Int? = 100,
     ): Response<ExtracurricularListResponse>
 
-    /** Public detail by slug (APPROVED members only). */
+    /**
+     * Unauthenticated catalogue. Only a fallback: the Ekskul tile also opens for an advisor
+     * (`own:extracurricular`), who does not hold `submit:extracurricular` and so is refused by
+     * [getBrowse]. Carries neither advisor nor schedules.
+     */
+    @GET("api/public/extracurriculars")
+    suspend fun getPublicExtracurriculars(
+        @Query("search") search: String? = null,
+        @Query("sortBy") sortBy: String? = "title",
+        @Query("sortOrder") sortOrder: String? = "asc",
+        @Query("limit") limit: Int? = 100,
+    ): Response<ExtracurricularListResponse>
+
+    /** Student detail by slug (APPROVED members only). Gated on `submit:extracurricular`. */
+    @GET("api/extracurriculars/browse/{slug}")
+    suspend fun getBrowseDetail(@Path("slug") slug: String): Response<ExtracurricularDetailResponse>
+
+    /** Public detail by slug — identical projection, used as the 403 fallback for [getBrowseDetail]. */
     @GET("api/public/extracurriculars/{slug}")
-    suspend fun getExtracurricularDetail(@Path("slug") slug: String): Response<ExtracurricularDetailResponse>
+    suspend fun getPublicDetail(@Path("slug") slug: String): Response<ExtracurricularDetailResponse>
 
     /** Authenticated student requests to join. No body; current user inferred from session. */
     @POST("api/extracurriculars/{id}/join")
     suspend fun join(@Path("id") id: String): Response<ExtracurricularMemberResponse>
 
     /**
-     * Authenticated full record. Used ONLY (best-effort) to detect the current user's membership
-     * status on load; may be forbidden for students, in which case membership is treated as unknown.
+     * The caller's own memberships with their status — the authoritative membership source for
+     * a student. Gated on `submit:extracurricular`, the same permission joining needs.
      */
-    @GET("api/extracurriculars/{id}")
-    suspend fun getRecord(@Path("id") id: String): Response<ExtracurricularRecordResponse>
+    @GET("api/extracurriculars/me")
+    suspend fun getMyMemberships(
+        @Query("limit") limit: Int? = 200,
+    ): Response<ExtracurricularMembershipListResponse>
 }
