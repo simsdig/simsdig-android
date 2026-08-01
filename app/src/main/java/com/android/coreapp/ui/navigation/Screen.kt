@@ -60,6 +60,13 @@ sealed class Screen(val route: String){
     // Class Roster (Kelola Kelas / Rombel) — admin only, manage:class
     object ClassRosterList: Screen("class-roster/list")
 
+    // Direktori Pengguna — one list screen per population, each on its own permission
+    // (manage:student / manage:teacher / manage:staff). Routes mirror :feature:directory's
+    // DirectoryRoutes, which is parameterised by kind.
+    object StudentDirectory: Screen("directory/list/STUDENT")
+    object TeacherDirectory: Screen("directory/list/TEACHER")
+    object StaffDirectory: Screen("directory/list/STAFF")
+
     // Settings
     object Settings: Screen("settings")
 }

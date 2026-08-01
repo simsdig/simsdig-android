@@ -179,13 +179,13 @@ fun MenuGridSection(
         // Direktori Pengguna (AND-72): three separate tiles rather than one, because the three
         // populations are three independent permissions server-side — an operator who only holds
         // `manage:student` must see Siswa alone, not a combined directory they're half locked out
-        // of. Routes land in AND-73…AND-75; until then the tiles fall through to "coming soon".
+        // of. All three land on the same :feature:directory list screen, parameterised by kind.
         add(
             MenuItem(
                 icon = R.drawable.ic_student_fill_24,
                 title = "Siswa",
                 backgroundColor = Primary,
-                route = "",
+                route = Screen.StudentDirectory.route,
                 requiredAccess = AccessCatalog.manageStudent
             )
         )
@@ -194,7 +194,7 @@ fun MenuGridSection(
                 icon = R.drawable.ic_chalkboard_teacher_fill_24,
                 title = "Guru",
                 backgroundColor = Warning,
-                route = "",
+                route = Screen.TeacherDirectory.route,
                 requiredAccess = AccessCatalog.manageTeacher
             )
         )
@@ -203,7 +203,7 @@ fun MenuGridSection(
                 icon = R.drawable.ic_identification_badge_fill_24,
                 title = "Tendik",
                 backgroundColor = Secondary,
-                route = "",
+                route = Screen.StaffDirectory.route,
                 requiredAccess = AccessCatalog.manageStaff
             )
         )
