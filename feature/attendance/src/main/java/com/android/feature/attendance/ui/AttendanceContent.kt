@@ -47,6 +47,7 @@ import com.android.core.designsystem.theme.WarningDark
 import com.android.feature.attendance.R
 import com.android.feature.attendance.ui.components.AttendanceActionBar
 import com.android.feature.attendance.ui.components.DayArcCard
+import com.android.feature.attendance.ui.components.FailedPunchCard
 import com.android.feature.attendance.ui.components.MonthRecapCard
 import com.android.feature.attendance.ui.components.PunchEvidenceCard
 import com.android.feature.attendance.ui.components.ReasonPickerSheet
@@ -123,6 +124,14 @@ fun AttendanceContent(
                     .padding(top = 12.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
+                // Above everything, including the arc: an offline punch the server refused is the
+                // one thing on this screen that contradicts what the reader already believes
+                // happened, and the arc below will happily show the day as empty without saying why.
+                FailedPunchCard(
+                    uiState = uiState,
+                    onDismiss = { actions.onDismissFailedPunch(it) }
+                )
+
                 DayArcCard(
                     uiState = uiState,
                     onRetryLocation = { actions.onRetryLocation() }

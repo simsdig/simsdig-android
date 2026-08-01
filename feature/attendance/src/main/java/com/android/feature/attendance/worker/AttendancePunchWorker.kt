@@ -7,6 +7,8 @@ import com.android.core.common.Resource
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.feature.attendance.data.local.AttendanceEvidenceStore
+import com.android.feature.attendance.data.local.AttendanceFailedPunch
+import com.android.feature.attendance.data.local.AttendanceFailedPunchStore
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.local.AttendancePendingPunch
 import com.android.feature.attendance.data.local.AttendancePunchEvidence
@@ -26,6 +28,12 @@ import java.io.File
  * NETWORK_CONNECTED constraint by [AttendanceOfflineScheduler], survives process death). Each
  * entry keeps its original idempotency key, so a punch that actually landed server-side during a
  * prior partial attempt just returns the same record again instead of duplicating.
+ *
+ * A replay carries no timestamp of its own — the payload has no field for one — so the server
+ * validates the window against *its* now, and a punch queued inside the window can be refused after
+ * it closes. That refusal is a real outcome for the reader, not an implementation detail, so it is
+ * recorded in [AttendanceFailedPunchStore] and announced through [AttendancePunchNotifier] instead
+ * of being swallowed.
  */
 class AttendancePunchWorker(
     context: Context,
@@ -35,6 +43,8 @@ class AttendancePunchWorker(
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
     private val photoFileStore: AttendancePhotoFileStore,
     private val evidenceStore: AttendanceEvidenceStore,
+    private val failedPunchStore: AttendanceFailedPunchStore,
+    private val notifier: AttendancePunchNotifier,
     private val uploadOkHttpClient: OkHttpClient
 ) : CoroutineWorker(context, params) {
 
@@ -116,14 +126,43 @@ class AttendancePunchWorker(
                 if (result.isOffline) {
                     false // still offline — leave queued, WorkManager will retry
                 } else {
-                    // Any other rejection (including a 409 meaning an earlier attempt already
-                    // landed) is resolved — nothing further can be done by retrying blindly.
-                    entry.localPhotoFilePath?.let(photoFileStore::delete)
+                    // Any other rejection is resolved as far as the queue is concerned — retrying
+                    // blindly would reproduce it — but it is NOT resolved for the reader, who was
+                    // told this punch would be sent automatically. The commonest case is exactly the
+                    // one they can still act on: the window closed while they were offline, and a
+                    // punch made now (or an izin filed with a guru) is the difference between a
+                    // present day and an Alpa. So the entry is handed to the failure store with its
+                    // photo intact — deleting it here is what made the whole event unprovable — and
+                    // the tray is what actually reaches them, since this runs with the app closed.
+                    recordFailure(entry, result.message)
                     true
                 }
             }
             else -> false
         }
+    }
+
+    /**
+     * Files a refused replay where the reader can find it: on the attendance screen, and — because
+     * the app is closed while this runs — in the notification tray.
+     *
+     * The photo is not deleted here. It moves from the queue's ownership to the failure record's,
+     * and is only removed once the failure has been acknowledged on screen.
+     */
+    private suspend fun recordFailure(entry: AttendancePendingPunch, message: String?) {
+        val failure = AttendanceFailedPunch(
+            clientRequestId = entry.clientRequestId,
+            slotId = entry.slotId,
+            isCheckIn = entry.isCheckIn,
+            reasonCode = entry.reasonCode,
+            note = entry.note,
+            photoFilePath = entry.localPhotoFilePath,
+            message = message,
+            queuedAtEpochMillis = entry.queuedAtEpochMillis,
+            failedAtEpochMillis = System.currentTimeMillis()
+        )
+        failedPunchStore.add(failure)
+        notifier.notifyFailure(failure)
     }
 
     /**

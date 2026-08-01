@@ -26,6 +26,7 @@ import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
 import com.android.feature.attendance.domain.usecase.LateTolerance
 import com.android.feature.attendance.domain.usecase.ZoneDetector
 import com.android.feature.attendance.data.local.AttendanceEvidenceStore
+import com.android.feature.attendance.data.local.AttendanceFailedPunchStore
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.local.AttendancePendingPunch
 import com.android.feature.attendance.data.local.AttendancePunchEvidence
@@ -33,6 +34,7 @@ import com.android.feature.attendance.util.AttendancePhoto
 import com.android.feature.attendance.util.AttendancePhotoFileStore
 import com.android.feature.attendance.util.LocationService
 import com.android.feature.attendance.worker.AttendanceOfflineScheduler
+import com.android.feature.attendance.worker.AttendancePunchNotifier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -77,6 +79,8 @@ class AttendanceViewModel(
     private val photoFileStore: AttendancePhotoFileStore,
     private val offlineQueueStore: AttendanceOfflineQueueStore,
     private val evidenceStore: AttendanceEvidenceStore,
+    private val failedPunchStore: AttendanceFailedPunchStore,
+    private val punchNotifier: AttendancePunchNotifier,
     private val offlineScheduler: AttendanceOfflineScheduler
 ) : ViewModel() {
 
@@ -192,6 +196,9 @@ class AttendanceViewModel(
         val today = nowInSchoolZone().toLocalDate().toString()
         val slotId = _uiState.value.activeSlot?.slotId
 
+        // Before the sweep below, which needs to know these photos still have an owner.
+        refreshFailedPunches()
+
         runCatching {
             evidenceStore.pruneOtherDates(today)
             evidenceStore.getForDate(today)
@@ -227,17 +234,63 @@ class AttendanceViewModel(
     }
 
     /**
+     * Punches the replay worker sent while the app was closed and the server refused.
+     *
+     * Read on every evidence refresh, so a failure that arrived overnight is on screen the moment
+     * this opens — the notification is what reaches someone who isn't looking, this is what is still
+     * here when they do.
+     */
+    private suspend fun refreshFailedPunches() {
+        runCatching { failedPunchStore.getAll() }
+            .onSuccess { failures -> _uiState.update { it.copy(failedPunches = failures) } }
+            .onFailure { e -> Log.w(TAG, "Failed-punch records unavailable", e) }
+    }
+
+    /**
+     * Acknowledges a refused replay: drops the record (and the photo it was holding) and clears the
+     * notification that announced it, so the tray and the screen can't disagree.
+     */
+    /**
+     * A punch that has now actually landed answers the failure that preceded it, so the banner goes
+     * with it rather than sitting under a check-in the screen is simultaneously reporting as done.
+     * Matched on gate, not on the idempotency key — the successful punch is a new attempt with a new
+     * key by definition.
+     */
+    private suspend fun clearFailuresFor(slotId: String, isCheckIn: Boolean) {
+        runCatching {
+            failedPunchStore.getAll()
+                .filter { it.slotId == slotId && it.isCheckIn == isCheckIn }
+                .forEach { entry ->
+                    failedPunchStore.remove(entry.clientRequestId)
+                    punchNotifier.cancel(entry.clientRequestId)
+                }
+        }.onFailure { e -> Log.w(TAG, "Could not clear superseded failures", e) }
+    }
+
+    fun onDismissFailedPunch(clientRequestId: String) {
+        viewModelScope.launch {
+            runCatching { failedPunchStore.remove(clientRequestId) }
+                .onFailure { e -> Log.w(TAG, "Could not clear failed punch", e) }
+            punchNotifier.cancel(clientRequestId)
+            refreshFailedPunches()
+        }
+    }
+
+    /**
      * Deletes stored photos nothing points at any more.
      *
-     * The three owners of a path are today's evidence, the offline queue, and the capture currently
-     * in hand; a file outside all three is unreachable. Run alongside the evidence refresh because
-     * that is where the first of those lists is already being read.
+     * The owners of a path are today's evidence, the offline queue, an unacknowledged failure, and
+     * the capture currently in hand; a file outside all of them is unreachable. Run alongside the
+     * evidence refresh because that is where the first of those lists is already being read.
      */
     private suspend fun sweepOrphanedPhotos(todayEvidence: List<AttendancePunchEvidence>) {
         runCatching {
             val keep = buildSet {
                 todayEvidence.forEach { entry -> entry.photoFilePath?.let(::add) }
                 offlineQueueStore.getAll().forEach { entry -> entry.localPhotoFilePath?.let(::add) }
+                // A refused punch's photo is the only proof it was ever attempted — it outlives the
+                // queue entry on purpose, and the sweep must not undo that.
+                _uiState.value.failedPunches.forEach { entry -> entry.photoFilePath?.let(::add) }
                 _uiState.value.localPhotoFilePath?.let(::add)
             }
             photoFileStore.deleteUnreferenced(keep)
@@ -748,6 +801,7 @@ class AttendanceViewModel(
                                 recordedAtEpochMillis = System.currentTimeMillis()
                             )
                         )
+                        clearFailuresFor(slot.slotId, isCheckIn)
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
@@ -798,9 +852,14 @@ class AttendanceViewModel(
                                     reasonNote = ""
                                 )
                             }
+                            // Deliberately not a flat promise that it will be recorded. The server
+                            // stamps the punch when it *arrives* and re-checks the window then, so a
+                            // long outage can still get it refused — the wording says what actually
+                            // happens next, and the failure banner/notification says how it ended.
                             _effect.trySend(
                                 AttendanceEffect.ShowToast(
-                                    "Tidak ada koneksi. Presensi disimpan dan akan dikirim otomatis saat online.",
+                                    "Tidak ada koneksi. Presensi disimpan dan dikirim otomatis saat online — " +
+                                        "kami beri tahu kalau server menolaknya.",
                                     ToastType.WARNING
                                 )
                             )

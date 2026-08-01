@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.android.feature.attendance.data.local.AttendanceEvidenceStore
+import com.android.feature.attendance.data.local.AttendanceFailedPunchStore
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.remote.AttendanceApiService
 import com.android.feature.attendance.data.repository.AttendanceRepositoryImpl
@@ -19,6 +20,7 @@ import com.android.feature.attendance.ui.history.AttendanceHistoryViewModel
 import com.android.feature.attendance.util.AttendancePhotoFileStore
 import com.android.feature.attendance.util.LocationService
 import com.android.feature.attendance.worker.AttendanceOfflineScheduler
+import com.android.feature.attendance.worker.AttendancePunchNotifier
 import com.android.feature.attendance.worker.AttendanceWorkerFactory
 import com.android.core.common.session.SessionRepository
 import org.koin.android.ext.koin.androidContext
@@ -32,6 +34,10 @@ private val Context.attendanceQueueDataStore: DataStore<Preferences> by preferen
 // Separate from the queue: the queue empties as punches land, while this outlives them by a day so
 // the screen can show what was sent. Mixing them in one file would make "clear the queue" ambiguous.
 private val Context.attendanceEvidenceDataStore: DataStore<Preferences> by preferencesDataStore(name = "attendance_punch_evidence")
+
+// Separate again, and for the opposite reason: a refused replay must not be cleared by anything that
+// clears the queue or prunes yesterday's evidence — it survives until the reader acknowledges it.
+private val Context.attendanceFailedPunchDataStore: DataStore<Preferences> by preferencesDataStore(name = "attendance_failed_punches")
 
 /**
  * Koin wiring for the attendance feature. Aggregated by :app in
@@ -61,6 +67,10 @@ val attendanceModule = module {
     // Evidence kept for today's punches (photo + note + declared status) — see AttendancePunchEvidence.
     single(named("attendanceEvidenceDataStore")) { androidContext().attendanceEvidenceDataStore }
     single { AttendanceEvidenceStore(get(named("attendanceEvidenceDataStore")), get()) }
+    // Punches the server refused on replay, kept until acknowledged — see AttendanceFailedPunch.
+    single(named("attendanceFailedPunchDataStore")) { androidContext().attendanceFailedPunchDataStore }
+    single { AttendanceFailedPunchStore(get(named("attendanceFailedPunchDataStore")), get()) }
+    single { AttendancePunchNotifier(androidContext()) }
     single { AttendanceOfflineScheduler(androidContext()) }
     single { AttendanceWorkerFactory() }
 
@@ -84,6 +94,8 @@ val attendanceModule = module {
             photoFileStore = get(),
             offlineQueueStore = get(),
             evidenceStore = get(),
+            failedPunchStore = get(),
+            punchNotifier = get(),
             offlineScheduler = get()
         )
     }
