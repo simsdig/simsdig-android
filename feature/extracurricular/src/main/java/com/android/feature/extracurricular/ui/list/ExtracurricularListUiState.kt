@@ -9,11 +9,22 @@ data class ExtracurricularListUiState(
     val all: List<Extracurricular> = emptyList(),
     val query: String = "",
     val error: String? = null,
-    /** Club id -> membership, for clubs the student has a recorded status for. */
+    /** Club id -> membership, from the locally recorded join outcomes. */
     val joinStates: Map<String, JoinState> = emptyMap(),
+    /** Club id -> membership as the server reports it (`GET api/extracurriculars/me`). */
+    val serverJoinStates: Map<String, JoinState> = emptyMap(),
+    /** Whether that call has answered — an empty map means "no memberships", not "unknown". */
+    val serverMembershipsLoaded: Boolean = false,
 ) {
-    /** Anything unrecorded reads as "not joined yet". */
-    fun joinStateOf(id: String): JoinState = joinStates[id] ?: JoinState.Idle
+    /**
+     * Once the server has answered it is the whole truth, absences included: a club missing
+     * from `me` is one the student is not in, whatever a stale local record says. Until then
+     * the recorded join outcomes stand in, so a fresh application does not read as "belum".
+     */
+    fun joinStateOf(id: String): JoinState = when {
+        serverMembershipsLoaded -> serverJoinStates[id] ?: JoinState.Idle
+        else -> joinStates[id] ?: JoinState.Idle
+    }
 
     /** Client-side filter (the club list is small); server search is not used. */
     val visible: List<Extracurricular>

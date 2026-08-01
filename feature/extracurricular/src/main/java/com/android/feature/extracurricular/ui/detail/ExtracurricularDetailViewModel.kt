@@ -87,9 +87,9 @@ class ExtracurricularDetailViewModel(
                         val outcome = result.data
                         val status = when (outcome) {
                             is JoinOutcome.Applied -> outcome.status
-                            // 409: already a member or already pending. The API doesn't say
-                            // which, and PENDING is the safe reading — an approved member is
-                            // corrected by the next readable authenticated record.
+                            // 409: a member row already exists — pending, approved or rejected,
+                            // the API doesn't say which. PENDING is only a placeholder until
+                            // the `me` refetch below replaces it with the real status.
                             JoinOutcome.AlreadyApplied -> MemberStatus.PENDING
                             null -> null
                         }
@@ -106,6 +106,8 @@ class ExtracurricularDetailViewModel(
                         // the screen, so without it the button resets on the next visit.
                         if (status != null) rememberStatus(id, status)
                         _effect.trySend(ExtracurricularDetailEffect.ShowToast(message, isError = outcome == null))
+                        // Re-read `me` so a 409 settles on the status the server actually holds.
+                        if (outcome != null) refreshMembership(id)
                     }
 
                     is Resource.Error -> {
@@ -134,13 +136,13 @@ class ExtracurricularDetailViewModel(
 
     /**
      * Resolve the current student's membership so the button shows "Sudah Bergabung" /
-     * "Menunggu Persetujuan" instead of inviting a duplicate request.
+     * "Menunggu Persetujuan" / "Pengajuan Ditolak" instead of inviting a duplicate request.
      *
      * Two sources, weakest first:
-     *  1. the locally recorded join outcome — all a student ever gets, because the
-     *     authenticated record below is manager-only for them;
-     *  2. the authenticated record — authoritative, but only readable by managers (and
-     *     by students if the backend ever opens it up).
+     *  1. the locally recorded join outcome — instant, and all that is left when the network
+     *     is gone;
+     *  2. `GET api/extracurriculars/me` — authoritative, and readable by every user who can
+     *     join at all, since it is gated on the same `submit:extracurricular`.
      */
     private fun refreshMembership(extracurricularId: String) {
         viewModelScope.launch {
@@ -152,20 +154,25 @@ class ExtracurricularDetailViewModel(
                 ?.toJoinState()
                 ?.let { remembered -> _uiState.update { it.copy(joinState = remembered) } }
 
-            getMembershipStatus(extracurricularId, userId).collect { result ->
+            getMembershipStatus(extracurricularId).collect { result ->
                 if (result is Resource.Success) {
-                    val status = result.data
-                    if (status != null) {
-                        _uiState.update { it.copy(joinState = status.toJoinState()) }
-                        joinPreferences.setStatus(userId, extracurricularId, status)
+                    val membership = result.data
+                    if (membership != null) {
+                        _uiState.update {
+                            it.copy(
+                                joinState = membership.status.toJoinState(),
+                                rejectionNote = membership.rejectionNote,
+                            )
+                        }
+                        joinPreferences.setStatus(userId, extracurricularId, membership.status)
                     } else {
                         // Authoritative "not a member at all" — drop a stale local record
-                        // (e.g. the request was rejected and the member row removed).
+                        // (e.g. the advisor removed the row after a rejection).
                         joinPreferences.clearStatus(userId, extracurricularId)
-                        _uiState.update { it.copy(joinState = JoinState.Idle) }
+                        _uiState.update { it.copy(joinState = JoinState.Idle, rejectionNote = null) }
                     }
                 }
-                // Error (403 for students) → the recorded value above stands.
+                // Error (403 for a pembina, or no connection) → the recorded value stands.
             }
         }
     }

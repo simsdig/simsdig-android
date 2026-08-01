@@ -15,13 +15,19 @@ enum class JoinState {
 
     /** Approved member (APPROVED). */
     Joined,
+
+    /**
+     * Application turned down (REJECTED). Not the same as [Idle]: the member row survives the
+     * rejection, so a second request is refused with 409 — offering the button again would only
+     * walk the student into that error.
+     */
+    Rejected,
 }
 
 fun MemberStatus.toJoinState(): JoinState = when (this) {
     MemberStatus.APPROVED -> JoinState.Joined
     MemberStatus.PENDING -> JoinState.Pending
-    // A rejected request can be submitted again.
-    MemberStatus.REJECTED -> JoinState.Idle
+    MemberStatus.REJECTED -> JoinState.Rejected
 }
 
 fun MemberStatus?.toJoinStateOrNull(): JoinState? = this?.toJoinState()

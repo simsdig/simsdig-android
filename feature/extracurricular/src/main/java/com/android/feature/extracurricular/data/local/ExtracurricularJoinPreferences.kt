@@ -12,17 +12,12 @@ import kotlinx.coroutines.flow.map
 /**
  * Remembers the outcome of a student's join request, keyed by user + club.
  *
- * The backend gives a student no way to read their own membership back:
- *  - the public detail lists APPROVED members by name only, with no user id to match on;
- *  - the authenticated record (`GET api/extracurriculars/{id}`) is the management view
- *    and is forbidden for students;
- *  - there is no "my memberships" endpoint.
- *
- * The join response is therefore the only membership signal a student ever receives, and
- * it dies with the screen. Recording it here is what stops the button resetting to
- * "Ajukan Bergabung" on the next visit. This is a client-side stand-in, not a source of
- * truth: [com.android.feature.extracurricular.domain.usecase.GetMembershipStatusUseCase]
- * overrides it whenever the authenticated record is actually readable.
+ * `GET api/extracurriculars/me` is the source of truth for membership — this is only the
+ * offline stand-in that keeps the button off "Ajukan Bergabung" until that call answers
+ * (and while it cannot, e.g. with no connection). Both
+ * [com.android.feature.extracurricular.domain.usecase.GetMembershipStatusUseCase] and
+ * [com.android.feature.extracurricular.domain.usecase.GetMyMembershipsUseCase] override
+ * whatever is recorded here, absences included.
  */
 class ExtracurricularJoinPreferences(
     private val dataStore: DataStore<Preferences>,

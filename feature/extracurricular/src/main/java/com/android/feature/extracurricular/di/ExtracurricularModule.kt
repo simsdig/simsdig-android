@@ -7,6 +7,7 @@ import com.android.feature.extracurricular.domain.repository.ExtracurricularRepo
 import com.android.feature.extracurricular.domain.usecase.GetExtracurricularDetailUseCase
 import com.android.feature.extracurricular.domain.usecase.GetExtracurricularsUseCase
 import com.android.feature.extracurricular.domain.usecase.GetMembershipStatusUseCase
+import com.android.feature.extracurricular.domain.usecase.GetMyMembershipsUseCase
 import com.android.feature.extracurricular.domain.usecase.JoinExtracurricularUseCase
 import com.android.feature.extracurricular.ui.detail.ExtracurricularDetailViewModel
 import com.android.feature.extracurricular.ui.list.ExtracurricularListViewModel
@@ -28,9 +29,11 @@ val extracurricularModule = module {
     factory { GetExtracurricularDetailUseCase(get()) }
     factory { JoinExtracurricularUseCase(get()) }
     factory { GetMembershipStatusUseCase(get()) }
+    factory { GetMyMembershipsUseCase(get()) }
 
-    // Args: getExtracurriculars, joinPreferences, getCurrentUser (from :core:common userModule)
-    viewModel { ExtracurricularListViewModel(get(), get(), get()) }
+    // Args: getExtracurriculars, getMyMemberships, joinPreferences, getCurrentUser (from
+    // :core:common userModule)
+    viewModel { ExtracurricularListViewModel(get(), get(), get(), get()) }
     // Args: getDetail, join, getMembershipStatus, getCurrentUser (from :core:common
     // userModule), joinPreferences
     viewModel { ExtracurricularDetailViewModel(get(), get(), get(), get(), get()) }

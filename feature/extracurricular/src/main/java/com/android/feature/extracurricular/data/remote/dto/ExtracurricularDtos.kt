@@ -31,12 +31,15 @@ data class MetaDto(
 
 // ---------- List item ----------
 
+/** `advisor` and `schedules` are carried by `browse` only; the public list leaves them null. */
 data class ExtracurricularItemDto(
     @field:SerializedName("id") val id: String? = null,
     @field:SerializedName("slug") val slug: String? = null,
     @field:SerializedName("title") val title: String? = null,
     @field:SerializedName("shortDescription") val shortDescription: String? = null,
     @field:SerializedName("imageUrl") val imageUrl: String? = null,
+    @field:SerializedName("advisor") val advisor: AdvisorDto? = null,
+    @field:SerializedName("schedules") val schedules: List<ScheduleDto?>? = null,
 )
 
 // ---------- Detail ----------
@@ -102,25 +105,23 @@ data class ExtracurricularMemberDto(
     @field:SerializedName("role") val role: String? = null,
 )
 
-// ---------- Authenticated record (membership detection only) ----------
+// ---------- My memberships (GET api/extracurriculars/me) ----------
 
-data class ExtracurricularRecordResponse(
+data class ExtracurricularMembershipListResponse(
     @field:SerializedName("success") val success: Boolean? = null,
     @field:SerializedName("message") val message: String? = null,
-    @field:SerializedName("result") val result: ExtracurricularRecordDto? = null,
+    @field:SerializedName("meta") val meta: MetaDto? = null,
+    @field:SerializedName("result") val result: List<MembershipItemDto?>? = null,
 )
 
-data class ExtracurricularRecordDto(
+/** One membership row. `id` is the membership, not the club — the club is nested. */
+data class MembershipItemDto(
     @field:SerializedName("id") val id: String? = null,
-    @field:SerializedName("members") val members: List<RecordMemberDto?>? = null,
-)
-
-data class RecordMemberDto(
-    @field:SerializedName("userId") val userId: String? = null,
     @field:SerializedName("status") val status: String? = null,
-    @field:SerializedName("user") val user: RecordUserDto? = null,
-)
-
-data class RecordUserDto(
-    @field:SerializedName("id") val id: String? = null,
+    @field:SerializedName("role") val role: String? = null,
+    @field:SerializedName("roleLabel") val roleLabel: String? = null,
+    @field:SerializedName("rejectionNote") val rejectionNote: String? = null,
+    @field:SerializedName("reviewedAt") val reviewedAt: String? = null,
+    @field:SerializedName("joinedAt") val joinedAt: String? = null,
+    @field:SerializedName("extracurricular") val extracurricular: ExtracurricularItemDto? = null,
 )
