@@ -22,7 +22,8 @@ data class AttendanceActions(
     val onReasonNoteChanged: (String) -> Unit = {},
     val onOpenReasonPicker: () -> Unit = {},
     val onDismissReasonPicker: () -> Unit = {},
-    val onRefresh: () -> Unit = {}
+    val onRefresh: () -> Unit = {},
+    val onDismissFailedPunch: (String) -> Unit = {}
 ) {
     companion object {
         /** Wires an [AttendanceViewModel]'s public functions into an actions holder. */
@@ -39,7 +40,8 @@ data class AttendanceActions(
             onReasonNoteChanged = viewModel::onReasonNoteChanged,
             onOpenReasonPicker = viewModel::openReasonPicker,
             onDismissReasonPicker = viewModel::dismissReasonPicker,
-            onRefresh = viewModel::refresh
+            onRefresh = viewModel::refresh,
+            onDismissFailedPunch = viewModel::onDismissFailedPunch
         )
     }
 }

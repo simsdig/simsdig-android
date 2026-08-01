@@ -2,6 +2,7 @@ package com.android.feature.attendance.ui
 
 import android.net.Uri
 import com.android.core.designsystem.components.toast.ToastType
+import com.android.feature.attendance.data.local.AttendanceFailedPunch
 import com.android.feature.attendance.data.local.AttendancePunchEvidence
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendanceReason
@@ -48,6 +49,15 @@ data class AttendanceUiState(
     val checkInEvidence: AttendancePunchEvidence? = null,
     val checkOutEvidence: AttendancePunchEvidence? = null,
     val todayRecord: AttendanceRecord? = null,
+
+    /**
+     * Offline punches the replay worker sent and the server refused, still unacknowledged.
+     *
+     * These used to be deleted where they failed, so someone who punched in with no signal and was
+     * refused at replay for a closed window saw nothing at all and was marked Alpa. They are read
+     * from disk on every refresh and stay until dismissed — see [AttendanceFailedPunch].
+     */
+    val failedPunches: List<AttendanceFailedPunch> = emptyList(),
 
     // Location
     val locationState: LocationFetchState = LocationFetchState.Idle,
