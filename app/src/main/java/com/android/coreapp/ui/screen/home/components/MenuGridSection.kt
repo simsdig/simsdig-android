@@ -170,7 +170,7 @@ fun MenuGridSection(
         add(
             MenuItem(
                 icon = R.drawable.ic_chalkboard_teacher_fill_24,
-                title = "Kelola Kelas",
+                title = "Rombel",
                 backgroundColor = Info,
                 route = Screen.ClassRosterList.route,
                 requiredAccess = AccessCatalog.manageClass
