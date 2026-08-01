@@ -66,8 +66,8 @@ private const val PAGE_SIZE = GRID_COLUMNS * GRID_ROWS
  * to a fixed 2-row height, so the grid never resizes — whether there's one page or several.
  *
  * Every service is gated on a permission the backend itself checks — never on `user.type` — so the
- * grid stays in lock-step with iOS/web and with what the API will actually serve. The single
- * exception is Kalender, which has no route-level permission server-side (see below).
+ * grid stays in lock-step with iOS/web and with what the API will actually serve. The exceptions are
+ * Kalender and Jadwal, whose routes carry no permission at all server-side (see below).
  */
 @Composable
 fun MenuGridSection(
@@ -119,14 +119,15 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.accessAchievement
             )
         )
-        // Class timetable (Jadwal Pelajaran): GET /api/schedules requires read:schedule.
+        // Class timetable (Jadwal Pelajaran): ungated like Kalender, and for the same reason —
+        // GET /api/schedules is an authenticated read with no ability gate, and the old
+        // `read:schedule` permission was pruned from every role server-side.
         add(
             MenuItem(
                 icon = R.drawable.ic_clock_fill_24,
                 title = "Jadwal",
                 backgroundColor = Secondary,
-                route = Screen.Jadwal.route,
-                requiredAccess = AccessCatalog.readSchedule
+                route = Screen.Jadwal.route
             )
         )
         // Extracurricular (Ekskul): gated on the derived access:extracurricular, so the one tile

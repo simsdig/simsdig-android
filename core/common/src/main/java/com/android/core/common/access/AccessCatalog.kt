@@ -45,11 +45,11 @@ object AccessCatalog {
     val ownExtracurricular = Access("own", "extracurricular") // the advisor's own clubs
     val manageExtracurricular = Access("manage", "extracurricular")
 
-    /**
-     * Class timetable (Jadwal Pelajaran) — `GET /api/schedules` documents
-     * "Requires authenticated session. Requires `read:schedule` permission."
-     */
-    val readSchedule = Access("read", "schedule")
+    // Class timetable (Jadwal Pelajaran) — no permission member on purpose. `read:schedule` was
+    // retired server-side (migration `prune_scheduling_read_permissions` strips it from every role)
+    // and `GET /api/schedules` is an authenticated read with no ability gate: timetables and lesson
+    // hours are reference data anyone signed in may look up. Only `manage:schedule` survives, and
+    // the app has no schedule-editing surface to gate on it.
 
     // Facility / room booking
     val createRoomBooking = Access("create", "room-booking")

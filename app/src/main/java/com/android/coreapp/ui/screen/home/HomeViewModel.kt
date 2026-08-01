@@ -55,9 +55,10 @@ class HomeViewModel(
         private const val TAG = "HomeViewModel"
         private const val ATTENDANCE_CACHE_DURATION_MS = 30_000L
 
+        // Jadwal is deliberately absent: GET /api/schedules has no ability gate, so any signed-in
+        // user may open it.
         private val WIDGET_GATES = mapOf(
-            Screen.Attendance.route to WidgetGate(AccessCatalog.submitAttendance, "Presensi"),
-            Screen.Jadwal.route to WidgetGate(AccessCatalog.readSchedule, "Jadwal")
+            Screen.Attendance.route to WidgetGate(AccessCatalog.submitAttendance, "Presensi")
         )
     }
 
@@ -79,17 +80,15 @@ class HomeViewModel(
     }
 
     /**
-     * Keeps the two home widgets in step with the permission list, which `syncSession` refreshes
-     * on every visit — so a grant revoked on the web disappears here without a re-login.
+     * Keeps the attendance widget in step with the permission list, which `syncSession` refreshes
+     * on every visit — so a grant revoked on the web disappears here without a re-login. The
+     * schedule widget needs no permission (the endpoint has none), so it always shows.
      */
     private fun observeAbility() {
         viewModelScope.launch {
             sessionRepository.getAbilityFlow().collect { ability ->
                 _uiState.update {
-                    it.copy(
-                        canSubmitAttendance = ability.can(AccessCatalog.submitAttendance),
-                        canReadSchedule = ability.can(AccessCatalog.readSchedule)
-                    )
+                    it.copy(canSubmitAttendance = ability.can(AccessCatalog.submitAttendance))
                 }
             }
         }
