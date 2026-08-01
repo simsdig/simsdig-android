@@ -29,11 +29,11 @@ data class HomeUiState(
     val todaySchedule: List<ScheduleEntry> = emptyList(),
     val isScheduleLoading: Boolean = false,
     /**
-     * Permission gates for the two home widgets, which sit outside `MenuGridSection`'s tile
-     * filter and so must be gated on the same permissions their destinations are.
+     * Permission gate for the attendance widget, which sits outside `MenuGridSection`'s tile
+     * filter and so must be gated on the same permission its destination is. The schedule widget
+     * has no counterpart: `GET /api/schedules` is ungated, so it shows for every signed-in user.
      */
     val canSubmitAttendance: Boolean = false,
-    val canReadSchedule: Boolean = false,
     val announcements: List<Announcement> = emptyList(),
     val isAnnouncementsLoading: Boolean = false,
     val appShortName: String = "SIMSDIG",

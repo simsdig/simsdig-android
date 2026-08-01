@@ -8,12 +8,10 @@ import retrofit2.http.Query
 interface JadwalApiService {
 
     /**
-     * Class timetable entries. Requires `read:schedule`: the endpoint documents "Requires
-     * authenticated session. Requires `read:schedule` permission", so the Jadwal tile and Home's
-     * schedule widget both gate on it. (An earlier note here read that CR-553 retired the
-     * permission outright — the published contract says otherwise, so the gate follows the
-     * contract. If a role that should see Jadwal is missing the tile, check that the role
-     * actually carries `read:schedule` before changing this.)
+     * Class timetable entries. Authenticated read with **no** permission gate — `read:schedule` was
+     * pruned from every role server-side and only `manage:schedule` survives, timetables and lesson
+     * hours being reference data anyone signed in may look up. So neither the Jadwal tile nor Home's
+     * schedule widget gates on anything (AND-79).
      *
      * All filters are optional; left unset here so the whole readable timetable is
      * returned and the client filters (by day / class) locally. If the backend later

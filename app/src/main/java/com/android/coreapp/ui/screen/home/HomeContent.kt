@@ -118,9 +118,10 @@ fun HomeContent(
                             .padding(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // Both widgets are gated on the permission their destination needs, the
-                        // same pair MenuGridSection filters its tiles on. A widget the user may
-                        // not open leaves its half empty rather than shifting the other wide.
+                        // The attendance widget is gated on the permission its destination needs,
+                        // the same one MenuGridSection filters its tile on; a widget the user may
+                        // not open leaves its half empty rather than shifting the other wide. The
+                        // schedule widget is ungated — its endpoint is.
                         if (uiState.canSubmitAttendance) {
                             TodayAttendanceCard(
                                 attendance = uiState.todayAttendance,
@@ -132,16 +133,12 @@ fun HomeContent(
                         } else {
                             Spacer(modifier = Modifier.weight(1f))
                         }
-                        if (uiState.canReadSchedule) {
-                            SchedulePreviewCard(
-                                entries = uiState.todaySchedule,
-                                isLoading = uiState.isScheduleLoading,
-                                onClick = { onEvent(HomeEvent.OnMenuClick("jadwal")) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        } else {
-                            Spacer(modifier = Modifier.weight(1f))
-                        }
+                        SchedulePreviewCard(
+                            entries = uiState.todaySchedule,
+                            isLoading = uiState.isScheduleLoading,
+                            onClick = { onEvent(HomeEvent.OnMenuClick("jadwal")) },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(24.dp))
