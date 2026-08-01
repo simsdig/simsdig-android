@@ -15,13 +15,19 @@ enum class ExamQuestionType {
     ESSAY,
 }
 
-/** A selectable option/item, reused for MC/MA options, MATCHING left/right, and ORDERING items. */
+/**
+ * A selectable option/item, reused for MC/MA options, MATCHING left/right, and ORDERING items.
+ *
+ * [text] is sanitized HTML for MULTIPLE_CHOICE and MULTIPLE_ANSWER since CR-579 — it may be an
+ * `<img>` or an empty `<span data-latex="…">` rather than words, so it is rendered through
+ * `ExamRichText`, never as a bare string. MATCHING and ORDERING items stayed plain text.
+ */
 data class ExamOption(val id: String, val text: String)
 
 /**
  * A frozen exam question as seen by the student inside their own attempt (`answerKey` is never sent
- * to a student, so it has no representation here). [text] is sanitized HTML from the server,
- * stripped to plain text at render time the same way [ExamDetail.description] is.
+ * to a student, so it has no representation here). [text] is sanitized HTML from the server and is
+ * rendered as such — formatting, images and formulas included.
  */
 data class ExamQuestion(
     val id: String,

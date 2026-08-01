@@ -86,7 +86,7 @@ import com.android.feature.cbt.ui.components.examListSection
 import com.android.feature.cbt.ui.components.examStatusVisual
 import com.android.feature.cbt.ui.components.rememberLocationEnabledState
 import com.android.feature.cbt.ui.util.ExamDateUtils
-import com.android.feature.cbt.ui.util.ExamRichTextUtils
+import com.android.feature.cbt.ui.util.ExamRichContent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -183,7 +183,7 @@ private fun ExamDetailBody(
         if (exam.description != null) {
             InfoCard(title = "Instruksi", icon = Icons.Filled.Description) {
                 Text(
-                    text = ExamRichTextUtils.plainText(exam.description),
+                    text = ExamRichContent.plainText(exam.description),
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondaryLight,
                 )
