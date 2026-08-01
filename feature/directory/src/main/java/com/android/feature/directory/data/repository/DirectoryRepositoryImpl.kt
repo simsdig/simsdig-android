@@ -1,12 +1,17 @@
 package com.android.feature.directory.data.repository
 
 import com.android.core.common.Resource
+import com.android.feature.directory.data.mapper.directoryKindOf
 import com.android.feature.directory.data.mapper.toDomain
 import com.android.feature.directory.data.mapper.toPage
+import com.android.feature.directory.data.mapper.toUserProfile
 import com.android.feature.directory.data.remote.DirectoryApiService
+import com.android.feature.directory.data.remote.dto.DirectoryProfileDetailDto
 import com.android.feature.directory.domain.model.DirectoryKind
 import com.android.feature.directory.domain.model.DirectoryPage
+import com.android.feature.directory.domain.model.DirectoryUserDetail
 import com.android.feature.directory.domain.repository.DirectoryRepository
+import com.google.gson.Gson
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import org.json.JSONObject
@@ -16,6 +21,8 @@ import java.io.IOException
 
 class DirectoryRepositoryImpl(
     private val api: DirectoryApiService,
+    /** The shared Gson, used to read the untyped `profile` object off the detail endpoints. */
+    private val gson: Gson,
 ) : DirectoryRepository {
 
     override fun getPeople(
@@ -62,6 +69,67 @@ class DirectoryRepositoryImpl(
                 map = { body -> body.toPage(page, limit) { it.toDomain() } },
             )
         }
+    }
+
+    override fun getPersonDetail(
+        kind: DirectoryKind,
+        profileId: String,
+        userId: String,
+        withAccount: Boolean,
+    ): Flow<Resource<DirectoryUserDetail>> = flow {
+        emit(Resource.Loading())
+
+        val base = runCatching {
+            when (kind) {
+                DirectoryKind.STUDENT -> api.getStudentDetail(profileId)
+                DirectoryKind.TEACHER -> api.getTeacherDetail(profileId)
+                DirectoryKind.STAFF -> api.getStaffDetail(profileId)
+            }
+        }.getOrElse { throwable ->
+            emit(Resource.Error(messageForThrowable(throwable))); return@flow
+        }
+
+        if (!base.isSuccessful) {
+            emit(Resource.Error(errorMessageFrom(base))); return@flow
+        }
+        val profileJson = base.body()?.result ?: run {
+            emit(Resource.Error(ERR_EMPTY)); return@flow
+        }
+
+        val nested = gson.fromJson(profileJson, DirectoryProfileDetailDto::class.java)
+        var detail = DirectoryUserDetail(
+            kind = kind,
+            profileId = profileJson.get("id")?.takeIf { !it.isJsonNull }?.asString ?: profileId,
+            account = nested?.user.toDomain(fallbackId = userId),
+            type = kind,
+            profile = gson.toUserProfile(kind, profileJson),
+            schoolClass = nested?.schoolClass.toDomain(),
+            roles = emptyList(),
+            rolesAvailable = false,
+        )
+
+        if (withAccount) {
+            // Best effort: the account read is an enrichment, and a 403 from a permission the
+            // session turned out not to hold must not cost the reader the whole screen.
+            val account = runCatching { api.getUserDetail(userId) }.getOrNull()
+            val accountBody = account?.takeIf { it.isSuccessful }?.body()?.result
+            if (accountBody != null) {
+                val accountKind = directoryKindOf(accountBody.type)
+                detail = detail.copy(
+                    account = accountBody.user.toDomain(fallbackId = userId),
+                    type = accountKind,
+                    // The account endpoint normalizes the profile (address GeoJSON rewritten,
+                    // off-enum parent values coalesced); prefer it over the raw role-scoped row.
+                    profile = accountBody.profile
+                        ?.let { gson.toUserProfile(accountKind ?: kind, it) }
+                        ?: detail.profile,
+                    roles = accountBody.roles.orEmpty().mapNotNull { it.toDomain() },
+                    rolesAvailable = true,
+                )
+            }
+        }
+
+        emit(Resource.Success(detail))
     }
 
     // ---- helpers ----
@@ -111,6 +179,12 @@ class DirectoryRepositoryImpl(
         }
     } catch (e: Exception) {
         null
+    }
+
+    private fun messageForThrowable(throwable: Throwable): String = when (throwable) {
+        is IOException -> ERR_CONNECTION
+        is HttpException -> ERR_SERVER
+        else -> throwable.message ?: ERR_UNEXPECTED
     }
 
     private fun httpError(code: Int): String = when (code) {

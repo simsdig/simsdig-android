@@ -29,7 +29,8 @@ import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.feature.directory.domain.model.DirectoryKind
-import com.android.feature.directory.domain.model.EmploymentStatus
+import com.android.core.common.user.editor.ProfileOption
+import com.android.core.common.user.editor.ProfileOptions
 import com.android.feature.directory.domain.model.Gender
 
 /**
@@ -41,9 +42,9 @@ import com.android.feature.directory.domain.model.Gender
 fun DirectoryFilterRow(
     kind: DirectoryKind,
     selectedGender: Gender?,
-    selectedEmploymentStatus: EmploymentStatus?,
+    selectedEmploymentStatus: ProfileOption?,
     onGenderChange: (Gender?) -> Unit,
-    onEmploymentStatusChange: (EmploymentStatus?) -> Unit,
+    onEmploymentStatusChange: (ProfileOption?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -97,8 +98,8 @@ private fun DirectoryFilterChip(
 
 @Composable
 private fun EmploymentStatusChip(
-    selected: EmploymentStatus?,
-    onChange: (EmploymentStatus?) -> Unit,
+    selected: ProfileOption?,
+    onChange: (ProfileOption?) -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -127,7 +128,7 @@ private fun EmploymentStatusChip(
                     onChange(null)
                 },
             )
-            EmploymentStatus.entries.forEach { status ->
+            ProfileOptions.employmentStatus.forEach { status ->
                 DropdownMenuItem(
                     text = { Text(status.label, fontFamily = CustomFontFamily, fontSize = 14.sp) },
                     onClick = {

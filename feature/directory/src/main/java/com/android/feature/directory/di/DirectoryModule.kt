@@ -4,6 +4,8 @@ import com.android.feature.directory.data.remote.DirectoryApiService
 import com.android.feature.directory.data.repository.DirectoryRepositoryImpl
 import com.android.feature.directory.domain.repository.DirectoryRepository
 import com.android.feature.directory.domain.usecase.GetDirectoryPeopleUseCase
+import com.android.feature.directory.domain.usecase.GetDirectoryPersonDetailUseCase
+import com.android.feature.directory.ui.detail.DirectoryDetailViewModel
 import com.android.feature.directory.ui.list.DirectoryListViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -20,9 +22,11 @@ import retrofit2.Retrofit
 val directoryModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(DirectoryApiService::class.java) }
 
-    single<DirectoryRepository> { DirectoryRepositoryImpl(api = get()) }
+    single<DirectoryRepository> { DirectoryRepositoryImpl(api = get(), gson = get()) }
 
     factory { GetDirectoryPeopleUseCase(get()) }
+    factory { GetDirectoryPersonDetailUseCase(get()) }
 
     viewModel { DirectoryListViewModel(get()) }
+    viewModel { DirectoryDetailViewModel(getPersonDetail = get(), sessionRepository = get()) }
 }
