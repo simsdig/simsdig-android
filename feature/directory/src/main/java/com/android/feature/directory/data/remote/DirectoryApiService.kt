@@ -5,9 +5,12 @@ import com.android.feature.directory.data.remote.dto.DirectoryObjectResponse
 import com.android.feature.directory.data.remote.dto.DirectoryPersonnelDto
 import com.android.feature.directory.data.remote.dto.DirectoryStudentDto
 import com.android.feature.directory.data.remote.dto.DirectoryUserDetailDto
+import com.android.core.common.user.remote.dto.request.CurrentUserRequest
 import com.google.gson.JsonObject
 import retrofit2.Response
+import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -83,5 +86,24 @@ interface DirectoryApiService {
     @GET("api/staff/{staffId}")
     suspend fun getStaffDetail(
         @Path("staffId") staffId: String,
+    ): Response<DirectoryObjectResponse<JsonObject>>
+
+    /**
+     * The one endpoint that writes the account and the role profile in a single request, gated on
+     * `manage:user`. Body is `{ type, user, profile }`, and `type` is the **discriminator**: Core
+     * validates with `v.variant('type', …)` rather than `v.union` so error paths survive (CR-455),
+     * which means the wrong `type` fails the whole body rather than one field.
+     *
+     * `user` and `profile` are each optional, and every leaf inside them is a
+     * [com.android.core.common.user.remote.dto.request.Patchable], so an edit that touched three
+     * fields sends three keys.
+     *
+     * Reuses `:core:common`'s `CurrentUserRequest` — `PATCH /api/users/me` is the same schema with
+     * fewer writable columns, so a second copy would only drift.
+     */
+    @PATCH("api/users/{userId}")
+    suspend fun updateUser(
+        @Path("userId") userId: String,
+        @Body body: CurrentUserRequest,
     ): Response<DirectoryObjectResponse<JsonObject>>
 }

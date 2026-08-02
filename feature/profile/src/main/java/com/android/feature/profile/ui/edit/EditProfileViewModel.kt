@@ -11,6 +11,7 @@ import com.android.core.common.user.editor.FieldType
 import com.android.core.common.user.editor.ProfileFieldBuilder
 import com.android.core.common.user.editor.ProfileFieldPolicy
 import com.android.core.common.user.editor.parseDisplayToIso
+import com.android.core.common.user.editor.profileFieldIdForServerPath
 import com.android.core.common.user.editor.parseIsoToDisplay
 import com.android.core.common.user.model.CurrentUser
 import com.android.core.common.user.model.LocationItem
@@ -681,7 +682,7 @@ class EditProfileViewModel(
                             return@collect
                         }
                         val fieldErrorMap = resource.fieldErrors
-                            .mapNotNull { fe -> mapServerFieldToUiFieldId(fe.field)?.let { it to fe.message } }
+                            .mapNotNull { fe -> profileFieldIdForServerPath(fe.field)?.let { it to fe.message } }
                             .toMap()
                         _uiState.update { it.copy(fieldErrors = fieldErrorMap) }
                         _effect.trySend(EditProfileEffect.ShowToast(resource.message ?: "Gagal menyimpan", true))
@@ -800,26 +801,6 @@ class EditProfileViewModel(
         currentValues = _uiState.value.profileFields.associate { it.id to it.value }
     )
 
-
-    /**
-     * Maps a backend validation error's dot-path (e.g. `profile.father.nik`,
-     * `profile.address.postalCode`, `profile.taxNumber`) onto this screen's `EditProfileField.id`
-     * so the offending input can be opened/highlighted directly. Best-effort: covers the known
-     * naming conventions (father_/mother_/guardian_ prefixes, address_ prefix, the taxNumber→npwp
-     * id mismatch) and falls back to the last path segment, which matches most top-level fields.
-     */
-    private fun mapServerFieldToUiFieldId(dotPath: String): String? {
-        val segments = dotPath.removePrefix("profile.").removePrefix("user.").split(".")
-        val leaf = segments.lastOrNull()?.takeIf { it.isNotBlank() } ?: return null
-        val root = segments.first()
-        return when {
-            segments.size >= 2 && root in setOf("father", "mother", "guardian") -> "${root}_$leaf"
-            root == "address" && leaf == "postalCode" -> "address_postal_code"
-            segments.size >= 2 && root == "address" -> "address_$leaf"
-            leaf == "taxNumber" -> "npwp"
-            else -> leaf
-        }
-    }
 
     private fun getFieldValue(fields: List<EditProfileField>, fieldId: String): String? {
         return fields.find { it.id == fieldId }?.value?.takeIf { it.isNotBlank() && it != "-" }

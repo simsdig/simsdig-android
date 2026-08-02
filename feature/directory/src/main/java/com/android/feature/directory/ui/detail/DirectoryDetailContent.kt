@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -66,6 +67,7 @@ fun DirectoryDetailContent(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
+    onEdit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -89,6 +91,20 @@ fun DirectoryDetailContent(
                             contentDescription = "Kembali",
                             tint = TextPrimaryLight,
                         )
+                    }
+                },
+                actions = {
+                    // `PATCH /api/users/{userId}` is gated on `manage:user`, which the three
+                    // directory permissions do not imply — Core's Operator role browses and reads
+                    // but 403s on the write. Hiding the button beats offering a dead end.
+                    if (uiState.canEdit && uiState.detail != null) {
+                        IconButton(onClick = onEdit) {
+                            Icon(
+                                imageVector = Icons.Filled.Edit,
+                                contentDescription = "Edit data",
+                                tint = Primary,
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight),

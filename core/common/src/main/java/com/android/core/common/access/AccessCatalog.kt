@@ -76,6 +76,15 @@ object AccessCatalog {
      */
     val manageUser = Access("manage", "user")
 
+    /**
+     * The CASL superuser grant. Not a gate for a screen — it is checked where the server behaves
+     * *differently* for a superadmin: `stripKpsKipPipFields` silently drops `kpsPkh`, `kip`, `pip`
+     * and the two PIP reasons from a `PATCH /api/users/{userId}` raised by anyone without it, so
+     * the admin edit form renders that group read-only rather than letting an operator type into
+     * fields the server will discard without a word.
+     */
+    val manageAll = Access("manage", "all")
+
     // Exam (CBT / Ujian) — student-only take flow
     val takeExam = Access("take", "exam")
 

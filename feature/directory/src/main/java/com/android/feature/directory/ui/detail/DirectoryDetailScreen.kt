@@ -8,6 +8,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.feature.directory.domain.model.DirectoryKind
+import com.android.feature.directory.navigation.DirectoryRoutes
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
@@ -29,7 +30,8 @@ fun DirectoryDetailScreen(
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {
-                is DirectoryDetailEffect.ShowToast -> ToastManager.showToast(effect.message)
+                is DirectoryDetailEffect.ShowToast ->
+                    ToastManager.showToast(message = effect.message, type = effect.type)
             }
         }
     }
@@ -39,6 +41,11 @@ fun DirectoryDetailScreen(
         onBack = { navController.popBackStack() },
         onRefresh = viewModel::refresh,
         onRetry = viewModel::retry,
+        onEdit = {
+            navController.navigate(
+                DirectoryRoutes.edit(kind = kind, profileId = profileId, userId = userId),
+            )
+        },
         modifier = modifier,
     )
 }

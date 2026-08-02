@@ -34,7 +34,8 @@ fun DirectoryListScreen(
                     ),
                 )
 
-                is DirectoryListEffect.ShowToast -> ToastManager.showToast(effect.message)
+                is DirectoryListEffect.ShowToast ->
+                    ToastManager.showToast(message = effect.message, type = effect.type)
             }
         }
     }

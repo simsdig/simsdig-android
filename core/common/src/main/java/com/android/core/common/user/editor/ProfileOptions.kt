@@ -26,6 +26,16 @@ object ProfileOptions {
         ProfileOption("FEMALE", "Perempuan"),
     )
 
+    /**
+     * Boolean columns (`kpsPkh`, `kip`, `pip`, the two PAUD flags) rendered through the same
+     * dropdown every other enum uses, so no new [FieldType] and no new renderer is needed. The
+     * values are the JSON literals the request assembly parses back with `toBooleanStrictOrNull`.
+     */
+    val yesNo = listOf(
+        ProfileOption("true", "Ya"),
+        ProfileOption("false", "Tidak"),
+    )
+
     val religion = listOf(
         ProfileOption("ISLAM", "Islam"),
         ProfileOption("CHRISTIAN", "Kristen"),

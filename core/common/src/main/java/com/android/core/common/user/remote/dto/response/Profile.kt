@@ -150,7 +150,13 @@ data class ProfileStudent(
 	val kip: Boolean? = null,
 
 	@field:SerializedName("pip")
-	val pip: Boolean? = null
+	val pip: Boolean? = null,
+
+	@field:SerializedName("pipEligibilityReason")
+	val pipEligibilityReason: String? = null,
+
+	@field:SerializedName("pipRejectionReason")
+	val pipRejectionReason: String? = null
 )
 
 data class ProfileTeacher(
@@ -220,6 +226,11 @@ data class ProfileTeacher(
 
     @field:SerializedName("employmentStatus")
     val employmentStatus: String? = null,
+
+    // Pangkat/golongan. Free-form here on purpose: Core enumerates it server-side, but neither this
+    // app nor iOS has ever carried the option table, so the value is passed through as stored.
+    @field:SerializedName("rank")
+    val rank: String? = null,
 
     @field:SerializedName("maritalStatus")
     val maritalStatus: String? = null,
@@ -313,6 +324,11 @@ data class ProfileStaff(
 
     @field:SerializedName("employmentStatus")
     val employmentStatus: String? = null,
+
+    // Pangkat/golongan. Free-form here on purpose: Core enumerates it server-side, but neither this
+    // app nor iOS has ever carried the option table, so the value is passed through as stored.
+    @field:SerializedName("rank")
+    val rank: String? = null,
 
     @field:SerializedName("maritalStatus")
     val maritalStatus: String? = null,

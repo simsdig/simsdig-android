@@ -7,7 +7,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,7 +42,6 @@ import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.Switch
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,7 +52,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -72,9 +69,10 @@ import com.android.core.common.user.model.LocationLevel
 import com.android.core.designsystem.components.ButtonCustom
 import com.android.core.designsystem.components.userfield.CountryPickerBottomSheet
 import com.android.core.designsystem.components.userfield.EditFieldSheet
+import com.android.core.designsystem.components.userfield.GuardianToggle
 import com.android.core.designsystem.components.userfield.LocationPickerBottomSheet
-import com.android.core.designsystem.components.userfield.ProfileFieldItem
-import com.android.core.designsystem.theme.BackgroundBodySolid
+import com.android.core.designsystem.components.userfield.ProfileFieldFamilyCard
+import com.android.core.designsystem.components.userfield.ProfileFieldSectionCard
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -84,7 +82,6 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.core.designsystem.theme.Warning
 import com.android.core.common.Constant
 import kotlin.math.roundToInt
 
@@ -406,30 +403,33 @@ fun EditProfileContent(
                             ) {
                                 if (activeSection == FieldSection.ADDRESS) {
                                     item {
-                                        AddressSectionCard(
+                                        ProfileFieldSectionCard(
                                             fields = activeSectionFields,
-                                            isDirty = uiState.isAddressDirty,
                                             onFieldClick = { field ->
                                                 actions.onSelectField(field.id)
                                             },
+                                            notice = "Alamat belum disimpan, tekan Simpan di bawah"
+                                                .takeIf { uiState.isAddressDirty },
                                             modifier = Modifier.padding(16.dp)
                                         )
                                     }
                                 } else if (activeSection == FieldSection.FAMILY_INFO && activeSectionFields.isNotEmpty()) {
                                     item {
-                                        FamilySectionCard(
+                                        ProfileFieldFamilyCard(
                                             fields = activeSectionFields,
-                                            isGuardianEnabled = uiState.isGuardianEnabled,
                                             onFieldClick = { field ->
                                                 actions.onSelectField(field.id)
                                             },
-                                            onToggleGuardian = { actions.onToggleGuardian() },
+                                            guardianToggle = GuardianToggle(
+                                                enabled = uiState.isGuardianEnabled,
+                                                onToggle = { actions.onToggleGuardian() },
+                                            ),
                                             modifier = Modifier.padding(16.dp)
                                         )
                                     }
                                 } else if (activeSectionFields.isNotEmpty()) {
                                     item {
-                                        SectionCard(
+                                        ProfileFieldSectionCard(
                                             fields = activeSectionFields,
                                             onFieldClick = { field ->
                                                 actions.onSelectField(field.id)
@@ -551,172 +551,6 @@ fun EditProfileContent(
 }
 
 @Composable
-private fun SectionCard(
-    fields: List<EditProfileField>,
-    onFieldClick: (EditProfileField) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(elevation = 1.dp, shape = RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
-            .background(BackgroundPaperLight)
-            .border(width = 1.dp, color = DividerLight, shape = RoundedCornerShape(16.dp))
-    ) {
-        fields.forEachIndexed { index, field ->
-            ProfileFieldItem(
-                field = field,
-                onClick = if (field.isEditable) { { onFieldClick(field) } } else null
-            )
-            if (index < fields.lastIndex) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 16.dp),
-                    color = DividerLight,
-                    thickness = 0.5.dp
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AddressSectionCard(
-    fields: List<EditProfileField>,
-    isDirty: Boolean,
-    onFieldClick: (EditProfileField) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(elevation = 1.dp, shape = RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
-            .background(BackgroundPaperLight)
-            .border(width = 1.dp, color = DividerLight, shape = RoundedCornerShape(16.dp))
-    ) {
-        if (isDirty) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Warning.copy(alpha = 0.08f))
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.ic_warning_24),
-                    contentDescription = null,
-                    tint = Warning,
-                    modifier = Modifier.size(14.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = "Alamat belum disimpan, tekan Simpan di bawah",
-                    fontSize = 12.sp,
-                    fontFamily = CustomFontFamily,
-                    color = Warning
-                )
-            }
-            HorizontalDivider(
-                modifier = Modifier.padding(start = 16.dp),
-                color = DividerLight,
-                thickness = 0.5.dp
-            )
-        }
-
-        fields.forEachIndexed { index, field ->
-            ProfileFieldItem(
-                field = field,
-                onClick = if (field.isEditable) { { onFieldClick(field) } } else null
-            )
-            if (index < fields.lastIndex) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(start = 16.dp),
-                    color = DividerLight,
-                    thickness = 0.5.dp
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun FamilySectionCard(
-    fields: List<EditProfileField>,
-    isGuardianEnabled: Boolean,
-    onFieldClick: (EditProfileField) -> Unit,
-    onToggleGuardian: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val generalFields = fields.filter {
-        !it.id.startsWith("father_") && !it.id.startsWith("mother_") && !it.id.startsWith("guardian_")
-    }
-    val fatherFields = fields.filter { it.id.startsWith("father_") }
-    val motherFields = fields.filter { it.id.startsWith("mother_") }
-    val guardianFields = fields.filter { it.id.startsWith("guardian_") }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .shadow(elevation = 1.dp, shape = RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
-            .background(BackgroundPaperLight)
-            .border(width = 1.dp, color = DividerLight, shape = RoundedCornerShape(16.dp))
-    ) {
-        generalFields.forEachIndexed { index, field ->
-            ProfileFieldItem(field = field, onClick = if (field.isEditable) { { onFieldClick(field) } } else null)
-            if (index < generalFields.lastIndex || fatherFields.isNotEmpty() || motherFields.isNotEmpty() || guardianFields.isNotEmpty()) {
-                HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = DividerLight, thickness = 0.5.dp)
-            }
-        }
-
-        if (fatherFields.isNotEmpty()) {
-            FamilySubHeading(title = "Data Ayah")
-            fatherFields.forEachIndexed { index, field ->
-                ProfileFieldItem(field = field, onClick = if (field.isEditable) { { onFieldClick(field) } } else null)
-                if (index < fatherFields.lastIndex || motherFields.isNotEmpty() || guardianFields.isNotEmpty()) {
-                    HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = DividerLight, thickness = 0.5.dp)
-                }
-            }
-        }
-
-        if (motherFields.isNotEmpty()) {
-            FamilySubHeading(title = "Data Ibu")
-            motherFields.forEachIndexed { index, field ->
-                ProfileFieldItem(field = field, onClick = if (field.isEditable) { { onFieldClick(field) } } else null)
-                if (index < motherFields.lastIndex || guardianFields.isNotEmpty()) {
-                    HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = DividerLight, thickness = 0.5.dp)
-                }
-            }
-        }
-
-        if (guardianFields.isNotEmpty()) {
-            FamilySubHeading(
-                title = "Data Wali",
-                trailing = {
-                    Text(
-                        text = if (isGuardianEnabled) "Ada" else "Tidak Ada",
-                        fontSize = 12.sp,
-                        fontFamily = CustomFontFamily,
-                        color = if (isGuardianEnabled) Primary else TextSecondaryLight
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Switch(checked = isGuardianEnabled, onCheckedChange = { onToggleGuardian() })
-                }
-            )
-            AnimatedVisibility(visible = isGuardianEnabled) {
-                Column {
-                    guardianFields.forEach { field ->
-                        HorizontalDivider(modifier = Modifier.padding(start = 16.dp), color = DividerLight, thickness = 0.5.dp)
-                        ProfileFieldItem(field = field, onClick = if (field.isEditable) { { onFieldClick(field) } } else null)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun CompletionMeter(
     percent: Float,
     emptyCount: Int,
@@ -796,26 +630,3 @@ private fun sectionCompletion(fields: List<EditProfileField>): SectionCompletion
     )
 }
 
-@Composable
-private fun FamilySubHeading(
-    title: String,
-    trailing: @Composable (() -> Unit)? = null
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(BackgroundBodySolid)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = title,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 13.sp,
-            fontFamily = CustomFontFamily,
-            color = TextSecondaryLight,
-            modifier = Modifier.weight(1f)
-        )
-        trailing?.invoke()
-    }
-}

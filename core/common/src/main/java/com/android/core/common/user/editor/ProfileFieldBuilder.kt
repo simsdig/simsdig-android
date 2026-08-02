@@ -70,6 +70,21 @@ class ProfileFieldBuilder(
             placeholder = "Tambahkan email sekunder",
             validator = ProfileFieldValidators.email(required = false),
         )
+        // Only the admin variant of `PATCH /api/users/{id}` accepts `emailVerified`; the
+        // self-service body has no such key, so the field is not merely locked there, it is absent.
+        // `active` is deliberately not a field: deactivation is a confirmed action with a stated
+        // consequence (a teacher's LMS courses get flagged), which AND-77 owns.
+        if (policy.accountFieldsEditable) {
+            fields += dropdown(
+                id = "emailVerified",
+                label = "Email Terverifikasi",
+                value = user.emailVerified.toString(),
+                icon = FieldIcon.VERIFIED,
+                section = FieldSection.ACCOUNT_INFO,
+                options = ProfileOptions.yesNo,
+                placeholder = "Pilih Ya/Tidak",
+            )
+        }
 
         when (profile) {
             is UserProfile.Student -> fields.addStudentFields(
@@ -126,9 +141,12 @@ class ProfileFieldBuilder(
                 label = "NISN",
                 value = profile.nisn ?: "-",
                 icon = FieldIcon.BADGE,
+                keyboardType = FieldKeyboard.NUMBER,
                 isEditable = policy.identityNumbersEditable,
                 section = FieldSection.STUDENT_IDENTITY,
+                fieldType = FieldType.NISN,
                 placeholder = "Nomor Induk Siswa Nasional",
+                validator = ProfileFieldValidators.digitsWithMaxLength(10, "NISN maksimal 10 digit"),
             )
         )
         add(
@@ -137,11 +155,26 @@ class ProfileFieldBuilder(
                 label = "NIPD",
                 value = profile.nipd ?: "-",
                 icon = FieldIcon.BADGE,
+                keyboardType = FieldKeyboard.NUMBER,
                 isEditable = policy.identityNumbersEditable,
                 section = FieldSection.STUDENT_IDENTITY,
+                fieldType = FieldType.NUMBER,
                 placeholder = "Nomor Induk Peserta Didik",
+                validator = ProfileFieldValidators.digitsWithMaxLength(10, "NIPD maksimal 10 digit"),
             )
         )
+        if (policy.schoolRecordFieldsVisible) {
+            add(
+                EditProfileField(
+                    id = "skhun",
+                    label = "No. SKHUN",
+                    value = profile.skhun ?: "",
+                    icon = FieldIcon.CARD,
+                    section = FieldSection.STUDENT_IDENTITY,
+                    placeholder = "Nomor SKHUN",
+                )
+            )
+        }
         add(
             EditProfileField(
                 id = "birthCertificateNumber",
@@ -173,7 +206,7 @@ class ProfileFieldBuilder(
                 fieldType = FieldType.NUMBER,
                 keyboardType = FieldKeyboard.NUMBER,
                 placeholder = "Contoh: 170",
-                validator = ProfileFieldValidators.boundedNumber(50, 250, "Tinggi tidak valid"),
+                validator = policy.rules.height,
             )
         )
         add(
@@ -186,7 +219,7 @@ class ProfileFieldBuilder(
                 fieldType = FieldType.NUMBER,
                 keyboardType = FieldKeyboard.NUMBER,
                 placeholder = "Contoh: 60",
-                validator = ProfileFieldValidators.boundedNumber(10, 300, "Berat tidak valid"),
+                validator = policy.rules.weight,
             )
         )
         add(
@@ -199,7 +232,7 @@ class ProfileFieldBuilder(
                 fieldType = FieldType.NUMBER,
                 keyboardType = FieldKeyboard.NUMBER,
                 placeholder = "Contoh: 52",
-                validator = ProfileFieldValidators.boundedNumber(30, 70, "Lingkar kepala tidak valid"),
+                validator = policy.rules.headCircumference,
             )
         )
 
@@ -386,7 +419,7 @@ class ProfileFieldBuilder(
                 fieldType = FieldType.NUMBER,
                 keyboardType = FieldKeyboard.NUMBER,
                 placeholder = "Contoh: 5",
-                validator = ProfileFieldValidators.nonNegativeNumber("Jarak tidak valid"),
+                validator = policy.rules.distance,
             )
         )
         add(
@@ -399,7 +432,7 @@ class ProfileFieldBuilder(
                 fieldType = FieldType.NUMBER,
                 keyboardType = FieldKeyboard.NUMBER,
                 placeholder = "Contoh: 30",
-                validator = ProfileFieldValidators.nonNegativeNumber("Waktu tidak valid"),
+                validator = policy.rules.travelTime,
             )
         )
 
@@ -425,6 +458,7 @@ class ProfileFieldBuilder(
                 fieldType = FieldType.NUMBER,
                 keyboardType = FieldKeyboard.NUMBER,
                 placeholder = "Contoh: 1",
+                validator = policy.rules.birthOrder,
             )
         )
         add(
@@ -437,6 +471,7 @@ class ProfileFieldBuilder(
                 fieldType = FieldType.NUMBER,
                 keyboardType = FieldKeyboard.NUMBER,
                 placeholder = "Contoh: 2",
+                validator = policy.rules.siblingCount,
             )
         )
         add(
@@ -449,6 +484,7 @@ class ProfileFieldBuilder(
                 fieldType = FieldType.NUMBER,
                 keyboardType = FieldKeyboard.NUMBER,
                 placeholder = "Contoh: 0",
+                validator = policy.rules.siblingCount,
             )
         )
         add(
@@ -461,6 +497,7 @@ class ProfileFieldBuilder(
                 fieldType = FieldType.NUMBER,
                 keyboardType = FieldKeyboard.NUMBER,
                 placeholder = "Contoh: 0",
+                validator = policy.rules.siblingCount,
             )
         )
 
@@ -512,17 +549,127 @@ class ProfileFieldBuilder(
                 placeholder = "Masukkan nama SMP asal",
             )
         )
+
+        if (policy.schoolRecordFieldsVisible) {
+            add(
+                EditProfileField(
+                    id = "seniorHighSchool",
+                    label = "Asal SMA/SMK",
+                    value = profile.seniorHighSchool ?: "",
+                    icon = FieldIcon.SCHOOL,
+                    section = FieldSection.EDUCATION_HISTORY,
+                    placeholder = "Masukkan nama SMA/SMK asal",
+                )
+            )
+            add(
+                dropdown(
+                    id = "hasFormalPaud",
+                    label = "Pernah PAUD Formal",
+                    value = profile.hasFormalPaud.toOptionValue(),
+                    icon = FieldIcon.SCHOOL,
+                    section = FieldSection.EDUCATION_HISTORY,
+                    options = ProfileOptions.yesNo,
+                    placeholder = "Pilih Ya/Tidak",
+                )
+            )
+            add(
+                dropdown(
+                    id = "hasNonFormalPaud",
+                    label = "Pernah PAUD Non-Formal",
+                    value = profile.hasNonFormalPaud.toOptionValue(),
+                    icon = FieldIcon.SCHOOL,
+                    section = FieldSection.EDUCATION_HISTORY,
+                    options = ProfileOptions.yesNo,
+                    placeholder = "Pilih Ya/Tidak",
+                )
+            )
+        }
+
+        if (policy.welfareFieldsVisible) addWelfareFields(profile)
+    }
+
+    /**
+     * KPS/PKH, KIP, PIP and the two PIP reasons.
+     *
+     * Editable only for a `manage:all` holder: `stripKpsKipPipFields` removes all five from a
+     * `PATCH /api/users/{userId}` raised by anyone else, so for an operator these are a display of
+     * what the school's data says, not an input.
+     */
+    private fun MutableList<EditProfileField>.addWelfareFields(profile: UserProfile.Student) {
+        val editable = policy.welfareFieldsEditable
+        add(
+            dropdown(
+                id = "kpsPkh",
+                label = "Penerima KPS/PKH",
+                value = profile.kpsPkh.toOptionValue(),
+                icon = FieldIcon.MONEY,
+                section = FieldSection.WELFARE,
+                options = ProfileOptions.yesNo,
+                placeholder = "Pilih Ya/Tidak",
+                isEditable = editable,
+            )
+        )
+        add(
+            dropdown(
+                id = "kip",
+                label = "Punya KIP",
+                value = profile.kip.toOptionValue(),
+                icon = FieldIcon.CARD,
+                section = FieldSection.WELFARE,
+                options = ProfileOptions.yesNo,
+                placeholder = "Pilih Ya/Tidak",
+                isEditable = editable,
+            )
+        )
+        add(
+            dropdown(
+                id = "pip",
+                label = "Penerima PIP",
+                value = profile.pip.toOptionValue(),
+                icon = FieldIcon.MONEY,
+                section = FieldSection.WELFARE,
+                options = ProfileOptions.yesNo,
+                placeholder = "Pilih Ya/Tidak",
+                isEditable = editable,
+            )
+        )
+        add(
+            EditProfileField(
+                id = "pipEligibilityReason",
+                label = "Alasan Layak PIP",
+                value = profile.pipEligibilityReason ?: "",
+                icon = FieldIcon.DESCRIPTION,
+                section = FieldSection.WELFARE,
+                isEditable = editable,
+                placeholder = "Diisi bila penerima PIP",
+            )
+        )
+        add(
+            EditProfileField(
+                id = "pipRejectionReason",
+                label = "Alasan Tidak Layak PIP",
+                value = profile.pipRejectionReason ?: "",
+                icon = FieldIcon.DESCRIPTION,
+                section = FieldSection.WELFARE,
+                isEditable = editable,
+                placeholder = "Diisi bila bukan penerima PIP",
+            )
+        )
     }
 
     /** Ayah, ibu and wali share one shape; [prefix] is `father`, `mother` or `guardian`. */
-    private fun MutableList<EditProfileField>.addParentFields(prefix: String, parent: ParentInfo?) {
+    private fun MutableList<EditProfileField>.addParentFields(
+        prefix: String,
+        parent: ParentInfo?,
+        section: FieldSection = FieldSection.FAMILY_INFO,
+    ) {
         add(
             EditProfileField(
                 id = "${prefix}_name",
                 label = "Nama",
                 value = parent?.name ?: "",
                 icon = FieldIcon.PERSON,
-                section = FieldSection.FAMILY_INFO,
+                section = section,
                 placeholder = "Masukkan nama",
             )
         )
@@ -533,7 +680,7 @@ class ProfileFieldBuilder(
                 value = parent?.nik ?: "",
                 icon = FieldIcon.CARD,
                 keyboardType = FieldKeyboard.NUMBER,
-                section = FieldSection.FAMILY_INFO,
+                section = section,
                 fieldType = FieldType.NIK,
                 placeholder = "Nomor Induk Kependudukan",
                 validator = ProfileFieldValidators::nik,
@@ -545,7 +692,7 @@ class ProfileFieldBuilder(
                 label = "Tanggal Lahir",
                 value = parent?.birthDate ?: "",
                 icon = FieldIcon.CALENDAR,
-                section = FieldSection.FAMILY_INFO,
+                section = section,
                 fieldType = FieldType.DATE,
                 placeholder = "Pilih tanggal lahir",
             )
@@ -556,7 +703,7 @@ class ProfileFieldBuilder(
                 label = "Tempat Lahir",
                 value = parent?.birthPlace ?: "",
                 icon = FieldIcon.LOCATION,
-                section = FieldSection.FAMILY_INFO,
+                section = section,
                 placeholder = "Masukkan tempat lahir",
             )
         )
@@ -566,7 +713,7 @@ class ProfileFieldBuilder(
                 label = "Pendidikan",
                 value = parent?.education ?: "",
                 icon = FieldIcon.SCHOOL,
-                section = FieldSection.FAMILY_INFO,
+                section = section,
                 options = ProfileOptions.parentEducation,
                 placeholder = "Pilih pendidikan",
             )
@@ -578,7 +725,7 @@ class ProfileFieldBuilder(
                 value = parent?.phone ?: "",
                 icon = FieldIcon.PHONE,
                 keyboardType = FieldKeyboard.PHONE,
-                section = FieldSection.FAMILY_INFO,
+                section = section,
                 fieldType = FieldType.PHONE,
                 placeholder = "Contoh: 08123456789",
                 validator = ProfileFieldValidators::parentPhone,
@@ -590,7 +737,7 @@ class ProfileFieldBuilder(
                 label = "Pekerjaan",
                 value = parent?.occupation ?: "",
                 icon = FieldIcon.WORK,
-                section = FieldSection.FAMILY_INFO,
+                section = section,
                 options = ProfileOptions.parentOccupation,
                 placeholder = "Pilih pekerjaan",
             )
@@ -601,7 +748,7 @@ class ProfileFieldBuilder(
                 label = "Penghasilan",
                 value = parent?.income ?: "",
                 icon = FieldIcon.MONEY,
-                section = FieldSection.FAMILY_INFO,
+                section = section,
                 options = ProfileOptions.parentIncome,
                 placeholder = "Pilih penghasilan",
             )
@@ -612,7 +759,7 @@ class ProfileFieldBuilder(
                 label = "Kebutuhan Khusus",
                 value = parent?.specialNeeds?.joinToString(",") ?: "",
                 icon = FieldIcon.PERSON,
-                section = FieldSection.FAMILY_INFO,
+                section = section,
                 options = ProfileOptions.specialNeeds,
                 placeholder = "Pilih kebutuhan khusus",
                 fieldType = FieldType.MULTI_SELECT,
@@ -662,9 +809,12 @@ class ProfileFieldBuilder(
                 label = "NIP",
                 value = profile.nip ?: "",
                 icon = FieldIcon.BADGE,
+                keyboardType = FieldKeyboard.NUMBER,
                 isEditable = policy.identityNumbersEditable,
                 section = FieldSection.EMPLOYMENT,
+                fieldType = FieldType.NUMBER,
                 placeholder = "Nomor Induk Pegawai",
+                validator = ProfileFieldValidators.digitsWithExactLength(18, "NIP harus 18 digit"),
             )
         )
         add(
@@ -797,6 +947,13 @@ class ProfileFieldBuilder(
             )
         )
 
+        addGtkSchoolRecordFields(
+            familyCardNumber = profile.familyCardNumber,
+            rank = profile.rank,
+            father = profile.father,
+            mother = profile.mother,
+        )
+
         addAddressFields(address, selectedAddressCountry, currentValues)
     }
 
@@ -827,9 +984,12 @@ class ProfileFieldBuilder(
                 label = "NIP",
                 value = profile.nip ?: "",
                 icon = FieldIcon.BADGE,
+                keyboardType = FieldKeyboard.NUMBER,
                 isEditable = policy.identityNumbersEditable,
                 section = FieldSection.EMPLOYMENT,
+                fieldType = FieldType.NUMBER,
                 placeholder = "Nomor Induk Pegawai",
+                validator = ProfileFieldValidators.digitsWithExactLength(18, "NIP harus 18 digit"),
             )
         )
         add(
@@ -958,7 +1118,56 @@ class ProfileFieldBuilder(
             )
         )
 
+        addGtkSchoolRecordFields(
+            familyCardNumber = profile.familyCardNumber,
+            rank = profile.rank,
+            father = profile.father,
+            mother = profile.mother,
+        )
+
         addAddressFields(address, selectedAddressCountry, currentValues)
+    }
+
+    /**
+     * `familyCardNumber` plus the parent block, which `CreateTeacherSchema` and `CreateStaffSchema`
+     * both carry and Edit Profil has never rendered. Admin-only, so lifting the engine stayed the
+     * pure refactor AND-75 promised.
+     */
+    private fun MutableList<EditProfileField>.addGtkSchoolRecordFields(
+        familyCardNumber: String?,
+        rank: String?,
+        father: ParentInfo?,
+        mother: ParentInfo?,
+    ) {
+        if (!policy.schoolRecordFieldsVisible) return
+        add(
+            EditProfileField(
+                id = "rank",
+                label = "Pangkat/Golongan",
+                value = rank ?: "",
+                icon = FieldIcon.VERIFIED,
+                section = FieldSection.EMPLOYMENT,
+                placeholder = "Contoh: III/a",
+            )
+        )
+        add(
+            EditProfileField(
+                id = "familyCardNumber",
+                label = "No. Kartu Keluarga",
+                value = familyCardNumber ?: "",
+                icon = FieldIcon.CARD,
+                section = FieldSection.PERSONAL_INFO,
+                fieldType = FieldType.NUMBER,
+                keyboardType = FieldKeyboard.NUMBER,
+                placeholder = "Nomor Kartu Keluarga",
+                validator = ProfileFieldValidators::familyCardNumber,
+            )
+        )
+        // Into MARITAL_INFO rather than FAMILY_INFO: both enum entries are titled "Data Keluarga",
+        // and a GTK record with parents *and* spouse would otherwise grow two tabs with the same
+        // name. The section card still splits ayah/ibu out by field-id prefix.
+        addParentFields("father", father, FieldSection.MARITAL_INFO)
+        addParentFields("mother", mother, FieldSection.MARITAL_INFO)
     }
 
     /** Guru and tendik carry the identical "Data Keluarga" block. */
@@ -1105,7 +1314,7 @@ class ProfileFieldBuilder(
                 section = FieldSection.ADDRESS,
                 fieldType = FieldType.NUMBER,
                 placeholder = "Masukkan RT",
-                validator = ProfileFieldValidators.digitsOnly("RT hanya boleh angka"),
+                validator = policy.rules.rtRw,
             )
         )
         add(
@@ -1117,7 +1326,7 @@ class ProfileFieldBuilder(
                 section = FieldSection.ADDRESS,
                 fieldType = FieldType.NUMBER,
                 placeholder = "Masukkan RW",
-                validator = ProfileFieldValidators.digitsOnly("RW hanya boleh angka"),
+                validator = policy.rules.rtRw,
             )
         )
         add(
@@ -1178,5 +1387,11 @@ class ProfileFieldBuilder(
         /** The editor treats blank and `"-"` as "no value"; keep that reading in one place. */
         fun Map<String, String>.filled(id: String): String? =
             this[id]?.takeIf { it.isNotBlank() && it != "-" }
+
+        /**
+         * A nullable boolean column as a [ProfileOptions.yesNo] value. `null` stays empty rather
+         * than collapsing to "Tidak" — "not recorded" and "recorded as no" are different answers.
+         */
+        fun Boolean?.toOptionValue(): String = this?.toString() ?: ""
     }
 }
