@@ -16,6 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.letter.navigation.LetterRoutes
 import com.android.core.designsystem.components.toast.ErrorToast
+import com.android.core.designsystem.components.toast.SuccessToast
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -41,6 +42,27 @@ fun LetterListScreen(
     }
 
     var toastMessage by remember { mutableStateOf<String?>(null) }
+    var successMessage by remember { mutableStateOf<String?>(null) }
+
+    // Confirmation handed over by a screen that finished its work and popped back — a delete, today.
+    val handedOverMessage by navController.currentBackStackEntry
+        ?.savedStateHandle
+        ?.getStateFlow<String?>("successMessage", null)
+        ?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(null) }
+
+    LaunchedEffect(handedOverMessage) {
+        handedOverMessage?.let {
+            successMessage = it
+            navController.currentBackStackEntry?.savedStateHandle?.set<String?>("successMessage", null)
+        }
+    }
+
+    LaunchedEffect(successMessage) {
+        if (successMessage != null) {
+            delay(3000)
+            successMessage = null
+        }
+    }
 
     LaunchedEffect(key1 = true) {
         viewModel.effect.collectLatest { effect ->
@@ -91,5 +113,13 @@ fun LetterListScreen(
                     .padding(top = 80.dp)
             )
         }
+
+        SuccessToast(
+            visible = successMessage != null,
+            message = successMessage ?: "",
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 80.dp)
+        )
     }
 }
