@@ -14,9 +14,20 @@ data class AttendanceConfigResponse(
 data class AttendanceConfigDto(
     @field:SerializedName("serverTime") val serverTime: String? = null,
     @field:SerializedName("timeZone") val timeZone: String? = null,
+    // Null on an ordinary day. Present means the school calendar closed today, which is also why
+    // `slots` usually comes back empty — the day has to be explained from this, not guessed from
+    // an empty list.
+    @field:SerializedName("holiday") val holiday: AttendanceHolidayDto? = null,
     @field:SerializedName("zones") val zones: List<AttendanceZoneDto>? = null,
     @field:SerializedName("slots") val slots: List<AttendanceSlotDto>? = null,
     @field:SerializedName("reasons") val reasons: List<AttendanceReasonDto>? = null
+)
+
+data class AttendanceHolidayDto(
+    @field:SerializedName("date") val date: String? = null,
+    /** `NATIONAL_HOLIDAY` or `SCHOOL_HOLIDAY`. */
+    @field:SerializedName("type") val type: String? = null,
+    @field:SerializedName("title") val title: String? = null
 )
 
 data class AttendanceZoneDto(

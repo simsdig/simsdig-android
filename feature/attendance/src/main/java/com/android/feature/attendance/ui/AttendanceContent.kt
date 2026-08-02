@@ -48,6 +48,8 @@ import com.android.feature.attendance.R
 import com.android.feature.attendance.ui.components.AttendanceActionBar
 import com.android.feature.attendance.ui.components.DayArcCard
 import com.android.feature.attendance.ui.components.FailedPunchCard
+import com.android.feature.attendance.ui.components.HolidayBanner
+import com.android.feature.attendance.ui.components.HolidayCard
 import com.android.feature.attendance.ui.components.MonthRecapCard
 import com.android.feature.attendance.ui.components.PunchEvidenceCard
 import com.android.feature.attendance.ui.components.ReasonPickerSheet
@@ -101,13 +103,18 @@ fun AttendanceContent(
     Scaffold(
         topBar = { TopBarGeneral(title = "Presensi", onBackClick = onNavigateBack) },
         bottomBar = {
-            AttendanceActionBar(
-                uiState = uiState,
-                onClockIn = { actions.onClockIn() },
-                onClockOut = { actions.onClockOut() },
-                onOpenReasonPicker = { actions.onOpenReasonPicker() },
-                onCapturePhoto = { requestCameraPermission() }
-            )
+            // Nothing to punch on a holiday the calendar closed outright, so the bar goes with the
+            // rest of the flow rather than staying to explain itself — the card above already names
+            // the day, and a disabled button under it would only invite a tap.
+            if (!uiState.isHolidayWithoutObligation) {
+                AttendanceActionBar(
+                    uiState = uiState,
+                    onClockIn = { actions.onClockIn() },
+                    onClockOut = { actions.onClockOut() },
+                    onOpenReasonPicker = { actions.onOpenReasonPicker() },
+                    onCapturePhoto = { requestCameraPermission() }
+                )
+            }
         },
         containerColor = BackgroundDefaultLight
     ) { paddingValues ->
@@ -132,28 +139,42 @@ fun AttendanceContent(
                     onDismiss = { actions.onDismissFailedPunch(it) }
                 )
 
-                DayArcCard(
-                    uiState = uiState,
-                    onRetryLocation = { actions.onRetryLocation() }
-                )
+                val holiday = uiState.holiday
+                if (uiState.isHolidayWithoutObligation && holiday != null) {
+                    // The whole punch flow steps aside: an arc over a day with no window, a
+                    // checklist of requirements for a punch nobody can make, and an evidence card
+                    // for a day that files nothing all describe an obligation that doesn't exist.
+                    HolidayCard(holiday = holiday, dateLabel = uiState.currentDate)
+                } else {
+                    // A holiday an override punched through: the flow stays, the banner says why the
+                    // day is unusual. Above the arc, since it changes how everything under it reads.
+                    if (holiday != null) {
+                        HolidayBanner(holiday = holiday)
+                    }
 
-                // The server's own verdict on a punch that already landed. The arc warns about
-                // lateness before the fact; this reports it after, and only when the record says so.
-                if (uiState.lateMinutes > 0 && uiState.lateMessage.isNotBlank()) {
-                    NoticeCard(message = uiState.lateMessage)
+                    DayArcCard(
+                        uiState = uiState,
+                        onRetryLocation = { actions.onRetryLocation() }
+                    )
+
+                    // The server's own verdict on a punch that already landed. The arc warns about
+                    // lateness before the fact; this reports it after, and only when the record says so.
+                    if (uiState.lateMinutes > 0 && uiState.lateMessage.isNotBlank()) {
+                        NoticeCard(message = uiState.lateMessage)
+                    }
+
+                    RequirementChecklist(
+                        uiState = uiState,
+                        onCapturePhoto = { requestCameraPermission() },
+                        onRemovePhoto = { actions.onRemovePhoto() },
+                        onOpenReasonPicker = { actions.onOpenReasonPicker() },
+                        onMemoChanged = { actions.onMemoChanged(it) }
+                    )
+
+                    // Directly under the checklist: what today still needs, then what was already sent.
+                    // The card hides itself when no punch has landed yet.
+                    PunchEvidenceCard(uiState = uiState)
                 }
-
-                RequirementChecklist(
-                    uiState = uiState,
-                    onCapturePhoto = { requestCameraPermission() },
-                    onRemovePhoto = { actions.onRemovePhoto() },
-                    onOpenReasonPicker = { actions.onOpenReasonPicker() },
-                    onMemoChanged = { actions.onMemoChanged(it) }
-                )
-
-                // Directly under the checklist: what today still needs, then what was already sent.
-                // The card hides itself when no punch has landed yet.
-                PunchEvidenceCard(uiState = uiState)
 
                 MonthRecapCard(
                     recap = uiState.recap,
