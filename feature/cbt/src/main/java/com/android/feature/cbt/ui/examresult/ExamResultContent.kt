@@ -55,14 +55,14 @@ import com.android.core.designsystem.theme.Success500
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning700
-import com.android.feature.cbt.domain.model.ExamAnswerGrading
-import com.android.feature.cbt.domain.model.ExamAnswerResponse
-import com.android.feature.cbt.domain.model.ExamOption
-import com.android.feature.cbt.domain.model.ExamQuestion
-import com.android.feature.cbt.domain.model.ExamQuestionType
+import com.android.core.question.model.AnswerGrading
+import com.android.core.question.model.AnswerResponse
+import com.android.core.question.model.QuestionOption
+import com.android.core.question.model.Question
+import com.android.core.question.model.QuestionType
 import com.android.feature.cbt.ui.components.CbtErrorState
-import com.android.feature.cbt.ui.components.ExamRichText
-import com.android.feature.cbt.ui.util.ExamRichContent
+import com.android.core.question.ui.QuestionRichText
+import com.android.core.question.ui.QuestionRichContent
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -255,24 +255,24 @@ private fun ScoreCard(totalScore: Int, passingScore: Int?, modifier: Modifier = 
 
 /** Indonesian label for the small type badge on a question card — mirrors the runner's own, kept as
  *  a separate private copy since that one lives in a different, unrelated file. */
-private fun ExamQuestionType.label(): String = when (this) {
-    ExamQuestionType.MULTIPLE_CHOICE -> "Pilihan Ganda"
-    ExamQuestionType.MULTIPLE_ANSWER -> "Pilihan Ganda Kompleks"
-    ExamQuestionType.TRUE_FALSE -> "Benar / Salah"
-    ExamQuestionType.SHORT_ANSWER -> "Isian Singkat"
-    ExamQuestionType.MATCHING -> "Menjodohkan"
-    ExamQuestionType.ORDERING -> "Mengurutkan"
-    ExamQuestionType.FILL_BLANK -> "Isian Rumpang"
-    ExamQuestionType.NUMERIC -> "Isian Angka"
-    ExamQuestionType.ESSAY -> "Esai"
+private fun QuestionType.label(): String = when (this) {
+    QuestionType.MULTIPLE_CHOICE -> "Pilihan Ganda"
+    QuestionType.MULTIPLE_ANSWER -> "Pilihan Ganda Kompleks"
+    QuestionType.TRUE_FALSE -> "Benar / Salah"
+    QuestionType.SHORT_ANSWER -> "Isian Singkat"
+    QuestionType.MATCHING -> "Menjodohkan"
+    QuestionType.ORDERING -> "Mengurutkan"
+    QuestionType.FILL_BLANK -> "Isian Rumpang"
+    QuestionType.NUMERIC -> "Isian Angka"
+    QuestionType.ESSAY -> "Esai"
 }
 
 @Composable
 private fun QuestionResultCard(
     number: Int,
-    question: ExamQuestion,
-    response: ExamAnswerResponse?,
-    grading: ExamAnswerGrading,
+    question: Question,
+    response: AnswerResponse?,
+    grading: AnswerGrading,
     showPoints: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -308,17 +308,18 @@ private fun QuestionResultCard(
                     color = TextSecondaryLight,
                 )
             }
-            if (grading.isCorrect != null) {
+            val isCorrect = grading.isCorrect
+            if (isCorrect != null) {
                 Icon(
-                    imageVector = if (grading.isCorrect) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
-                    contentDescription = if (grading.isCorrect) "Benar" else "Salah",
-                    tint = if (grading.isCorrect) Success500 else Error,
+                    imageVector = if (isCorrect) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
+                    contentDescription = if (isCorrect) "Benar" else "Salah",
+                    tint = if (isCorrect) Success500 else Error,
                     modifier = Modifier.size(22.dp),
                 )
             }
         }
 
-        ExamRichText(
+        QuestionRichText(
             html = question.text,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
@@ -331,7 +332,7 @@ private fun QuestionResultCard(
             val chosenOptions = chosenOptions(question, response)
             if (chosenOptions != null) {
                 chosenOptions.forEach { option ->
-                    ExamRichText(html = option.text, style = MaterialTheme.typography.bodyMedium)
+                    QuestionRichText(html = option.text, style = MaterialTheme.typography.bodyMedium)
                 }
             } else {
                 Text(
@@ -353,7 +354,8 @@ private fun QuestionResultCard(
             )
         }
 
-        if (!grading.feedback.isNullOrBlank()) {
+        val feedback = grading.feedback
+        if (!feedback.isNullOrBlank()) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -368,7 +370,7 @@ private fun QuestionResultCard(
                     color = Secondary500,
                 )
                 Spacer(Modifier.height(2.dp))
-                Text(text = grading.feedback, style = MaterialTheme.typography.bodySmall, color = TextSecondaryLight)
+                Text(text = feedback, style = MaterialTheme.typography.bodySmall, color = TextSecondaryLight)
             }
         }
     }
@@ -380,13 +382,13 @@ private fun QuestionResultCard(
  * ORDERING, whose items stayed plain text — and for an unanswered question, both of which fall back
  * to [describeAnswer].
  */
-private fun chosenOptions(question: ExamQuestion, response: ExamAnswerResponse?): List<ExamOption>? {
+private fun chosenOptions(question: Question, response: AnswerResponse?): List<QuestionOption>? {
     val selectedIds = when (response) {
-        is ExamAnswerResponse.SingleChoice -> listOfNotNull(response.selectedOptionId)
-        is ExamAnswerResponse.MultipleChoice -> response.selectedOptionIds.toList()
+        is AnswerResponse.SingleChoice -> listOfNotNull(response.selectedOptionId)
+        is AnswerResponse.MultipleChoice -> response.selectedOptionIds.toList()
         else -> return null
     }
-    if (question.type != ExamQuestionType.MULTIPLE_CHOICE && question.type != ExamQuestionType.MULTIPLE_ANSWER) {
+    if (question.type != QuestionType.MULTIPLE_CHOICE && question.type != QuestionType.MULTIPLE_ANSWER) {
         return null
     }
     return selectedIds
@@ -398,29 +400,29 @@ private fun chosenOptions(question: ExamQuestion, response: ExamAnswerResponse?)
  * A plain-text summary of the student's own response, for a read-only review. There is no correct
  * answer to reveal alongside it — the server never sends `answerKey` to a student, on any surface.
  */
-private fun describeAnswer(question: ExamQuestion, response: ExamAnswerResponse?): String {
+private fun describeAnswer(question: Question, response: AnswerResponse?): String {
     if (response == null) return "Tidak dijawab"
     return when (response) {
-        is ExamAnswerResponse.SingleChoice ->
+        is AnswerResponse.SingleChoice ->
             question.options.find { it.id == response.selectedOptionId }
-                ?.let { ExamRichContent.plainText(it.text) }
+                ?.let { QuestionRichContent.plainText(it.text) }
                 ?.takeIf { it.isNotBlank() } ?: "Tidak dijawab"
 
-        is ExamAnswerResponse.MultipleChoice -> response.selectedOptionIds
-            .mapNotNull { id -> question.options.find { it.id == id }?.let { ExamRichContent.plainText(it.text) } }
+        is AnswerResponse.MultipleChoice -> response.selectedOptionIds
+            .mapNotNull { id -> question.options.find { it.id == id }?.let { QuestionRichContent.plainText(it.text) } }
             .filter { it.isNotBlank() }
             .takeIf { it.isNotEmpty() }
             ?.joinToString(", ") ?: "Tidak dijawab"
 
-        is ExamAnswerResponse.TrueFalseAnswer -> when (response.value) {
+        is AnswerResponse.TrueFalseAnswer -> when (response.value) {
             true -> "Benar"
             false -> "Salah"
             null -> "Tidak dijawab"
         }
 
-        is ExamAnswerResponse.ShortAnswer -> response.text.takeIf { it.isNotBlank() } ?: "Tidak dijawab"
+        is AnswerResponse.ShortAnswer -> response.text.takeIf { it.isNotBlank() } ?: "Tidak dijawab"
 
-        is ExamAnswerResponse.Matching -> question.matchingLeft
+        is AnswerResponse.Matching -> question.matchingLeft
             .mapNotNull { left ->
                 val rightId = response.pairs[left.id] ?: return@mapNotNull null
                 val rightText = question.matchingRight.find { it.id == rightId }?.text ?: return@mapNotNull null
@@ -429,24 +431,24 @@ private fun describeAnswer(question: ExamQuestion, response: ExamAnswerResponse?
             .takeIf { it.isNotEmpty() }
             ?.joinToString("\n") ?: "Tidak dijawab"
 
-        is ExamAnswerResponse.Ordering -> response.order
+        is AnswerResponse.Ordering -> response.order
             .mapIndexedNotNull { index, id ->
                 question.orderingItems.find { it.id == id }?.text?.let { "${index + 1}. $it" }
             }
             .takeIf { it.isNotEmpty() }
             ?.joinToString("\n") ?: "Tidak dijawab"
 
-        is ExamAnswerResponse.FillBlank -> question.blankIds
+        is AnswerResponse.FillBlank -> question.blankIds
             .takeIf { it.isNotEmpty() }
             ?.mapIndexed { index, id -> "Isian ${index + 1}: ${response.blanks[id]?.takeIf { it.isNotBlank() } ?: "-"}" }
             ?.joinToString("\n") ?: "Tidak dijawab"
 
-        is ExamAnswerResponse.Numeric -> response.value?.let { value ->
+        is AnswerResponse.Numeric -> response.value?.let { value ->
             val formatted = if (value == value.toLong().toDouble()) "${value.toLong()}" else "$value"
             question.numericUnit?.let { unit -> "$formatted $unit" } ?: formatted
         } ?: "Tidak dijawab"
 
-        is ExamAnswerResponse.Essay ->
-            ExamRichContent.plainText(response.text).takeIf { it.isNotBlank() } ?: "Tidak dijawab"
+        is AnswerResponse.Essay ->
+            QuestionRichContent.plainText(response.text).takeIf { it.isNotBlank() } ?: "Tidak dijawab"
     }
 }

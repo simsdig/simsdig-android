@@ -1,4 +1,4 @@
-package com.android.feature.cbt.ui.util
+package com.android.core.question.ui
 
 /**
  * A best-effort reading of LaTeX source for a client with no KaTeX pass.

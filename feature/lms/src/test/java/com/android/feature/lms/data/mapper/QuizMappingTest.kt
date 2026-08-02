@@ -1,0 +1,196 @@
+package com.android.feature.lms.data.mapper
+
+import com.android.core.question.model.AnswerResponse
+import com.android.core.question.model.QuestionType
+import com.android.feature.lms.data.remote.dto.QuizAttemptDetailDto
+import com.android.feature.lms.data.remote.dto.QuizDto
+import com.android.feature.lms.domain.model.QuizAttemptStatus
+import com.android.feature.lms.domain.model.QuizStatus
+import com.google.gson.Gson
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Guards how a quiz and one of its attempts are read off the wire (AND-81).
+ *
+ * The attempt's answers arrive as a flat array keyed by `quizQuestionId`, while every screen looks
+ * an answer up by its question — so the mapper re-keys them and splits the response, the review flag
+ * and the grading into three maps. Getting that wrong shows a student a blank answer sheet for an
+ * attempt the server did return answers for.
+ */
+class QuizMappingTest {
+
+    private val gson = Gson()
+
+    @Test
+    fun `quiz reads its student-only attempt fields`() {
+        val json = """
+            {
+              "id": "q1",
+              "courseId": "c1",
+              "topicId": "t1",
+              "title": "Kuis Bab 1",
+              "description": "<p>Kerjakan dengan teliti</p>",
+              "status": "PUBLISHED",
+              "openAt": null,
+              "dueAt": "2026-08-10T16:00:00.000Z",
+              "isLocked": false,
+              "durationMinutes": 30,
+              "maxAttempts": 3,
+              "showResults": true,
+              "showPoints": true,
+              "passingScore": 70,
+              "order": 2,
+              "questionCount": 4,
+              "totalPoints": 40,
+              "myAttemptCount": 1,
+              "myLastAttempt": { "id": "att1", "status": "IN_PROGRESS", "totalScore": null }
+            }
+        """.trimIndent()
+
+        val quiz = gson.fromJson(json, QuizDto::class.java).toDomainOrNull()!!
+
+        assertEquals(QuizStatus.PUBLISHED, quiz.status)
+        assertEquals(3, quiz.maxAttempts)
+        assertEquals(1, quiz.myAttemptCount)
+        assertEquals("att1", quiz.myLastAttempt?.id)
+        assertEquals(QuizAttemptStatus.IN_PROGRESS, quiz.myLastAttempt?.status)
+        assertNull(quiz.myLastAttempt?.totalScore)
+    }
+
+    /** A staff caller gets null for both — that must stay null, not silently become 0. */
+    @Test
+    fun `quiz keeps a staff caller's null attempt count null`() {
+        val json = """{"id":"q1","title":"Kuis","status":"PUBLISHED","myAttemptCount":null,"myLastAttempt":null}"""
+
+        val quiz = gson.fromJson(json, QuizDto::class.java).toDomainOrNull()!!
+
+        assertNull(quiz.myAttemptCount)
+        assertNull(quiz.myLastAttempt)
+        // maxAttempts is absent here; the server's own default is 1, never "unlimited".
+        assertEquals(1, quiz.maxAttempts)
+    }
+
+    @Test
+    fun `attempt detail re-keys answers, flags and grading by question id`() {
+        val json = """
+            {
+              "id": "att1",
+              "quizId": "q1",
+              "attemptNumber": 2,
+              "status": "GRADED",
+              "startedAt": "2026-08-02T02:00:00.000Z",
+              "submittedAt": "2026-08-02T02:20:00.000Z",
+              "totalScore": 75,
+              "quiz": {
+                "id": "q1",
+                "title": "Kuis Bab 1",
+                "durationMinutes": 30,
+                "dueAt": "2026-08-10T16:00:00.000Z",
+                "showResults": true,
+                "showPoints": true,
+                "passingScore": 70,
+                "totalPoints": 20
+              },
+              "questions": [
+                {
+                  "id": "qq1",
+                  "order": 1,
+                  "type": "MULTIPLE_CHOICE",
+                  "text": "<p>Ibu kota Indonesia?</p>",
+                  "content": { "options": [{"id":"a","text":"Jakarta"},{"id":"b","text":"Bandung"}] },
+                  "answerKey": null,
+                  "points": 10
+                },
+                {
+                  "id": "qq2",
+                  "order": 2,
+                  "type": "ESSAY",
+                  "text": "<p>Jelaskan fotosintesis.</p>",
+                  "content": {},
+                  "answerKey": null,
+                  "points": 10
+                }
+              ],
+              "answers": [
+                {
+                  "id": "ans1",
+                  "quizQuestionId": "qq1",
+                  "response": { "selected": "a" },
+                  "isFlagged": false,
+                  "isCorrect": true,
+                  "earnedPoints": 10,
+                  "feedback": null
+                },
+                {
+                  "id": "ans2",
+                  "quizQuestionId": "qq2",
+                  "response": { "text": "Proses..." },
+                  "isFlagged": true,
+                  "isCorrect": null,
+                  "earnedPoints": 5,
+                  "feedback": "Kurang lengkap"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val attempt = gson.fromJson(json, QuizAttemptDetailDto::class.java).toDomainOrNull()!!
+
+        assertEquals(QuizAttemptStatus.GRADED, attempt.status)
+        assertEquals(2, attempt.attemptNumber)
+        assertEquals(75, attempt.totalScore)
+        assertEquals(20, attempt.quiz.totalPoints)
+        assertEquals(listOf(QuestionType.MULTIPLE_CHOICE, QuestionType.ESSAY), attempt.questions.map { it.type })
+
+        // Keyed by question id, not by the answer's own id.
+        assertEquals(AnswerResponse.SingleChoice("a"), attempt.answers["qq1"])
+        assertEquals(AnswerResponse.Essay("Proses..."), attempt.answers["qq2"])
+
+        assertFalse("qq1" in attempt.flagged)
+        assertTrue("qq2" in attempt.flagged)
+
+        assertEquals(true, attempt.grading["qq1"]?.isCorrect)
+        assertEquals(10, attempt.grading["qq1"]?.earnedPoints)
+        // An essay awaiting/holding a manual score has no isCorrect — only points and feedback.
+        assertNull(attempt.grading["qq2"]?.isCorrect)
+        assertEquals("Kurang lengkap", attempt.grading["qq2"]?.feedback)
+    }
+
+    /** While the quiz withholds results the server nulls all three grading fields — no empty card. */
+    @Test
+    fun `attempt detail with withheld grading exposes no grading entry`() {
+        val json = """
+            {
+              "id": "att1",
+              "quizId": "q1",
+              "status": "SUBMITTED",
+              "quiz": {"id":"q1","title":"Kuis","showResults":false,"showPoints":false,"totalPoints":10},
+              "questions": [
+                {"id":"qq1","order":1,"type":"TRUE_FALSE","text":"<p>Bumi datar.</p>","content":{},"points":null}
+              ],
+              "answers": [
+                {"id":"ans1","quizQuestionId":"qq1","response":{"value":false},"isFlagged":false,
+                 "isCorrect":null,"earnedPoints":null,"feedback":null}
+              ]
+            }
+        """.trimIndent()
+
+        val attempt = gson.fromJson(json, QuizAttemptDetailDto::class.java).toDomainOrNull()!!
+
+        assertEquals(AnswerResponse.TrueFalseAnswer(false), attempt.answers["qq1"])
+        assertTrue(attempt.grading.isEmpty())
+        assertNull(attempt.questions.first().points)
+    }
+
+    /** No parent-quiz slice means no deadline and no reveal flags — nothing the taking screen can run on. */
+    @Test
+    fun `attempt detail without its quiz slice is dropped`() {
+        val json = """{"id":"att1","quizId":"q1","status":"IN_PROGRESS","questions":[],"answers":[]}"""
+
+        assertNull(gson.fromJson(json, QuizAttemptDetailDto::class.java).toDomainOrNull())
+    }
+}

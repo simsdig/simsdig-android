@@ -25,6 +25,9 @@ dependencies {
     // Blueprint-compliant feature: depends only on :core:* (self-contained domain/data/ui).
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
+    // Question model + answer-field renderers, shared with :feature:lms's quiz flow — exams and
+    // quizzes speak the same Question JSON contract (CR-422).
+    implementation(project(":core:question"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

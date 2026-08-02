@@ -1,4 +1,4 @@
-package com.android.feature.cbt.ui.examrunner
+package com.android.core.question.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,100 +54,99 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Secondary500
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.feature.cbt.domain.model.ExamAnswerResponse
-import com.android.feature.cbt.domain.model.ExamOption
-import com.android.feature.cbt.domain.model.ExamQuestion
-import com.android.feature.cbt.domain.model.ExamQuestionType
-import com.android.feature.cbt.ui.components.ExamRichText
+import com.android.core.question.model.AnswerResponse
+import com.android.core.question.model.Question
+import com.android.core.question.model.QuestionOption
+import com.android.core.question.model.QuestionType
 
-/** Dispatches to the type-specific renderer for [question], round-tripping through [ExamAnswerResponse]. */
+/** Dispatches to the type-specific renderer for [question], round-tripping through [AnswerResponse]. */
 @Composable
 fun QuestionAnswerField(
-    question: ExamQuestion,
-    response: ExamAnswerResponse,
+    question: Question,
+    response: AnswerResponse,
     enabled: Boolean,
-    onResponseChange: (ExamAnswerResponse) -> Unit,
+    onResponseChange: (AnswerResponse) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (question.type) {
-        ExamQuestionType.MULTIPLE_CHOICE -> SingleChoiceField(
+        QuestionType.MULTIPLE_CHOICE -> SingleChoiceField(
             options = question.options,
-            selectedId = (response as? ExamAnswerResponse.SingleChoice)?.selectedOptionId,
+            selectedId = (response as? AnswerResponse.SingleChoice)?.selectedOptionId,
             enabled = enabled,
-            onSelect = { onResponseChange(ExamAnswerResponse.SingleChoice(it)) },
+            onSelect = { onResponseChange(AnswerResponse.SingleChoice(it)) },
             modifier = modifier,
         )
 
-        ExamQuestionType.MULTIPLE_ANSWER -> MultipleAnswerField(
+        QuestionType.MULTIPLE_ANSWER -> MultipleAnswerField(
             options = question.options,
-            selectedIds = (response as? ExamAnswerResponse.MultipleChoice)?.selectedOptionIds.orEmpty(),
+            selectedIds = (response as? AnswerResponse.MultipleChoice)?.selectedOptionIds.orEmpty(),
             enabled = enabled,
             onToggle = { optionId, checked ->
-                val current = (response as? ExamAnswerResponse.MultipleChoice)?.selectedOptionIds.orEmpty()
+                val current = (response as? AnswerResponse.MultipleChoice)?.selectedOptionIds.orEmpty()
                 val next = if (checked) current + optionId else current - optionId
-                onResponseChange(ExamAnswerResponse.MultipleChoice(next))
+                onResponseChange(AnswerResponse.MultipleChoice(next))
             },
             modifier = modifier,
         )
 
-        ExamQuestionType.TRUE_FALSE -> TrueFalseField(
-            value = (response as? ExamAnswerResponse.TrueFalseAnswer)?.value,
+        QuestionType.TRUE_FALSE -> TrueFalseField(
+            value = (response as? AnswerResponse.TrueFalseAnswer)?.value,
             enabled = enabled,
-            onSelect = { onResponseChange(ExamAnswerResponse.TrueFalseAnswer(it)) },
+            onSelect = { onResponseChange(AnswerResponse.TrueFalseAnswer(it)) },
             modifier = modifier,
         )
 
-        ExamQuestionType.SHORT_ANSWER -> ShortTextField(
-            value = (response as? ExamAnswerResponse.ShortAnswer)?.text.orEmpty(),
+        QuestionType.SHORT_ANSWER -> ShortTextField(
+            value = (response as? AnswerResponse.ShortAnswer)?.text.orEmpty(),
             enabled = enabled,
             singleLine = true,
-            onChange = { onResponseChange(ExamAnswerResponse.ShortAnswer(it)) },
+            onChange = { onResponseChange(AnswerResponse.ShortAnswer(it)) },
             modifier = modifier,
         )
 
-        ExamQuestionType.ESSAY -> ShortTextField(
-            value = (response as? ExamAnswerResponse.Essay)?.text.orEmpty(),
+        QuestionType.ESSAY -> ShortTextField(
+            value = (response as? AnswerResponse.Essay)?.text.orEmpty(),
             enabled = enabled,
             singleLine = false,
-            onChange = { onResponseChange(ExamAnswerResponse.Essay(it)) },
+            onChange = { onResponseChange(AnswerResponse.Essay(it)) },
             modifier = modifier,
         )
 
-        ExamQuestionType.NUMERIC -> NumericField(
-            value = (response as? ExamAnswerResponse.Numeric)?.value,
+        QuestionType.NUMERIC -> NumericField(
+            value = (response as? AnswerResponse.Numeric)?.value,
             unit = question.numericUnit,
             enabled = enabled,
-            onChange = { onResponseChange(ExamAnswerResponse.Numeric(it)) },
+            onChange = { onResponseChange(AnswerResponse.Numeric(it)) },
             modifier = modifier,
         )
 
-        ExamQuestionType.MATCHING -> MatchingField(
+        QuestionType.MATCHING -> MatchingField(
             left = question.matchingLeft,
             right = question.matchingRight,
-            pairs = (response as? ExamAnswerResponse.Matching)?.pairs.orEmpty(),
+            pairs = (response as? AnswerResponse.Matching)?.pairs.orEmpty(),
             enabled = enabled,
             onPairChange = { leftId, rightId ->
-                val current = (response as? ExamAnswerResponse.Matching)?.pairs.orEmpty()
-                onResponseChange(ExamAnswerResponse.Matching(current + (leftId to rightId)))
+                val current = (response as? AnswerResponse.Matching)?.pairs.orEmpty()
+                onResponseChange(AnswerResponse.Matching(current + (leftId to rightId)))
             },
             modifier = modifier,
         )
 
-        ExamQuestionType.ORDERING -> OrderingField(
+        QuestionType.ORDERING -> OrderingField(
             items = question.orderingItems,
-            order = (response as? ExamAnswerResponse.Ordering)?.order.orEmpty(),
+            order = (response as? AnswerResponse.Ordering)?.order.orEmpty(),
             enabled = enabled,
-            onReorder = { onResponseChange(ExamAnswerResponse.Ordering(it)) },
+            onReorder = { onResponseChange(AnswerResponse.Ordering(it)) },
             modifier = modifier,
         )
 
-        ExamQuestionType.FILL_BLANK -> FillBlankField(
+        QuestionType.FILL_BLANK -> FillBlankField(
             blankIds = question.blankIds,
-            blanks = (response as? ExamAnswerResponse.FillBlank)?.blanks.orEmpty(),
+            blanks = (response as? AnswerResponse.FillBlank)?.blanks.orEmpty(),
             enabled = enabled,
             onBlankChange = { blankId, text ->
-                val current = (response as? ExamAnswerResponse.FillBlank)?.blanks.orEmpty()
-                onResponseChange(ExamAnswerResponse.FillBlank(current + (blankId to text)))
+                val current = (response as? AnswerResponse.FillBlank)?.blanks.orEmpty()
+                onResponseChange(AnswerResponse.FillBlank(current + (blankId to text)))
             },
             modifier = modifier,
         )
@@ -182,7 +181,7 @@ private fun OptionLetterBadge(letter: String, selected: Boolean, enabled: Boolea
 
 @Composable
 private fun SingleChoiceField(
-    options: List<ExamOption>,
+    options: List<QuestionOption>,
     selectedId: String?,
     enabled: Boolean,
     onSelect: (String) -> Unit,
@@ -212,7 +211,7 @@ private fun SingleChoiceField(
             ) {
                 OptionLetterBadge(letter = optionLetter(index), selected = selected, enabled = enabled)
                 Spacer(Modifier.width(12.dp))
-                ExamRichText(
+                QuestionRichText(
                     html = option.text,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
@@ -232,7 +231,7 @@ private fun SingleChoiceField(
 
 @Composable
 private fun MultipleAnswerField(
-    options: List<ExamOption>,
+    options: List<QuestionOption>,
     selectedIds: Set<String>,
     enabled: Boolean,
     onToggle: (optionId: String, checked: Boolean) -> Unit,
@@ -262,7 +261,7 @@ private fun MultipleAnswerField(
             ) {
                 OptionLetterBadge(letter = optionLetter(index), selected = checked, enabled = enabled)
                 Spacer(Modifier.width(12.dp))
-                ExamRichText(
+                QuestionRichText(
                     html = option.text,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
@@ -381,8 +380,8 @@ private fun formatNumeric(value: Double): String =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MatchingField(
-    left: List<ExamOption>,
-    right: List<ExamOption>,
+    left: List<QuestionOption>,
+    right: List<QuestionOption>,
     pairs: Map<String, String>,
     enabled: Boolean,
     onPairChange: (leftId: String, rightId: String) -> Unit,
@@ -453,7 +452,7 @@ private fun MatchingField(
 
 @Composable
 private fun OrderingField(
-    items: List<ExamOption>,
+    items: List<QuestionOption>,
     order: List<String>,
     enabled: Boolean,
     onReorder: (List<String>) -> Unit,

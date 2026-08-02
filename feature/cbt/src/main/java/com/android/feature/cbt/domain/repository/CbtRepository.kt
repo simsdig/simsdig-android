@@ -2,7 +2,7 @@ package com.android.feature.cbt.domain.repository
 
 import com.android.core.common.Resource
 import com.android.feature.cbt.domain.model.Exam
-import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamAppSwitchResult
 import com.android.feature.cbt.domain.model.ExamAttemptDetail
 import com.android.feature.cbt.domain.model.ExamAttemptStart
@@ -40,7 +40,7 @@ interface CbtRepository {
      * Upserted per question — pass only what changed since the last save; omitted questions are left
      * untouched server-side. Documented as safe to resend on a transient failure.
      */
-    suspend fun saveExamAnswers(attemptId: String, answers: Map<String, ExamAnswerResponse>): Resource<Unit>
+    suspend fun saveExamAnswers(attemptId: String, answers: Map<String, AnswerResponse>): Resource<Unit>
 
     /**
      * Finalizes an IN_PROGRESS attempt (`POST /exam-attempts/{attemptId}/submit`, AND-50); scores

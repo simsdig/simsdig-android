@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.VideoCall
 import androidx.compose.material3.Icon
@@ -103,6 +104,7 @@ internal fun ClassworkSectionCard(
     onOpenMaterial: (String) -> Unit,
     onOpenAssignment: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenQuiz: (String) -> Unit = {},
     isTeacher: Boolean = false,
     canReorder: Boolean = false,
     onReorder: (List<ClassworkItem>) -> Unit = {},
@@ -157,6 +159,7 @@ internal fun ClassworkSectionCard(
                     when (item) {
                         is ClassworkItem.MaterialWork -> onOpenMaterial(item.material.id)
                         is ClassworkItem.AssignmentWork -> onOpenAssignment(item.assignment.id)
+                        is ClassworkItem.QuizWork -> onOpenQuiz(item.quiz.id)
                     }
                 }
                 if (canReorder) {
@@ -457,6 +460,7 @@ internal fun ClassworkSectionList(
     onOpenMaterial: (String) -> Unit,
     onOpenAssignment: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenQuiz: (String) -> Unit = {},
     isTeacher: Boolean = false,
     canReorderItems: Boolean = false,
     canReorderSections: Boolean = false,
@@ -488,6 +492,7 @@ internal fun ClassworkSectionList(
                 section = section,
                 onOpenMaterial = onOpenMaterial,
                 onOpenAssignment = onOpenAssignment,
+                onOpenQuiz = onOpenQuiz,
                 isTeacher = isTeacher,
                 canReorder = canReorderItems,
                 onReorder = { newOrder -> onReorderItems(section, newOrder) },
@@ -520,6 +525,7 @@ internal fun ClassworkSectionList(
                         section = section,
                         onOpenMaterial = onOpenMaterial,
                         onOpenAssignment = onOpenAssignment,
+                        onOpenQuiz = onOpenQuiz,
                         isTeacher = isTeacher,
                         canReorder = canReorderItems,
                         onReorder = { newOrder -> onReorderItems(section, newOrder) },
@@ -550,6 +556,7 @@ internal fun ClassworkSectionList(
                     section = section,
                     onOpenMaterial = onOpenMaterial,
                     onOpenAssignment = onOpenAssignment,
+                    onOpenQuiz = onOpenQuiz,
                     isTeacher = isTeacher,
                     canReorder = canReorderItems,
                     onMoveItemUp = prev?.let { p -> { item: ClassworkItem -> moveItem(item, section, p, toFront = false) } },
@@ -588,6 +595,7 @@ private fun ClassworkRow(
     val (icon, tint) = when (item) {
         is ClassworkItem.MaterialWork -> item.material.type.rowIcon() to MaterialTheme.colorScheme.primary
         is ClassworkItem.AssignmentWork -> Icons.AutoMirrored.Filled.Assignment to LmsColors.Info
+        is ClassworkItem.QuizWork -> Icons.Filled.Quiz to LmsColors.Warning
     }
 
     Row(
@@ -619,17 +627,20 @@ private fun ClassworkRow(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (item is ClassworkItem.AssignmentWork) {
-                item.assignment.dueDate?.takeIf { it.isNotBlank() }?.let {
-                    val deadline = deadlineLabel(it, isTeacher = isTeacher)
-                    Text(
-                        text = deadline.text,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = deadline.color,
-                        maxLines = 1,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
+            val dueDate = when (item) {
+                is ClassworkItem.AssignmentWork -> item.assignment.dueDate
+                is ClassworkItem.QuizWork -> item.quiz.dueAt
+                is ClassworkItem.MaterialWork -> null
+            }
+            dueDate?.takeIf { it.isNotBlank() }?.let {
+                val deadline = deadlineLabel(it, isTeacher = isTeacher)
+                Text(
+                    text = deadline.text,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = deadline.color,
+                    maxLines = 1,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
         }
         if (onMoveClick != null) {

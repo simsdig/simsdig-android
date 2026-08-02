@@ -68,6 +68,15 @@ object AccessCatalog {
     // Courses (LMS) — `access:course` is derived in Ability from own/submit permissions
     val accessCourse = Access("access", "course")
 
+    /**
+     * Doing the coursework rather than setting it: turning in an assignment, sitting a quiz. Checked
+     * with `canExactly` at the surfaces that are a *student* action — an admin holding `manage:all`
+     * administers a course on the web without ever being one of its candidates, exactly as with
+     * `take:exam`. The server agrees: `checkAbility(..., 'submit', 'coursework')` plus an
+     * enrolled-member check on every quiz-attempt write.
+     */
+    val submitCoursework = Access("submit", "coursework")
+
     // Content / posts
     val ownPost = Access("own", "post")
 

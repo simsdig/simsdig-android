@@ -16,6 +16,7 @@ build-logic/                 composite build — convention plugins (tidak diuba
 :core:common                 com.android.core.common       — Resource, Constant, provider, session/datastore + shared kernel (upload/presigned, current-user)
 :core:network                com.android.core.network      — Retrofit/OkHttp/Gson, interceptor, qualifier retrofit & uploadOkHttpClient
 :core:designsystem           com.android.core.designsystem — theme + design token + komponen Compose reusable
+:core:question               com.android.core.question     — kontrak Question JSON (9 tipe soal): model, DTO/mapper, dan field jawaban Compose; dipakai bareng :feature:cbt (ujian) & :feature:lms (kuis)
 
 :feature:auth                login + school selection + splash
 :feature:home                dashboard
@@ -33,9 +34,10 @@ build-logic/                 composite build — convention plugins (tidak diuba
 
 ```
 :app                → semua :feature:* + semua :core:*
-:feature:*          → :core:common, :core:network, :core:designsystem   (HANYA ini)
+:feature:*          → :core:common, :core:network, :core:designsystem, :core:question   (HANYA ini)
 :core:network       → :core:common
 :core:designsystem  → :core:common (opsional)
+:core:question      → :core:designsystem
 :core:common        → (tidak depend modul lain)
 ```
 

@@ -5,10 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.feature.cbt.data.repository.CbtErrors
-import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
-import com.android.feature.cbt.domain.model.ExamQuestionType
-import com.android.feature.cbt.domain.model.emptyResponseFor
+import com.android.core.question.model.QuestionType
+import com.android.core.question.model.emptyResponseFor
 import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.GetMicrophoneStateUseCase
@@ -109,8 +109,8 @@ class ExamRunnerViewModel(
                         // autosave (attempt.answers) already filled it in.
                         val seededAnswers = attempt.questions.associate { question ->
                             val response = attempt.answers[question.id] ?: when (question.type) {
-                                ExamQuestionType.ORDERING ->
-                                    ExamAnswerResponse.Ordering(question.orderingItems.map { it.id })
+                                QuestionType.ORDERING ->
+                                    AnswerResponse.Ordering(question.orderingItems.map { it.id })
                                 else -> emptyResponseFor(question.type)
                             }
                             question.id to response
@@ -223,7 +223,7 @@ class ExamRunnerViewModel(
         }
     }
 
-    fun selectAnswer(questionId: String, response: ExamAnswerResponse) {
+    fun selectAnswer(questionId: String, response: AnswerResponse) {
         if (_uiState.value.isLocked) return
         dirtyQuestionIds += questionId
         _uiState.update { it.copy(answers = it.answers + (questionId to response)) }

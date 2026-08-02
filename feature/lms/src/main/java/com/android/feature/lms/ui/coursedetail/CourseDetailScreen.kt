@@ -32,6 +32,9 @@ fun CourseDetailScreen(
                 is CourseDetailEffect.NavigateToAssignment ->
                     navController.navigate(LmsRoutes.assignmentDetail(effect.assignmentId))
 
+                is CourseDetailEffect.NavigateToQuiz ->
+                    navController.navigate(LmsRoutes.quizDetail(effect.quizId))
+
                 CourseDetailEffect.NavigateBack -> navController.popBackStack()
             }
         }
@@ -43,6 +46,7 @@ fun CourseDetailScreen(
         onSelectTab = viewModel::selectTab,
         onOpenMaterial = viewModel::openMaterial,
         onOpenAssignment = viewModel::openAssignment,
+        onOpenQuiz = viewModel::openQuiz,
         onRefresh = viewModel::refresh,
         modifier = modifier,
     )

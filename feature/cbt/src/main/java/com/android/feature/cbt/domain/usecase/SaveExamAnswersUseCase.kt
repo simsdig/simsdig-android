@@ -1,7 +1,7 @@
 package com.android.feature.cbt.domain.usecase
 
 import com.android.core.common.Resource
-import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.repository.CbtRepository
 
 /**
@@ -16,6 +16,6 @@ class SaveExamAnswersUseCase(
 ) {
     suspend operator fun invoke(
         attemptId: String,
-        answers: Map<String, ExamAnswerResponse>,
+        answers: Map<String, AnswerResponse>,
     ): Resource<Unit> = repository.saveExamAnswers(attemptId, answers)
 }

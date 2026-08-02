@@ -17,6 +17,8 @@ import com.android.feature.lms.ui.courses.CoursesContent
 import com.android.feature.lms.ui.courses.CoursesEffect
 import com.android.feature.lms.ui.courses.CoursesViewModel
 import com.android.feature.lms.ui.materialdetail.MaterialDetailScreen
+import com.android.feature.lms.ui.quizattempt.QuizAttemptScreen
+import com.android.feature.lms.ui.quizdetail.QuizDetailScreen
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
@@ -56,7 +58,8 @@ fun LmsCoursesTabRoute(
 
 /**
  * Registers the LMS full-screen destinations on :app's OUTER NavHost: course-detail hub
- * (Materi/Tugas), material detail, and assignment detail + submission.
+ * (Materi/Tugas/Kuis), material detail, assignment detail + submission, and the quiz flow
+ * (detail → taking/resume → result).
  */
 fun NavGraphBuilder.lmsNavGraph(navController: NavController) {
     composable(
@@ -85,5 +88,29 @@ fun NavGraphBuilder.lmsNavGraph(navController: NavController) {
     ) { backStackEntry ->
         val assignmentId = backStackEntry.arguments?.getString(LmsRoutes.ARG_ASSIGNMENT_ID).orEmpty()
         AssignmentDetailScreen(navController = navController, assignmentId = assignmentId)
+    }
+
+    composable(
+        route = LmsRoutes.QUIZ_DETAIL,
+        arguments = listOf(navArgument(LmsRoutes.ARG_QUIZ_ID) { type = NavType.StringType }),
+    ) { backStackEntry ->
+        val quizId = backStackEntry.arguments?.getString(LmsRoutes.ARG_QUIZ_ID).orEmpty()
+        QuizDetailScreen(navController = navController, quizId = quizId)
+    }
+
+    composable(
+        route = LmsRoutes.QUIZ_ATTEMPT,
+        arguments = listOf(navArgument(LmsRoutes.ARG_QUIZ_ID) { type = NavType.StringType }),
+    ) { backStackEntry ->
+        val quizId = backStackEntry.arguments?.getString(LmsRoutes.ARG_QUIZ_ID).orEmpty()
+        QuizAttemptScreen(navController = navController, quizId = quizId)
+    }
+
+    composable(
+        route = LmsRoutes.QUIZ_ATTEMPT_RESULT,
+        arguments = listOf(navArgument(LmsRoutes.ARG_ATTEMPT_ID) { type = NavType.StringType }),
+    ) { backStackEntry ->
+        val attemptId = backStackEntry.arguments?.getString(LmsRoutes.ARG_ATTEMPT_ID).orEmpty()
+        QuizAttemptScreen(navController = navController, attemptId = attemptId)
     }
 }

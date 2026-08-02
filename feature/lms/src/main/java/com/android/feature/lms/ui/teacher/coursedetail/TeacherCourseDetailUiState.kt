@@ -5,6 +5,7 @@ import com.android.feature.lms.domain.model.CourseMember
 import com.android.feature.lms.domain.model.CourseProgressReport
 import com.android.feature.lms.domain.model.Gradebook
 import com.android.feature.lms.domain.model.Material
+import com.android.feature.lms.domain.model.Quiz
 import com.android.feature.lms.domain.model.ReportKind
 import com.android.feature.lms.domain.model.TeacherCourseDetail
 import com.android.feature.lms.domain.model.Topic
@@ -41,21 +42,32 @@ data class TeacherCourseDetailUiState(
     val topics: TabData<List<Topic>> = TabData(),
     val materials: TabData<List<Material>> = TabData(),
     val assignments: TabData<List<Assignment>> = TabData(),
+    val quizzes: TabData<List<Quiz>> = TabData(),
     val isExporting: Boolean = false,
     val exportSheetFor: ReportKind? = null,
     val moveSheetTarget: MoveClassworkTarget? = null,
 ) {
-    /** Materi + Tugas merged into topic-grouped sections — the Pembelajaran tab's content. */
+    /** Materi + Tugas + Kuis merged into topic-grouped sections — the Pembelajaran tab's content. */
     val classworkSections: List<ClassworkSection>
-        get() = buildClassworkSections(topics.data.orEmpty(), materials.data.orEmpty(), assignments.data.orEmpty())
+        get() = buildClassworkSections(
+            topics.data.orEmpty(),
+            materials.data.orEmpty(),
+            assignments.data.orEmpty(),
+            quizzes.data.orEmpty(),
+        )
 
     val isClassworkLoading: Boolean
         get() = (topics.isLoading && !topics.loaded) ||
             (materials.isLoading && !materials.loaded) ||
-            (assignments.isLoading && !assignments.loaded)
+            (assignments.isLoading && !assignments.loaded) ||
+            (quizzes.isLoading && !quizzes.loaded)
 
     val classworkError: String?
-        get() = if (classworkSections.isEmpty()) topics.error ?: materials.error ?: assignments.error else null
+        get() = if (classworkSections.isEmpty()) {
+            topics.error ?: materials.error ?: assignments.error ?: quizzes.error
+        } else {
+            null
+        }
 
     /** Drag-reorder is teacher-only, gated the same way iOS's `canManageCourse` is (owner/co-teacher). */
     val canReorderClasswork: Boolean

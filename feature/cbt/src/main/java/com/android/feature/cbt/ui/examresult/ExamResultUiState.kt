@@ -1,9 +1,9 @@
 package com.android.feature.cbt.ui.examresult
 
-import com.android.feature.cbt.domain.model.ExamAnswerGrading
-import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.core.question.model.AnswerGrading
+import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
-import com.android.feature.cbt.domain.model.ExamQuestion
+import com.android.core.question.model.Question
 
 data class ExamResultUiState(
     val isLoading: Boolean = true,
@@ -12,9 +12,9 @@ data class ExamResultUiState(
     /** Seeded from the `locked` nav arg (set by the caller before this screen's own fetch resolves)
      *  and confirmed/corrected once [status] loads — see [effectiveLocked]. */
     val navLocked: Boolean = false,
-    val questions: List<ExamQuestion> = emptyList(),
-    val answers: Map<String, ExamAnswerResponse> = emptyMap(),
-    val answerGrading: Map<String, ExamAnswerGrading> = emptyMap(),
+    val questions: List<Question> = emptyList(),
+    val answers: Map<String, AnswerResponse> = emptyMap(),
+    val answerGrading: Map<String, AnswerGrading> = emptyMap(),
     /** Normalized 0-100 score. Null until GRADED. */
     val totalScore: Int? = null,
     /** Fetched independently via the exam detail endpoint (mirrors the runner's own `cameraMode`
@@ -28,7 +28,7 @@ data class ExamResultUiState(
     val effectiveLocked: Boolean get() = status?.let { it == ExamAttemptStatus.LOCKED } ?: navLocked
 
     /** The one gate for showing any per-question grading — matches the exam owner's `showResults`
-     *  toggle exactly (see [ExamAnswerGrading] KDoc): everything is withheld until both are true. */
+     *  toggle exactly (see [AnswerGrading] KDoc): everything is withheld until both are true. */
     val resultsVisible: Boolean get() = !effectiveLocked && status == ExamAttemptStatus.GRADED && showResults
 
     val isWaitingForGrading: Boolean get() = !effectiveLocked && status == ExamAttemptStatus.SUBMITTED
@@ -37,6 +37,6 @@ data class ExamResultUiState(
 
     /** Missing grading for an answered-or-not question defaults to "wrong, 0 points" — the exam
      *  attempt endpoint's own contract: a question left unanswered still scores 0 on submit. */
-    fun gradingFor(question: ExamQuestion): ExamAnswerGrading =
-        answerGrading[question.id] ?: ExamAnswerGrading(isCorrect = false, earnedPoints = 0, feedback = null)
+    fun gradingFor(question: Question): AnswerGrading =
+        answerGrading[question.id] ?: AnswerGrading(isCorrect = false, earnedPoints = 0, feedback = null)
 }

@@ -2,13 +2,15 @@ package com.android.feature.lms.ui.coursedetail
 
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.Material
+import com.android.feature.lms.domain.model.Quiz
+import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.SubmissionStatus
 import com.android.feature.lms.domain.model.Topic
 
 /**
- * One entry in a topic's classwork list — a material or an assignment, merged so the Pembelajaran
- * tab can render one topic-grouped list instead of separate Materi/Tugas tabs (iOS parity: no Kuis
- * case since Android has no quiz feature yet).
+ * One entry in a topic's classwork list — a material, an assignment or a quiz, merged so the
+ * Pembelajaran tab can render one topic-grouped list instead of separate Materi/Tugas/Kuis tabs
+ * (mirrors iOS's `CourseDetailModel.sections`).
  */
 sealed interface ClassworkItem {
     val id: String
@@ -35,6 +37,18 @@ sealed interface ClassworkItem {
         override val isCompleted
             get() = assignment.status != SubmissionStatus.NOT_SUBMITTED && assignment.status != SubmissionStatus.DRAFT
     }
+
+    data class QuizWork(val quiz: Quiz) : ClassworkItem {
+        override val id get() = "q-${quiz.id}"
+        override val topicId get() = quiz.topicId
+        override val order get() = quiz.order
+        override val title get() = quiz.title
+
+        // "Done" means an attempt was actually handed in — an IN_PROGRESS one is still outstanding,
+        // exactly as a DRAFT submission is for an assignment.
+        override val isCompleted
+            get() = quiz.myLastAttempt?.status?.let { it != QuizAttemptStatus.IN_PROGRESS } == true
+    }
 }
 
 /** A rendered classwork section: a topic (or the ungrouped "#" feed) plus its order-sorted items. */
@@ -47,18 +61,23 @@ data class ClassworkSection(
 }
 
 /**
- * Merge materials + assignments into topic-grouped, order-sorted sections — mirrors iOS's
+ * Merge materials + assignments + quizzes into topic-grouped, order-sorted sections — mirrors iOS's
  * `CourseDetailModel.sections`. `order` is scoped per group (per topic, or per ungrouped feed), not a
  * single course-wide sequence (confirmed against the backend), so items are only ever sorted within
  * the group they already belong to.
+ *
+ * [quizzes] defaults to empty so a caller that has no quiz list yet (or is still loading it) renders
+ * the rest of the feed rather than nothing.
  */
 fun buildClassworkSections(
     topics: List<Topic>,
     materials: List<Material>,
     assignments: List<Assignment>,
+    quizzes: List<Quiz> = emptyList(),
 ): List<ClassworkSection> {
     val all: List<ClassworkItem> = materials.map(ClassworkItem::MaterialWork) +
-        assignments.map(ClassworkItem::AssignmentWork)
+        assignments.map(ClassworkItem::AssignmentWork) +
+        quizzes.map(ClassworkItem::QuizWork)
 
     val sections = mutableListOf<ClassworkSection>()
 

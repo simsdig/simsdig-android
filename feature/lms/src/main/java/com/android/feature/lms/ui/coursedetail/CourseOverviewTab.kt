@@ -247,7 +247,11 @@ private fun ContinueButton(item: ClassworkItem, onClick: () -> Unit) {
         ),
     ) {
         Icon(
-            imageVector = if (item is ClassworkItem.AssignmentWork) Icons.AutoMirrored.Filled.Assignment else Icons.AutoMirrored.Filled.MenuBook,
+            imageVector = when (item) {
+                is ClassworkItem.AssignmentWork -> Icons.AutoMirrored.Filled.Assignment
+                is ClassworkItem.QuizWork -> Icons.Filled.Quiz
+                is ClassworkItem.MaterialWork -> Icons.AutoMirrored.Filled.MenuBook
+            },
             contentDescription = null,
             modifier = Modifier.size(18.dp),
         )

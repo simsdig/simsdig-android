@@ -12,6 +12,10 @@ import com.android.feature.lms.data.remote.dto.LmsObjectResponse
 import com.android.feature.lms.data.remote.dto.MaterialDto
 import com.android.feature.lms.data.remote.dto.PresignedRequestDto
 import com.android.feature.lms.data.remote.dto.PresignedResponseDto
+import com.android.feature.lms.data.remote.dto.QuizAttemptDetailDto
+import com.android.feature.lms.data.remote.dto.QuizAttemptDto
+import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
+import com.android.feature.lms.data.remote.dto.QuizDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
 import com.android.feature.lms.data.remote.dto.TopicDto
 import retrofit2.Response
@@ -89,4 +93,43 @@ interface LmsApiService {
 
     @POST("api/assignment-submissions/{submissionId}/submit")
     suspend fun submitSubmission(@Path("submissionId") submissionId: String): Response<Unit>
+
+    // ---- Quiz (kuis) ----
+
+    // Visible to enrolled students (submit:coursework) and course teachers (own:course) alike; a
+    // student's rows carry myAttemptCount/myLastAttempt, a teacher's carry null for both.
+    @GET("api/courses/{courseId}/quizzes")
+    suspend fun getCourseQuizzes(@Path("courseId") courseId: String): Response<LmsListResponse<QuizDto>>
+
+    @GET("api/quizzes/{quizId}")
+    suspend fun getQuizDetail(@Path("quizId") quizId: String): Response<LmsObjectResponse<QuizDto>>
+
+    // A student gets only their own attempts; a teacher gets the whole roster's.
+    @GET("api/quizzes/{quizId}/attempts")
+    suspend fun getQuizAttempts(@Path("quizId") quizId: String): Response<LmsListResponse<QuizAttemptDto>>
+
+    // Bodiless by contract (the endpoint declares no requestBody, unlike assignment submissions).
+    // 409 when an attempt is already IN_PROGRESS or maxAttempts is spent — resume instead of starting.
+    @POST("api/quizzes/{quizId}/attempts")
+    suspend fun startQuizAttempt(
+        @Path("quizId") quizId: String,
+    ): Response<LmsObjectResponse<QuizAttemptDetailDto>>
+
+    @GET("api/quiz-attempts/{attemptId}")
+    suspend fun getQuizAttempt(
+        @Path("attemptId") attemptId: String,
+    ): Response<LmsObjectResponse<QuizAttemptDetailDto>>
+
+    // Upserts only the answers in the body (dirty-only autosave); 204, no content back.
+    @PATCH("api/quiz-attempts/{attemptId}")
+    suspend fun saveQuizAnswers(
+        @Path("attemptId") attemptId: String,
+        @Body body: QuizAutosaveRequestDto,
+    ): Response<Unit>
+
+    // Bodiless: it grades whatever is already stored server-side, so answers must be flushed first.
+    @POST("api/quiz-attempts/{attemptId}/submit")
+    suspend fun submitQuizAttempt(
+        @Path("attemptId") attemptId: String,
+    ): Response<LmsObjectResponse<QuizAttemptDetailDto>>
 }

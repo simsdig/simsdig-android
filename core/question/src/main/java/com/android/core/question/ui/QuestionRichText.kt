@@ -1,4 +1,4 @@
-package com.android.feature.cbt.ui.components
+package com.android.core.question.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,12 +37,9 @@ import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.feature.cbt.ui.util.ExamRichContent
-import com.android.feature.cbt.ui.util.ExamRichNode
-import com.android.feature.cbt.ui.util.LatexPlainText
 
 /**
- * Renders sanitized exam HTML — a question stem or an answer option (CR-579) — as formatted text,
+ * Renders sanitized question HTML — a stem or an answer option (CR-579) — as formatted text,
  * remote images and formulas.
  *
  * Nothing here is clickable, on purpose: an option is selected by tapping its whole row, so this
@@ -50,7 +47,7 @@ import com.android.feature.cbt.ui.util.LatexPlainText
  * author put inside it.
  */
 @Composable
-fun ExamRichText(
+fun QuestionRichText(
     html: String,
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyMedium,
@@ -58,26 +55,26 @@ fun ExamRichText(
     fontWeight: FontWeight? = null,
     imageMaxHeight: Dp = 220.dp,
 ) {
-    val nodes = remember(html) { ExamRichContent.parse(html) }
+    val nodes = remember(html) { QuestionRichContent.parse(html) }
     if (nodes.isEmpty()) return
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         nodes.forEach { node ->
             when (node) {
-                is ExamRichNode.Html -> Text(
+                is RichNode.Html -> Text(
                     text = remember(node.html) { AnnotatedString.fromHtml(node.html) },
                     style = style,
                     fontWeight = fontWeight,
                     color = color,
                 )
 
-                is ExamRichNode.Image -> RichImage(
+                is RichNode.Image -> RichImage(
                     src = node.src,
                     alt = node.alt,
                     maxHeight = imageMaxHeight,
                 )
 
-                is ExamRichNode.Formula -> Formula(latex = node.latex, style = style)
+                is RichNode.Formula -> Formula(latex = node.latex, style = style)
             }
         }
     }

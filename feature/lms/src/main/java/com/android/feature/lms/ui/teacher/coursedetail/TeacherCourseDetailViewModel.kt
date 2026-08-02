@@ -12,6 +12,7 @@ import com.android.feature.lms.domain.usecase.GetCourseGradebookUseCase
 import com.android.feature.lms.domain.usecase.GetCourseMaterialsUseCase
 import com.android.feature.lms.domain.usecase.GetCourseMembersUseCase
 import com.android.feature.lms.domain.usecase.GetCourseProgressUseCase
+import com.android.feature.lms.domain.usecase.GetCourseQuizzesUseCase
 import com.android.feature.lms.domain.usecase.GetCourseTopicsUseCase
 import com.android.feature.lms.domain.usecase.GetTeacherCourseDetailUseCase
 import com.android.feature.lms.domain.usecase.ReorderClassworkUseCase
@@ -33,6 +34,7 @@ class TeacherCourseDetailViewModel(
     private val getCourseMaterialsUseCase: GetCourseMaterialsUseCase,
     private val getCourseAssignmentsUseCase: GetCourseAssignmentsUseCase,
     private val getCourseTopicsUseCase: GetCourseTopicsUseCase,
+    private val getCourseQuizzesUseCase: GetCourseQuizzesUseCase,
     private val reorderClassworkUseCase: ReorderClassworkUseCase,
 ) : ViewModel() {
 
@@ -60,11 +62,12 @@ class TeacherCourseDetailViewModel(
         when (tab) {
             TeacherCourseTab.SUMMARY -> Unit
             TeacherCourseTab.MEMBERS -> if (!_uiState.value.members.loaded) loadMembers()
-            // Pembelajaran needs all three lists merged, so all load together the first time.
+            // Pembelajaran needs all four lists merged, so all load together the first time.
             TeacherCourseTab.MATERIALS -> {
                 if (!_uiState.value.topics.loaded) loadTopics()
                 if (!_uiState.value.materials.loaded) loadMaterials()
                 if (!_uiState.value.assignments.loaded) loadAssignments()
+                if (!_uiState.value.quizzes.loaded) loadQuizzes()
             }
             // Nilai now surfaces the learning-progress breakdown above the gradebook, so both
             // data sources load together the first time this tab is opened.
@@ -90,6 +93,7 @@ class TeacherCourseDetailViewModel(
                 loadTopics()
                 loadMaterials()
                 loadAssignments()
+                loadQuizzes()
             }
             TeacherCourseTab.GRADES -> {
                 loadGradebook()
@@ -135,6 +139,7 @@ class TeacherCourseDetailViewModel(
     fun reorderSection(section: ClassworkSection, newOrder: List<ClassworkItem>) {
         val previousMaterials = _uiState.value.materials
         val previousAssignments = _uiState.value.assignments
+        val previousQuizzes = _uiState.value.quizzes
         val topicId = section.id.takeIf { it != "untopiced" }
         val orderById = newOrder.withIndex().associate { (index, item) -> item.id to index }
 
@@ -150,6 +155,11 @@ class TeacherCourseDetailViewModel(
                         orderById["a-${assignment.id}"]?.let { assignment.copy(order = it, topicId = topicId) } ?: assignment
                     },
                 ),
+                quizzes = state.quizzes.copy(
+                    data = state.quizzes.data?.map { quiz ->
+                        orderById["q-${quiz.id}"]?.let { quiz.copy(order = it, topicId = topicId) } ?: quiz
+                    },
+                ),
             )
         }
 
@@ -158,7 +168,13 @@ class TeacherCourseDetailViewModel(
         viewModelScope.launch {
             reorderClassworkUseCase(courseId, payload).collect { resource ->
                 if (resource is Resource.Error) {
-                    _uiState.update { it.copy(materials = previousMaterials, assignments = previousAssignments) }
+                    _uiState.update {
+                        it.copy(
+                            materials = previousMaterials,
+                            assignments = previousAssignments,
+                            quizzes = previousQuizzes,
+                        )
+                    }
                     _effect.trySend(TeacherCourseDetailEffect.ShowToast(resource.message ?: "Gagal menyimpan urutan"))
                 }
             }
@@ -178,6 +194,7 @@ class TeacherCourseDetailViewModel(
     fun moveClasswork(item: ClassworkItem, from: ClassworkSection, to: ClassworkSection, toFront: Boolean) {
         val previousMaterials = _uiState.value.materials
         val previousAssignments = _uiState.value.assignments
+        val previousQuizzes = _uiState.value.quizzes
 
         val remaining = from.items.filterNot { it.id == item.id }
         val target = if (toFront) listOf(item) + to.items else to.items + item
@@ -201,6 +218,11 @@ class TeacherCourseDetailViewModel(
                         placement["a-${assignment.id}"]?.let { (index, topicId) -> assignment.copy(order = index, topicId = topicId) } ?: assignment
                     },
                 ),
+                quizzes = state.quizzes.copy(
+                    data = state.quizzes.data?.map { quiz ->
+                        placement["q-${quiz.id}"]?.let { (index, topicId) -> quiz.copy(order = index, topicId = topicId) } ?: quiz
+                    },
+                ),
             )
         }
 
@@ -210,7 +232,13 @@ class TeacherCourseDetailViewModel(
         viewModelScope.launch {
             reorderClassworkUseCase(courseId, payload).collect { resource ->
                 if (resource is Resource.Error) {
-                    _uiState.update { it.copy(materials = previousMaterials, assignments = previousAssignments) }
+                    _uiState.update {
+                        it.copy(
+                            materials = previousMaterials,
+                            assignments = previousAssignments,
+                            quizzes = previousQuizzes,
+                        )
+                    }
                     _effect.trySend(TeacherCourseDetailEffect.ShowToast(resource.message ?: "Gagal memindahkan ke topik lain"))
                 }
             }
@@ -220,6 +248,7 @@ class TeacherCourseDetailViewModel(
     private fun ClassworkItem.toReorderEntry(order: Int, topicId: String?): ReorderClassworkEntry = when (this) {
         is ClassworkItem.MaterialWork -> ReorderClassworkEntry(ClassworkKind.MATERIAL, material.id, order, topicId)
         is ClassworkItem.AssignmentWork -> ReorderClassworkEntry(ClassworkKind.ASSIGNMENT, assignment.id, order, topicId)
+        is ClassworkItem.QuizWork -> ReorderClassworkEntry(ClassworkKind.QUIZ, quiz.id, order, topicId)
     }
 
     /** Opens the "Pindah ke topik lain" sheet for [item], remembering which section it's leaving. */
@@ -334,6 +363,14 @@ class TeacherCourseDetailViewModel(
         viewModelScope.launch {
             getCourseAssignmentsUseCase(courseId).collect { resource ->
                 _uiState.update { it.copy(assignments = it.assignments.reduce(resource), isRefreshing = it.isRefreshing && resource is Resource.Loading) }
+            }
+        }
+    }
+
+    private fun loadQuizzes() {
+        viewModelScope.launch {
+            getCourseQuizzesUseCase(courseId).collect { resource ->
+                _uiState.update { it.copy(quizzes = it.quizzes.reduce(resource), isRefreshing = it.isRefreshing && resource is Resource.Loading) }
             }
         }
     }

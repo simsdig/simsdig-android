@@ -8,7 +8,8 @@ import com.android.feature.cbt.data.remote.dto.ExamAttemptAutosaveRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptLocationRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptStartRequestDto
 import com.android.feature.cbt.domain.model.Exam
-import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.core.question.data.QuestionMappers
+import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamAppSwitchResult
 import com.android.feature.cbt.domain.model.ExamAttemptDetail
 import com.android.feature.cbt.domain.model.ExamAttemptStart
@@ -174,7 +175,7 @@ class CbtRepositoryImpl(
 
     override suspend fun saveExamAnswers(
         attemptId: String,
-        answers: Map<String, ExamAnswerResponse>,
+        answers: Map<String, AnswerResponse>,
     ): Resource<Unit> {
         if (answers.isEmpty()) return Resource.Success(Unit)
 
@@ -188,7 +189,7 @@ class CbtRepositoryImpl(
                         answers = answers.map { (questionId, answer) ->
                             ExamAnswerDto(
                                 examQuestionId = questionId,
-                                response = ExamMappers.toAnswerRequestDto(answer),
+                                response = QuestionMappers.toAnswerResponseDto(answer),
                             )
                         },
                     ),

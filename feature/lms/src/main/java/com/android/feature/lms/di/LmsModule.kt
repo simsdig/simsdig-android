@@ -15,21 +15,30 @@ import com.android.feature.lms.domain.usecase.GetCourseGradebookUseCase
 import com.android.feature.lms.domain.usecase.GetCourseMaterialsUseCase
 import com.android.feature.lms.domain.usecase.GetCourseMembersUseCase
 import com.android.feature.lms.domain.usecase.GetCourseProgressUseCase
+import com.android.feature.lms.domain.usecase.GetCourseQuizzesUseCase
 import com.android.feature.lms.domain.usecase.GetCourseTopicsUseCase
 import com.android.feature.lms.domain.usecase.GetCoursesUseCase
 import com.android.feature.lms.domain.usecase.GetMaterialDetailUseCase
+import com.android.feature.lms.domain.usecase.GetQuizAttemptUseCase
+import com.android.feature.lms.domain.usecase.GetQuizAttemptsUseCase
+import com.android.feature.lms.domain.usecase.GetQuizDetailUseCase
 import com.android.feature.lms.domain.usecase.GetTeacherCourseDetailUseCase
 import com.android.feature.lms.domain.usecase.GetTeacherCoursesUseCase
 import com.android.feature.lms.domain.usecase.GetTeacherDashboardUseCase
 import com.android.feature.lms.domain.usecase.MarkMaterialCompleteUseCase
 import com.android.feature.lms.domain.usecase.PerformCourseActionUseCase
 import com.android.feature.lms.domain.usecase.ReorderClassworkUseCase
+import com.android.feature.lms.domain.usecase.SaveQuizAnswersUseCase
+import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
 import com.android.feature.lms.domain.usecase.SubmitAssignmentUseCase
+import com.android.feature.lms.domain.usecase.SubmitQuizAttemptUseCase
 import com.android.feature.lms.domain.usecase.UpdateCourseUseCase
 import com.android.feature.lms.ui.assignmentdetail.AssignmentDetailViewModel
 import com.android.feature.lms.ui.coursedetail.CourseDetailViewModel
 import com.android.feature.lms.ui.courses.CoursesViewModel
 import com.android.feature.lms.ui.materialdetail.MaterialDetailViewModel
+import com.android.feature.lms.ui.quizattempt.QuizAttemptViewModel
+import com.android.feature.lms.ui.quizdetail.QuizDetailViewModel
 import com.android.feature.lms.ui.teacher.coursedetail.TeacherCourseDetailViewModel
 import com.android.feature.lms.ui.teacher.coursesettings.TeacherCourseSettingsViewModel
 import com.android.feature.lms.ui.teacher.courses.TeacherCoursesViewModel
@@ -67,11 +76,33 @@ val lmsModule = module {
     factory { ReorderClassworkUseCase(get()) }
     factory { GetAssignmentDetailUseCase(get()) }
     factory { SubmitAssignmentUseCase(get()) }
+    factory { GetCourseQuizzesUseCase(get()) }
+    factory { GetQuizDetailUseCase(get()) }
+    factory { GetQuizAttemptsUseCase(get()) }
+    factory { StartQuizAttemptUseCase(get()) }
+    factory { GetQuizAttemptUseCase(get()) }
+    factory { SaveQuizAnswersUseCase(get()) }
+    factory { SubmitQuizAttemptUseCase(get()) }
 
     viewModel { CoursesViewModel(get()) }
-    viewModel { CourseDetailViewModel(get(), get(), get(), get()) }
+    viewModel { CourseDetailViewModel(get(), get(), get(), get(), get()) }
     viewModel { MaterialDetailViewModel(get(), get()) }
     viewModel { AssignmentDetailViewModel(get(), get()) }
+    viewModel {
+        QuizDetailViewModel(
+            getQuizDetailUseCase = get(),
+            getQuizAttemptsUseCase = get(),
+            sessionRepository = get(),
+        )
+    }
+    viewModel {
+        QuizAttemptViewModel(
+            startQuizAttempt = get(),
+            getQuizAttempt = get(),
+            saveQuizAnswers = get(),
+            submitQuizAttempt = get(),
+        )
+    }
 
     // ---- Teacher monitoring (Milestone 1) ----
 
@@ -101,6 +132,7 @@ val lmsModule = module {
             getCourseMaterialsUseCase = get(),
             getCourseAssignmentsUseCase = get(),
             getCourseTopicsUseCase = get(),
+            getCourseQuizzesUseCase = get(),
             reorderClassworkUseCase = get(),
         )
     }
