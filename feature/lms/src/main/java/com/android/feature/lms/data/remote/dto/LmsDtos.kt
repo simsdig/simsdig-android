@@ -84,6 +84,12 @@ data class MaterialDto(
     @SerializedName("body") val body: String? = null,
     @SerializedName("html") val html: String? = null,
     @SerializedName("description") val description: String? = null,
+    // The material's own payload, required by the OpenAPI `material` schema. `fileUrl` is the
+    // uploaded PDF/audio/video; `linkUrl` is the meeting URL for MEET_LINK, or the YouTube URL for a
+    // VIDEO sourced from YouTube instead of an upload.
+    @SerializedName("fileUrl") val fileUrl: String? = null,
+    @SerializedName("fileName") val fileName: String? = null,
+    @SerializedName("linkUrl") val linkUrl: String? = null,
     @SerializedName("attachments") val attachments: List<AttachmentDto>? = null,
     @SerializedName("authorName") val authorName: String? = null,
     @SerializedName("createdAt") val createdAt: String? = null,
@@ -96,10 +102,13 @@ data class AttachmentDto(
     @SerializedName("url") val url: String? = null,
     @SerializedName("fileUrl") val fileUrl: String? = null,
     @SerializedName("type") val type: String? = null,
-    // `assignment-attachment` / `submission-attachment` carry a FILE|LINK `kind` instead of `type`,
-    // and a LINK's target in `linkUrl` rather than `fileUrl`.
+    // `material-attachment` / `assignment-attachment` / `submission-attachment` all carry a
+    // FILE|LINK `kind` instead of `type`, and a LINK's target in `linkUrl` rather than `fileUrl`.
     @SerializedName("kind") val kind: String? = null,
     @SerializedName("linkUrl") val linkUrl: String? = null,
+    // Decides whether a FILE can be previewed in-app (PDF) or has to be opened externally.
+    @SerializedName("mimeType") val mimeType: String? = null,
+    @SerializedName("fileSize") val fileSize: Long? = null,
 )
 
 data class AssignmentDto(

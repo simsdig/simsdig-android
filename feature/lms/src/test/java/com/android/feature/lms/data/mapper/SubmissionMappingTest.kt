@@ -3,7 +3,7 @@ package com.android.feature.lms.data.mapper
 import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
 import com.android.feature.lms.data.remote.dto.AssignmentDto
 import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
-import com.android.feature.lms.domain.model.MaterialType
+import com.android.feature.lms.domain.model.AttachmentKind
 import com.android.feature.lms.domain.model.SubmissionStatus
 import com.google.gson.Gson
 import org.junit.Assert.assertEquals
@@ -122,8 +122,10 @@ class SubmissionMappingTest {
         assertEquals(1, submission.attachments.size)
         assertEquals("jawaban.pdf", submission.attachments.first().name)
         assertEquals("https://school.test/api/files/temp/abc.pdf", submission.attachments.first().url)
-        // `kind: FILE` stands in for the material-style `type` field these attachments never carry.
-        assertEquals(MaterialType.DOCUMENT, submission.attachments.first().type)
+        // `kind: FILE` is the only type signal these attachments carry, and it decides that the
+        // target sits in `fileUrl` — and that a PDF may go to the in-app viewer.
+        assertEquals(AttachmentKind.FILE, submission.attachments.first().kind)
+        assertEquals(true, submission.attachments.first().isPdf)
     }
 
     @Test

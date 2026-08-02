@@ -12,6 +12,7 @@ import com.android.feature.lms.data.remote.dto.SubmissionSummaryDto
 import com.android.feature.lms.data.remote.dto.TopicDto
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
+import com.android.feature.lms.domain.model.AttachmentKind
 import com.android.feature.lms.domain.model.ClassworkKind
 import com.android.feature.lms.domain.model.Course
 import com.android.feature.lms.domain.model.LmsAttachment
@@ -76,21 +77,30 @@ fun MaterialDto.toDetail(): MaterialDetail = MaterialDetail(
     title = title.orEmpty(),
     type = MaterialType.fromString(type),
     contentHtml = content ?: body ?: html ?: description.orEmpty(),
+    fileUrl = fileUrl.orEmpty(),
+    fileName = fileName.orEmpty(),
+    linkUrl = linkUrl.orEmpty(),
     attachments = attachments?.map { it.toDomain() }.orEmpty(),
     isCompleted = isCompleted ?: completed ?: false,
     authorName = authorName.orEmpty(),
     createdAt = createdAt.orEmpty(),
 )
 
-fun AttachmentDto.toDomain(): LmsAttachment = LmsAttachment(
-    id = id.orEmpty(),
-    name = name ?: fileName.orEmpty(),
-    // A LINK attachment carries its target in `linkUrl`; only a FILE has `fileUrl`.
-    url = url ?: fileUrl ?: linkUrl.orEmpty(),
-    // `kind` (FILE|LINK) is what the assignment/submission attachment schemas send; "FILE" already
-    // resolves to DOCUMENT, so the same mapping covers both shapes.
-    type = MaterialType.fromString(type ?: kind),
-)
+fun AttachmentDto.toDomain(): LmsAttachment {
+    // `kind` (FILE|LINK) is what every attachment schema sends; `type` is only read as a fallback
+    // for older/best-effort shapes. It decides which URL field actually holds the target.
+    val attachmentKind = AttachmentKind.fromString(kind ?: type)
+    return LmsAttachment(
+        id = id.orEmpty(),
+        name = (name ?: fileName).orEmpty(),
+        url = when (attachmentKind) {
+            AttachmentKind.LINK -> linkUrl ?: url.orEmpty()
+            AttachmentKind.FILE -> fileUrl ?: url.orEmpty()
+        },
+        kind = attachmentKind,
+        mimeType = mimeType.orEmpty(),
+    )
+}
 
 fun AssignmentDto.toDomain(): Assignment = Assignment(
     id = id.orEmpty(),
