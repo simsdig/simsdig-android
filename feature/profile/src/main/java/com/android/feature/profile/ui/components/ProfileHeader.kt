@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.components.ButtonCustom
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Elevation
 import com.android.core.designsystem.theme.Primary

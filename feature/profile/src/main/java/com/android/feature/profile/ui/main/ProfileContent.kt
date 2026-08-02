@@ -47,7 +47,7 @@ import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.profile.R
-import com.android.feature.profile.ui.components.ButtonCustom
+import com.android.core.designsystem.components.ButtonCustom
 import com.android.feature.profile.ui.components.LoadingOverlay
 import com.android.feature.profile.ui.components.ProfileHeader
 import com.android.feature.profile.ui.components.ProfileMenuDivider

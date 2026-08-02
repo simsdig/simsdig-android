@@ -1,6 +1,8 @@
 package com.android.feature.profile.ui.edit
 
 import android.graphics.Bitmap
+import com.android.core.common.user.editor.EditProfileField
+import com.android.core.common.user.editor.FieldSection
 import com.android.core.common.user.model.CurrentUser
 import com.android.core.common.user.model.LocationItem
 import com.android.core.common.user.model.LocationLevel
