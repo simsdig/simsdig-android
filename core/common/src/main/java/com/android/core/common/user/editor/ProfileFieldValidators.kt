@@ -74,6 +74,26 @@ object ProfileFieldValidators {
         }
     }
 
+    /** Digits with an upper bound on length, e.g. RT/RW (1–3 digits) or NISN/NIPD (max 10). */
+    fun digitsWithMaxLength(max: Int, invalidMessage: String): (String) -> String? = { value ->
+        when {
+            value.isBlank() -> null
+            !value.all(Char::isDigit) -> "Hanya boleh berisi angka"
+            value.length > max -> invalidMessage
+            else -> null
+        }
+    }
+
+    /** Digits with a fixed length, e.g. NIP (18) — the school-managed numbers the admin form owns. */
+    fun digitsWithExactLength(length: Int, invalidMessage: String): (String) -> String? = { value ->
+        when {
+            value.isBlank() -> null
+            !value.all(Char::isDigit) -> "Hanya boleh berisi angka"
+            value.length != length -> invalidMessage
+            else -> null
+        }
+    }
+
     /** Digits-only field with a caller-supplied message, e.g. RT/RW/kode pos. */
     fun digitsOnly(invalidMessage: String): (String) -> String? = { value ->
         when {

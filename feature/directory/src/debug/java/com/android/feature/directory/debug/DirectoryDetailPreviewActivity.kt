@@ -27,10 +27,11 @@ class DirectoryDetailPreviewActivity : ComponentActivity() {
         setContent {
             CoreAppTheme {
                 DirectoryDetailContent(
-                    uiState = DirectoryDetailUiState(detail = sampleStudent),
+                    uiState = DirectoryDetailUiState(detail = sampleStudent, canEdit = true),
                     onBack = { finish() },
                     onRefresh = {},
                     onRetry = {},
+                    onEdit = {},
                 )
             }
         }

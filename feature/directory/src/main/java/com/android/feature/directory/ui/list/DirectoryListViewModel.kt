@@ -3,6 +3,7 @@ package com.android.feature.directory.ui.list
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.feature.directory.domain.DirectoryChangeSignal
 import com.android.feature.directory.domain.model.DirectoryKind
 import com.android.feature.directory.domain.model.DirectoryPerson
 import com.android.core.common.user.editor.ProfileOption
@@ -19,7 +20,17 @@ import kotlinx.coroutines.launch
 
 class DirectoryListViewModel(
     private val getDirectoryPeople: GetDirectoryPeopleUseCase,
+    private val changes: DirectoryChangeSignal,
 ) : ViewModel() {
+
+    init {
+        // A save two screens away invalidates the page this list is holding — a renamed person
+        // would otherwise keep their old name here until the operator pulled to refresh. Guarded on
+        // [started] so the signal cannot fetch before the screen has said which kind it wants.
+        viewModelScope.launch {
+            changes.changes.collect { if (started) loadFirstPage(refresh = true) }
+        }
+    }
 
     private val _uiState = MutableStateFlow(DirectoryListUiState())
     val uiState = _uiState.asStateFlow()

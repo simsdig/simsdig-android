@@ -65,6 +65,10 @@ sealed class UserProfile {
         val kpsPkh: Boolean?,
         val kip: Boolean?,
         val pip: Boolean?,
+        /** Only ever set when [pip] is true; Core's `validatePipConsistency` enforces the pairing. */
+        val pipEligibilityReason: String? = null,
+        /** The mirror image: only set when [pip] is false. */
+        val pipRejectionReason: String? = null,
         val father: ParentInfo?,
         val mother: ParentInfo?,
         val guardian: GuardianInfo?
@@ -93,6 +97,8 @@ sealed class UserProfile {
         val assignmentDate: String?,
         val taxName: String?,
         val employmentStatus: String?,
+        /** Pangkat/golongan, e.g. "III/a". Free-form: the app has no option table for it. */
+        val rank: String? = null,
         val maritalStatus: String?,
         val spouseName: String?,
         val spouseNip: String?,
@@ -126,6 +132,8 @@ sealed class UserProfile {
         val assignmentDate: String?,
         val taxName: String?,
         val employmentStatus: String?,
+        /** Pangkat/golongan, e.g. "III/a". Free-form: the app has no option table for it. */
+        val rank: String? = null,
         val maritalStatus: String?,
         val spouseName: String?,
         val spouseNip: String?,

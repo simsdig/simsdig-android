@@ -1,6 +1,8 @@
 package com.android.feature.directory.data.repository
 
+import com.android.core.common.FieldError
 import com.android.core.common.Resource
+import com.android.core.common.user.remote.dto.request.CurrentUserRequest
 import com.android.feature.directory.data.mapper.directoryKindOf
 import com.android.feature.directory.data.mapper.toDomain
 import com.android.feature.directory.data.mapper.toPage
@@ -132,6 +134,35 @@ class DirectoryRepositoryImpl(
         emit(Resource.Success(detail))
     }
 
+    override fun updatePerson(
+        userId: String,
+        body: CurrentUserRequest,
+    ): Flow<Resource<Unit>> = flow {
+        emit(Resource.Loading())
+        val response = runCatching { api.updateUser(userId, body) }.getOrElse { throwable ->
+            emit(Resource.Error(messageForThrowable(throwable))); return@flow
+        }
+
+        if (response.isSuccessful) {
+            emit(Resource.Success(Unit)); return@flow
+        }
+
+        // A 409 on a duplicate NISN/NIPD/NIK and a 400 on a bad format arrive in the same envelope;
+        // both are worth quoting verbatim rather than flattening into "data tidak valid", and the
+        // per-field list lets the screen point at the offending input.
+        val raw = runCatching { response.errorBody()?.string() }.getOrNull()
+        val fieldErrors = raw?.let(::parseFieldErrors).orEmpty()
+        val message = raw?.let(::parseErrorDetail)?.takeIf { it.isNotBlank() }
+            ?: httpError(response.code())
+        emit(
+            Resource.Error(
+                message = message,
+                isUnauthorized = response.code() == 401,
+                fieldErrors = fieldErrors,
+            ),
+        )
+    }
+
     // ---- helpers ----
 
     private fun <Dto, Domain> apiFlow(
@@ -179,6 +210,24 @@ class DirectoryRepositoryImpl(
         }
     } catch (e: Exception) {
         null
+    }
+
+    /**
+     * The same envelope read the other way: `errors[]` entries carry `{ code, message, field }`
+     * where `field` is a dot path (`profile.father.nik`, `user.email`). Entries without both a
+     * field and a message are dropped — they have nowhere to land and are already covered by the
+     * banner [parseErrorDetail] builds.
+     */
+    private fun parseFieldErrors(rawJson: String): List<FieldError> = try {
+        val errors = JSONObject(rawJson).optJSONArray("errors")
+        (0 until (errors?.length() ?: 0)).mapNotNull { i ->
+            val entry = errors?.optJSONObject(i) ?: return@mapNotNull null
+            val field = entry.optString("field").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val message = entry.optString("message").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            FieldError(field = field, message = message)
+        }
+    } catch (e: Exception) {
+        emptyList()
     }
 
     private fun messageForThrowable(throwable: Throwable): String = when (throwable) {

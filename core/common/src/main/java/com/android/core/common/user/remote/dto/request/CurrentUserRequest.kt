@@ -176,6 +176,10 @@ data class ProfileRequest(
 	@field:SerializedName("employmentStatus")
 	val employmentStatus: Patchable<String> = Patchable.Unset,
 
+	// Pangkat/golongan; sent as stored, see the note on ProfileTeacher.rank.
+	@field:SerializedName("rank")
+	val rank: Patchable<String> = Patchable.Unset,
+
 	@field:SerializedName("maritalStatus")
 	val maritalStatus: Patchable<String> = Patchable.Unset,
 
@@ -201,7 +205,16 @@ data class ProfileRequest(
 	val kip: Patchable<Boolean> = Patchable.Unset,
 
 	@field:SerializedName("pip")
-	val pip: Patchable<Boolean> = Patchable.Unset
+	val pip: Patchable<Boolean> = Patchable.Unset,
+
+	// Core's `validatePipConsistency` rejects a reason that contradicts `pip`, so these two travel
+	// with it. A caller without `manage:all` has the whole KPS/KIP/PIP group stripped by
+	// `stripKpsKipPipFields` before validation ever runs -- see ProfileFieldPolicy.
+	@field:SerializedName("pipEligibilityReason")
+	val pipEligibilityReason: Patchable<String> = Patchable.Unset,
+
+	@field:SerializedName("pipRejectionReason")
+	val pipRejectionReason: Patchable<String> = Patchable.Unset
 )
 
 data class FatherRequest(

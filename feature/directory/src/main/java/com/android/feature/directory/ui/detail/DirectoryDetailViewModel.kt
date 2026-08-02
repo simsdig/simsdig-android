@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
+import com.android.feature.directory.domain.DirectoryChangeSignal
 import com.android.feature.directory.domain.model.DirectoryKind
 import com.android.feature.directory.domain.usecase.GetDirectoryPersonDetailUseCase
 import kotlinx.coroutines.Job
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 class DirectoryDetailViewModel(
     private val getPersonDetail: GetDirectoryPersonDetailUseCase,
     private val sessionRepository: SessionRepository,
+    private val changes: DirectoryChangeSignal,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DirectoryDetailUiState())
@@ -29,6 +31,14 @@ class DirectoryDetailViewModel(
 
     private var loadJob: Job? = null
     private var args: Args? = null
+
+    init {
+        // The edit form saves and pops; this screen is what the operator lands back on, so it has
+        // to be showing the record they just changed rather than the one they opened.
+        viewModelScope.launch {
+            changes.changes.collect { fetch(refresh = true) }
+        }
+    }
 
     fun load(kind: DirectoryKind, profileId: String, userId: String) {
         val next = Args(kind, profileId, userId)
@@ -49,6 +59,8 @@ class DirectoryDetailViewModel(
             // implied by manage:student/teacher/staff — Core's Operator role holds the three and
             // not this one. Asking first avoids a 403 the reader would never see anyway.
             val withAccount = sessionRepository.getAbilityFlow().first().can(AccessCatalog.manageUser)
+            // The same permission decides whether the Edit action is reachable at all.
+            _uiState.update { it.copy(canEdit = withAccount) }
             getPersonDetail(
                 kind = current.kind,
                 profileId = current.profileId,

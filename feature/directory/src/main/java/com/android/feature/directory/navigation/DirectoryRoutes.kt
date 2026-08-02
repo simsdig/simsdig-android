@@ -19,10 +19,16 @@ object DirectoryRoutes {
      */
     const val DETAIL = "directory/detail/{$ARG_KIND}/{$ARG_PROFILE_ID}/{$ARG_USER_ID}"
 
+    /** Same two ids as the detail route: the form reads through one and writes through the other. */
+    const val EDIT = "directory/edit/{$ARG_KIND}/{$ARG_PROFILE_ID}/{$ARG_USER_ID}"
+
     fun list(kind: DirectoryKind) = "directory/list/${kind.name}"
 
     fun detail(kind: DirectoryKind, profileId: String, userId: String) =
         "directory/detail/${kind.name}/$profileId/$userId"
+
+    fun edit(kind: DirectoryKind, profileId: String, userId: String) =
+        "directory/edit/${kind.name}/$profileId/$userId"
 
     /** Route constants mirrored by `:app` `Screen` so the Beranda tiles can point at them. */
     val STUDENT_LIST = list(DirectoryKind.STUDENT)

@@ -1,6 +1,7 @@
 package com.android.feature.directory.domain.repository
 
 import com.android.core.common.Resource
+import com.android.core.common.user.remote.dto.request.CurrentUserRequest
 import com.android.feature.directory.domain.model.DirectoryKind
 import com.android.feature.directory.domain.model.DirectoryPage
 import com.android.feature.directory.domain.model.DirectoryUserDetail
@@ -35,4 +36,14 @@ interface DirectoryRepository {
         userId: String,
         withAccount: Boolean,
     ): Flow<Resource<DirectoryUserDetail>>
+
+    /**
+     * Writes an admin edit through `PATCH /api/users/{userId}` (permission `manage:user`).
+     *
+     * [body] carries only the keys the operator touched; assembling it is the edit screen's job,
+     * since only it knows what changed. A rejection comes back as [Resource.Error] with
+     * `fieldErrors` filled from the envelope's `errors[]`, so the caller can put each message on
+     * its own input instead of raising one banner.
+     */
+    fun updatePerson(userId: String, body: CurrentUserRequest): Flow<Resource<Unit>>
 }

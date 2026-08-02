@@ -23,6 +23,12 @@ enum class FieldSection(val title: String) {
     FAMILY_INFO("Data Keluarga"),
     EDUCATION_HISTORY("Akademik"),
     MARITAL_INFO("Data Keluarga"),
+
+    /**
+     * KPS/PKH, KIP and PIP. Its own section because it is the one group whose editability hinges on
+     * `manage:all` rather than on the surface — see [ProfileFieldPolicy.welfareFieldsEditable].
+     */
+    WELFARE("Bantuan Pendidikan"),
 }
 
 enum class FieldType {
