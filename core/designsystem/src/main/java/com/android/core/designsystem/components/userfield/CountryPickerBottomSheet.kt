@@ -1,7 +1,6 @@
-package com.android.feature.profile.ui.components
+package com.android.core.designsystem.components.userfield
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,12 +15,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,46 +34,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.feature.profile.R
+import com.android.core.designsystem.R
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.theme.BackgroundGreyLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
-import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.common.user.model.LocationItem
-import com.android.core.common.user.model.LocationLevel
-import com.android.core.common.user.model.UserAddress
-
-private fun LocationLevel.label(): String = when (this) {
-    LocationLevel.PROVINCE -> "Provinsi"
-    LocationLevel.REGENCY -> "Kab/Kota"
-    LocationLevel.DISTRICT -> "Kecamatan"
-    LocationLevel.VILLAGE -> "Kelurahan/Desa"
-}
-
-private fun LocationLevel.title(): String = when (this) {
-    LocationLevel.PROVINCE -> "Pilih Provinsi"
-    LocationLevel.REGENCY -> "Pilih Kabupaten/Kota"
-    LocationLevel.DISTRICT -> "Pilih Kecamatan"
-    LocationLevel.VILLAGE -> "Pilih Kelurahan/Desa"
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LocationPickerBottomSheet(
-    selectedAddress: UserAddress?,
-    currentLevel: LocationLevel,
+fun CountryPickerBottomSheet(
+    selectedCountry: LocationItem?,
+    title: String = "Pilih Kewarganegaraan",
     items: List<LocationItem>,
     isLoading: Boolean,
     errorMessage: String?,
     searchQuery: String,
     onSearchQueryChanged: (String) -> Unit,
     onItemSelected: (LocationItem) -> Unit,
-    onLevelSelected: (LocationLevel) -> Unit,
-    onClearLocation: (LocationLevel) -> Unit,
     onDismiss: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
@@ -99,81 +77,14 @@ fun LocationPickerBottomSheet(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // Breadcrumb row
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                LocationLevel.entries.forEachIndexed { index, level ->
-                    if (level.ordinal > currentLevel.ordinal) return@forEachIndexed
-
-                    val selectedName = when (level) {
-                        LocationLevel.PROVINCE -> selectedAddress?.province?.name
-                        LocationLevel.REGENCY -> selectedAddress?.regency?.name
-                        LocationLevel.DISTRICT -> selectedAddress?.district?.name
-                        LocationLevel.VILLAGE -> selectedAddress?.village?.name
-                    }
-
-                    val isActive = level == currentLevel
-                    val label = if (!isActive && selectedName != null) selectedName else level.label()
-
-                    if (index > 0) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_arrow_forward_24),
-                            contentDescription = null,
-                            tint = TextSecondaryLight.copy(alpha = 0.5f),
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-
-                    Text(
-                        text = label,
-                        fontSize = 13.sp,
-                        fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                        fontFamily = CustomFontFamily,
-                        color = if (isActive) Primary else TextSecondaryLight,
-                        modifier = if (!isActive && selectedName != null) {
-                            Modifier.clickable { onLevelSelected(level) }
-                        } else Modifier
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = currentLevel.title(),
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = CustomFontFamily,
-                    color = TextPrimaryLight
-                )
-                val hasSelection = when (currentLevel) {
-                    LocationLevel.PROVINCE -> selectedAddress?.province != null
-                    LocationLevel.REGENCY -> selectedAddress?.regency != null
-                    LocationLevel.DISTRICT -> selectedAddress?.district != null
-                    LocationLevel.VILLAGE -> selectedAddress?.village != null
-                }
-                if (hasSelection) {
-                    TextButton(onClick = { onClearLocation(currentLevel) }) {
-                        Text(
-                            text = "Hapus pilihan",
-                            fontSize = 13.sp,
-                            fontFamily = CustomFontFamily,
-                            color = Error
-                        )
-                    }
-                }
-            }
+            Text(
+                text = title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = CustomFontFamily,
+                color = TextPrimaryLight,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+            )
 
             HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
 
@@ -187,6 +98,7 @@ fun LocationPickerBottomSheet(
                     )
                     errorMessage != null -> Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                         modifier = Modifier
                             .align(Alignment.Center)
                             .padding(24.dp)
@@ -215,14 +127,7 @@ fun LocationPickerBottomSheet(
                         contentPadding = PaddingValues(vertical = 8.dp)
                     ) {
                         items(filteredItems, key = { it.code }) { item ->
-                            val selectedCode = when (currentLevel) {
-                                LocationLevel.PROVINCE -> selectedAddress?.province?.code
-                                LocationLevel.REGENCY -> selectedAddress?.regency?.code
-                                LocationLevel.DISTRICT -> selectedAddress?.district?.code
-                                LocationLevel.VILLAGE -> selectedAddress?.village?.code
-                            }
-                            val isSelected = selectedCode == item.code
-
+                            val isSelected = selectedCountry?.code == item.code
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -272,6 +177,7 @@ fun LocationPickerBottomSheet(
             CoreSearchBar(
                 query = searchQuery,
                 onQueryChange = onSearchQueryChanged,
+                placeholder = "Cari negara...",
                 containerColor = BackgroundGreyLight,
                 modifier = Modifier
                     .padding(horizontal = 16.dp, vertical = 12.dp)

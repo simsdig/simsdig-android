@@ -1,4 +1,4 @@
-package com.android.feature.profile.ui.components
+package com.android.core.designsystem.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.feature.profile.R
+import com.android.core.designsystem.R
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.InputBorderLight

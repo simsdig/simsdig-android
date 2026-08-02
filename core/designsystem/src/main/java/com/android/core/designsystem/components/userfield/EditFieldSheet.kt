@@ -1,4 +1,4 @@
-package com.android.feature.profile.ui.components
+package com.android.core.designsystem.components.userfield
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -29,12 +29,19 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.feature.profile.R
-import com.android.feature.profile.ui.edit.EditProfileField
-import com.android.feature.profile.ui.edit.FieldType
-import com.android.feature.profile.ui.edit.formatPhoneForDisplay
-import com.android.feature.profile.ui.edit.parseDisplayToIso
-import com.android.feature.profile.ui.edit.parseIsoToDisplay
+import com.android.core.designsystem.R
+import com.android.core.designsystem.components.ButtonCustom
+import com.android.core.designsystem.components.DatePickerField
+import com.android.core.designsystem.components.DropdownField
+import com.android.core.designsystem.components.DropdownOption
+import com.android.core.designsystem.components.NumberTextField
+import com.android.core.designsystem.components.PhoneNumberField
+import com.android.core.designsystem.components.TextInputField
+import com.android.core.common.user.editor.EditProfileField
+import com.android.core.common.user.editor.FieldType
+import com.android.core.common.user.editor.formatPhoneForDisplay
+import com.android.core.common.user.editor.parseDisplayToIso
+import com.android.core.common.user.editor.parseIsoToDisplay
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
@@ -162,7 +169,7 @@ fun EditFieldSheet(
                     label = field.label,
                     placeholder = field.placeholder,
                     isError = validationError != null,
-                    keyboardOptions = KeyboardOptions(keyboardType = field.keyboardType),
+                    keyboardOptions = KeyboardOptions(keyboardType = field.keyboardType.toKeyboardType()),
                     modifier = Modifier.fillMaxWidth()
                 )
             }

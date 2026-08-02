@@ -10,6 +10,7 @@ import com.android.core.common.session.di.sessionModule
 import com.android.core.common.settings.di.settingsModule
 import com.android.core.common.upload.di.uploadModule
 import com.android.core.common.user.di.userModule
+import com.android.core.common.user.location.di.locationModule
 import com.android.core.network.di.networkModule
 import com.android.feature.achievement.di.achievementModule
 import com.android.feature.announcement.di.announcementModule
@@ -52,6 +53,7 @@ class CoreApplication : Application(), Configuration.Provider {
                     uploadModule,
                     filesModule,
                     userModule,
+                    locationModule,
                     sessionModule,
                     settingsModule,
                     networkModule,

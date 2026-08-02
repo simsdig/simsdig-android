@@ -36,8 +36,8 @@ dependencies {
     // Image loading
     implementation(libs.bundles.coil)
 
-    // Networking — reuse the shared Retrofit/OkHttp/Gson via Koin qualifiers (no :data / :core:network dep)
-    implementation(libs.bundles.retrofit)
+    // No networking dependency: the feature owns no api service of its own any more — the wilayah
+    // stack moved to :core:common (locationModule) along with the rest of the shared kernel.
 
     // Koin
     implementation(libs.bundles.koin)

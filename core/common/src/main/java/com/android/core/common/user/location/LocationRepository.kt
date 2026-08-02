@@ -1,4 +1,4 @@
-package com.android.feature.profile.domain.repository
+package com.android.core.common.user.location
 
 import com.android.core.common.Resource
 import com.android.core.common.user.model.LocationItem

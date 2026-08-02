@@ -1,4 +1,4 @@
-package com.android.feature.profile.ui.components
+package com.android.core.designsystem.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween

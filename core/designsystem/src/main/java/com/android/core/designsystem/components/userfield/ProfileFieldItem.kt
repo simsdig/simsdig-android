@@ -1,4 +1,4 @@
-package com.android.feature.profile.ui.components
+package com.android.core.designsystem.components.userfield
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -21,11 +21,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.feature.profile.R
-import com.android.feature.profile.ui.edit.EditProfileField
-import com.android.feature.profile.ui.edit.FieldType
-import com.android.feature.profile.ui.edit.formatPhoneForDisplay
-import com.android.feature.profile.ui.edit.parseIsoToDisplay
+import com.android.core.designsystem.R
+import com.android.core.common.user.editor.EditProfileField
+import com.android.core.common.user.editor.FieldType
+import com.android.core.common.user.editor.formatPhoneForDisplay
+import com.android.core.common.user.editor.parseIsoToDisplay
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
