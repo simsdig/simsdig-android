@@ -5,6 +5,7 @@ import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.attendance.data.local.AttendanceFailedPunch
 import com.android.feature.attendance.data.local.AttendancePunchEvidence
 import com.android.feature.attendance.domain.model.AttendanceConfig
+import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceReason
 import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceRecord
@@ -126,6 +127,27 @@ data class AttendanceUiState(
     val isSubmitting: Boolean = false,
     val isRefreshing: Boolean = false
 ) {
+    /**
+     * Today's school-calendar closure, or null on an ordinary day.
+     *
+     * Read straight off the payload rather than inferred from an empty [config]'s slot list: the
+     * server publishes it precisely so the screen can name the day instead of reporting the missing
+     * obligation as a broken assignment.
+     */
+    val holiday: AttendanceHoliday?
+        get() = config?.holiday
+
+    /**
+     * The calendar closed today and nothing was kept running — there is no punch to make, so the
+     * screen drops the whole punch flow and says Libur.
+     *
+     * The `activeSlot == null` half matters: an explicit attendance-calendar override can keep a slot
+     * alive on a holiday, and that day still has a button to press. The holiday is then an
+     * explanation shown alongside it, never a reason to hide it.
+     */
+    val isHolidayWithoutObligation: Boolean
+        get() = holiday != null && activeSlot == null
+
     /**
      * The slot's policy is the floor; declaring a status raises it.
      *

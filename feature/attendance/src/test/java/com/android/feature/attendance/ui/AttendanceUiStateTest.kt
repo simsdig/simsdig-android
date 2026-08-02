@@ -1,10 +1,12 @@
 package com.android.feature.attendance.ui
 
 import com.android.feature.attendance.domain.model.AttendanceConfig
+import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceReason
 import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSlot
+import com.android.feature.attendance.domain.model.HolidayKind
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
@@ -180,6 +182,7 @@ class AttendanceUiStateTest {
             config = AttendanceConfig(
                 serverTime = "2026-07-30T07:00:00+08:00",
                 timeZone = "Asia/Makassar",
+                holiday = null,
                 zones = emptyList(),
                 slots = emptyList(),
                 reasons = listOf(sick, unexcused, dinas)
@@ -187,6 +190,56 @@ class AttendanceUiStateTest {
         )
 
         assertEquals(listOf(sick, dinas), withConfig.selectableReasons)
+    }
+
+    // ---- holidays ------------------------------------------------------------
+
+    private val independenceDay = AttendanceHoliday(
+        date = "2026-08-17",
+        kind = HolidayKind.NATIONAL_HOLIDAY,
+        title = "Hari Kemerdekaan Republik Indonesia"
+    )
+
+    private fun holidayState(holiday: AttendanceHoliday?, slot: AttendanceSlot?) = AttendanceUiState(
+        activeSlot = slot,
+        config = AttendanceConfig(
+            serverTime = "2026-08-17T07:00:00+08:00",
+            timeZone = "Asia/Makassar",
+            holiday = holiday,
+            zones = emptyList(),
+            slots = listOfNotNull(slot),
+            reasons = emptyList()
+        )
+    )
+
+    @Test
+    fun `a holiday that removed the obligation replaces the punch flow`() {
+        // The server drops every slot on a holiday, which the screen used to report as "Tidak ada
+        // jadwal presensi untuk hari ini" — a broken assignment, not a day off.
+        val closed = holidayState(independenceDay, slot = null)
+
+        assertEquals(independenceDay, closed.holiday)
+        assertTrue(closed.isHolidayWithoutObligation)
+    }
+
+    @Test
+    fun `an override that kept a slot running keeps the punch flow`() {
+        // "slots is empty unless an explicit attendance calendar override kept one running" — that
+        // day has a real button to press, so the holiday only explains it.
+        val overridden = holidayState(independenceDay, slot = slot())
+
+        assertEquals(independenceDay, overridden.holiday)
+        assertFalse(overridden.isHolidayWithoutObligation)
+    }
+
+    @Test
+    fun `an ordinary day with no slot is not a holiday`() {
+        // The distinction the whole fix rests on: a missing slot with no holiday behind it really is
+        // an assignment problem, and must keep saying so.
+        val unassigned = holidayState(holiday = null, slot = null)
+
+        assertEquals(null, unassigned.holiday)
+        assertFalse(unassigned.isHolidayWithoutObligation)
     }
 
     // ---- the evidence card ---------------------------------------------------
@@ -213,6 +266,7 @@ class AttendanceUiStateTest {
         config = AttendanceConfig(
             serverTime = "2026-07-30T07:00:00+08:00",
             timeZone = "Asia/Makassar",
+            holiday = null,
             zones = emptyList(),
             slots = emptyList(),
             reasons = listOf(sick, dinas)

@@ -12,9 +12,11 @@ import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.feature.attendance.domain.model.AttendanceConfig
+import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceReason
 import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceSlot
+import com.android.feature.attendance.domain.model.HolidayKind
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
@@ -85,7 +87,8 @@ private fun previewState(
     selectedReason: AttendanceReason? = null,
     reasonNote: String = "",
     memo: String = "",
-    cameraAvailable: Boolean = true
+    cameraAvailable: Boolean = true,
+    holiday: AttendanceHoliday? = null
 ): AttendanceUiState {
     val (h, m) = at.split(':').map { it.toInt() }
     return AttendanceUiState(
@@ -94,6 +97,7 @@ private fun previewState(
         config = AttendanceConfig(
             serverTime = "2026-07-07T00:00:00.000Z",
             timeZone = "Asia/Makassar",
+            holiday = holiday,
             zones = emptyList(),
             slots = listOfNotNull(slot),
             reasons = previewReasons
@@ -373,6 +377,52 @@ private fun AttendanceActionBarPreview() {
                 {}, {}, {}, {}
             )
         }
+    }
+}
+
+@Preview(name = "Libur", showBackground = true, widthDp = 380, heightDp = 700)
+@Composable
+private fun HolidayPreview() {
+    PreviewCanvas {
+        // The day the calendar closed: no arc, no checklist, no button — the day named instead.
+        HolidayCard(
+            holiday = AttendanceHoliday(
+                date = "2026-08-17",
+                kind = HolidayKind.NATIONAL_HOLIDAY,
+                title = "Hari Kemerdekaan Republik Indonesia"
+            ),
+            dateLabel = "Senin, 17 Agustus 2026"
+        )
+
+        HolidayCard(
+            holiday = AttendanceHoliday(
+                date = "2026-08-18",
+                kind = HolidayKind.SCHOOL_HOLIDAY,
+                title = "Libur semester ganjil"
+            ),
+            dateLabel = "Selasa, 18 Agustus 2026"
+        )
+
+        // A holiday an attendance-calendar override punched through: the punch flow stays and this
+        // sits above it.
+        HolidayBanner(
+            holiday = AttendanceHoliday(
+                date = "2026-08-17",
+                kind = HolidayKind.NATIONAL_HOLIDAY,
+                title = "Hari Kemerdekaan Republik Indonesia"
+            )
+        )
+
+        DayArcCard(
+            uiState = previewState(
+                holiday = AttendanceHoliday(
+                    date = "2026-08-17",
+                    kind = HolidayKind.NATIONAL_HOLIDAY,
+                    title = "Hari Kemerdekaan Republik Indonesia"
+                )
+            ),
+            onRetryLocation = {}
+        )
     }
 }
 
