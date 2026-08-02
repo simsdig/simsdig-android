@@ -4,7 +4,6 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,16 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Grade
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Schedule
@@ -49,11 +42,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,21 +53,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.android.core.designsystem.components.FileUpload
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Warning
 import com.android.feature.lms.domain.model.AssignmentDetail
-import com.android.feature.lms.domain.model.LmsAttachment
-import com.android.feature.lms.domain.model.MaterialType
 import com.android.feature.lms.domain.model.SubmissionFileType
 import com.android.feature.lms.domain.model.SubmissionStatus
 import com.android.feature.lms.ui.components.HtmlText
+import com.android.feature.lms.ui.components.LmsAttachmentList
+import com.android.feature.lms.ui.components.LmsAttachmentStyle
 import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
 import com.android.feature.lms.ui.components.LmsErrorState
-import com.android.feature.lms.ui.components.PdfViewer
 import com.android.feature.lms.ui.components.SectionContainer
 import com.android.feature.lms.ui.components.SubmissionStatusChip
 import com.android.feature.lms.ui.components.formatDate
@@ -101,7 +87,6 @@ fun AssignmentDetailContent(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var pdfUrl by remember { mutableStateOf<String?>(null) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let {
@@ -160,31 +145,7 @@ fun AssignmentDetailContent(
                     isSubmitting = uiState.isSubmitting,
                     onPick = { picker.launch(SubmissionFileType.ALLOWED.toTypedArray()) },
                     onSubmit = onSubmit,
-                    onOpenAttachment = { pdfUrl = it },
                 )
-            }
-        }
-    }
-
-    pdfUrl?.let { url ->
-        Dialog(
-            onDismissRequest = { pdfUrl = null },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
-        ) {
-            Scaffold(
-                containerColor = MaterialTheme.colorScheme.surface,
-                topBar = {
-                    TopAppBar(
-                        title = { Text("Lampiran") },
-                        navigationIcon = {
-                            IconButton(onClick = { pdfUrl = null }) {
-                                Icon(Icons.Filled.Close, contentDescription = "Tutup")
-                            }
-                        },
-                    )
-                },
-            ) { p ->
-                Box(Modifier.fillMaxSize().padding(p)) { PdfViewer(url = url) }
             }
         }
     }
@@ -197,7 +158,6 @@ private fun AssignmentBody(
     isSubmitting: Boolean,
     onPick: () -> Unit,
     onSubmit: () -> Unit,
-    onOpenAttachment: (String) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -221,10 +181,10 @@ private fun AssignmentBody(
 
         if (assignment.attachments.isNotEmpty()) {
             SectionContainer(title = "Lampiran Soal") {
-                assignment.attachments.forEachIndexed { index, attachment ->
-                    if (index > 0) Spacer(Modifier.height(8.dp))
-                    AttachmentItem(attachment = attachment, onClick = { onOpenAttachment(attachment.url) })
-                }
+                LmsAttachmentList(
+                    attachments = assignment.attachments,
+                    style = LmsAttachmentStyle.Outlined,
+                )
             }
         }
 
@@ -270,10 +230,11 @@ private fun AssignmentBody(
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                myFiles.forEach { attachment ->
-                    Spacer(Modifier.height(8.dp))
-                    AttachmentItem(attachment = attachment, onClick = { onOpenAttachment(attachment.url) })
-                }
+                Spacer(Modifier.height(8.dp))
+                LmsAttachmentList(
+                    attachments = myFiles,
+                    style = LmsAttachmentStyle.Outlined,
+                )
             }
 
             // The backend only accepts attachments (and a submit) while the submission is DRAFT or
@@ -513,73 +474,3 @@ private fun EmptyAssignmentNote() {
     }
 }
 
-@Composable
-private fun AttachmentItem(attachment: LmsAttachment, onClick: () -> Unit) {
-    val accent = LmsColors.Info
-    Surface(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp)),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(accent.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = attachment.type.displayIcon(),
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = attachment.name.ifBlank { "Lampiran" },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = attachment.type.label(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Filled.OpenInNew,
-                contentDescription = "Buka",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
-
-private fun MaterialType.displayIcon(): ImageVector = when (this) {
-    MaterialType.VIDEO -> Icons.Filled.PlayCircle
-    MaterialType.LINK -> Icons.Filled.Link
-    MaterialType.TEXT -> Icons.AutoMirrored.Filled.Article
-    MaterialType.DOCUMENT, MaterialType.OTHER -> Icons.Filled.Description
-}
-
-private fun MaterialType.label(): String = when (this) {
-    MaterialType.VIDEO -> "Video"
-    MaterialType.LINK -> "Tautan"
-    MaterialType.TEXT -> "Teks"
-    MaterialType.DOCUMENT -> "Dokumen"
-    MaterialType.OTHER -> "Berkas"
-}

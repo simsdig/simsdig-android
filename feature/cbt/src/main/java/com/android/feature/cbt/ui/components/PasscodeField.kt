@@ -71,8 +71,12 @@ fun PasscodeField(
                 textAlign = TextAlign.Center,
                 letterSpacing = 4.sp,
             ),
+            // Capitalization only shapes the on-screen keyboard, so the caller still uppercases the
+            // value itself — this just spares the student the shift key. Autocorrect off: a six-letter
+            // code looks like a typo to the IME, which would otherwise "fix" it into a word.
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
+                autoCorrectEnabled = false,
                 imeAction = ImeAction.Done,
             ),
             keyboardActions = KeyboardActions(onDone = { onSubmit() }),

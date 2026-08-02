@@ -41,8 +41,16 @@ class ExamStartViewModel(
         this.requireLocation = requireLocation
     }
 
-    fun onPasscodeChange(value: String) =
-        _uiState.update { it.copy(passcode = value.take(MAX_PASSCODE_LENGTH), submitError = null) }
+    /**
+     * Uppercased here, not left to the keyboard. Server codes are always uppercase letters and the
+     * start check is a strict string compare, but `KeyboardCapitalization.Characters` only shapes
+     * the on-screen keyboard — a paste, dictation, a hardware keyboard or an IME that ignores the
+     * hint all still deliver lowercase and would read as "kode akses salah". iOS uppercases on the
+     * same grounds.
+     */
+    fun onPasscodeChange(value: String) = _uiState.update {
+        it.copy(passcode = value.uppercase().take(MAX_PASSCODE_LENGTH), submitError = null)
+    }
 
     fun submit() {
         val state = _uiState.value

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,12 +23,13 @@ import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.filled.OpenInNew
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.VideoCall
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -39,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -57,13 +60,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.android.feature.lms.domain.model.LmsAttachment
 import com.android.feature.lms.domain.model.MaterialDetail
 import com.android.feature.lms.domain.model.MaterialType
 import com.android.feature.lms.ui.components.HtmlText
+import com.android.feature.lms.ui.components.LmsAttachmentList
 import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
 import com.android.feature.lms.ui.components.LmsErrorState
+import com.android.feature.lms.ui.components.MaterialAudioPlayer
+import com.android.feature.lms.ui.components.MaterialVideoPlayer
+import com.android.feature.lms.ui.components.MeetLinkButton
 import com.android.feature.lms.ui.components.PdfViewer
 import com.android.feature.lms.ui.components.SectionContainer
 import com.android.feature.lms.ui.components.formatDate
@@ -77,7 +83,6 @@ fun MaterialDetailContent(
     onMarkComplete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var pdfUrl by remember { mutableStateOf<String?>(null) }
     val scrollState = rememberScrollState()
     val readingProgress by animateFloatAsState(
         targetValue = if (scrollState.maxValue > 0) {
@@ -149,20 +154,28 @@ fun MaterialDetailContent(
                     ) {
                         MaterialHeaderCard(material)
 
-                        if (material.contentHtml.isNotBlank()) {
-                            ReadingCard(html = material.contentHtml)
+                        MaterialBody(material)
+
+                        // On a non-TEXT material the HTML `content` is an optional description of
+                        // the media above it, not the body itself — same split iOS makes.
+                        if (material.type != MaterialType.TEXT && material.contentHtml.isNotBlank()) {
+                            SectionContainer(title = "Deskripsi") {
+                                HtmlText(html = material.contentHtml, modifier = Modifier.fillMaxWidth())
+                            }
                         }
 
                         if (material.attachments.isNotEmpty()) {
                             SectionContainer(title = "Lampiran") {
-                                material.attachments.forEachIndexed { index, attachment ->
-                                    if (index > 0) Spacer(Modifier.height(8.dp))
-                                    AttachmentItem(attachment = attachment, onClick = { pdfUrl = attachment.url })
-                                }
+                                LmsAttachmentList(attachments = material.attachments)
                             }
                         }
 
-                        if (material.contentHtml.isBlank() && material.attachments.isEmpty()) {
+                        // Only a TEXT material can be genuinely empty: every other type renders its
+                        // own "not available" note when the media reference is missing.
+                        if (material.type == MaterialType.TEXT &&
+                            material.contentHtml.isBlank() &&
+                            material.attachments.isEmpty()
+                        ) {
                             EmptyMaterialNote()
                         }
 
@@ -177,27 +190,103 @@ fun MaterialDetailContent(
             }
         }
     }
+}
 
-    pdfUrl?.let { url ->
+/**
+ * The material's own payload, rendered by what it actually is. Every type used to be piped into the
+ * PDF viewer, which silently rendered nothing for anything but a PDF.
+ */
+@Composable
+private fun MaterialBody(material: MaterialDetail) {
+    when (material.type) {
+        MaterialType.TEXT ->
+            if (material.contentHtml.isNotBlank()) ReadingCard(html = material.contentHtml)
+
+        MaterialType.PDF -> MaterialPdfCard(reference = material.mediaReference)
+
+        MaterialType.AUDIO -> LmsCard(modifier = Modifier.fillMaxWidth()) {
+            MaterialAudioPlayer(reference = material.mediaReference)
+        }
+
+        // No paper card behind the video: `VideoView` draws on its own surface, which a card's
+        // rounded corners can't clip, so the frame is its own black box.
+        MaterialType.VIDEO -> MaterialVideoPlayer(
+            reference = material.mediaReference,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp)),
+        )
+
+        MaterialType.MEET_LINK -> MeetLinkButton(url = material.mediaReference)
+    }
+}
+
+/**
+ * An embedded PDF preview. It sits in a page-shaped box because the screen itself scrolls — an
+ * unbounded PDF list inside a scrolling column has no height to lay out in — with a full-screen
+ * dialog for actually reading it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MaterialPdfCard(reference: String) {
+    var isFullScreen by remember { mutableStateOf(false) }
+
+    if (reference.isBlank()) {
+        LmsCard(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = "Berkas materi tidak tersedia.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(20.dp),
+            )
+        }
+        return
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LmsCard(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(3f / 4f),
+            ) {
+                PdfViewer(url = reference)
+            }
+        }
+        TextButton(
+            onClick = { isFullScreen = true },
+            modifier = Modifier.align(Alignment.End),
+        ) {
+            Icon(Icons.Filled.Fullscreen, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Buka layar penuh")
+        }
+    }
+
+    if (isFullScreen) {
         Dialog(
-            onDismissRequest = { pdfUrl = null },
+            onDismissRequest = { isFullScreen = false },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.surface,
                 topBar = {
                     TopAppBar(
-                        title = { Text("Lampiran") },
+                        title = { Text("Materi") },
                         navigationIcon = {
-                            IconButton(onClick = { pdfUrl = null }) {
+                            IconButton(onClick = { isFullScreen = false }) {
                                 Icon(Icons.Filled.Close, contentDescription = "Tutup")
                             }
                         },
                     )
                 },
-            ) { p ->
-                Box(Modifier.fillMaxSize().padding(p)) {
-                    PdfViewer(url = url)
+            ) { padding ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(padding),
+                ) {
+                    PdfViewer(url = reference)
                 }
             }
         }
@@ -350,60 +439,6 @@ private fun EmptyMaterialNote() {
 }
 
 @Composable
-private fun AttachmentItem(attachment: LmsAttachment, onClick: () -> Unit) {
-    val accent = MaterialTheme.colorScheme.primary
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(accent.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = attachment.type.displayIcon(),
-                    contentDescription = null,
-                    tint = accent,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = attachment.name.ifBlank { "Lampiran" },
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = attachment.type.label(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Filled.OpenInNew,
-                contentDescription = "Buka",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-    }
-}
-
-@Composable
 private fun MarkCompleteButton(isCompleted: Boolean, isLoading: Boolean, onClick: () -> Unit) {
     if (isCompleted) {
         Surface(
@@ -454,16 +489,17 @@ private fun MarkCompleteButton(isCompleted: Boolean, isLoading: Boolean, onClick
 }
 
 private fun MaterialType.displayIcon(): ImageVector = when (this) {
-    MaterialType.VIDEO -> Icons.Filled.PlayCircle
-    MaterialType.LINK -> Icons.Filled.Link
     MaterialType.TEXT -> Icons.AutoMirrored.Filled.Article
-    MaterialType.DOCUMENT, MaterialType.OTHER -> Icons.Filled.Description
+    MaterialType.PDF -> Icons.Filled.PictureAsPdf
+    MaterialType.AUDIO -> Icons.Filled.MusicNote
+    MaterialType.VIDEO -> Icons.Filled.PlayCircle
+    MaterialType.MEET_LINK -> Icons.Filled.VideoCall
 }
 
 private fun MaterialType.label(): String = when (this) {
-    MaterialType.VIDEO -> "Video"
-    MaterialType.LINK -> "Tautan"
     MaterialType.TEXT -> "Teks"
-    MaterialType.DOCUMENT -> "Dokumen"
-    MaterialType.OTHER -> "Berkas"
+    MaterialType.PDF -> "PDF"
+    MaterialType.AUDIO -> "Audio"
+    MaterialType.VIDEO -> "Video"
+    MaterialType.MEET_LINK -> "Pertemuan"
 }

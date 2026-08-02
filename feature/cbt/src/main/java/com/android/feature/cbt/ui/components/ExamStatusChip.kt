@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.theme.Error500
 import com.android.core.designsystem.theme.Info500
 import com.android.core.designsystem.theme.Secondary500
 import com.android.core.designsystem.theme.Success500
@@ -30,6 +31,10 @@ internal object ExamColors {
     val Warning = Warning700
     val Info = Info500
     val Muted = Secondary500
+
+    /** Reserved for the last hour before a window closes — nothing else on these screens is red,
+     *  so it keeps meaning "act now" rather than "warning" in general. */
+    val Danger = Error500
 }
 
 internal data class ExamStatusVisual(val label: String, val color: Color)
@@ -110,17 +115,9 @@ internal fun examListSection(displayStatus: ExamDisplayStatus, attemptStatus: Ex
     }
 }
 
-@Composable
-internal fun ExamStatusChip(
-    exam: Exam,
-    modifier: Modifier = Modifier,
-) {
-    val visual = exam.statusVisual()
-    StatusPill(label = visual.label, color = visual.color, modifier = modifier)
-}
-
-/** The pill shape behind [ExamStatusChip], factored out so screens without an [Exam] (the detail
- *  screen, which only has an [ExamStatusVisual] derived from nav args) can render the same chip. */
+/** The one status pill every CBT screen uses. Takes a label and a color rather than an [Exam] so
+ *  the detail screen, which only has an [ExamStatusVisual] derived from nav args, renders the same
+ *  chip as the list. */
 @Composable
 internal fun StatusPill(label: String, color: Color, modifier: Modifier = Modifier) {
     Text(

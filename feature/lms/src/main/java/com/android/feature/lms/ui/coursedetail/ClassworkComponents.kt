@@ -24,13 +24,14 @@ import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.automirrored.filled.DriveFileMove
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.VideoCall
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,10 +73,11 @@ import java.time.format.DateTimeParseException
 import kotlinx.coroutines.launch
 
 private fun MaterialType.rowIcon(): ImageVector = when (this) {
-    MaterialType.VIDEO -> Icons.Filled.PlayCircle
-    MaterialType.LINK -> Icons.Filled.Link
     MaterialType.TEXT -> Icons.AutoMirrored.Filled.Article
-    MaterialType.DOCUMENT, MaterialType.OTHER -> Icons.Filled.Description
+    MaterialType.PDF -> Icons.Filled.PictureAsPdf
+    MaterialType.AUDIO -> Icons.Filled.MusicNote
+    MaterialType.VIDEO -> Icons.Filled.PlayCircle
+    MaterialType.MEET_LINK -> Icons.Filled.VideoCall
 }
 
 /**
