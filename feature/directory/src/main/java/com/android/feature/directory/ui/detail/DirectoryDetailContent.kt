@@ -1,6 +1,9 @@
 package com.android.feature.directory.ui.detail
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,48 +14,50 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
-import com.android.core.designsystem.theme.Error
+import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.directory.domain.model.DirectoryRole
 import com.android.feature.directory.domain.model.DirectoryUserDetail
 import com.android.feature.directory.ui.components.DirectoryErrorState
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,268 +119,322 @@ fun DirectoryDetailContent(
     }
 }
 
+/**
+ * The record renders as one continuous sheet rather than a stack of floating cards: this is a
+ * school file, and a file reads as a document. Sections are separated by a rule and a heading, not
+ * by gaps and shadows, which also gives every value the full width of the screen — a long email or
+ * street address no longer breaks across three lines.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DetailBody(detail: DirectoryUserDetail, modifier: Modifier = Modifier) {
-    val sections = buildDetailSections(detail)
+    val blocks = remember(detail) { buildDetailBlocks(detail) }
+    val indexPosition = remember(blocks) { blocks.indexOfFirst { it is DetailBlock.Index } }
+    val entries = remember(blocks) {
+        blocks.mapIndexedNotNull { position, block ->
+            block.indexLabel()?.let { RecordIndexEntry(label = it, blockPosition = position) }
+        }
+    }
+
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    var indexHeightPx by remember { mutableIntStateOf(0) }
+
+    // Which part of the record the reader is in. Derived from what is actually on screen rather
+    // than stored, so it stays honest whether they got there by tapping the index or by scrolling.
+    // The pinned index itself is skipped, and so is a section peeking out from under it.
+    val activePosition by remember(entries, indexPosition) {
+        derivedStateOf {
+            val firstBelowIndex = listState.layoutInfo.visibleItemsInfo
+                .firstOrNull { it.index > indexPosition && it.offset + it.size > indexHeightPx }
+                ?.index
+                ?: return@derivedStateOf entries.firstOrNull()?.blockPosition
+            entries.lastOrNull { it.blockPosition <= firstBelowIndex }?.blockPosition
+                ?: entries.firstOrNull()?.blockPosition
+        }
+    }
 
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(bottom = 0.dp),
     ) {
-        item { DetailHeader(detail) }
-
-        if (!detail.account.active) {
-            item { DeactivatedBanner() }
-        }
-
-        if (detail.type == null) {
-            item {
-                NoticeCard(
-                    text = "Akun ini belum terhubung ke profil siswa, guru, atau tendik, " +
-                        "jadi hanya data akun yang tersedia.",
-                )
-            }
-        }
-
-        if (detail.rolesAvailable) {
-            item { RolesCard(detail.roles) }
-        }
-
-        items(sections, key = { it.title }) { section ->
-            SectionCard(section)
-        }
-
-        item { Spacer(Modifier.height(60.dp)) }
-    }
-}
-
-@Composable
-private fun DetailHeader(detail: DirectoryUserDetail) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .background(Primary.copy(alpha = 0.10f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                val image = detail.account.image
-                if (!image.isNullOrBlank()) {
-                    AsyncImage(
-                        model = image,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(64.dp)
-                            .background(Color.Transparent, CircleShape),
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Outlined.Person,
-                        contentDescription = null,
-                        tint = Primary,
-                        modifier = Modifier.size(30.dp),
+        blocks.forEachIndexed { position, block ->
+            when (block) {
+                is DetailBlock.Index -> stickyHeader(key = block.key) {
+                    RecordIndex(
+                        entries = entries,
+                        activePosition = activePosition,
+                        onSelect = { target ->
+                            scope.launch {
+                                // Land the section below the pinned index, not behind it.
+                                listState.animateScrollToItem(target, -indexHeightPx)
+                            }
+                        },
+                        modifier = Modifier.onSizeChanged { indexHeightPx = it.height },
                     )
                 }
-            }
 
-            Column(modifier = Modifier.padding(start = 14.dp)) {
-                Text(
-                    text = detail.account.name.ifBlank { "Tanpa nama" },
-                    fontFamily = CustomFontFamily,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = TextPrimaryLight,
-                )
-                Text(
-                    text = detail.type?.title ?: "Tanpa profil",
-                    fontFamily = CustomFontFamily,
-                    fontSize = 13.sp,
-                    color = TextSecondaryLight,
-                )
-                detail.account.email?.let {
-                    Text(
-                        text = it,
-                        fontFamily = CustomFontFamily,
-                        fontSize = 12.sp,
-                        color = TextSecondaryLight,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * A deactivated account is the single most consequential thing on this screen — it explains why the
- * person cannot sign in — so it gets its own banner rather than a row two sections down.
- */
-@Composable
-private fun DeactivatedBanner() {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Error.copy(alpha = 0.10f)),
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Block,
-                contentDescription = null,
-                tint = Error,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Text(
-                    text = "Akun nonaktif",
-                    fontFamily = CustomFontFamily,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Error,
-                )
-                Text(
-                    text = "Pengguna ini tidak dapat masuk ke aplikasi.",
-                    fontFamily = CustomFontFamily,
-                    fontSize = 12.sp,
-                    color = Error,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun NoticeCard(text: String) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-    ) {
-        Text(
-            text = text,
-            fontFamily = CustomFontFamily,
-            fontSize = 13.sp,
-            color = TextSecondaryLight,
-            modifier = Modifier.padding(14.dp),
-        )
-    }
-}
-
-/**
- * Read-only. Membership is written on the role resource under `manage:role`, which stays on the
- * web, so there is deliberately no affordance here.
- */
-@Composable
-private fun RolesCard(roles: List<DirectoryRole>) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = "Peran",
-                fontFamily = CustomFontFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimaryLight,
-            )
-            Spacer(Modifier.height(8.dp))
-            if (roles.isEmpty()) {
-                Text(
-                    text = "Belum ada peran yang diberikan.",
-                    fontFamily = CustomFontFamily,
-                    fontSize = 13.sp,
-                    color = TextSecondaryLight,
-                )
-            } else {
-                roles.forEach { role ->
-                    Row(
-                        modifier = Modifier.padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .background(roleColor(role.color) ?: Primary, CircleShape),
+                else -> item(key = block.key) {
+                    val isFirstAfterIndex = position == indexPosition + 1
+                    when (block) {
+                        is DetailBlock.Hero -> DirectoryDetailHero(block.detail)
+                        is DetailBlock.Deactivated -> DeactivatedNotice()
+                        is DetailBlock.NoProfile -> NoProfileNotice()
+                        is DetailBlock.Roles -> DirectoryRolesBlock(block.roles)
+                        is DetailBlock.Section -> SectionBlock(
+                            section = block.section,
+                            withTopRule = !isFirstAfterIndex,
                         )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = role.name,
-                            fontFamily = CustomFontFamily,
-                            fontSize = 13.sp,
-                            color = TextPrimaryLight,
-                        )
+
+                        is DetailBlock.Index -> Unit
                     }
                 }
             }
         }
+
+        // Closes the sheet so the record has a visible end rather than fading into the background.
+        item(key = "sheet-end") {
+            Column {
+                HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
+                Spacer(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(40.dp),
+                )
+            }
+        }
     }
 }
 
 /**
- * Roles carry the web's colour token (a hex string, or a name like "primary"). Only hex is
- * meaningful on Android; anything else falls back to the app's primary.
+ * The record's own table of contents.
+ *
+ * Sections with nothing filled in never reach this screen, so the index is not decoration: it is a
+ * true statement of what this particular person's record contains, and it tracks where the reader
+ * is while they scroll.
  */
-private fun roleColor(raw: String?): Color? {
-    val hex = raw?.trim()?.removePrefix("#")?.takeIf { it.length == 6 || it.length == 8 } ?: return null
-    return runCatching {
-        val value = hex.toLong(16)
-        if (hex.length == 6) Color(value or 0xFF000000L) else Color(value)
-    }.getOrNull()
+@Composable
+private fun RecordIndex(
+    entries: List<RecordIndexEntry>,
+    activePosition: Int?,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val stripState = rememberLazyListState()
+    val activeIndex = entries.indexOfFirst { it.blockPosition == activePosition }
+
+    LaunchedEffect(activeIndex) {
+        if (activeIndex >= 0) stripState.animateScrollToItem(activeIndex)
+    }
+
+    Column(modifier = modifier.background(BackgroundPaperLight)) {
+        LazyRow(
+            state = stripState,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            itemsIndexed(entries, key = { _, entry -> entry.blockPosition }) { position, entry ->
+                RecordIndexChip(
+                    label = entry.label,
+                    selected = position == activeIndex,
+                    onClick = { onSelect(entry.blockPosition) },
+                )
+            }
+        }
+        HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
+    }
 }
 
 @Composable
-private fun SectionCard(section: DetailSection) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+private fun RecordIndexChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val background by animateColorAsState(
+        targetValue = if (selected) Primary.copy(alpha = 0.12f) else Primary.copy(alpha = 0f),
+        label = "recordIndexChipBackground",
+    )
+    val content by animateColorAsState(
+        targetValue = if (selected) Primary else TextSecondaryLight,
+        label = "recordIndexChipContent",
+    )
+
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(20.dp))
+            .background(background)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = section.title,
-                fontFamily = CustomFontFamily,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimaryLight,
-            )
-            Spacer(Modifier.height(8.dp))
-            section.rows.forEach { row ->
-                Row(modifier = Modifier.padding(vertical = 5.dp)) {
-                    Text(
-                        text = row.label,
-                        fontFamily = CustomFontFamily,
-                        fontSize = 13.sp,
-                        color = TextSecondaryLight,
-                        modifier = Modifier.weight(0.9f),
-                    )
-                    Text(
-                        text = row.value.orEmpty(),
-                        fontFamily = CustomFontFamily,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = TextPrimaryLight,
-                        modifier = Modifier.weight(1.1f),
-                    )
-                }
+        Text(
+            text = label,
+            fontFamily = CustomFontFamily,
+            fontSize = 13.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = content,
+        )
+    }
+}
+
+/** A section's rule and eyebrow. Shared with the roles block. */
+@Composable
+fun SectionHeading(title: String, withTopRule: Boolean = true) {
+    if (withTopRule) {
+        HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
+    }
+    Text(
+        text = title.uppercase(),
+        fontFamily = CustomFontFamily,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.1.sp,
+        // Grey, not primary: the blue on this screen belongs to the identity and to the active
+        // index chip, which already names the section a reader is standing in.
+        color = TextSecondaryLight,
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp),
+    )
+}
+
+@Composable
+private fun SectionBlock(section: DetailSection, withTopRule: Boolean) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(BackgroundPaperLight),
+    ) {
+        SectionHeading(section.title, withTopRule = withTopRule)
+        section.rows.forEachIndexed { position, row ->
+            DetailRowItem(row)
+            if (position < section.rows.lastIndex) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 20.dp),
+                    color = DividerLight.copy(alpha = 0.5f),
+                    thickness = 0.5.dp,
+                )
             }
         }
+        Spacer(Modifier.height(14.dp))
     }
+}
+
+/**
+ * A record is read by hunting for a value, so the value always leads in size and weight and the
+ * label stays a quiet index into it.
+ *
+ * The layout follows the value: a short one (a date, a golongan darah, "Ya") sits beside its label
+ * and keeps the record tight; a long one (an email, a street) takes the full width below its label
+ * instead of breaking across three ragged lines. The reader never notices the rule — they only see
+ * a record that never wraps awkwardly and never wastes a screen.
+ */
+@Composable
+private fun DetailRowItem(row: DetailRow) {
+    val value = row.value.orEmpty()
+
+    if (value.length <= INLINE_VALUE_MAX_LENGTH) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = row.label,
+                fontFamily = CustomFontFamily,
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
+                color = TextSecondaryLight,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = value,
+                fontFamily = CustomFontFamily,
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextPrimaryLight,
+                modifier = Modifier
+                    .weight(1.05f)
+                    .padding(start = 12.dp),
+            )
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+        ) {
+            Text(
+                text = row.label,
+                fontFamily = CustomFontFamily,
+                fontSize = 12.5.sp,
+                color = TextSecondaryLight,
+            )
+            Spacer(Modifier.height(3.dp))
+            Text(
+                text = value,
+                fontFamily = CustomFontFamily,
+                fontSize = 14.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.Medium,
+                color = TextPrimaryLight,
+            )
+        }
+    }
+}
+
+/** Beyond this the value stops fitting the right-hand column on a narrow phone. */
+private const val INLINE_VALUE_MAX_LENGTH = 22
+
+// === Record structure ===
+
+private data class RecordIndexEntry(val label: String, val blockPosition: Int)
+
+private sealed interface DetailBlock {
+    val key: String
+
+    data class Hero(val detail: DirectoryUserDetail) : DetailBlock {
+        override val key = "hero"
+    }
+
+    data object Deactivated : DetailBlock {
+        override val key = "deactivated"
+    }
+
+    data object NoProfile : DetailBlock {
+        override val key = "no-profile"
+    }
+
+    /** The pinned table of contents. Sits after the identity, before the data. */
+    data object Index : DetailBlock {
+        override val key = "index"
+    }
+
+    data class Roles(val roles: List<DirectoryRole>) : DetailBlock {
+        override val key = "roles"
+    }
+
+    data class Section(val section: DetailSection) : DetailBlock {
+        override val key = "section-${section.title}"
+    }
+}
+
+/** Only the parts a reader can jump to appear in the index; the hero and the notices are context. */
+private fun DetailBlock.indexLabel(): String? = when (this) {
+    is DetailBlock.Roles -> "Peran"
+    is DetailBlock.Section -> section.title
+    else -> null
+}
+
+private fun buildDetailBlocks(detail: DirectoryUserDetail): List<DetailBlock> = buildList {
+    add(DetailBlock.Hero(detail))
+    if (!detail.account.active) add(DetailBlock.Deactivated)
+    if (detail.type == null) add(DetailBlock.NoProfile)
+    add(DetailBlock.Index)
+
+    val sections = buildDetailSections(detail)
+    // Roles belong to the account, so they follow it rather than opening the record.
+    sections.forEachIndexed { position, section ->
+        add(DetailBlock.Section(section))
+        if (position == 0 && detail.rolesAvailable) add(DetailBlock.Roles(detail.roles))
+    }
+    if (sections.isEmpty() && detail.rolesAvailable) add(DetailBlock.Roles(detail.roles))
 }

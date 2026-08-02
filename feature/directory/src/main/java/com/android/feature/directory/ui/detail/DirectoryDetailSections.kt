@@ -1,6 +1,7 @@
 package com.android.feature.directory.ui.detail
 
 import com.android.core.common.user.editor.ProfileOptions
+import com.android.core.common.user.editor.formatPhoneForDisplay
 import com.android.core.common.user.model.GuardianInfo
 import com.android.core.common.user.model.ParentInfo
 import com.android.core.common.user.model.UserAddress
@@ -130,7 +131,7 @@ private fun studentSections(
             DetailRow("Tanggal Lahir", profile.birthDate?.let(::formatDate)),
             DetailRow("Agama & Kepercayaan", ProfileOptions.labelFor(ProfileOptions.religion, profile.religion)),
             DetailRow("Golongan Darah", ProfileOptions.labelFor(ProfileOptions.bloodType, profile.bloodType)),
-            DetailRow("No. Telepon", profile.phone),
+            DetailRow("No. Telepon", profile.phone?.let(::formatPhoneForDisplay)),
             DetailRow("Kewarganegaraan", profile.nationality),
             DetailRow("Kebutuhan Khusus", ProfileOptions.labelsFor(ProfileOptions.specialNeeds, profile.specialNeeds)),
         ),
@@ -154,7 +155,7 @@ private fun studentSections(
             ),
             DetailRow("Jarak ke Sekolah", profile.distance?.let { "$it km" }),
             DetailRow("Waktu Tempuh", profile.travelTime?.let { "$it menit" }),
-            DetailRow("Telepon di Rumah", profile.landline),
+            DetailRow("Telepon di Rumah", profile.landline?.let(::formatPhoneForDisplay)),
             DetailRow("Bahasa di Rumah", profile.languageAtHome),
             DetailRow("Hobi", profile.hobby),
             DetailRow("Cita-cita", profile.dream),
@@ -240,8 +241,8 @@ private fun personnelSections(
             DetailRow("Tanggal Lahir", birthDate?.let(::formatDate)),
             DetailRow("Agama & Kepercayaan", ProfileOptions.labelFor(ProfileOptions.religion, religion)),
             DetailRow("Golongan Darah", ProfileOptions.labelFor(ProfileOptions.bloodType, bloodType)),
-            DetailRow("No. Telepon", phone),
-            DetailRow("Telepon Rumah", landline),
+            DetailRow("No. Telepon", phone?.let(::formatPhoneForDisplay)),
+            DetailRow("Telepon Rumah", landline?.let(::formatPhoneForDisplay)),
             DetailRow("Kewarganegaraan", nationality),
             DetailRow("Kebutuhan Khusus", ProfileOptions.labelsFor(ProfileOptions.specialNeeds, specialNeeds)),
         ),
@@ -302,7 +303,7 @@ private fun parentRows(prefix: String, parent: ParentInfo?): List<DetailRow> {
         DetailRow("Pendidikan $prefix", ProfileOptions.labelFor(ProfileOptions.parentEducation, parent.education)),
         DetailRow("Pekerjaan $prefix", ProfileOptions.labelFor(ProfileOptions.parentOccupation, parent.occupation)),
         DetailRow("Penghasilan $prefix", ProfileOptions.labelFor(ProfileOptions.parentIncome, parent.income)),
-        DetailRow("No. Telepon $prefix", parent.phone),
+        DetailRow("No. Telepon $prefix", parent.phone?.let(::formatPhoneForDisplay)),
     )
 }
 

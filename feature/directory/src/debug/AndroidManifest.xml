@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Debug-only harness so the Detail Pengguna layout can be rendered and screenshotted without a
+    signed-in session. Never merged into a release build.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name="com.android.feature.directory.debug.DirectoryDetailPreviewActivity"
+            android:exported="true"
+            android:label="Detail Pengguna (preview)"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+    </application>
+
+</manifest>
