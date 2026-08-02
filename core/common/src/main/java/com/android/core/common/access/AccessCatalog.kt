@@ -7,9 +7,17 @@ package com.android.core.common.access
  */
 object AccessCatalog {
     // Letters — CR-553 collapsed the old five (create/view/process/view-all/view-user) down to
-    // two independent permissions; `verify:letter` does not imply `submit:letter` or vice versa.
+    // two independent permissions, then CR-584 retired `verify:letter` and folded the reviewer
+    // duty into `manage:letter`. `manage` *is* a CASL wildcard action, so a holder of
+    // `manage:letter` also satisfies `submit:letter` — but not the other way round.
     val submitLetter = Access("submit", "letter") // raise a letter and see your own
-    val verifyLetter = Access("verify", "letter") // see everyone's letters, approve/reject/revise (web-only for now)
+    /**
+     * The single reviewer grant: see everyone's letters, approve/reject/ask for a revision, and
+     * delete a letter outright. Deletion is permanent and takes the applicant's attachments and the
+     * reviewer's result file with it (`DELETE /api/letters/{letterId}`, CR-583), which is why it
+     * sits on `manage` rather than the retired `verify:letter`.
+     */
+    val manageLetter = Access("manage", "letter")
 
     // Attendance — action names match Core's post-AND-60 permission scheme (CR-504:
     // submit/read/manage attendance), not the old create/read/update one.

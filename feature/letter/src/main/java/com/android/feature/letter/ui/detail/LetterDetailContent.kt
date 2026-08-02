@@ -11,11 +11,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -56,6 +59,9 @@ fun LetterDetailContent(
     onRefresh: () -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToRevise: (String) -> Unit,
+    onRequestDelete: () -> Unit,
+    onDismissDelete: () -> Unit,
+    onConfirmDelete: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -77,6 +83,30 @@ fun LetterDetailContent(
                             contentDescription = "Kembali",
                             tint = TextPrimaryLight
                         )
+                    }
+                },
+                actions = {
+                    // Deleting takes the attachments and the signed result with it, so the action
+                    // only shows for a `manage:letter` holder — and only once the letter has loaded.
+                    if (uiState.canDeleteLetter && uiState.letter != null) {
+                        IconButton(
+                            onClick = onRequestDelete,
+                            enabled = !uiState.isDeleting
+                        ) {
+                            if (uiState.isDeleting) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Error
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_trash_24),
+                                    contentDescription = "Hapus surat",
+                                    tint = Error
+                                )
+                            }
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -116,6 +146,67 @@ fun LetterDetailContent(
             }
         }
     }
+
+    if (uiState.isDeleteDialogVisible) {
+        DeleteLetterDialog(
+            subject = uiState.letter?.subject,
+            onDismiss = onDismissDelete,
+            onConfirm = onConfirmDelete
+        )
+    }
+}
+
+@Composable
+private fun DeleteLetterDialog(
+    subject: String?,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = BackgroundPaperLight,
+        title = {
+            Text(
+                text = "Hapus Surat?",
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = CustomFontFamily,
+                color = TextPrimaryLight
+            )
+        },
+        text = {
+            Text(
+                text = buildString {
+                    append("Surat ")
+                    if (!subject.isNullOrBlank()) append("\"$subject\" ")
+                    append(
+                        "akan dihapus permanen beserta lampiran pemohon dan berkas hasil peninjau. " +
+                            "Tindakan ini tidak bisa dibatalkan."
+                    )
+                },
+                fontFamily = CustomFontFamily,
+                color = TextSecondaryLight
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = "Hapus",
+                    color = Error,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = CustomFontFamily
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = "Batal",
+                    color = TextSecondaryLight,
+                    fontFamily = CustomFontFamily
+                )
+            }
+        }
+    )
 }
 
 @Composable

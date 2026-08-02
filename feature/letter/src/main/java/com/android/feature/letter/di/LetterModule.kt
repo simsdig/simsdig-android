@@ -4,6 +4,7 @@ import com.android.feature.letter.data.remote.LetterApiService
 import com.android.feature.letter.data.repository.LetterRepositoryImpl
 import com.android.feature.letter.domain.repository.LetterRepository
 import com.android.feature.letter.domain.usecase.CreateLetterUseCase
+import com.android.feature.letter.domain.usecase.DeleteLetterUseCase
 import com.android.feature.letter.domain.usecase.GetAvailableLetterTypesUseCase
 import com.android.feature.letter.domain.usecase.GetLetterDetailUseCase
 import com.android.feature.letter.domain.usecase.GetListrecipientsUseCase
@@ -39,9 +40,10 @@ val letterModule = module {
     factory { GetLetterDetailUseCase(get()) }
     factory { GetListrecipientsUseCase(get()) }
     factory { UpdateLetterUseCase(get()) }
+    factory { DeleteLetterUseCase(get()) }
 
     viewModel { LetterListViewModel(get(), get(), get()) }
-    viewModel { LetterDetailViewModel(get()) }
+    viewModel { LetterDetailViewModel(get(), get(), get()) }
     viewModel {
         LetterCreateViewModel(get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")))
     }

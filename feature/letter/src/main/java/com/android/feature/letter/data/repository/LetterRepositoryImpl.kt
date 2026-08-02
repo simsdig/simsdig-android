@@ -186,6 +186,28 @@ class LetterRepositoryImpl(
         }
     }
 
+    override suspend fun deleteLetter(letterId: String): Resource<Unit> {
+        return try {
+            val response = apiService.deleteLetter(letterId)
+
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
+            }
+
+            // A 204 carries no body — `isSuccessful` above is the whole success signal, there is
+            // nothing to unwrap or check a `success` flag on.
+            invalidateCache()
+            Resource.Success(Unit)
+        } catch (e: IOException) {
+            Resource.Error(ErrorMessages.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
+    }
+
     private fun isCacheValid(): Boolean {
         return cachedLetters != null && (System.currentTimeMillis() - cacheTimestamp) < cacheValidityDuration
     }
