@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.directory.domain.DirectoryChangeSignal
 import com.android.feature.directory.domain.model.DirectoryKind
 import com.android.feature.directory.domain.usecase.GetDirectoryPersonDetailUseCase
@@ -83,7 +84,10 @@ class DirectoryDetailViewModel(
                     is Resource.Error -> {
                         _uiState.update { it.copy(loading = false, refreshing = false, error = result.message) }
                         _effect.trySend(
-                            DirectoryDetailEffect.ShowToast(result.message ?: "Gagal memuat data pengguna"),
+                            DirectoryDetailEffect.ShowToast(
+                                result.message ?: "Gagal memuat data pengguna",
+                                ToastType.ERROR,
+                            ),
                         )
                     }
 

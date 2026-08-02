@@ -3,6 +3,7 @@ package com.android.feature.directory.ui.list
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.directory.domain.DirectoryChangeSignal
 import com.android.feature.directory.domain.model.DirectoryKind
 import com.android.feature.directory.domain.model.DirectoryPerson
@@ -184,6 +185,7 @@ class DirectoryListViewModel(
                     _effect.trySend(
                         DirectoryListEffect.ShowToast(
                             result.message ?: "Gagal memuat data ${state.kind.title.lowercase()}",
+                            ToastType.ERROR,
                         ),
                     )
                 }

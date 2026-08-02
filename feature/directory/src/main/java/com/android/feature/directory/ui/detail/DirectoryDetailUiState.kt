@@ -1,5 +1,6 @@
 package com.android.feature.directory.ui.detail
 
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.directory.domain.model.DirectoryUserDetail
 
 data class DirectoryDetailUiState(
@@ -14,5 +15,8 @@ data class DirectoryDetailUiState(
 }
 
 sealed interface DirectoryDetailEffect {
-    data class ShowToast(val message: String) : DirectoryDetailEffect
+    data class ShowToast(
+        val message: String,
+        val type: ToastType = ToastType.INFO,
+    ) : DirectoryDetailEffect
 }

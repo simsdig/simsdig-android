@@ -30,7 +30,8 @@ fun DirectoryDetailScreen(
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {
-                is DirectoryDetailEffect.ShowToast -> ToastManager.showToast(effect.message)
+                is DirectoryDetailEffect.ShowToast ->
+                    ToastManager.showToast(message = effect.message, type = effect.type)
             }
         }
     }

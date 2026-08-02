@@ -5,6 +5,7 @@ import com.android.core.common.user.editor.FieldSection
 import com.android.core.common.user.model.LocationItem
 import com.android.core.common.user.model.LocationLevel
 import com.android.core.common.user.model.UserAddress
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.directory.domain.model.DirectoryKind
 import com.android.feature.directory.domain.model.DirectoryUserDetail
 
@@ -86,6 +87,15 @@ data class DirectoryEditUiState(
 }
 
 sealed interface DirectoryEditEffect {
-    data class ShowToast(val message: String, val isError: Boolean = false) : DirectoryEditEffect
+    /**
+     * [type] rides along rather than being inferred at the screen: a save that succeeded and one
+     * that was rejected must not both arrive as the same blue INFO bar, and only the ViewModel
+     * knows which happened.
+     */
+    data class ShowToast(
+        val message: String,
+        val type: ToastType = ToastType.INFO,
+    ) : DirectoryEditEffect
+
     data object Saved : DirectoryEditEffect
 }

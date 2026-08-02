@@ -3,6 +3,7 @@ package com.android.feature.directory.ui.list
 import com.android.feature.directory.domain.model.DirectoryKind
 import com.android.feature.directory.domain.model.DirectoryPerson
 import com.android.core.common.user.editor.ProfileOption
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.directory.domain.model.Gender
 
 data class DirectoryListUiState(
@@ -29,5 +30,8 @@ data class DirectoryListUiState(
 /** One-off UI effects. User intents are plain public functions on the ViewModel. */
 sealed interface DirectoryListEffect {
     data class NavigateToDetail(val profileId: String, val userId: String) : DirectoryListEffect
-    data class ShowToast(val message: String) : DirectoryListEffect
+    data class ShowToast(
+        val message: String,
+        val type: ToastType = ToastType.INFO,
+    ) : DirectoryListEffect
 }

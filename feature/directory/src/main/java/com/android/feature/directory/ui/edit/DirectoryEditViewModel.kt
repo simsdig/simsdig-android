@@ -22,6 +22,7 @@ import com.android.core.common.user.model.LocationLevel
 import com.android.core.common.user.model.UserAddress
 import com.android.core.common.user.model.UserInfo
 import com.android.core.common.user.model.UserProfile
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.directory.domain.DirectoryChangeSignal
 import com.android.feature.directory.domain.model.DirectoryAccount
 import com.android.feature.directory.domain.model.DirectoryKind
@@ -280,14 +281,17 @@ class DirectoryEditViewModel(
             val reason = blocking.validator(blocking.value)
             _uiState.update { it.copy(fieldErrors = it.fieldErrors + (blocking.id to reason.orEmpty())) }
             _effect.trySend(
-                DirectoryEditEffect.ShowToast("${blocking.label}: $reason", isError = true),
+                DirectoryEditEffect.ShowToast("${blocking.label}: $reason", ToastType.WARNING),
             )
             selectField(blocking.id)
             return
         }
 
         if (!factory.hasChanges()) {
-            _effect.trySend(DirectoryEditEffect.ShowToast("Tidak ada perubahan untuk disimpan"))
+            // Neither a success nor a failure — nothing was sent, so neither colour would be true.
+            _effect.trySend(
+                DirectoryEditEffect.ShowToast("Tidak ada perubahan untuk disimpan", ToastType.INFO),
+            )
             return
         }
 
@@ -302,7 +306,12 @@ class DirectoryEditViewModel(
                         // The list this screen was opened from is a cached page; without this it
                         // would still show the old name on the way back.
                         changes.notifyChanged()
-                        _effect.trySend(DirectoryEditEffect.ShowToast("Perubahan tersimpan"))
+                        _effect.trySend(
+                            DirectoryEditEffect.ShowToast(
+                                "Perubahan ${state.kind.title.lowercase()} berhasil disimpan",
+                                ToastType.SUCCESS,
+                            ),
+                        )
                         _effect.trySend(DirectoryEditEffect.Saved)
                     }
 
@@ -315,8 +324,10 @@ class DirectoryEditViewModel(
                         _uiState.update { it.copy(fieldErrors = mapped) }
                         _effect.trySend(
                             DirectoryEditEffect.ShowToast(
+                                // Core's own message, which on a duplicate NISN/NIPD/NIK says which
+                                // one clashed — worth more than a generic "gagal menyimpan".
                                 result.message ?: "Gagal menyimpan perubahan",
-                                isError = true,
+                                ToastType.ERROR,
                             ),
                         )
                         // Land on the first rejected input rather than leaving the operator to hunt
@@ -362,7 +373,7 @@ class DirectoryEditViewModel(
                         _effect.trySend(
                             DirectoryEditEffect.ShowToast(
                                 result.message ?: "Gagal memuat data pengguna",
-                                isError = true,
+                                ToastType.ERROR,
                             ),
                         )
                     }

@@ -57,9 +57,12 @@ fun DirectoryEditScreen(
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {
-                is DirectoryEditEffect.ShowToast -> ToastManager.showToast(effect.message)
+                is DirectoryEditEffect.ShowToast ->
+                    ToastManager.showToast(message = effect.message, type = effect.type)
+
                 // Popping back is the whole "refresh the detail screen" story: the detail
-                // ViewModel is listening to DirectoryChangeSignal and refetches on its own.
+                // ViewModel is listening to DirectoryChangeSignal and refetches on its own. The
+                // success toast outlives the pop — GlobalToast is mounted at the app root, not here.
                 DirectoryEditEffect.Saved -> navController.popBackStack()
             }
         }
