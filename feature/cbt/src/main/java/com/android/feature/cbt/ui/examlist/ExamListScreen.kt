@@ -49,6 +49,8 @@ fun ExamListScreen(
         onBack = { navController.popBackStack() },
         onRefresh = viewModel::refresh,
         onRetry = viewModel::refresh,
+        onQueryChange = viewModel::onQueryChange,
+        onClearSearch = viewModel::clearSearch,
         onExamClick = viewModel::onExamClick,
         modifier = modifier,
     )

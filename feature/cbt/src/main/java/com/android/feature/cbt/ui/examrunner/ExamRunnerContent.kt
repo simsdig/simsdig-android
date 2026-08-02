@@ -1,7 +1,10 @@
 package com.android.feature.cbt.ui.examrunner
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -178,6 +181,13 @@ fun ExamRunnerContent(
                             enabled = !uiState.isLocked,
                             onResponseChange = { onResponseChange(question.id, it) },
                             onShowNavigator = { showNavigator = true },
+                        )
+                        // Floats over the content rather than sitting in the scrolling column: the
+                        // autosave status comes and goes on its own debounce, and inline it shoved
+                        // the question card down and back up while the student was reading it.
+                        SaveStatusPill(
+                            uiState = uiState,
+                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
                         )
                     }
                     RunnerNavigationBar(
@@ -427,7 +437,10 @@ private fun RunnerBody(
             .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Dimens.CONTENT_VERTICAL_PADDING),
         verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING),
     ) {
-        if (uiState.isLocked) {
+        // A submit in flight freezes answering but isn't a lock reason of its own: the question stays
+        // on screen (the confirmation dialog is already showing its own progress) instead of being
+        // swapped for a lock banner the student never asked to see.
+        if (uiState.isLocked && !uiState.isSubmitting) {
             val (lockIcon, lockColor, lockMessage) = when {
                 uiState.isAppSwitchLocked -> Triple(
                     Icons.Filled.Lock,
@@ -435,7 +448,6 @@ private fun RunnerBody(
                     "Ujian dikunci karena kamu melebihi batas keluar dari aplikasi. Hubungi pengawas ujian untuk membuka kembali.",
                 )
                 uiState.isSubmitted -> Triple(Icons.Filled.CheckCircle, Success500, "Ujian sudah kamu selesaikan.")
-                uiState.isSubmitting -> Triple(Icons.Filled.Lock, Primary, "Mengirim jawaban akhir...")
                 uiState.isTimeUp -> Triple(Icons.Filled.Lock, Error, "Waktu ujian telah habis. Jawaban tidak bisa diubah lagi.")
                 uiState.autosaveBlocked -> Triple(
                     Icons.Filled.Lock,
@@ -455,22 +467,6 @@ private fun RunnerBody(
                 Icon(imageVector = lockIcon, contentDescription = null, tint = lockColor, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(text = lockMessage, style = MaterialTheme.typography.bodySmall, color = lockColor)
-            }
-        } else if (uiState.isSaving || uiState.saveError != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (uiState.isSaving) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(12.dp),
-                        strokeWidth = 1.5.dp,
-                        color = TextSecondaryLight,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(text = "Menyimpan jawaban...", style = MaterialTheme.typography.labelSmall, color = TextSecondaryLight)
-                } else {
-                    Icon(imageVector = Icons.Filled.ErrorOutline, contentDescription = null, tint = Error, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(text = uiState.saveError.orEmpty(), style = MaterialTheme.typography.labelSmall, color = Error)
-                }
             }
         }
 
@@ -533,6 +529,51 @@ private fun RunnerBody(
                 response = response,
                 enabled = enabled,
                 onResponseChange = onResponseChange,
+            )
+        }
+    }
+}
+
+/**
+ * Autosave status, as a pill floating over the question instead of a row inside it — see the call
+ * site for why. Fades rather than appearing outright, since it's ambient reassurance and not
+ * something the student needs to look at: only a failure is worth reading, and that one stays up
+ * until the next save succeeds.
+ */
+@Composable
+private fun SaveStatusPill(uiState: ExamRunnerUiState, modifier: Modifier = Modifier) {
+    val hasError = uiState.saveError != null
+    AnimatedVisibility(
+        visible = !uiState.isLocked && (uiState.isSaving || hasError),
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier,
+    ) {
+        val color = if (hasError) Error else TextSecondaryLight
+        val shape = RoundedCornerShape(999.dp)
+        Row(
+            modifier = Modifier
+                .clip(shape)
+                .background(BackgroundPaperLight)
+                .border(width = 1.dp, color = DividerLight, shape = shape)
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (hasError) {
+                Icon(
+                    imageVector = Icons.Filled.ErrorOutline,
+                    contentDescription = null,
+                    tint = Error,
+                    modifier = Modifier.size(14.dp),
+                )
+            } else {
+                CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.5.dp, color = color)
+            }
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = uiState.saveError ?: "Menyimpan jawaban...",
+                style = MaterialTheme.typography.labelSmall,
+                color = color,
             )
         }
     }

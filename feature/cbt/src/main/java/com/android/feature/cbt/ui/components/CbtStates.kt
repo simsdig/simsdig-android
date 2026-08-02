@@ -24,13 +24,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Friendly, consistent empty state for the CBT feature. */
+/**
+ * Friendly, consistent empty state for the CBT feature. [action] is for the dead ends the student
+ * put themselves in — a search with no hits — where the screen should offer the way back out
+ * rather than just describing the emptiness.
+ */
 @Composable
 internal fun CbtEmptyState(
     icon: ImageVector,
     title: String,
     message: String,
     modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null,
 ) {
     Column(
         modifier = modifier
@@ -64,6 +69,10 @@ internal fun CbtEmptyState(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        if (action != null) {
+            Spacer(Modifier.height(10.dp))
+            action()
+        }
     }
 }
 

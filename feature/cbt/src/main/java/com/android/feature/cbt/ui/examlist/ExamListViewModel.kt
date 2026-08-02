@@ -37,6 +37,10 @@ class ExamListViewModel(
 
     fun refresh() = load(refresh = true)
 
+    fun onQueryChange(query: String) = _uiState.update { it.copy(query = query) }
+
+    fun clearSearch() = _uiState.update { it.copy(query = "") }
+
     /** Always opens the detail screen first — it decides start/resume/result from there (AND-48). */
     fun onExamClick(exam: Exam) {
         _effect.trySend(

@@ -7,6 +7,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -20,8 +22,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -29,9 +34,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.core.designsystem.components.toast.ToastType
+import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
+import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.TextPrimaryLight
+import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.navigation.CbtRoutes
 import com.android.feature.cbt.ui.components.permission.LocationPermissionHandler
@@ -92,6 +103,31 @@ private fun Activity.setExamFilterObscuredTouches(enabled: Boolean) {
     window.decorView.filterTouchesWhenObscured = enabled
 }
 
+/* The runner's two confirmations are the only dialogs a student meets mid-exam, and M3's defaults
+ * pull `surfaceContainerHigh` — a tone this app's scheme never defines — so they arrived in baseline
+ * Material colors next to the runner's own palette. These put them back on the design system. */
+
+@Composable
+private fun DialogTitle(text: String) {
+    Text(
+        text = text,
+        fontFamily = CustomFontFamily,
+        fontWeight = FontWeight.Bold,
+        fontSize = 16.sp,
+        color = TextPrimaryLight,
+    )
+}
+
+@Composable
+private fun DialogBody(text: String) {
+    Text(text = text, fontFamily = CustomFontFamily, fontSize = 13.sp, color = TextSecondaryLight)
+}
+
+@Composable
+private fun DialogAction(text: String, color: Color) {
+    Text(text = text, fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold, color = color)
+}
+
 @Composable
 fun ExamRunnerScreen(
     navController: NavController,
@@ -118,8 +154,9 @@ fun ExamRunnerScreen(
         }
 
         // Fullscreen + screen pinning only while an attempt is actually being sat — not during
-        // loading/error, and released the instant it's locked/submitted so the student isn't stuck
-        // pinned on what's about to become the result placeholder.
+        // loading/error, and released the instant it's locked or the student taps finish: pinning
+        // is what makes the phone feel seized, so it comes off as soon as answering is over rather
+        // than waiting for the server. The screen itself stays put — only the mode changes.
         val examActive = !uiState.isLoading && uiState.error == null && !uiState.isLocked
         LaunchedEffect(examActive) {
             activity?.setExamFullscreen(examActive)
@@ -199,16 +236,20 @@ fun ExamRunnerScreen(
         if (showExitConfirm) {
             AlertDialog(
                 onDismissRequest = { showExitConfirm = false },
-                title = { Text("Keluar dari ujian?") },
-                text = { Text("Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.") },
+                containerColor = BackgroundPaperLight,
+                shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS),
+                title = { DialogTitle("Keluar dari ujian?") },
+                text = { DialogBody("Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.") },
                 confirmButton = {
                     TextButton(onClick = {
                         showExitConfirm = false
                         navController.popBackStack()
-                    }) { Text("Keluar") }
+                    }) { DialogAction(text = "Keluar", color = Error) }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showExitConfirm = false }) { Text("Batal") }
+                    TextButton(onClick = { showExitConfirm = false }) {
+                        DialogAction(text = "Batal", color = TextSecondaryLight)
+                    }
                 },
             )
         }
@@ -217,10 +258,12 @@ fun ExamRunnerScreen(
             val unanswered = uiState.unansweredCount
             AlertDialog(
                 onDismissRequest = { if (!uiState.isSubmitting) showFinishConfirm = false },
-                title = { Text("Selesaikan ujian?") },
+                containerColor = BackgroundPaperLight,
+                shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS),
+                title = { DialogTitle("Selesaikan ujian?") },
                 text = {
                     Column {
-                        Text(
+                        DialogBody(
                             if (unanswered > 0) {
                                 "Masih ada $unanswered soal yang belum kamu jawab. Setelah diselesaikan, jawaban tidak bisa diubah lagi."
                             } else {
@@ -229,21 +272,35 @@ fun ExamRunnerScreen(
                         )
                         if (uiState.submitError != null) {
                             Spacer(Modifier.height(8.dp))
-                            Text(text = uiState.submitError.orEmpty(), color = Error, style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                text = uiState.submitError.orEmpty(),
+                                color = Error,
+                                fontFamily = CustomFontFamily,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
                         }
                     }
                 },
                 confirmButton = {
                     TextButton(onClick = viewModel::submit, enabled = !uiState.isSubmitting) {
                         if (uiState.isSubmitting) {
-                            CircularProgressIndicator(modifier = Modifier.height(16.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = Primary,
+                            )
                         } else {
-                            Text(if (uiState.submitError != null) "Coba lagi" else "Ya, selesaikan")
+                            DialogAction(
+                                text = if (uiState.submitError != null) "Coba lagi" else "Ya, selesaikan",
+                                color = Primary,
+                            )
                         }
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showFinishConfirm = false }, enabled = !uiState.isSubmitting) { Text("Batal") }
+                    TextButton(onClick = { showFinishConfirm = false }, enabled = !uiState.isSubmitting) {
+                        DialogAction(text = "Batal", color = TextSecondaryLight)
+                    }
                 },
             )
         }

@@ -6,6 +6,8 @@ import com.android.feature.cbt.domain.model.ExamDisplayStatus
 
 data class ExamDetailUiState(
     val isLoading: Boolean = true,
+    /** Pull-to-refresh, as distinct from [isLoading]: the loaded exam stays on screen underneath. */
+    val refreshing: Boolean = false,
     val error: String? = null,
     val exam: ExamDetail? = null,
     /** Carried over from the exam list nav args — known before [exam] loads, used for the CTA. */

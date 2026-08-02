@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +96,7 @@ fun ExamDetailContent(
     uiState: ExamDetailUiState,
     onBack: () -> Unit,
     onRetry: () -> Unit,
+    onRefresh: () -> Unit,
     onPrimaryAction: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -123,37 +126,44 @@ fun ExamDetailContent(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight),
             )
         },
+        // In the Scaffold's own bottomBar slot rather than stacked inside the content column: the
+        // slot reaches the screen edge, so the bar's surface paints behind the navigation bar
+        // instead of leaving a strip of page background under it. The bar lifts its own content off
+        // the gesture area (`navigationBarsPadding`), matching AttendanceActionBar. Emitting nothing
+        // while the exam is still loading keeps the bottom inset on the loading/error states.
+        bottomBar = {
+            if (uiState.exam != null) {
+                ExamDetailActionBar(uiState = uiState, onPrimaryAction = onPrimaryAction)
+            }
+        },
     ) { innerPadding ->
-        Column(
+        PullToRefreshBox(
+            isRefreshing = uiState.refreshing,
+            onRefresh = onRefresh,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
         ) {
             when {
                 uiState.isLoading && uiState.exam == null -> Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
                     CircularProgressIndicator(color = Primary)
                 }
 
                 uiState.error != null && uiState.exam == null -> Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
                 ) {
                     CbtErrorState(message = uiState.error, onRetry = onRetry)
                 }
 
-                uiState.exam != null -> {
-                    Box(modifier = Modifier.weight(1f)) {
-                        ExamDetailBody(
-                            exam = uiState.exam,
-                            displayStatus = uiState.displayStatus,
-                            attemptStatus = uiState.attemptStatus,
-                        )
-                    }
-                    ExamDetailActionBar(uiState = uiState, onPrimaryAction = onPrimaryAction)
-                }
+                uiState.exam != null -> ExamDetailBody(
+                    exam = uiState.exam,
+                    displayStatus = uiState.displayStatus,
+                    attemptStatus = uiState.attemptStatus,
+                )
 
                 else -> Unit
             }
@@ -465,6 +475,7 @@ private fun ExamDetailActionBar(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = 16.dp),
         ) {
             if (uiState.startError != null) {

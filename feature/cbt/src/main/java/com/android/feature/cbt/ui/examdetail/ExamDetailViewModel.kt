@@ -52,18 +52,40 @@ class ExamDetailViewModel(
 
     fun retry() = load()
 
-    private fun load() {
+    /** Pull-to-refresh. Worth having here and not just on the list: `displayStatus` is recomputed
+     *  server-side against the clock, so this is how a student waiting on a scheduled exam sees the
+     *  start button appear without backing out. */
+    fun refresh() = load(refreshing = true)
+
+    private fun load(refreshing: Boolean = false) {
         viewModelScope.launch {
             getExamDetail(examId).collect { result ->
                 when (result) {
-                    is Resource.Loading -> _uiState.update { it.copy(isLoading = true, error = null) }
+                    is Resource.Loading -> _uiState.update {
+                        it.copy(isLoading = !refreshing, refreshing = refreshing, error = null)
+                    }
 
                     is Resource.Success -> _uiState.update {
-                        it.copy(isLoading = false, exam = result.data, error = null)
+                        it.copy(
+                            isLoading = false,
+                            refreshing = false,
+                            exam = result.data,
+                            // The nav arg is the list's snapshot, taken whenever that screen last
+                            // loaded; the fetched exam carries the server's own recomputed status,
+                            // which is the one the CTA should follow.
+                            displayStatus = result.data?.displayStatus ?: it.displayStatus,
+                            error = null,
+                        )
                     }
 
                     is Resource.Error -> _uiState.update {
-                        it.copy(isLoading = false, error = result.message)
+                        // A failed refresh leaves the exam already on screen alone — the error state
+                        // is for a first load that has nothing to show.
+                        it.copy(
+                            isLoading = false,
+                            refreshing = false,
+                            error = if (it.exam == null) result.message else it.error,
+                        )
                     }
 
                     else -> Unit

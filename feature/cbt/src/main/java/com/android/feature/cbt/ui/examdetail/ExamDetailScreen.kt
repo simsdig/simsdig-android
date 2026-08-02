@@ -67,6 +67,7 @@ fun ExamDetailScreen(
         uiState = uiState,
         onBack = { navController.popBackStack() },
         onRetry = viewModel::retry,
+        onRefresh = viewModel::refresh,
         onPrimaryAction = viewModel::onPrimaryAction,
         modifier = modifier,
     )
