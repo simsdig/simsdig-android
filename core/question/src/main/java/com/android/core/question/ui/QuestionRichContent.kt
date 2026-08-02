@@ -1,7 +1,8 @@
-package com.android.feature.cbt.ui.util
+package com.android.core.question.ui
 
 /**
- * One piece of a sanitized rich-text field coming from the exam authoring UI (CR-579).
+ * One piece of a sanitized rich-text field coming from the question authoring UI (CR-579) — shared by
+ * exams and quizzes, which speak the same Question JSON contract.
  *
  * The wire format never changed — a question stem and every `content.options[].text` is still a
  * single HTML string. What changed is what it may hold: besides inline formatting it can now carry
@@ -9,19 +10,19 @@ package com.android.feature.cbt.ui.util
  * formula as nothing at all, so the string is split into nodes and each kind is rendered by the
  * composable that fits it.
  */
-sealed interface ExamRichNode {
+sealed interface RichNode {
     /** A run of HTML with only inline/text markup left in it (`<p>`, `<strong>`, lists, …). */
-    data class Html(val html: String) : ExamRichNode
+    data class Html(val html: String) : RichNode
 
     /** An `<img>` whose `src` points at storage. [alt] is the author's alt text, when present. */
-    data class Image(val src: String, val alt: String?) : ExamRichNode
+    data class Image(val src: String, val alt: String?) : RichNode
 
     /** The LaTeX source lifted out of a `data-latex` attribute; the span's own body is always empty. */
-    data class Formula(val latex: String) : ExamRichNode
+    data class Formula(val latex: String) : RichNode
 }
 
-/** Splits sanitized exam HTML into renderable [ExamRichNode]s, and flattens it for plain-text uses. */
-internal object ExamRichContent {
+/** Splits sanitized question HTML into renderable [RichNode]s, and flattens it for plain-text uses. */
+object QuestionRichContent {
 
     private val IMG = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
 
@@ -37,14 +38,14 @@ internal object ExamRichContent {
      * [html] as a node list, in document order. Returns an empty list when there is nothing to show;
      * callers that must not collapse (an option row) size themselves rather than relying on content.
      */
-    fun parse(html: String): List<ExamRichNode> {
+    fun parse(html: String): List<RichNode> {
         if (html.isBlank()) return emptyList()
 
         val specials = (IMG.findAll(html) + LATEX_SPAN.findAll(html))
             .sortedBy { it.range.first }
             .toList()
 
-        val nodes = mutableListOf<ExamRichNode>()
+        val nodes = mutableListOf<RichNode>()
         var cursor = 0
         for (match in specials) {
             // A later match can overlap an earlier one only if the HTML is malformed; skip it.
@@ -53,10 +54,10 @@ internal object ExamRichContent {
             val value = match.value
             if (value.startsWith("<img", ignoreCase = true)) {
                 val src = attribute(value, "src")
-                if (!src.isNullOrBlank()) nodes += ExamRichNode.Image(src, attribute(value, "alt"))
+                if (!src.isNullOrBlank()) nodes += RichNode.Image(src, attribute(value, "alt"))
             } else {
                 val latex = decodeEntities(match.groupValues[1].drop(1).dropLast(1)).trim()
-                if (latex.isNotEmpty()) nodes += ExamRichNode.Formula(latex)
+                if (latex.isNotEmpty()) nodes += RichNode.Formula(latex)
             }
             cursor = match.range.last + 1
         }
@@ -72,8 +73,8 @@ internal object ExamRichContent {
     /** True when [html] holds no text, no image and no formula, i.e. rendering it would show nothing. */
     fun isEmpty(html: String): Boolean = parse(html).isEmpty()
 
-    private fun addHtml(nodes: MutableList<ExamRichNode>, chunk: String) {
-        if (plainText(chunk).isNotEmpty()) nodes += ExamRichNode.Html(chunk)
+    private fun addHtml(nodes: MutableList<RichNode>, chunk: String) {
+        if (plainText(chunk).isNotEmpty()) nodes += RichNode.Html(chunk)
     }
 
     private fun attribute(tag: String, name: String): String? {

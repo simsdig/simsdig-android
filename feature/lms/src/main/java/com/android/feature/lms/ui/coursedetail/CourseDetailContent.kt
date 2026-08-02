@@ -64,6 +64,7 @@ fun CourseDetailContent(
     onSelectTab: (CourseTab) -> Unit,
     onOpenMaterial: (String) -> Unit,
     onOpenAssignment: (String) -> Unit,
+    onOpenQuiz: (String) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -117,6 +118,7 @@ fun CourseDetailContent(
                 listState = listState,
                 onOpenMaterial = onOpenMaterial,
                 onOpenAssignment = onOpenAssignment,
+                onOpenQuiz = onOpenQuiz,
                 onSelectTab = onSelectTab,
                 onOpenTopic = { topicId ->
                     pendingTopicScroll = topicId
@@ -134,6 +136,7 @@ fun CourseDetailContent(
                 onScrolledToTopic = { pendingTopicScroll = null },
                 onOpenMaterial = onOpenMaterial,
                 onOpenAssignment = onOpenAssignment,
+                onOpenQuiz = onOpenQuiz,
                 onSelectTab = onSelectTab,
                 onRefresh = onRefresh,
                 modifier = Modifier.padding(padding),
@@ -229,6 +232,7 @@ private fun OverviewTab(
     listState: LazyListState,
     onOpenMaterial: (String) -> Unit,
     onOpenAssignment: (String) -> Unit,
+    onOpenQuiz: (String) -> Unit,
     onSelectTab: (CourseTab) -> Unit,
     onOpenTopic: (String) -> Unit,
     onRefresh: () -> Unit,
@@ -262,6 +266,7 @@ private fun OverviewTab(
                     when (item) {
                         is ClassworkItem.MaterialWork -> onOpenMaterial(item.material.id)
                         is ClassworkItem.AssignmentWork -> onOpenAssignment(item.assignment.id)
+                        is ClassworkItem.QuizWork -> onOpenQuiz(item.quiz.id)
                     }
                 },
             )
@@ -281,6 +286,7 @@ private fun ClassworkTab(
     onScrolledToTopic: () -> Unit,
     onOpenMaterial: (String) -> Unit,
     onOpenAssignment: (String) -> Unit,
+    onOpenQuiz: (String) -> Unit,
     onSelectTab: (CourseTab) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
@@ -348,6 +354,7 @@ private fun ClassworkTab(
                             section = section,
                             onOpenMaterial = onOpenMaterial,
                             onOpenAssignment = onOpenAssignment,
+                            onOpenQuiz = onOpenQuiz,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         )
                     }

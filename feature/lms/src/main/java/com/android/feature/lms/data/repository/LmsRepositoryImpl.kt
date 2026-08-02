@@ -2,13 +2,18 @@ package com.android.feature.lms.data.repository
 
 import android.util.Log
 import com.android.core.common.Resource
+import com.android.core.question.data.QuestionMappers
+import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.data.mapper.toDetail
 import com.android.feature.lms.data.mapper.toDomain
+import com.android.feature.lms.data.mapper.toDomainOrNull
 import com.android.feature.lms.data.remote.LmsApiService
 import com.android.feature.lms.data.mapper.toDto
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
 import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
 import com.android.feature.lms.data.remote.dto.PresignedRequestDto
+import com.android.feature.lms.data.remote.dto.QuizAnswerSaveDto
+import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
@@ -16,6 +21,10 @@ import com.android.feature.lms.domain.model.Course
 import com.android.feature.lms.domain.model.CourseDetail
 import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.MaterialDetail
+import com.android.feature.lms.domain.model.Quiz
+import com.android.feature.lms.domain.model.QuizAttemptDetail
+import com.android.feature.lms.domain.model.QuizAttemptStatus
+import com.android.feature.lms.domain.model.QuizAttemptSummary
 import com.android.feature.lms.domain.model.ReorderClassworkEntry
 import com.android.feature.lms.domain.model.Submission
 import com.android.feature.lms.domain.model.Topic
@@ -183,6 +192,110 @@ class LmsRepositoryImpl(
         }
     }
 
+    // ---- Quiz (kuis) ----
+
+    override fun getCourseQuizzes(courseId: String): Flow<Resource<List<Quiz>>> =
+        apiFlow({ api.getCourseQuizzes(courseId) }) { body -> body.result?.mapNotNull { it.toDomainOrNull() }.orEmpty() }
+
+    override fun getQuizDetail(quizId: String): Flow<Resource<Quiz>> =
+        apiObjectFlow(
+            call = { api.getQuizDetail(quizId) },
+            require = { it.result?.toDomainOrNull() },
+        )
+
+    override fun getQuizAttempts(quizId: String): Flow<Resource<List<QuizAttemptSummary>>> =
+        apiFlow({ api.getQuizAttempts(quizId) }) { body ->
+            // Oldest first: "Percobaan #1" reads top-down like the paper attempt log it replaces.
+            body.result?.mapNotNull { it.toDomainOrNull() }.orEmpty().sortedBy { it.attemptNumber }
+        }
+
+    /**
+     * Reading the quiz first is what makes reopening the screen safe: `POST /attempts` answers 409
+     * once an attempt is IN_PROGRESS (and again once maxAttempts is spent), so an unconditional POST
+     * would turn a resume into an error. Only when there is no open attempt is a new one started.
+     */
+    override fun startOrResumeQuizAttempt(quizId: String): Flow<Resource<QuizAttemptDetail>> = flow {
+        emit(Resource.Loading())
+        try {
+            val quizResponse = api.getQuizDetail(quizId)
+            if (!quizResponse.isSuccessful) {
+                emit(Resource.Error(httpError(quizResponse.code()))); return@flow
+            }
+            val lastAttempt = quizResponse.body()?.result?.toDomainOrNull()?.myLastAttempt
+
+            val response = if (lastAttempt != null && lastAttempt.status == QuizAttemptStatus.IN_PROGRESS) {
+                api.getQuizAttempt(lastAttempt.id)
+            } else {
+                api.startQuizAttempt(quizId)
+            }
+            if (!response.isSuccessful) {
+                // The envelope's own message is the only thing that distinguishes "belum dibuka"
+                // from "batas percobaan habis" — both arrive as a plain 400/409.
+                emit(Resource.Error(stepError("quiz/start", response, ERR_QUIZ_START))); return@flow
+            }
+            val detail = response.body()?.result?.toDomainOrNull()
+                ?: run { emit(Resource.Error(ERR_PARSE)); return@flow }
+            emit(Resource.Success(detail))
+        } catch (e: IOException) {
+            emit(Resource.Error(ERR_CONNECTION))
+        } catch (e: HttpException) {
+            emit(Resource.Error(ERR_SERVER))
+        } catch (e: Exception) {
+            emit(Resource.Error(e.message ?: ERR_UNEXPECTED))
+        }
+    }
+
+    override fun getQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>> =
+        apiObjectFlow(
+            call = { api.getQuizAttempt(attemptId) },
+            require = { it.result?.toDomainOrNull() },
+        )
+
+    override suspend fun saveQuizAnswers(
+        attemptId: String,
+        answers: Map<String, AnswerResponse>,
+        flagged: Set<String>,
+    ): Resource<Unit> {
+        if (answers.isEmpty()) return Resource.Success(Unit)
+        return try {
+            val body = QuizAutosaveRequestDto(
+                answers = answers.map { (questionId, response) ->
+                    QuizAnswerSaveDto(
+                        quizQuestionId = questionId,
+                        response = QuestionMappers.toAnswerResponseDto(response),
+                        isFlagged = questionId in flagged,
+                    )
+                },
+            )
+            val response = api.saveQuizAnswers(attemptId, body)
+            if (response.isSuccessful) Resource.Success(Unit)
+            else Resource.Error(stepError("quiz/autosave", response, ERR_QUIZ_SAVE))
+        } catch (e: IOException) {
+            Resource.Error(ERR_CONNECTION)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ERR_UNEXPECTED)
+        }
+    }
+
+    override fun submitQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>> = flow {
+        emit(Resource.Loading())
+        try {
+            val response = api.submitQuizAttempt(attemptId)
+            if (!response.isSuccessful) {
+                emit(Resource.Error(stepError("quiz/submit", response, ERR_QUIZ_SUBMIT))); return@flow
+            }
+            val detail = response.body()?.result?.toDomainOrNull()
+                ?: run { emit(Resource.Error(ERR_PARSE)); return@flow }
+            emit(Resource.Success(detail))
+        } catch (e: IOException) {
+            emit(Resource.Error(ERR_CONNECTION))
+        } catch (e: HttpException) {
+            emit(Resource.Error(ERR_SERVER))
+        } catch (e: Exception) {
+            emit(Resource.Error(e.message ?: ERR_UNEXPECTED))
+        }
+    }
+
     // ---- helpers ----
 
     private suspend fun uploadToStorage(url: String, file: UploadFile): Boolean =
@@ -312,5 +425,8 @@ class LmsRepositoryImpl(
         const val ERR_PARSE = "Gagal memproses data"
         const val ERR_UPLOAD = "Gagal mengunggah file"
         const val ERR_SUBMIT = "Gagal mengumpulkan tugas"
+        const val ERR_QUIZ_START = "Kuis tidak dapat dimulai"
+        const val ERR_QUIZ_SAVE = "Gagal menyimpan jawaban"
+        const val ERR_QUIZ_SUBMIT = "Gagal mengumpulkan kuis"
     }
 }

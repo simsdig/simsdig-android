@@ -6,6 +6,7 @@ import com.android.core.common.Resource
 import com.android.feature.lms.domain.usecase.GetCourseAssignmentsUseCase
 import com.android.feature.lms.domain.usecase.GetCourseDetailUseCase
 import com.android.feature.lms.domain.usecase.GetCourseMaterialsUseCase
+import com.android.feature.lms.domain.usecase.GetCourseQuizzesUseCase
 import com.android.feature.lms.domain.usecase.GetCourseTopicsUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,7 @@ class CourseDetailViewModel(
     private val getCourseMaterialsUseCase: GetCourseMaterialsUseCase,
     private val getCourseAssignmentsUseCase: GetCourseAssignmentsUseCase,
     private val getCourseTopicsUseCase: GetCourseTopicsUseCase,
+    private val getCourseQuizzesUseCase: GetCourseQuizzesUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CourseDetailUiState())
@@ -35,11 +37,12 @@ class CourseDetailViewModel(
         started = true
         this.courseId = courseId
         loadHeader()
-        // Both tabs read the same merged classwork (topics + materials + assignments), so all three
-        // load up front rather than per-tab.
+        // Both tabs read the same merged classwork (topics + materials + assignments + quizzes), so
+        // all four load up front rather than per-tab.
         loadTopics(force = false)
         loadMaterials(force = false)
         loadAssignments(force = false)
+        loadQuizzes(force = false)
     }
 
     fun selectTab(tab: CourseTab) {
@@ -52,6 +55,10 @@ class CourseDetailViewModel(
 
     fun openAssignment(assignmentId: String) {
         _effect.trySend(CourseDetailEffect.NavigateToAssignment(assignmentId))
+    }
+
+    fun openQuiz(quizId: String) {
+        _effect.trySend(CourseDetailEffect.NavigateToQuiz(quizId))
     }
 
     fun retry() {
@@ -70,6 +77,7 @@ class CourseDetailViewModel(
         loadTopics(force = true)
         loadMaterials(force = true)
         loadAssignments(force = true)
+        loadQuizzes(force = true)
     }
 
     fun back() {
@@ -139,6 +147,26 @@ class CourseDetailViewModel(
                             is Resource.Success -> TabData(items = resource.data.orEmpty(), loaded = true)
                             is Resource.Error -> state.assignments.copy(isLoading = false, error = resource.message, loaded = true)
                             else -> state.assignments
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    /** Also refreshed on the way back from a quiz, so a just-finished attempt flips the row's dot. */
+    private fun loadQuizzes(force: Boolean) {
+        if (_uiState.value.quizzes.loaded && !force) return
+        viewModelScope.launch {
+            getCourseQuizzesUseCase(courseId).collect { resource ->
+                _uiState.update { state ->
+                    state.copy(
+                        isRefreshing = state.isRefreshing && resource is Resource.Loading,
+                        quizzes = when (resource) {
+                            is Resource.Loading -> state.quizzes.copy(isLoading = true, error = null)
+                            is Resource.Success -> TabData(items = resource.data.orEmpty(), loaded = true)
+                            is Resource.Error -> state.quizzes.copy(isLoading = false, error = resource.message, loaded = true)
+                            else -> state.quizzes
                         }
                     )
                 }

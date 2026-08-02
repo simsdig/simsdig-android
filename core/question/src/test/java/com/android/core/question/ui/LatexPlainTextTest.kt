@@ -1,4 +1,4 @@
-package com.android.feature.cbt.ui.util
+package com.android.core.question.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

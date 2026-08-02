@@ -1,9 +1,9 @@
 package com.android.feature.cbt.ui.examrunner
 
-import com.android.feature.cbt.domain.model.ExamAnswerResponse
+import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamCameraMode
-import com.android.feature.cbt.domain.model.ExamQuestion
-import com.android.feature.cbt.domain.model.isAnswered
+import com.android.core.question.model.Question
+import com.android.core.question.model.isAnswered
 import java.time.LocalDateTime
 
 data class ExamRunnerUiState(
@@ -12,9 +12,9 @@ data class ExamRunnerUiState(
     val examId: String = "",
     val attemptId: String = "",
     /** Server-shuffled order for this attempt — never re-sorted client-side. */
-    val questions: List<ExamQuestion> = emptyList(),
-    /** Keyed by [ExamQuestion.id]; seeded from the last autosave and updated locally as the student answers. */
-    val answers: Map<String, ExamAnswerResponse> = emptyMap(),
+    val questions: List<Question> = emptyList(),
+    /** Keyed by [Question.id]; seeded from the last autosave and updated locally as the student answers. */
+    val answers: Map<String, AnswerResponse> = emptyMap(),
     val currentIndex: Int = 0,
     /** Counts down to this. Null (once loaded) means the exam is unscheduled — no time limit. */
     val deadline: LocalDateTime? = null,
@@ -54,7 +54,7 @@ data class ExamRunnerUiState(
      *  IN_PROGRESS. The recording controller only records while this is true. */
     val micUnmuted: Boolean = false,
 ) {
-    val currentQuestion: ExamQuestion? get() = questions.getOrNull(currentIndex)
+    val currentQuestion: Question? get() = questions.getOrNull(currentIndex)
     val isUnscheduled: Boolean get() = !isLoading && error == null && deadline == null
     /** Answering/autosaving is blocked: time ran out, the attempt was already closed, or it's finalized. */
     val isLocked: Boolean

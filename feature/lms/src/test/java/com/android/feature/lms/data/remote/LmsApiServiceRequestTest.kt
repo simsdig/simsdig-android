@@ -1,6 +1,10 @@
 package com.android.feature.lms.data.remote
 
+import com.android.core.question.data.QuestionMappers
+import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
+import com.android.feature.lms.data.remote.dto.QuizAnswerSaveDto
+import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -89,5 +93,62 @@ class LmsApiServiceRequestTest {
         val request = requireNotNull(capture.request)
         assertEquals("POST", request.method)
         assertEquals(0L, request.body?.contentLength())
+    }
+
+    /** Both quiz-attempt POSTs declare no requestBody, unlike the assignment one above (AND-81). */
+    @Test
+    fun `startQuizAttempt and submitQuizAttempt stay bodiless`() = runTest {
+        val startCapture = CapturingInterceptor()
+        serviceWith(startCapture).startQuizAttempt("quiz-1")
+        val start = requireNotNull(startCapture.request)
+        assertEquals("POST", start.method)
+        assertEquals("https://example.test/api/quizzes/quiz-1/attempts", start.url.toString())
+        assertEquals(0L, start.body?.contentLength())
+
+        val submitCapture = CapturingInterceptor()
+        serviceWith(submitCapture).submitQuizAttempt("attempt-1")
+        val submit = requireNotNull(submitCapture.request)
+        assertEquals("POST", submit.method)
+        assertEquals("https://example.test/api/quiz-attempts/attempt-1/submit", submit.url.toString())
+        assertEquals(0L, submit.body?.contentLength())
+    }
+
+    /**
+     * Autosave is a PATCH whose per-type `response` must reach the server as a JSON *object*, and
+     * whose `isFlagged` must always be present — the server treats an omitted flag as "leave the
+     * stored one alone", so clearing a mark would silently never persist.
+     */
+    @Test
+    fun `saveQuizAnswers sends the per-type response object and an explicit isFlagged`() = runTest {
+        val capture = CapturingInterceptor()
+        serviceWith(capture).saveQuizAnswers(
+            attemptId = "attempt-1",
+            body = QuizAutosaveRequestDto(
+                answers = listOf(
+                    QuizAnswerSaveDto(
+                        quizQuestionId = "qq1",
+                        response = QuestionMappers.toAnswerResponseDto(AnswerResponse.SingleChoice("a")),
+                        isFlagged = false,
+                    ),
+                    // An unanswered question still serializes to `{}` — a valid record, which is what
+                    // the server's `v.record(...)` needs to see rather than a missing key.
+                    QuizAnswerSaveDto(
+                        quizQuestionId = "qq2",
+                        response = QuestionMappers.toAnswerResponseDto(AnswerResponse.SingleChoice(null)),
+                        isFlagged = true,
+                    ),
+                ),
+            ),
+        )
+
+        val request = requireNotNull(capture.request)
+        assertEquals("PATCH", request.method)
+        assertEquals("https://example.test/api/quiz-attempts/attempt-1", request.url.toString())
+        assertEquals(
+            """{"answers":[""" +
+                """{"quizQuestionId":"qq1","response":{"selected":"a"},"isFlagged":false},""" +
+                """{"quizQuestionId":"qq2","response":{},"isFlagged":true}]}""",
+            request.bodyAsString(),
+        )
     }
 }

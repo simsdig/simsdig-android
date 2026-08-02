@@ -82,14 +82,15 @@ import com.android.core.designsystem.theme.Success500
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning700
-import com.android.feature.cbt.domain.model.ExamAnswerResponse
-import com.android.feature.cbt.domain.model.ExamQuestion
-import com.android.feature.cbt.domain.model.ExamQuestionType
-import com.android.feature.cbt.domain.model.emptyResponseFor
-import com.android.feature.cbt.domain.model.isAnswered
+import com.android.core.question.model.AnswerResponse
+import com.android.core.question.model.Question
+import com.android.core.question.model.QuestionType
+import com.android.core.question.model.emptyResponseFor
+import com.android.core.question.model.isAnswered
+import com.android.core.question.ui.QuestionAnswerField
 import com.android.feature.cbt.ui.components.CbtEmptyState
 import com.android.feature.cbt.ui.components.CbtErrorState
-import com.android.feature.cbt.ui.components.ExamRichText
+import com.android.core.question.ui.QuestionRichText
 import com.android.feature.cbt.ui.util.ExamDateUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,7 +103,7 @@ fun ExamRunnerContent(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onFinish: () -> Unit,
-    onResponseChange: (questionId: String, ExamAnswerResponse) -> Unit,
+    onResponseChange: (questionId: String, AnswerResponse) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showNavigator by remember { mutableStateOf(false) }
@@ -409,25 +410,25 @@ private fun QuestionChip(
 }
 
 /** Indonesian label for the small type badge on the question card. */
-private fun ExamQuestionType.label(): String = when (this) {
-    ExamQuestionType.MULTIPLE_CHOICE -> "Pilihan Ganda"
-    ExamQuestionType.MULTIPLE_ANSWER -> "Pilihan Ganda Kompleks"
-    ExamQuestionType.TRUE_FALSE -> "Benar / Salah"
-    ExamQuestionType.SHORT_ANSWER -> "Isian Singkat"
-    ExamQuestionType.MATCHING -> "Menjodohkan"
-    ExamQuestionType.ORDERING -> "Mengurutkan"
-    ExamQuestionType.FILL_BLANK -> "Isian Rumpang"
-    ExamQuestionType.NUMERIC -> "Isian Angka"
-    ExamQuestionType.ESSAY -> "Esai"
+private fun QuestionType.label(): String = when (this) {
+    QuestionType.MULTIPLE_CHOICE -> "Pilihan Ganda"
+    QuestionType.MULTIPLE_ANSWER -> "Pilihan Ganda Kompleks"
+    QuestionType.TRUE_FALSE -> "Benar / Salah"
+    QuestionType.SHORT_ANSWER -> "Isian Singkat"
+    QuestionType.MATCHING -> "Menjodohkan"
+    QuestionType.ORDERING -> "Mengurutkan"
+    QuestionType.FILL_BLANK -> "Isian Rumpang"
+    QuestionType.NUMERIC -> "Isian Angka"
+    QuestionType.ESSAY -> "Esai"
 }
 
 @Composable
 private fun RunnerBody(
     uiState: ExamRunnerUiState,
-    question: ExamQuestion,
-    response: ExamAnswerResponse,
+    question: Question,
+    response: AnswerResponse,
     enabled: Boolean,
-    onResponseChange: (ExamAnswerResponse) -> Unit,
+    onResponseChange: (AnswerResponse) -> Unit,
     onShowNavigator: () -> Unit,
 ) {
     Column(
@@ -519,7 +520,7 @@ private fun RunnerBody(
                     .background(Primary.copy(alpha = 0.10f))
                     .padding(horizontal = 10.dp, vertical = 4.dp),
             )
-            ExamRichText(
+            QuestionRichText(
                 html = question.text,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,

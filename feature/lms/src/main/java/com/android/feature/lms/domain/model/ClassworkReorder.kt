@@ -1,10 +1,10 @@
 package com.android.feature.lms.domain.model
 
 /**
- * `kind` values the classwork reorder endpoint accepts (also QUIZ server-side, unused here — no
- * quiz feature on Android yet). `TOPIC` entries carry `order` only; `topicId` is ignored for them.
+ * `kind` values the classwork reorder endpoint accepts. `TOPIC` entries carry `order` only;
+ * `topicId` is ignored for them.
  */
-enum class ClassworkKind { TOPIC, MATERIAL, ASSIGNMENT }
+enum class ClassworkKind { TOPIC, MATERIAL, ASSIGNMENT, QUIZ }
 
 /**
  * One entry of a `PATCH /courses/{id}/classwork/reorder` request — a material/assignment's new
