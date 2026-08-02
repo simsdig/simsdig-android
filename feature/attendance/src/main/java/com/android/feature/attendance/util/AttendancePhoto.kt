@@ -22,19 +22,25 @@ internal object AttendancePhoto {
     /**
      * The `type` sent to `POST /presigned` for a punch photo.
      *
-     * The punch endpoint documents this key as coming from "/presigned with type ATTENDANCE", but
-     * /presigned's own request enum has no ATTENDANCE member — it accepts only LETTER, PROFILE,
-     * DOCUMENT, POST, EXTRACURRICULAR, COURSE, SUBMISSION and FACILITY. So the staging request was
-     * refused before a byte reached S3, the punch went out with `photoKey` null, and the server
-     * answered 422 for missing evidence the screen had just reported as saved. DOCUMENT is the same
-     * stand-in the achievement feature uses for exactly this gap in the enum.
+     * ATTENDANCE was missing from /presigned's request enum when this flow was first written, so it
+     * borrowed DOCUMENT the way the achievement feature does. The enum gained ATTENDANCE since, and
+     * the borrowed type is no longer harmless: only `type=ATTENDANCE` passes through the route's
+     * `submit:attendance` check, stages under `temp/ATTENDANCE/…` where any promotion or retention
+     * pass keyed on attendance can find it, and — because the destination alone decides the ACL —
+     * promotes into the private `attendance/` folder instead of the public-read `documents/` one,
+     * which is not somewhere selfies of minors may land.
      */
-    const val PRESIGNED_TYPE = "DOCUMENT"
+    const val PRESIGNED_TYPE = "ATTENDANCE"
 
     const val MIME_TYPE = "image/jpeg"
 
-    /** /presigned's size ceiling for [PRESIGNED_TYPE]. Anything larger is refused with a 400. */
-    private const val MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+    /**
+     * /presigned's size ceiling for [PRESIGNED_TYPE]. Anything larger is refused with a 400.
+     *
+     * ATTENDANCE is given twice what DOCUMENT allows, deliberately: a selfie off a recent phone
+     * clears 3 MB routinely, and the server never holds the bytes to shrink them itself.
+     */
+    private const val MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
     /** Ample for recognising a face, and comfortably under the cap once encoded. */
     private const val MAX_EDGE_PX = 1600
