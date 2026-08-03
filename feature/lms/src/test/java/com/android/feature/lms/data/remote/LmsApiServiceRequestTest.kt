@@ -21,12 +21,13 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 /**
- * Guards the wire shape of the submission write flow against the OpenAPI contract.
+ * Guards the wire shape of the LMS requests against the OpenAPI contract.
  *
  * `POST /assignments/{id}/submissions` declares an `application/json` requestBody, so it MUST go out
  * with a JSON body and a `Content-Type` — a bodiless Retrofit `@POST` sends `Content-Length: 0` and
  * no content type, which the server's JSON validator answers with a 500 (AND-62). `POST
- * /assignment-submissions/{id}/submit` declares no requestBody, so it must stay bodiless.
+ * /assignment-submissions/{id}/submit` declares no requestBody, so it must stay bodiless. `GET
+ * /courses` is paginated and must pin its page size (AND-84).
  */
 class LmsApiServiceRequestTest {
 
@@ -47,16 +48,45 @@ class LmsApiServiceRequestTest {
         }
     }
 
-    private fun serviceWith(capture: CapturingInterceptor): LmsApiService =
+    private fun retrofitWith(capture: CapturingInterceptor): Retrofit =
         Retrofit.Builder()
             .baseUrl("https://example.test/")
             .client(OkHttpClient.Builder().addInterceptor(capture).build())
             .addConverterFactory(GsonConverterFactory.create())
             .build()
-            .create(LmsApiService::class.java)
+
+    private fun serviceWith(capture: CapturingInterceptor): LmsApiService =
+        retrofitWith(capture).create(LmsApiService::class.java)
+
+    private fun teacherServiceWith(capture: CapturingInterceptor): TeacherLmsApiService =
+        retrofitWith(capture).create(TeacherLmsApiService::class.java)
 
     private fun Request.bodyAsString(): String =
         Buffer().also { body?.writeTo(it) }.readUtf8()
+
+    /**
+     * `GET /courses` spreads the backend's `PaginationQuerySchema`, whose `limit` defaults to `10`
+     * (AND-84). A rombel carries 12–16 mapel, so an unparameterised call silently drops the tail;
+     * the query must pin the max page size the server accepts. Both roles read the same route, so
+     * both are asserted — and calling with no arguments is exactly how the repositories call it,
+     * which is what proves the Kotlin defaults actually reach the wire.
+     */
+    @Test
+    fun `getCourses pins page and limit so the list is never truncated at ten`() = runTest {
+        val studentCapture = CapturingInterceptor()
+        serviceWith(studentCapture).getCourses()
+        assertEquals(
+            "https://example.test/api/courses?page=1&limit=1000",
+            requireNotNull(studentCapture.request).url.toString(),
+        )
+
+        val teacherCapture = CapturingInterceptor()
+        teacherServiceWith(teacherCapture).getCourses()
+        assertEquals(
+            "https://example.test/api/courses?page=1&limit=1000",
+            requireNotNull(teacherCapture.request).url.toString(),
+        )
+    }
 
     @Test
     fun `createSubmission sends a JSON body with an application json content type`() = runTest {

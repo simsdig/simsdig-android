@@ -5,6 +5,13 @@ import retrofit2.Response
 import retrofit2.http.GET
 import retrofit2.http.Query
 
+/**
+ * Backend cap for `limit` on every paginated list route (`PaginationQuerySchema`); anything larger
+ * is a 400. Sent explicitly because the server default is `10` — a busy month has more entries
+ * than that, and the extras would silently never reach the grid.
+ */
+private const val MAX_PAGE_LIMIT = 1000
+
 interface CalendarApiService {
 
     /**
@@ -17,5 +24,7 @@ interface CalendarApiService {
         @Query("startDate") startDate: String,
         @Query("endDate") endDate: String,
         @Query("type") type: String? = null,
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = MAX_PAGE_LIMIT,
     ): Response<SchoolCalendarListResponse>
 }

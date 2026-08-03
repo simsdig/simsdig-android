@@ -14,6 +14,12 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+/**
+ * Backend cap for `limit` on every paginated list route (`PaginationQuerySchema`); anything larger
+ * is a 400. Sent explicitly wherever the whole list is needed, because the server default is `10`.
+ */
+private const val MAX_PAGE_LIMIT = 1000
+
 interface LetterApiService {
 
     @POST("api/letters")
@@ -26,13 +32,17 @@ interface LetterApiService {
         @Path("letterId") letterId: String
     ): Response<LetterDetailResponse>
 
+    // The screen filters by status/type in memory, so it needs the full history in one page.
     @GET("api/letters/me")
-    suspend fun getUserLetters(): Response<LettersResponse>
+    suspend fun getUserLetters(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = MAX_PAGE_LIMIT
+    ): Response<LettersResponse>
 
     @GET("api/letters/recipients")
     suspend fun getListRecipients(
         @Query("page") page: Int = 1,
-        @Query("limit") limit: Int = 1000,
+        @Query("limit") limit: Int = MAX_PAGE_LIMIT,
         @Query("search") search: String? = null
     ): Response<ListRecipientsResponse>
 
