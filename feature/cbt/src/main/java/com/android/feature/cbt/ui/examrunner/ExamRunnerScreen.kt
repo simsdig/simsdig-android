@@ -1,6 +1,8 @@
 package com.android.feature.cbt.ui.examrunner
 
 import android.app.Activity
+import android.app.ActivityManager
+import android.content.Context
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -18,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -48,6 +51,7 @@ import com.android.feature.cbt.navigation.CbtRoutes
 import com.android.feature.cbt.ui.components.permission.LocationPermissionHandler
 import com.android.feature.cbt.ui.examrunner.capture.ExamAudioCapture
 import com.android.feature.cbt.ui.examrunner.capture.ExamCameraCapture
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
@@ -64,12 +68,15 @@ private fun Activity.setExamFullscreen(enabled: Boolean) {
     }
 }
 
-/** Screen pinning (Lock Task Mode without a Device Owner) — a soft deterrent, not a hard
- *  block: the student can still exit via the long-press Back+Overview (or swipe-up-and-hold on
- *  gesture nav) unpin gesture. True prevention needs the device enrolled as Device Owner, which
- *  isn't feasible for BYOD student phones — see AND-51's own onAppBackgrounded()/server-side lock
- *  for the enforcement that actually can't be bypassed this way. Swallows failures silently: some
- *  OEMs disable/restrict screen pinning, and that's not worth surfacing to the student mid-exam. */
+/** Lock task mode, best-effort. The same call gives two very different things: with the app
+ *  allowlisted by a Device Policy Controller it's a true lock with no way out, and without one it
+ *  silently degrades to screen pinning, which the student leaves any time via the unpin gesture
+ *  (long-press Back+Overview, or swipe-up-and-hold on gesture nav). Device owner can only be
+ *  established on a freshly provisioned device, so BYOD student phones only ever reach the
+ *  degraded tier — which is why [Activity.lockTaskTier] reads back what was actually granted
+ *  instead of trusting this call, and why AND-51's onAppBackgrounded()/server-side lock remains
+ *  the enforcement that can't be walked around. Swallows failures silently: some OEMs disable
+ *  pinning outright, and the tier readout tells the student that far better than a mid-exam error. */
 private fun Activity.setExamLockTask(enabled: Boolean) {
     try {
         if (enabled) startLockTask() else stopLockTask()
@@ -79,6 +86,22 @@ private fun Activity.setExamLockTask(enabled: Boolean) {
         // Screen pinning disabled/unavailable on this device.
     }
 }
+
+/** What the system actually granted, as opposed to what [setExamLockTask] asked for. */
+private fun Activity.lockTaskTier(): ExamLockTier {
+    val manager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return ExamLockTier.NONE
+    return when (manager.lockTaskModeState) {
+        ActivityManager.LOCK_TASK_MODE_LOCKED -> ExamLockTier.LOCKED
+        ActivityManager.LOCK_TASK_MODE_PINNED -> ExamLockTier.PINNED
+        else -> ExamLockTier.NONE
+    }
+}
+
+/** `startLockTask()` resolves through the system — and on the pinning tier behind a user-facing
+ *  confirmation — so the mode isn't readable the instant the call returns. Sample until it settles
+ *  rather than reporting "no protection" that is merely early. */
+private const val LOCK_TIER_PROBES = 6
+private const val LOCK_TIER_PROBE_DELAY_MS = 500L
 
 /** FLAG_SECURE: blocks screenshots and screen recording of this window specifically (also blacks
  *  it out in the Recents thumbnail and on non-secure displays/casting). This is a real, complete
@@ -153,16 +176,34 @@ fun ExamRunnerScreen(
             viewModel.start(examId = examId, attemptId = attemptId)
         }
 
-        // Fullscreen + screen pinning only while an attempt is actually being sat — not during
+        // The whole lockdown hangs off the exam's own enforceIntegrity flag (AND-59): an exam
+        // without it is sat like any other screen in the app, screenshots included. When it is on,
+        // the restrictions apply only while an attempt is actually being sat — not during
         // loading/error, and released the instant it's locked or the student taps finish: pinning
         // is what makes the phone feel seized, so it comes off as soon as answering is over rather
         // than waiting for the server. The screen itself stays put — only the mode changes.
         val examActive = !uiState.isLoading && uiState.error == null && !uiState.isLocked
-        LaunchedEffect(examActive) {
-            activity?.setExamFullscreen(examActive)
-            activity?.setExamLockTask(examActive)
-            activity?.setExamScreenCaptureBlocked(examActive)
-            activity?.setExamFilterObscuredTouches(examActive)
+        val integrityActive = uiState.integrityActive
+        // Bumped on every return to the foreground so the effect below re-arms: immersive mode and
+        // pinning are both things the student can shed on the way out, and coming back to an exam
+        // that quietly stopped enforcing either of them would be the worst of both worlds.
+        var resumeTick by remember { mutableIntStateOf(0) }
+        LaunchedEffect(integrityActive, resumeTick) {
+            activity?.setExamFullscreen(integrityActive)
+            activity?.setExamLockTask(integrityActive)
+            activity?.setExamScreenCaptureBlocked(integrityActive)
+            activity?.setExamFilterObscuredTouches(integrityActive)
+
+            if (!integrityActive) {
+                viewModel.onLockTierChanged(ExamLockTier.NONE)
+                return@LaunchedEffect
+            }
+            for (probe in 0 until LOCK_TIER_PROBES) {
+                if (probe > 0) delay(LOCK_TIER_PROBE_DELAY_MS)
+                val tier = activity?.lockTaskTier() ?: ExamLockTier.NONE
+                viewModel.onLockTierChanged(tier)
+                if (tier != ExamLockTier.NONE) break
+            }
         }
         DisposableEffect(Unit) {
             onDispose {
@@ -193,8 +234,17 @@ fun ExamRunnerScreen(
         val lifecycleOwner = LocalLifecycleOwner.current
         DisposableEffect(lifecycleOwner) {
             val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_STOP) {
-                    viewModel.onAppBackgrounded()
+                when (event) {
+                    Lifecycle.Event.ON_STOP -> viewModel.onAppBackgrounded()
+                    // Closes the "one violation per leave" window (AND-59) and re-arms the lockdown
+                    // (see resumeTick): a student who used the unpin gesture to leave comes back to
+                    // an unpinned app, and the on-screen claim has to follow that either way.
+                    Lifecycle.Event.ON_START -> {
+                        viewModel.onAppForegrounded()
+                        resumeTick++
+                    }
+
+                    else -> Unit
                 }
             }
             lifecycleOwner.lifecycle.addObserver(observer)
@@ -213,6 +263,16 @@ fun ExamRunnerScreen(
                             popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
                         }
                     }
+
+                    is ExamRunnerEffect.ShowIntegrityBlocked ->
+                        // Longer still than the warning below, and an error rather than a warning:
+                        // this one ends the attempt instead of counting against it.
+                        ToastManager.showToast(
+                            message = effect.message,
+                            type = ToastType.ERROR,
+                            durationMs = 8000L,
+                            vibrate = true,
+                        )
 
                     is ExamRunnerEffect.ShowAppSwitchWarning ->
                         // Longer duration + a buzz: this needs to register even if the student's eyes

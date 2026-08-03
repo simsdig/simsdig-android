@@ -37,7 +37,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TimerOff
 import androidx.compose.material3.Button
@@ -448,6 +450,14 @@ private fun RunnerBody(
                     Error,
                     "Ujian dikunci karena kamu melebihi batas keluar dari aplikasi. Hubungi pengawas ujian untuk membuka kembali.",
                 )
+                // Client-side only (AND-59), so unlike the lock above the attempt is still open on
+                // the server — hence the nudge to hand in rather than just "hubungi pengawas".
+                uiState.isMockLocationBlocked -> Triple(
+                    Icons.Filled.LocationOff,
+                    Error,
+                    "Lokasi palsu terdeteksi, ujian dihentikan. Matikan aplikasi lokasi palsu lalu hubungi pengawas. " +
+                        "Ketuk \"Selesai Ujian\" untuk mengumpulkan jawaban yang sudah tersimpan.",
+                )
                 uiState.isSubmitted -> Triple(Icons.Filled.CheckCircle, Success500, "Ujian sudah kamu selesaikan.")
                 uiState.isTimeUp -> Triple(Icons.Filled.Lock, Error, "Waktu ujian telah habis. Jawaban tidak bisa diubah lagi.")
                 uiState.autosaveBlocked -> Triple(
@@ -469,6 +479,10 @@ private fun RunnerBody(
                 Spacer(Modifier.width(8.dp))
                 Text(text = lockMessage, style = MaterialTheme.typography.bodySmall, color = lockColor)
             }
+        }
+
+        if (uiState.integrityActive) {
+            ExamIntegrityBanner(uiState = uiState)
         }
 
         Row(
@@ -530,6 +544,73 @@ private fun RunnerBody(
                 response = response,
                 enabled = enabled,
                 onResponseChange = onResponseChange,
+            )
+        }
+    }
+}
+
+/**
+ * What the lockdown is actually doing right now (AND-59), shown only for exams that enforce
+ * integrity. The point of it is honesty about the weakest link: `startLockTask()` gives a true
+ * lock on a managed device and mere screen pinning — which the student can leave whenever they
+ * like — on a personal one, and telling them the latter is a lock would be a lie they'd disprove
+ * within a minute. So the tier is read back from the system and described as what it is, with the
+ * detection-and-report line that does hold in every tier stated alongside it. Sits at the top of
+ * the scrolling body rather than pinned to the chrome: it's read once, then scrolls away.
+ */
+@Composable
+private fun ExamIntegrityBanner(uiState: ExamRunnerUiState, modifier: Modifier = Modifier) {
+    val (icon, color, lockLine) = when (uiState.lockTier) {
+        ExamLockTier.LOCKED -> Triple(
+            Icons.Filled.Lock,
+            Success500,
+            "Aplikasi terkunci penuh — kamu tidak bisa keluar dari aplikasi sampai ujian selesai.",
+        )
+        ExamLockTier.PINNED -> Triple(
+            Icons.Filled.LockOpen,
+            Warning700,
+            "Aplikasi disematkan, tapi kamu tetap bisa keluar lewat gestur sistem. Setiap keluar tercatat sebagai pelanggaran.",
+        )
+        ExamLockTier.NONE -> Triple(
+            Icons.Filled.ErrorOutline,
+            Warning700,
+            "Perangkat ini tidak mendukung penguncian aplikasi. Setiap keluar dari aplikasi tercatat sebagai pelanggaran.",
+        )
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
+            .background(color.copy(alpha = 0.08f))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "Mode ujian aktif",
+                style = MaterialTheme.typography.labelLarge,
+                color = color,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Text(text = lockLine, style = MaterialTheme.typography.bodySmall, color = TextSecondaryLight)
+        Text(
+            text = "Tangkapan layar dan rekaman layar dinonaktifkan selama ujian.",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondaryLight,
+        )
+        if (uiState.appSwitchLimit > 0) {
+            // The violation toast only fires at the moment of a switch; this is where a student who
+            // missed it (or wants to know before risking one) can see where they stand.
+            Text(
+                text = "Keluar aplikasi: ${uiState.appSwitchCount} dari ${uiState.appSwitchLimit} " +
+                    "(ujian terkunci setelah batas ini).",
+                style = MaterialTheme.typography.bodySmall,
+                color = if (uiState.appSwitchCount > 0) Warning700 else TextSecondaryLight,
+                fontWeight = FontWeight.SemiBold,
             )
         }
     }
