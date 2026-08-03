@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.android.feature.attendance.util.AttendancePhotoFileStore
+import com.android.feature.attendance.util.DateUtils
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.first
@@ -30,20 +31,23 @@ class AttendanceEvidenceStore(
         val LIST_TYPE = object : TypeToken<List<AttendancePunchEvidence>>() {}.type
     }
 
-    suspend fun getForDate(date: String): List<AttendancePunchEvidence> =
-        read().filter { it.date == date }
+    suspend fun getForDate(date: String): List<AttendancePunchEvidence> {
+        val day = DateUtils.toCalendarDate(date)
+        return read().filter { it.day() == day }
+    }
 
     /** Replaces any earlier evidence for the same date, slot and gate — a re-punch supersedes it. */
     suspend fun save(entry: AttendancePunchEvidence) {
+        val normalized = entry.copy(date = DateUtils.toCalendarDate(entry.date))
         dataStore.edit { prefs ->
             val current = prefs[EVIDENCE_KEY]?.let(::decode).orEmpty()
             val (superseded, kept) = current.partition {
-                it.date == entry.date && it.slotId == entry.slotId && it.isCheckIn == entry.isCheckIn
+                it.day() == normalized.date && it.slotId == normalized.slotId && it.isCheckIn == normalized.isCheckIn
             }
             superseded.forEach { old ->
-                old.photoFilePath?.takeIf { it != entry.photoFilePath }?.let(photoFileStore::delete)
+                old.photoFilePath?.takeIf { it != normalized.photoFilePath }?.let(photoFileStore::delete)
             }
-            prefs[EVIDENCE_KEY] = gson.toJson(kept + entry)
+            prefs[EVIDENCE_KEY] = gson.toJson(kept + normalized)
         }
     }
 
@@ -54,14 +58,26 @@ class AttendanceEvidenceStore(
      * keeping it would just grow a folder of full-resolution JPEGs forever.
      */
     suspend fun pruneOtherDates(keepDate: String) {
+        val keep = DateUtils.toCalendarDate(keepDate)
         dataStore.edit { prefs ->
             val current = prefs[EVIDENCE_KEY]?.let(::decode).orEmpty()
-            val (kept, stale) = current.partition { it.date == keepDate }
+            val (kept, stale) = current.partition { it.day() == keep }
             if (stale.isEmpty()) return@edit
             stale.forEach { entry -> entry.photoFilePath?.let(photoFileStore::delete) }
             prefs[EVIDENCE_KEY] = gson.toJson(kept)
         }
     }
+
+    /**
+     * Every date this store compares goes through here, including the ones already on disk.
+     *
+     * The mapper now hands over a plain `yyyy-MM-dd`, but builds before it filed evidence under the
+     * raw `DateTime @db.Date` the API returns ("2026-07-31T00:00:00.000Z"). Comparing those two
+     * spellings literally is what made [pruneOtherDates] read today's own entry as stale and delete
+     * the photo behind it, so the entries an upgrade inherits are matched by day too rather than
+     * swept on first launch.
+     */
+    private fun AttendancePunchEvidence.day(): String = DateUtils.toCalendarDate(date)
 
     private suspend fun read(): List<AttendancePunchEvidence> {
         val raw = dataStore.data.first()[EVIDENCE_KEY] ?: return emptyList()

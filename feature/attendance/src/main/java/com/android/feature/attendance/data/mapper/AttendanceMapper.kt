@@ -27,6 +27,7 @@ import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SlotWindow
+import com.android.feature.attendance.util.DateUtils
 
 object AttendanceMapper {
 
@@ -166,7 +167,12 @@ object AttendanceMapper {
         val recordId = id ?: return null
         return AttendanceRecord(
             id = recordId,
-            date = date ?: "",
+            // Narrowed to the calendar day it always claimed to be: the raw column is a
+            // `DateTime @db.Date`, so it arrives as "2026-07-31T00:00:00.000Z" and never equals the
+            // "2026-07-31" everything downstream compares it against. That mismatch made the
+            // evidence store treat a punch it had just filed as belonging to another date — and
+            // prune it, deleting the only copy of the selfie that was sent with it.
+            date = date?.let(DateUtils::toCalendarDate).orEmpty(),
             slotId = slotId ?: "",
             outcome = AttendanceOutcome.fromString(outcome) ?: AttendanceOutcome.PENDING,
             reasonId = reasonId,
