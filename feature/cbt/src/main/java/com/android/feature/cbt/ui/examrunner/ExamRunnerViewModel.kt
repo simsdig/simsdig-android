@@ -1,5 +1,6 @@
 package com.android.feature.cbt.ui.examrunner
 
+import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -70,6 +71,14 @@ class ExamRunnerViewModel(
     // request returns (e.g. a rapid background/foreground/background flick).
     private var isReportingAppSwitch = false
 
+    // AND-59: exactly one violation per leave. A single departure can dispatch several ON_STOPs
+    // (an activity recreate, an OEM's overview animation), and each report increments a counter
+    // server-side, so a second report is refused until the student has actually come back —
+    // [onAppForegrounded] — and never fires inside the coalescing window below either, which
+    // covers a stop/start/stop flicker that technically did pass through the foreground.
+    private var awaitingForeground = false
+    private var lastAppSwitchReportAtMs = 0L
+
     // AND-52: mic mute-state polling, independent of the countdown/attempt-load flows above.
     private var micPollJob: Job? = null
     private var isUploadingCameraFrame = false
@@ -83,7 +92,7 @@ class ExamRunnerViewModel(
         started = true
         _uiState.update { it.copy(examId = examId, attemptId = attemptId) }
         load(attemptId)
-        loadCameraMode(examId)
+        loadExamSettings(examId)
     }
 
     fun retry() {
@@ -170,14 +179,25 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** Independent of [load] — a failure here just leaves [ExamRunnerUiState.cameraMode] at its
-     *  default OFF, disabling capture without touching anything the student sees (AND-52 DoD:
-     *  capture failures never block the exam). */
-    private fun loadCameraMode(examId: String) {
+    /** Loads the two per-exam settings the runner needs but the attempt endpoint doesn't carry:
+     *  `cameraMode` (AND-52) and `enforceIntegrity`/`appSwitchLimit` (AND-59). Independent of
+     *  [load] — a failure here leaves capture OFF and the lockdown disengaged rather than blocking
+     *  the exam (AND-52 DoD: capture failures never block the exam). The lockdown failing open on
+     *  a network error is survivable because it was never the real enforcement: the server counts
+     *  app switches and locks the attempt whether or not this call landed. */
+    private fun loadExamSettings(examId: String) {
         viewModelScope.launch {
             getExamDetail(examId).collect { result ->
                 if (result is Resource.Success) {
-                    result.data?.let { detail -> _uiState.update { it.copy(cameraMode = detail.cameraMode) } }
+                    result.data?.let { detail ->
+                        _uiState.update {
+                            it.copy(
+                                cameraMode = detail.cameraMode,
+                                enforceIntegrity = detail.enforceIntegrity,
+                                appSwitchLimit = detail.appSwitchLimit,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -213,6 +233,13 @@ class ExamRunnerViewModel(
                 if (_uiState.value.isLocked) break
                 val location = locationService.getCurrentLocation()
                 if (location != null) {
+                    // AND-59: a simulated fix is an integrity failure, not a position worth
+                    // reporting — the endpoint takes latitude/longitude and has no field to record
+                    // a spoof, so the spoofed position is never sent and the block is client-side.
+                    if (location.isMock && _uiState.value.enforceIntegrity) {
+                        blockForMockLocation()
+                        break
+                    }
                     when (val result = reportExamLocation(attemptId, location.latitude, location.longitude)) {
                         is Resource.Error -> Log.w(TAG, "Location report failed: ${result.message}")
                         else -> Unit
@@ -221,6 +248,26 @@ class ExamRunnerViewModel(
                 delay(LOCATION_REPORT_INTERVAL_MS)
             }
         }
+    }
+
+    /** Stops the attempt where the student sits (AND-59). Deliberately narrower than the app-switch
+     *  lock: the server knows nothing about this, so the attempt stays open server-side and
+     *  "Selesai Ujian" stays available — answering is what's blocked, not handing in. The countdown
+     *  keeps running for the same reason, so an abandoned attempt still auto-submits at the
+     *  deadline instead of hanging IN_PROGRESS. */
+    private fun blockForMockLocation() {
+        if (_uiState.value.isMockLocationBlocked) return
+        Log.w(TAG, "Mock location detected — attempt blocked client-side")
+        _uiState.update { it.copy(isMockLocationBlocked = true) }
+        _effect.trySend(ExamRunnerEffect.ShowIntegrityBlocked(MOCK_LOCATION_MESSAGE))
+    }
+
+    /** Reported by the runner screen after `startLockTask()` settles, and again whenever the
+     *  student returns — screen pinning can be dropped while they're away, and the on-screen
+     *  claim about what's protecting them has to follow reality. */
+    fun onLockTierChanged(tier: ExamLockTier) {
+        if (_uiState.value.lockTier == tier) return
+        _uiState.update { it.copy(lockTier = tier) }
     }
 
     fun selectAnswer(questionId: String, response: AnswerResponse) {
@@ -353,6 +400,11 @@ class ExamRunnerViewModel(
     fun onAppBackgrounded() {
         val state = _uiState.value
         if (state.isLoading || state.error != null || state.isLocked || isReportingAppSwitch) return
+        // One violation per leave (AND-59) — see [awaitingForeground].
+        val now = SystemClock.elapsedRealtime()
+        if (awaitingForeground || now - lastAppSwitchReportAtMs < APP_SWITCH_COALESCE_MS) return
+        awaitingForeground = true
+        lastAppSwitchReportAtMs = now
 
         isReportingAppSwitch = true
         viewModelScope.launch {
@@ -400,6 +452,12 @@ class ExamRunnerViewModel(
         }
     }
 
+    /** Counterpart to [onAppBackgrounded]: the student is back on the exam, so the next departure
+     *  is a new one and may be reported. Called on every ON_START, including the first. */
+    fun onAppForegrounded() {
+        awaitingForeground = false
+    }
+
     /** Called by the runner screen's camera capture controller roughly every 15s while
      *  [ExamRunnerUiState.cameraMode] allows it (AND-52). Fire-and-forget: a dropped frame is
      *  superseded by the next tick, and a failure here must never interrupt the exam (DoD). */
@@ -445,5 +503,14 @@ class ExamRunnerViewModel(
         const val AUTOSAVE_DEBOUNCE_MS = 800L
         const val MIC_POLL_INTERVAL_MS = 5000L
         const val LOCATION_REPORT_INTERVAL_MS = 5 * 60 * 1000L
+
+        /** Two reports this close together are one leave dispatched twice, not two departures.
+         *  Short enough that a student genuinely leaving twice in a row is still caught the second
+         *  time, and erring towards under-reporting is the right way to err with a counter that
+         *  locks someone out of their exam. */
+        const val APP_SWITCH_COALESCE_MS = 1500L
+
+        const val MOCK_LOCATION_MESSAGE =
+            "Lokasi palsu terdeteksi. Ujian dihentikan — matikan aplikasi lokasi palsu, lalu hubungi pengawas."
     }
 }

@@ -53,17 +53,41 @@ data class ExamRunnerUiState(
     /** Committee's mute/unmute toggle for this attempt (AND-52), refreshed by polling while
      *  IN_PROGRESS. The recording controller only records while this is true. */
     val micUnmuted: Boolean = false,
+    /** The exam's `enforceIntegrity` flag (AND-59), from the same exam-detail fetch as [cameraMode].
+     *  Every client-side restriction — screen-capture blocking, fullscreen, lock task, obscured-touch
+     *  filtering, mock-location blocking — hangs off this; with it false the exam is sat normally.
+     *  Defaults false so an exam only ever gets locked down on an explicit server say-so (a failed
+     *  detail fetch degrades to a plain exam; the server-side app-switch counting that actually
+     *  enforces the limit is unaffected either way). */
+    val enforceIntegrity: Boolean = false,
+    /** The exam's `appSwitchLimit`, from the same fetch — shown alongside [appSwitchCount] so the
+     *  student can see where they stand without waiting for the next violation toast. 0 = unknown. */
+    val appSwitchLimit: Int = 0,
+    /** Which tier of lock task mode the system actually granted (AND-59), read back from
+     *  `ActivityManager` rather than assumed from the `startLockTask()` call succeeding. */
+    val lockTier: ExamLockTier = ExamLockTier.NONE,
+    /** True once a simulated position was detected while reporting location (AND-59). Blocks the
+     *  attempt client-side only: `POST .../location` takes latitude/longitude and nothing else, so
+     *  there is no way to record the spoof server-side. */
+    val isMockLocationBlocked: Boolean = false,
 ) {
     val currentQuestion: Question? get() = questions.getOrNull(currentIndex)
     val isUnscheduled: Boolean get() = !isLoading && error == null && deadline == null
     /** Answering/autosaving is blocked: time ran out, the attempt was already closed, or it's finalized. */
     val isLocked: Boolean
-        get() = isTimeUp || isReadOnly || isSubmitting || isSubmitted || autosaveBlocked || isAppSwitchLocked
+        get() = isTimeUp || isReadOnly || isSubmitting || isSubmitted || autosaveBlocked ||
+            isAppSwitchLocked || isMockLocationBlocked
     /** "Selesai Ujian" stays tappable through every lock reason above except a submit already in
      *  flight or already finalized — a timed-out or autosave-blocked attempt still needs a way out.
      *  An integrity lock is excluded too: the attempt is already scored server-side and the runner
-     *  is navigating away, so there is nothing left to submit. */
+     *  is navigating away, so there is nothing left to submit. A mock-location block is *not*
+     *  excluded: that one is client-side, so the attempt is still open server-side and the student
+     *  needs a way to hand in what they had rather than being stranded until the deadline. */
     val canFinish: Boolean get() = !isSubmitting && !isSubmitted && !isAppSwitchLocked
+    /** Whether the lockdown (AND-59) should be in force right now: an integrity exam actually being
+     *  sat. Released once the attempt is locked or finished — pinning is what makes the phone feel
+     *  seized, so it comes off the moment answering is over. */
+    val integrityActive: Boolean get() = enforceIntegrity && !isLoading && error == null && !isLocked
     val answeredCount: Int get() = questions.count { answers[it.id]?.isAnswered(it) == true }
     val unansweredCount: Int get() = questions.size - answeredCount
     /** Fraction of time left, for the countdown ring. Null when unscheduled or not yet ticked once. */
@@ -73,6 +97,23 @@ data class ExamRunnerUiState(
         if (total <= 0) return null
         return (remaining.toFloat() / total.toFloat()).coerceIn(0f, 1f)
     }
+}
+
+/**
+ * Which tier of Android's lock task mode is actually in force (AND-59). The same `startLockTask()`
+ * call yields either tier depending on whether a Device Policy Controller has allowlisted the app,
+ * so it is read back from `ActivityManager.getLockTaskModeState()` rather than assumed — the
+ * student is told what they actually have, never more.
+ */
+enum class ExamLockTier {
+    /** Device-owner lock task: no prompt, and no user gesture leaves the app. */
+    LOCKED,
+
+    /** Plain screen pinning: the student can still leave with the system unpin gesture. */
+    PINNED,
+
+    /** Neither — the OEM refused pinning, or lock task isn't available on this device. */
+    NONE,
 }
 
 /** One-off UI effects. User intents are plain public functions on the ViewModel. */
@@ -85,4 +126,9 @@ sealed interface ExamRunnerEffect {
     /** Shown as a toast after an app-switch report that actually incremented the count (AND-51) — a
      *  no-op report (`enforceIntegrity` disabled) never fires this. */
     data class ShowAppSwitchWarning(val message: String) : ExamRunnerEffect
+
+    /** An integrity check stopped the attempt outright (AND-59, currently only a simulated
+     *  location). The lock banner says the same thing, but the student may be scrolled past it —
+     *  this makes the reason land the moment answering stops working. */
+    data class ShowIntegrityBlocked(val message: String) : ExamRunnerEffect
 }
