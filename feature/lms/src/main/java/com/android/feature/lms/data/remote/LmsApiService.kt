@@ -25,6 +25,15 @@ import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.Query
+
+/**
+ * Backend cap for `limit` on every paginated list route (`PaginationQuerySchema`); anything larger
+ * is a 400. Sent explicitly because the server default is `10` — a rombel carries 12–16 mapel, so
+ * an unparameterised `GET /courses` silently drops the tail. The LMS lists filter in memory and are
+ * bounded by a class's timetable, so one maxed-out page replaces a load-more flow.
+ */
+internal const val MAX_PAGE_LIMIT = 1000
 
 /**
  * LMS endpoints. Relative `api/...` paths inherit the shared base URL + bearer auth + dynamic
@@ -33,7 +42,10 @@ import retrofit2.http.Path
 interface LmsApiService {
 
     @GET("api/courses")
-    suspend fun getCourses(): Response<LmsListResponse<CourseDto>>
+    suspend fun getCourses(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = MAX_PAGE_LIMIT,
+    ): Response<LmsListResponse<CourseDto>>
 
     @GET("api/courses/{courseId}")
     suspend fun getCourseDetail(@Path("courseId") courseId: String): Response<LmsObjectResponse<CourseDto>>

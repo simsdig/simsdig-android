@@ -25,8 +25,12 @@ import retrofit2.http.Streaming
  */
 interface TeacherLmsApiService {
 
+    // `limit` is explicit for the same reason as the student list — see [MAX_PAGE_LIMIT].
     @GET("api/courses")
-    suspend fun getCourses(): Response<LmsListResponse<TeacherCourseDto>>
+    suspend fun getCourses(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = MAX_PAGE_LIMIT,
+    ): Response<LmsListResponse<TeacherCourseDto>>
 
     @GET("api/courses/{courseId}")
     suspend fun getCourseDetail(@Path("courseId") courseId: String): Response<LmsObjectResponse<TeacherCourseDto>>
