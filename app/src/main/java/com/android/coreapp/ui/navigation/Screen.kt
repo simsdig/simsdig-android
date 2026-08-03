@@ -67,6 +67,11 @@ sealed class Screen(val route: String){
     object TeacherDirectory: Screen("directory/list/TEACHER")
     object StaffDirectory: Screen("directory/list/STAFF")
 
+    // Core QR scanner — a destination of its own, not part of any one feature: the app posts what
+    // it decoded and the server decides which feature the code belonged to (AND-93). Mirrors
+    // :feature:qrscan's QrScanRoutes.SCANNER.
+    object QrScan: Screen("qr/scan")
+
     // Settings
     object Settings: Screen("settings")
 }

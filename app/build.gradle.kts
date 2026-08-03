@@ -115,6 +115,7 @@ dependencies {
     implementation(project(":feature:cbt"))
     implementation(project(":feature:classroster"))
     implementation(project(":feature:directory"))
+    implementation(project(":feature:qrscan"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

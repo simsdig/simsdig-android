@@ -25,6 +25,7 @@ import com.android.feature.jadwal.di.jadwalModule
 import com.android.feature.letter.di.letterModule
 import com.android.feature.lms.di.lmsModule
 import com.android.feature.profile.di.profileModule
+import com.android.feature.qrscan.di.qrScanModule
 import com.android.feature.roombooking.di.roomBookingModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
@@ -71,7 +72,8 @@ class CoreApplication : Application(), Configuration.Provider {
                     jadwalModule,
                     cbtModule,
                     classRosterModule,
-                    directoryModule
+                    directoryModule,
+                    qrScanModule
                 )
             )
         }
