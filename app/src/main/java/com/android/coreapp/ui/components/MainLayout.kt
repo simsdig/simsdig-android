@@ -40,7 +40,12 @@ fun BottomBarLayout(
     Scaffold(
         bottomBar = {
             if (shouldShowBottomBar) {
-                BottomBar(navController = navController)
+                BottomBar(
+                    navController = navController,
+                    // The scanner is a full-screen destination outside the tab host, so it goes
+                    // on the root controller — the tab bar stays behind it, not under it.
+                    onScanClick = { rootNavController.navigate(Screen.QrScan.route) }
+                )
             }
         },
         containerColor = Color.Transparent,

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The scanner needs a live camera feed. Merges with (and is deduped against) :app's manifest. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Not required: a device without a camera still installs the app, it just cannot scan. -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
+</manifest>

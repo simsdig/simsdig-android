@@ -31,6 +31,7 @@ import com.android.feature.letter.navigation.letterNavGraph
 import com.android.feature.lms.navigation.lmsNavGraph
 import com.android.feature.lms.navigation.teacherLmsNavGraph
 import com.android.feature.profile.navigation.profileNavGraph
+import com.android.feature.qrscan.navigation.qrScanNavGraph
 import com.android.feature.roombooking.navigation.roomBookingNavGraph
 
 /** Duration of the push/pop slide. Kept short so navigation feels immediate. */
@@ -83,6 +84,7 @@ fun NavigationGraph(startDestination: String) {
         cbtNavGraph(navController = navController)
         classRosterNavGraph(navController = navController)
         directoryNavGraph(navController = navController)
+        qrScanNavGraph(navController = navController)
     }
 }
 
