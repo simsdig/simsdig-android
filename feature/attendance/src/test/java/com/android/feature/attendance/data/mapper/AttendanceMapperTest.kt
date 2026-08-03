@@ -198,4 +198,33 @@ class AttendanceMapperTest {
         assertEquals(true, record.isLate)
         assertEquals(10, record.lateMinutes)
     }
+
+    @Test
+    fun `a record's date is narrowed to the calendar day the rest of the app compares against`() {
+        // The column is a Prisma `DateTime @db.Date` served straight through NextResponse.json, so
+        // the day arrives as a UTC midnight timestamp. Left raw it never equals a
+        // LocalDate.toString(), and the evidence store pruned the punch it had just filed — taking
+        // the only copy of the selfie with it.
+        val response = AttendanceRecordResponse(
+            success = true,
+            result = AttendanceRecordDto(
+                id = "record-1",
+                date = "2026-07-31T00:00:00.000Z",
+                slotId = "slot-1",
+                outcome = "PRESENT"
+            )
+        )
+
+        assertEquals("2026-07-31", AttendanceMapper.toDomain(response)!!.date)
+    }
+
+    @Test
+    fun `a date already sent as a plain day is left alone`() {
+        val response = AttendanceRecordResponse(
+            success = true,
+            result = AttendanceRecordDto(id = "record-1", date = "2026-07-31", slotId = "slot-1")
+        )
+
+        assertEquals("2026-07-31", AttendanceMapper.toDomain(response)!!.date)
+    }
 }
