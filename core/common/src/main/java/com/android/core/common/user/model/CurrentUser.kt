@@ -23,6 +23,12 @@ sealed class UserProfile {
     data class Student(
         val id: String,
         val userId: String,
+        /**
+         * The student's rombel, or null while they are unplaced. The only client-side handle on
+         * "my class" — Core exposes no `/schedules/me`, so reads that must be scoped to the caller
+         * (the timetable) pass this as `classId`.
+         */
+        val classId: String?,
         val nisn: String?,
         val nipd: String?,
         val nik: String?,

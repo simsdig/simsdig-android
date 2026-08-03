@@ -14,6 +14,12 @@ internal object JadwalErrors {
     const val CONNECTION_ERROR = "Masalah koneksi internet"
     const val UNEXPECTED_ERROR = "Terjadi kesalahan tidak terduga"
 
+    /**
+     * The timetable can't be read until we know whose it is — showing another rombel's periods is
+     * worse than showing none, so the read fails instead of falling back to the whole school.
+     */
+    const val SCOPE_UNRESOLVED = "Gagal memuat data pengguna, jadwal tidak dapat ditampilkan"
+
     fun httpError(code: Int): String = "Terjadi kesalahan: $code"
 
     fun httpErrorWithDetail(code: Int, detail: String?): String {

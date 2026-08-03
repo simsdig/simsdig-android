@@ -3,10 +3,11 @@ package com.android.feature.jadwal.ui.util
 /**
  * Maps the backend's integer `dayOfWeek` to an Indonesian day label.
  *
- * The exact convention (0=Minggu..6=Sabtu as in JS `getDay`, vs 1=Senin..7=Minggu ISO-8601)
- * is NOT yet confirmed against real data — both are handled here, and this is the single place
- * to correct once verified. Day tabs are derived from the values actually present in the data
- * (see [orderIndex]) so the UI stays correct regardless of which convention the backend uses.
+ * Core stores it JS-style, 0=Minggu..6=Sabtu: the schedule schema validates `0..6` and the calendar
+ * service matches occurrences with `date.getDay() === schedule.dayOfWeek`. The ISO-8601 reading
+ * (1=Senin..7=Minggu) is still tolerated here, because callers on the Android side hand over
+ * `java.time` day numbers, which use it. Day tabs are derived from the values actually present in
+ * the data (see [orderIndex]), so the two conventions only ever meet through this object.
  */
 object DayOfWeekLabels {
 

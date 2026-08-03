@@ -14,7 +14,9 @@ val jadwalModule = module {
     // Reuse the shared Retrofit (built in :core:network) via the named qualifier.
     single { get<Retrofit>(qualifier = named("retrofit")).create(JadwalApiService::class.java) }
 
-    single<JadwalRepository> { JadwalRepositoryImpl(apiService = get()) }
+    // UserRepository comes from :core:common's userModule — it supplies the caller's classId /
+    // teacherId, which is what scopes the timetable to its owner (AND-87).
+    single<JadwalRepository> { JadwalRepositoryImpl(apiService = get(), userRepository = get()) }
 
     factory { GetSchedulesUseCase(get()) }
 
