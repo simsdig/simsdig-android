@@ -7,6 +7,7 @@ import com.android.feature.cbt.data.remote.dto.ExamAttemptDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptSummaryDto
 import com.android.feature.cbt.data.remote.dto.ExamDetailDto
+import com.android.feature.cbt.data.remote.dto.ExamIntegrityViolationResultDto
 import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
 import com.android.feature.cbt.data.remote.dto.ExamMicrophoneStateDto
 import com.android.feature.cbt.domain.model.Exam
@@ -20,6 +21,7 @@ import com.android.feature.cbt.domain.model.ExamAttemptSummary
 import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
+import com.android.feature.cbt.domain.model.ExamIntegrityViolationResult
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -138,6 +140,15 @@ object ExamMappers {
     }
 
     /** Drops a response missing its count — nothing downstream (warn-or-lock) can act on it anyway. */
+    /** Unlike the app-switch result there's no field worth insisting on: an integrity violation is
+     *  recorded fire-and-forget, and `recorded: false` (enforceIntegrity off) is a legitimate reply
+     *  that carries no count. */
+    fun toIntegrityViolationResult(dto: ExamIntegrityViolationResultDto): ExamIntegrityViolationResult =
+        ExamIntegrityViolationResult(
+            recorded = dto.recorded ?: false,
+            violationCount = dto.violationCount ?: 0,
+        )
+
     fun toAppSwitchResultOrNull(dto: ExamAppSwitchResultDto): ExamAppSwitchResult? {
         val count = dto.appSwitchCount ?: return null
         return ExamAppSwitchResult(

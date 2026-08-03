@@ -19,6 +19,8 @@ class StartExamAttemptUseCase(
         deviceId: String,
         latitude: Double? = null,
         longitude: Double? = null,
+        integrityToken: String? = null,
+        integritySignals: List<String>? = null,
     ): Flow<Resource<ExamAttemptStart>> = flow {
         emit(Resource.Loading())
         emit(
@@ -28,6 +30,8 @@ class StartExamAttemptUseCase(
                 deviceId = deviceId,
                 latitude = latitude,
                 longitude = longitude,
+                integrityToken = integrityToken,
+                integritySignals = integritySignals,
             )
         )
     }

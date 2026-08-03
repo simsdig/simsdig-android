@@ -450,6 +450,15 @@ private fun RunnerBody(
                     Error,
                     "Ujian dikunci karena kamu melebihi batas keluar dari aplikasi. Hubungi pengawas ujian untuk membuka kembali.",
                 )
+                // Client-side only (AND-64/AND-65), same as the mock-location block below: the
+                // server records the violation as evidence but deliberately leaves the attempt
+                // IN_PROGRESS, so the student is told how to fix it *and* how to hand in.
+                uiState.integrityBlock != null -> Triple(
+                    Icons.Filled.Lock,
+                    Error,
+                    uiState.integrityBlock.signal.message +
+                        " Ketuk \"Selesai Ujian\" untuk mengumpulkan jawaban yang sudah tersimpan.",
+                )
                 // Client-side only (AND-59), so unlike the lock above the attempt is still open on
                 // the server — hence the nudge to hand in rather than just "hubungi pengawas".
                 uiState.isMockLocationBlocked -> Triple(

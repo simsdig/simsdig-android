@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Shield
@@ -82,6 +83,7 @@ import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.ui.components.CbtErrorState
 import com.android.feature.cbt.ui.components.ExamListSection
 import com.android.feature.cbt.ui.components.ExamStatusVisual
+import com.android.feature.cbt.ui.components.IntegrityRecheckButton
 import com.android.feature.cbt.ui.components.LocationSettingsButton
 import com.android.feature.cbt.ui.components.StatusPill
 import com.android.feature.cbt.ui.components.examListSection
@@ -98,6 +100,7 @@ fun ExamDetailContent(
     onRetry: () -> Unit,
     onRefresh: () -> Unit,
     onPrimaryAction: () -> Unit,
+    onRecheckIntegrity: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -133,7 +136,11 @@ fun ExamDetailContent(
         // while the exam is still loading keeps the bottom inset on the loading/error states.
         bottomBar = {
             if (uiState.exam != null) {
-                ExamDetailActionBar(uiState = uiState, onPrimaryAction = onPrimaryAction)
+                ExamDetailActionBar(
+                    uiState = uiState,
+                    onPrimaryAction = onPrimaryAction,
+                    onRecheckIntegrity = onRecheckIntegrity,
+                )
             }
         },
     ) { innerPadding ->
@@ -264,6 +271,15 @@ private fun ExamDetailBody(
                         icon = Icons.Filled.Info,
                         label = "Keluar aplikasi",
                         value = "Maksimal ${exam.appSwitchLimit} kali, lalu ujian terkunci",
+                    )
+                    // Disclosed before the student commits to starting (AND-64/AND-65), so a
+                    // refusal at the start button is never the first they hear of it.
+                    DetailInfoRow(
+                        icon = Icons.Filled.PhoneAndroid,
+                        label = "Perangkat",
+                        value = "Harus HP Android asli — bukan emulator dan tidak di-root. Matikan dulu " +
+                            "Opsi Pengembang, USB/Wireless Debugging, aplikasi kendali jarak jauh, " +
+                            "screen mirroring, dan perekaman layar.",
                     )
                 }
             }
@@ -470,6 +486,7 @@ private fun NoteBox(icon: ImageVector, color: Color, text: String, modifier: Mod
 private fun ExamDetailActionBar(
     uiState: ExamDetailUiState,
     onPrimaryAction: () -> Unit,
+    onRecheckIntegrity: () -> Unit,
 ) {
     Surface(color = BackgroundPaperLight, shadowElevation = 8.dp) {
         Column(
@@ -483,6 +500,10 @@ private fun ExamDetailActionBar(
                 if (uiState.locationUnavailable) {
                     Spacer(Modifier.height(8.dp))
                     LocationSettingsButton()
+                }
+                if (uiState.integrityRecheckable) {
+                    Spacer(Modifier.height(8.dp))
+                    IntegrityRecheckButton(onClick = onRecheckIntegrity, enabled = !uiState.starting)
                 }
                 Spacer(Modifier.height(10.dp))
             }

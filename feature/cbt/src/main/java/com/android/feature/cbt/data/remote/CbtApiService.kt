@@ -9,6 +9,8 @@ import com.android.feature.cbt.data.remote.dto.ExamAttemptDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptLocationRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptStartRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamDetailDto
+import com.android.feature.cbt.data.remote.dto.ExamIntegrityViolationRequestDto
+import com.android.feature.cbt.data.remote.dto.ExamIntegrityViolationResultDto
 import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
 import com.android.feature.cbt.data.remote.dto.ExamMicrophoneStateDto
 import okhttp3.RequestBody
@@ -32,7 +34,8 @@ interface CbtApiService {
     /**
      * Start (or, on the already-bound device, resume) an exam attempt. Guard order: roster (404),
      * PUBLISHED + schedule window (400), passcode (400, first start only), surface (403), device
-     * binding (409, checked last). See CbtErrors.attemptStartMessage for the client-side mapping.
+     * binding (409, checked last), then the Play Integrity verdict (403/400 with a `CR-3100xx`
+     * code, AND-66) when the exam's `enforceIntegrity` is on. See CbtErrors.attemptStartMessage.
      */
     @POST("api/exams/{examId}/attempts")
     suspend fun startExamAttempt(
@@ -133,4 +136,21 @@ interface CbtApiService {
         @Path("attemptId") attemptId: String,
         @Body body: ExamAttemptLocationRequestDto,
     ): Response<Unit>
+
+    /**
+     * Records a device-integrity violation detected mid-attempt (AND-66): a remote-control
+     * accessibility service appearing, an external display being attached, a screen recording
+     * starting. Requires `take:exam` and attempt ownership, and only while the attempt is
+     * IN_PROGRESS (400 once SUBMITTED/GRADED/LOCKED).
+     *
+     * Unlike `app-switch` this **never locks or scores the attempt** — these signals are heuristics
+     * that can fire on a legitimate device, so the server builds a record the committee reads
+     * instead of ending an exam on its own. `recorded` comes back false when the exam's
+     * `enforceIntegrity` is off, meaning nothing was stored.
+     */
+    @POST("api/exam-attempts/{attemptId}/integrity-violation")
+    suspend fun reportIntegrityViolation(
+        @Path("attemptId") attemptId: String,
+        @Body body: ExamIntegrityViolationRequestDto,
+    ): Response<CbtObjectResponse<ExamIntegrityViolationResultDto>>
 }

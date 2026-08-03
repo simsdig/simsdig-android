@@ -10,6 +10,7 @@ import com.android.feature.cbt.domain.usecase.GetMicrophoneStateUseCase
 import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
 import com.android.feature.cbt.domain.usecase.ReportAppSwitchUseCase
 import com.android.feature.cbt.domain.usecase.ReportExamLocationUseCase
+import com.android.feature.cbt.domain.usecase.ReportIntegrityViolationUseCase
 import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
@@ -20,7 +21,10 @@ import com.android.feature.cbt.ui.examlist.ExamListViewModel
 import com.android.feature.cbt.ui.examresult.ExamResultViewModel
 import com.android.feature.cbt.ui.examrunner.ExamRunnerViewModel
 import com.android.feature.cbt.ui.examstart.ExamStartViewModel
+import com.android.feature.cbt.util.DeviceIntegrityChecker
+import com.android.feature.cbt.util.ExamStartIntegrityGate
 import com.android.feature.cbt.util.LocationService
+import com.android.feature.cbt.util.PlayIntegrityProvider
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -36,6 +40,12 @@ val cbtModule = module {
     single { CbtDevicePreferences(dataStore = get()) }
     // GPS fix for exam location reporting (AND-53), same as feature/attendance's wiring.
     single { LocationService(androidContext()) }
+    // Device-integrity checks (AND-64/AND-65) and the Play Integrity handshake (AND-66) — both
+    // Context-backed utilities, wired exactly like LocationService above. PlayIntegrityProvider is a
+    // singleton because it caches the Standard API's expensive one-off warm-up.
+    single { DeviceIntegrityChecker(androidContext()) }
+    single { PlayIntegrityProvider(androidContext()) }
+    single { ExamStartIntegrityGate(checker = get(), playIntegrity = get()) }
 
     factory { GetMyExamsUseCase(get()) }
     factory { GetExamDetailUseCase(get()) }
@@ -48,10 +58,26 @@ val cbtModule = module {
     factory { GetMicrophoneStateUseCase(get()) }
     factory { UploadAudioChunkUseCase(get()) }
     factory { ReportExamLocationUseCase(get()) }
+    factory { ReportIntegrityViolationUseCase(get()) }
 
     viewModel { ExamListViewModel(get()) }
-    viewModel { ExamDetailViewModel(get(), get(), get(), get()) }
-    viewModel { ExamStartViewModel(get(), get(), get()) }
+    viewModel {
+        ExamDetailViewModel(
+            getExamDetail = get(),
+            startExamAttempt = get(),
+            devicePreferences = get(),
+            locationService = get(),
+            integrityGate = get(),
+        )
+    }
+    viewModel {
+        ExamStartViewModel(
+            startExamAttempt = get(),
+            devicePreferences = get(),
+            locationService = get(),
+            integrityGate = get(),
+        )
+    }
     viewModel { ExamResultViewModel(getExamAttempt = get(), getExamDetail = get()) }
     viewModel {
         ExamRunnerViewModel(
@@ -65,6 +91,8 @@ val cbtModule = module {
             uploadAudioChunk = get(),
             reportExamLocation = get(),
             locationService = get(),
+            reportIntegrityViolation = get(),
+            integrityChecker = get(),
         )
     }
 }

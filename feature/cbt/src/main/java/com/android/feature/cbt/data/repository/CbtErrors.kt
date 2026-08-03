@@ -64,6 +64,26 @@ internal object CbtErrors {
     /** Client-side guard (AND-53): permission was granted but a GPS fix couldn't be obtained in time. */
     const val LOCATION_UNAVAILABLE = "Tidak dapat mengambil lokasi. Pastikan GPS aktif dan coba lagi."
 
+    /* Play Integrity refusals on attempt start (AND-66/CR-539). Distinguished by the registry code
+     * in the error body rather than the status code, since 403 and 400 are already spoken for by
+     * the surface and passcode guards. Both 403s are terminal for that device; the 400 is the one
+     * worth retrying, and the retry must carry a freshly minted token because Play Integrity clears
+     * the verdicts of a token decoded twice. */
+
+    /** `CR-310047` (403): `MEETS_VIRTUAL_INTEGRITY` without `MEETS_DEVICE_INTEGRITY`. */
+    const val INTEGRITY_EMULATOR_CODE = "CR-310047"
+    const val INTEGRITY_EMULATOR = "Ujian tidak dapat dikerjakan melalui emulator. Gunakan HP Android asli."
+
+    /** `CR-310048` (403): empty verdict (rooted/tampered), or `MEETS_BASIC_INTEGRITY` alone. */
+    const val INTEGRITY_DEVICE_UNTRUSTED_CODE = "CR-310048"
+    const val INTEGRITY_DEVICE_UNTRUSTED =
+        "Perangkat tidak memenuhi standar keamanan ujian. Hubungi pengawas ujian untuk mengerjakan " +
+            "di perangkat lain."
+
+    /** `CR-310049` (400): Google rejected the token as malformed or expired — recoverable. */
+    const val INTEGRITY_TOKEN_INVALID_CODE = "CR-310049"
+    const val INTEGRITY_TOKEN_INVALID = "Verifikasi perangkat gagal, mulai ulang aplikasi lalu coba lagi."
+
     fun httpError(code: Int): String = "Terjadi kesalahan: $code"
 
     fun httpErrorWithDetail(code: Int, detail: String?): String {
@@ -82,11 +102,34 @@ internal object CbtErrors {
      * only the passcode guard is field-level (`field: "passcode"`), so that's what distinguishes it
      * from the other two, which share one generic "not available right now" message.
      */
-    fun attemptStartMessage(code: Int, errorBody: String?): String = when (code) {
-        404 -> NOT_ROSTERED
-        400 -> if (firstErrorField(errorBody) == "passcode") WRONG_PASSCODE else EXAM_NOT_AVAILABLE
-        403 -> SURFACE_NOT_ALLOWED
-        409 -> DEVICE_CONFLICT
+    fun attemptStartMessage(code: Int, errorBody: String?): String {
+        // Checked ahead of the status code: the integrity refusals (AND-66) reuse 403 and 400,
+        // which already carry the surface and passcode guards, so only the registry code tells them
+        // apart.
+        integrityRefusalMessage(errorBody)?.let { return it }
+
+        return when (code) {
+            404 -> NOT_ROSTERED
+            400 -> if (firstErrorField(errorBody) == "passcode") WRONG_PASSCODE else EXAM_NOT_AVAILABLE
+            403 -> SURFACE_NOT_ALLOWED
+            409 -> DEVICE_CONFLICT
+            401 -> SESSION_EXPIRED
+            else -> httpErrorWithDetail(code, errorBody)
+        }
+    }
+
+    /** The Indonesian message for a `CR-3100xx` integrity refusal, or null when this isn't one. */
+    private fun integrityRefusalMessage(errorBody: String?): String? = when (firstErrorCode(errorBody)) {
+        INTEGRITY_EMULATOR_CODE -> INTEGRITY_EMULATOR
+        INTEGRITY_DEVICE_UNTRUSTED_CODE -> INTEGRITY_DEVICE_UNTRUSTED
+        INTEGRITY_TOKEN_INVALID_CODE -> INTEGRITY_TOKEN_INVALID
+        else -> null
+    }
+
+    /** Maps a `POST /exam-attempts/{attemptId}/integrity-violation` failure (AND-66). Never shown
+     *  to the student — the report is fire-and-forget, same as the camera/mic/location calls. */
+    fun integrityViolationErrorMessage(code: Int, errorBody: String?): String = when (code) {
+        400, 403, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
     }
@@ -166,12 +209,16 @@ internal object CbtErrors {
         else -> httpErrorWithDetail(code, errorBody)
     }
 
-    private fun firstErrorField(errorBody: String?): String? {
+    private fun firstErrorField(errorBody: String?): String? = firstErrorAttribute(errorBody, "field")
+
+    private fun firstErrorCode(errorBody: String?): String? = firstErrorAttribute(errorBody, "code")
+
+    private fun firstErrorAttribute(errorBody: String?, attribute: String): String? {
         if (errorBody.isNullOrBlank()) return null
         return try {
             val errors = JSONObject(errorBody).optJSONArray("errors") ?: return null
             if (errors.length() == 0) return null
-            errors.getJSONObject(0).optString("field", "").ifBlank { null }
+            errors.getJSONObject(0).optString(attribute, "").ifBlank { null }
         } catch (_: Exception) {
             null
         }

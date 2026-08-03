@@ -9,6 +9,9 @@ data class ExamStartUiState(
      *  fix couldn't be obtained even though permission was granted. Drives whether
      *  [com.android.feature.cbt.ui.components.LocationSettingsButton] shows alongside the error. */
     val locationUnavailable: Boolean = false,
+    /** True when [submitError] is a device-integrity refusal the student can act on (AND-64/AND-65).
+     *  Drives the "Cek ulang" button, which re-runs the check without restarting the app. */
+    val integrityRecheckable: Boolean = false,
 )
 
 /** One-off UI effects. User intents are plain public functions on the ViewModel. */

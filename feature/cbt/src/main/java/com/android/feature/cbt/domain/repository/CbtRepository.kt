@@ -8,6 +8,7 @@ import com.android.feature.cbt.domain.model.ExamAttemptDetail
 import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptSubmitResult
 import com.android.feature.cbt.domain.model.ExamDetail
+import com.android.feature.cbt.domain.model.ExamIntegrityViolationResult
 
 interface CbtRepository {
 
@@ -23,6 +24,12 @@ interface CbtRepository {
      * distinct guard-failure messages. [latitude]/[longitude] (AND-53) must be supplied when the
      * exam's `requireLocation` is true — the caller is expected to have already obtained a fix
      * and blocked the call otherwise, per that flag's documented "join is blocked" contract.
+     *
+     * [integrityToken] and [integritySignals] (AND-66) are the device-integrity evidence CR-539
+     * verifies. Both are optional to the server: a missing token records the start as unverified
+     * rather than refusing it, and an **empty** [integritySignals] is a meaningful positive claim
+     * ("client says clean") that null is not ("did not check"). The token is single-use, so a retry
+     * after a `CR-310049` rejection must carry a fresh one.
      */
     suspend fun startExamAttempt(
         examId: String,
@@ -30,6 +37,8 @@ interface CbtRepository {
         deviceId: String,
         latitude: Double? = null,
         longitude: Double? = null,
+        integrityToken: String? = null,
+        integritySignals: List<String>? = null,
     ): Resource<ExamAttemptStart>
 
     /** The exam-taking runner's questions/answers (`GET /exam-attempts/{attemptId}`). */
@@ -82,4 +91,17 @@ interface CbtRepository {
      * minutes while IN_PROGRESS so the committee's monitoring view reflects the latest position.
      */
     suspend fun reportExamLocation(attemptId: String, latitude: Double, longitude: Double): Resource<Unit>
+
+    /**
+     * Records a device-integrity violation detected mid-attempt
+     * (`POST /exam-attempts/{attemptId}/integrity-violation`, AND-66). Not safe to retry, for the
+     * same reason as [reportAppSwitch]: each call appends an evidence row, so resending a timed-out
+     * request would double-count one real violation. Never changes the attempt's status — the
+     * committee reads the record and decides.
+     */
+    suspend fun reportIntegrityViolation(
+        attemptId: String,
+        reason: String,
+        detail: String? = null,
+    ): Resource<ExamIntegrityViolationResult>
 }
