@@ -80,6 +80,10 @@ data class ProfileStudent(
 	@field:SerializedName("userId")
 	val userId: String? = null,
 
+	/** The rombel the student is currently assigned to; null until an admin places them in one. */
+	@field:SerializedName("classId")
+	val classId: String? = null,
+
 	@field:SerializedName("birthDate")
 	val birthDate: String? = null,
 

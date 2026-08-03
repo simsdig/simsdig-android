@@ -69,6 +69,7 @@ object CurrentUserMapper {
         return UserProfile.Student(
             id = this.id ?: "",
             userId = this.userId ?: "",
+            classId = this.classId?.takeIf { it.isNotBlank() },
             nisn = this.nisn,
             nipd = this.nipd,
             nik = this.nik,

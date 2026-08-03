@@ -9,7 +9,11 @@ data class ClassOption(val id: String, val name: String)
 data class JadwalUiState(
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
-    /** Whole timetable, already sorted by day then slot order (see ScheduleMappers). */
+    /**
+     * The caller's own timetable, already scoped server-side and sorted by day then slot order
+     * (see ScheduleMappers). For a student that is one rombel; for a teacher, every class they
+     * teach; only staff/admin ever see the whole school here.
+     */
     val allEntries: List<ScheduleEntry> = emptyList(),
     /** Currently selected day tab (raw `dayOfWeek`); null until data loads. */
     val selectedDay: Int? = null,
@@ -37,6 +41,13 @@ data class JadwalUiState(
 
     val selectedClassName: String?
         get() = selectedClassId?.let { id -> classes.firstOrNull { it.id == id }?.name }
+
+    /**
+     * The class filter only earns its place when there is something to switch between. A student's
+     * timetable is a single rombel, so the pill would just be a dead control offering "Semua Kelas"
+     * and the one class they are already looking at.
+     */
+    val showClassFilter: Boolean get() = classes.size > 1
 
     val isEmpty: Boolean get() = !isLoading && error == null && allEntries.isEmpty()
 

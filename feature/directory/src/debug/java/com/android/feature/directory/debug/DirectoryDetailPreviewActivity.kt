@@ -58,6 +58,7 @@ private val sampleStudent = DirectoryUserDetail(
     profile = UserProfile.Student(
         id = "stu-1",
         userId = "usr-1",
+        classId = "cls-1",
         nisn = "0071234567",
         nipd = "21220145",
         nik = "6472014509070002",

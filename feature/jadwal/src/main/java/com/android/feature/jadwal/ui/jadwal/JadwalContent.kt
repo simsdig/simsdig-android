@@ -120,14 +120,16 @@ private fun LoadedState(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        ClassFilterDropdown(
-            classes = uiState.classes,
-            selectedClassId = uiState.selectedClassId,
-            selectedClassName = uiState.selectedClassName,
-            onClassSelected = onClassSelected,
-        )
+        if (uiState.showClassFilter) {
+            ClassFilterDropdown(
+                classes = uiState.classes,
+                selectedClassId = uiState.selectedClassId,
+                selectedClassName = uiState.selectedClassName,
+                onClassSelected = onClassSelected,
+            )
 
-        Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(20.dp))
+        }
 
         if (uiState.isDayEmpty) {
             EmptyState(text = "Tidak ada jadwal pada hari ini.")

@@ -343,9 +343,10 @@ class HomeViewModel(
     }
 
     /**
-     * Filters the full timetable down to today's periods, sorted by [ScheduleEntry.order].
-     * [ScheduleEntry.dayOfWeek]'s raw convention (0 vs 7 for Minggu) is unconfirmed against real
-     * data, so entries are matched via [DayOfWeekLabels.orderIndex] which normalizes both.
+     * Filters the caller's own timetable — already narrowed to their class or teaching load by the
+     * repository — down to today's periods, sorted by [ScheduleEntry.order]. Core numbers
+     * [ScheduleEntry.dayOfWeek] Minggu-first (0..6), java.time numbers it Senin-first (1..7), so
+     * both sides go through [DayOfWeekLabels.orderIndex] which normalizes the two.
      */
     private fun List<ScheduleEntry>.todayOnly(): List<ScheduleEntry> {
         val todayIso = LocalDate.now().dayOfWeek.value // 1=Senin..7=Minggu (ISO)
