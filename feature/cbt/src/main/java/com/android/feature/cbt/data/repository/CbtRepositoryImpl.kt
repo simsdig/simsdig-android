@@ -7,6 +7,7 @@ import com.android.feature.cbt.data.remote.dto.ExamAnswerDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptAutosaveRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptLocationRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptStartRequestDto
+import com.android.feature.cbt.data.remote.dto.ExamIntegrityViolationRequestDto
 import com.android.feature.cbt.domain.model.Exam
 import com.android.core.question.data.QuestionMappers
 import com.android.core.question.model.AnswerResponse
@@ -15,6 +16,7 @@ import com.android.feature.cbt.domain.model.ExamAttemptDetail
 import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptSubmitResult
 import com.android.feature.cbt.domain.model.ExamDetail
+import com.android.feature.cbt.domain.model.ExamIntegrityViolationResult
 import com.android.feature.cbt.domain.repository.CbtRepository
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -71,9 +73,13 @@ class CbtRepositoryImpl(
         deviceId: String,
         latitude: Double?,
         longitude: Double?,
+        integrityToken: String?,
+        integritySignals: List<String>?,
     ): Resource<ExamAttemptStart> {
         // No retry: a mutating POST must not be blindly re-sent (would risk re-submitting a wrong
-        // passcode, or hitting the device-binding guard repeatedly on a transient hiccup).
+        // passcode, or hitting the device-binding guard repeatedly on a transient hiccup). AND-66
+        // adds a third reason — the integrity token is single-use, so a resend would arrive with a
+        // token whose verdicts Play Integrity has already cleared.
         return try {
             val response = apiService.startExamAttempt(
                 examId = examId,
@@ -82,6 +88,10 @@ class CbtRepositoryImpl(
                     deviceId = deviceId,
                     latitude = latitude,
                     longitude = longitude,
+                    integrityToken = integrityToken,
+                    // Passed through as-is, empty list included: "[]" and "absent" mean different
+                    // things to CR-539 (see the DTO).
+                    integritySignals = integritySignals,
                 ),
             )
 
@@ -390,6 +400,48 @@ class CbtRepositoryImpl(
         }
     }
 
+    override suspend fun reportIntegrityViolation(
+        attemptId: String,
+        reason: String,
+        detail: String?,
+    ): Resource<ExamIntegrityViolationResult> {
+        // No retry, same contract as reportAppSwitch: each call appends an evidence row, so
+        // resending a timed-out request would double-count one real violation.
+        return try {
+            val response = apiService.reportIntegrityViolation(
+                attemptId = attemptId,
+                body = ExamIntegrityViolationRequestDto(
+                    reason = reason,
+                    detail = detail?.take(MAX_VIOLATION_DETAIL),
+                ),
+            )
+
+            if (!response.isSuccessful) {
+                return Resource.Error(
+                    message = CbtErrors.integrityViolationErrorMessage(
+                        response.code(),
+                        response.errorBody()?.string(),
+                    ),
+                    isUnauthorized = response.code() == 401,
+                )
+            }
+
+            val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
+            if (body.success != true) {
+                return Resource.Error(body.message ?: CbtErrors.UNEXPECTED_ERROR)
+            }
+
+            val dto = body.result ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
+            Resource.Success(ExamMappers.toIntegrityViolationResult(dto))
+        } catch (e: IOException) {
+            Resource.Error(CbtErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(CbtErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: CbtErrors.UNEXPECTED_ERROR)
+        }
+    }
+
     private fun isFresh(): Boolean =
         (System.currentTimeMillis() - cacheTimestamp) < cacheValidityDuration
 
@@ -397,5 +449,9 @@ class CbtRepositoryImpl(
         const val MAX_PAGE_SIZE = 1000
         const val IMAGE_JPEG = "image/jpeg"
         const val AUDIO_WEBM = "audio/webm"
+
+        /** CR-539 caps the violation `detail` at 200 chars and 400s past it — a package name never
+         *  gets near that, but a joined debugging-switch list shouldn't cost an evidence row. */
+        const val MAX_VIOLATION_DETAIL = 200
     }
 }

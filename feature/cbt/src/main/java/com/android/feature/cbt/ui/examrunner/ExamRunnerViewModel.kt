@@ -8,6 +8,8 @@ import com.android.core.common.Resource
 import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
+import com.android.feature.cbt.domain.model.ExamIntegrityFinding
+import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.core.question.model.QuestionType
 import com.android.core.question.model.emptyResponseFor
 import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
@@ -15,10 +17,12 @@ import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.GetMicrophoneStateUseCase
 import com.android.feature.cbt.domain.usecase.ReportAppSwitchUseCase
 import com.android.feature.cbt.domain.usecase.ReportExamLocationUseCase
+import com.android.feature.cbt.domain.usecase.ReportIntegrityViolationUseCase
 import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.UploadAudioChunkUseCase
 import com.android.feature.cbt.domain.usecase.UploadCameraFrameUseCase
+import com.android.feature.cbt.util.DeviceIntegrityChecker
 import com.android.feature.cbt.util.LocationService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -50,6 +54,8 @@ class ExamRunnerViewModel(
     private val uploadAudioChunk: UploadAudioChunkUseCase,
     private val reportExamLocation: ReportExamLocationUseCase,
     private val locationService: LocationService,
+    private val reportIntegrityViolation: ReportIntegrityViolationUseCase,
+    private val integrityChecker: DeviceIntegrityChecker,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExamRunnerUiState())
@@ -86,6 +92,22 @@ class ExamRunnerViewModel(
 
     // AND-53: periodic live-location reporting, same lifecycle as micPollJob above.
     private var locationReportJob: Job? = null
+
+    // AND-64/AND-65: device-integrity monitoring for the duration of the attempt, same lifecycle
+    // again. Started only once enforceIntegrity is known (see [loadExamSettings]).
+    private var integrityJob: Job? = null
+
+    // One report per distinct signal per attempt. The monitor re-emits the full picture on every
+    // change — a display unplugged while an accessibility service stays on re-reports nothing — and
+    // each report appends an evidence row server-side, so a set is what keeps the record honest.
+    private val reportedIntegritySignals = mutableSetOf<ExamIntegritySignal>()
+
+    // [load] and [loadExamSettings] race each other, and monitoring needs both: the attempt to know
+    // it's IN_PROGRESS and worth reporting on, the exam to know whether a finding blocks. Starting
+    // on whichever lands first would let the very first emission — the runner re-check itself — be
+    // judged against a default enforceIntegrity of false and then never fire again.
+    private var attemptLoaded = false
+    private var examSettingsLoaded = false
 
     fun start(examId: String, attemptId: String) {
         if (started) return
@@ -144,6 +166,8 @@ class ExamRunnerViewModel(
                         // loop, would otherwise take one extra tick to catch up from its default).
                         startMicPolling(attemptId)
                         startLocationReporting(attemptId)
+                        attemptLoaded = true
+                        startIntegrityMonitoring()
                     }
 
                     is Resource.Error -> _uiState.update { it.copy(isLoading = false, error = result.message) }
@@ -188,16 +212,31 @@ class ExamRunnerViewModel(
     private fun loadExamSettings(examId: String) {
         viewModelScope.launch {
             getExamDetail(examId).collect { result ->
-                if (result is Resource.Success) {
-                    result.data?.let { detail ->
-                        _uiState.update {
-                            it.copy(
-                                cameraMode = detail.cameraMode,
-                                enforceIntegrity = detail.enforceIntegrity,
-                                appSwitchLimit = detail.appSwitchLimit,
-                            )
+                when (result) {
+                    is Resource.Success -> {
+                        result.data?.let { detail ->
+                            _uiState.update {
+                                it.copy(
+                                    cameraMode = detail.cameraMode,
+                                    enforceIntegrity = detail.enforceIntegrity,
+                                    appSwitchLimit = detail.appSwitchLimit,
+                                )
+                            }
                         }
+                        examSettingsLoaded = true
+                        startIntegrityMonitoring()
                     }
+
+                    // A failed fetch leaves enforceIntegrity at its default false, so monitoring
+                    // still runs and still reports — the server no-ops the report when the exam
+                    // doesn't enforce integrity anyway — but it won't block. Same fail-open posture
+                    // the camera mode and the lockdown already take here.
+                    is Resource.Error -> {
+                        examSettingsLoaded = true
+                        startIntegrityMonitoring()
+                    }
+
+                    else -> Unit
                 }
             }
         }
@@ -248,6 +287,78 @@ class ExamRunnerViewModel(
                 delay(LOCATION_REPORT_INTERVAL_MS)
             }
         }
+    }
+
+    /**
+     * Watches the device for the duration of the attempt (AND-64 action 7, AND-65 action 6) and
+     * re-checks on entering the runner, so a student who enables USB debugging, turns on a
+     * remote-support accessibility service, or plugs in an HDMI cable *after* clearing the start
+     * gate doesn't simply keep going.
+     *
+     * Every finding is reported to the server whether or not it blocks — with `enforceIntegrity`
+     * off the endpoint stores nothing and the exam carries on untouched (AND-66 DoD), and the
+     * evidence is what the committee reads either way. Blocking is client-side only; see
+     * [blockForIntegrity].
+     */
+    private fun startIntegrityMonitoring() {
+        if (integrityJob?.isActive == true) return
+        if (!attemptLoaded || !examSettingsLoaded) return
+        // A resumed SUBMITTED/GRADED/LOCKED attempt is read-only and already over; there is nothing
+        // to block and the violation endpoint would 400 on it anyway.
+        if (_uiState.value.isLocked) return
+
+        integrityJob = viewModelScope.launch {
+            integrityChecker.observe().collect { findings ->
+                if (_uiState.value.isLocked) return@collect
+                onIntegrityFindings(findings)
+            }
+        }
+    }
+
+    /** Screen recording, reported by the runner screen — `WindowManager.addScreenRecordingCallback`
+     *  needs a window, so it can't live in the Context-backed [DeviceIntegrityChecker] with the
+     *  rest of the monitoring (AND-65 action 5, API 35+ only). */
+    fun onScreenRecordingDetected() {
+        if (_uiState.value.isLocked) return
+        onIntegrityFindings(listOf(ExamIntegrityFinding(ExamIntegritySignal.SCREEN_RECORDING)))
+    }
+
+    private fun onIntegrityFindings(findings: List<ExamIntegrityFinding>) {
+        val attemptId = _uiState.value.attemptId
+        if (findings.isEmpty() || attemptId.isEmpty()) return
+
+        findings.filter { reportedIntegritySignals.add(it.signal) }.forEach { finding ->
+            viewModelScope.launch {
+                // Fire-and-forget with no retry, exactly like ReportAppSwitchUseCase: each call
+                // appends an evidence row, so a resent timeout would double-count one violation.
+                when (val result = reportIntegrityViolation(attemptId, finding)) {
+                    is Resource.Error -> Log.w(TAG, "Integrity violation report failed: ${result.message}")
+                    else -> Unit
+                }
+            }
+        }
+
+        if (_uiState.value.enforceIntegrity) blockForIntegrity(findings.first())
+    }
+
+    /**
+     * Stops the attempt where the student sits, on the same terms as [blockForMockLocation] below
+     * rather than the app-switch lock above — deliberately, because CR-539 is explicit that the
+     * violation endpoint never locks or scores the attempt: these signals are heuristics that can
+     * fire on a legitimate device, so the server keeps a record and leaves the status alone. That
+     * makes the attempt still open server-side, so "Selesai Ujian" stays available (answering is
+     * what's blocked, not handing in) and the countdown keeps running so an abandoned attempt still
+     * auto-submits instead of hanging IN_PROGRESS.
+     *
+     * (AND-65's description asks for AND-51's report-then-lock path and its locked result screen.
+     * That predates the contract above; routing there would show a locked result for an attempt the
+     * server still considers IN_PROGRESS and strand the student's saved answers unsubmitted.)
+     */
+    private fun blockForIntegrity(finding: ExamIntegrityFinding) {
+        if (_uiState.value.integrityBlock != null) return
+        Log.w(TAG, "Integrity violation detected (${finding.signal}) — attempt blocked client-side")
+        _uiState.update { it.copy(integrityBlock = finding) }
+        _effect.trySend(ExamRunnerEffect.ShowIntegrityBlocked(finding.signal.message))
     }
 
     /** Stops the attempt where the student sits (AND-59). Deliberately narrower than the app-switch
@@ -372,6 +483,7 @@ class ExamRunnerViewModel(
                         countdownJob?.cancel()
                         micPollJob?.cancel()
                         locationReportJob?.cancel()
+                        integrityJob?.cancel()
                         _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
                         _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
                     }
@@ -382,6 +494,7 @@ class ExamRunnerViewModel(
                         countdownJob?.cancel()
                         micPollJob?.cancel()
                         locationReportJob?.cancel()
+                        integrityJob?.cancel()
                         _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
                         _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
                     } else {
@@ -422,6 +535,7 @@ class ExamRunnerViewModel(
                                 countdownJob?.cancel()
                                 micPollJob?.cancel()
                                 locationReportJob?.cancel()
+                                integrityJob?.cancel()
                                 _uiState.update { it.copy(isAppSwitchLocked = true) }
                                 _effect.trySend(
                                     ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId, locked = true)

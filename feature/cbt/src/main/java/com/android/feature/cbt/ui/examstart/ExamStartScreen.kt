@@ -16,6 +16,7 @@ fun ExamStartScreen(
     navController: NavController,
     examId: String,
     requireLocation: Boolean,
+    enforceIntegrity: Boolean,
     modifier: Modifier = Modifier,
     viewModel: ExamStartViewModel = koinViewModel(),
 ) {
@@ -28,8 +29,12 @@ fun ExamStartScreen(
         onPermanentlyDenied = viewModel::onLocationPermissionDenied,
     )
 
-    LaunchedEffect(examId, requireLocation) {
-        viewModel.start(examId = examId, requireLocation = requireLocation)
+    LaunchedEffect(examId, requireLocation, enforceIntegrity) {
+        viewModel.start(
+            examId = examId,
+            requireLocation = requireLocation,
+            enforceIntegrity = enforceIntegrity,
+        )
     }
 
     LaunchedEffect(Unit) {
@@ -53,6 +58,7 @@ fun ExamStartScreen(
         onBack = { navController.popBackStack() },
         onPasscodeChange = viewModel::onPasscodeChange,
         onSubmit = viewModel::submit,
+        onRecheckIntegrity = viewModel::recheckIntegrity,
         modifier = modifier,
     )
 }

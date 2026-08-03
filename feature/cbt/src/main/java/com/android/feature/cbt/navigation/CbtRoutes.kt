@@ -17,11 +17,13 @@ object CbtRoutes {
             "&attemptStatus=${attemptStatus?.name ?: "NONE"}&attemptId=${attemptId.orEmpty()}"
 
     // Passcode entry, only reached when the detail screen reports `requiresPasscode = true`.
-    // requireLocation is carried over from the detail screen's already-loaded ExamDetail (AND-53)
-    // so the passcode screen never has to re-fetch it just to know whether to gate on location.
-    const val EXAM_START = "cbt/exam/{examId}/start?requireLocation={requireLocation}"
-    fun examStart(examId: String, requireLocation: Boolean) =
-        "cbt/exam/$examId/start?requireLocation=$requireLocation"
+    // requireLocation (AND-53) and enforceIntegrity (AND-64) are both carried over from the detail
+    // screen's already-loaded ExamDetail, so the passcode screen never has to re-fetch the exam
+    // just to know whether to gate on location or refuse an untrustworthy device.
+    const val EXAM_START =
+        "cbt/exam/{examId}/start?requireLocation={requireLocation}&enforceIntegrity={enforceIntegrity}"
+    fun examStart(examId: String, requireLocation: Boolean, enforceIntegrity: Boolean) =
+        "cbt/exam/$examId/start?requireLocation=$requireLocation&enforceIntegrity=$enforceIntegrity"
 
     // attemptId is always already known by the caller (both start() and resume() return it from
     // POST /exams/{examId}/attempts), so it's carried here instead of the runner re-fetching it via

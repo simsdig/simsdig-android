@@ -9,6 +9,7 @@ import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
+import com.android.feature.cbt.util.ExamStartIntegrityGate
 import com.android.feature.cbt.util.LocationService
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,7 @@ class ExamDetailViewModel(
     private val startExamAttempt: StartExamAttemptUseCase,
     private val devicePreferences: CbtDevicePreferences,
     private val locationService: LocationService,
+    private val integrityGate: ExamStartIntegrityGate,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExamDetailUiState())
@@ -110,7 +112,13 @@ class ExamDetailViewModel(
                 )
             )
             ExamDetailAction.START -> if (state.exam?.requiresPasscode == true) {
-                _effect.trySend(ExamDetailEffect.NavigateToPasscode(examId, state.exam.requireLocation))
+                _effect.trySend(
+                    ExamDetailEffect.NavigateToPasscode(
+                        examId = examId,
+                        requireLocation = state.exam.requireLocation,
+                        enforceIntegrity = state.exam.enforceIntegrity,
+                    )
+                )
             } else {
                 beginStart()
             }
@@ -124,7 +132,12 @@ class ExamDetailViewModel(
             val location = locationService.getCurrentLocation()
             if (location == null) {
                 _uiState.update {
-                    it.copy(starting = false, startError = CbtErrors.LOCATION_UNAVAILABLE, locationUnavailable = true)
+                    it.copy(
+                        starting = false,
+                        startError = CbtErrors.LOCATION_UNAVAILABLE,
+                        locationUnavailable = true,
+                        integrityRecheckable = false,
+                    )
                 }
             } else {
                 attemptStart(passcode = null, latitude = location.latitude, longitude = location.longitude)
@@ -135,9 +148,19 @@ class ExamDetailViewModel(
     /** Called back once [ExamDetailEffect.RequestLocationPermission] resolved to a denial (soft or permanent). */
     fun onLocationPermissionDenied() {
         _uiState.update {
-            it.copy(starting = false, startError = CbtErrors.LOCATION_REQUIRED, locationUnavailable = false)
+            it.copy(
+                starting = false,
+                startError = CbtErrors.LOCATION_REQUIRED,
+                locationUnavailable = false,
+                integrityRecheckable = false,
+            )
         }
     }
+
+    /** "Cek ulang" after a recoverable device-integrity refusal (AND-64): the student turned the
+     *  offending setting off and wants another go without restarting the app. Re-runs the whole
+     *  start path — the gate is inside it, so the check is fresh by construction. */
+    fun recheckIntegrity() = onPrimaryAction()
 
     /**
      * Resume, or a fresh start with no passcode step — both call [attemptStart] with no passcode.
@@ -149,7 +172,9 @@ class ExamDetailViewModel(
      */
     private fun beginStart() {
         if (_uiState.value.starting) return
-        _uiState.update { it.copy(starting = true, startError = null, locationUnavailable = false) }
+        _uiState.update {
+            it.copy(starting = true, startError = null, locationUnavailable = false, integrityRecheckable = false)
+        }
         if (_uiState.value.exam?.requireLocation == true) {
             _effect.trySend(ExamDetailEffect.RequestLocationPermission)
         } else {
@@ -160,34 +185,86 @@ class ExamDetailViewModel(
     private fun attemptStart(passcode: String?, latitude: Double? = null, longitude: Double? = null) {
         viewModelScope.launch {
             val deviceId = devicePreferences.getOrCreateDeviceId()
-            startExamAttempt(
-                examId = examId,
-                passcode = passcode,
-                deviceId = deviceId,
-                latitude = latitude,
-                longitude = longitude,
-            ).collect { result ->
-                when (result) {
-                    is Resource.Loading -> Unit // starting already true from beginStart()
+            val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
 
-                    is Resource.Success -> {
-                        _uiState.update { it.copy(starting = false) }
-                        val attemptId = result.data?.attemptId
-                        if (attemptId != null) {
-                            _effect.trySend(ExamDetailEffect.NavigateToRunner(examId, attemptId))
+            // The device-integrity gate (AND-64/65/66) sits here, before the request goes out, so a
+            // refusal reads as an actionable message in the same error slot rather than as a start
+            // that succeeds and fails later.
+            when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
+                is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
+                    it.copy(
+                        starting = false,
+                        startError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
+                        locationUnavailable = false,
+                        integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
+                    )
+                }
+
+                is ExamStartIntegrityGate.Clearance.Cleared -> sendStart(
+                    passcode = passcode,
+                    deviceId = deviceId,
+                    latitude = latitude,
+                    longitude = longitude,
+                    clearance = clearance,
+                    // A CR-310049 rejection is the one integrity refusal worth retrying, and the
+                    // retry has to carry a freshly minted token — which re-running the gate is what
+                    // produces. Once only, so a server stuck on that code can't loop.
+                    allowTokenRetry = true,
+                )
+            }
+        }
+    }
+
+    private suspend fun sendStart(
+        passcode: String?,
+        deviceId: String,
+        latitude: Double?,
+        longitude: Double?,
+        clearance: ExamStartIntegrityGate.Clearance.Cleared,
+        allowTokenRetry: Boolean,
+    ) {
+        startExamAttempt(
+            examId = examId,
+            passcode = passcode,
+            deviceId = deviceId,
+            latitude = latitude,
+            longitude = longitude,
+            integrityToken = clearance.integrityToken,
+            integritySignals = clearance.signals,
+        ).collect { result ->
+            when (result) {
+                is Resource.Loading -> Unit // starting already true from beginStart()
+
+                is Resource.Success -> {
+                    _uiState.update { it.copy(starting = false) }
+                    val attemptId = result.data?.attemptId
+                    if (attemptId != null) {
+                        _effect.trySend(ExamDetailEffect.NavigateToRunner(examId, attemptId))
+                    } else {
+                        _uiState.update {
+                            it.copy(startError = CbtErrors.UNEXPECTED_ERROR, locationUnavailable = false)
+                        }
+                    }
+                }
+
+                is Resource.Error ->
+                    if (allowTokenRetry && result.message == CbtErrors.INTEGRITY_TOKEN_INVALID) {
+                        val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
+                        val retry = integrityGate.clear(examId, deviceId, enforceIntegrity)
+                        if (retry is ExamStartIntegrityGate.Clearance.Cleared) {
+                            sendStart(passcode, deviceId, latitude, longitude, retry, allowTokenRetry = false)
                         } else {
                             _uiState.update {
-                                it.copy(startError = CbtErrors.UNEXPECTED_ERROR, locationUnavailable = false)
+                                it.copy(starting = false, startError = result.message, locationUnavailable = false)
                             }
+                        }
+                    } else {
+                        _uiState.update {
+                            it.copy(starting = false, startError = result.message, locationUnavailable = false)
                         }
                     }
 
-                    is Resource.Error -> _uiState.update {
-                        it.copy(starting = false, startError = result.message, locationUnavailable = false)
-                    }
-
-                    else -> Unit
-                }
+                else -> Unit
             }
         }
     }

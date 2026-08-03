@@ -3,6 +3,7 @@ package com.android.feature.cbt.ui.examrunner
 import android.app.Activity
 import android.app.ActivityManager
 import android.content.Context
+import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -54,6 +55,7 @@ import com.android.feature.cbt.ui.examrunner.capture.ExamCameraCapture
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
+import java.util.function.Consumer
 
 /** Hides (or restores) both system bars. Immersive-sticky: a swipe from the edge still reveals
  *  them transiently — there's no public API for a normal app to block that swipe outright. */
@@ -121,9 +123,21 @@ private fun Activity.setExamScreenCaptureBlocked(enabled: Boolean) {
  *  constraint as screen pinning above). The practical mitigation available to a normal app is
  *  rejecting touches while something else is drawn on top, so an overlay can't be used to
  *  tap-jack the exam UI beneath it — the floating bubble itself still shows, but interacting
- *  with our screen through it does nothing. */
+ *  with our screen through it does nothing.
+ *
+ *  Kept as the pre-31 fallback for [setExamHideOverlayWindows] below, which does better. */
 private fun Activity.setExamFilterObscuredTouches(enabled: Boolean) {
     window.decorView.filterTouchesWhenObscured = enabled
+}
+
+/** API 31+ finally lets an ordinary app hide other apps' overlay windows over its own, rather than
+ *  only refusing touches through them (AND-65) — so the floating bubble that could relay a question
+ *  to a helper isn't drawn at all while the attempt is live. Needs `HIDE_OVERLAY_WINDOWS`, declared
+ *  in this module's manifest; below 31 [setExamFilterObscuredTouches] remains all there is. */
+private fun Activity.setExamHideOverlayWindows(enabled: Boolean) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        window.setHideOverlayWindows(enabled)
+    }
 }
 
 /* The runner's two confirmations are the only dialogs a student meets mid-exam, and M3's defaults
@@ -193,6 +207,7 @@ fun ExamRunnerScreen(
             activity?.setExamLockTask(integrityActive)
             activity?.setExamScreenCaptureBlocked(integrityActive)
             activity?.setExamFilterObscuredTouches(integrityActive)
+            activity?.setExamHideOverlayWindows(integrityActive)
 
             if (!integrityActive) {
                 viewModel.onLockTierChanged(ExamLockTier.NONE)
@@ -211,6 +226,33 @@ fun ExamRunnerScreen(
                 activity?.setExamLockTask(false)
                 activity?.setExamScreenCaptureBlocked(false)
                 activity?.setExamFilterObscuredTouches(false)
+                activity?.setExamHideOverlayWindows(false)
+            }
+        }
+
+        // Screen-recording detection (AND-65), API 35+ only and window-bound, which is why it sits
+        // here rather than in DeviceIntegrityChecker with the rest of the monitoring. Below 35 no
+        // detection is possible at all and FLAG_SECURE above stays the only defence — it does black
+        // the recording out, so what's added here is the *knowing*, and with it the evidence row.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            DisposableEffect(integrityActive, activity) {
+                val windowManager = activity?.windowManager
+                if (!integrityActive || windowManager == null) return@DisposableEffect onDispose {}
+
+                val callback = Consumer<Int> { state ->
+                    if (state == WindowManager.SCREEN_RECORDING_STATE_VISIBLE) {
+                        viewModel.onScreenRecordingDetected()
+                    }
+                }
+                // Swallowed the same way setExamLockTask swallows its own: a device that refuses
+                // the callback should cost the student nothing.
+                val registered = runCatching {
+                    windowManager.addScreenRecordingCallback(activity.mainExecutor, callback)
+                }.isSuccess
+
+                onDispose {
+                    if (registered) runCatching { windowManager.removeScreenRecordingCallback(callback) }
+                }
             }
         }
 

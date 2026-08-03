@@ -45,6 +45,9 @@ playPublisher = "3.13.0"
 # Location
 playServicesLocation = "21.3.0"
 
+# Play Integrity (CBT exam device attestation, AND-66)
+playIntegrity = "1.4.0"
+
 # Camera & QR scanning (lesson attendance scan)
 camerax = "1.6.1"
 mlkitBarcodeScanning = "17.3.0"
@@ -161,6 +164,11 @@ firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics
 # Location
 # ===============================
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
+
+# ===============================
+# Play Integrity (exam device attestation)
+# ===============================
+play-integrity = { module = "com.google.android.play:integrity", version.ref = "playIntegrity" }
 
 # ===============================
 # Camera & QR scanning

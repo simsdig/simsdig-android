@@ -2,6 +2,7 @@ package com.android.feature.cbt.ui.examrunner
 
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamCameraMode
+import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.core.question.model.Question
 import com.android.core.question.model.isAnswered
 import java.time.LocalDateTime
@@ -70,19 +71,27 @@ data class ExamRunnerUiState(
      *  attempt client-side only: `POST .../location` takes latitude/longitude and nothing else, so
      *  there is no way to record the spoof server-side. */
     val isMockLocationBlocked: Boolean = false,
+    /** The device-integrity signal that stopped this attempt (AND-64/AND-65) — an emulator or root
+     *  the start gate somehow didn't see, debugging switched on mid-exam, a remote-control
+     *  accessibility service appearing, an external display attached, a screen recording started.
+     *  Client-side only, exactly like [isMockLocationBlocked]: CR-539's violation endpoint records
+     *  evidence for the committee and deliberately never changes the attempt's status, so the
+     *  attempt stays open server-side and "Selesai Ujian" stays available. */
+    val integrityBlock: ExamIntegrityFinding? = null,
 ) {
     val currentQuestion: Question? get() = questions.getOrNull(currentIndex)
     val isUnscheduled: Boolean get() = !isLoading && error == null && deadline == null
     /** Answering/autosaving is blocked: time ran out, the attempt was already closed, or it's finalized. */
     val isLocked: Boolean
         get() = isTimeUp || isReadOnly || isSubmitting || isSubmitted || autosaveBlocked ||
-            isAppSwitchLocked || isMockLocationBlocked
+            isAppSwitchLocked || isMockLocationBlocked || integrityBlock != null
     /** "Selesai Ujian" stays tappable through every lock reason above except a submit already in
      *  flight or already finalized — a timed-out or autosave-blocked attempt still needs a way out.
      *  An integrity lock is excluded too: the attempt is already scored server-side and the runner
      *  is navigating away, so there is nothing left to submit. A mock-location block is *not*
      *  excluded: that one is client-side, so the attempt is still open server-side and the student
-     *  needs a way to hand in what they had rather than being stranded until the deadline. */
+     *  needs a way to hand in what they had rather than being stranded until the deadline. The same
+     *  goes for [integrityBlock], for the same reason. */
     val canFinish: Boolean get() = !isSubmitting && !isSubmitted && !isAppSwitchLocked
     /** Whether the lockdown (AND-59) should be in force right now: an integrity exam actually being
      *  sat. Released once the attempt is locked or finished — pinning is what makes the phone feel

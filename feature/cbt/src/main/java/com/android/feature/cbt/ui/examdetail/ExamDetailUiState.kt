@@ -25,6 +25,11 @@ data class ExamDetailUiState(
      *  text, distinct from a plain permission denial (which already has its own "Buka Pengaturan"
      *  path via the rationale dialog). */
     val locationUnavailable: Boolean = false,
+    /** True when [startError] is a device-integrity refusal the student can act on (AND-64/AND-65)
+     *  — developer options still on, a remote-control service still enabled, a display still
+     *  plugged in. Drives the "Cek ulang" button, which re-runs the check without restarting the
+     *  app. An emulator or a rooted device is terminal for that device, so those don't get one. */
+    val integrityRecheckable: Boolean = false,
 ) {
     /**
      * The primary CTA this exam currently offers, or null when nothing can be done yet.
@@ -66,9 +71,14 @@ enum class ExamDetailAction {
 
 /** One-off UI effects. User intents are plain public functions on the ViewModel. */
 sealed interface ExamDetailEffect {
-    /** [requireLocation] is carried over from the already-loaded [ExamDetail] (AND-53) so the
-     *  passcode screen never has to re-fetch it just to know whether to gate on location. */
-    data class NavigateToPasscode(val examId: String, val requireLocation: Boolean) : ExamDetailEffect
+    /** [requireLocation] (AND-53) and [enforceIntegrity] (AND-64) are carried over from the
+     *  already-loaded [ExamDetail] so the passcode screen never has to re-fetch it just to know
+     *  whether to gate on location or on device integrity. */
+    data class NavigateToPasscode(
+        val examId: String,
+        val requireLocation: Boolean,
+        val enforceIntegrity: Boolean,
+    ) : ExamDetailEffect
     data class NavigateToRunner(val examId: String, val attemptId: String) : ExamDetailEffect
     data class NavigateToResult(val examId: String, val attemptId: String, val locked: Boolean) : ExamDetailEffect
 

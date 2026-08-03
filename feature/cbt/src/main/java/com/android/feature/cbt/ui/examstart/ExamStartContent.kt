@@ -39,6 +39,7 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.feature.cbt.ui.components.IntegrityRecheckButton
 import com.android.feature.cbt.ui.components.LocationSettingsButton
 import com.android.feature.cbt.ui.components.PasscodeField
 
@@ -49,6 +50,7 @@ fun ExamStartContent(
     onBack: () -> Unit,
     onPasscodeChange: (String) -> Unit,
     onSubmit: () -> Unit,
+    onRecheckIntegrity: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -87,6 +89,7 @@ fun ExamStartContent(
                 uiState = uiState,
                 onPasscodeChange = onPasscodeChange,
                 onSubmit = onSubmit,
+                onRecheckIntegrity = onRecheckIntegrity,
             )
         }
     }
@@ -97,6 +100,7 @@ private fun PasscodeForm(
     uiState: ExamStartUiState,
     onPasscodeChange: (String) -> Unit,
     onSubmit: () -> Unit,
+    onRecheckIntegrity: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -143,6 +147,11 @@ private fun PasscodeForm(
         if (uiState.locationUnavailable) {
             Spacer(Modifier.height(12.dp))
             LocationSettingsButton()
+        }
+
+        if (uiState.integrityRecheckable) {
+            Spacer(Modifier.height(12.dp))
+            IntegrityRecheckButton(onClick = onRecheckIntegrity, enabled = !uiState.submitting)
         }
 
         Spacer(Modifier.height(24.dp))

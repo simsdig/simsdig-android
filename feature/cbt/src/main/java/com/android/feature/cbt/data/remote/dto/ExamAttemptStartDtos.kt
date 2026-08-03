@@ -11,6 +11,14 @@ data class ExamAttemptStartRequestDto(
     @SerializedName("surface") val surface: String = "MOBILE",
     @SerializedName("latitude") val latitude: Double? = null,
     @SerializedName("longitude") val longitude: Double? = null,
+    /** Play Integrity Standard token, max 8192 chars (AND-66/CR-539). Optional: omitted on a build
+     *  or device that can't mint one, in which case the start is recorded as unverified and let
+     *  through rather than refused. Single-use — a retry needs a freshly requested token. */
+    @SerializedName("integrityToken") val integrityToken: String? = null,
+    /** The client's own findings, each value at most once. An **empty array is meaningful** — it is
+     *  stored as a positive "client says clean" claim, and a claim contradicted by Google's verdict
+     *  is the signature of a patched APK. Omitting the field instead records "did not check". */
+    @SerializedName("integritySignals") val integritySignals: List<String>? = null,
 )
 
 /**
