@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.temporal.ChronoUnit
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -157,7 +158,8 @@ fun RoomBookingCreateContent(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Booking window: today .. one year ahead (matches the API's 1-year limit). The
-                // booking can span more than one day — end date only needs to be on/after start.
+                // range can span more than one day — end date only needs to be on/after start —
+                // and each of its days is submitted as its own booking for the same clock window.
                 val today = remember { LocalDate.now() }
                 val maxDate = remember(today) { today.plusYears(1) }
                 val todayMillis = remember(today) {
@@ -177,6 +179,18 @@ fun RoomBookingCreateContent(
                     base.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
                 }
                 val endInitialDate = uiState.endDate.ifBlank { uiState.startDate }.takeIf { it.isNotBlank() }
+
+                val parsedEndDate = remember(uiState.endDate) {
+                    uiState.endDate.takeIf { it.isNotBlank() }
+                        ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+                }
+                val dayCount = remember(parsedStartDate, parsedEndDate) {
+                    if (parsedStartDate == null || parsedEndDate == null || parsedEndDate.isBefore(parsedStartDate)) {
+                        0
+                    } else {
+                        (ChronoUnit.DAYS.between(parsedStartDate, parsedEndDate) + 1).toInt()
+                    }
+                }
 
                 val startDateDisplay = remember(uiState.startDate) { BookingFormat.friendlyDateCompact(uiState.startDate) }
                 val endDateDisplay = remember(uiState.endDate) { BookingFormat.friendlyDateCompact(uiState.endDate) }
@@ -212,7 +226,8 @@ fun RoomBookingCreateContent(
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Text(
-                    text = "Bisa lebih dari 1 hari. Hanya bisa pilih hari ini s/d 1 tahun ke depan.",
+                    text = "Bisa lebih dari 1 hari — jam yang sama dipakai tiap harinya. " +
+                        "Hanya bisa pilih hari ini s/d 1 tahun ke depan.",
                     fontFamily = CustomFontFamily,
                     fontSize = 12.sp,
                     color = TextSecondaryLight,
@@ -236,6 +251,19 @@ fun RoomBookingCreateContent(
                         isError = uiState.endTimeError != null,
                         errorMessage = uiState.endTimeError,
                         modifier = Modifier.weight(1f),
+                    )
+                }
+
+                // Spells out what a multi-day range actually submits, so the separate rows that
+                // show up afterwards in "Peminjaman Saya" aren't a surprise.
+                if (dayCount > 1 && uiState.startTime.isNotBlank() && uiState.endTime.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Diajukan sebagai $dayCount peminjaman terpisah, " +
+                            "masing-masing pukul ${uiState.startTime}–${uiState.endTime}.",
+                        fontFamily = CustomFontFamily,
+                        fontSize = 12.sp,
+                        color = TextSecondaryLight,
                     )
                 }
 

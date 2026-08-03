@@ -1,6 +1,7 @@
 package com.android.feature.roombooking.domain.repository
 
 import com.android.core.common.Resource
+import com.android.feature.roombooking.domain.model.BookingSlot
 import com.android.feature.roombooking.domain.model.Room
 import com.android.feature.roombooking.domain.model.RoomBooking
 
@@ -13,15 +14,14 @@ interface RoomBookingRepository {
     suspend fun getMyBookings(forceRefresh: Boolean = false): Resource<List<RoomBooking>>
 
     /**
-     * Requests a booking for a single time window. [startAt]/[endAt] are ISO-8601 date-times.
-     * Returns the created (PENDING) bookings. A slot overlapping an approved booking fails the
-     * whole request (HTTP 409).
+     * Requests one booking per entry in [slots] (serialised to ISO-8601 in the data layer), and
+     * returns the created PENDING bookings. All-or-nothing: a single slot overlapping an approved
+     * booking rejects the whole request and nothing is created.
      */
     suspend fun createBooking(
         roomId: String,
         purpose: String,
-        startAt: String,
-        endAt: String,
+        slots: List<BookingSlot>,
     ): Resource<List<RoomBooking>>
 
     /** Cancels the caller's own pending booking; returns the updated booking. */

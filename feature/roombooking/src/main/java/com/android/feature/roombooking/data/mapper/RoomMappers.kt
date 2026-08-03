@@ -3,9 +3,11 @@ package com.android.feature.roombooking.data.mapper
 import com.android.core.common.Constant
 import com.android.feature.roombooking.data.remote.dto.BookingDto
 import com.android.feature.roombooking.data.remote.dto.BookingListResponse
+import com.android.feature.roombooking.data.remote.dto.BookingSlotDto
 import com.android.feature.roombooking.data.remote.dto.RoomDto
 import com.android.feature.roombooking.data.remote.dto.RoomListResponse
 import com.android.feature.roombooking.domain.model.BookingDisplayStatus
+import com.android.feature.roombooking.domain.model.BookingSlot
 import com.android.feature.roombooking.domain.model.BookingStatus
 import com.android.feature.roombooking.domain.model.Room
 import com.android.feature.roombooking.domain.model.RoomBooking
@@ -13,6 +15,7 @@ import com.android.feature.roombooking.domain.model.RoomType
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 object RoomMappers {
 
@@ -44,6 +47,17 @@ object RoomMappers {
         response.result.orEmpty().mapNotNull { it.toDomainOrNull() }
 
     fun toBooking(dto: BookingDto): RoomBooking? = dto.toDomainOrNull()
+
+    /** Serialises a requested slot as ISO-8601 with the device's offset (`2026-08-03T08:00:00+08:00`). */
+    fun toSlotDto(slot: BookingSlot): BookingSlotDto = BookingSlotDto(
+        startAt = toIsoOffset(slot.startAt),
+        endAt = toIsoOffset(slot.endAt),
+    )
+
+    private fun toIsoOffset(dateTime: LocalDateTime): String =
+        dateTime.atZone(ZoneId.systemDefault())
+            .toOffsetDateTime()
+            .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 
     /** Drops rows without an id or parseable start/end. */
     private fun BookingDto.toDomainOrNull(): RoomBooking? {

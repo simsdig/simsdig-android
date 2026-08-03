@@ -7,8 +7,8 @@ data class RoomBookingCreateUiState(
     val rooms: List<Room> = emptyList(),
     val selectedRoom: Room? = null,
 
-    // A booking is one continuous span from (startDate, startTime) to (endDate, endTime) — the
-    // room is considered occupied the whole way through, including any nights in between.
+    // The date range is inclusive and the clock window repeats on each of its days: one separate
+    // booking per day, so the room is never held overnight between them.
     val startDate: String = "",  // yyyy-MM-dd
     val startTime: String = "",  // HH:mm
     val endDate: String = "",    // yyyy-MM-dd

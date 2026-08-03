@@ -4,8 +4,8 @@ import com.android.core.common.Resource
 import com.android.feature.roombooking.data.mapper.RoomMappers
 import com.android.feature.roombooking.data.remote.RoomBookingApiService
 import com.android.feature.roombooking.data.remote.dto.BookingActionRequest
-import com.android.feature.roombooking.data.remote.dto.BookingSlotDto
 import com.android.feature.roombooking.data.remote.dto.CreateBookingRequest
+import com.android.feature.roombooking.domain.model.BookingSlot
 import com.android.feature.roombooking.domain.model.Room
 import com.android.feature.roombooking.domain.model.RoomBooking
 import com.android.feature.roombooking.domain.repository.RoomBookingRepository
@@ -83,16 +83,16 @@ class RoomBookingRepositoryImpl(
     override suspend fun createBooking(
         roomId: String,
         purpose: String,
-        startAt: String,
-        endAt: String,
+        slots: List<BookingSlot>,
     ): Resource<List<RoomBooking>> {
+        if (slots.isEmpty()) return Resource.Error(RoomBookingErrors.NO_SLOTS)
         // No retry: a POST must not be blindly re-sent (would risk duplicate bookings).
         return try {
             val response = apiService.createBooking(
                 CreateBookingRequest(
                     roomId = roomId,
                     purpose = purpose,
-                    slots = listOf(BookingSlotDto(startAt = startAt, endAt = endAt)),
+                    slots = slots.map(RoomMappers::toSlotDto),
                 )
             )
             when (response.code()) {
@@ -101,12 +101,11 @@ class RoomBookingRepositoryImpl(
                     bookingsCache = null // force the "my bookings" list to refetch and show the new one
                     Resource.Success(created)
                 }
-                409 -> Resource.Error(RoomBookingErrors.SLOT_CONFLICT)
                 403 -> Resource.Error(RoomBookingErrors.NO_PERMISSION)
                 401 -> Resource.Error(RoomBookingErrors.SESSION_EXPIRED)
                 404 -> Resource.Error(RoomBookingErrors.NOT_FOUND)
                 else -> Resource.Error(
-                    RoomBookingErrors.httpErrorWithDetail(response.code(), response.errorBody()?.string())
+                    RoomBookingErrors.createBookingError(response.code(), response.errorBody()?.string())
                 )
             }
         } catch (e: IOException) {
