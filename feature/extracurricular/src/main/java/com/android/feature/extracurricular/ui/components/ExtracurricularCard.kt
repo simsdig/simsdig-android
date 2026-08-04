@@ -116,6 +116,24 @@ private fun ClubPoster(item: Extracurricular, joinState: JoinState) {
             )
         }
 
+        // Only a pembina's own list carries unpublished clubs, and they look exactly like the rest
+        // — this is what says why a club is nowhere to be found on the students' side.
+        if (item.isDraft) {
+            Text(
+                text = "Draf",
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                fontFamily = CustomFontFamily,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = WhiteNeutral,
+            )
+        }
+
         Column(
             modifier = Modifier
                 .align(Alignment.BottomStart)

@@ -2,6 +2,7 @@ package com.android.core.common.user.remote.serializer
 
 import android.util.Log
 import com.android.core.common.user.remote.dto.request.Patchable
+import com.android.core.common.user.remote.dto.request.PatchableBody
 import com.google.gson.Gson
 import com.google.gson.TypeAdapter
 import com.google.gson.TypeAdapterFactory
@@ -16,9 +17,12 @@ class PatchableTypeAdapterFactory : TypeAdapterFactory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : Any?> create(gson: Gson, type: TypeToken<T>): TypeAdapter<T>? {
         val rawType = type.rawType
-        // Applies to the current-user request DTOs in :core:common (the only Patchable requests).
+        // The current-user request DTOs, recognised by package because they predate the marker,
+        // plus anything anywhere that opts in by implementing PatchableBody.
         val name = rawType.name
-        if (!name.startsWith("com.android.core.common.user.remote.dto.request")) return null
+        val optedIn = name.startsWith("com.android.core.common.user.remote.dto.request") ||
+            PatchableBody::class.java.isAssignableFrom(rawType)
+        if (!optedIn) return null
         if (Patchable::class.java.isAssignableFrom(rawType)) return null
 
         return object : TypeAdapter<T>() {

@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -81,6 +82,7 @@ fun ExtracurricularDetailContent(
     onConfirmApply: () -> Unit,
     onDismissConfirm: () -> Unit,
     onRetry: () -> Unit,
+    onManageClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -108,15 +110,27 @@ fun ExtracurricularDetailContent(
                         )
                     }
                 },
+                actions = {
+                    if (uiState.canManage) {
+                        IconButton(onClick = onManageClick) {
+                            Icon(
+                                imageVector = Icons.Outlined.ManageAccounts,
+                                contentDescription = "Kelola ekstrakurikuler",
+                                tint = Primary,
+                            )
+                        }
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight),
             )
         },
         bottomBar = {
-            if (uiState.detail != null) {
+            if (uiState.detail != null && uiState.showJoinBar) {
                 BottomCtaBar(
                     joinState = uiState.joinState,
                     isJoining = uiState.isJoining,
                     rejectionNote = uiState.rejectionNote,
+                    canJoin = uiState.canJoin,
                     onApplyClick = onApplyClick,
                 )
             }
@@ -149,7 +163,7 @@ fun ExtracurricularDetailContent(
         }
     }
 
-    if (uiState.showConfirm && uiState.detail != null) {
+    if (uiState.showConfirm && uiState.canJoin && uiState.detail != null) {
         ConfirmJoinSheet(
             title = uiState.detail.title,
             onConfirm = onConfirmApply,
@@ -232,14 +246,16 @@ private fun DetailBody(detail: ExtracurricularDetail, joinState: JoinState) {
             }
         }
 
-        if (detail.members.isNotEmpty()) {
+        // The advisor's record carries the review queue too; this page only ever shows the roster.
+        val members = detail.approvedMembers
+        if (members.isNotEmpty()) {
             item {
                 Section(title = "Anggota") {
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        detail.members.forEach { MemberItem(member = it) }
+                        members.forEach { MemberItem(member = it) }
                     }
                 }
             }
@@ -348,6 +364,7 @@ private fun BottomCtaBar(
     joinState: JoinState,
     isJoining: Boolean,
     rejectionNote: String?,
+    canJoin: Boolean,
     onApplyClick: () -> Unit,
 ) {
     Surface(color = BackgroundPaperLight, shadowElevation = 8.dp) {
@@ -370,8 +387,9 @@ private fun BottomCtaBar(
                     text = "Menunggu Persetujuan",
                 )
 
-                // No button: the member row outlives the rejection, so re-applying only
-                // earns a 409. The advisor's note, when there is one, says why.
+                // A rejection is no longer the end of it: the server revives the same row when a
+                // turned-down applicant applies again (CR-663 era), so the door reopens here. The
+                // advisor's note stays on screen — it is the reason to answer before re-applying.
                 JoinState.Rejected -> Column {
                     JoinStatusBanner(
                         color = Error,
@@ -388,6 +406,16 @@ private fun BottomCtaBar(
                             color = TextSecondaryLight,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (canJoin) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        ButtonCustom(
+                            text = if (isJoining) "Memproses..." else "Ajukan Lagi",
+                            onClick = onApplyClick,
+                            isFullWidth = true,
+                            enabled = !isJoining,
+                            animatedText = true,
                         )
                     }
                 }

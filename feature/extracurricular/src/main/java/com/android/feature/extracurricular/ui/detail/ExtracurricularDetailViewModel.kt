@@ -3,6 +3,8 @@ package com.android.feature.extracurricular.ui.detail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.common.access.AccessCatalog
+import com.android.core.common.session.SessionRepository
 import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.feature.extracurricular.data.local.ExtracurricularJoinPreferences
 import com.android.feature.extracurricular.domain.model.JoinOutcome
@@ -26,6 +28,7 @@ class ExtracurricularDetailViewModel(
     private val getMembershipStatus: GetMembershipStatusUseCase,
     private val getCurrentUser: GetCurrentUserUseCase,
     private val joinPreferences: ExtracurricularJoinPreferences,
+    private val sessionRepository: SessionRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExtracurricularDetailUiState())
@@ -38,8 +41,14 @@ class ExtracurricularDetailViewModel(
     private var currentClubId: String? = null
     private var currentUserId: String? = null
 
+    /** Cached so [refreshAccess] can be re-run when either half of the answer arrives. */
+    private var canJoin = false
+    private var isAdvisorSomewhere = false
+    private var managesEveryClub = false
+
     init {
         loadCurrentUser()
+        observeAccess()
     }
 
     /**
@@ -56,6 +65,7 @@ class ExtracurricularDetailViewModel(
                     is Resource.Loading -> _uiState.update { it.copy(isLoading = it.detail == null, error = null) }
                     is Resource.Success -> {
                         _uiState.update { it.copy(isLoading = false, detail = result.data, error = null) }
+                        refreshAccess()
                         result.data?.id?.let { refreshMembership(it) }
                     }
                     is Resource.Error -> _uiState.update { it.copy(isLoading = false, error = result.message) }
@@ -79,7 +89,9 @@ class ExtracurricularDetailViewModel(
 
     fun confirmApply() {
         val id = _uiState.value.detail?.id
-        if (id.isNullOrBlank() || _uiState.value.isJoining) {
+        // `canJoin` is rechecked here and not only at the button: the sheet outlives the tap, and
+        // a permission that narrowed underneath it would otherwise send a request the server 403s.
+        if (id.isNullOrBlank() || _uiState.value.isJoining || !_uiState.value.canJoin) {
             _uiState.update { it.copy(showConfirm = false) }
             return
         }
@@ -135,8 +147,49 @@ class ExtracurricularDetailViewModel(
     private fun loadCurrentUser() {
         viewModelScope.launch {
             getCurrentUser().collect { resource ->
-                if (resource is Resource.Success) currentUserId = resource.data?.user?.id
+                if (resource is Resource.Success) {
+                    currentUserId = resource.data?.user?.id
+                    // Ownership is half identity, half permission — this is the identity half.
+                    refreshAccess()
+                }
             }
+        }
+    }
+
+    /**
+     * Who this reader is to this club.
+     *
+     * Applying is gated on `submit:extracurricular` **exactly**: the server tests it with a literal
+     * `checkPermission`, not through CASL, so an admin holding `manage:all` is refused by
+     * `POST .../join` all the same and must not be shown a button that 403s.
+     *
+     * Managing is the reverse — it goes through CASL, so `manage:extracurricular` (and `manage:all`
+     * above it) reaches every club, while a plain `own:extracurricular` holder reaches only the
+     * clubs they advise. The server checks that second half itself; the app checks it too so the
+     * action does not appear on a club it would be refused for.
+     */
+    private fun observeAccess() {
+        viewModelScope.launch {
+            sessionRepository.getAbilityFlow().collect { ability ->
+                canJoin = ability.canExactly(AccessCatalog.submitExtracurricular)
+                isAdvisorSomewhere = ability.can(AccessCatalog.ownExtracurricular)
+                managesEveryClub = ability.can(AccessCatalog.manageExtracurricular)
+                refreshAccess()
+            }
+        }
+    }
+
+    private fun refreshAccess() {
+        _uiState.update { state ->
+            // A null advisorId is the student projection saying nothing about ownership, which is
+            // not the same as saying nobody owns it — so it closes the door rather than opening it.
+            val advisorId = state.detail?.advisorId
+            val isThisClubsAdvisor = advisorId != null && advisorId == currentUserId
+            state.copy(
+                canJoin = canJoin,
+                canManage = state.detail != null &&
+                    (managesEveryClub || (isAdvisorSomewhere && isThisClubsAdvisor)),
+            )
         }
     }
 
