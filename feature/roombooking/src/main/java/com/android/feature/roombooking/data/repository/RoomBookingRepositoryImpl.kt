@@ -1,6 +1,7 @@
 package com.android.feature.roombooking.data.repository
 
 import com.android.core.common.Resource
+import com.android.core.common.cache.SessionScopedValue
 import com.android.feature.roombooking.data.mapper.RoomMappers
 import com.android.feature.roombooking.data.remote.RoomBookingApiService
 import com.android.feature.roombooking.data.remote.dto.BookingActionRequest
@@ -18,15 +19,12 @@ class RoomBookingRepositoryImpl(
 
     // Short in-memory caches. The rooms cache also backs the create-form dropdown so opening the
     // form after browsing doesn't refetch. Writes (create/cancel) invalidate the bookings cache.
-    private var roomsCache: List<Room>? = null
-    private var roomsCacheTs = 0L
-    private var bookingsCache: List<RoomBooking>? = null
-    private var bookingsCacheTs = 0L
-    private val cacheValidityDuration = 2 * 60 * 1000L // 2 minutes
+    private val roomsCache = SessionScopedValue<List<Room>>(2 * 60 * 1000L) // 2 minutes
+    private val bookingsCache = SessionScopedValue<List<RoomBooking>>(2 * 60 * 1000L)
 
     override suspend fun getBookableRooms(forceRefresh: Boolean): Resource<List<Room>> {
-        if (!forceRefresh && isFresh(roomsCache, roomsCacheTs)) {
-            return Resource.Success(roomsCache!!)
+        if (!forceRefresh) {
+            roomsCache.get()?.let { return Resource.Success(it) }
         }
         return try {
             val response = retryWithBackoff { apiService.getRooms() }
@@ -40,8 +38,7 @@ class RoomBookingRepositoryImpl(
                 return Resource.Error(body.message ?: RoomBookingErrors.UNEXPECTED_ERROR)
             }
             val rooms = RoomMappers.toRoomList(body)
-            roomsCache = rooms
-            roomsCacheTs = System.currentTimeMillis()
+            roomsCache.put(rooms)
             Resource.Success(rooms)
         } catch (e: IOException) {
             Resource.Error(RoomBookingErrors.CONNECTION_ERROR)
@@ -53,8 +50,8 @@ class RoomBookingRepositoryImpl(
     }
 
     override suspend fun getMyBookings(forceRefresh: Boolean): Resource<List<RoomBooking>> {
-        if (!forceRefresh && isFresh(bookingsCache, bookingsCacheTs)) {
-            return Resource.Success(bookingsCache!!)
+        if (!forceRefresh) {
+            bookingsCache.get()?.let { return Resource.Success(it) }
         }
         return try {
             val response = retryWithBackoff { apiService.getMyBookings() }
@@ -68,8 +65,7 @@ class RoomBookingRepositoryImpl(
                 return Resource.Error(body.message ?: RoomBookingErrors.UNEXPECTED_ERROR)
             }
             val bookings = RoomMappers.toBookingList(body)
-            bookingsCache = bookings
-            bookingsCacheTs = System.currentTimeMillis()
+            bookingsCache.put(bookings)
             Resource.Success(bookings)
         } catch (e: IOException) {
             Resource.Error(RoomBookingErrors.CONNECTION_ERROR)
@@ -98,7 +94,7 @@ class RoomBookingRepositoryImpl(
             when (response.code()) {
                 200, 201 -> {
                     val created = response.body()?.let { RoomMappers.toBookingList(it) }.orEmpty()
-                    bookingsCache = null // force the "my bookings" list to refetch and show the new one
+                    bookingsCache.clear() // force the "my bookings" list to refetch and show the new one
                     Resource.Success(created)
                 }
                 403 -> Resource.Error(RoomBookingErrors.NO_PERMISSION)
@@ -140,7 +136,7 @@ class RoomBookingRepositoryImpl(
             val dto = body.result ?: return Resource.Error(RoomBookingErrors.EMPTY_RESPONSE)
             val booking = RoomMappers.toBooking(dto)
                 ?: return Resource.Error(RoomBookingErrors.UNEXPECTED_ERROR)
-            bookingsCache = null // reflect the cancelled state on next load
+            bookingsCache.clear() // reflect the cancelled state on next load
             Resource.Success(booking)
         } catch (e: IOException) {
             Resource.Error(RoomBookingErrors.CONNECTION_ERROR)
@@ -151,6 +147,4 @@ class RoomBookingRepositoryImpl(
         }
     }
 
-    private fun isFresh(cache: List<*>?, timestamp: Long): Boolean =
-        cache != null && (System.currentTimeMillis() - timestamp) < cacheValidityDuration
 }

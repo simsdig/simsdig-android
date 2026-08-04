@@ -1,6 +1,7 @@
 package com.android.feature.cbt.data.repository
 
 import com.android.core.common.Resource
+import com.android.core.common.cache.SessionScopedValue
 import com.android.feature.cbt.data.mapper.ExamMappers
 import com.android.feature.cbt.data.remote.CbtApiService
 import com.android.feature.cbt.data.remote.dto.ExamAnswerDto
@@ -28,13 +29,11 @@ class CbtRepositoryImpl(
 ) : CbtRepository {
 
     // Short-lived cache so returning to the list right after leaving an exam doesn't refetch.
-    private var cache: List<Exam>? = null
-    private var cacheTimestamp: Long = 0L
-    private val cacheValidityDuration = 2 * 60 * 1000L // 2 minutes
+    private val cache = SessionScopedValue<List<Exam>>(2 * 60 * 1000L) // 2 minutes
 
     override suspend fun getMyExams(forceRefresh: Boolean): Resource<List<Exam>> {
         if (!forceRefresh) {
-            cache?.takeIf { isFresh() }?.let { return Resource.Success(it) }
+            cache.get()?.let { return Resource.Success(it) }
         }
 
         return try {
@@ -54,8 +53,7 @@ class CbtRepositoryImpl(
             }
 
             val exams = ExamMappers.toDomainList(body.result)
-            cache = exams
-            cacheTimestamp = System.currentTimeMillis()
+            cache.put(exams)
 
             Resource.Success(exams)
         } catch (e: IOException) {
@@ -112,7 +110,7 @@ class CbtRepositoryImpl(
                 ?: return Resource.Error(CbtErrors.UNEXPECTED_ERROR)
 
             // The list's cached attempt summary is now stale (was null, or still IN_PROGRESS pre-resume).
-            cache = null
+            cache.clear()
 
             Resource.Success(attempt)
         } catch (e: IOException) {
@@ -246,7 +244,7 @@ class CbtRepositoryImpl(
                 ?: return Resource.Error(CbtErrors.UNEXPECTED_ERROR)
 
             // The list's cached attempt summary is now stale (status/score just changed).
-            cache = null
+            cache.clear()
 
             Resource.Success(result)
         } catch (e: IOException) {
@@ -442,8 +440,6 @@ class CbtRepositoryImpl(
         }
     }
 
-    private fun isFresh(): Boolean =
-        (System.currentTimeMillis() - cacheTimestamp) < cacheValidityDuration
 
     private companion object {
         const val MAX_PAGE_SIZE = 1000

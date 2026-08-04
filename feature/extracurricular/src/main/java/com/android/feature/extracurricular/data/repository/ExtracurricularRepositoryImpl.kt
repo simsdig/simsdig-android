@@ -1,6 +1,7 @@
 package com.android.feature.extracurricular.data.repository
 
 import com.android.core.common.Resource
+import com.android.core.common.cache.SessionScopedValue
 import com.android.feature.extracurricular.data.mapper.ExtracurricularMappers
 import com.android.feature.extracurricular.data.remote.ExtracurricularApiService
 import com.android.feature.extracurricular.domain.model.Extracurricular
@@ -17,15 +18,12 @@ class ExtracurricularRepositoryImpl(
     private val apiService: ExtracurricularApiService,
 ) : ExtracurricularRepository {
 
-    private var cached: List<Extracurricular>? = null
-    private var cacheTimestamp: Long = 0
-    private var cachedMemberships: List<ExtracurricularMembership>? = null
-    private var membershipCacheTimestamp: Long = 0
-    private val cacheValidityDuration = 2 * 60 * 1000L // 2 minutes
+    private val cached = SessionScopedValue<List<Extracurricular>>(2 * 60 * 1000L) // 2 minutes
+    private val cachedMemberships = SessionScopedValue<List<ExtracurricularMembership>>(2 * 60 * 1000L)
 
     override suspend fun getExtracurriculars(forceRefresh: Boolean): Resource<List<Extracurricular>> {
-        if (!forceRefresh && isCacheValid()) {
-            return Resource.Success(cached!!)
+        if (!forceRefresh) {
+            cached.get()?.let { return Resource.Success(it) }
         }
         return try {
             // The student catalogue first — it is the one that carries advisor + schedules.
@@ -49,8 +47,7 @@ class ExtracurricularRepositoryImpl(
             }
 
             val items = ExtracurricularMappers.toDomainList(body)
-            cached = items
-            cacheTimestamp = System.currentTimeMillis()
+            cached.put(items)
 
             Resource.Success(items)
         } catch (e: IOException) {
@@ -99,7 +96,7 @@ class ExtracurricularRepositoryImpl(
         return try {
             val response = apiService.join(id)
             // Whatever the outcome, the membership list we hold is now stale.
-            cachedMemberships = null
+            cachedMemberships.clear()
             when (response.code()) {
                 200, 201 -> {
                     val status = MemberStatus.fromApiKey(response.body()?.result?.status)
@@ -127,8 +124,8 @@ class ExtracurricularRepositoryImpl(
      * users whose membership the UI has to show.
      */
     override suspend fun getMyMemberships(forceRefresh: Boolean): Resource<List<ExtracurricularMembership>> {
-        if (!forceRefresh && isMembershipCacheValid()) {
-            return Resource.Success(cachedMemberships!!)
+        if (!forceRefresh) {
+            cachedMemberships.get()?.let { return Resource.Success(it) }
         }
         return try {
             val response = retryWithBackoff { apiService.getMyMemberships() }
@@ -147,8 +144,7 @@ class ExtracurricularRepositoryImpl(
             }
 
             val items = ExtracurricularMappers.toMembershipList(body)
-            cachedMemberships = items
-            membershipCacheTimestamp = System.currentTimeMillis()
+            cachedMemberships.put(items)
 
             Resource.Success(items)
         } catch (e: IOException) {
@@ -170,12 +166,6 @@ class ExtracurricularRepositoryImpl(
             else -> Resource.Error(result.message ?: ExtracurricularErrors.UNEXPECTED_ERROR)
         }
 
-    private fun isCacheValid(): Boolean =
-        cached != null && (System.currentTimeMillis() - cacheTimestamp) < cacheValidityDuration
-
-    private fun isMembershipCacheValid(): Boolean =
-        cachedMemberships != null &&
-            (System.currentTimeMillis() - membershipCacheTimestamp) < cacheValidityDuration
 
     /**
      * Repeats the call against the public route when the authenticated one is refused. Only 403

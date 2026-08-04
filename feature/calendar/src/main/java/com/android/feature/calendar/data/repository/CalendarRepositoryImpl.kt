@@ -1,6 +1,7 @@
 package com.android.feature.calendar.data.repository
 
 import com.android.core.common.Resource
+import com.android.core.common.cache.SessionScopedCache
 import com.android.feature.calendar.data.mapper.CalendarMappers
 import com.android.feature.calendar.data.remote.CalendarApiService
 import com.android.feature.calendar.domain.model.CalendarEntry
@@ -15,10 +16,7 @@ class CalendarRepositoryImpl(
 ) : CalendarRepository {
 
     // Per-range cache so paging back and forth between months doesn't refetch within a short window.
-    private data class CacheEntry(val entries: List<CalendarEntry>, val timestamp: Long)
-
-    private val cache = mutableMapOf<String, CacheEntry>()
-    private val cacheValidityDuration = 2 * 60 * 1000L // 2 minutes
+    private val cache = SessionScopedCache<String, List<CalendarEntry>>(2 * 60 * 1000L) // 2 minutes
 
     override suspend fun getEntries(
         startDate: LocalDate,
@@ -30,7 +28,7 @@ class CalendarRepositoryImpl(
         val key = "$start..$end"
 
         if (!forceRefresh) {
-            cache[key]?.takeIf { isFresh(it) }?.let { return Resource.Success(it.entries) }
+            cache.get(key)?.let { return Resource.Success(it) }
         }
 
         return try {
@@ -50,7 +48,7 @@ class CalendarRepositoryImpl(
             }
 
             val entries = CalendarMappers.toDomainList(body)
-            cache[key] = CacheEntry(entries, System.currentTimeMillis())
+            cache.put(key, entries)
 
             Resource.Success(entries)
         } catch (e: IOException) {
@@ -61,7 +59,4 @@ class CalendarRepositoryImpl(
             Resource.Error(e.message ?: CalendarErrors.UNEXPECTED_ERROR)
         }
     }
-
-    private fun isFresh(entry: CacheEntry): Boolean =
-        (System.currentTimeMillis() - entry.timestamp) < cacheValidityDuration
 }
