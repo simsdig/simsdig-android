@@ -25,12 +25,20 @@ interface ExtracurricularApiService {
     ): Response<ExtracurricularListResponse>
 
     /**
-     * Unauthenticated catalogue. Only a fallback: the Ekskul tile also opens for an advisor
-     * (`own:extracurricular`), who does not hold `submit:extracurricular` and so is refused by
-     * [getBrowse]. Carries neither advisor nor schedules.
+     * The advisor's own clubs, gated on `own:extracurricular` (admins holding `manage` get all of
+     * them). Only a fallback: the Ekskul tile also opens for an advisor, who does not hold
+     * `submit:extracurricular` and so is refused by [getBrowse].
+     *
+     * This is the raw record, not the browse projection, so two fields are spelled differently —
+     * `image` rather than `imageUrl`, and `advisor.image` rather than `advisor.photoUrl`. Both are
+     * storage keys rather than resolved URLs, which is why the DTOs accept either spelling and the
+     * mapper sends whatever arrives through `Constant.getAssetUrl`.
+     *
+     * The unauthenticated `api/public/extracurriculars` used to serve this fallback; it is not part
+     * of the app's surface in production.
      */
-    @GET("api/public/extracurriculars")
-    suspend fun getPublicExtracurriculars(
+    @GET("api/extracurriculars")
+    suspend fun getExtracurriculars(
         @Query("search") search: String? = null,
         @Query("sortBy") sortBy: String? = "title",
         @Query("sortOrder") sortOrder: String? = "asc",

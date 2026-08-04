@@ -28,10 +28,10 @@ class ExtracurricularRepositoryImpl(
         return try {
             // The student catalogue first — it is the one that carries advisor + schedules.
             // A user who reached this screen without `submit:extracurricular` (an advisor, via
-            // the derived access:extracurricular) is refused there, so fall back to the public
-            // list rather than showing them an empty screen.
+            // the derived access:extracurricular) is refused there, so fall back to the advisor's
+            // own list rather than showing them an empty screen.
             val response = retryWithBackoff { apiService.getBrowse() }
-                .orOnForbidden { retryWithBackoff { apiService.getPublicExtracurriculars() } }
+                .orOnForbidden { retryWithBackoff { apiService.getExtracurriculars() } }
 
             if (!response.isSuccessful) {
                 return Resource.Error(
@@ -168,8 +168,8 @@ class ExtracurricularRepositoryImpl(
 
 
     /**
-     * Repeats the call against the public route when the authenticated one is refused. Only 403
-     * is retried: a 401 means the session is gone and must surface as itself.
+     * Repeats the call against the route the other permission opens when the first one is refused.
+     * Only 403 is retried: a 401 means the session is gone and must surface as itself.
      */
     private suspend inline fun <T> Response<T>.orOnForbidden(fallback: () -> Response<T>): Response<T> =
         if (code() == 403) fallback() else this

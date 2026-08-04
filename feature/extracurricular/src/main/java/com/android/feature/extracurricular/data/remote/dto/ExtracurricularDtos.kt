@@ -37,7 +37,11 @@ data class ExtracurricularItemDto(
     @field:SerializedName("slug") val slug: String? = null,
     @field:SerializedName("title") val title: String? = null,
     @field:SerializedName("shortDescription") val shortDescription: String? = null,
-    @field:SerializedName("imageUrl") val imageUrl: String? = null,
+    // `imageUrl` is the browse projection's resolved URL; `image` is the raw storage key the
+    // advisor list (api/extracurriculars) returns straight off the record. Reading only the first
+    // spelling left every card on that list with no image at all, silently — the field is nullable,
+    // so a missing one looks exactly like a club that has none.
+    @field:SerializedName(value = "imageUrl", alternate = ["image"]) val imageUrl: String? = null,
     @field:SerializedName("advisor") val advisor: AdvisorDto? = null,
     @field:SerializedName("schedules") val schedules: List<ScheduleDto?>? = null,
 )
@@ -69,7 +73,8 @@ data class ExtracurricularDetailDto(
 
 data class AdvisorDto(
     @field:SerializedName("name") val name: String? = null,
-    @field:SerializedName("photoUrl") val photoUrl: String? = null,
+    // Same two spellings as the club image above, for the same reason.
+    @field:SerializedName(value = "photoUrl", alternate = ["image"]) val photoUrl: String? = null,
 )
 
 data class MemberDto(
