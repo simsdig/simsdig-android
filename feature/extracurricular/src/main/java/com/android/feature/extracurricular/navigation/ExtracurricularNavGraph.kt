@@ -7,6 +7,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.android.feature.extracurricular.ui.detail.ExtracurricularDetailScreen
 import com.android.feature.extracurricular.ui.list.ExtracurricularListScreen
+import com.android.feature.extracurricular.ui.manage.ExtracurricularManageScreen
 
 /** Transitions are inherited from the outer NavHost (see :app NavigationGraph). */
 fun NavGraphBuilder.extracurricularNavGraph(navController: NavController) {
@@ -15,9 +16,24 @@ fun NavGraphBuilder.extracurricularNavGraph(navController: NavController) {
     }
     composable(
         route = ExtracurricularRoutes.DETAIL,
-        arguments = listOf(navArgument(ExtracurricularRoutes.ARG_SLUG) { type = NavType.StringType }),
+        arguments = listOf(
+            navArgument(ExtracurricularRoutes.ARG_SLUG) { type = NavType.StringType },
+            navArgument(ExtracurricularRoutes.ARG_ID) {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
+        ),
     ) { backStackEntry ->
         val slug = backStackEntry.arguments?.getString(ExtracurricularRoutes.ARG_SLUG).orEmpty()
-        ExtracurricularDetailScreen(navController = navController, slug = slug)
+        val id = backStackEntry.arguments?.getString(ExtracurricularRoutes.ARG_ID)
+        ExtracurricularDetailScreen(navController = navController, slug = slug, id = id)
+    }
+    composable(
+        route = ExtracurricularRoutes.MANAGE,
+        arguments = listOf(navArgument(ExtracurricularRoutes.ARG_ID) { type = NavType.StringType }),
+    ) { backStackEntry ->
+        val id = backStackEntry.arguments?.getString(ExtracurricularRoutes.ARG_ID).orEmpty()
+        ExtracurricularManageScreen(navController = navController, id = id)
     }
 }

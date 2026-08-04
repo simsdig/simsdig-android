@@ -51,6 +51,7 @@ object ExtracurricularMappers {
             advisorName = advisor?.name?.takeIf { it.isNotBlank() },
             advisorPhotoUrl = advisor?.photoUrl.toAssetUrl(),
             schedules = schedules?.mapNotNull { it?.toDomain() } ?: emptyList(),
+            isDraft = status.equals("DRAFT", ignoreCase = true),
         )
     }
 
@@ -64,6 +65,9 @@ object ExtracurricularMappers {
             visionHtml = dto.visionHtml?.takeIf { it.isNotBlank() },
             missionHtml = dto.missionHtml?.takeIf { it.isNotBlank() },
             imageUrl = dto.imageUrl.toAssetUrl(),
+            imageKey = dto.imageUrl.toStorageKey(),
+            // Absent on the student projection, which only ever carries published clubs anyway.
+            isPublished = !dto.status.equals("DRAFT", ignoreCase = true),
             registrationUrl = dto.registrationUrl?.takeIf { it.isNotBlank() },
             contactPhone = dto.contactPhone?.takeIf { it.isNotBlank() },
             contactEmail = dto.contactEmail?.takeIf { it.isNotBlank() },
@@ -71,6 +75,9 @@ object ExtracurricularMappers {
             whatsappUrl = dto.whatsappUrl?.takeIf { it.isNotBlank() },
             youtubeUrl = dto.youtubeUrl?.takeIf { it.isNotBlank() },
             facebookUrl = dto.facebookUrl?.takeIf { it.isNotBlank() },
+            // `advisorId` is the record's own column; `advisor.id` is the joined row. Either one
+            // identifies the owner, and only the raw record carries them at all.
+            advisorId = (dto.advisorId ?: dto.advisor?.id)?.takeIf { it.isNotBlank() },
             advisorName = dto.advisor?.name.orEmpty(),
             advisorPhotoUrl = dto.advisor?.photoUrl.toAssetUrl(),
             schedules = dto.schedules?.mapNotNull { it?.toDomain() } ?: emptyList(),
@@ -80,12 +87,29 @@ object ExtracurricularMappers {
         )
 
     private fun MemberDto.toDomain(): ExtracurricularMember? {
-        val safeName = name?.takeIf { it.isNotBlank() } ?: return null
+        // `name`/`photo` are the override columns an external member is described by; a member who
+        // applied through the app fills neither, and is named by the account behind the row. The
+        // browse projection has already collapsed the two, so reading both covers either shape.
+        //
+        // A row with neither is only droppable when there is nothing to act on either: in a review
+        // queue, silently losing an applicant is worse than showing one without a name.
+        // The account wins over the override columns, matching the server's own coalescing in
+        // `toPublicMember` — otherwise the same person would be labelled one way in the app and
+        // another on the web whenever a row carries both.
+        val safeName = (user?.name ?: name)?.takeIf { it.isNotBlank() }
+            ?: if (id.isNullOrBlank()) return null else "Tanpa nama"
         return ExtracurricularMember(
+            id = id?.takeIf { it.isNotBlank() },
+            userId = (userId ?: user?.id)?.takeIf { it.isNotBlank() },
             name = safeName,
             role = ExtracurricularRole.fromApiKey(role),
             roleLabel = roleLabel?.takeIf { it.isNotBlank() },
-            photoUrl = photoUrl.toAssetUrl(),
+            photoUrl = (user?.image ?: photoUrl).toAssetUrl(),
+            // Absent means the route already filtered to the approved ones — it never means
+            // "awaiting review", which is why this does not go through `fromApiKey`'s PENDING
+            // default.
+            status = status?.let { MemberStatus.fromApiKey(it) } ?: MemberStatus.APPROVED,
+            rejectionNote = rejectionNote?.takeIf { it.isNotBlank() },
         )
     }
 
@@ -93,7 +117,7 @@ object ExtracurricularMappers {
         val day = dayOfWeek ?: return null
         return ExtracurricularSchedule(
             dayOfWeek = day,
-            dayLabel = dayLabel(day),
+            dayLabel = ExtracurricularSchedule.dayLabel(day),
             startTime = startTime.orEmpty(),
             endTime = endTime.orEmpty(),
             location = location?.takeIf { it.isNotBlank() },
@@ -106,6 +130,7 @@ object ExtracurricularMappers {
             title = safeTitle,
             description = description?.takeIf { it.isNotBlank() },
             imageUrl = imageUrl.toAssetUrl(),
+            imageKey = imageUrl.toStorageKey(),
         )
     }
 
@@ -118,14 +143,11 @@ object ExtracurricularMappers {
     private fun String?.toAssetUrl(): String? =
         this?.takeIf { it.isNotBlank() }?.let { Constant.getAssetUrl(it) }
 
-    private fun dayLabel(dayOfWeek: Int): String = when (dayOfWeek) {
-        1 -> "Senin"
-        2 -> "Selasa"
-        3 -> "Rabu"
-        4 -> "Kamis"
-        5 -> "Jumat"
-        6 -> "Sabtu"
-        7 -> "Minggu"
-        else -> "-"
-    }
+    /**
+     * The same field seen the other way round. One DTO property carries two shapes — the browse
+     * projection's resolved URL and the raw record's storage key — and only the key can be written
+     * back, so anything already absolute is not one.
+     */
+    private fun String?.toStorageKey(): String? =
+        this?.takeIf { it.isNotBlank() && !it.startsWith("http") }
 }

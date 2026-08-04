@@ -43,6 +43,6 @@ data class ExtracurricularListUiState(
 
 /** One-off UI effects. User intents are plain public functions on the ViewModel. */
 sealed interface ExtracurricularListEffect {
-    data class NavigateToDetail(val slug: String) : ExtracurricularListEffect
+    data class NavigateToDetail(val slug: String, val id: String) : ExtracurricularListEffect
     data class ShowToast(val message: String) : ExtracurricularListEffect
 }

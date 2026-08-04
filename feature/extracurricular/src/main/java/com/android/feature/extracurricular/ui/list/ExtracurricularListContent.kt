@@ -60,7 +60,7 @@ fun ExtracurricularListContent(
     onQueryChange: (String) -> Unit,
     onRefresh: () -> Unit,
     onBack: () -> Unit,
-    onOpenDetail: (String) -> Unit,
+    onOpenDetail: (slug: String, id: String) -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -163,7 +163,7 @@ fun ExtracurricularListContent(
                                     ExtracurricularCard(
                                         item = item,
                                         joinState = uiState.joinStateOf(item.id),
-                                        onClick = { onOpenDetail(item.slug) },
+                                        onClick = { onOpenDetail(item.slug, item.id) },
                                     )
                                 }
                             }

@@ -22,7 +22,7 @@ fun ExtracurricularListScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is ExtracurricularListEffect.NavigateToDetail ->
-                    navController.navigate(ExtracurricularRoutes.detail(effect.slug))
+                    navController.navigate(ExtracurricularRoutes.detail(effect.slug, effect.id))
 
                 is ExtracurricularListEffect.ShowToast ->
                     ToastManager.showToast(effect.message)
