@@ -3,7 +3,9 @@ package com.android.feature.roombooking.ui.create
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.feature.roombooking.domain.model.MAX_BOOKING_SLOTS
 import com.android.feature.roombooking.domain.model.Room
+import com.android.feature.roombooking.domain.model.buildBookingSlots
 import com.android.feature.roombooking.domain.usecase.CreateRoomBookingUseCase
 import com.android.feature.roombooking.domain.usecase.GetBookableRoomsUseCase
 import kotlinx.coroutines.channels.Channel
@@ -15,8 +17,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 
 class RoomBookingCreateViewModel(
     private val getBookableRooms: GetBookableRoomsUseCase,
@@ -71,11 +72,22 @@ class RoomBookingCreateViewModel(
         val room = state.selectedRoom
         val startDate = parseDate(state.startDate)
         val endDate = parseDate(state.endDate)
-        val start = parseDateTime(state.startDate, state.startTime)
-        val end = parseDateTime(state.endDate, state.endTime)
+        val startTime = parseTime(state.startTime)
+        val endTime = parseTime(state.endTime)
+        // Only the first day can be in the past — every later slot starts a full day further out.
+        val firstStart = if (startDate != null && startTime != null) {
+            LocalDateTime.of(startDate, startTime)
+        } else {
+            null
+        }
         val now = LocalDateTime.now()
         val today = LocalDate.now()
         val maxDate = today.plusYears(1)
+        val dayCount = if (startDate != null && endDate != null && !endDate.isBefore(startDate)) {
+            ChronoUnit.DAYS.between(startDate, endDate) + 1
+        } else {
+            0L
+        }
 
         // Per-field validation, decoupled so the message lands on the field it's about.
         val roomError = if (room == null) "Pilih ruangan" else null
@@ -87,20 +99,21 @@ class RoomBookingCreateViewModel(
         }
         val startTimeError = when {
             state.startTime.isBlank() -> "Pilih jam mulai"
-            start != null && start.isBefore(now) -> "Waktu mulai sudah lewat"
+            firstStart != null && firstStart.isBefore(now) -> "Waktu mulai sudah lewat"
             else -> null
         }
         val endDateError = when {
             state.endDate.isBlank() -> "Pilih tanggal selesai"
             startDate != null && endDate != null && endDate.isBefore(startDate) -> "Tidak boleh sebelum tanggal mulai"
             endDate != null && endDate.isAfter(maxDate) -> "Maksimal 1 tahun ke depan"
+            dayCount > MAX_BOOKING_SLOTS -> "Maksimal $MAX_BOOKING_SLOTS hari sekali ajukan"
             else -> null
         }
-        // Only flagged when the date order is otherwise valid, so a same-day booking still needs
-        // end > start, while a later end date is always fine regardless of the clock time chosen.
+        // Every day in the range reuses this same clock window, so the end time has to be later than
+        // the start time even when the booking spans several days — it is never an overnight span.
         val endTimeError = when {
             state.endTime.isBlank() -> "Pilih jam selesai"
-            endDateError == null && start != null && end != null && !end.isAfter(start) -> "Harus setelah waktu mulai"
+            startTime != null && endTime != null && !endTime.isAfter(startTime) -> "Harus setelah jam mulai"
             else -> null
         }
         val purposeError = if (state.purpose.isBlank()) "Isi keperluan peminjaman" else null
@@ -118,27 +131,34 @@ class RoomBookingCreateViewModel(
 
         if (roomError != null || startDateError != null || startTimeError != null ||
             endDateError != null || endTimeError != null || purposeError != null ||
-            room == null || start == null || end == null
+            room == null || startDate == null || endDate == null || startTime == null || endTime == null
         ) {
             return
         }
 
-        val startAt = toIso(start)
-        val endAt = toIso(end)
+        // The API takes one slot per booking, so the inclusive range is expanded into a slot per day
+        // (as web and iOS do). Sending a single (startDate → endDate) window would instead reserve
+        // the room continuously through every night in between, and produce one uncancellable row.
+        val slots = buildBookingSlots(startDate, endDate, startTime, endTime)
+        if (slots.isEmpty()) return
 
         viewModelScope.launch {
             createBooking(
                 roomId = room.id,
                 purpose = state.purpose.trim(),
-                startAt = startAt,
-                endAt = endAt,
+                slots = slots,
             ).collect { result ->
                 when (result) {
                     is Resource.Loading -> _uiState.update { it.copy(submitting = true) }
 
                     is Resource.Success -> {
                         _uiState.update { it.copy(submitting = false) }
-                        _effect.trySend(RoomBookingCreateEffect.ShowToast("Peminjaman berhasil diajukan"))
+                        val message = if (slots.size > 1) {
+                            "${slots.size} peminjaman berhasil diajukan"
+                        } else {
+                            "Peminjaman berhasil diajukan"
+                        }
+                        _effect.trySend(RoomBookingCreateEffect.ShowToast(message))
                         _effect.trySend(RoomBookingCreateEffect.NavigateToBookings)
                     }
 
@@ -198,21 +218,13 @@ class RoomBookingCreateViewModel(
             null
         }
 
-    /** Combines a `yyyy-MM-dd` date and `HH:mm` time into a LocalDateTime, or null if either is blank/invalid. */
-    private fun parseDateTime(date: String, time: String): LocalDateTime? {
-        if (date.isBlank() || time.isBlank()) return null
-        return try {
-            LocalDateTime.of(LocalDate.parse(date), LocalTime.parse(time))
+    /** Parses an `HH:mm` time, or null if blank/invalid. */
+    private fun parseTime(time: String): LocalTime? =
+        if (time.isBlank()) null else try {
+            LocalTime.parse(time)
         } catch (_: Exception) {
             null
         }
-    }
-
-    /** Serialises to an ISO-8601 offset date-time in the device's zone (e.g. 2026-07-25T08:00:00+07:00). */
-    private fun toIso(dateTime: LocalDateTime): String =
-        dateTime.atZone(ZoneId.systemDefault())
-            .toOffsetDateTime()
-            .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 
     private companion object {
         const val MAX_PURPOSE = 500
