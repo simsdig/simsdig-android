@@ -21,6 +21,17 @@ object SubmissionFileType {
     /** Human-facing list of accepted formats, for error messages. */
     const val LABEL = "PDF, JPG, PNG, WEBP, CSV, atau Excel"
 
+    /**
+     * `maxSizeByType.SUBMISSION` on the server. Checked before presigning so an oversized pick fails
+     * instantly instead of after the round trip — the presign 400 carries the same rule.
+     */
+    const val MAX_SIZE_BYTES: Long = 20L * 1024 * 1024
+
+    const val MAX_SIZE_LABEL = "20MB"
+
+    /** A submission may carry at most 10 attachments (CR-160012). */
+    const val MAX_ATTACHMENTS = 10
+
     /** Aliases some content providers return that map onto an allowed type. */
     private val ALIASES: Map<String, String> = mapOf(
         "image/jpg" to "image/jpeg",

@@ -10,15 +10,20 @@ import com.android.feature.lms.data.mapper.toDomainOrNull
 import com.android.feature.lms.data.remote.LmsApiService
 import com.android.feature.lms.data.mapper.toDto
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
+import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
+import com.android.feature.lms.data.remote.dto.AttachmentDto
 import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
+import com.android.feature.lms.data.remote.dto.LmsObjectResponse
 import com.android.feature.lms.data.remote.dto.PresignedRequestDto
 import com.android.feature.lms.data.remote.dto.QuizAnswerSaveDto
 import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
+import com.android.feature.lms.data.remote.dto.UpdateSubmissionRequestDto
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
 import com.android.feature.lms.domain.model.Course
 import com.android.feature.lms.domain.model.CourseDetail
+import com.android.feature.lms.domain.model.LmsAttachment
 import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.MaterialDetail
 import com.android.feature.lms.domain.model.Quiz
@@ -124,12 +129,21 @@ class LmsRepositoryImpl(
             null
         }
 
-    override fun submitAssignment(
-        assignmentId: String,
-        submissionId: String?,
-        file: UploadFile,
-    ): Flow<Resource<Unit>> = flow {
-        emit(Resource.Loading())
+    // ---- Submission write flow ----
+
+    override suspend fun createSubmissionDraft(assignmentId: String): Resource<Submission> =
+        submissionCall("createSubmission", ERR_SUBMIT) {
+            // The endpoint is idempotent (it hands back an existing DRAFT), but it declares an
+            // application/json requestBody — hence the explicit, empty body.
+            api.createSubmission(assignmentId, CreateSubmissionRequestDto())
+        }
+
+    override suspend fun saveSubmissionText(submissionId: String, textHtml: String): Resource<Submission> =
+        submissionCall("saveText", ERR_SAVE_TEXT) {
+            api.updateSubmission(submissionId, UpdateSubmissionRequestDto(textContent = textHtml))
+        }
+
+    override suspend fun addSubmissionFile(submissionId: String, file: UploadFile): Resource<LmsAttachment> =
         try {
             // 1. Request a presigned URL.
             val presignedResp = api.createPresigned(
@@ -142,54 +156,90 @@ class LmsRepositoryImpl(
             )
             val presigned = presignedResp.body()?.result
             Log.d(TAG, "1/presigned code=${presignedResp.code()} previewUrl=${presigned?.previewUrl} key=${presigned?.key}")
-            if (!presignedResp.isSuccessful || presigned?.uploadUrl.isNullOrEmpty()) {
-                emit(Resource.Error(stepError("presigned", presignedResp, ERR_UPLOAD))); return@flow
-            }
+            when {
+                !presignedResp.isSuccessful || presigned?.uploadUrl.isNullOrEmpty() ->
+                    Resource.Error(stepError("presigned", presignedResp, ERR_UPLOAD))
 
-            // 2. PUT the bytes straight to storage using the auth-stripped upload client.
-            val uploaded = uploadToStorage(presigned.uploadUrl!!, file)
-            if (!uploaded) { emit(Resource.Error("$ERR_UPLOAD (storage)")); return@flow }
+                // 2. PUT the bytes straight to storage using the auth-stripped upload client.
+                !uploadToStorage(presigned.uploadUrl!!, file) -> Resource.Error("$ERR_UPLOAD (storage)")
 
-            // 3. Ensure a submission exists. The endpoint is idempotent (it hands back the existing
-            // DRAFT), but it declares an application/json requestBody — hence the explicit body.
-            val subId = submissionId ?: run {
-                val createResp = api.createSubmission(assignmentId, CreateSubmissionRequestDto())
-                val created = createResp.body()?.result?.id
-                Log.d(TAG, "3/createSubmission code=${createResp.code()} id=$created")
-                if (!createResp.isSuccessful || created.isNullOrEmpty()) {
-                    emit(Resource.Error(stepError("createSubmission", createResp, ERR_SUBMIT))); return@flow
+                else -> {
+                    // 3. Attach the uploaded object to the submission.
+                    val body = AddAttachmentRequestDto.file(
+                        // Staged/authenticated route (CR-485), not a durable CDN URL — sent as-is so
+                        // the server can promote it; do NOT wrap with Constant.getAssetUrl (that
+                        // assumes a public CDN-relative path, which this no longer is).
+                        fileUrl = presigned.previewUrl.orEmpty(),
+                        fileName = file.fileName,
+                        fileSize = file.bytes.size.toLong(),
+                        mimeType = file.mimeType,
+                    )
+                    Log.d(TAG, "3/attach subId=$submissionId body=$body")
+                    attachmentCall("attach/file") { api.addSubmissionAttachment(submissionId, body) }
                 }
-                created
             }
-
-            // 4. Attach the uploaded file to the submission.
-            val attachBody = AddAttachmentRequestDto(
-                kind = "FILE",
-                // Staged/authenticated route (CR-485), not a durable CDN URL — sent as-is so the
-                // server can promote it; do NOT wrap with Constant.getAssetUrl (that assumes a
-                // public CDN-relative path, which this no longer is).
-                fileUrl = presigned.previewUrl.orEmpty(),
-                fileName = file.fileName,
-                fileSize = file.bytes.size.toLong(),
-                mimeType = file.mimeType,
-            )
-            Log.d(TAG, "4/attach subId=$subId body=$attachBody")
-            val attachResp = api.addSubmissionAttachment(subId, attachBody)
-            if (!attachResp.isSuccessful) { emit(Resource.Error(stepError("attach", attachResp, ERR_SUBMIT))); return@flow }
-
-            // 5. Turn it in.
-            val submitResp = api.submitSubmission(subId)
-            Log.d(TAG, "5/submit subId=$subId code=${submitResp.code()}")
-            if (!submitResp.isSuccessful) { emit(Resource.Error(stepError("submit", submitResp, ERR_SUBMIT))); return@flow }
-
-            emit(Resource.Success(Unit))
         } catch (e: IOException) {
-            emit(Resource.Error(ERR_CONNECTION))
-        } catch (e: HttpException) {
-            emit(Resource.Error(ERR_SERVER))
+            Resource.Error(ERR_CONNECTION)
         } catch (e: Exception) {
-            emit(Resource.Error(e.message ?: ERR_UNEXPECTED))
+            Resource.Error(e.message ?: ERR_UNEXPECTED)
         }
+
+    override suspend fun addSubmissionLink(submissionId: String, linkUrl: String): Resource<LmsAttachment> =
+        attachmentCall("attach/link") {
+            api.addSubmissionAttachment(submissionId, AddAttachmentRequestDto.link(linkUrl))
+        }
+
+    override suspend fun removeSubmissionAttachment(attachmentId: String): Resource<Unit> =
+        try {
+            val response = api.deleteSubmissionAttachment(attachmentId)
+            if (response.isSuccessful) Resource.Success(Unit)
+            else Resource.Error(stepError("attach/remove", response, ERR_REMOVE_ATTACHMENT))
+        } catch (e: IOException) {
+            Resource.Error(ERR_CONNECTION)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ERR_UNEXPECTED)
+        }
+
+    override suspend fun submitSubmission(submissionId: String): Resource<Submission> =
+        submissionCall("submit", ERR_SUBMIT) { api.submitSubmission(submissionId) }
+
+    override suspend fun unsubmitSubmission(submissionId: String): Resource<Submission> =
+        submissionCall("unsubmit", ERR_UNSUBMIT) { api.unsubmitSubmission(submissionId) }
+
+    /** One submission-shaped write: map the fresh server state back, or the envelope's own error. */
+    private suspend fun submissionCall(
+        step: String,
+        fallback: String,
+        call: suspend () -> Response<LmsObjectResponse<AssignmentSubmissionDto>>,
+    ): Resource<Submission> = try {
+        val response = call()
+        val submission = response.body()?.result?.toDomain()
+        when {
+            !response.isSuccessful -> Resource.Error(stepError(step, response, fallback))
+            submission == null -> Resource.Error(ERR_PARSE)
+            else -> Resource.Success(submission)
+        }
+    } catch (e: IOException) {
+        Resource.Error(ERR_CONNECTION)
+    } catch (e: Exception) {
+        Resource.Error(e.message ?: ERR_UNEXPECTED)
+    }
+
+    private suspend fun attachmentCall(
+        step: String,
+        call: suspend () -> Response<LmsObjectResponse<AttachmentDto>>,
+    ): Resource<LmsAttachment> = try {
+        val response = call()
+        val attachment = response.body()?.result?.toDomain()
+        when {
+            !response.isSuccessful -> Resource.Error(stepError(step, response, ERR_ADD_ATTACHMENT))
+            attachment == null -> Resource.Error(ERR_PARSE)
+            else -> Resource.Success(attachment)
+        }
+    } catch (e: IOException) {
+        Resource.Error(ERR_CONNECTION)
+    } catch (e: Exception) {
+        Resource.Error(e.message ?: ERR_UNEXPECTED)
     }
 
     // ---- Quiz (kuis) ----
@@ -425,6 +475,10 @@ class LmsRepositoryImpl(
         const val ERR_PARSE = "Gagal memproses data"
         const val ERR_UPLOAD = "Gagal mengunggah file"
         const val ERR_SUBMIT = "Gagal mengumpulkan tugas"
+        const val ERR_UNSUBMIT = "Gagal membatalkan pengumpulan"
+        const val ERR_SAVE_TEXT = "Gagal menyimpan jawaban"
+        const val ERR_ADD_ATTACHMENT = "Gagal menambah lampiran"
+        const val ERR_REMOVE_ATTACHMENT = "Gagal menghapus lampiran"
         const val ERR_QUIZ_START = "Kuis tidak dapat dimulai"
         const val ERR_QUIZ_SAVE = "Gagal menyimpan jawaban"
         const val ERR_QUIZ_SUBMIT = "Gagal mengumpulkan kuis"

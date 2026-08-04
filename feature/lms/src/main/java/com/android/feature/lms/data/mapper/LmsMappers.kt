@@ -133,11 +133,12 @@ fun AssignmentDetailDto.toDomain(): AssignmentDetail = AssignmentDetail(
     instructionsHtml = instructions ?: description.orEmpty(),
     dueDate = dueAt ?: dueDate ?: deadline,
     points = points ?: maxPoints,
+    allowLate = allowLate ?: false,
     attachments = attachments?.map { it.toDomain() }.orEmpty(),
     submission = (mySubmission ?: submission)?.toDomain(),
 )
 
-/** Summary shape off `assignment.mySubmission` — no feedback/attachments exist on it. */
+/** Summary shape off `assignment.mySubmission` — no text/feedback/attachments exist on it. */
 fun SubmissionSummaryDto.toDomain(): Submission = Submission(
     id = id.orEmpty(),
     status = SubmissionStatus.fromString(status),
@@ -151,6 +152,7 @@ fun AssignmentSubmissionDto.toDomain(): Submission = Submission(
     status = SubmissionStatus.fromString(status),
     grade = score,
     submittedAt = submittedAt,
+    textContent = textContent?.takeIf { it.isNotBlank() },
     feedback = feedback?.takeIf { it.isNotBlank() },
     attachments = attachments?.map { it.toDomain() }.orEmpty(),
 )

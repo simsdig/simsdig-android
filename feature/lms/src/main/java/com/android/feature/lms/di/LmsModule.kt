@@ -7,6 +7,9 @@ import com.android.feature.lms.data.repository.LmsRepositoryImpl
 import com.android.feature.lms.data.repository.TeacherLmsRepositoryImpl
 import com.android.feature.lms.domain.repository.LmsRepository
 import com.android.feature.lms.domain.repository.TeacherLmsRepository
+import com.android.feature.lms.domain.usecase.AddSubmissionFileUseCase
+import com.android.feature.lms.domain.usecase.AddSubmissionLinkUseCase
+import com.android.feature.lms.domain.usecase.CreateSubmissionDraftUseCase
 import com.android.feature.lms.domain.usecase.ExportCourseReportUseCase
 import com.android.feature.lms.domain.usecase.GetAssignmentDetailUseCase
 import com.android.feature.lms.domain.usecase.GetCourseAssignmentsUseCase
@@ -27,11 +30,14 @@ import com.android.feature.lms.domain.usecase.GetTeacherCoursesUseCase
 import com.android.feature.lms.domain.usecase.GetTeacherDashboardUseCase
 import com.android.feature.lms.domain.usecase.MarkMaterialCompleteUseCase
 import com.android.feature.lms.domain.usecase.PerformCourseActionUseCase
+import com.android.feature.lms.domain.usecase.RemoveSubmissionAttachmentUseCase
 import com.android.feature.lms.domain.usecase.ReorderClassworkUseCase
 import com.android.feature.lms.domain.usecase.SaveQuizAnswersUseCase
+import com.android.feature.lms.domain.usecase.SaveSubmissionTextUseCase
 import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
-import com.android.feature.lms.domain.usecase.SubmitAssignmentUseCase
 import com.android.feature.lms.domain.usecase.SubmitQuizAttemptUseCase
+import com.android.feature.lms.domain.usecase.SubmitSubmissionUseCase
+import com.android.feature.lms.domain.usecase.UnsubmitSubmissionUseCase
 import com.android.feature.lms.domain.usecase.UpdateCourseUseCase
 import com.android.feature.lms.ui.assignmentdetail.AssignmentDetailViewModel
 import com.android.feature.lms.ui.coursedetail.CourseDetailViewModel
@@ -75,7 +81,13 @@ val lmsModule = module {
     factory { GetCourseTopicsUseCase(get()) }
     factory { ReorderClassworkUseCase(get()) }
     factory { GetAssignmentDetailUseCase(get()) }
-    factory { SubmitAssignmentUseCase(get()) }
+    factory { CreateSubmissionDraftUseCase(get()) }
+    factory { SaveSubmissionTextUseCase(get()) }
+    factory { AddSubmissionFileUseCase(get()) }
+    factory { AddSubmissionLinkUseCase(get()) }
+    factory { RemoveSubmissionAttachmentUseCase(get()) }
+    factory { SubmitSubmissionUseCase(get()) }
+    factory { UnsubmitSubmissionUseCase(get()) }
     factory { GetCourseQuizzesUseCase(get()) }
     factory { GetQuizDetailUseCase(get()) }
     factory { GetQuizAttemptsUseCase(get()) }
@@ -87,7 +99,18 @@ val lmsModule = module {
     viewModel { CoursesViewModel(get()) }
     viewModel { CourseDetailViewModel(get(), get(), get(), get(), get()) }
     viewModel { MaterialDetailViewModel(get(), get()) }
-    viewModel { AssignmentDetailViewModel(get(), get()) }
+    viewModel {
+        AssignmentDetailViewModel(
+            getAssignmentDetailUseCase = get(),
+            createSubmissionDraft = get(),
+            saveSubmissionText = get(),
+            addSubmissionFile = get(),
+            addSubmissionLink = get(),
+            removeSubmissionAttachment = get(),
+            submitSubmission = get(),
+            unsubmitSubmission = get(),
+        )
+    }
     viewModel {
         QuizDetailViewModel(
             getQuizDetailUseCase = get(),

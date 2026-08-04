@@ -6,12 +6,14 @@ import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
 import com.android.feature.lms.domain.model.Course
 import com.android.feature.lms.domain.model.CourseDetail
+import com.android.feature.lms.domain.model.LmsAttachment
 import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.MaterialDetail
 import com.android.feature.lms.domain.model.Quiz
 import com.android.feature.lms.domain.model.QuizAttemptDetail
 import com.android.feature.lms.domain.model.QuizAttemptSummary
 import com.android.feature.lms.domain.model.ReorderClassworkEntry
+import com.android.feature.lms.domain.model.Submission
 import com.android.feature.lms.domain.model.Topic
 import com.android.feature.lms.domain.model.UploadFile
 import kotlinx.coroutines.flow.Flow
@@ -35,15 +37,33 @@ interface LmsRepository {
 
     fun getAssignmentDetail(assignmentId: String): Flow<Resource<AssignmentDetail>>
 
+    // ---- Submission write flow ----
+    //
+    // A turn-in is not one call: the student edits a server-side DRAFT (text + up to 10 attachments,
+    // each added and removed independently) and submits it separately, so every step below is its own
+    // suspend call returning the fresh server state rather than one fire-and-forget orchestration.
+
     /**
-     * Orchestrates the full turn-in: presigned upload of [file] to S3, (create submission if
-     * needed), attach the uploaded file, then submit. Emits Loading then Success/Error.
+     * Open the caller's DRAFT for an assignment, creating it if this is their first edit. Idempotent
+     * server-side (an existing DRAFT is handed back), but it answers 409 once the work has been
+     * turned in — call it only when no submission exists yet.
      */
-    fun submitAssignment(
-        assignmentId: String,
-        submissionId: String?,
-        file: UploadFile,
-    ): Flow<Resource<Unit>>
+    suspend fun createSubmissionDraft(assignmentId: String): Resource<Submission>
+
+    /** Save the written answer. [textHtml] must be sanitized-HTML-safe; "" clears it. */
+    suspend fun saveSubmissionText(submissionId: String, textHtml: String): Resource<Submission>
+
+    /** Presign + upload [file], then attach it. Returns the created attachment (id included). */
+    suspend fun addSubmissionFile(submissionId: String, file: UploadFile): Resource<LmsAttachment>
+
+    suspend fun addSubmissionLink(submissionId: String, linkUrl: String): Resource<LmsAttachment>
+
+    suspend fun removeSubmissionAttachment(attachmentId: String): Resource<Unit>
+
+    suspend fun submitSubmission(submissionId: String): Resource<Submission>
+
+    /** Withdraw a turn-in back to DRAFT. Server-gated: SUBMITTED only, and never past the deadline. */
+    suspend fun unsubmitSubmission(submissionId: String): Resource<Submission>
 
     // ---- Quiz (kuis) ----
 

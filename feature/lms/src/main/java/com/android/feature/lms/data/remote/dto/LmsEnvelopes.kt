@@ -61,15 +61,41 @@ data class CreateSubmissionRequestDto(
     @SerializedName("textContent") val textContent: String? = null,
 )
 
+/**
+ * Body for `PATCH /assignment-submissions/{id}` — the written answer. `textContent` is the only
+ * patchable field, and it is `v.optional(string)` server-side: a JSON `null` fails validation where
+ * an absent key passes, which is exactly what the shared Gson does with a null (no `serializeNulls`).
+ * Clearing the answer therefore sends `""`, never null.
+ */
+data class UpdateSubmissionRequestDto(
+    @SerializedName("textContent") val textContent: String,
+)
+
 // (matches POST /assignment-submissions/{id}/attachments)
 
-// `kind` is REQUIRED by the backend (enum FILE|LINK); omitting it → 400. `key` is not part of the
-// attachment schema (backend ignores it), so file identity travels via fileUrl — which post-CR-485
-// must carry the staged `previewUrl`, not a permanent CDN URL, so the server can promote it.
+// `kind` is REQUIRED by the backend (enum FILE|LINK); omitting it → 400. The schema is a variant on
+// it: a FILE carries fileUrl/fileName (+ optional size/mime), a LINK carries linkUrl and nothing
+// else — hence one nullable-field DTO for both, with Gson dropping the null halves. `key` is not part
+// of the attachment schema (backend ignores it), so file identity travels via fileUrl — which
+// post-CR-485 must carry the staged `previewUrl`, not a permanent CDN URL, so the server can promote it.
 data class AddAttachmentRequestDto(
-    @SerializedName("kind") val kind: String = "FILE",
-    @SerializedName("fileUrl") val fileUrl: String,
-    @SerializedName("fileName") val fileName: String,
+    @SerializedName("kind") val kind: String,
+    @SerializedName("fileUrl") val fileUrl: String? = null,
+    @SerializedName("fileName") val fileName: String? = null,
     @SerializedName("fileSize") val fileSize: Long? = null,
     @SerializedName("mimeType") val mimeType: String? = null,
-)
+    @SerializedName("linkUrl") val linkUrl: String? = null,
+) {
+    companion object {
+        fun file(fileUrl: String, fileName: String, fileSize: Long, mimeType: String) =
+            AddAttachmentRequestDto(
+                kind = "FILE",
+                fileUrl = fileUrl,
+                fileName = fileName,
+                fileSize = fileSize,
+                mimeType = mimeType,
+            )
+
+        fun link(linkUrl: String) = AddAttachmentRequestDto(kind = "LINK", linkUrl = linkUrl)
+    }
+}

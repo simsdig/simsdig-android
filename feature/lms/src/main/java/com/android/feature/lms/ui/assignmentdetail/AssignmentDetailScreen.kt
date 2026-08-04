@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.lms.ui.components.SuccessAnimationOverlay
@@ -30,6 +32,10 @@ fun AssignmentDetailScreen(
         viewModel.load(assignmentId)
     }
 
+    // The answer autosaves on a debounce; leaving the app mid-sentence must not drop what is still
+    // waiting on that timer.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flushAnswer() }
+
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {
@@ -49,7 +55,11 @@ fun AssignmentDetailScreen(
             onBack = viewModel::back,
             onRefresh = viewModel::refresh,
             onPickFile = viewModel::pickFile,
+            onAnswerChange = viewModel::onAnswerChange,
+            onAddLink = viewModel::addLink,
+            onRemoveAttachment = viewModel::removeAttachment,
             onSubmit = viewModel::submit,
+            onUnsubmit = viewModel::unsubmit,
         )
         SuccessAnimationOverlay(
             visible = celebrating,
