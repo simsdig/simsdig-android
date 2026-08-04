@@ -7,6 +7,7 @@ import com.android.core.designsystem.components.toast.ToastType
 import com.android.coreapp.ui.navigation.Screen
 import com.android.core.common.Constant
 import com.android.core.common.Resource
+import com.android.core.common.SchoolProvider
 import com.android.core.common.access.Ability
 import com.android.core.common.access.Access
 import com.android.core.common.access.AccessCatalog
@@ -64,6 +65,7 @@ class HomeViewModel(
 
     init {
         observeAbility()
+        observeUserProfile()
         loadUserData()
         syncSession()
         loadTodayAttendance()
@@ -89,6 +91,23 @@ class HomeViewModel(
             sessionRepository.getAbilityFlow().collect { ability ->
                 _uiState.update {
                     it.copy(canSubmitAttendance = ability.can(AccessCatalog.submitAttendance))
+                }
+            }
+        }
+    }
+
+    /**
+     * The avatar is the one piece of user data another screen writes while this one is alive: the
+     * edit form uploads a new photo and stores the URL it got back. Reading it once (in
+     * [loadUserData], or from the session below) left home showing the old photo whenever that
+     * write landed after the read, so it is observed rather than fetched — this is the only writer
+     * of `userProfile` in the state.
+     */
+    private fun observeUserProfile() {
+        viewModelScope.launch {
+            sessionRepository.getUserProfileFlow().collect { path ->
+                _uiState.update {
+                    it.copy(userProfile = path?.let { stored -> Constant.getAssetUrl(stored) })
                 }
             }
         }
@@ -130,8 +149,9 @@ class HomeViewModel(
                                 isLoading = false,
                                 isSessionValid = true,
                                 userName = user.name ?: _uiState.value.userName,
-                                userEmail = user.email ?: _uiState.value.userEmail,
-                                userProfile = user.image?.let { path -> Constant.getAssetUrl(path) }
+                                userEmail = user.email ?: _uiState.value.userEmail
+                                // userProfile is not set here: saveSession above stores the image,
+                                // and observeUserProfile picks it up from there.
                             )
                         }
                     }
@@ -225,14 +245,12 @@ class HomeViewModel(
             try {
                 val userName = sessionRepository.getCachedUserName() ?: ""
                 val userEmail = sessionRepository.getCachedUserEmail() ?: ""
-                val userProfile = sessionRepository.getCachedUserProfile()
                 val userType = UserType.fromString(sessionRepository.getCachedUserType())
 
                 _uiState.update {
                     it.copy(
                         userName = userName,
                         userEmail = userEmail,
-                        userProfile = userProfile?.let { path -> Constant.getAssetUrl(path) },
                         userType = userType
                     )
                 }
@@ -424,6 +442,7 @@ class HomeViewModel(
 
                 sessionRepository.clearSession()
                 sessionRepository.clearBaseUrl()
+                SchoolProvider.setCurrentBaseUrl(null)
 
                 _uiState.update { it.copy(isLoading = false) }
                 _effect.trySend(HomeEffect.NavigateToLogin("Berhasil Keluar"))
@@ -432,6 +451,7 @@ class HomeViewModel(
                 Log.e(TAG, "Logout failed: ${e.message}")
                 sessionRepository.clearSession()
                 sessionRepository.clearBaseUrl()
+                SchoolProvider.setCurrentBaseUrl(null)
 
                 _uiState.update { it.copy(isLoading = false) }
                 _effect.trySend(HomeEffect.NavigateToLogin())

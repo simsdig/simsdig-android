@@ -55,8 +55,8 @@ class SessionRepositoryImpl(
         return authPreferences.getUserEmail()
     }
 
-    override suspend fun getCachedUserProfile(): String? {
-        return authPreferences.getUserProfile()
+    override fun getUserProfileFlow(): Flow<String?> {
+        return authPreferences.getUserProfileFlow()
     }
 
     override suspend fun getCachedUserType(): String? {

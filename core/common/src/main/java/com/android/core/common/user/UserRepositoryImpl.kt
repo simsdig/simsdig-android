@@ -7,6 +7,7 @@ import com.android.core.common.session.AuthPreferences
 import com.android.core.common.user.remote.UserApiService
 import com.android.core.common.Resource
 import com.android.core.common.FieldError
+import com.android.core.common.cache.SessionScopedValue
 import com.android.core.common.user.model.CurrentUser
 import com.android.core.common.user.model.UpdateCurrentUserRequest
 import com.android.core.common.user.model.UploadImage
@@ -37,14 +38,14 @@ class UserRepositoryImpl(
         const val CONNECTION_TIMEOUT = "Koneksi timeout, coba lagi"
     }
 
-    private var cachedUser: CurrentUser? = null
-    private var cacheTimestamp: Long = 0
-    private val cacheValidityDuration = 5 * 60 * 1000L // 5 minutes
+    private val cachedUser = SessionScopedValue<CurrentUser>(5 * 60 * 1000L) // 5 minutes
 
     override suspend fun getCurrentUser(forceRefresh: Boolean): Resource<CurrentUser> {
-        if (!forceRefresh && isCacheValid()) {
-            Log.d(TAG, "getCurrentUser: returning cached user, type=${cachedUser?.type}")
-            return Resource.Success(cachedUser!!)
+        if (!forceRefresh) {
+            cachedUser.get()?.let { cached ->
+                Log.d(TAG, "getCurrentUser: returning cached user, type=${cached.type}")
+                return Resource.Success(cached)
+            }
         }
 
         return try {
@@ -55,8 +56,7 @@ class UserRepositoryImpl(
                 val currentUser = CurrentUserMapper.toDomain(response)
                 if (currentUser != null) {
 
-                    cachedUser = currentUser
-                    cacheTimestamp = System.currentTimeMillis()
+                    cachedUser.put(currentUser)
 
                     Log.d(TAG, "getCurrentUser: success, type=${currentUser.type}, saving to DataStore")
                     authPreferences.saveUserType(currentUser.type.name)
@@ -85,8 +85,7 @@ class UserRepositoryImpl(
                 val currentUser = CurrentUserMapper.toDomain(response)
                 if (currentUser != null) {
 
-                    cachedUser = currentUser
-                    cacheTimestamp = System.currentTimeMillis()
+                    cachedUser.put(currentUser)
 
                     Resource.Success(currentUser)
                 } else {
@@ -131,8 +130,7 @@ class UserRepositoryImpl(
                 val uploadImage = UploadImageMapper.toDomain(response)
                 if (uploadImage != null) {
                     // Clear cache to force fresh data fetch with new image
-                    cachedUser = null
-                    cacheTimestamp = 0
+                    cachedUser.clear()
                     Log.d("UserRepositoryImpl", "Image uploaded successfully, cache cleared")
 
                     Resource.Success(uploadImage)
@@ -189,14 +187,8 @@ class UserRepositoryImpl(
     }
 
     override fun clearCache() {
-        cachedUser = null
-        cacheTimestamp = 0
+        cachedUser.clear()
         Log.d("UserRepositoryImpl", "Cache cleared manually")
-    }
-
-    private fun isCacheValid(): Boolean {
-        val isValid = cachedUser != null && (System.currentTimeMillis() - cacheTimestamp) < cacheValidityDuration
-        return isValid
     }
 
     override suspend fun getUserType(): UserType {

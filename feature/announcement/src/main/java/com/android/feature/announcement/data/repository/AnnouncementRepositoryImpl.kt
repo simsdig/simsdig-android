@@ -1,6 +1,7 @@
 package com.android.feature.announcement.data.repository
 
 import com.android.core.common.Resource
+import com.android.core.common.cache.SessionScopedCache
 import com.android.feature.announcement.data.mapper.AnnouncementMapper
 import com.android.feature.announcement.data.remote.AnnouncementApiService
 import com.android.feature.announcement.domain.model.Announcement
@@ -15,14 +16,13 @@ class AnnouncementRepositoryImpl(
     private val apiService: AnnouncementApiService
 ) : AnnouncementRepository {
 
-    private var cachedAnnouncements: Map<String, Pair<Long, List<Announcement>>> = emptyMap()
-    private val cacheValidityDuration = 3 * 60 * 1000L // 3 minutes
+    private val cachedAnnouncements =
+        SessionScopedCache<String, List<Announcement>>(3 * 60 * 1000L) // 3 minutes
 
     override fun getAnnouncements(page: Int, limit: Int): Flow<Resource<List<Announcement>>> = flow {
         val cacheKey = "$page-$limit"
-        val cached = cachedAnnouncements[cacheKey]
-        if (cached != null && (System.currentTimeMillis() - cached.first) < cacheValidityDuration) {
-            emit(Resource.Success(cached.second))
+        cachedAnnouncements.get(cacheKey)?.let { cached ->
+            emit(Resource.Success(cached))
             return@flow
         }
 
@@ -44,7 +44,7 @@ class AnnouncementRepositoryImpl(
                 return@flow
             }
             val result = AnnouncementMapper.toDomainList(body)
-            cachedAnnouncements = cachedAnnouncements + (cacheKey to Pair(System.currentTimeMillis(), result))
+            cachedAnnouncements.put(cacheKey, result)
             emit(Resource.Success(result))
         } catch (e: IOException) {
             emit(Resource.Error(AnnouncementErrors.CONNECTION_ERROR))

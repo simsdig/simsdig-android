@@ -25,7 +25,14 @@ interface SessionRepository {
 
     suspend fun getCachedUserEmail(): String?
 
-    suspend fun getCachedUserProfile(): String?
+    /**
+     * Emits the stored profile image path, so an avatar on screen follows a new upload.
+     *
+     * There is deliberately no one-shot counterpart: the image is written by the edit form after
+     * its upload returns, and a screen that read it once showed whatever was there at the moment it
+     * happened to look — which is how home kept displaying the previous photo.
+     */
+    fun getUserProfileFlow(): Flow<String?>
 
     suspend fun getCachedUserType(): String?
 

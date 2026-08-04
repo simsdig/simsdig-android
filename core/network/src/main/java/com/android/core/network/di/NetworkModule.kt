@@ -41,7 +41,7 @@ val networkModule = module {
 
         OkHttpClient.Builder()
             .cookieJar(WebViewCookieJar())
-            .addInterceptor(DynamicBaseUrlInterceptor())
+            .addInterceptor(get<DynamicBaseUrlInterceptor>())
             .addInterceptor(get<AuthInterceptor>())
             .addInterceptor(loggingInterceptor)
             .authenticator(get<TokenAuthenticator>())
@@ -87,7 +87,7 @@ val networkModule = module {
         }
 
         OkHttpClient.Builder()
-            .addInterceptor(DynamicBaseUrlInterceptor())
+            .addInterceptor(get<DynamicBaseUrlInterceptor>())
             .addInterceptor(get<AuthInterceptor>())
             .addNetworkInterceptor { chain ->
                 chain.proceed(
@@ -119,7 +119,7 @@ val networkModule = module {
 
         OkHttpClient.Builder()
             .cookieJar(WebViewCookieJar())
-            .addInterceptor(DynamicBaseUrlInterceptor())
+            .addInterceptor(get<DynamicBaseUrlInterceptor>())
             .addInterceptor(OriginHeaderInterceptor())
             .addInterceptor(get<AuthInterceptor>())
             .addInterceptor(loggingInterceptor)
@@ -157,6 +157,10 @@ val networkModule = module {
     }
 
     single { AuthInterceptor(authPreferences = get()) }
+
+    // Shared by every client below: it restores the school host from disk when SchoolProvider is
+    // empty (process death), so one restore serves all of them.
+    single { DynamicBaseUrlInterceptor(authPreferences = get()) }
 
     single { TokenAuthenticator(get()) }
 
