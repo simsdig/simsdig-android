@@ -23,7 +23,7 @@ import org.junit.Test
 class AttendanceEvidenceStoreTest {
 
     private val photoFileStore = mockk<AttendancePhotoFileStore>(relaxed = true)
-    private val store = AttendanceEvidenceStore(InMemoryPreferences(), photoFileStore)
+    private val store = AttendanceEvidenceStore(InMemoryPreferences(), photoFileStore) { "user-1" }
 
     @Test
     fun `evidence filed under a raw server timestamp is not pruned as another day`() = runTest {

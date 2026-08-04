@@ -21,6 +21,9 @@ interface SessionRepository {
 
     suspend fun clearSession()
 
+    /** Identity for anything a feature persists per user on a device more than one person signs into. */
+    suspend fun getCachedUserId(): String?
+
     suspend fun getCachedUserName(): String?
 
     suspend fun getCachedUserEmail(): String?
