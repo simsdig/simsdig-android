@@ -5,6 +5,7 @@ import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
 import com.android.feature.lms.data.remote.dto.AssignmentDto
 import com.android.feature.lms.data.remote.dto.AssignmentRosterEntryDto
 import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
+import com.android.feature.lms.data.remote.dto.AttachmentDto
 import com.android.feature.lms.data.remote.dto.CourseDto
 import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
 import com.android.feature.lms.data.remote.dto.LmsListResponse
@@ -18,8 +19,10 @@ import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
 import com.android.feature.lms.data.remote.dto.QuizDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
 import com.android.feature.lms.data.remote.dto.TopicDto
+import com.android.feature.lms.data.remote.dto.UpdateSubmissionRequestDto
 import retrofit2.Response
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
@@ -97,14 +100,39 @@ interface LmsApiService {
         @Body body: CreateSubmissionRequestDto,
     ): Response<LmsObjectResponse<AssignmentSubmissionDto>>
 
+    // The student's written answer. Only `textContent` is patchable, and only while the submission is
+    // DRAFT/RETURNED and the deadline is still open — otherwise 400 (CR-160003 / CR-160004).
+    @PATCH("api/assignment-submissions/{submissionId}")
+    suspend fun updateSubmission(
+        @Path("submissionId") submissionId: String,
+        @Body body: UpdateSubmissionRequestDto,
+    ): Response<LmsObjectResponse<AssignmentSubmissionDto>>
+
+    // 201 with the created attachment — its `id` is what DELETE below needs, so the response is read
+    // rather than discarded. Max 10 per submission (CR-160012).
     @POST("api/assignment-submissions/{submissionId}/attachments")
     suspend fun addSubmissionAttachment(
         @Path("submissionId") submissionId: String,
         @Body body: AddAttachmentRequestDto,
-    ): Response<Unit>
+    ): Response<LmsObjectResponse<AttachmentDto>>
+
+    // 204. Lives under its own top-level collection, not under the submission — the attachment id
+    // alone identifies it, and the server re-derives ownership from it.
+    @DELETE("api/submission-attachments/{attachmentId}")
+    suspend fun deleteSubmissionAttachment(@Path("attachmentId") attachmentId: String): Response<Unit>
 
     @POST("api/assignment-submissions/{submissionId}/submit")
-    suspend fun submitSubmission(@Path("submissionId") submissionId: String): Response<Unit>
+    suspend fun submitSubmission(
+        @Path("submissionId") submissionId: String,
+    ): Response<LmsObjectResponse<AssignmentSubmissionDto>>
+
+    // Withdraw a turn-in back to DRAFT. Bodiless by contract. Server-side it is strictly narrower than
+    // submit: SUBMITTED only (never LATE/GRADED/RETURNED, CR-160010) and never past `dueAt` — allowLate
+    // buys extra time to submit, not to take it back.
+    @POST("api/assignment-submissions/{submissionId}/unsubmit")
+    suspend fun unsubmitSubmission(
+        @Path("submissionId") submissionId: String,
+    ): Response<LmsObjectResponse<AssignmentSubmissionDto>>
 
     // ---- Quiz (kuis) ----
 

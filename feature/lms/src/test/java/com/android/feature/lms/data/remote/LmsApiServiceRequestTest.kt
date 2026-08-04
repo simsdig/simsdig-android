@@ -2,9 +2,12 @@ package com.android.feature.lms.data.remote
 
 import com.android.core.question.data.QuestionMappers
 import com.android.core.question.model.AnswerResponse
+import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
 import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
 import com.android.feature.lms.data.remote.dto.QuizAnswerSaveDto
 import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
+import com.android.feature.lms.data.remote.dto.UpdateSubmissionRequestDto
+import com.google.gson.JsonParser
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -26,8 +29,8 @@ import retrofit2.converter.gson.GsonConverterFactory
  * `POST /assignments/{id}/submissions` declares an `application/json` requestBody, so it MUST go out
  * with a JSON body and a `Content-Type` — a bodiless Retrofit `@POST` sends `Content-Length: 0` and
  * no content type, which the server's JSON validator answers with a 500 (AND-62). `POST
- * /assignment-submissions/{id}/submit` declares no requestBody, so it must stay bodiless. `GET
- * /courses` is paginated and must pin its page size (AND-84).
+ * /assignment-submissions/{id}/submit` and `/unsubmit` declare no requestBody, so they must stay
+ * bodiless. `GET /courses` is paginated and must pin its page size (AND-84).
  */
 class LmsApiServiceRequestTest {
 
@@ -123,6 +126,99 @@ class LmsApiServiceRequestTest {
         val request = requireNotNull(capture.request)
         assertEquals("POST", request.method)
         assertEquals(0L, request.body?.contentLength())
+    }
+
+    /** Withdrawal declares no requestBody either, so it must not grow one (AND-91). */
+    @Test
+    fun `unsubmitSubmission posts bodiless to its own path`() = runTest {
+        val capture = CapturingInterceptor()
+        serviceWith(capture).unsubmitSubmission("submission-1")
+
+        val request = requireNotNull(capture.request)
+        assertEquals("POST", request.method)
+        assertEquals(
+            "https://example.test/api/assignment-submissions/submission-1/unsubmit",
+            request.url.toString(),
+        )
+        assertEquals(0L, request.body?.contentLength())
+    }
+
+    /**
+     * `textContent` is `v.optional(string)` server-side: an absent key passes, an explicit `null`
+     * fails. Clearing the answer therefore has to travel as `""`, which is what the non-null DTO
+     * field enforces.
+     *
+     * The angle brackets leave as `\uXXXX`: Gson escapes HTML characters by default. That is a JSON
+     * string escape rather than a content change — the server's parser hands `<br>` to the sanitizer
+     * either way — so the assertion reads the decoded value instead of pinning Gson's style.
+     */
+    @Test
+    fun `updateSubmission patches textContent and sends an empty string to clear it`() = runTest {
+        val capture = CapturingInterceptor()
+        serviceWith(capture).updateSubmission("submission-1", UpdateSubmissionRequestDto("Jawaban<br>saya"))
+
+        val request = requireNotNull(capture.request)
+        assertEquals("PATCH", request.method)
+        assertEquals("https://example.test/api/assignment-submissions/submission-1", request.url.toString())
+        assertEquals(
+            "Jawaban<br>saya",
+            JsonParser.parseString(request.bodyAsString()).asJsonObject["textContent"].asString,
+        )
+
+        val cleared = CapturingInterceptor()
+        serviceWith(cleared).updateSubmission("submission-1", UpdateSubmissionRequestDto(""))
+        assertEquals("""{"textContent":""}""", requireNotNull(cleared.request).bodyAsString())
+    }
+
+    /**
+     * The attachment schema is a valibot variant on `kind`, so each half must go out clean: a LINK
+     * carrying `fileUrl`/`fileName` keys — even null ones — is a shape the server never validates
+     * against. One nullable DTO serves both only because Gson drops nulls.
+     */
+    @Test
+    fun `addSubmissionAttachment sends only the fields its kind declares`() = runTest {
+        val fileCapture = CapturingInterceptor()
+        serviceWith(fileCapture).addSubmissionAttachment(
+            submissionId = "submission-1",
+            body = AddAttachmentRequestDto.file(
+                fileUrl = "https://school.test/api/files/temp/abc.pdf",
+                fileName = "jawaban.pdf",
+                fileSize = 1024,
+                mimeType = "application/pdf",
+            ),
+        )
+        val fileRequest = requireNotNull(fileCapture.request)
+        assertEquals("POST", fileRequest.method)
+        assertEquals(
+            "https://example.test/api/assignment-submissions/submission-1/attachments",
+            fileRequest.url.toString(),
+        )
+        assertEquals(
+            """{"kind":"FILE","fileUrl":"https://school.test/api/files/temp/abc.pdf",""" +
+                """"fileName":"jawaban.pdf","fileSize":1024,"mimeType":"application/pdf"}""",
+            fileRequest.bodyAsString(),
+        )
+
+        val linkCapture = CapturingInterceptor()
+        serviceWith(linkCapture).addSubmissionAttachment(
+            submissionId = "submission-1",
+            body = AddAttachmentRequestDto.link("https://drive.example/abc"),
+        )
+        assertEquals(
+            """{"kind":"LINK","linkUrl":"https://drive.example/abc"}""",
+            requireNotNull(linkCapture.request).bodyAsString(),
+        )
+    }
+
+    /** Removal hangs off the attachment's own collection, not the submission's. */
+    @Test
+    fun `deleteSubmissionAttachment targets the top-level attachment route`() = runTest {
+        val capture = CapturingInterceptor()
+        serviceWith(capture).deleteSubmissionAttachment("attachment-1")
+
+        val request = requireNotNull(capture.request)
+        assertEquals("DELETE", request.method)
+        assertEquals("https://example.test/api/submission-attachments/attachment-1", request.url.toString())
     }
 
     /** Both quiz-attempt POSTs declare no requestBody, unlike the assignment one above (AND-81). */

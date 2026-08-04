@@ -28,8 +28,6 @@ import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -53,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.core.designsystem.components.FileUpload
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Warning
 import com.android.feature.lms.domain.model.AssignmentDetail
@@ -82,7 +79,11 @@ fun AssignmentDetailContent(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onPickFile: (ByteArray, String, String) -> Unit,
+    onAnswerChange: (String) -> Unit,
+    onAddLink: (String) -> Unit,
+    onRemoveAttachment: (String) -> Unit,
     onSubmit: () -> Unit,
+    onUnsubmit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -140,11 +141,14 @@ fun AssignmentDetailContent(
                     )
 
                 else -> AssignmentBody(
+                    uiState = uiState,
                     assignment = uiState.assignment,
-                    pickedFileName = uiState.pickedFileName,
-                    isSubmitting = uiState.isSubmitting,
+                    onAnswerChange = onAnswerChange,
                     onPick = { picker.launch(SubmissionFileType.ALLOWED.toTypedArray()) },
+                    onAddLink = onAddLink,
+                    onRemoveAttachment = onRemoveAttachment,
                     onSubmit = onSubmit,
+                    onUnsubmit = onUnsubmit,
                 )
             }
         }
@@ -153,11 +157,14 @@ fun AssignmentDetailContent(
 
 @Composable
 private fun AssignmentBody(
+    uiState: AssignmentDetailUiState,
     assignment: AssignmentDetail,
-    pickedFileName: String?,
-    isSubmitting: Boolean,
+    onAnswerChange: (String) -> Unit,
     onPick: () -> Unit,
+    onAddLink: (String) -> Unit,
+    onRemoveAttachment: (String) -> Unit,
     onSubmit: () -> Unit,
+    onUnsubmit: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -221,64 +228,16 @@ private fun AssignmentBody(
                 TeacherFeedback(feedback = feedback)
             }
 
-            val myFiles = submission?.attachments.orEmpty()
-            if (myFiles.isNotEmpty()) {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "Berkas yang dikumpulkan",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(Modifier.height(8.dp))
-                LmsAttachmentList(
-                    attachments = myFiles,
-                    style = LmsAttachmentStyle.Outlined,
-                )
-            }
-
-            // The backend only accepts attachments (and a submit) while the submission is DRAFT or
-            // RETURNED — showing the form for a SUBMITTED/LATE/GRADED one would only earn a 400.
-            if (status.isEditable) {
-                Spacer(Modifier.height(16.dp))
-                FileUpload(
-                    title = pickedFileName ?: "Unggah Jawaban",
-                    subtitle = "Format PDF, gambar, atau dokumen (maks. 5MB)",
-                    onClick = onPick,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = onSubmit,
-                    enabled = pickedFileName != null && !isSubmitting,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    if (isSubmitting) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    } else {
-                        Icon(Icons.Filled.Upload, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = if (status == SubmissionStatus.RETURNED) "Kumpulkan Ulang" else "Kumpulkan",
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            } else {
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "Tugas ini sudah dikumpulkan. Hubungi guru jika ingin merevisi jawaban.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Spacer(Modifier.height(16.dp))
+            SubmissionWorkSection(
+                uiState = uiState,
+                onAnswerChange = onAnswerChange,
+                onPickFile = onPick,
+                onAddLink = onAddLink,
+                onRemoveAttachment = onRemoveAttachment,
+                onSubmit = onSubmit,
+                onUnsubmit = onUnsubmit,
+            )
         }
 
         Spacer(Modifier.height(8.dp))

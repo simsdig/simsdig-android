@@ -166,6 +166,10 @@ data class AssignmentDetailDto(
     @SerializedName("deadline") val deadline: String? = null,
     @SerializedName("points") val points: Int? = null,
     @SerializedName("maxPoints") val maxPoints: Int? = null,
+    // Required on the `assignment` schema. It widens the submit window past `dueAt` (the turn-in is
+    // then marked LATE) and keeps the draft editable — but never re-opens withdrawal, which the
+    // server closes at `dueAt` regardless. Absent → false, the stricter reading.
+    @SerializedName("allowLate") val allowLate: Boolean? = null,
     @SerializedName("attachments") val attachments: List<AttachmentDto>? = null,
     // The `assignment` schema (inherited by `assignment-detail`) names this `mySubmission`;
     // `submission` never arrives and is kept only as a harmless fallback.

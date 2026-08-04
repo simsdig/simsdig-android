@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +62,10 @@ fun LmsAttachmentList(
     attachments: List<LmsAttachment>,
     modifier: Modifier = Modifier,
     style: LmsAttachmentStyle = LmsAttachmentStyle.Tinted,
+    /** Non-null turns each row into an editable one: the "open" affordance becomes a remove button. */
+    onRemove: ((LmsAttachment) -> Unit)? = null,
+    /** Rows whose removal is in flight — shown busy, and not tappable twice. */
+    removingIds: Set<String> = emptySet(),
 ) {
     var previewed by remember { mutableStateOf<LmsAttachment?>(null) }
     val openFile = rememberFileOpener()
@@ -77,6 +82,22 @@ fun LmsAttachmentList(
                         attachment.kind == AttachmentKind.LINK -> openLink(attachment.url)
                         attachment.isPdf -> previewed = attachment
                         else -> openFile(attachment.url)
+                    }
+                },
+                trailing = onRemove?.let { remove ->
+                    {
+                        if (attachment.id in removingIds) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        } else {
+                            IconButton(onClick = { remove(attachment) }, modifier = Modifier.size(28.dp)) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "Hapus lampiran",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
                     }
                 },
             )
@@ -130,6 +151,8 @@ fun LmsAttachmentRow(
     attachment: LmsAttachment,
     onClick: () -> Unit,
     style: LmsAttachmentStyle = LmsAttachmentStyle.Tinted,
+    /** Replaces the default "open externally" glyph — used by the submission editor for remove. */
+    trailing: @Composable (() -> Unit)? = null,
 ) {
     val isOutlined = style == LmsAttachmentStyle.Outlined
     val accent = if (isOutlined) LmsColors.Info else MaterialTheme.colorScheme.primary
@@ -187,12 +210,16 @@ fun LmsAttachmentRow(
                 )
             }
             Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                contentDescription = "Buka",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
+            if (trailing != null) {
+                trailing()
+            } else {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                    contentDescription = "Buka",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
