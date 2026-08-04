@@ -420,16 +420,18 @@ class AttendanceViewModel(
                 is Resource.Loading -> {}
                 is Resource.Success -> {
                     resource.data?.let { applyConfig(it) }
-                    _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true) }
+                    _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true, configError = null) }
                 }
                 is Resource.Error -> {
-                    _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true) }
-                    _effect.trySend(
-                        AttendanceEffect.ShowToast(
-                            resource.message ?: "Gagal memuat data presensi",
-                            ToastType.ERROR
-                        )
-                    )
+                    val message = resource.message ?: "Gagal memuat data presensi"
+                    // A toast is enough while a config is already on screen — everything on it is
+                    // still true and the reader can punch. With nothing to fall back on there is no
+                    // slot, so the button below is inert whatever the reader does: that has to be
+                    // said in place, and it has to stay, rather than vanish with the toast.
+                    _uiState.update { it.onConfigFailure(message) }
+                    if (!_uiState.value.isConfigUnavailable) {
+                        _effect.trySend(AttendanceEffect.ShowToast(message, ToastType.ERROR))
+                    }
                 }
                 is Resource.Idle -> {}
             }

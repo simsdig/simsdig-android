@@ -29,6 +29,15 @@ data class AttendanceUiState(
 
     // Bootstrap config — everything rendered below is driven by this, never hardcoded.
     val config: AttendanceConfig? = null,
+    /**
+     * Why the config never arrived, when nothing else is on screen to work with.
+     *
+     * Set only while [config] is still null: a failed refresh over a screen that already has one
+     * stays a toast, because everything on it is still true. Without a config there is no slot, and
+     * the punch button reads its whole enabled state from the slot — so the failure used to surface
+     * as a toast that vanished, leaving a dead button and no way to know why.
+     */
+    val configError: String? = null,
     // Today only ever surfaces one DAILY slot; picking the first keeps this a single-button
     // screen while staying forward-compatible with a future PRAYER slot without a redesign.
     val activeSlot: AttendanceSlot? = null,
@@ -147,6 +156,29 @@ data class AttendanceUiState(
      */
     val isHolidayWithoutObligation: Boolean
         get() = holiday != null && activeSlot == null
+
+    /**
+     * Nothing to drive the punch flow: no window, no slot, no requirements to check off.
+     *
+     * Read by the content and by the action bar, so the bar cannot offer a button over a screen
+     * that is explaining why there isn't one — the same rule [isHolidayWithoutObligation] follows.
+     */
+    val isConfigUnavailable: Boolean
+        get() = configError != null
+
+    /**
+     * The config request failed.
+     *
+     * A config already on screen survives it — every window and slot on it is still what the server
+     * last said, and the reader can still punch — so the failure is only recorded when there is
+     * nothing to fall back on. That is also the line the caller uses to decide between a toast and
+     * the card: they must agree, so the rule lives here.
+     */
+    fun onConfigFailure(message: String): AttendanceUiState = copy(
+        isLoading = false,
+        hasLoadedConfig = true,
+        configError = message.takeIf { config == null }
+    )
 
     /**
      * The slot's policy is the floor; declaring a status raises it.

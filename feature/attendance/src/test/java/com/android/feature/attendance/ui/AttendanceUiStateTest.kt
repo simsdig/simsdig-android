@@ -290,6 +290,29 @@ class AttendanceUiStateTest {
         assertEquals("Sakit demam", state(clockedIn = true).copy(todayRecord = record(note = "Sakit demam")).todayNote)
     }
 
+    // ---- a config that never arrived ---------------------------------------
+
+    @Test
+    fun `a failed config with nothing to fall back on takes over the screen`() {
+        // No config, so no slot: the punch flow below would be an empty shell around a dead button.
+        val failed = AttendanceUiState().onConfigFailure("Masalah koneksi internet")
+
+        assertEquals("Masalah koneksi internet", failed.configError)
+        assertTrue(failed.isConfigUnavailable)
+        assertTrue(failed.hasLoadedConfig) // still "answered", or the screen waits on a spinner forever
+    }
+
+    @Test
+    fun `a failed refresh over a config already on screen leaves it alone`() {
+        // Every window and slot on screen is still what the server last said, and the reader can
+        // still punch — so this stays a toast rather than replacing a usable screen with an error.
+        val failed = withCatalogue(state()).onConfigFailure("Masalah koneksi internet")
+
+        assertEquals(null, failed.configError)
+        assertFalse(failed.isConfigUnavailable)
+        assertEquals(SlotState.CHECK_IN, failed.activeSlot?.state)
+    }
+
     @Test
     fun `the evidence card stays away until a punch has actually landed`() {
         // Nothing punched yet: a note left over from an earlier state is not evidence of anything.
