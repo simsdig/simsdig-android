@@ -120,6 +120,7 @@ class AttendanceViewModel(
 
     init {
         loadIdentity()
+        resumeQueuedPunches()
         viewModelScope.launch {
             // Recap follows config rather than racing it: its month range is built in the school's
             // timezone, which only the config knows. Today's evidence follows for the same reason,
@@ -129,6 +130,22 @@ class AttendanceViewModel(
             loadRecap()
         }
         startClock()
+    }
+
+    /**
+     * Re-enqueues the replay worker when this account still has punches waiting.
+     *
+     * The queue is scoped to the account that filled it, so a punch queued before signing out is
+     * invisible — and therefore un-replayable — until that account is back. Scheduling only when a
+     * punch is queued would strand it there; opening the screen is the moment the owner is known to
+     * be back. The unique work is enqueued with KEEP, so this is a no-op when a replay is pending.
+     */
+    private fun resumeQueuedPunches() {
+        viewModelScope.launch {
+            runCatching { offlineQueueStore.getAll() }
+                .onSuccess { pending -> if (pending.isNotEmpty()) offlineScheduler.scheduleReplay() }
+                .onFailure { e -> Log.w(TAG, "Could not check the offline punch queue", e) }
+        }
     }
 
     /**
@@ -282,15 +299,21 @@ class AttendanceViewModel(
      * The owners of a path are today's evidence, the offline queue, an unacknowledged failure, and
      * the capture currently in hand; a file outside all of them is unreachable. Run alongside the
      * evidence refresh because that is where the first of those lists is already being read.
+     *
+     * The three stores are read across every account, not just the one signed in: those records are
+     * scoped per user, the photo directory is not, and a punch waiting for its own account to come
+     * back still owns its file. Sweeping on the current account's view alone would delete the
+     * evidence out from under it.
      */
     private suspend fun sweepOrphanedPhotos(todayEvidence: List<AttendancePunchEvidence>) {
         runCatching {
             val keep = buildSet {
                 todayEvidence.forEach { entry -> entry.photoFilePath?.let(::add) }
-                offlineQueueStore.getAll().forEach { entry -> entry.localPhotoFilePath?.let(::add) }
+                evidenceStore.getAllForEveryUser().forEach { entry -> entry.photoFilePath?.let(::add) }
+                offlineQueueStore.getAllForEveryUser().forEach { entry -> entry.localPhotoFilePath?.let(::add) }
                 // A refused punch's photo is the only proof it was ever attempted — it outlives the
                 // queue entry on purpose, and the sweep must not undo that.
-                _uiState.value.failedPunches.forEach { entry -> entry.photoFilePath?.let(::add) }
+                failedPunchStore.getAllForEveryUser().forEach { entry -> entry.photoFilePath?.let(::add) }
                 _uiState.value.localPhotoFilePath?.let(::add)
             }
             photoFileStore.deleteUnreferenced(keep)
@@ -397,16 +420,18 @@ class AttendanceViewModel(
                 is Resource.Loading -> {}
                 is Resource.Success -> {
                     resource.data?.let { applyConfig(it) }
-                    _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true) }
+                    _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true, configError = null) }
                 }
                 is Resource.Error -> {
-                    _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true) }
-                    _effect.trySend(
-                        AttendanceEffect.ShowToast(
-                            resource.message ?: "Gagal memuat data presensi",
-                            ToastType.ERROR
-                        )
-                    )
+                    val message = resource.message ?: "Gagal memuat data presensi"
+                    // A toast is enough while a config is already on screen — everything on it is
+                    // still true and the reader can punch. With nothing to fall back on there is no
+                    // slot, so the button below is inert whatever the reader does: that has to be
+                    // said in place, and it has to stay, rather than vanish with the toast.
+                    _uiState.update { it.onConfigFailure(message) }
+                    if (!_uiState.value.isConfigUnavailable) {
+                        _effect.trySend(AttendanceEffect.ShowToast(message, ToastType.ERROR))
+                    }
                 }
                 is Resource.Idle -> {}
             }

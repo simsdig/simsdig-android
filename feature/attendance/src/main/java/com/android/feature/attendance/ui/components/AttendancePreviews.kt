@@ -426,6 +426,23 @@ private fun HolidayPreview() {
     }
 }
 
+@Preview(name = "Config gagal dimuat", showBackground = true, widthDp = 380, heightDp = 500)
+@Composable
+private fun ConfigErrorPreview() {
+    PreviewCanvas {
+        // What the screen shows instead of an arc with no window and a button that does nothing.
+        ConfigErrorCard(
+            message = "Masalah koneksi internet",
+            onRetry = {}
+        )
+
+        ConfigErrorCard(
+            message = "Terjadi kesalahan server",
+            onRetry = {}
+        )
+    }
+}
+
 @Preview(name = "Rekap bulan", showBackground = true, widthDp = 380, heightDp = 600)
 @Composable
 private fun MonthRecapCardPreview() {

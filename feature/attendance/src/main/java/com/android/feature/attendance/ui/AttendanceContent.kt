@@ -46,6 +46,7 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.WarningDark
 import com.android.feature.attendance.R
 import com.android.feature.attendance.ui.components.AttendanceActionBar
+import com.android.feature.attendance.ui.components.ConfigErrorCard
 import com.android.feature.attendance.ui.components.DayArcCard
 import com.android.feature.attendance.ui.components.FailedPunchCard
 import com.android.feature.attendance.ui.components.HolidayBanner
@@ -103,10 +104,11 @@ fun AttendanceContent(
     Scaffold(
         topBar = { TopBarGeneral(title = "Presensi", onBackClick = onNavigateBack) },
         bottomBar = {
-            // Nothing to punch on a holiday the calendar closed outright, so the bar goes with the
-            // rest of the flow rather than staying to explain itself — the card above already names
-            // the day, and a disabled button under it would only invite a tap.
-            if (!uiState.isHolidayWithoutObligation) {
+            // Nothing to punch on a holiday the calendar closed outright, and nothing to punch with
+            // when the config never arrived, so the bar goes with the rest of the flow rather than
+            // staying to explain itself — the card above already names the reason, and a disabled
+            // button under it would only invite a tap.
+            if (!uiState.isHolidayWithoutObligation && !uiState.isConfigUnavailable) {
                 AttendanceActionBar(
                     uiState = uiState,
                     onClockIn = { actions.onClockIn() },
@@ -139,8 +141,19 @@ fun AttendanceContent(
                     onDismiss = { actions.onDismissFailedPunch(it) }
                 )
 
+                val configError = uiState.configError
                 val holiday = uiState.holiday
-                if (uiState.isHolidayWithoutObligation && holiday != null) {
+                if (configError != null) {
+                    // Before any of it: with no config there is no window, no slot and no
+                    // requirement to render, so the flow below would be an empty shell around a
+                    // dead button. The recap and history link stay — they answer a different
+                    // question and do not depend on today's config.
+                    ConfigErrorCard(
+                        message = configError,
+                        onRetry = { actions.onRefresh() },
+                        isRetrying = uiState.isRefreshing
+                    )
+                } else if (uiState.isHolidayWithoutObligation && holiday != null) {
                     // The whole punch flow steps aside: an arc over a day with no window, a
                     // checklist of requirements for a punch nobody can make, and an evidence card
                     // for a day that files nothing all describe an obligation that doesn't exist.

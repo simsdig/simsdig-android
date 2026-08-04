@@ -1,6 +1,8 @@
 package com.android.feature.jadwal.data.repository
 
 import com.android.core.common.Resource
+import com.android.core.common.cache.SessionScopedCache
+import com.android.core.common.cache.SessionScopedValue
 import com.android.core.common.user.UserRepository
 import com.android.core.common.user.model.CurrentUser
 import com.android.core.common.user.model.UserProfile
@@ -20,17 +22,13 @@ class JadwalRepositoryImpl(
     // The timetable rarely changes within a session, so cache it briefly to avoid refetching
     // every time the screen is reopened. Keyed by scope: a cached answer for one class must never
     // be served to another.
-    private data class CacheEntry(
-        val scope: ScheduleScope,
-        val entries: List<ScheduleEntry>,
-        val timestamp: Long,
-    )
+    private val cache = SessionScopedCache<ScheduleScope, List<ScheduleEntry>>(5 * 60 * 1000L)
 
-    private var cache: CacheEntry? = null
-    private val cacheValidityDuration = 5 * 60 * 1000L // 5 minutes
-
-    /** Resolved lazily and kept for the process — the active period only flips twice a year. */
-    private var activePeriodId: String? = null
+    /**
+     * Resolved lazily and kept for the whole session — the active period only flips twice a year,
+     * but it belongs to one school, so it must not outlive the session that resolved it.
+     */
+    private val activePeriodId = SessionScopedValue<String>(ttlMillis = Long.MAX_VALUE)
 
     override suspend fun getSchedules(forceRefresh: Boolean): Resource<List<ScheduleEntry>> {
         val user = userRepository.getCurrentUser(forceRefresh = forceRefresh)
@@ -45,8 +43,7 @@ class JadwalRepositoryImpl(
         if (scope is ScheduleScope.Unassigned) return Resource.Success(emptyList())
 
         if (!forceRefresh) {
-            cache?.takeIf { it.scope == scope && isFresh(it) }
-                ?.let { return Resource.Success(it.entries) }
+            cache.get(scope)?.let { return Resource.Success(it) }
         }
 
         return try {
@@ -76,7 +73,7 @@ class JadwalRepositoryImpl(
             }
 
             val entries = ScheduleMappers.toDomainList(body)
-            cache = CacheEntry(scope, entries, System.currentTimeMillis())
+            cache.put(scope, entries)
 
             Resource.Success(entries)
         } catch (e: IOException) {
@@ -110,7 +107,7 @@ class JadwalRepositoryImpl(
      * still beats failing the whole screen over a secondary filter.
      */
     private suspend fun resolveActivePeriodId(): String? {
-        activePeriodId?.let { return it }
+        activePeriodId.get()?.let { return it }
 
         return try {
             val response = apiService.getAcademicPeriods()
@@ -120,12 +117,9 @@ class JadwalRepositoryImpl(
                 ?.firstOrNull { it.isActive == true }
                 ?.id
                 ?.takeIf { it.isNotBlank() }
-                ?.also { activePeriodId = it }
+                ?.also { activePeriodId.put(it) }
         } catch (e: Exception) {
             null
         }
     }
-
-    private fun isFresh(entry: CacheEntry): Boolean =
-        (System.currentTimeMillis() - entry.timestamp) < cacheValidityDuration
 }

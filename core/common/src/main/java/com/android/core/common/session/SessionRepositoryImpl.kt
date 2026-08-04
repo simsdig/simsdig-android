@@ -47,6 +47,10 @@ class SessionRepositoryImpl(
         okHttpClient.connectionPool.evictAll()
     }
 
+    override suspend fun getCachedUserId(): String? {
+        return authPreferences.getUserId()
+    }
+
     override suspend fun getCachedUserName(): String? {
         return authPreferences.getUserName()
     }
@@ -55,8 +59,8 @@ class SessionRepositoryImpl(
         return authPreferences.getUserEmail()
     }
 
-    override suspend fun getCachedUserProfile(): String? {
-        return authPreferences.getUserProfile()
+    override fun getUserProfileFlow(): Flow<String?> {
+        return authPreferences.getUserProfileFlow()
     }
 
     override suspend fun getCachedUserType(): String? {

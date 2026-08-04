@@ -30,7 +30,23 @@ class ProfileViewModel(
     val effect = _effect.receiveAsFlow()
 
     init {
+        observeUserProfile()
         loadCurrentUser()
+    }
+
+    /**
+     * Same reason as home's observer: the edit form writes the new photo's URL after its upload
+     * returns, which can be after this screen has already read it. Sole writer of
+     * `userProfileImage`.
+     */
+    private fun observeUserProfile() {
+        viewModelScope.launch {
+            sessionRepository.getUserProfileFlow().collect { path ->
+                _uiState.update {
+                    it.copy(userProfileImage = path?.let { stored -> Constant.getAssetUrl(stored) })
+                }
+            }
+        }
     }
 
     fun refresh() = loadCurrentUser(forceRefresh = true)
@@ -110,14 +126,12 @@ class ProfileViewModel(
             try {
                 val userName = sessionRepository.getCachedUserName() ?: ""
                 val userEmail = sessionRepository.getCachedUserEmail() ?: ""
-                val userProfile = sessionRepository.getCachedUserProfile()
 
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         userName = userName,
                         userEmail = userEmail,
-                        userProfileImage = userProfile?.let { path -> Constant.getAssetUrl(path) },
                         error = null
                     )
                 }

@@ -1,6 +1,7 @@
 package com.android.feature.letter.data.repository
 
 import com.android.core.common.Resource
+import com.android.core.common.cache.SessionScopedValue
 import com.android.feature.letter.data.mapper.LetterMapper
 import com.android.feature.letter.data.remote.LetterApiService
 import com.android.feature.letter.domain.model.CreateLetter
@@ -16,9 +17,7 @@ class LetterRepositoryImpl(
     private val apiService: LetterApiService,
 ) : LetterRepository {
 
-    private var cachedLetters: List<Letter>? = null
-    private var cacheTimestamp: Long = 0
-    private val cacheValidityDuration = 2 * 60 * 1000L // 2 minutes
+    private val cachedLetters = SessionScopedValue<List<Letter>>(2 * 60 * 1000L) // 2 minutes
 
     override suspend fun createLetter(reqLetter: CreateLetter): Resource<Letter> {
         return try {
@@ -56,8 +55,8 @@ class LetterRepositoryImpl(
     }
 
     override suspend fun getUserLetters(forceRefresh: Boolean): Resource<List<Letter>> {
-        if (!forceRefresh && isCacheValid()) {
-            return Resource.Success(cachedLetters!!)
+        if (!forceRefresh) {
+            cachedLetters.get()?.let { return Resource.Success(it) }
         }
 
         return try {
@@ -78,8 +77,7 @@ class LetterRepositoryImpl(
             }
 
             val letters = LetterMapper.toDomainList(body)
-            cachedLetters = letters
-            cacheTimestamp = System.currentTimeMillis()
+            cachedLetters.put(letters)
 
             Resource.Success(letters)
         } catch (e: IOException) {
@@ -208,12 +206,7 @@ class LetterRepositoryImpl(
         }
     }
 
-    private fun isCacheValid(): Boolean {
-        return cachedLetters != null && (System.currentTimeMillis() - cacheTimestamp) < cacheValidityDuration
-    }
-
     private fun invalidateCache() {
-        cachedLetters = null
-        cacheTimestamp = 0
+        cachedLetters.clear()
     }
 }

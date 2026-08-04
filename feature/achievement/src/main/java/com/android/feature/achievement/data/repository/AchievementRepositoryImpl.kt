@@ -1,6 +1,7 @@
 package com.android.feature.achievement.data.repository
 
 import com.android.core.common.Resource
+import com.android.core.common.cache.SessionScopedValue
 import com.android.feature.achievement.data.mapper.AchievementMapper
 import com.android.feature.achievement.data.remote.AchievementApiService
 import com.android.feature.achievement.domain.model.Achievement
@@ -14,13 +15,11 @@ class AchievementRepositoryImpl(
     private val apiService: AchievementApiService,
 ) : AchievementRepository {
 
-    private var cachedAchievements: List<Achievement>? = null
-    private var cacheTimestamp: Long = 0
-    private val cacheValidityDuration = 2 * 60 * 1000L // 2 minutes
+    private val cachedAchievements = SessionScopedValue<List<Achievement>>(2 * 60 * 1000L) // 2 minutes
 
     override suspend fun getMyAchievements(forceRefresh: Boolean): Resource<List<Achievement>> {
-        if (!forceRefresh && isCacheValid()) {
-            return Resource.Success(cachedAchievements!!)
+        if (!forceRefresh) {
+            cachedAchievements.get()?.let { return Resource.Success(it) }
         }
 
         return try {
@@ -39,8 +38,7 @@ class AchievementRepositoryImpl(
             }
 
             val achievements = AchievementMapper.toDomainList(body)
-            cachedAchievements = achievements
-            cacheTimestamp = System.currentTimeMillis()
+            cachedAchievements.put(achievements)
 
             Resource.Success(achievements)
         } catch (e: IOException) {
@@ -109,12 +107,7 @@ class AchievementRepositoryImpl(
         }
     }
 
-    private fun isCacheValid(): Boolean {
-        return cachedAchievements != null && (System.currentTimeMillis() - cacheTimestamp) < cacheValidityDuration
-    }
-
     private fun invalidateCache() {
-        cachedAchievements = null
-        cacheTimestamp = 0
+        cachedAchievements.clear()
     }
 }

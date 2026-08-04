@@ -59,17 +59,42 @@ val attendanceModule = module {
 
     single { LocationService(androidContext()) }
 
+    // All three stores below hold punches one account made, so each keys its blob by the signed-in
+    // user — see UserScopedKey. The id is read per call rather than captured, so one singleton
+    // store serves whoever is signed in now, including inside a worker that outlives the session
+    // that filled the queue.
+
     // Offline punch queue
     single(named("attendanceQueueDataStore")) { androidContext().attendanceQueueDataStore }
-    single { AttendanceOfflineQueueStore(get(named("attendanceQueueDataStore"))) }
+    single {
+        val sessionRepository = get<SessionRepository>()
+        AttendanceOfflineQueueStore(
+            dataStore = get(named("attendanceQueueDataStore")),
+            currentUserId = { sessionRepository.getCachedUserId() }
+        )
+    }
     single { AttendancePhotoFileStore(androidContext()) }
 
     // Evidence kept for today's punches (photo + note + declared status) — see AttendancePunchEvidence.
     single(named("attendanceEvidenceDataStore")) { androidContext().attendanceEvidenceDataStore }
-    single { AttendanceEvidenceStore(get(named("attendanceEvidenceDataStore")), get()) }
+    single {
+        val sessionRepository = get<SessionRepository>()
+        AttendanceEvidenceStore(
+            dataStore = get(named("attendanceEvidenceDataStore")),
+            photoFileStore = get(),
+            currentUserId = { sessionRepository.getCachedUserId() }
+        )
+    }
     // Punches the server refused on replay, kept until acknowledged — see AttendanceFailedPunch.
     single(named("attendanceFailedPunchDataStore")) { androidContext().attendanceFailedPunchDataStore }
-    single { AttendanceFailedPunchStore(get(named("attendanceFailedPunchDataStore")), get()) }
+    single {
+        val sessionRepository = get<SessionRepository>()
+        AttendanceFailedPunchStore(
+            dataStore = get(named("attendanceFailedPunchDataStore")),
+            photoFileStore = get(),
+            currentUserId = { sessionRepository.getCachedUserId() }
+        )
+    }
     single { AttendancePunchNotifier(androidContext()) }
     single { AttendanceOfflineScheduler(androidContext()) }
     single { AttendanceWorkerFactory() }

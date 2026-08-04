@@ -113,6 +113,18 @@ class AuthPreferences(
         return prefs[USER_PROFILE_KEY]
     }
 
+    /**
+     * The profile image is written from one screen (the edit form's upload) and read on others
+     * (home, profile), so a one-shot read only lands there by luck of the timing — the upload's
+     * write can finish after the screen that shows the avatar has already read. Observe this
+     * instead of [getUserProfile] wherever the avatar is on screen.
+     */
+    fun getUserProfileFlow(): Flow<String?> {
+        return dataStore.data.map { prefs ->
+            prefs[USER_PROFILE_KEY]
+        }
+    }
+
     suspend fun saveUserType(type: String) {
         dataStore.edit { prefs ->
             prefs[USER_TYPE_KEY] = type
