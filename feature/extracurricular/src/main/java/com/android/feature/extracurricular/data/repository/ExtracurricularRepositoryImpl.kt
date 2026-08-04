@@ -59,10 +59,18 @@ class ExtracurricularRepositoryImpl(
         }
     }
 
-    override suspend fun getExtracurricularDetail(slug: String): Resource<ExtracurricularDetail> {
+    override suspend fun getExtracurricularDetail(slug: String, id: String?): Resource<ExtracurricularDetail> {
         return try {
-            val response = retryWithBackoff { apiService.getBrowseDetail(slug) }
-                .orOnForbidden { retryWithBackoff { apiService.getPublicDetail(slug) } }
+            // Same split as the list above, with one difference: the route that answers an advisor
+            // is keyed by id, so it can only be tried when the caller carried one. Without it the
+            // 403 stands rather than being papered over.
+            val clubId = id?.takeIf { it.isNotBlank() }
+            val browse = retryWithBackoff { apiService.getBrowseDetail(slug) }
+            val response = if (browse.code() == 403 && clubId != null) {
+                retryWithBackoff { apiService.getExtracurricularById(clubId) }
+            } else {
+                browse
+            }
 
             if (!response.isSuccessful) {
                 if (response.code() == 404) return Resource.Error(ExtracurricularErrors.NOT_FOUND)

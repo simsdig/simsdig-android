@@ -35,17 +35,23 @@ class ExtracurricularDetailViewModel(
     val effect = _effect.receiveAsFlow()
 
     private var currentSlug: String? = null
+    private var currentClubId: String? = null
     private var currentUserId: String? = null
 
     init {
         loadCurrentUser()
     }
 
-    fun load(slug: String) {
+    /**
+     * [id] comes from the list the reader tapped, and only matters for an advisor: the student
+     * route is keyed by slug, the advisor's by id. Absent when the screen was opened without it.
+     */
+    fun load(slug: String, id: String? = null) {
         if (slug.isBlank()) return
         currentSlug = slug
+        currentClubId = id?.takeIf { it.isNotBlank() } ?: currentClubId
         viewModelScope.launch {
-            getDetail(slug).collect { result ->
+            getDetail(slug, currentClubId).collect { result ->
                 when (result) {
                     is Resource.Loading -> _uiState.update { it.copy(isLoading = it.detail == null, error = null) }
                     is Resource.Success -> {
@@ -60,7 +66,7 @@ class ExtracurricularDetailViewModel(
     }
 
     fun retry() {
-        currentSlug?.let { load(it) }
+        currentSlug?.let { load(it, currentClubId) }
     }
 
     fun onApplyClick() {

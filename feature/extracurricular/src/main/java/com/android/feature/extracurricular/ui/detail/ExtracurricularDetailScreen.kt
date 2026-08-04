@@ -15,12 +15,13 @@ fun ExtracurricularDetailScreen(
     navController: NavController,
     slug: String,
     modifier: Modifier = Modifier,
+    id: String? = null,
     viewModel: ExtracurricularDetailViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(slug) {
-        viewModel.load(slug)
+    LaunchedEffect(slug, id) {
+        viewModel.load(slug, id)
     }
 
     LaunchedEffect(Unit) {

@@ -84,8 +84,9 @@ class ExtracurricularListViewModel(
         _uiState.update { it.copy(query = query) }
     }
 
-    fun openDetail(slug: String) {
-        _effect.trySend(ExtracurricularListEffect.NavigateToDetail(slug))
+    /** The id rides along: the detail route an advisor is answered by is keyed by it, not the slug. */
+    fun openDetail(slug: String, id: String) {
+        _effect.trySend(ExtracurricularListEffect.NavigateToDetail(slug, id))
     }
 
     private fun load(refresh: Boolean) {

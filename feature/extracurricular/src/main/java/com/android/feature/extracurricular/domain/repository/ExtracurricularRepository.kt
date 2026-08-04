@@ -8,7 +8,11 @@ import com.android.feature.extracurricular.domain.model.JoinOutcome
 
 interface ExtracurricularRepository {
     suspend fun getExtracurriculars(forceRefresh: Boolean = false): Resource<List<Extracurricular>>
-    suspend fun getExtracurricularDetail(slug: String): Resource<ExtracurricularDetail>
+    /**
+     * [id] is the fallback key for an advisor: the slug route is gated on `submit:extracurricular`
+     * and refuses them, and the route that answers instead is keyed by id.
+     */
+    suspend fun getExtracurricularDetail(slug: String, id: String? = null): Resource<ExtracurricularDetail>
     suspend fun join(id: String): Resource<JoinOutcome>
 
     /** Every membership of the signed-in user, whatever its status. */

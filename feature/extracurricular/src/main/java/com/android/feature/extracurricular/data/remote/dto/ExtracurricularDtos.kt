@@ -56,7 +56,8 @@ data class ExtracurricularDetailDto(
     @field:SerializedName("contentHtml") val contentHtml: String? = null,
     @field:SerializedName("visionHtml") val visionHtml: String? = null,
     @field:SerializedName("missionHtml") val missionHtml: String? = null,
-    @field:SerializedName("imageUrl") val imageUrl: String? = null,
+    // Two spellings for the same value — see ExtracurricularItemDto.
+    @field:SerializedName(value = "imageUrl", alternate = ["image"]) val imageUrl: String? = null,
     @field:SerializedName("registrationUrl") val registrationUrl: String? = null,
     @field:SerializedName("contactPhone") val contactPhone: String? = null,
     @field:SerializedName("contactEmail") val contactEmail: String? = null,
@@ -81,7 +82,12 @@ data class MemberDto(
     @field:SerializedName("name") val name: String? = null,
     @field:SerializedName("role") val role: String? = null,
     @field:SerializedName("roleLabel") val roleLabel: String? = null,
-    @field:SerializedName("photoUrl") val photoUrl: String? = null,
+    @field:SerializedName(value = "photoUrl", alternate = ["photo"]) val photoUrl: String? = null,
+    /**
+     * Only the raw record carries it: the browse and public routes return approved members and
+     * nothing else, so an absent status means "already filtered", not "unknown".
+     */
+    @field:SerializedName("status") val status: String? = null,
 )
 
 data class ScheduleDto(
@@ -94,7 +100,7 @@ data class ScheduleDto(
 data class ProgramDto(
     @field:SerializedName("title") val title: String? = null,
     @field:SerializedName("description") val description: String? = null,
-    @field:SerializedName("imageUrl") val imageUrl: String? = null,
+    @field:SerializedName(value = "imageUrl", alternate = ["image"]) val imageUrl: String? = null,
 )
 
 data class FaqDto(

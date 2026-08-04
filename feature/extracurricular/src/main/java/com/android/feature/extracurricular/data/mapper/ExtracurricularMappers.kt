@@ -81,6 +81,9 @@ object ExtracurricularMappers {
 
     private fun MemberDto.toDomain(): ExtracurricularMember? {
         val safeName = name?.takeIf { it.isNotBlank() } ?: return null
+        // The advisor's record lists everyone who ever applied. Only the approved ones are members
+        // of the club; the rest belong to a review queue this screen does not have.
+        if (status != null && MemberStatus.fromApiKey(status) != MemberStatus.APPROVED) return null
         return ExtracurricularMember(
             name = safeName,
             role = ExtracurricularRole.fromApiKey(role),

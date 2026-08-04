@@ -15,9 +15,17 @@ fun NavGraphBuilder.extracurricularNavGraph(navController: NavController) {
     }
     composable(
         route = ExtracurricularRoutes.DETAIL,
-        arguments = listOf(navArgument(ExtracurricularRoutes.ARG_SLUG) { type = NavType.StringType }),
+        arguments = listOf(
+            navArgument(ExtracurricularRoutes.ARG_SLUG) { type = NavType.StringType },
+            navArgument(ExtracurricularRoutes.ARG_ID) {
+                type = NavType.StringType
+                nullable = true
+                defaultValue = null
+            },
+        ),
     ) { backStackEntry ->
         val slug = backStackEntry.arguments?.getString(ExtracurricularRoutes.ARG_SLUG).orEmpty()
-        ExtracurricularDetailScreen(navController = navController, slug = slug)
+        val id = backStackEntry.arguments?.getString(ExtracurricularRoutes.ARG_ID)
+        ExtracurricularDetailScreen(navController = navController, slug = slug, id = id)
     }
 }

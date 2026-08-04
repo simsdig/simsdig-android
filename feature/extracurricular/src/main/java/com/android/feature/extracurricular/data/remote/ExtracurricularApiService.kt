@@ -49,9 +49,19 @@ interface ExtracurricularApiService {
     @GET("api/extracurriculars/browse/{slug}")
     suspend fun getBrowseDetail(@Path("slug") slug: String): Response<ExtracurricularDetailResponse>
 
-    /** Public detail by slug — identical projection, used as the 403 fallback for [getBrowseDetail]. */
-    @GET("api/public/extracurriculars/{slug}")
-    suspend fun getPublicDetail(@Path("slug") slug: String): Response<ExtracurricularDetailResponse>
+    /**
+     * The club's own record, gated on `own:extracurricular` — the 403 fallback for
+     * [getBrowseDetail], and the reason the detail screen carries an id alongside its slug.
+     *
+     * Keyed by id rather than slug, and the same raw-record projection as [getExtracurriculars]:
+     * `image` for the cover, `advisor.image`, `programs[].image`, and members that are not filtered
+     * to the approved ones the browse route returns. The DTOs read both spellings and drop the
+     * members still awaiting review.
+     *
+     * `api/public/extracurriculars/{slug}` served this before; it belongs to the website.
+     */
+    @GET("api/extracurriculars/{id}")
+    suspend fun getExtracurricularById(@Path("id") id: String): Response<ExtracurricularDetailResponse>
 
     /** Authenticated student requests to join. No body; current user inferred from session. */
     @POST("api/extracurriculars/{id}/join")
