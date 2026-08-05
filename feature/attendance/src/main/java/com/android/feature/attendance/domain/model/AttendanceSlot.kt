@@ -20,20 +20,21 @@ enum class SlotState {
 }
 
 enum class AttendanceOutcome {
-    PENDING, PRESENT, EXCUSED, ABSENT;
+    PENDING, PRESENT, PERMIT, ABSENT;
 
     /**
      * How this verdict reads to the person it belongs to.
      *
-     * Sakit and Dinas Luar are reasons rather than outcomes now, and every accepted reason folds
-     * into [EXCUSED] without being broken down — so "Izin" stands for all of them, and no client
-     * could tell them apart here even if it tried.
+     * Sakit is a reason rather than an outcome, and every reason whose effect is `COUNTS_PERMIT`
+     * folds into [PERMIT] without being broken down — so "Izin" stands for all of them, and no
+     * client could tell them apart here even if it tried. The enum and the API stay English; only
+     * the label is Indonesian.
      */
     val label: String
         get() = when (this) {
             PENDING -> "Menunggu"
             PRESENT -> "Hadir"
-            EXCUSED -> "Izin"
+            PERMIT -> "Izin"
             ABSENT -> "Alpa"
         }
 

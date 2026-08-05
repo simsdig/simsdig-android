@@ -49,14 +49,12 @@ import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.ui.components.MonthRecapCard
 import com.android.feature.attendance.ui.components.MonthYearPicker
 import com.android.feature.attendance.ui.components.TopBarGeneral
-import com.android.feature.attendance.util.DateUtils
-import java.text.SimpleDateFormat
 import java.time.Instant
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.TimeZone
 
 // ============================================================================
 // RIWAYAT PRESENSI
@@ -184,7 +182,7 @@ private fun AttendanceHistoryRow(
     zoneId: String?,
     modifier: Modifier = Modifier
 ) {
-    val millis = DateUtils.parseIsoToMillis(record.date)
+    val day = record.date.asCalendarDate()
     val outcome = record.outcome.presentation()
 
     Row(
@@ -195,7 +193,7 @@ private fun AttendanceHistoryRow(
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        DateBlock(millis = millis, tint = outcome.color, zoneId = zoneId)
+        DateBlock(day = day, tint = outcome.color)
 
         Spacer(Modifier.width(12.dp))
 
@@ -206,7 +204,7 @@ private fun AttendanceHistoryRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = millis.format("EEEE", zoneId),
+                    text = day.format("EEEE"),
                     fontFamily = CustomFontFamily,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Medium,
@@ -247,7 +245,7 @@ private fun AttendanceHistoryRow(
 }
 
 @Composable
-private fun DateBlock(millis: Long, tint: Color, zoneId: String?) {
+private fun DateBlock(day: LocalDate?, tint: Color) {
     Column(
         modifier = Modifier
             .size(width = 44.dp, height = 46.dp)
@@ -257,7 +255,7 @@ private fun DateBlock(millis: Long, tint: Color, zoneId: String?) {
         verticalArrangement = Arrangement.Center
     ) {
         Text(
-            text = millis.format("d", zoneId),
+            text = day.format("d"),
             fontFamily = CustomFontFamily,
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
@@ -265,7 +263,7 @@ private fun DateBlock(millis: Long, tint: Color, zoneId: String?) {
             style = TextStyle(fontFeatureSettings = "tnum")
         )
         Text(
-            text = millis.format("MMM", zoneId).uppercase(),
+            text = day.format("MMM").uppercase(),
             fontFamily = CustomFontFamily,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
@@ -467,7 +465,7 @@ private fun AttendanceOutcome.presentation(): OutcomePresentation = OutcomePrese
     label = label,
     color = when (this) {
         AttendanceOutcome.PRESENT -> Success
-        AttendanceOutcome.EXCUSED -> Info
+        AttendanceOutcome.PERMIT -> Info
         AttendanceOutcome.ABSENT -> Error
         AttendanceOutcome.PENDING -> WarningDark
     }
@@ -494,27 +492,30 @@ private fun Int.asWorkDuration(): String {
 }
 
 /**
- * A date part in [zoneId] — the school's timezone, the same one [displayTime] resolves the stamps
- * through. Formatting the day in the device's zone while the times beside it used the school's is the
- * half of the timezone fix that got missed: a record stamped at UTC midnight renders as the previous
- * day on any device west of UTC, directly under a check-in time that says otherwise.
+ * The record's `date` as the calendar day it is.
+ *
+ * No timezone is involved, and that is the point. This used to go through millis-since-epoch and then
+ * back out through the school's zone, which was a workaround for a `date` the API sent as a full UTC
+ * datetime — and it shifted the day by one whenever the device's zone sat east of the school's, since
+ * the parse and the render disagreed about which zone the value belonged to. Indonesia spans three
+ * zones, so a WIT phone at a WIB school met it. CR-608 made `/me/history` honour `format: date`, so
+ * the day is simply read as a day. Returns null on anything unparseable rather than a made-up date.
  */
-private fun Long.format(pattern: String, zoneId: String?): String =
-    SimpleDateFormat(pattern, Locale("id", "ID"))
-        .apply { timeZone = zoneId.asTimeZone() }
-        .format(this)
+private fun String.asCalendarDate(): LocalDate? = runCatching { LocalDate.parse(this) }.getOrNull()
+
+/** A date part in Indonesian, or an em dash when there was no date to read. */
+private fun LocalDate?.format(pattern: String): String =
+    this?.format(DateTimeFormatter.ofPattern(pattern, Locale("id", "ID"))) ?: "—"
 
 /**
- * The school's zone, or the device's while config hasn't landed. One resolver for both the dates and
- * the times on this screen, so the two can't drift back apart.
+ * The school's zone, or the device's while config hasn't landed. Used for the punch *stamps*, which
+ * really are instants — unlike the day above.
  *
- * Deliberately not [TimeZone.getTimeZone], which answers GMT for anything it doesn't recognise —
+ * Deliberately not `TimeZone.getTimeZone`, which answers GMT for anything it doesn't recognise —
  * silently, and seven hours off for this audience. [ZoneId.of] throws on garbage instead.
  */
 private fun String?.asZoneId(): ZoneId =
     runCatching { ZoneId.of(this) }.getOrElse { ZoneId.systemDefault() }
-
-private fun String?.asTimeZone(): TimeZone = TimeZone.getTimeZone(asZoneId())
 
 /**
  * An ISO 8601 instant as "HH:mm" in [zoneId] — the school's timezone, so a punch reads the same here

@@ -83,7 +83,12 @@ class AttendancePunchWorker(
             longitude = entry.longitude,
             accuracyMeters = entry.accuracyMeters,
             photoKey = photoKey,
-            reasonCode = entry.reasonCode,
+            // A departure carries no reason (CR-611), and the queue outlives the build that filled
+            // it: an entry a previous version wrote with a reason on a check-out would now be refused
+            // outright with E-170034 — a punch lost to a field the reader never has to think about.
+            // Dropping it sends the punch the server will actually take; the note goes along
+            // untouched, since a check-out may carry one.
+            reasonCode = entry.reasonCode?.takeIf { entry.isCheckIn },
             note = entry.note,
             clientRequestId = entry.clientRequestId
         )
@@ -110,7 +115,8 @@ class AttendancePunchWorker(
                             isCheckIn = entry.isCheckIn,
                             photoFilePath = file?.absolutePath,
                             note = entry.note,
-                            reasonCode = entry.reasonCode,
+                            // Whatever was actually sent, which for a departure is nothing.
+                            reasonCode = request.reasonCode,
                             // No config here to turn the code into the school's own label; the card
                             // falls back to the record's reason for the check-in row.
                             reasonLabel = null,

@@ -53,7 +53,8 @@ import com.android.feature.attendance.ui.LocationFetchState
 //     fix it right here — a reason, a photo — the button stays live and becomes
 //     that next step, because that is genuinely what tapping it will do. It only
 //     greys out when no tap on this screen would help: the window isn't open, it
-//     already closed, or the location can't be trusted.
+//     already closed, the location can't be trusted, or the reader is outside the
+//     fence at the check-out gate, which no reason substitutes for any more.
 //
 // It also used to sit at the bottom of a scrolling column, below a 100dp note
 // field and a 200dp photo box, so the main action of the screen was off-screen
@@ -218,8 +219,21 @@ private fun actionPlan(uiState: AttendanceUiState): ActionPlan {
             !(!isCheckOut && slot.state == SlotState.CHECK_IN) ->
             blocked("Presensi belum bisa dilakukan sekarang.", mutedInk)
 
-        // A declared status is the first thing a punch from outside the zone needs, and the button
-        // becomes the step that provides it rather than greying out and waiting for a toast to
+        // A departure from outside the fence is a dead end, not a step (CR-611): a check-out takes no
+        // reason at all, so nothing on this screen unlocks it. It has to outrank the photo row below
+        // — a selfie would be collected for a punch that still cannot be sent. The button greys out
+        // and the note says where the punch has to happen, plus the part that matters most: the
+        // morning already made the day count, and the missing departure is a flag on the report.
+        uiState.isCheckOutBlockedByZone -> blocked(
+            buildString {
+                append("Presensi ${role.checkOutNoun} harus dilakukan dari dalam area sekolah.")
+                if (uiState.hasClockedIn) append(" Kehadiran hari ini tetap tercatat.")
+            },
+            if (role.outsideZoneIsRoutine) infoInk else warningInk
+        )
+
+        // A declared status is the first thing an *arrival* from outside the zone needs, and the
+        // button becomes the step that provides it rather than greying out and waiting for a toast to
         // explain. Only one thing can be missing now that the keterangan is optional, so the label
         // no longer has to choose between two.
         !uiState.isReasonSatisfied -> ActionPlan(

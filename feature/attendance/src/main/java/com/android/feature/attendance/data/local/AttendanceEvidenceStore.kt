@@ -81,11 +81,12 @@ class AttendanceEvidenceStore(
     /**
      * Every date this store compares goes through here, including the ones already on disk.
      *
-     * The mapper now hands over a plain `yyyy-MM-dd`, but builds before it filed evidence under the
-     * raw `DateTime @db.Date` the API returns ("2026-07-31T00:00:00.000Z"). Comparing those two
-     * spellings literally is what made [pruneOtherDates] read today's own entry as stale and delete
-     * the photo behind it, so the entries an upgrade inherits are matched by day too rather than
-     * swept on first launch.
+     * This is about local data, not about the wire: the server honours `format: date` now (CR-608)
+     * and the mapper passes a plain `yyyy-MM-dd` straight through, but builds from before that filed
+     * evidence under the raw `DateTime @db.Date` the API used to return
+     * ("2026-07-31T00:00:00.000Z"), and those rows outlive the upgrade. Comparing the two spellings
+     * literally is what made [pruneOtherDates] read today's own entry as stale and delete the photo
+     * behind it, so an inherited entry is matched by day rather than swept on first launch.
      */
     private fun AttendancePunchEvidence.day(): String = DateUtils.toCalendarDate(date)
 

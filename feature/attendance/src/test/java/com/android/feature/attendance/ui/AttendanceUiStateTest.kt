@@ -20,15 +20,16 @@ import org.junit.Test
  * The screen's derived predicates. These are the properties every widget on the screen branches on,
  * so a wrong one doesn't show up as a wrong pixel — it shows up as an action the user can't complete.
  *
- * The check-out cases exist because of a real dead end: the outside-zone bypass was written for the
- * check-in gate only, which left anyone on dinas luar able to check in from outside the zone and then
- * never check out. The action bar happily offered a live button, and the tap died in the ViewModel's
- * inside-zone gate with a toast.
+ * The check-out cases are where the rule has moved twice, and both directions were bugs worth pinning.
+ * The bypass was first written for the check-in gate alone, which left anyone on dinas luar able to
+ * check in from outside the zone and then never check out. It was widened to both gates — and then
+ * CR-611 made `/me/check-out` reject `reasonCode` outright, so a departure has exactly one rule again:
+ * come from inside a zone. The predicate that used to unlock it now only reports it.
  */
 class AttendanceUiStateTest {
 
     private val sick = AttendanceReason(id = "1", code = "SICK", label = "Sakit", requiresEvidence = true)
-    private val dinas = AttendanceReason(id = "2", code = "DINAS", label = "Dinas luar", requiresEvidence = false)
+    private val dinas = AttendanceReason(id = "2", code = "OFFICIAL_DUTY", label = "Dinas Luar", requiresEvidence = true)
 
     private fun slot(
         state: SlotState = SlotState.CHECK_IN,
@@ -73,7 +74,7 @@ class AttendanceUiStateTest {
         reasonNote = reasonNote
     )
 
-    // ---- the outside-zone bypass, at both gates -----------------------------
+    // ---- the outside-zone bypass, at the arrival gate only ------------------
 
     @Test
     fun `checking in from outside the zone needs a reason`() {
@@ -81,18 +82,24 @@ class AttendanceUiStateTest {
     }
 
     @Test
-    fun `checking out from outside the zone needs a reason too`() {
+    fun `checking out from outside the zone is blocked, never asked to declare a reason`() {
+        // CR-611: `/me/check-out` refuses `reasonCode` (E-170034), so there is nothing to collect out
+        // here. Asking anyway would gather a value the server rejects and leave the reader believing
+        // the punch was one tap away.
         val leaving = state(slotState = SlotState.CHECK_OUT, insideZone = false, clockedIn = true)
 
         assertTrue(leaving.isCheckOutMode)
-        assertTrue(leaving.requiresReason)
-        // Unsatisfied until one is picked — which is what keeps the action bar pointing at the sheet
-        // instead of at a punch the ViewModel would refuse.
-        assertFalse(leaving.isReasonSatisfied)
+        assertFalse(leaving.requiresReason)
+        assertTrue(leaving.isCheckOutBlockedByZone)
+        // Satisfied — because nothing is being asked for. The action bar reads the block instead, so
+        // it greys out rather than pointing at the sheet.
+        assertTrue(leaving.isReasonSatisfied)
     }
 
     @Test
-    fun `a reason picked for check-out satisfies the bypass`() {
+    fun `a reason cannot unblock a check-out from outside the zone`() {
+        // A selection left over from an earlier arrival attempt changes nothing: the fence is the
+        // whole rule, and submitPunch drops the code before it reaches the wire.
         val leaving = state(
             slotState = SlotState.CHECK_OUT,
             insideZone = false,
@@ -100,13 +107,14 @@ class AttendanceUiStateTest {
             reason = dinas
         )
 
-        assertTrue(leaving.isReasonSatisfied)
+        assertTrue(leaving.isCheckOutBlockedByZone)
     }
 
     @Test
-    fun `inside the zone no reason is ever asked for`() {
+    fun `inside the zone no reason is ever asked for and no check-out is blocked`() {
         assertFalse(state(insideZone = true).requiresReason)
         assertFalse(state(slotState = SlotState.CHECK_OUT, insideZone = true, clockedIn = true).requiresReason)
+        assertFalse(state(slotState = SlotState.CHECK_OUT, insideZone = true, clockedIn = true).isCheckOutBlockedByZone)
         assertTrue(state(insideZone = true).isReasonSatisfied)
     }
 
@@ -114,6 +122,22 @@ class AttendanceUiStateTest {
     fun `no reason is asked for at a gate the server is not accepting`() {
         assertFalse(state(slotState = SlotState.NOT_OPEN, insideZone = false).requiresReason)
         assertFalse(state(slotState = SlotState.CLOSED, insideZone = false).requiresReason)
+    }
+
+    @Test
+    fun `a gate the server is not accepting is not reported as a zone block either`() {
+        // Nothing is on offer at all then, so the action bar's own "belum bisa dilakukan" branch owns
+        // the message — a zone note under a closed window would name the wrong obstacle.
+        assertFalse(state(slotState = SlotState.NOT_OPEN, insideZone = false).isCheckOutBlockedByZone)
+        assertFalse(state(slotState = SlotState.CLOSED, insideZone = false).isCheckOutBlockedByZone)
+    }
+
+    @Test
+    fun `a finished day is never reported as blocked by the zone`() {
+        assertFalse(
+            state(slotState = SlotState.DONE, insideZone = false, clockedIn = true, clockedOut = true)
+                .isCheckOutBlockedByZone
+        )
     }
 
     @Test
@@ -174,10 +198,13 @@ class AttendanceUiStateTest {
     // ---- the status catalogue ------------------------------------------------
 
     @Test
-    fun `Tanpa Keterangan is not a status anyone may declare about themselves`() {
-        // UNEXCUSED is the verdict for an absence nobody explained. The server publishes it anyway
-        // because that row leaves allowSelfSubmit at its default of true, so the filter is the app's.
-        val unexcused = AttendanceReason(id = "3", code = "UNEXCUSED", label = "Tanpa Keterangan", requiresEvidence = false)
+    fun `the catalogue is the server's, offered exactly as it arrived`() {
+        // `/me/config` already narrows `reasons` by `allowSelfSubmit` and by role, so anything that
+        // reaches the app is submittable by definition. One code used to be filtered out here —
+        // UNEXCUSED, a verdict rather than a declaration, which the catalogue published because that
+        // row left allowSelfSubmit at its default. CR-613 retired the row itself along with
+        // FORCE_MAJEURE, and re-implementing server scoping is how the two end up disagreeing.
+        val permit = AttendanceReason(id = "3", code = "PERMIT", label = "Izin", requiresEvidence = false)
         val withConfig = state(insideZone = false).copy(
             config = AttendanceConfig(
                 serverTime = "2026-07-30T07:00:00+08:00",
@@ -185,11 +212,16 @@ class AttendanceUiStateTest {
                 holiday = null,
                 zones = emptyList(),
                 slots = emptyList(),
-                reasons = listOf(sick, unexcused, dinas)
+                reasons = listOf(permit, sick, dinas)
             )
         )
 
-        assertEquals(listOf(sick, dinas), withConfig.selectableReasons)
+        assertEquals(listOf(permit, sick, dinas), withConfig.selectableReasons)
+    }
+
+    @Test
+    fun `a school with no catalogue offers nothing rather than a hardcoded fallback`() {
+        assertEquals(emptyList<AttendanceReason>(), state(insideZone = false).selectableReasons)
     }
 
     // ---- holidays ------------------------------------------------------------

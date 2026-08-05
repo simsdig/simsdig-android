@@ -195,16 +195,21 @@ data class AttendanceUiState(
         get() = activeSlot?.photoPolicy == PhotoPolicy.REQUIRED || selectedReason != null
 
     /**
-     * The statuses this reader may actually declare about themselves.
+     * The statuses this reader may actually declare about themselves — the server's catalogue,
+     * verbatim.
      *
-     * `UNEXCUSED` ("Tanpa Keterangan") is dropped. It is the verdict for an absence nobody explained,
-     * which is not something anyone declares — but the server publishes it anyway, because that row
-     * leaves `allowSelfSubmit` at its default of true while `LEAVE` sets it false. The rest of the
-     * catalogue arrives already filtered by role and by that flag, so this is the one exception, and
-     * iOS drops the same code for the same reason.
+     * Nothing is filtered here. `/me/config` returns `reasons` already narrowed to what this caller
+     * may submit: `allowSelfSubmit` drops Cuti, and `appliesToRoles` keeps Dinas Luar to GTK and
+     * Dispensasi to students. Re-implementing either rule client-side could only disagree with the
+     * server about it.
+     *
+     * One code used to be dropped here: `UNEXCUSED` ("Tanpa Keterangan"), a verdict rather than a
+     * declaration, which the catalogue published anyway because that row left `allowSelfSubmit` at
+     * its default. CR-613 retired the row itself, along with `FORCE_MAJEURE`, so the exception has
+     * nothing left to catch.
      */
     val selectableReasons: List<AttendanceReason>
-        get() = config?.reasons?.filter { it.code != UNEXCUSED_REASON_CODE }.orEmpty()
+        get() = config?.reasons.orEmpty()
 
     /**
      * Whether the screen is working the check-out gate rather than the check-in one.
@@ -224,18 +229,33 @@ data class AttendanceUiState(
         get() = hasClockedOut || activeSlot?.state == SlotState.DONE
 
     /**
-     * A reason justifies a punch made from outside the zone — so it's needed whenever a punch is
-     * actually on offer from out there, at either gate.
+     * A reason justifies an *arrival* made from outside the zone. Only an arrival — CR-611.
      *
-     * This used to read `!isCheckOutMode && …`, which made check-out from outside the zone
-     * unreachable: no reason row appeared, the action bar still offered a live "Presensi selesai",
-     * and the tap died in `performClockOut`'s inside-zone gate with a toast. Guru and tendik on
-     * dinas luar could check in and then never check out. The punch endpoint takes `reasonCode` on
-     * both gates (they share one request schema), so the bypass belongs on both.
+     * `/me/check-out` now rejects `reasonCode` outright (E-170034): a reason resolves the day's
+     * verdict regardless of punches, so one accepted on the way out would let a departure overwrite
+     * what the morning already settled. The two gates used to share one request schema, and this
+     * predicate covered both because of it; offering the picker at the check-out gate now would only
+     * collect a value the server refuses.
+     *
+     * The zone rule that remains is [isCheckOutBlockedByZone] — a departure has to come from inside
+     * the fence, and no reason substitutes for that.
      */
     val requiresReason: Boolean
-        get() = !isUserInsideZone && !isDayComplete &&
-            (activeSlot?.state == SlotState.CHECK_IN || activeSlot?.state == SlotState.CHECK_OUT)
+        get() = !isUserInsideZone && !isDayComplete && activeSlot?.state == SlotState.CHECK_IN
+
+    /**
+     * The check-out gate is open, the reader is outside the fence, and there is nothing on this
+     * screen that changes either fact.
+     *
+     * A departure has exactly one rule — come from inside a zone — and since CR-611 there is no
+     * reason that can stand in for it. So this is not a requirement to satisfy but a state to
+     * report: the action bar greys out and says where the punch has to be made from, rather than
+     * pointing at a picker whose result would come back 422. A forgotten check-out therefore stays
+     * forgotten by design; the day still resolves to Hadir off the morning's punch, with
+     * `missingCheckOut` flagged for whoever reads the report.
+     */
+    val isCheckOutBlockedByZone: Boolean
+        get() = !isUserInsideZone && !isDayComplete && activeSlot?.state == SlotState.CHECK_OUT
 
     /**
      * A required photo counts the moment it's captured, not when it finishes uploading — a photo
@@ -278,10 +298,6 @@ data class AttendanceUiState(
     val hasPunchEvidence: Boolean
         get() = (hasClockedIn || hasClockedOut) &&
             (checkInEvidence != null || checkOutEvidence != null || todayNote != null || todayReasonLabel != null)
-
-    private companion object {
-        const val UNEXCUSED_REASON_CODE = "UNEXCUSED"
-    }
 }
 
 enum class LocationFetchState {

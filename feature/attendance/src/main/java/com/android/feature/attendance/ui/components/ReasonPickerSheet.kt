@@ -46,7 +46,9 @@ import com.android.feature.attendance.domain.model.AttendanceReason
 import com.android.feature.attendance.ui.AttendanceRole
 
 // ============================================================================
-// ALASAN DI LUAR AREA — one decision, one surface.
+// ALASAN DI LUAR AREA — one decision, one surface. Reached from the check-in gate
+// only: a reason resolves the whole day's verdict, so the server accepts one on an
+// arrival and refuses it on a departure (CR-611).
 //
 // This used to be a Material DropdownMenu wedged into the presence card with the
 // keterangan field beside it, which read as a form to fill rather than a choice
@@ -101,10 +103,12 @@ fun ReasonPickerSheet(
                 // The photo is named here, once, because it is now attached to every status rather
                 // than to the few carrying `requiresEvidence` — a per-option "Perlu foto" label
                 // repeated on every row would only say the same thing four times.
+                // Named as the *arrival* since CR-611: a departure cannot declare a status at all, so
+                // this sheet is only ever reached at the check-in gate.
                 text = if (role.outsideZoneIsRoutine) {
-                    "Presensi dari luar area sekolah perlu satu alasan dan satu foto supaya bisa diverifikasi."
+                    "Presensi masuk dari luar area sekolah perlu satu alasan dan satu foto supaya bisa diverifikasi."
                 } else {
-                    "Kamu sedang di luar area sekolah. Pilih alasannya dan ambil foto supaya presensi bisa diproses."
+                    "Kamu sedang di luar area sekolah. Pilih alasannya dan ambil foto supaya presensi masuk bisa diproses."
                 },
                 fontFamily = CustomFontFamily,
                 fontSize = 12.5.sp,

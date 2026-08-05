@@ -102,7 +102,7 @@ fun MonthRecapCard(
 
             val segments = listOf(
                 RecapSegment("Hadir", recap.present, Success),
-                RecapSegment("Izin", recap.excused, Info),
+                RecapSegment("Izin", recap.permit, Info),
                 RecapSegment("Menunggu", recap.pending, TextSecondaryLight.copy(alpha = 0.45f)),
                 RecapSegment("Alpa", recap.absent, Error)
             ).filter { it.count > 0 }
