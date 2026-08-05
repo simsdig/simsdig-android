@@ -40,5 +40,13 @@ data class AttendanceRecordDto(
     @field:SerializedName("missingCheckIn") val missingCheckIn: Boolean? = null,
     @field:SerializedName("missingCheckOut") val missingCheckOut: Boolean? = null,
     @field:SerializedName("workMinutes") val workMinutes: Int? = null,
-    @field:SerializedName("note") val note: String? = null
+    @field:SerializedName("note") val note: String? = null,
+    /**
+     * A check-in that found the day already established (CR-612).
+     *
+     * The punch succeeded and deliberately wrote nothing: the arrival was already on record, whether
+     * the phone or the fingerprint machine put it there. Only `/me/check-in` and `/me/check-out` send
+     * this field — `/me/history` rows have nothing to say about it.
+     */
+    @field:SerializedName("alreadyPresent") val alreadyPresent: Boolean? = null
 )

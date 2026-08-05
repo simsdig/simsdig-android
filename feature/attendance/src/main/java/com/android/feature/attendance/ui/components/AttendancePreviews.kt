@@ -31,11 +31,13 @@ import com.android.feature.attendance.ui.LocationFetchState
 // hero's shape is here — the states are the design.
 // ============================================================================
 
+// The catalogue as the server's own seed spells it, minus what `/me/config` filters out before the
+// app ever sees it: Cuti never reaches a self-punch (`allowSelfSubmit = false`), and Dispensasi and
+// Dinas Luar are role-scoped, so no single reader is offered both.
 private val previewReasons = listOf(
-    AttendanceReason(id = "1", code = "IZIN", label = "Izin", requiresEvidence = false),
-    AttendanceReason(id = "2", code = "SAKIT", label = "Sakit", requiresEvidence = true),
-    AttendanceReason(id = "3", code = "DINAS", label = "Dinas luar / rapat", requiresEvidence = false),
-    AttendanceReason(id = "4", code = "DARURAT", label = "Keadaan darurat", requiresEvidence = true)
+    AttendanceReason(id = "1", code = "PERMIT", label = "Izin", requiresEvidence = false),
+    AttendanceReason(id = "2", code = "SICK", label = "Sakit", requiresEvidence = true),
+    AttendanceReason(id = "3", code = "OFFICIAL_DUTY", label = "Dinas Luar", requiresEvidence = true)
 )
 
 private fun previewWindow(
@@ -123,17 +125,18 @@ private fun previewState(
     )
 }
 
-/** The check-out gate, from outside the fence — the case that used to have no way through. */
-private fun leavingFromOutside(
-    role: AttendanceRole = AttendanceRole.TEACHER,
-    selectedReason: AttendanceReason? = null
-) = previewState(
+/**
+ * The check-out gate, from outside the fence — the one state on this screen with no way through.
+ *
+ * A departure takes no reason (CR-611), so the fence is the whole rule and nothing here unlocks it.
+ * The design job is to say so and to say the day still counts, not to offer a step.
+ */
+private fun leavingFromOutside(role: AttendanceRole = AttendanceRole.TEACHER) = previewState(
     at = "15:20",
     slot = previewSlot(state = SlotState.CHECK_OUT),
     role = role,
     insideZone = false,
-    clockInTime = "06:53",
-    selectedReason = selectedReason
+    clockInTime = "06:53"
 )
 
 @Composable
@@ -219,8 +222,8 @@ private fun DayArcCardEdgeCasesPreview() {
             onRetryLocation = {}
         )
 
-        // Dinas luar leaving the site: the check-out gate is open but the reader is outside the
-        // fence, so the card reports that rather than a flat "ready".
+        // Leaving from off site: the check-out gate is open but the reader is outside the fence, so
+        // the card reports that rather than a flat "ready" — and there is no reason to offer.
         DayArcCard(uiState = leavingFromOutside(), onRetryLocation = {})
 
         // Fake GPS: outranks every gate, and the strip is the retry.
@@ -286,7 +289,8 @@ private fun RequirementChecklistPreview() {
             onMemoChanged = {}
         )
 
-        // At the check-out gate from outside the fence: the reason row is offered here too.
+        // At the check-out gate from outside the fence: no reason row at all — a departure cannot
+        // declare one, so the group falls back to the ordinary photo and catatan rows.
         RequirementChecklist(
             uiState = leavingFromOutside(),
             onCapturePhoto = {},
@@ -347,15 +351,12 @@ private fun AttendanceActionBarPreview() {
                 {}, {}, {}, {}
             )
 
-            // Check-out from outside the fence: the button becomes the reason step instead of
-            // offering a punch that would be refused.
+            // Check-out from outside the fence: greyed out, because no tap here helps — and the note
+            // carries the reassurance, since the morning already made the day count.
             AttendanceActionBar(leavingFromOutside(), {}, {}, {}, {})
 
-            // Reason given — now it really is the check-out.
-            AttendanceActionBar(
-                leavingFromOutside(selectedReason = previewReasons[2]),
-                {}, {}, {}, {}
-            )
+            // The same block for a student, whose wording is "pulang" rather than "selesai".
+            AttendanceActionBar(leavingFromOutside(role = AttendanceRole.STUDENT), {}, {}, {}, {})
 
             // Photo mandated but the camera is unavailable: blocked, with the actual cause.
             AttendanceActionBar(
@@ -453,7 +454,7 @@ private fun MonthRecapCardPreview() {
                 to = "2026-07-31",
                 pending = 1,
                 present = 18,
-                excused = 2,
+                permit = 2,
                 absent = 1,
                 late = 3,
                 total = 22

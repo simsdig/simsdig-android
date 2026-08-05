@@ -20,6 +20,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -200,26 +201,82 @@ class AttendanceMapperTest {
     }
 
     @Test
-    fun `a record's date is narrowed to the calendar day the rest of the app compares against`() {
-        // The column is a Prisma `DateTime @db.Date` served straight through NextResponse.json, so
-        // the day arrives as a UTC midnight timestamp. Left raw it never equals a
-        // LocalDate.toString(), and the evidence store pruned the punch it had just filed — taking
-        // the only copy of the selfie with it.
+    fun `PERMIT is the excused verdict, and it reads as Izin`() {
+        // CR-614 renamed EXCUSED to PERMIT on the wire. The enum and the API stay English; only the
+        // label is Indonesian, and it is the label every surface renders.
+        val response = AttendanceRecordResponse(
+            success = true,
+            result = AttendanceRecordDto(id = "record-1", date = "2026-07-31", slotId = "slot-1", outcome = "PERMIT")
+        )
+
+        val record = AttendanceMapper.toDomain(response)!!
+
+        assertEquals(AttendanceOutcome.PERMIT, record.outcome)
+        assertEquals("Izin", record.outcome.label)
+    }
+
+    @Test
+    fun `an outcome this build has no name for degrades instead of throwing`() {
+        // The answer to "what happens on an unrecognised outcome", which is what let the EXCUSED to
+        // PERMIT rename ship as a straight cutover: a record falls back to PENDING ("Menunggu") and a
+        // slot to null. Wrong on screen, never fatal — and logged, so it isn't wrong silently.
+        val record = AttendanceMapper.toDomain(
+            AttendanceRecordResponse(
+                success = true,
+                result = AttendanceRecordDto(id = "record-1", date = "2026-07-31", slotId = "slot-1", outcome = "EXCUSED")
+            )
+        )
+
+        assertEquals(AttendanceOutcome.PENDING, record!!.outcome)
+
+        val slot = AttendanceMapper.toDomain(
+            AttendanceConfigResponse(
+                success = true,
+                result = AttendanceConfigDto(
+                    serverTime = "2026-07-31T07:00:00Z",
+                    slots = listOf(AttendanceSlotDto(slotId = "slot-1", code = "DAILY", state = "CHECK_IN", outcome = "EXCUSED"))
+                )
+            )
+        )!!.slots.single()
+
+        assertNull(slot.outcome)
+    }
+
+    @Test
+    fun `a punch that found the day already established says so`() {
+        // CR-612: a second check-in is answered, not refused — the request succeeds, writes nothing,
+        // and returns the day as it already stands. Nothing in the payload says which capture method
+        // got there first, and nothing here invents it.
         val response = AttendanceRecordResponse(
             success = true,
             result = AttendanceRecordDto(
                 id = "record-1",
-                date = "2026-07-31T00:00:00.000Z",
+                date = "2026-07-31",
                 slotId = "slot-1",
-                outcome = "PRESENT"
+                outcome = "PRESENT",
+                alreadyPresent = true
             )
         )
 
-        assertEquals("2026-07-31", AttendanceMapper.toDomain(response)!!.date)
+        assertTrue(AttendanceMapper.toDomain(response)!!.alreadyPresent)
     }
 
     @Test
-    fun `a date already sent as a plain day is left alone`() {
+    fun `a history row carries no alreadyPresent flag, and absent means false`() {
+        val response = AttendanceRecordResponse(
+            success = true,
+            result = AttendanceRecordDto(id = "record-1", date = "2026-07-31", slotId = "slot-1", outcome = "PRESENT")
+        )
+
+        assertFalse(AttendanceMapper.toDomain(response)!!.alreadyPresent)
+    }
+
+    @Test
+    fun `a record's date is the plain calendar day the contract promises`() {
+        // CR-608 made every `/me/*` response truncate `date` to `YYYY-MM-DD` before serialising, so
+        // the client-side truncation that used to sit here is gone. The value reaches the domain
+        // untouched, and stays comparable to a LocalDate.toString() — which is what the evidence
+        // store keys its photos on.
         val response = AttendanceRecordResponse(
             success = true,
             result = AttendanceRecordDto(id = "record-1", date = "2026-07-31", slotId = "slot-1")

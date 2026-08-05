@@ -302,7 +302,7 @@ class DayArcPresenterTest {
     @Test
     fun `leaving from outside the zone is reported, not treated as ready to punch`() {
         // The check-out gate is open and the day is measured, but the reader is outside the fence —
-        // saying "Siap presensi pulang" here would promise a punch that still needs a reason first.
+        // saying "Siap presensi pulang" here would promise a punch that cannot be made at all.
         val arc = DayArcPresenter.derive(
             state(
                 at = "15:20",
@@ -314,12 +314,15 @@ class DayArcPresenterTest {
 
         assertEquals("Kamu di luar area sekolah", arc.headline)
         assertEquals(ArcTone.WARNING, arc.tone)
-        // The stay so far is still worth showing — it's what the check-out will record.
+        // The stay so far is still worth showing — it's what the day already recorded.
         assertEquals("8j 38m", arc.metric)
     }
 
     @Test
-    fun `dinas luar at the check-out gate reads as information for staff`() {
+    fun `off site at the check-out gate is a warning even for the roles that go off site routinely`() {
+        // Dinas luar makes an *arrival* from outside the fence routine, and that one keeps its neutral
+        // Info tone. A departure is not the same thing since CR-611: a check-out takes no reason, so
+        // being out here is a dead end rather than a normal path, and Info would understate it.
         val arc = DayArcPresenter.derive(
             state(
                 at = "15:20",
@@ -331,7 +334,14 @@ class DayArcPresenterTest {
         )
 
         assertEquals("Di luar area sekolah", arc.headline)
-        assertEquals(ArcTone.INFO, arc.tone)
+        assertEquals(ArcTone.WARNING, arc.tone)
+        // The arrival gate is the one that stays neutral for the same reader in the same position.
+        assertEquals(
+            ArcTone.INFO,
+            DayArcPresenter.derive(
+                state(at = "07:00", insideZone = false, role = AttendanceRole.TEACHER)
+            ).tone
+        )
     }
 
     @Test

@@ -27,11 +27,31 @@ import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SlotWindow
-import com.android.feature.attendance.util.DateUtils
 
 object AttendanceMapper {
 
     private const val TAG = "AttendanceMapper"
+
+    /**
+     * A verdict this build knows, or null.
+     *
+     * Never throws and never guesses: an outcome the enum has no name for degrades to null here (and
+     * to [AttendanceOutcome.PENDING] on a record, which reads as "Menunggu"), so a server that adds
+     * or renames a value cannot take the screen down with it. `EXCUSED` becoming `PERMIT` (CR-614)
+     * is exactly that case, and it is the reason the rename could ship as a straight cutover rather
+     * than needing the app to accept both spellings for a while.
+     *
+     * The warning is the whole point of routing both call sites through one function: a silent
+     * fallback would turn a contract change into a screen that quietly reports the wrong verdict, so
+     * the value the server actually sent goes in the log where it can be recognised.
+     */
+    private fun parseOutcome(raw: String?, source: String): AttendanceOutcome? {
+        val parsed = AttendanceOutcome.fromString(raw)
+        if (parsed == null && raw != null) {
+            Log.w(TAG, "$source: unrecognized outcome '$raw' — this build knows ${AttendanceOutcome.entries}")
+        }
+        return parsed
+    }
 
     fun toRequestDto(request: AttendancePunchRequest): AttendancePunchRequestDto {
         return AttendancePunchRequestDto(
@@ -136,7 +156,7 @@ object AttendanceMapper {
             photoPolicy = PhotoPolicy.fromString(photoPolicy),
             window = window?.toDomain() ?: SlotWindow(),
             state = parsedState,
-            outcome = AttendanceOutcome.fromString(outcome),
+            outcome = parseOutcome(outcome, "getConfig(): slot '$code'"),
             checkInAt = checkInAt,
             checkOutAt = checkOutAt
         )
@@ -167,14 +187,15 @@ object AttendanceMapper {
         val recordId = id ?: return null
         return AttendanceRecord(
             id = recordId,
-            // Narrowed to the calendar day it always claimed to be: the raw column is a
-            // `DateTime @db.Date`, so it arrives as "2026-07-31T00:00:00.000Z" and never equals the
-            // "2026-07-31" everything downstream compares it against. That mismatch made the
-            // evidence store treat a punch it had just filed as belonging to another date — and
-            // prune it, deleting the only copy of the selfie that was sent with it.
-            date = date?.let(DateUtils::toCalendarDate).orEmpty(),
+            // A plain calendar day, as the contract has always declared it. It used to arrive as the
+            // raw `DateTime @db.Date` ("2026-07-31T00:00:00.000Z") and was truncated here, because
+            // that spelling never equalled the "2026-07-31" everything downstream compares it
+            // against — a mismatch that made the evidence store prune the punch it had just filed,
+            // taking the only copy of the selfie with it. CR-608 made every `/me/*` response honour
+            // `format: date`, so the value is passed through as-is.
+            date = date.orEmpty(),
             slotId = slotId ?: "",
-            outcome = AttendanceOutcome.fromString(outcome) ?: AttendanceOutcome.PENDING,
+            outcome = parseOutcome(outcome, "record '$recordId'") ?: AttendanceOutcome.PENDING,
             reasonId = reasonId,
             checkInAt = checkInAt,
             checkOutAt = checkOutAt,
@@ -185,7 +206,9 @@ object AttendanceMapper {
             missingCheckIn = missingCheckIn ?: false,
             missingCheckOut = missingCheckOut ?: false,
             workMinutes = workMinutes,
-            note = note
+            note = note,
+            // Only a punch response carries this; a history row never does, and absent means false.
+            alreadyPresent = alreadyPresent ?: false
         )
     }
 
@@ -198,7 +221,7 @@ object AttendanceMapper {
             to = to,
             pending = result.pending ?: 0,
             present = result.present ?: 0,
-            excused = result.excused ?: 0,
+            permit = result.permit ?: 0,
             absent = result.absent ?: 0,
             late = result.late ?: 0,
             total = result.total ?: 0

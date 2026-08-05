@@ -518,15 +518,18 @@ class AttendanceViewModel(
             slot?.state == SlotState.CHECK_IN &&
             (state.isUserInsideZone || state.selectedReason != null)
 
-        // Symmetric with check-in: a reason is what makes a punch from outside the zone legitimate,
-        // and the server accepts `reasonCode` on both gates. Requiring the zone here is what used to
-        // trap anyone on dinas luar — checked in from outside, then unable to ever check out.
-        // The `requiresGeofence == false` escape this used to carry as well is gone: an unenforced
-        // geofence now reads as inside the zone at the one place that decides it
+        // Deliberately NOT symmetric with check-in any more (CR-611): a departure cannot carry a
+        // reason at all, so the zone is the only thing that can make one legitimate. This used to
+        // accept `state.selectedReason != null` as an alternative — which is what the server now
+        // refuses with E-170034, and enabling the button on it would only produce a 422 the reader
+        // can do nothing about.
+        //
+        // The `requiresGeofence == false` escape this used to carry is gone for a different reason:
+        // an unenforced geofence now reads as inside the zone at the one place that decides it
         // ([updateZoneStatus]), so repeating the exception here only invited the two to disagree.
         val isClockOutEnabled = hasValidLocation &&
             slot?.state == SlotState.CHECK_OUT &&
-            (state.isUserInsideZone || state.selectedReason != null)
+            state.isUserInsideZone
 
         _uiState.update {
             it.copy(
@@ -674,9 +677,9 @@ class AttendanceViewModel(
         val slot = state.activeSlot
         val hasValidLocation = state.locationState == LocationFetchState.Success && !state.isMockLocationDetected
 
-        // Same reasoning as performClockIn: gating on `isClockOutEnabled` would also demand a zone
-        // (or an already-picked reason), which makes the reason/note validation below unreachable on
-        // the first tap that needs it.
+        // Same reasoning as performClockIn: gating on `isClockOutEnabled` would fold the zone check in
+        // here too, which makes the message below — the one that names the actual problem —
+        // unreachable on the tap that needs it.
         val isEligibleToClockOut = hasValidLocation && slot?.state == SlotState.CHECK_OUT
 
         if (slot == null || !isEligibleToClockOut) {
@@ -689,9 +692,11 @@ class AttendanceViewModel(
             return
         }
 
-        // Leaving from outside the zone needs the same justification arriving from outside it does.
-        if (!state.isUserInsideZone && state.selectedReason == null) {
-            _effect.trySend(AttendanceEffect.ShowToast("Pilih status presensi terlebih dahulu", ToastType.WARNING))
+        // A departure has one rule and no bypass (CR-611): it comes from inside a zone, or it does
+        // not happen. There is nothing to offer here, so this says where the punch has to be made
+        // from rather than asking for a reason the server would refuse.
+        if (!state.isUserInsideZone) {
+            _effect.trySend(AttendanceEffect.ShowToast(outsideZoneOnCheckOutMessage(state), ToastType.WARNING))
             return
         }
 
@@ -751,17 +756,23 @@ class AttendanceViewModel(
             // The gates in performClockIn/Out ran against the fix the screen was already holding.
             // This is the fix actually being submitted, and `updateZoneStatus` has just re-judged the
             // zone from it — so the outside-zone rule has to be re-checked here or a punch validated
-            // inside the fence gets sent from outside it with no reasonCode, to be refused by the
-            // server with a message that explains nothing. ZoneDetector tolerates GPS accuracy, so
-            // two consecutive fixes near the boundary genuinely can disagree.
-            if (!_uiState.value.isUserInsideZone && _uiState.value.selectedReason == null) {
+            // inside the fence gets sent from outside it, to be refused by the server with a message
+            // that explains nothing. ZoneDetector tolerates GPS accuracy, so two consecutive fixes
+            // near the boundary genuinely can disagree.
+            //
+            // The two gates part company here: an arrival has the reason as its bypass, a departure
+            // has nothing at all (CR-611), so a fix that drifted outside ends it.
+            val outsideZoneRefusal = when {
+                _uiState.value.isUserInsideZone -> null
+                !isCheckIn -> "Lokasi terbaru ada di luar area sekolah. " +
+                    "Presensi ${_uiState.value.role.checkOutNoun} harus dilakukan dari dalam area."
+                _uiState.value.selectedReason == null ->
+                    "Lokasi terbaru ada di luar zona. Pilih status terlebih dahulu."
+                else -> null
+            }
+            if (outsideZoneRefusal != null) {
                 _uiState.update { it.copy(isSubmitting = false) }
-                _effect.trySend(
-                    AttendanceEffect.ShowToast(
-                        "Lokasi terbaru ada di luar zona. Pilih status terlebih dahulu.",
-                        ToastType.WARNING
-                    )
-                )
+                _effect.trySend(AttendanceEffect.ShowToast(outsideZoneRefusal, ToastType.WARNING))
                 return@launch
             }
 
@@ -793,13 +804,19 @@ class AttendanceViewModel(
             }
 
             val state = _uiState.value
+            // The reason belongs to the arrival alone (CR-611). `/me/check-out` rejects `reasonCode`
+            // outright, so it is dropped here rather than merely hidden from the picker — this is the
+            // one place the payload is built, and a stale selection surviving into a departure would
+            // turn a punch the reader can make into an E-170034 they cannot explain. The note is
+            // unaffected: a departure may carry one, and it decides nothing server-side.
+            val declaredReason = state.selectedReason?.takeIf { isCheckIn }
             val request = AttendancePunchRequest(
                 slotId = slot.slotId,
                 latitude = freshLocation.latitude,
                 longitude = freshLocation.longitude,
                 accuracyMeters = freshLocation.accuracy,
                 photoKey = state.uploadedPhotoKey,
-                reasonCode = state.selectedReason?.code,
+                reasonCode = declaredReason?.code,
                 note = intendedNote.ifBlank { null },
                 clientRequestId = UUID.randomUUID().toString()
             )
@@ -813,19 +830,26 @@ class AttendanceViewModel(
                         // Filed before the state below drops the path, and deliberately NOT deleted:
                         // this photo is the only copy of what was just sent, since no /me payload
                         // returns one. The store owns the file from here — it prunes it tomorrow.
-                        evidenceStore.save(
-                            AttendancePunchEvidence(
-                                date = record?.date?.takeIf { it.isNotBlank() }
-                                    ?: nowInSchoolZone().toLocalDate().toString(),
-                                slotId = slot.slotId,
-                                isCheckIn = isCheckIn,
-                                photoFilePath = state.localPhotoFilePath,
-                                note = request.note,
-                                reasonCode = state.selectedReason?.code,
-                                reasonLabel = state.selectedReason?.label,
-                                recordedAtEpochMillis = System.currentTimeMillis()
+                        //
+                        // Skipped entirely when the server answered `alreadyPresent`: it wrote
+                        // nothing, and it returns before promoting the staged photo, so this punch
+                        // sent no evidence anywhere. Filing it would overwrite the first arrival's
+                        // real evidence with a selfie the server never kept.
+                        if (record?.alreadyPresent != true) {
+                            evidenceStore.save(
+                                AttendancePunchEvidence(
+                                    date = record?.date?.takeIf { it.isNotBlank() }
+                                        ?: nowInSchoolZone().toLocalDate().toString(),
+                                    slotId = slot.slotId,
+                                    isCheckIn = isCheckIn,
+                                    photoFilePath = state.localPhotoFilePath,
+                                    note = request.note,
+                                    reasonCode = declaredReason?.code,
+                                    reasonLabel = declaredReason?.label,
+                                    recordedAtEpochMillis = System.currentTimeMillis()
+                                )
                             )
-                        )
+                        }
                         clearFailuresFor(slot.slotId, isCheckIn)
                         _uiState.update {
                             it.copy(
@@ -843,7 +867,11 @@ class AttendanceViewModel(
                         _effect.trySend(
                             AttendanceEffect.ShowToast(punchSuccessMessage(record, isCheckIn), ToastType.SUCCESS)
                         )
-                        if (record?.isLate == true) {
+                        // The dialog announces what this punch just cost, so it belongs to a punch
+                        // that changed something. An `alreadyPresent` reply changed nothing — the
+                        // lateness on the record is the morning's, already reported at the time, and
+                        // raising it again would read as a second penalty for tapping twice.
+                        if (record?.isLate == true && !record.alreadyPresent) {
                             _effect.trySend(AttendanceEffect.ShowLateWarningDialog(record.lateMinutes))
                         }
                         loadConfig()
@@ -904,22 +932,32 @@ class AttendanceViewModel(
      * What the punch actually became, not merely that it was accepted.
      *
      * Every punch used to be announced as "Berhasil presensi masuk", so a day the server recorded as
-     * Izin — exactly what declaring Sakit or Dinas Luar produces, since a reason's `effect` maps it
-     * to [AttendanceOutcome.EXCUSED] — was reported as an ordinary present. That mapping lives
+     * Izin — exactly what declaring Sakit produces, since a reason's `effect` maps it to
+     * [AttendanceOutcome.PERMIT] — was reported as an ordinary present. That mapping lives
      * server-side and `effect` isn't in the mobile config at all, so the verdict is read from the
      * record the punch returns rather than guessed from the reason that was chosen.
      *
      * Only a surprising verdict is named. A check-in leaves the day [AttendanceOutcome.PENDING] by
      * definition — the day isn't over — and saying so on every ordinary morning would report a
      * problem that isn't one.
+     *
+     * A second check-in is answered first and in its own words: the server accepts it, writes
+     * nothing, and returns the day as it already stands ([AttendanceRecord.alreadyPresent]). What it
+     * deliberately does not say is *how* the first arrival was recorded, so neither does this — the
+     * phone and the fingerprint machine establish the same presence, and which one got there first
+     * is not this screen's story to tell.
      */
     private fun punchSuccessMessage(record: AttendanceRecord?, isCheckIn: Boolean): String {
         val verb = if (isCheckIn) "masuk" else "keluar"
         val at = (if (isCheckIn) record?.checkInAt else record?.checkOutAt)?.extractTime()
         val whenText = if (at != null) " pada $at" else ""
 
+        if (record?.alreadyPresent == true) {
+            return "Kamu sudah tercatat hadir hari ini$whenText"
+        }
+
         return when (record?.outcome) {
-            AttendanceOutcome.EXCUSED, AttendanceOutcome.ABSENT ->
+            AttendanceOutcome.PERMIT, AttendanceOutcome.ABSENT ->
                 "Presensi $verb$whenText tercatat sebagai ${record.outcome.label}"
             else -> "Berhasil presensi $verb$whenText"
         }
@@ -955,10 +993,23 @@ class AttendanceViewModel(
             state.hasClockedOut -> "Anda sudah presensi keluar hari ini"
             state.activeSlot?.state == SlotState.CLOSED -> "Presensi keluar sudah ditutup"
             state.activeSlot?.state == SlotState.NOT_OPEN -> "Belum waktunya presensi keluar"
-            !state.isUserInsideZone && state.selectedReason == null ->
-                "Anda di luar zona. Pilih alasan terlebih dahulu"
+            !state.isUserInsideZone -> outsideZoneOnCheckOutMessage(state)
             else -> "Presensi keluar tidak dapat dilakukan saat ini"
         }
+    }
+
+    /**
+     * The one thing a departure from outside the fence can be told (CR-611).
+     *
+     * There is no reason to pick and no note that helps: `/me/check-out` takes the zone as its only
+     * rule. What the reader most needs to know next is that the day is not lost — a morning punch
+     * already settled it as Hadir, and the missing departure is a flag on the report rather than an
+     * absence — so that is said whenever there is a check-in to say it about, and left unsaid when
+     * there isn't (nothing has been recorded at all then, and reassurance would be a lie).
+     */
+    private fun outsideZoneOnCheckOutMessage(state: AttendanceUiState): String {
+        val base = "Presensi ${state.role.checkOutNoun} harus dilakukan dari dalam area sekolah"
+        return if (state.hasClockedIn) "$base. Kehadiran hari ini tetap tercatat." else "$base."
     }
 
     private fun updateInitialLoadingState() {

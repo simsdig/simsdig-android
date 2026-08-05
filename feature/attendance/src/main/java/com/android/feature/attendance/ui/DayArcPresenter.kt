@@ -136,14 +136,16 @@ object DayArcPresenter {
                 live = false
             )
 
-            // Leaving from outside the zone needs a reason just like arriving from outside it does,
-            // so the card says where the reader stands rather than a flat "ready" they'd then be
-            // stopped on.
+            // Leaving from outside the zone cannot be done at all (CR-611) — a departure takes no
+            // reason, so the fence is the whole rule. The card names the position rather than a flat
+            // "ready" the reader would then be stopped on, and the action bar underneath carries the
+            // part about coming back inside. Warning tone even for GTK: unlike an arrival on dinas
+            // luar, this one is not a routine path but a blocked one.
             isCheckOutMode && slot?.state == SlotState.CHECK_OUT && !state.isUserInsideZone -> Verdict(
                 headline = if (role.outsideZoneIsRoutine) "Di luar area sekolah" else "Kamu di luar area sekolah",
                 metric = elapsedSeconds?.asDurationText(),
                 caption = elapsedSeconds?.let { "di sekolah" },
-                tone = outsideZoneTone,
+                tone = ArcTone.WARNING,
                 live = true
             )
 
