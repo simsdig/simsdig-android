@@ -90,6 +90,7 @@ fun QrScannerContent(
     var permanentlyDenied by remember { mutableStateOf(false) }
     var showRationale by remember { mutableStateOf(false) }
     var hasFlash by remember { mutableStateOf(false) }
+    val zoom = rememberScannerZoomState()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -129,6 +130,7 @@ fun QrScannerContent(
             QrCameraPreview(
                 torchOn = uiState.torchOn,
                 isPaused = uiState.isPaused,
+                zoom = zoom,
                 onQrCodeDetected = onQrCodeDetected,
                 onFlashAvailable = { hasFlash = it },
                 modifier = Modifier.fillMaxSize(),
@@ -139,13 +141,20 @@ fun QrScannerContent(
                 modifier = Modifier.fillMaxSize(),
             )
 
-            ScannerCaption(
-                uiState = uiState,
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(horizontal = 28.dp, vertical = 40.dp),
-            )
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (zoom.canZoom) {
+                    ScannerZoomChips(zoom = zoom)
+                    Spacer(modifier = Modifier.height(18.dp))
+                }
+
+                ScannerCaption(uiState = uiState)
+            }
 
             if (uiState.isSubmitting) {
                 CircularProgressIndicator(
