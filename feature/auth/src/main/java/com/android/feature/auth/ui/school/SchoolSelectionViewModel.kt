@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.feature.auth.R
 import com.android.core.common.SchoolProvider
 import com.android.core.common.Resource
+import com.android.core.common.push.PushTokenLifecycle
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.GetSessionUseCase
 import com.android.core.common.session.SignInWithGoogleUseCase
@@ -23,7 +24,8 @@ import kotlinx.coroutines.withContext
 class SchoolSelectionViewModel(
     private val getSessionUseCase: GetSessionUseCase,
     private val sessionRepository: SessionRepository,
-    private val signInWithGoogleUseCase: SignInWithGoogleUseCase
+    private val signInWithGoogleUseCase: SignInWithGoogleUseCase,
+    private val pushTokenLifecycle: PushTokenLifecycle
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SchoolSelectionUiState())
@@ -176,6 +178,8 @@ class SchoolSelectionViewModel(
                             }
                         }
 
+                        registerPushToken()
+
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -216,6 +220,17 @@ class SchoolSelectionViewModel(
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Hands this device's FCM token to the backend now that the session is confirmed (AND-97).
+     * Fired on its own coroutine so the sign-in sheet is not held open while Firebase answers, and
+     * [NonCancellable] so it survives this ViewModel being cleared by the navigation that follows.
+     */
+    private fun registerPushToken() {
+        viewModelScope.launch {
+            withContext(NonCancellable) { pushTokenLifecycle.onSignedIn() }
         }
     }
 

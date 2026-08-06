@@ -1,5 +1,6 @@
 package com.android.coreapp
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,6 +13,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.android.core.designsystem.components.toast.GlobalToast
+import com.android.core.notification.push.PushNavigationEvent
+import com.android.core.notification.push.PushPayload
 import com.android.coreapp.ui.components.permission.NotificationPermissionRequester
 import com.android.coreapp.ui.navigation.NavigationGraph
 import com.android.coreapp.ui.navigation.Screen
@@ -25,6 +28,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // A tap that started the app cold. Read before setContent so the nav graph's collector,
+        // which is what actually navigates, finds it already queued.
+        handlePushIntent(intent)
         setContent {
             val themeViewModel: ThemeViewModel = koinViewModel()
             val themeMode by themeViewModel.themeMode.collectAsState()
@@ -52,5 +58,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** A tap while the app was already running — `singleTask` routes it here, not to a new instance. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handlePushIntent(intent)
+    }
+
+    /**
+     * Hands a tapped notification to [PushNavigationEvent], which the nav graph collects.
+     *
+     * The Intent is consumed on the way through: the launcher Intent is re-delivered on every
+     * configuration change, and without stripping the payload the same tap would re-navigate each
+     * time the Activity is recreated.
+     */
+    private fun handlePushIntent(intent: Intent?) {
+        val message = PushPayload.fromIntent(intent) ?: return
+        PushPayload.consume(intent)
+        PushNavigationEvent.emit(message)
     }
 }

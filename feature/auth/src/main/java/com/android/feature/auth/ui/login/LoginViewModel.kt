@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.feature.auth.BuildConfig
 import com.android.core.common.Resource
+import com.android.core.common.push.PushTokenLifecycle
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.GetSessionUseCase
 import com.android.core.common.session.SignInWithGoogleUseCase
@@ -24,7 +25,8 @@ class LoginViewModel(
     private val getSessionUseCase: GetSessionUseCase,
     private val sessionRepository: SessionRepository,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
-    private val signInWithGoogleUseCase: SignInWithGoogleUseCase
+    private val signInWithGoogleUseCase: SignInWithGoogleUseCase,
+    private val pushTokenLifecycle: PushTokenLifecycle
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())
@@ -135,6 +137,8 @@ class LoginViewModel(
                             Log.w(TAG, "Failed to prefetch current user, continuing", e)
                         }
 
+                        registerPushToken()
+
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -174,6 +178,18 @@ class LoginViewModel(
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Hands this device's FCM token to the backend now that the session is confirmed (AND-97).
+     * Fired on its own coroutine so the user is not held on the login screen while Firebase answers,
+     * and [NonCancellable] so it survives this ViewModel being cleared by the navigation that
+     * follows immediately after.
+     */
+    private fun registerPushToken() {
+        viewModelScope.launch {
+            withContext(NonCancellable) { pushTokenLifecycle.onSignedIn() }
         }
     }
 

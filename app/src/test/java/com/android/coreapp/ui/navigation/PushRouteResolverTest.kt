@@ -1,0 +1,148 @@
+package com.android.coreapp.ui.navigation
+
+import com.android.core.common.Resource
+import com.android.core.notification.domain.model.PushMessage
+import com.android.core.notification.domain.model.PushNotificationType
+import com.android.feature.cbt.domain.model.Exam
+import com.android.feature.cbt.domain.model.ExamAttemptStatus
+import com.android.feature.cbt.domain.model.ExamAttemptSummary
+import com.android.feature.cbt.domain.model.ExamDisplayStatus
+import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PushRouteResolverTest {
+
+    private val getMyExams = mockk<GetMyExamsUseCase>()
+    private val resolver = PushRouteResolver(getMyExams)
+
+    private fun message(type: PushNotificationType, entityId: String) = PushMessage(
+        notificationId = "notif-1",
+        type = type,
+        entityId = entityId,
+        title = "",
+        body = "",
+    )
+
+    private fun exam(
+        id: String = "exam-1",
+        displayStatus: ExamDisplayStatus = ExamDisplayStatus.ONGOING,
+        attempt: ExamAttemptSummary? = null,
+    ) = Exam(
+        id = id,
+        title = "PAS Matematika",
+        subjectName = "Matematika",
+        ownerName = "Bu Guru",
+        displayStatus = displayStatus,
+        isScheduled = true,
+        openAt = null,
+        dueAt = null,
+        durationMinutes = 90,
+        questionCount = 20,
+        showResults = true,
+        attempt = attempt,
+    )
+
+    private fun givenExams(vararg exams: Exam) {
+        every { getMyExams(any()) } returns flowOf(Resource.Loading(), Resource.Success(exams.toList()))
+    }
+
+    @Test
+    fun `every letter verdict opens that letter`() = runTest {
+        listOf(
+            PushNotificationType.LETTER_APPROVED,
+            PushNotificationType.LETTER_REJECTED,
+            PushNotificationType.LETTER_REVISION,
+        ).forEach { type ->
+            assertEquals("letter/detail/letter-7", resolver.resolve(message(type, "letter-7")))
+        }
+    }
+
+    @Test
+    fun `a booking verdict opens the booking list, the only booking surface there is`() = runTest {
+        assertEquals(
+            Screen.RoomBookingList.route,
+            resolver.resolve(message(PushNotificationType.ROOM_BOOKING_APPROVED, "booking-3")),
+        )
+    }
+
+    @Test
+    fun `quiz and assignment need no lookup — their detail routes are keyed by their own id`() = runTest {
+        assertEquals(
+            "lms/quiz/quiz-4",
+            resolver.resolve(message(PushNotificationType.QUIZ_GRADED, "quiz-4")),
+        )
+        assertEquals(
+            "lms/assignment/assignment-5",
+            resolver.resolve(message(PushNotificationType.ASSIGNMENT_DEADLINE_REMINDER, "assignment-5")),
+        )
+    }
+
+    @Test
+    fun `an exam notification rebuilds the arguments the exam list would have passed`() = runTest {
+        givenExams(
+            exam(
+                id = "exam-1",
+                displayStatus = ExamDisplayStatus.ONGOING,
+                attempt = ExamAttemptSummary(
+                    id = "attempt-9",
+                    status = ExamAttemptStatus.IN_PROGRESS,
+                    submittedAt = null,
+                    totalScore = null,
+                ),
+            ),
+        )
+
+        val route = resolver.resolve(message(PushNotificationType.EXAM_PUBLISHED, "exam-1"))
+
+        // Without attemptStatus the detail screen would offer to start an exam already in progress.
+        assertEquals(
+            "cbt/exam/exam-1/detail?displayStatus=ONGOING&attemptStatus=IN_PROGRESS&attemptId=attempt-9",
+            route,
+        )
+    }
+
+    @Test
+    fun `a graded exam names the attempt, and the result route is found through it`() = runTest {
+        givenExams(
+            exam(
+                id = "exam-2",
+                attempt = ExamAttemptSummary(
+                    id = "attempt-42",
+                    status = ExamAttemptStatus.GRADED,
+                    submittedAt = null,
+                    totalScore = 88,
+                ),
+            ),
+        )
+
+        assertEquals(
+            "cbt/exam/exam-2/result/attempt-42?locked=false",
+            resolver.resolve(message(PushNotificationType.EXAM_GRADED, "attempt-42")),
+        )
+    }
+
+    @Test
+    fun `an exam the roster no longer carries falls back to the list rather than a broken screen`() = runTest {
+        givenExams()
+
+        assertEquals(
+            "cbt/exam/list",
+            resolver.resolve(message(PushNotificationType.EXAM_RESULT_RELEASED, "exam-gone")),
+        )
+        assertEquals(
+            "cbt/exam/list",
+            resolver.resolve(message(PushNotificationType.EXAM_GRADED, "attempt-gone")),
+        )
+    }
+
+    @Test
+    fun `a type this build does not know has nowhere to go, and says so instead of guessing`() = runTest {
+        assertNull(resolver.resolve(message(PushNotificationType.UNKNOWN, "post-1")))
+    }
+}

@@ -12,6 +12,8 @@ import com.android.core.common.upload.di.uploadModule
 import com.android.core.common.user.di.userModule
 import com.android.core.common.user.location.di.locationModule
 import com.android.core.network.di.networkModule
+import com.android.core.notification.di.notificationModule
+import com.android.core.notification.push.PushNotificationChannel
 import com.android.feature.achievement.di.achievementModule
 import com.android.feature.announcement.di.announcementModule
 import com.android.feature.auth.di.authModule
@@ -58,6 +60,7 @@ class CoreApplication : Application(), Configuration.Provider {
                     sessionModule,
                     settingsModule,
                     networkModule,
+                    notificationModule,
                     viewModelModule,
                     authModule,
                     lmsModule,
@@ -77,5 +80,9 @@ class CoreApplication : Application(), Configuration.Provider {
                 )
             )
         }
+
+        // Before the first push can arrive: a background delivery is drawn by the FCM SDK without
+        // ever entering this process, so the channel its payload names has to already exist.
+        PushNotificationChannel.ensure(this)
     }
 }

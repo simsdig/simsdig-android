@@ -6,16 +6,20 @@ import androidx.lifecycle.viewModelScope
 import com.android.feature.auth.BuildConfig
 import com.android.core.common.AuthTokenProvider
 import com.android.core.common.SchoolProvider
+import com.android.core.common.push.PushTokenLifecycle
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.user.GetCurrentUserUseCase
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class SplashViewModel(
     private val sessionRepository: SessionRepository,
-    private val getCurrentUserUseCase: GetCurrentUserUseCase
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val pushTokenLifecycle: PushTokenLifecycle
 ) : ViewModel() {
 
     private val _splashState = MutableStateFlow<SplashState>(SplashState.Loading)
@@ -78,6 +82,8 @@ class SplashViewModel(
                     Log.w(TAG, "Failed to refresh current user on splash, continuing", e)
                 }
 
+                registerPushToken()
+
                 Log.d(TAG, "Session restored, navigating to HOME")
                 _splashState.value = SplashState.NavigateToHome
 
@@ -90,6 +96,21 @@ class SplashViewModel(
                     _splashState.value = SplashState.NavigateToSchoolSelection
                 }
             }
+        }
+    }
+
+    /**
+     * Re-registers this device on every relaunch, not only on a fresh login: the FCM token can be
+     * reissued while the app is closed, and registration is a delete-then-create on the session's
+     * own row, so repeating it costs one call and never leaves a second one behind.
+     *
+     * Fired on its own coroutine so the splash never waits on Firebase or the network for its first
+     * frame, and [NonCancellable] because this ViewModel is cleared the moment splash leaves the
+     * graph — well before the POST would have returned.
+     */
+    private fun registerPushToken() {
+        viewModelScope.launch {
+            withContext(NonCancellable) { pushTokenLifecycle.onSignedIn() }
         }
     }
 }
