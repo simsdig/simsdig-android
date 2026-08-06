@@ -355,7 +355,9 @@ private fun AttendanceActionBarPreview() {
             // carries the reassurance, since the morning already made the day count.
             AttendanceActionBar(leavingFromOutside(), {}, {}, {}, {})
 
-            // The same block for a student, whose wording is "pulang" rather than "selesai".
+            // The same block for a student. The CTA now reads "Presensi pulang" for every role; what
+            // still differs here is the note, which names the reader ("Kamu di luar area sekolah")
+            // instead of the place, because leaving the fence is off-script for a student.
             AttendanceActionBar(leavingFromOutside(role = AttendanceRole.STUDENT), {}, {}, {}, {})
 
             // Photo mandated but the camera is unavailable: blocked, with the actual cause.

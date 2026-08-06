@@ -26,13 +26,22 @@ enum class AttendanceRole {
             OTHER -> "Warga sekolah"
         }
 
-    /** A student goes home; a teacher or staff member finishes a shift. */
+    /**
+     * Everyone goes home — the wording is the same for all four roles.
+     *
+     * This used to read "selesai" for teachers and staff, on the theory that they finish a shift
+     * rather than go home. In practice the two words sat next to each other in the same screen
+     * ("Presensi hari ini selesai" is a state, "Presensi pulang" is an action) and the split made
+     * the CTA read like a completion notice. Kept on the enum rather than inlined so the call sites
+     * keep asking the role for its wording — the next copy split lands here rather than in a
+     * `when` scattered across the presenter and the action bar.
+     */
     val checkOutNoun: String
-        get() = if (this == STUDENT) "pulang" else "selesai"
+        get() = "pulang"
 
     /** The check-out CTA's own label. Says the action, never the state — see AttendanceActionBar. */
     val checkOutAction: String
-        get() = if (this == STUDENT) "Presensi pulang" else "Presensi selesai"
+        get() = "Presensi pulang"
 
     /**
      * Whether being outside the school zone is routine rather than exceptional. Teachers and staff

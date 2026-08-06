@@ -163,16 +163,15 @@ class DayArcPresenterTest {
         assertEquals("15:00–16:30", arc.gates[1].window)
     }
 
+    /** One word for everyone: the gate used to say "selesai" to anyone who wasn't a student. */
     @Test
-    fun `the check-out gate is named for the role`() {
-        assertEquals(
-            "pulang",
-            DayArcPresenter.derive(state(at = "07:00", role = AttendanceRole.STUDENT)).gates[1].label
-        )
-        assertEquals(
-            "selesai",
-            DayArcPresenter.derive(state(at = "07:00", role = AttendanceRole.TEACHER)).gates[1].label
-        )
+    fun `the check-out gate says pulang whoever is looking`() {
+        AttendanceRole.entries.forEach { role ->
+            assertEquals(
+                "pulang",
+                DayArcPresenter.derive(state(at = "07:00", role = role)).gates[1].label
+            )
+        }
     }
 
     // ---- verdict precedence -------------------------------------------------
