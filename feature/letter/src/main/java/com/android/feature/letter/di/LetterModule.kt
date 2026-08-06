@@ -34,7 +34,7 @@ val letterModule = module {
 
     single<LetterRepository> { LetterRepositoryImpl(apiService = get()) }
 
-    factory { GetAvailableLetterTypesUseCase(get()) }
+    factory { GetAvailableLetterTypesUseCase() }
     factory { CreateLetterUseCase(get()) }
     factory { GetUserLettersUseCase(get()) }
     factory { GetLetterDetailUseCase(get()) }
