@@ -31,7 +31,9 @@ val sessionModule = module {
     single<SessionRepository> { SessionRepositoryImpl(authPreferences = get(), okHttpClient = get()) }
     single<AuthRepository> { AuthRepositoryImpl(get()) }
     factory { GetSessionUseCase(get()) }
-    factory { SignOutUseCase(get(), get()) }
+    // The PushTokenLifecycle comes from :core:notification's `notificationModule`, which is the only
+    // module that binds it — resolved at runtime, like the Retrofit above.
+    factory { SignOutUseCase(get(), get(), get()) }
 
     // Native Google sign-in — cookieless exchange (see NetworkModule's authNoCookieRetrofit).
     single { get<Retrofit>(qualifier = named("authNoCookieRetrofit")).create(SocialAuthApiService::class.java) }

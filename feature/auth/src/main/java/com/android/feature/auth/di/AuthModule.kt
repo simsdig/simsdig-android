@@ -22,7 +22,9 @@ val authModule = module {
     // (see GoogleLegacySignInClient).
     single { GoogleLegacySignInClient(BuildConfig.GOOGLE_WEB_CLIENT_ID) }
 
-    viewModel { SplashViewModel(get(), get()) }
-    viewModel { LoginViewModel(get(), get(), get(), get()) }
-    viewModel { SchoolSelectionViewModel(get(), get(), get()) }
+    // The trailing PushTokenLifecycle on each is bound by :core:notification's `notificationModule`
+    // (AND-97): every path that confirms a live session registers this device's FCM token.
+    viewModel { SplashViewModel(get(), get(), get()) }
+    viewModel { LoginViewModel(get(), get(), get(), get(), get()) }
+    viewModel { SchoolSelectionViewModel(get(), get(), get(), get()) }
 }

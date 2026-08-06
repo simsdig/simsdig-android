@@ -13,7 +13,13 @@ import androidx.compose.ui.platform.LocalContext
  *  which, besides blocking any real notification, has also been observed to silently suppress
  *  [android.os.Vibrator] calls on at least one MIUI device (see GlobalToast's deferred-vibrate
  *  handling). One-shot only, no rationale dialog or Settings redirect: nothing else in the app
- *  hard-depends on this being granted. */
+ *  hard-depends on this being granted.
+ *
+ *  Since AND-97 a denial also costs the user their push notifications — but only the *display* of
+ *  them. The device token is still registered, the notification is still written on the backend,
+ *  and login is not gated on the answer, so a refusal changes nothing else about the app. Asked
+ *  here rather than from a post-login banner because this request predates push and is also what
+ *  keeps the vibrate path alive on the login screens. */
 @Composable
 fun NotificationPermissionRequester() {
     val context = LocalContext.current

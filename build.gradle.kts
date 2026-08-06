@@ -5,4 +5,6 @@ plugins {
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.play.publisher) apply false
+    // Reads google-services.json into the resources FirebaseApp auto-init needs (AND-97).
+    alias(libs.plugins.google.services) apply false
 }

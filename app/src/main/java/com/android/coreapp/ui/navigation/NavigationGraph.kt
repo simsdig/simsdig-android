@@ -17,6 +17,7 @@ import com.android.coreapp.ui.components.BottomBarLayout
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.core.common.SchoolProvider
 import com.android.core.common.SessionExpiredEvent
+import com.android.core.notification.push.PushNavigationEvent
 import com.android.feature.achievement.navigation.achievementNavGraph
 import com.android.feature.announcement.navigation.announcementNavGraph
 import com.android.feature.attendance.navigation.attendanceNavGraph
@@ -33,13 +34,46 @@ import com.android.feature.lms.navigation.teacherLmsNavGraph
 import com.android.feature.profile.navigation.profileNavGraph
 import com.android.feature.qrscan.navigation.qrScanNavGraph
 import com.android.feature.roombooking.navigation.roomBookingNavGraph
+import kotlinx.coroutines.flow.first
+import org.koin.compose.koinInject
 
 /** Duration of the push/pop slide. Kept short so navigation feels immediate. */
 private const val NavTransitionMillis = 280
 
+/**
+ * The entry flow. A notification tap waits until the app is off all three of these before it
+ * navigates — anywhere else means the user is signed in, including a screen they drilled into.
+ */
+private val AuthRoutes = setOf(
+    Screen.Splash.route,
+    Screen.Login.route,
+    Screen.SchoolSelection.route,
+)
+
 @Composable
 fun NavigationGraph(startDestination: String) {
     val navController = rememberNavController()
+    val pushRouteResolver: PushRouteResolver = koinInject()
+
+    LaunchedEffect(Unit) {
+        PushNavigationEvent.taps.collect { message ->
+            // A cold-start tap arrives while splash is still deciding where to go, and a tap by a
+            // signed-out user must not drop them into a gated screen. The message sits in the
+            // channel until the app is past auth — which, on a warm app, is already true, because
+            // a listener added to a NavController is called back with its current destination.
+            navController.currentBackStackEntryFlow.first { entry ->
+                val route = entry.destination.route?.substringBefore('?')
+                route != null && route !in AuthRoutes
+            }
+            val route = pushRouteResolver.resolve(message)
+            if (route == null) {
+                // Nothing to open — the app is already in the foreground, which is the whole of
+                // what a tap on an unrecognised type can promise.
+                return@collect
+            }
+            navController.navigate(route)
+        }
+    }
 
     LaunchedEffect(Unit) {
         SessionExpiredEvent.sessionExpired.collect {
