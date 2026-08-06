@@ -324,10 +324,27 @@ class AttendanceViewModel(
 
     // ---- Public intents (were MVI events) ------------------------------------
 
-    fun loadAttendanceStatus() {
-        viewModelScope.launch {
-            loadConfig()
-            refreshTodayEvidence()
+    /**
+     * The location permission came back granted.
+     *
+     * This used to answer with a full [loadConfig] + evidence reload on top of the one [init] had
+     * already started a moment earlier — the permission gate reports its grant on every entry, so
+     * every visit opened two identical config requests. Nothing good could come of the second one:
+     * the two race, and the loser's verdict lands on a screen the winner has already settled (see
+     * the staleness guard in [loadConfig] for what that used to do).
+     *
+     * Location is the only part that actually needed the permission. The config is re-fetched only
+     * when the first attempt left nothing on screen — the case this call was really covering.
+     */
+    fun onLocationPermissionGranted() {
+        fetchLocation()
+
+        val state = _uiState.value
+        if (state.config == null && !state.isLoading) {
+            viewModelScope.launch {
+                loadConfig()
+                refreshTodayEvidence()
+            }
         }
     }
 
@@ -399,6 +416,12 @@ class AttendanceViewModel(
      * frame. They're suspend functions now, so this actually waits for the work it's reporting on.
      */
     private fun performRefresh() {
+        // A refresh already running is the same refresh: the card's retry button and the pull
+        // gesture reach this from two places, and stacking them only multiplies the requests whose
+        // results all but one of will be thrown away — while whichever finishes first clears the
+        // spinner out from under the others.
+        if (_uiState.value.isRefreshing) return
+
         viewModelScope.launch {
             _uiState.update { it.copy(isRefreshing = true) }
             val configJob = launch { loadConfig() }
@@ -413,9 +436,23 @@ class AttendanceViewModel(
         }
     }
 
+    /**
+     * A newer config load supersedes this one entirely — its result is not merely preferred, it is
+     * the only one allowed to write.
+     *
+     * Without this, a slow attempt that finally gives up still ran the failure branch below, and the
+     * toast there is gated on [AttendanceUiState.isConfigUnavailable] — which a *newer, successful*
+     * load had by then set to false. So the reader was shown "Masalah koneksi internet" over a
+     * screen that was fully loaded, up to a minute after the fact, once per failed attempt still in
+     * flight. Refreshing again only queued more of them.
+     */
+    private var configRequestId: Long = 0
+
     private suspend fun loadConfig() {
+        val requestId = ++configRequestId
         _uiState.update { it.copy(isLoading = true) }
         getAttendanceConfigUseCase().collect { resource ->
+            if (requestId != configRequestId) return@collect
             when (resource) {
                 is Resource.Loading -> {}
                 is Resource.Success -> {

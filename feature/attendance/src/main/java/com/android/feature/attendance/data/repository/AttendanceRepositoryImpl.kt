@@ -13,6 +13,7 @@ import com.android.feature.attendance.domain.repository.AttendanceRepository
 import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
+import java.net.SocketTimeoutException
 
 class AttendanceRepositoryImpl(
     private val apiService: AttendanceApiService
@@ -32,6 +33,8 @@ class AttendanceRepositoryImpl(
             val config = AttendanceMapper.toDomain(body)
                 ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
             Resource.Success(config)
+        } catch (e: SocketTimeoutException) {
+            Resource.Error(ErrorMessages.TIMEOUT_ERROR)
         } catch (e: IOException) {
             Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
@@ -73,6 +76,11 @@ class AttendanceRepositoryImpl(
                 ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
             Resource.Success(record)
         } catch (e: IOException) {
+            // Deliberately NOT split into a timeout branch like the read calls above: a punch that
+            // timed out may or may not have landed, and the only safe answer to that is the offline
+            // queue — which replays under the same `clientRequestId`, so a punch the server already
+            // has comes back as itself rather than as a second arrival. Naming the timeout here
+            // would trade a punch that eventually lands for a nicer sentence.
             Resource.Error(ErrorMessages.CONNECTION_ERROR, isOffline = true)
         } catch (e: HttpException) {
             Resource.Error(ErrorMessages.SERVER_ERROR)
@@ -98,6 +106,8 @@ class AttendanceRepositoryImpl(
                 return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
             Resource.Success(AttendanceMapper.toDomainList(body))
+        } catch (e: SocketTimeoutException) {
+            Resource.Error(ErrorMessages.TIMEOUT_ERROR)
         } catch (e: IOException) {
             Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
@@ -121,6 +131,8 @@ class AttendanceRepositoryImpl(
             val recap = AttendanceMapper.toRecapDomain(body)
                 ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
             Resource.Success(recap)
+        } catch (e: SocketTimeoutException) {
+            Resource.Error(ErrorMessages.TIMEOUT_ERROR)
         } catch (e: IOException) {
             Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {

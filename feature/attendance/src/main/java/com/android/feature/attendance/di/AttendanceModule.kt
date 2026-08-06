@@ -23,11 +23,13 @@ import com.android.feature.attendance.worker.AttendanceOfflineScheduler
 import com.android.feature.attendance.worker.AttendancePunchNotifier
 import com.android.feature.attendance.worker.AttendanceWorkerFactory
 import com.android.core.common.session.SessionRepository
+import okhttp3.OkHttpClient
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
+import java.util.concurrent.TimeUnit
 
 private val Context.attendanceQueueDataStore: DataStore<Preferences> by preferencesDataStore(name = "attendance_offline_queue")
 
@@ -53,7 +55,32 @@ private val Context.attendanceFailedPunchDataStore: DataStore<Preferences> by pr
  * a plain Koin `get()` from `CoreApplication` can hand it to `Configuration.Builder`.
  */
 val attendanceModule = module {
-    single { get<Retrofit>(qualifier = named("retrofit")).create(AttendanceApiService::class.java) }
+    /**
+     * The shared Retrofit, re-bound to a shorter-fused client.
+     *
+     * Nothing this screen asks for is big or slow by nature — a day's config, a handful of rows, a
+     * month's totals — so the shared client's 30-second sockets are pure waiting when the server is
+     * unreachable. Paired with the retry in [com.android.feature.attendance.data.repository.retryWithBackoff],
+     * they set the floor on how long someone stares at a spinner before being told anything: ~93
+     * seconds at the old three-attempts-times-thirty-seconds, ~31 now.
+     *
+     * Scoped to this feature rather than lowered in :core:network, where the same numbers also cover
+     * exports and other genuinely long calls that would start failing under a 15-second read.
+     */
+    single(named("attendanceRetrofit")) {
+        get<Retrofit>(qualifier = named("retrofit")).newBuilder()
+            .client(
+                get<OkHttpClient>().newBuilder()
+                    .connectTimeout(15, TimeUnit.SECONDS)
+                    .readTimeout(15, TimeUnit.SECONDS)
+                    .build()
+            )
+            .build()
+    }
+
+    single {
+        get<Retrofit>(qualifier = named("attendanceRetrofit")).create(AttendanceApiService::class.java)
+    }
 
     single<AttendanceRepository> { AttendanceRepositoryImpl(apiService = get()) }
 

@@ -66,8 +66,7 @@ fun AttendanceScreen(
     LocationPermissionHandler(
         onPermissionResult = { granted ->
             if (granted) {
-                viewModel.fetchLocation()
-                viewModel.loadAttendanceStatus()
+                viewModel.onLocationPermissionGranted()
             } else {
                 viewModel.onLocationPermissionDenied()
             }
