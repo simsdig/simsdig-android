@@ -18,7 +18,7 @@ class AttendanceErrorsTest {
               "success": false,
               "message": "Unprocessable Entity",
               "errors": [
-                { "code": "CR-170012", "field": "photoKey", "message": "Foto wajib untuk alasan ini." }
+                { "code": "E-170012", "field": "photoKey", "message": "Foto wajib untuk alasan ini." }
               ],
               "result": null
             }

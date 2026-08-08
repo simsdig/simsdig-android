@@ -172,7 +172,7 @@ class QrScannerViewModelTest {
     private fun refused(
         recoverable: Boolean,
         message: String,
-        code: String? = "CR-520006",
+        code: String? = "E-520006",
     ) = QrScanOutcome.Refused(
         QrScanRefusal(code = code, message = message, recoverable = recoverable)
     )

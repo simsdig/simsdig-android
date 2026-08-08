@@ -206,7 +206,7 @@ class ExamDetailViewModel(
                     latitude = latitude,
                     longitude = longitude,
                     clearance = clearance,
-                    // A CR-310049 rejection is the one integrity refusal worth retrying, and the
+                    // A E-310049 rejection is the one integrity refusal worth retrying, and the
                     // retry has to carry a freshly minted token — which re-running the gate is what
                     // produces. Once only, so a server stuck on that code can't loop.
                     allowTokenRetry = true,

@@ -148,7 +148,7 @@ class QrScannerViewModel(
     private companion object {
         const val HINT_VISIBLE_MS = 2_500L
 
-        /** The server refuses an 11th scan in a minute (`CR-520012`); stop one short of that. */
+        /** The server refuses an 11th scan in a minute (`E-520012`); stop one short of that. */
         const val MAX_POSTS_PER_WINDOW = 9
         const val RATE_WINDOW_MS = 60_000L
     }

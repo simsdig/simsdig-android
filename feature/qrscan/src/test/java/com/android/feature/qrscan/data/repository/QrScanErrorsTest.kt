@@ -88,13 +88,24 @@ class QrScanErrorsTest {
     @Test
     fun `a code this build has never seen keeps the server's own message`() {
         val refusal = QrScanErrors.refusalFor(
-            code = "CR-529999",
+            code = "E-529999",
             serverMessage = "Kode dari fitur baru ditolak",
             httpCode = 400,
         )
 
         assertEquals("Kode dari fitur baru ditolak", refusal.message)
         assertTrue("an unknown 400 should still be re-aimable", refusal.recoverable)
+    }
+
+    @Test
+    fun `a server still on the old CR- prefix is recognised the same way`() {
+        // Core renames the prefix in CR-641 (AND-94); a build in the field can meet either side of
+        // that deploy, and a stale code has to stay re-aimable on both.
+        val legacy = QrScanErrors.refusalFor("CR-520006", serverMessage = "pesan server", httpCode = 400)
+        val current = QrScanErrors.refusalFor(QrScanErrors.CODE_STALE, "pesan server", 400)
+
+        assertEquals(current.message, legacy.message)
+        assertTrue(legacy.recoverable)
     }
 
     @Test

@@ -101,7 +101,7 @@ interface LmsApiService {
     ): Response<LmsObjectResponse<AssignmentSubmissionDto>>
 
     // The student's written answer. Only `textContent` is patchable, and only while the submission is
-    // DRAFT/RETURNED and the deadline is still open — otherwise 400 (CR-160003 / CR-160004).
+    // DRAFT/RETURNED and the deadline is still open — otherwise 400 (E-160003 / E-160004).
     @PATCH("api/assignment-submissions/{submissionId}")
     suspend fun updateSubmission(
         @Path("submissionId") submissionId: String,
@@ -109,7 +109,7 @@ interface LmsApiService {
     ): Response<LmsObjectResponse<AssignmentSubmissionDto>>
 
     // 201 with the created attachment — its `id` is what DELETE below needs, so the response is read
-    // rather than discarded. Max 10 per submission (CR-160012).
+    // rather than discarded. Max 10 per submission (E-160012).
     @POST("api/assignment-submissions/{submissionId}/attachments")
     suspend fun addSubmissionAttachment(
         @Path("submissionId") submissionId: String,
@@ -127,7 +127,7 @@ interface LmsApiService {
     ): Response<LmsObjectResponse<AssignmentSubmissionDto>>
 
     // Withdraw a turn-in back to DRAFT. Bodiless by contract. Server-side it is strictly narrower than
-    // submit: SUBMITTED only (never LATE/GRADED/RETURNED, CR-160010) and never past `dueAt` — allowLate
+    // submit: SUBMITTED only (never LATE/GRADED/RETURNED, E-160010) and never past `dueAt` — allowLate
     // buys extra time to submit, not to take it back.
     @POST("api/assignment-submissions/{submissionId}/unsubmit")
     suspend fun unsubmitSubmission(
