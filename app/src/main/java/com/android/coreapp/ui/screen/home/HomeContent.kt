@@ -45,6 +45,8 @@ import com.android.coreapp.ui.screen.home.components.SectionHeader
 import com.android.coreapp.ui.screen.home.components.StickyBarHome
 import com.android.coreapp.ui.screen.home.components.TodayAttendanceCard
 import com.android.coreapp.ui.screen.home.components.TopBarHome
+import com.android.coreapp.ui.screen.notification.NotificationMenuActions
+import com.android.coreapp.ui.screen.notification.NotificationUiState
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.SkyGradientBottom
 import com.android.core.designsystem.theme.SkyGradientTop
@@ -54,6 +56,10 @@ import com.android.core.designsystem.theme.SkyGradientTop
 fun HomeContent(
     uiState: HomeUiState,
     onEvent: (HomeEvent) -> Unit,
+    // The bell is not part of HomeUiState: it belongs to NotificationViewModel, which owns both the
+    // badge and the dropdown the header buttons anchor.
+    notificationState: NotificationUiState,
+    notificationActions: NotificationMenuActions,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -102,7 +108,8 @@ fun HomeContent(
                             userName = uiState.userName,
                             userProfile = uiState.userProfile,
                             onLogoutClick = { onEvent(HomeEvent.OnLogoutClick) },
-                            onNotificationClick = { onEvent(HomeEvent.OnNotificationClick) }
+                            notificationState = notificationState,
+                            notificationActions = notificationActions
                         )
                     }
                 }
@@ -192,7 +199,8 @@ fun HomeContent(
                     userName = uiState.userName,
                     userProfile = uiState.userProfile,
                     onLogoutClick = { onEvent(HomeEvent.OnLogoutClick) },
-                    onNotificationClick = { onEvent(HomeEvent.OnNotificationClick) }
+                    notificationState = notificationState,
+                    notificationActions = notificationActions
                 )
             }
         }

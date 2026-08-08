@@ -46,7 +46,6 @@ sealed interface HomeEvent {
     data object LoadAttendanceStatus : HomeEvent
     data object OnLogoutClick : HomeEvent
     data object OnSettingsClick : HomeEvent
-    data object OnNotificationClick : HomeEvent
     data class OnMenuClick(val route: String) : HomeEvent
     data object OnFeatureComingSoon : HomeEvent
     data class ToggleUpdateDetail(val isVisible: Boolean) : HomeEvent

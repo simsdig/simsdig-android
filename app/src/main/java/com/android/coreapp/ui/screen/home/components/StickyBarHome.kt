@@ -24,6 +24,8 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.GradientEnd
 import com.android.core.designsystem.theme.GradientStart
 import com.android.core.designsystem.theme.Primary500
+import com.android.coreapp.ui.screen.notification.NotificationMenuActions
+import com.android.coreapp.ui.screen.notification.NotificationUiState
 
 /**
  * Sticky bar Beranda yang muncul saat konten di-scroll (setelah header gradient tergulung ke
@@ -36,7 +38,8 @@ fun StickyBarHome(
     userName: String,
     userProfile: String?,
     onLogoutClick: () -> Unit,
-    onNotificationClick: () -> Unit,
+    notificationState: NotificationUiState,
+    notificationActions: NotificationMenuActions,
     modifier: Modifier = Modifier
 ) {
     // Sudut bawah membulat + bayangan halus agar terkesan app bar yang disengaja
@@ -74,7 +77,8 @@ fun StickyBarHome(
             Spacer(modifier = Modifier.width(12.dp))
 
             HomeNotificationButton(
-                onClick = onNotificationClick,
+                uiState = notificationState,
+                actions = notificationActions,
                 size = 40.dp
             )
 

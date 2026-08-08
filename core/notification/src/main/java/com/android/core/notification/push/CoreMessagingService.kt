@@ -39,6 +39,10 @@ class CoreMessagingService : FirebaseMessagingService() {
             return
         }
         presenter.show(push)
+
+        // The row is already in the inbox server-side by the time FCM delivers this, so the bell
+        // only needs telling that re-reading is now worthwhile.
+        PushInboxEvent.emit()
     }
 
     private companion object {

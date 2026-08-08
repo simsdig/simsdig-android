@@ -18,6 +18,8 @@ import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.coreapp.ui.screen.notification.NotificationMenuActions
+import com.android.coreapp.ui.screen.notification.NotificationUiState
 
 /**
  * Beranda header (Figma): avatar (with account/logout dropdown) + greeting + name
@@ -32,7 +34,8 @@ fun TopBarHome(
     userName: String,
     userProfile: String?,
     onLogoutClick: () -> Unit,
-    onNotificationClick: () -> Unit,
+    notificationState: NotificationUiState,
+    notificationActions: NotificationMenuActions,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -75,7 +78,8 @@ fun TopBarHome(
 
         // Notification bell + unread dot
         HomeNotificationButton(
-            onClick = onNotificationClick,
+            uiState = notificationState,
+            actions = notificationActions,
             iconTint = TextPrimaryLight,
             containerColor = BackgroundPaperLight,
             size = 44.dp

@@ -194,11 +194,6 @@ class HomeViewModel(
                     _effect.trySend(HomeEffect.NavigateToTab(Screen.Profile.route))
                 }
             }
-            is HomeEvent.OnNotificationClick -> {
-                viewModelScope.launch {
-                    _effect.trySend(HomeEffect.ShowToast("Notifikasi belum tersedia", ToastType.INFO))
-                }
-            }
             is HomeEvent.OnMenuClick -> {
                 viewModelScope.launch {
                     // The two home widgets navigate straight to their routes, bypassing

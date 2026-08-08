@@ -23,6 +23,9 @@ import com.android.core.designsystem.components.toast.SuccessToast
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
+import com.android.coreapp.ui.screen.notification.NotificationEffect
+import com.android.coreapp.ui.screen.notification.NotificationMenuActions
+import com.android.coreapp.ui.screen.notification.NotificationViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -32,9 +35,11 @@ fun HomeScreen(
     navController: NavController,
     modifier: Modifier = Modifier,
     tabNavController: NavController? = null,
-    viewModel: HomeViewModel = koinViewModel()
+    viewModel: HomeViewModel = koinViewModel(),
+    notificationViewModel: NotificationViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val notificationState by notificationViewModel.uiState.collectAsState()
 
     var toastMessage by remember { mutableStateOf<String?>(null) }
     var toastType by remember { mutableStateOf(ToastType.INFO) }
@@ -99,10 +104,34 @@ fun HomeScreen(
         viewModel.onEvent(HomeEvent.LoadUserData)
     }
 
+    LaunchedEffect(key1 = true) {
+        notificationViewModel.effect.collectLatest { effect ->
+            when (effect) {
+                is NotificationEffect.ShowToast -> {
+                    toastMessage = effect.message
+                    toastType = ToastType.ERROR
+                }
+            }
+        }
+    }
+
+    val notificationActions = remember(notificationViewModel) {
+        NotificationMenuActions(
+            onOpen = notificationViewModel::refresh,
+            onItemClick = notificationViewModel::open,
+            onMarkAllRead = notificationViewModel::markAllAsRead,
+            onDelete = notificationViewModel::delete,
+            onClearAll = notificationViewModel::clearAll,
+            onLoadMore = notificationViewModel::loadMore
+        )
+    }
+
     Box(modifier = modifier) {
         HomeContent(
             uiState = uiState,
             onEvent = viewModel::onEvent,
+            notificationState = notificationState,
+            notificationActions = notificationActions,
             modifier = Modifier
         )
 
