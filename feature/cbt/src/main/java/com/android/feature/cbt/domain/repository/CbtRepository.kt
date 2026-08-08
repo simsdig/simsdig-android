@@ -29,7 +29,7 @@ interface CbtRepository {
      * verifies. Both are optional to the server: a missing token records the start as unverified
      * rather than refusing it, and an **empty** [integritySignals] is a meaningful positive claim
      * ("client says clean") that null is not ("did not check"). The token is single-use, so a retry
-     * after a `CR-310049` rejection must carry a fresh one.
+     * after a `E-310049` rejection must carry a fresh one.
      */
     suspend fun startExamAttempt(
         examId: String,

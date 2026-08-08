@@ -29,7 +29,7 @@ object SubmissionFileType {
 
     const val MAX_SIZE_LABEL = "20MB"
 
-    /** A submission may carry at most 10 attachments (CR-160012). */
+    /** A submission may carry at most 10 attachments (E-160012). */
     const val MAX_ATTACHMENTS = 10
 
     /** Aliases some content providers return that map onto an allowed type. */

@@ -14,7 +14,7 @@ import org.junit.Test
 /**
  * The client's copy of the server's geofence test. Its whole job is to agree with the server — a
  * client that decides "inside" differently offers a punch the server then refuses, which is how the
- * card came to say "Di dalam area sekolah" over a check-in that returned CR-170019.
+ * card came to say "Di dalam area sekolah" over a check-in that returned E-170019.
  */
 class ZoneDetectorTest {
 
@@ -81,7 +81,7 @@ class ZoneDetectorTest {
         // ~30m north of the northern edge (1 degree of latitude =~ 111,320m). This used to count as
         // inside, because the fence was widened by the fix's own reported accuracy — so the card said
         // "Di dalam area sekolah" and offered a plain "Masuk" for coordinates the server then refused
-        // with CR-170019. The tolerance could never have helped: the punch carries these same
+        // with E-170019. The tolerance could never have helped: the punch carries these same
         // coordinates, and the server re-runs this same test on them strictly.
         assertFalse(ZoneDetector.isInsideAnyZone(latitude = 1.00027, longitude = 0.5, zones = listOf(zone)))
     }

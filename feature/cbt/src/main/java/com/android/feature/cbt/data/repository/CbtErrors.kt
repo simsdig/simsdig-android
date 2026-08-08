@@ -1,5 +1,6 @@
 package com.android.feature.cbt.data.repository
 
+import com.android.core.common.error.ApiErrorCode
 import kotlinx.coroutines.delay
 import org.json.JSONObject
 import java.io.IOException
@@ -68,20 +69,21 @@ internal object CbtErrors {
      * in the error body rather than the status code, since 403 and 400 are already spoken for by
      * the surface and passcode guards. Both 403s are terminal for that device; the 400 is the one
      * worth retrying, and the retry must carry a freshly minted token because Play Integrity clears
-     * the verdicts of a token decoded twice. */
+     * the verdicts of a token decoded twice. The codes are matched through [ApiErrorCode], which
+     * also accepts the old `CR-` prefix Core is renaming away from (AND-94). */
 
-    /** `CR-310047` (403): `MEETS_VIRTUAL_INTEGRITY` without `MEETS_DEVICE_INTEGRITY`. */
-    const val INTEGRITY_EMULATOR_CODE = "CR-310047"
+    /** `E-310047` (403): `MEETS_VIRTUAL_INTEGRITY` without `MEETS_DEVICE_INTEGRITY`. */
+    const val INTEGRITY_EMULATOR_CODE = "E-310047"
     const val INTEGRITY_EMULATOR = "Ujian tidak dapat dikerjakan melalui emulator. Gunakan HP Android asli."
 
-    /** `CR-310048` (403): empty verdict (rooted/tampered), or `MEETS_BASIC_INTEGRITY` alone. */
-    const val INTEGRITY_DEVICE_UNTRUSTED_CODE = "CR-310048"
+    /** `E-310048` (403): empty verdict (rooted/tampered), or `MEETS_BASIC_INTEGRITY` alone. */
+    const val INTEGRITY_DEVICE_UNTRUSTED_CODE = "E-310048"
     const val INTEGRITY_DEVICE_UNTRUSTED =
         "Perangkat tidak memenuhi standar keamanan ujian. Hubungi pengawas ujian untuk mengerjakan " +
             "di perangkat lain."
 
-    /** `CR-310049` (400): Google rejected the token as malformed or expired — recoverable. */
-    const val INTEGRITY_TOKEN_INVALID_CODE = "CR-310049"
+    /** `E-310049` (400): Google rejected the token as malformed or expired — recoverable. */
+    const val INTEGRITY_TOKEN_INVALID_CODE = "E-310049"
     const val INTEGRITY_TOKEN_INVALID = "Verifikasi perangkat gagal, mulai ulang aplikasi lalu coba lagi."
 
     fun httpError(code: Int): String = "Terjadi kesalahan: $code"
@@ -118,12 +120,15 @@ internal object CbtErrors {
         }
     }
 
-    /** The Indonesian message for a `CR-3100xx` integrity refusal, or null when this isn't one. */
-    private fun integrityRefusalMessage(errorBody: String?): String? = when (firstErrorCode(errorBody)) {
-        INTEGRITY_EMULATOR_CODE -> INTEGRITY_EMULATOR
-        INTEGRITY_DEVICE_UNTRUSTED_CODE -> INTEGRITY_DEVICE_UNTRUSTED
-        INTEGRITY_TOKEN_INVALID_CODE -> INTEGRITY_TOKEN_INVALID
-        else -> null
+    /** The Indonesian message for an `E-3100xx` integrity refusal, or null when this isn't one. */
+    private fun integrityRefusalMessage(errorBody: String?): String? {
+        val code = firstErrorCode(errorBody)
+        return when {
+            ApiErrorCode.matches(code, INTEGRITY_EMULATOR_CODE) -> INTEGRITY_EMULATOR
+            ApiErrorCode.matches(code, INTEGRITY_DEVICE_UNTRUSTED_CODE) -> INTEGRITY_DEVICE_UNTRUSTED
+            ApiErrorCode.matches(code, INTEGRITY_TOKEN_INVALID_CODE) -> INTEGRITY_TOKEN_INVALID
+            else -> null
+        }
     }
 
     /** Maps a `POST /exam-attempts/{attemptId}/integrity-violation` failure (AND-66). Never shown
