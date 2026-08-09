@@ -1,12 +1,12 @@
 package com.android.core.common.session
 
 import com.android.core.common.Resource
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.common.session.mapper.AuthMapper
 import com.android.core.common.session.model.SessionResp
 import com.android.core.common.session.remote.AuthApiService
 import com.android.core.common.session.remote.dto.request.SignOutRequest
 import kotlinx.coroutines.delay
-import org.json.JSONObject
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -81,15 +81,8 @@ class AuthRepositoryImpl(
     }
 }
 
-private fun httpErrorWithDetail(code: Int, detail: String?): String {
-    val fallback = "Terjadi kesalahan: $code"
-    if (detail.isNullOrBlank()) return fallback
-    return try {
-        JSONObject(detail).optString("message", "").ifBlank { fallback }
-    } catch (_: Exception) {
-        fallback
-    }
-}
+private fun httpErrorWithDetail(code: Int, detail: String?): String =
+    ApiErrorEnvelope.messageFor(code, detail)
 
 /**
  * Retries a suspend block with exponential backoff on IOException (network errors).

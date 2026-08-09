@@ -1,10 +1,11 @@
 package com.android.core.common.session
 
 import com.android.core.common.Resource
+import com.android.core.common.error.ApiError
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.common.session.remote.SocialAuthApiService
 import com.android.core.common.session.remote.dto.request.IdTokenBody
 import com.android.core.common.session.remote.dto.request.SocialSignInRequest
-import org.json.JSONObject
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -70,20 +71,10 @@ class SocialAuthRepositoryImpl(
 }
 
 private fun extractMessage(body: String?): String? {
-    if (body.isNullOrBlank()) return null
-    return try {
-        JSONObject(body).optString("message", "").ifBlank { null }
-    } catch (_: Exception) {
-        null
-    }
+    val envelope = ApiErrorEnvelope.parse(body)
+    return envelope.errors.firstOrNull()?.display()
+        ?: ApiError.withCode(envelope.message, envelope.code)
 }
 
-private fun httpErrorWithDetail(code: Int, detail: String?): String {
-    val fallback = "Terjadi kesalahan: $code"
-    if (detail.isNullOrBlank()) return fallback
-    return try {
-        JSONObject(detail).optString("message", "").ifBlank { fallback }
-    } catch (_: Exception) {
-        fallback
-    }
-}
+private fun httpErrorWithDetail(code: Int, detail: String?): String =
+    ApiErrorEnvelope.messageFor(code, detail)

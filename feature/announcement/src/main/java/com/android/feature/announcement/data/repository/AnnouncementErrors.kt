@@ -1,6 +1,6 @@
 package com.android.feature.announcement.data.repository
 
-import org.json.JSONObject
+import com.android.core.common.error.ApiErrorEnvelope
 
 /**
  * Feature-local error strings. Mirrors the legacy `:data` ErrorMessages the announcement repository
@@ -14,15 +14,12 @@ internal object AnnouncementErrors {
     const val UNEXPECTED_ERROR = "Terjadi kesalahan tidak terduga"
     const val PARSE_ERROR = "Gagal memproses data"
 
-    fun httpError(code: Int): String = "Terjadi kesalahan: $code"
+    fun httpError(code: Int): String = ApiErrorEnvelope.httpError(code)
 
-    fun httpErrorWithDetail(code: Int, detail: String?): String {
-        if (detail.isNullOrBlank()) return httpError(code)
-        return try {
-            val json = JSONObject(detail)
-            json.optString("message", "").ifBlank { httpError(code) }
-        } catch (_: Exception) {
-            httpError(code)
-        }
-    }
+    /**
+     * The server's own copy with its registry code appended (AND-95) — `Data tidak ditemukan
+     * (E-100005)` — so a screenshot names one specific refusal instead of a shape of refusal.
+     */
+    fun httpErrorWithDetail(code: Int, detail: String?): String =
+        ApiErrorEnvelope.messageFor(code, detail)
 }

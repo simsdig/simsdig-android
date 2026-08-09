@@ -1,12 +1,12 @@
 package com.android.feature.qrscan.data.repository
 
 import android.util.Log
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.feature.qrscan.data.mapper.toDomain
 import com.android.feature.qrscan.data.remote.QrScanApiService
 import com.android.feature.qrscan.data.remote.dto.QrScanRequest
 import com.android.feature.qrscan.domain.model.QrScanOutcome
 import com.android.feature.qrscan.domain.repository.QrScanRepository
-import org.json.JSONObject
 import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
@@ -52,24 +52,17 @@ class QrScanRepositoryImpl(
 
     /**
      * Reads the refusal off a non-2xx body. `errors[0]` is the specific one — it carries the stable
-     * `CR-<dd><nnnn>` code (the course-attendance and generic-scan block is `CR-52xxxx`) — so it
+     * `E-<dd><nnnn>` code (the course-attendance and generic-scan block is `E-52xxxx`) — so it
      * wins over the generic top-level `message`.
      */
     private fun refused(response: Response<*>): QrScanOutcome {
         val httpCode = response.code()
         val raw = response.errorBody()?.string()
 
-        val envelope = raw?.takeIf { it.isNotBlank() }?.let {
-            try {
-                JSONObject(it)
-            } catch (_: Exception) {
-                null
-            }
-        }
-        val firstError = envelope?.optJSONArray("errors")?.optJSONObject(0)
-        val code = firstError?.optString("code")?.ifBlank { null }
-        val serverMessage = firstError?.optString("message")?.ifBlank { null }
-            ?: envelope?.optString("message")?.ifBlank { null }
+        val envelope = ApiErrorEnvelope.parse(raw)
+        val firstError = envelope.errors.firstOrNull()
+        val code = firstError?.code
+        val serverMessage = firstError?.message ?: envelope.message
 
         Log.w(TAG, "scan refused http=$httpCode code=$code message=$serverMessage")
 

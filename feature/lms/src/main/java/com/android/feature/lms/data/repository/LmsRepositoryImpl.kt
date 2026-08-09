@@ -2,6 +2,7 @@ package com.android.feature.lms.data.repository
 
 import android.util.Log
 import com.android.core.common.Resource
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.question.data.QuestionMappers
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.data.mapper.toDetail
@@ -43,7 +44,6 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
 import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
@@ -97,7 +97,7 @@ class LmsRepositoryImpl(
         try {
             val response = api.getAssignmentDetail(assignmentId)
             if (!response.isSuccessful) {
-                emit(Resource.Error(httpError(response.code()))); return@flow
+                emit(Resource.Error(httpError(response))); return@flow
             }
             val detail = response.body()?.result?.toDomain()
                 ?: run { emit(Resource.Error(ERR_PARSE)); return@flow }
@@ -269,7 +269,7 @@ class LmsRepositoryImpl(
         try {
             val quizResponse = api.getQuizDetail(quizId)
             if (!quizResponse.isSuccessful) {
-                emit(Resource.Error(httpError(quizResponse.code()))); return@flow
+                emit(Resource.Error(httpError(quizResponse))); return@flow
             }
             val lastAttempt = quizResponse.body()?.result?.toDomainOrNull()?.myLastAttempt
 
@@ -379,7 +379,7 @@ class LmsRepositoryImpl(
         try {
             val response = call()
             if (!response.isSuccessful) {
-                emit(Resource.Error(httpError(response.code()))); return@flow
+                emit(Resource.Error(httpError(response))); return@flow
             }
             val body = response.body() ?: run { emit(Resource.Error(ERR_EMPTY)); return@flow }
             emit(Resource.Success(map(body)))
@@ -401,7 +401,7 @@ class LmsRepositoryImpl(
         try {
             val response = call()
             if (!response.isSuccessful) {
-                emit(Resource.Error(httpError(response.code()))); return@flow
+                emit(Resource.Error(httpError(response))); return@flow
             }
             val body = response.body() ?: run { emit(Resource.Error(ERR_EMPTY)); return@flow }
             val mapped = require(body) ?: run { emit(Resource.Error(ERR_PARSE)); return@flow }
@@ -420,7 +420,7 @@ class LmsRepositoryImpl(
         try {
             val response = call()
             if (response.isSuccessful) emit(Resource.Success(Unit))
-            else emit(Resource.Error(httpError(response.code())))
+            else emit(Resource.Error(httpError(response)))
         } catch (e: IOException) {
             emit(Resource.Error(ERR_CONNECTION))
         } catch (e: HttpException) {
@@ -432,8 +432,8 @@ class LmsRepositoryImpl(
 
     /**
      * Log the failed step (HTTP code + raw body) and build a user message. The envelope's
-     * `errors[0]` is the specific one — it carries the stable `CR-<dd><nnnn>` code (assignment
-     * domain block is `CR-16xxxx`) and the field-level message — so it wins over the generic
+     * `errors[0]` is the specific one — it carries the stable `E-<dd><nnnn>` code (assignment
+     * domain block is `E-16xxxx`) and the field-level message — so it wins over the generic
      * top-level `message`. The failing [step] and both codes are appended for triage.
      */
     private fun stepError(step: String, response: Response<*>, fallback: String): String {
@@ -441,21 +441,24 @@ class LmsRepositoryImpl(
         val raw = response.errorBody()?.string()
         Log.e(TAG, "$step FAILED code=$httpCode body=$raw")
 
-        val envelope = raw?.takeIf { it.isNotBlank() }?.let {
-            try {
-                JSONObject(it)
-            } catch (_: Exception) {
-                null
-            }
-        }
-        val firstError = envelope?.optJSONArray("errors")?.optJSONObject(0)
-        val errorCode = firstError?.optString("code", "")?.ifBlank { null }
-        val serverMsg = firstError?.optString("message", "")?.ifBlank { null }
-            ?: envelope?.optString("message", "")?.ifBlank { null }
+        val envelope = ApiErrorEnvelope.parse(raw)
+        val firstError = envelope.errors.firstOrNull()
+        val errorCode = firstError?.code
+        val serverMsg = firstError?.message ?: envelope.message
 
         if (errorCode != null) Log.e(TAG, "$step error code=$errorCode message=$serverMsg")
         val trace = listOfNotNull(step, errorCode, httpCode.toString()).joinToString(" ")
         return "${serverMsg ?: fallback} ($trace)"
+    }
+
+    /**
+     * The refusal as the server explained it, with its registry code appended (AND-95). Reading the
+     * body matters here: without it a 400 on a quiz or a submission reached the reader as a generic
+     * "terjadi kesalahan" that named neither the reason nor the code to report.
+     */
+    private fun httpError(response: Response<*>): String {
+        val raw = runCatching { response.errorBody()?.string() }.getOrNull()
+        return ApiErrorEnvelope.parse(raw).displayMessage(httpError(response.code()))
     }
 
     private fun httpError(code: Int): String = when (code) {

@@ -1,6 +1,7 @@
 package com.android.feature.lms.data.repository
 
 import com.android.core.common.Resource
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.feature.lms.data.mapper.toDetail
 import com.android.feature.lms.data.mapper.toDomain
 import com.android.feature.lms.data.remote.TeacherLmsApiService
@@ -80,7 +81,7 @@ class TeacherLmsRepositoryImpl(
         try {
             val response = call()
             if (!response.isSuccessful) {
-                emit(Resource.Error(httpError(response.code()))); return@flow
+                emit(Resource.Error(httpError(response))); return@flow
             }
             val body = response.body() ?: run { emit(Resource.Error(ERR_EMPTY)); return@flow }
             emit(Resource.Success(map(body)))
@@ -102,7 +103,7 @@ class TeacherLmsRepositoryImpl(
         try {
             val response = call()
             if (!response.isSuccessful) {
-                emit(Resource.Error(httpError(response.code()))); return@flow
+                emit(Resource.Error(httpError(response))); return@flow
             }
             val body = response.body() ?: run { emit(Resource.Error(ERR_EMPTY)); return@flow }
             val mapped = require(body) ?: run { emit(Resource.Error(ERR_PARSE)); return@flow }
@@ -126,7 +127,7 @@ class TeacherLmsRepositoryImpl(
         try {
             val response = call()
             if (!response.isSuccessful) {
-                val message = if (response.code() == 404) ERR_EXPORT_UNAVAILABLE else httpError(response.code())
+                val message = if (response.code() == 404) ERR_EXPORT_UNAVAILABLE else httpError(response)
                 emit(Resource.Error(message)); return@flow
             }
             val body = response.body() ?: run { emit(Resource.Error(ERR_EMPTY)); return@flow }
@@ -153,6 +154,16 @@ class TeacherLmsRepositoryImpl(
         "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         "csv" -> "text/csv"
         else -> "application/octet-stream"
+    }
+
+    /**
+     * The refusal as the server explained it, with its registry code appended (AND-95). Reading the
+     * body matters here: without it a 400 on a quiz or a submission reached the reader as a generic
+     * "terjadi kesalahan" that named neither the reason nor the code to report.
+     */
+    private fun httpError(response: Response<*>): String {
+        val raw = runCatching { response.errorBody()?.string() }.getOrNull()
+        return ApiErrorEnvelope.parse(raw).displayMessage(httpError(response.code()))
     }
 
     private fun httpError(code: Int): String = when (code) {

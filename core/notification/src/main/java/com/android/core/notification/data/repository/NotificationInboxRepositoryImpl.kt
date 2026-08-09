@@ -2,6 +2,7 @@ package com.android.core.notification.data.repository
 
 import android.util.Log
 import com.android.core.common.Resource
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.notification.data.remote.NotificationInboxApiService
 import com.android.core.notification.data.remote.dto.NotificationItemDto
 import com.android.core.notification.data.remote.dto.SetReadRequest
@@ -27,7 +28,8 @@ class NotificationInboxRepositoryImpl(
         try {
             val response = apiService.getNotifications(page = page, limit = limit)
             if (!response.isSuccessful) {
-                emit(Resource.Error(httpError(response.code())))
+                val raw = runCatching { response.errorBody()?.string() }.getOrNull()
+                emit(Resource.Error(ApiErrorEnvelope.parse(raw).displayMessage(httpError(response.code()))))
                 return@flow
             }
             val body = response.body()

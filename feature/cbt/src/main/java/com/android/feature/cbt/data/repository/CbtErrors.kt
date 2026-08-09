@@ -1,8 +1,9 @@
 package com.android.feature.cbt.data.repository
 
+import com.android.core.common.error.ApiError
 import com.android.core.common.error.ApiErrorCode
+import com.android.core.common.error.ApiErrorEnvelope
 import kotlinx.coroutines.delay
-import org.json.JSONObject
 import java.io.IOException
 
 /**
@@ -86,17 +87,18 @@ internal object CbtErrors {
     const val INTEGRITY_TOKEN_INVALID_CODE = "E-310049"
     const val INTEGRITY_TOKEN_INVALID = "Verifikasi perangkat gagal, mulai ulang aplikasi lalu coba lagi."
 
-    fun httpError(code: Int): String = "Terjadi kesalahan: $code"
+    fun httpError(code: Int): String = ApiErrorEnvelope.httpError(code)
 
-    fun httpErrorWithDetail(code: Int, detail: String?): String {
-        if (detail.isNullOrBlank()) return httpError(code)
-        return try {
-            val json = JSONObject(detail)
-            json.optString("message", "").ifBlank { httpError(code) }
-        } catch (_: Exception) {
-            httpError(code)
-        }
-    }
+    /**
+     * The server's own copy with its registry code appended (AND-95) — `Ujian tidak ditemukan
+     * (E-310004)` — so a screenshot names one specific refusal instead of a shape of refusal.
+     *
+     * The fixed messages above stay as they are: they exist because several distinct guards answer
+     * with the same status and the same unhelpful server copy, so the app says something better.
+     * This is the path for everything that has no dedicated wording.
+     */
+    fun httpErrorWithDetail(code: Int, detail: String?): String =
+        ApiErrorEnvelope.messageFor(code, detail)
 
     /**
      * Maps a `POST /exams/{examId}/attempts` guard failure to a distinct, actionable Indonesian
@@ -104,20 +106,19 @@ internal object CbtErrors {
      * only the passcode guard is field-level (`field: "passcode"`), so that's what distinguishes it
      * from the other two, which share one generic "not available right now" message.
      */
-    fun attemptStartMessage(code: Int, errorBody: String?): String {
+    fun attemptStartMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
         // Checked ahead of the status code: the integrity refusals (AND-66) reuse 403 and 400,
         // which already carry the surface and passcode guards, so only the registry code tells them
         // apart.
-        integrityRefusalMessage(errorBody)?.let { return it }
-
-        return when (code) {
-            404 -> NOT_ROSTERED
-            400 -> if (firstErrorField(errorBody) == "passcode") WRONG_PASSCODE else EXAM_NOT_AVAILABLE
-            403 -> SURFACE_NOT_ALLOWED
-            409 -> DEVICE_CONFLICT
-            401 -> SESSION_EXPIRED
-            else -> httpErrorWithDetail(code, errorBody)
-        }
+        integrityRefusalMessage(errorBody)
+            ?: when (code) {
+                404 -> NOT_ROSTERED
+                400 -> if (firstErrorField(errorBody) == "passcode") WRONG_PASSCODE else EXAM_NOT_AVAILABLE
+                403 -> SURFACE_NOT_ALLOWED
+                409 -> DEVICE_CONFLICT
+                401 -> SESSION_EXPIRED
+                else -> httpErrorWithDetail(code, errorBody)
+            }
     }
 
     /** The Indonesian message for an `E-3100xx` integrity refusal, or null when this isn't one. */
@@ -133,101 +134,105 @@ internal object CbtErrors {
 
     /** Maps a `POST /exam-attempts/{attemptId}/integrity-violation` failure (AND-66). Never shown
      *  to the student — the report is fire-and-forget, same as the camera/mic/location calls. */
-    fun integrityViolationErrorMessage(code: Int, errorBody: String?): String = when (code) {
+    fun integrityViolationErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
         400, 403, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
-    }
+    } }
 
     /** Maps a `GET /exams/{examId}` failure (AND-48 detail screen) to a distinct Indonesian message. */
-    fun examDetailErrorMessage(code: Int, errorBody: String?): String = when (code) {
+    fun examDetailErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
         403 -> EXAM_NOT_ROSTERED_DETAIL
         404 -> EXAM_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
-    }
+    } }
 
     /** Maps a `GET /exam-attempts/{attemptId}` failure (AND-49 runner) to a distinct Indonesian message. */
-    fun examAttemptErrorMessage(code: Int, errorBody: String?): String = when (code) {
+    fun examAttemptErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
         403, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
-    }
+    } }
 
     /** Maps a `PATCH /exam-attempts/{attemptId}` failure (AND-50 autosave) to a distinct Indonesian message. */
-    fun saveAnswersErrorMessage(code: Int, errorBody: String?): String = when (code) {
+    fun saveAnswersErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
         400 -> ATTEMPT_CLOSED
         403, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
-    }
+    } }
 
     /** Maps a `POST /exam-attempts/{attemptId}/submit` failure (AND-50) to a distinct Indonesian message. */
-    fun submitErrorMessage(code: Int, errorBody: String?): String = when (code) {
+    fun submitErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
         400 -> ATTEMPT_CLOSED
         403, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
-    }
+    } }
 
     /** Maps a `POST /exam-attempts/{attemptId}/app-switch` failure (AND-51) to a distinct Indonesian message. */
-    fun appSwitchErrorMessage(code: Int, errorBody: String?): String = when (code) {
+    fun appSwitchErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
         400 -> ATTEMPT_CLOSED
         403, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
-    }
+    } }
 
     /** Maps a `POST /exam-attempts/{attemptId}/camera` failure (AND-52) to a distinct Indonesian
      *  message. 403 is a benign "cameraMode is OFF" signal, distinguishable from a real 404 (the
      *  attempt itself doesn't exist/isn't this student's) only by status code. */
-    fun cameraFrameErrorMessage(code: Int, errorBody: String?): String = when (code) {
+    fun cameraFrameErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
         403 -> CAMERA_CAPTURE_DISABLED
         400, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
-    }
+    } }
 
     /** Maps a `GET /exam-attempts/{attemptId}/mic` failure (AND-52) to a distinct Indonesian message. */
-    fun microphoneStateErrorMessage(code: Int, errorBody: String?): String = when (code) {
+    fun microphoneStateErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
         403, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
-    }
+    } }
 
     /** Maps a `POST /exam-attempts/{attemptId}/audio` failure (AND-52) to a distinct Indonesian
      *  message. 403 is a benign "not currently unmuted" signal (a local mute-state race, since the
      *  client only records after its own poll says unmuted). */
-    fun audioChunkErrorMessage(code: Int, errorBody: String?): String = when (code) {
+    fun audioChunkErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
         403 -> AUDIO_CAPTURE_DISABLED
         400, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
-    }
+    } }
 
     /** Maps a `POST /exam-attempts/{attemptId}/location` failure (AND-53) to an Indonesian message.
      *  Never surfaced to the student (the report is logged and silently skipped on failure, same as
      *  camera/mic capture) — kept only for consistent logging. */
-    fun locationReportErrorMessage(code: Int, errorBody: String?): String = when (code) {
+    fun locationReportErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
         400, 403, 404 -> EXAM_ATTEMPT_NOT_FOUND
         401 -> SESSION_EXPIRED
         else -> httpErrorWithDetail(code, errorBody)
+    } }
+
+    /**
+     * Stamps the server's registry code onto copy the app wrote itself (AND-95).
+     *
+     * The fixed messages above replace server wording that is too generic to act on, but the
+     * refusal underneath is still one specific registry entry — and that is exactly what a support
+     * screenshot needs. `httpErrorWithDetail` already carries its own code, and the stamping is
+     * idempotent, so wrapping a whole `when` is safe.
+     */
+    private inline fun withCode(errorBody: String?, message: () -> String): String {
+        val text = message()
+        return ApiError.withCode(text, firstErrorCode(errorBody)) ?: text
     }
 
-    private fun firstErrorField(errorBody: String?): String? = firstErrorAttribute(errorBody, "field")
+    private fun firstErrorField(errorBody: String?): String? =
+        ApiErrorEnvelope.parse(errorBody).errors.firstOrNull()?.field
 
-    private fun firstErrorCode(errorBody: String?): String? = firstErrorAttribute(errorBody, "code")
-
-    private fun firstErrorAttribute(errorBody: String?, attribute: String): String? {
-        if (errorBody.isNullOrBlank()) return null
-        return try {
-            val errors = JSONObject(errorBody).optJSONArray("errors") ?: return null
-            if (errors.length() == 0) return null
-            errors.getJSONObject(0).optString(attribute, "").ifBlank { null }
-        } catch (_: Exception) {
-            null
-        }
-    }
+    private fun firstErrorCode(errorBody: String?): String? =
+        ApiErrorEnvelope.parse(errorBody).errors.firstOrNull()?.code
 }
 
 /**

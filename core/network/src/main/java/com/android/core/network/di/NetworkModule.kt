@@ -1,5 +1,6 @@
 package com.android.core.network.di
 
+import com.android.core.network.ApiErrorInterceptor
 import com.android.core.network.AuthInterceptor
 import com.android.core.network.BuildConfig
 import com.android.core.network.DynamicBaseUrlInterceptor
@@ -44,6 +45,7 @@ val networkModule = module {
             .addInterceptor(get<DynamicBaseUrlInterceptor>())
             .addInterceptor(get<AuthInterceptor>())
             .addInterceptor(loggingInterceptor)
+            .addInterceptor(get<ApiErrorInterceptor>())
             .authenticator(get<TokenAuthenticator>())
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -161,6 +163,8 @@ val networkModule = module {
     // Shared by every client below: it restores the school host from disk when SchoolProvider is
     // empty (process death), so one restore serves all of them.
     single { DynamicBaseUrlInterceptor(authPreferences = get()) }
+
+    single { ApiErrorInterceptor(authPreferences = get()) }
 
     single { TokenAuthenticator(get()) }
 

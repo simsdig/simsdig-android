@@ -1,9 +1,10 @@
 package com.android.core.common.session
 
 import com.android.core.common.Resource
+import com.android.core.common.error.ApiError
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.common.session.remote.ChangePasswordApiService
 import com.android.core.common.session.remote.dto.request.ChangePasswordRequest
-import org.json.JSONObject
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -70,18 +71,9 @@ class ChangePasswordRepositoryImpl(
  * back to `message`; returns null when the body cannot be parsed.
  */
 private fun parseErrorMessage(body: String?): String? {
-    if (body.isNullOrBlank()) return null
-    return try {
-        val json = JSONObject(body)
-        val errors = json.optJSONArray("errors")
-        if (errors != null && errors.length() > 0) {
-            val fieldMessage = errors.optJSONObject(0)?.optString("message").orEmpty()
-            if (fieldMessage.isNotBlank()) return fieldMessage
-        }
-        json.optString("message").ifBlank { null }
-    } catch (_: Exception) {
-        null
-    }
+    val envelope = ApiErrorEnvelope.parse(body)
+    envelope.errors.firstOrNull()?.display()?.let { return it }
+    return ApiError.withCode(envelope.message, envelope.code)
 }
 
-private fun httpFallback(code: Int): String = "Terjadi kesalahan: $code"
+private fun httpFallback(code: Int): String = ApiErrorEnvelope.httpError(code)
