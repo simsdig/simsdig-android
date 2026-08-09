@@ -2,6 +2,8 @@ package com.android.feature.directory.data.repository
 
 import com.android.core.common.FieldError
 import com.android.core.common.Resource
+import com.android.core.common.error.ApiError
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.common.user.remote.dto.request.CurrentUserRequest
 import com.android.feature.directory.data.mapper.directoryKindOf
 import com.android.feature.directory.data.mapper.toDomain
@@ -14,12 +16,11 @@ import com.android.feature.directory.domain.model.DirectoryPage
 import com.android.feature.directory.domain.model.DirectoryUserDetail
 import com.android.feature.directory.domain.repository.DirectoryRepository
 import com.google.gson.Gson
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import org.json.JSONObject
 import retrofit2.HttpException
 import retrofit2.Response
-import java.io.IOException
 
 class DirectoryRepositoryImpl(
     private val api: DirectoryApiService,
@@ -197,19 +198,12 @@ class DirectoryRepositoryImpl(
         return httpError(response.code())
     }
 
-    private fun parseErrorDetail(rawJson: String): String? = try {
-        val envelope = JSONObject(rawJson)
-        val fieldMessages = envelope.optJSONArray("errors")?.let { errors ->
-            (0 until errors.length()).mapNotNull { i ->
-                errors.optJSONObject(i)?.optString("message")?.takeIf { it.isNotBlank() }
-            }
-        }.orEmpty()
-        when {
-            fieldMessages.isNotEmpty() -> fieldMessages.distinct().joinToString("\n")
-            else -> envelope.optString("message").takeIf { it.isNotBlank() }
-        }
-    } catch (e: Exception) {
-        null
+    /** Every entry's message carries its registry code (AND-95), so a screenshot is diagnosable. */
+    private fun parseErrorDetail(rawJson: String): String? {
+        val envelope = ApiErrorEnvelope.parse(rawJson)
+        val messages = envelope.errors.mapNotNull { it.display() }.distinct()
+        if (messages.isNotEmpty()) return messages.joinToString("\n")
+        return ApiError.withCode(envelope.message, envelope.code)
     }
 
     /**
@@ -218,17 +212,8 @@ class DirectoryRepositoryImpl(
      * field and a message are dropped — they have nowhere to land and are already covered by the
      * banner [parseErrorDetail] builds.
      */
-    private fun parseFieldErrors(rawJson: String): List<FieldError> = try {
-        val errors = JSONObject(rawJson).optJSONArray("errors")
-        (0 until (errors?.length() ?: 0)).mapNotNull { i ->
-            val entry = errors?.optJSONObject(i) ?: return@mapNotNull null
-            val field = entry.optString("field").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            val message = entry.optString("message").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-            FieldError(field = field, message = message)
-        }
-    } catch (e: Exception) {
-        emptyList()
-    }
+    private fun parseFieldErrors(rawJson: String): List<FieldError> =
+        ApiErrorEnvelope.parse(rawJson).toFieldErrors()
 
     private fun messageForThrowable(throwable: Throwable): String = when (throwable) {
         is IOException -> ERR_CONNECTION

@@ -1,7 +1,7 @@
 package com.android.feature.jadwal.data.repository
 
+import com.android.core.common.error.ApiErrorEnvelope
 import kotlinx.coroutines.delay
-import org.json.JSONObject
 import java.io.IOException
 
 /**
@@ -20,17 +20,14 @@ internal object JadwalErrors {
      */
     const val SCOPE_UNRESOLVED = "Gagal memuat data pengguna, jadwal tidak dapat ditampilkan"
 
-    fun httpError(code: Int): String = "Terjadi kesalahan: $code"
+    fun httpError(code: Int): String = ApiErrorEnvelope.httpError(code)
 
-    fun httpErrorWithDetail(code: Int, detail: String?): String {
-        if (detail.isNullOrBlank()) return httpError(code)
-        return try {
-            val json = JSONObject(detail)
-            json.optString("message", "").ifBlank { httpError(code) }
-        } catch (_: Exception) {
-            httpError(code)
-        }
-    }
+    /**
+     * The server's own copy with its registry code appended (AND-95) — `Data tidak ditemukan
+     * (E-100005)` — so a screenshot names one specific refusal instead of a shape of refusal.
+     */
+    fun httpErrorWithDetail(code: Int, detail: String?): String =
+        ApiErrorEnvelope.messageFor(code, detail)
 }
 
 /**

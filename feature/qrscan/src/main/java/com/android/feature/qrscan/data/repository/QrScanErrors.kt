@@ -1,5 +1,6 @@
 package com.android.feature.qrscan.data.repository
 
+import com.android.core.common.error.ApiError
 import com.android.core.common.error.ApiErrorCode
 import com.android.feature.qrscan.domain.model.QrScanRefusal
 
@@ -47,8 +48,18 @@ internal object QrScanErrors {
     /**
      * Maps an envelope code to a refusal. [serverMessage] is only used for codes this build does
      * not know; [httpCode] decides recoverability in that same case.
+     *
+     * The wording below replaces the server's, so the code is stamped back on afterwards (AND-95) —
+     * a scan that "just does not work" is four different refusals, and the screenshot has to say
+     * which.
      */
-    fun refusalFor(code: String?, serverMessage: String?, httpCode: Int?): QrScanRefusal = when {
+    fun refusalFor(code: String?, serverMessage: String?, httpCode: Int?): QrScanRefusal =
+        rawRefusalFor(code, serverMessage, httpCode).withCode(code)
+
+    private fun QrScanRefusal.withCode(code: String?): QrScanRefusal =
+        copy(message = ApiError.withCode(message, code) ?: message)
+
+    private fun rawRefusalFor(code: String?, serverMessage: String?, httpCode: Int?): QrScanRefusal = when {
         ApiErrorCode.matches(code, PAYLOAD_UNRECOGNISED) -> QrScanRefusal(
             code = code,
             message = "Kode ini bukan kode SIMSDIG. Arahkan ke kode dari layar guru.",

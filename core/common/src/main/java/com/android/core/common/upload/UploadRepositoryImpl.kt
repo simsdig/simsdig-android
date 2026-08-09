@@ -1,8 +1,8 @@
 package com.android.core.common.upload
 
 import com.android.core.common.Resource
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.common.upload.remote.PresignedApiService
-import org.json.JSONObject
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -45,33 +45,15 @@ internal class UploadRepositoryImpl(
      * 400", which is how the attendance photo went on failing silently.
      */
     private fun httpErrorWithDetail(code: Int, detail: String?): String {
-        val fallback = "Terjadi kesalahan: $code"
-        if (detail.isNullOrBlank()) return fallback
-        return try {
-            val json = JSONObject(detail)
-            val envelope = json.optString("message", "").trim()
-            val fields = json.optJSONArray("errors")?.let { errors ->
-                (0 until errors.length()).mapNotNull { index ->
-                    errors.optJSONObject(index)?.let { entry ->
-                        val field = entry.optString("field", "").trim()
-                        val message = entry.optString("message", "").trim()
-                        when {
-                            message.isBlank() -> null
-                            field.isBlank() || field == "_root" -> message
-                            else -> "$field: $message"
-                        }
-                    }
-                }.distinct()
-            }.orEmpty()
-
-            (listOf(envelope) + fields)
-                .filter { it.isNotBlank() }
-                .distinct()
-                .joinToString(" — ")
-                .ifBlank { fallback }
-        } catch (_: Exception) {
-            fallback
+        val envelope = ApiErrorEnvelope.parse(detail)
+        val fields = envelope.fieldErrors.mapNotNull { error ->
+            // The offending field is named here, unlike everywhere else: the caller of /presigned is
+            // the app itself, so "fileType: ..." is the only thing that says which argument was wrong.
+            error.display()?.let { "${error.field}: $it" }
         }
+        val shown = (envelope.rootErrors.mapNotNull { it.display() } + fields).distinct()
+        if (shown.isNotEmpty()) return shown.joinToString(" — ")
+        return envelope.displayMessage(ApiErrorEnvelope.httpError(code))
     }
 
     private companion object {

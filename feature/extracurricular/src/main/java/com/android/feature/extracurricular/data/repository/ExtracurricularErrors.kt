@@ -1,7 +1,7 @@
 package com.android.feature.extracurricular.data.repository
 
+import com.android.core.common.error.ApiErrorEnvelope
 import kotlinx.coroutines.delay
-import org.json.JSONObject
 import java.io.IOException
 
 /**
@@ -21,27 +21,19 @@ internal object ExtracurricularErrors {
     /** A row the student projection handed over: shown, but with no id to address a write to. */
     const val MEMBER_NOT_EDITABLE = "Data anggota belum lengkap, muat ulang halaman"
 
-    fun httpError(code: Int): String = "Terjadi kesalahan: $code"
+    fun httpError(code: Int): String = ApiErrorEnvelope.httpError(code)
 
-    fun httpErrorWithDetail(code: Int, detail: String?): String {
-        if (detail.isNullOrBlank()) return httpError(code)
-        return try {
-            val json = JSONObject(detail)
-            // A validation failure puts English boilerplate ("Invalid request parameters or request
-            // body.") in `message` and the field-level Indonesian text in `errors[0]`. Every other
-            // error already answers in Indonesian at the top level, so only 400 looks deeper.
-            val fieldMessage = if (code == 400) json.firstErrorMessage() else null
-            fieldMessage ?: json.optString("message", "").ifBlank { httpError(code) }
-        } catch (_: Exception) {
-            httpError(code)
-        }
-    }
-
-    private fun JSONObject.firstErrorMessage(): String? =
-        optJSONArray("errors")
-            ?.optJSONObject(0)
-            ?.optString("message", "")
-            ?.takeIf { it.isNotBlank() }
+    /**
+     * The server's own copy with its registry code appended (AND-95) — `Data tidak ditemukan
+     * (E-100005)` — so a screenshot names one specific refusal instead of a shape of refusal.
+     *
+     * The shared reader already prefers `errors[]` over the envelope `message`, which is what the
+     * 400-only special case here used to do by hand: a validation failure puts English boilerplate
+     * ("Invalid request parameters or request body.") at the top level and the Indonesian
+     * field-level text in `errors[0]`.
+     */
+    fun httpErrorWithDetail(code: Int, detail: String?): String =
+        ApiErrorEnvelope.messageFor(code, detail)
 }
 
 /**

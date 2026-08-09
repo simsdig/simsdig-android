@@ -1,7 +1,7 @@
 package com.android.feature.attendance.data.repository
 
+import com.android.core.common.error.ApiErrorEnvelope
 import kotlinx.coroutines.delay
-import org.json.JSONObject
 import java.io.IOException
 
 /**
@@ -29,36 +29,20 @@ internal object ErrorMessages {
     const val UNEXPECTED_ERROR = "Terjadi kesalahan tidak terduga"
     const val PARSE_ERROR = "Gagal memproses data"
 
-    fun httpError(code: Int): String = "Terjadi kesalahan: $code"
+    fun httpError(code: Int): String = ApiErrorEnvelope.httpError(code)
 
     /**
-     * The server's own explanation for a refusal, envelope message plus field-level detail.
+     * The server's own explanation for a refusal, with the registry code appended (AND-95):
+     * `Foto wajib untuk alasan ini. (E-170012)`.
      *
      * `errors[]` is where the API puts the reason a request was rejected — it's guaranteed non-empty
      * on any error response — and this used to read only `message`, which on a 422 is often just the
      * generic status text. So every validation failure reached the reader as "Terjadi kesalahan: 422"
-     * with nothing to act on, and nothing to report either.
+     * with nothing to act on, and nothing to report either. The generic envelope line is now dropped
+     * whenever `errors[]` has something specific to say, rather than prefixed to it.
      */
-    fun httpErrorWithDetail(code: Int, detail: String?): String {
-        if (detail.isNullOrBlank()) return httpError(code)
-        return try {
-            val json = JSONObject(detail)
-            val envelope = json.optString("message", "").trim()
-            val fields = json.optJSONArray("errors")?.let { errors ->
-                (0 until errors.length())
-                    .mapNotNull { errors.optJSONObject(it)?.optString("message")?.trim()?.ifBlank { null } }
-                    .distinct()
-            }.orEmpty()
-
-            (listOf(envelope) + fields)
-                .filter { it.isNotBlank() }
-                .distinct()
-                .joinToString(" — ")
-                .ifBlank { httpError(code) }
-        } catch (_: Exception) {
-            httpError(code)
-        }
-    }
+    fun httpErrorWithDetail(code: Int, detail: String?): String =
+        ApiErrorEnvelope.messageFor(code, detail)
 }
 
 /**

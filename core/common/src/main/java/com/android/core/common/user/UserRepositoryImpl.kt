@@ -7,6 +7,8 @@ import com.android.core.common.session.AuthPreferences
 import com.android.core.common.user.remote.UserApiService
 import com.android.core.common.Resource
 import com.android.core.common.FieldError
+import com.android.core.common.error.ApiError
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.common.cache.SessionScopedValue
 import com.android.core.common.user.model.CurrentUser
 import com.android.core.common.user.model.UpdateCurrentUserRequest
@@ -17,7 +19,6 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import android.util.Log
 import kotlinx.coroutines.delay
-import org.json.JSONObject
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -164,26 +165,12 @@ class UserRepositoryImpl(
      * user-facing Indonesian text) over the generic top-level one for display.
      */
     private fun parseBackendError(raw: String?): Pair<String?, List<FieldError>> {
-        if (raw.isNullOrBlank()) return null to emptyList()
-        return try {
-            val json = JSONObject(raw)
-            val topMessage = json.optString("message", "").ifBlank { null }
-            val errorsArray = json.optJSONArray("errors")
-            val fieldErrors = buildList {
-                if (errorsArray != null) {
-                    for (i in 0 until errorsArray.length()) {
-                        val e = errorsArray.getJSONObject(i)
-                        val field = e.optString("field", "")
-                        val msg = e.optString("message", "")
-                        if (field.isNotBlank() && msg.isNotBlank()) add(FieldError(field, msg))
-                    }
-                }
-            }
-            val message = fieldErrors.firstOrNull()?.message ?: topMessage
-            message to fieldErrors
-        } catch (parseEx: Exception) {
-            null to emptyList()
-        }
+        val envelope = ApiErrorEnvelope.parse(raw)
+        val fieldErrors = envelope.toFieldErrors()
+        val message = fieldErrors.firstOrNull()?.message
+            ?: envelope.rootErrors.firstOrNull()?.display()
+            ?: ApiError.withCode(envelope.message, envelope.code)
+        return message to fieldErrors
     }
 
     override fun clearCache() {

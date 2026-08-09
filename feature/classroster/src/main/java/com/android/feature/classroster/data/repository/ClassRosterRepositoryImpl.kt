@@ -1,6 +1,8 @@
 package com.android.feature.classroster.data.repository
 
 import com.android.core.common.Resource
+import com.android.core.common.error.ApiError
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.feature.classroster.data.mapper.toDomain
 import com.android.feature.classroster.data.remote.ClassRosterApiService
 import com.android.feature.classroster.data.remote.dto.AssignStudentsRequestDto
@@ -11,12 +13,11 @@ import com.android.feature.classroster.domain.model.ClassDetail
 import com.android.feature.classroster.domain.model.SchoolClass
 import com.android.feature.classroster.domain.model.UnassignStudentStatus
 import com.android.feature.classroster.domain.repository.ClassRosterRepository
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import org.json.JSONObject
 import retrofit2.HttpException
 import retrofit2.Response
-import java.io.IOException
 
 class ClassRosterRepositoryImpl(
     private val api: ClassRosterApiService,
@@ -121,21 +122,16 @@ class ClassRosterRepositoryImpl(
         return httpError(response.code())
     }
 
-    private fun parseErrorDetail(rawJson: String): String? = try {
-        val envelope = JSONObject(rawJson)
-        // Each entry carries a human-readable `message`; field-less (envelope-level) errors use
-        // field "_root" but still have a meaningful message, so no field filtering is needed.
-        val fieldMessages = envelope.optJSONArray("errors")?.let { errors ->
-            (0 until errors.length()).mapNotNull { i ->
-                errors.optJSONObject(i)?.optString("message")?.takeIf { it.isNotBlank() }
-            }
-        }.orEmpty()
-        when {
-            fieldMessages.isNotEmpty() -> fieldMessages.distinct().joinToString("\n")
-            else -> envelope.optString("message").takeIf { it.isNotBlank() }
-        }
-    } catch (e: Exception) {
-        null
+    /**
+     * Each entry carries a human-readable `message` and its registry code (AND-95); field-less
+     * (envelope-level) errors use field "_root" but still have a meaningful message, so no field
+     * filtering is needed.
+     */
+    private fun parseErrorDetail(rawJson: String): String? {
+        val envelope = ApiErrorEnvelope.parse(rawJson)
+        val messages = envelope.errors.mapNotNull { it.display() }.distinct()
+        if (messages.isNotEmpty()) return messages.joinToString("\n")
+        return ApiError.withCode(envelope.message, envelope.code)
     }
 
     private fun httpError(code: Int): String = when (code) {

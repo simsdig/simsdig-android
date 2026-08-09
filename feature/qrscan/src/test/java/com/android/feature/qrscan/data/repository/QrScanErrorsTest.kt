@@ -93,18 +93,22 @@ class QrScanErrorsTest {
             httpCode = 400,
         )
 
-        assertEquals("Kode dari fitur baru ditolak", refusal.message)
+        // The server's own copy survives, and the code it came with is still named — that is the
+        // whole point of the suffix for a refusal this build has never heard of (AND-95).
+        assertEquals("Kode dari fitur baru ditolak (E-529999)", refusal.message)
         assertTrue("an unknown 400 should still be re-aimable", refusal.recoverable)
     }
 
     @Test
     fun `a server still on the old CR- prefix is recognised the same way`() {
         // Core renames the prefix in CR-641 (AND-94); a build in the field can meet either side of
-        // that deploy, and a stale code has to stay re-aimable on both.
+        // that deploy, and a stale code has to stay re-aimable on both. The suffix quotes the code
+        // as the server sent it, so only that part differs.
         val legacy = QrScanErrors.refusalFor("CR-520006", serverMessage = "pesan server", httpCode = 400)
         val current = QrScanErrors.refusalFor(QrScanErrors.CODE_STALE, "pesan server", 400)
 
-        assertEquals(current.message, legacy.message)
+        assertEquals(current.message.substringBefore(" ("), legacy.message.substringBefore(" ("))
+        assertTrue(legacy.message, legacy.message.endsWith("(CR-520006)"))
         assertTrue(legacy.recoverable)
     }
 
