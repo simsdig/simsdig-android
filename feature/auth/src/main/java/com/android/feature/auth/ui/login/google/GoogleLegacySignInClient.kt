@@ -35,22 +35,28 @@ class GoogleLegacySignInClient(
                 .getResult(ApiException::class.java)
             val idToken = account?.idToken
             if (idToken.isNullOrBlank()) {
+                Log.w(TAG, "$STAGE Play Services returned an account with no ID token")
                 GoogleIdResult.Error(EMPTY_TOKEN)
             } else {
+                Log.d(TAG, "$STAGE got an ID token, handing it to the exchange")
                 GoogleIdResult.Success(idToken)
             }
         } catch (e: ApiException) {
             if (e.statusCode == GoogleSignInStatusCodes.SIGN_IN_CANCELLED) {
+                Log.d(TAG, "$STAGE dismissed by the user")
                 GoogleIdResult.Cancelled
             } else {
-                Log.w(TAG, "Legacy Google sign-in failed: ${e.statusCode}", e)
+                Log.w(TAG, "$STAGE failed: ${e.statusCode}", e)
                 GoogleIdResult.Error("$SIGN_IN_FAILED (${e.statusCode})")
             }
         }
     }
 
     private companion object {
-        const val TAG = "GoogleLegacySignInClient"
+        // Same tag and stage as GoogleIdTokenClient — this is the same stage, reached by the other
+        // route, and a capture should read as one flow (AND-101).
+        const val TAG = "GoogleSignIn"
+        const val STAGE = "[1/3 legacy-play-services]"
         const val EMPTY_TOKEN = "Token Google kosong"
         const val SIGN_IN_FAILED = "Gagal masuk dengan Google"
     }

@@ -28,26 +28,41 @@ sealed interface GoogleIdResult {
  * UX: the first pass filters to already-authorized accounts with auto-select enabled (frictionless
  * returning-user sign-in / Credential Manager bottom sheet); if no such account exists it falls back
  * to a second pass listing every Google account on the device.
+ *
+ * This is stage 1 of three, and logs under the shared [TAG] every other stage uses (AND-101): the
+ * sign-in is intermittently failing for reasons outside the known buckets, and `adb logcat -s
+ * GoogleSignIn` on a `productionDebug` build has to say which stage broke before anyone can guess
+ * at why. Never logs the ID token itself — it is a credential.
  */
 class GoogleIdTokenClient(
     private val webClientId: String
 ) {
 
     suspend fun getIdToken(context: Context): GoogleIdResult {
+        Log.d(TAG, "$STAGE requesting a Google ID token")
+
         // Pass 1: returning users (authorized accounts only), allow auto sign-in.
         val authorized = requestToken(
             context = context,
             filterByAuthorizedAccounts = true,
             autoSelect = true
         )
-        if (authorized !is GoogleIdResult.NoAccount) return authorized
+        if (authorized !is GoogleIdResult.NoAccount) return authorized.also { log(it) }
 
         // Pass 2: no previously-authorized account — show every Google account on the device.
         return requestToken(
             context = context,
             filterByAuthorizedAccounts = false,
             autoSelect = false
-        )
+        ).also { log(it) }
+    }
+
+    /** One line per attempt naming the outcome, so a capture shows whether this stage completed. */
+    private fun log(result: GoogleIdResult) = when (result) {
+        is GoogleIdResult.Success -> Log.d(TAG, "$STAGE got an ID token, handing it to the exchange")
+        is GoogleIdResult.Cancelled -> Log.d(TAG, "$STAGE dismissed by the user")
+        is GoogleIdResult.NoAccount -> Log.w(TAG, "$STAGE no credential — falling back to the legacy client")
+        is GoogleIdResult.Error -> Log.w(TAG, "$STAGE failed: ${result.message}")
     }
 
     private suspend fun requestToken(
@@ -84,21 +99,24 @@ class GoogleIdTokenClient(
             // without Google Play services, etc.). Log so the real cause is visible in logcat.
             Log.w(
                 TAG,
-                "No Google credential (filterByAuthorizedAccounts=$filterByAuthorizedAccounts): ${e.message}",
+                "$STAGE no Google credential (filterByAuthorizedAccounts=$filterByAuthorizedAccounts): ${e.message}",
                 e
             )
             GoogleIdResult.NoAccount
         } catch (e: GoogleIdTokenParsingException) {
-            Log.e(TAG, "Failed to parse Google ID token", e)
+            Log.e(TAG, "$STAGE failed to parse the Google ID token", e)
             GoogleIdResult.Error(TOKEN_PARSE_ERROR)
         } catch (e: GetCredentialException) {
-            Log.e(TAG, "Credential Manager error: ${e.type}", e)
+            Log.e(TAG, "$STAGE Credential Manager error: ${e.type}", e)
             GoogleIdResult.Error(SIGN_IN_FAILED)
         }
     }
 
     private companion object {
-        const val TAG = "GoogleIdTokenClient"
+        // Shared with the exchange and session stages so one `logcat -s GoogleSignIn` follows the
+        // whole flow.
+        const val TAG = "GoogleSignIn"
+        const val STAGE = "[1/3 credential-manager]"
         const val UNEXPECTED_CREDENTIAL = "Kredensial Google tidak dikenali"
         const val TOKEN_PARSE_ERROR = "Gagal membaca token Google"
         const val SIGN_IN_FAILED = "Gagal masuk dengan Google, coba lagi"

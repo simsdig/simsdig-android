@@ -4,6 +4,14 @@ plugins {
 
 android {
     namespace = "com.android.core.common"
+
+    // Repositories in this module log diagnostics through android.util.Log, whose stub in the JVM
+    // unit-test android.jar throws "not mocked" on every call. Returning defaults instead turns
+    // those calls into no-ops, so a test can exercise a repository without also having to stand up
+    // the platform logger.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
