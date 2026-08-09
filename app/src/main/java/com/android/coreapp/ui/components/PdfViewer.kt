@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.android.core.common.AppUserAgent
 import com.android.core.common.Constant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -63,7 +64,13 @@ fun PdfViewer(
 
                 if (!file.exists() || file.length() == 0L) {
                     val client = OkHttpClient()
-                    val request = Request.Builder().url(fullUrl).build()
+                    // Its own client, so it needs its own header: nothing built outside
+                    // NetworkModule inherits UserAgentInterceptor, and a download left on OkHttp's
+                    // default token is one more request the origin sees as a library (AND-101).
+                    val request = Request.Builder()
+                        .url(fullUrl)
+                        .header("User-Agent", AppUserAgent.forOkHttp(context))
+                        .build()
                     val response = client.newCall(request).execute()
 
                     if (!response.isSuccessful) {

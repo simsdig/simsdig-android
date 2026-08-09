@@ -21,6 +21,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.android.core.common.AppUserAgent
 
 private const val TAG = "LoginWebView"
 private const val DEEP_LINK_SCHEME = "coreapp"
@@ -96,6 +97,11 @@ fun LoginWebView(
                         mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         useWideViewPort = true
                         loadWithOverviewMode = true
+                        // AND-101: append the app's own token to the WebView's Chrome UA rather than
+                        // replacing it, so the backend still parses browser/OS/device as it always
+                        // has — and a WebView login and a native login by the same person are
+                        // recognisably one client in login history instead of two.
+                        userAgentString = "$userAgentString ${AppUserAgent.token(context)}"
                     }
 
                     webViewClient = object : WebViewClient() {

@@ -34,6 +34,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.android.core.common.AppUserAgent
 import com.android.core.common.Resource
 import com.android.core.common.files.ResolveAssetUrlUseCase
 import kotlinx.coroutines.Dispatchers
@@ -92,7 +93,13 @@ fun PdfViewer(
                 val file = File(context.cacheDir, fileName)
                 if (!file.exists() || file.length() == 0L) {
                     val client = OkHttpClient()
-                    val request = Request.Builder().url(resolvedUrl).build()
+                    // Its own client, so it needs its own header: nothing built outside
+                    // NetworkModule inherits UserAgentInterceptor, and a download left on OkHttp's
+                    // default token is one more request the origin sees as a library (AND-101).
+                    val request = Request.Builder()
+                        .url(resolvedUrl)
+                        .header("User-Agent", AppUserAgent.forOkHttp(context))
+                        .build()
                     val response = client.newCall(request).execute()
                     if (!response.isSuccessful) throw Exception("Gagal mengunduh PDF: ${response.code}")
                     response.body?.byteStream()?.use { input ->
