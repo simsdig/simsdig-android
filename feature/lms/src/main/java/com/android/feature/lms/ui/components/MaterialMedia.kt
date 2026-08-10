@@ -70,7 +70,7 @@ import org.koin.compose.koinInject
  */
 
 /** A stored reference resolved to a URL a plain media consumer can actually fetch. */
-private sealed interface MediaSource {
+internal sealed interface MediaSource {
     data object Loading : MediaSource
     data class Ready(val url: String) : MediaSource
     data class Failed(val message: String) : MediaSource
@@ -79,9 +79,13 @@ private sealed interface MediaSource {
 /**
  * Exchanges a stored reference for a directly loadable URL. Private objects answer `403` on the
  * CDN, so they're presigned first; a public asset or an absolute link passes straight through.
+ *
+ * Shared with the inline images in [HtmlText]: an `<img>` inside authored HTML carries the same
+ * reference shapes as a material's own file, and Coil can fetch a bare key or an `/api/files/…`
+ * route no better than `MediaPlayer` can.
  */
 @Composable
-private fun rememberMediaSource(
+internal fun rememberMediaSource(
     reference: String,
     resolveAssetUrl: ResolveAssetUrlUseCase = koinInject(),
 ): MediaSource = produceState<MediaSource>(MediaSource.Loading, reference) {
