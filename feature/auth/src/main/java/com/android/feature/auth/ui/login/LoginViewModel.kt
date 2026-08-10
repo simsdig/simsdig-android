@@ -37,6 +37,13 @@ class LoginViewModel(
 
     companion object {
         private const val TAG = "LoginViewModel"
+
+        // The tag the three Google sign-in stages share, so `adb logcat -s GoogleSignIn` on a
+        // productionDebug build follows one attempt from Credential Manager through the exchange to
+        // the session fetch, and names the stage that broke (AND-101).
+        private const val GOOGLE_TAG = "GoogleSignIn"
+        private const val GOOGLE_STAGE = "[3/3 session]"
+
         private const val MAX_SESSION_RETRIES = 3
         private const val INITIAL_RETRY_DELAY_MS = 1000L
     }
@@ -56,12 +63,14 @@ class LoginViewModel(
                 is Resource.Success -> {
                     val bearer = result.data
                     if (bearer.isNullOrBlank()) {
+                        Log.w(GOOGLE_TAG, "$GOOGLE_STAGE the exchange succeeded with an empty bearer")
                         _uiState.update { it.copy(isLoading = false, errorMessage = "Token tidak valid") }
                     } else {
-                        saveSessionAndNavigate(bearer)
+                        saveSessionAndNavigate(bearer, viaGoogle = true)
                     }
                 }
                 is Resource.Error -> {
+                    // The exchange itself already logged the status and body it failed on.
                     _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
                 }
                 else -> {
@@ -80,7 +89,12 @@ class LoginViewModel(
         _uiState.update { it.copy(errorMessage = null) }
     }
 
-    private fun saveSessionAndNavigate(token: String) {
+    /**
+     * [viaGoogle] only decides whether this stage also reports itself under the shared
+     * `GoogleSignIn` tag — the flow is identical for a WebView login, which has no such stage to
+     * pin a failure to.
+     */
+    private fun saveSessionAndNavigate(token: String, viaGoogle: Boolean = false) {
         viewModelScope.launch {
             try {
                 _uiState.update { it.copy(isLoading = true) }
@@ -107,6 +121,7 @@ class LoginViewModel(
                     is Resource.Success -> {
                         val sessionResp = result.data
                         Log.d(TAG, "Session fetched successfully for user: ${sessionResp?.user?.name}")
+                        if (viaGoogle) Log.d(GOOGLE_TAG, "$GOOGLE_STAGE session fetched, sign-in complete")
 
                         withContext(NonCancellable) {
                             sessionRepository.saveSession(
@@ -150,6 +165,11 @@ class LoginViewModel(
                         _effect.trySend(LoginEffect.NavigateToHome)
                     }
                     is Resource.Error -> {
+                        // A bearer that the exchange just minted but get-session will not accept —
+                        // worth naming, because it fails after the sign-in looked like it worked.
+                        if (viaGoogle) {
+                            Log.w(GOOGLE_TAG, "$GOOGLE_STAGE get-session rejected a fresh bearer: ${result.message}")
+                        }
                         withContext(NonCancellable) {
                             sessionRepository.clearSession()
                         }
@@ -171,6 +191,7 @@ class LoginViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Error during login", e)
+                if (viaGoogle) Log.e(GOOGLE_TAG, "$GOOGLE_STAGE threw before the session was saved", e)
                 _uiState.update {
                     it.copy(
                         isLoading = false,
