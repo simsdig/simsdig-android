@@ -35,6 +35,7 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.achievement.R
 import com.android.feature.achievement.domain.model.AchievementLevel
+import com.android.feature.achievement.domain.model.AchievementRank
 import com.android.feature.achievement.domain.model.AchievementType
 import com.android.feature.achievement.domain.model.ParticipantType
 
@@ -125,6 +126,23 @@ fun AchievementCard(
                     )
 
                     AchievementStatusBadge(status = achievement.status)
+                }
+
+                // Rank 0 is a real answer ("no placement"), so it gets words rather than the
+                // "Juara 0" a plain number would produce — muted, because unlike an actual
+                // placement there is nothing to celebrate in it.
+                AchievementRank.label(achievement.rank)?.let { rankLabel ->
+                    val isNoRank = achievement.rank == AchievementRank.NONE
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = rankLabel,
+                        fontSize = 12.sp,
+                        fontWeight = if (isNoRank) FontWeight.Normal else FontWeight.SemiBold,
+                        fontFamily = CustomFontFamily,
+                        color = if (isNoRank) TextSecondaryLight else Primary
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))

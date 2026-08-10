@@ -46,6 +46,7 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.achievement.R
+import com.android.feature.achievement.domain.model.AchievementRank
 import com.android.feature.achievement.domain.model.ParticipantType
 import com.android.feature.achievement.ui.components.ButtonCustom
 import com.android.feature.achievement.ui.components.DatePickerField
@@ -196,7 +197,7 @@ fun AchievementCreateContent(
                         value = form.rank,
                         onValueChange = actions.onUpdateRank,
                         placeholder = "Contoh: 1",
-                        enabled = !form.noRank,
+                        helperText = "Isi 0 bila prestasi ini tidak punya peringkat",
                         isError = uiState.formErrors.rank != null,
                         errorMessage = uiState.formErrors.rank,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
@@ -204,16 +205,20 @@ fun AchievementCreateContent(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
+                    // Checkbox and field are one value: ticking it types the 0, and typing a 0
+                    // ticks it. Nothing is disabled — the 0 has to stay visible and editable.
+                    val isNoRank = AchievementRank.parse(form.rank) == AchievementRank.NONE
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable { actions.onUpdateNoRank(!form.noRank) }
+                            .clickable { actions.onUpdateNoRank(!isNoRank) }
                             .padding(vertical = 4.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
-                            checked = form.noRank,
+                            checked = isNoRank,
                             onCheckedChange = actions.onUpdateNoRank
                         )
 

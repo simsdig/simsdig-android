@@ -12,9 +12,12 @@ data class AchievementFormState(
     val level: AchievementLevel? = null,
     val name: String = "",
     val organizer: String = "",
+    /**
+     * Raw digits as typed. "0" is a filled-in field, not an empty one — see
+     * [com.android.feature.achievement.domain.model.AchievementRank]. The "Tidak ada peringkat"
+     * checkbox is derived from this value rather than kept beside it, so the two cannot disagree.
+     */
     val rank: String = "",
-    /** Explicit "Tidak ada peringkat" toggle — when true, rank is submitted as 0 regardless of [rank]. */
-    val noRank: Boolean = false,
     val date: String = "",
     val photoFileName: String = "",
     val photoKey: String? = null,
