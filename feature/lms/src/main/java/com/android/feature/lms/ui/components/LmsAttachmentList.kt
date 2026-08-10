@@ -2,6 +2,8 @@ package com.android.feature.lms.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
@@ -22,6 +25,9 @@ import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.PlayCircle
+import androidx.compose.material.icons.filled.Slideshow
+import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -33,18 +39,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import coil3.compose.SubcomposeAsyncImage
 import com.android.feature.lms.domain.model.AttachmentKind
 import com.android.feature.lms.domain.model.LmsAttachment
 
@@ -80,7 +92,7 @@ fun LmsAttachmentList(
                 onClick = {
                     when {
                         attachment.kind == AttachmentKind.LINK -> openLink(attachment.url)
-                        attachment.isPdf -> previewed = attachment
+                        attachment.isPreviewable -> previewed = attachment
                         else -> openFile(attachment.url)
                     }
                 },
@@ -134,11 +146,83 @@ private fun AttachmentPreviewDialog(attachment: LmsAttachment, onDismiss: () -> 
                     .fillMaxSize()
                     .padding(padding),
             ) {
-                PdfViewer(url = attachment.url)
+                if (attachment.isImage) {
+                    ImagePreview(
+                        url = attachment.url,
+                        contentDescription = attachment.displayName,
+                    )
+                } else {
+                    PdfViewer(url = attachment.url)
+                }
             }
         }
     }
 }
+
+/**
+ * A picture attachment shown in place, the way the web previews one, instead of being handed to a
+ * gallery app — leaving the app to read one page of a worksheet loses the student's place.
+ *
+ * It can be pinched, because an attachment is usually a photographed or scanned sheet that is not
+ * readable at page width. The reference is resolved first: submission files live in a private
+ * bucket folder whose CDN URL answers `403`, so Coil cannot be pointed at it directly.
+ */
+@Composable
+private fun ImagePreview(url: String, contentDescription: String) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+        scale = (scale * zoomChange).coerceIn(MIN_ZOOM, MAX_ZOOM)
+        // Panning only means anything while zoomed in, and it drops with the zoom, so the image can
+        // never be dragged off-screen and left there.
+        offset = if (scale > 1f) offset + panChange else Offset.Zero
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        when (val source = rememberMediaSource(url)) {
+            MediaSource.Loading -> CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+
+            is MediaSource.Failed -> Text(
+                text = source.message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(32.dp),
+            )
+
+            is MediaSource.Ready -> SubcomposeAsyncImage(
+                model = source.url,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .transformable(transformState)
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    },
+                loading = { CircularProgressIndicator(color = MaterialTheme.colorScheme.primary) },
+                error = {
+                    Text(
+                        text = "Gambar gagal dimuat",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+            )
+        }
+    }
+}
+
+private const val MIN_ZOOM = 1f
+private const val MAX_ZOOM = 5f
 
 /**
  * The two row looks already in use: the material screen's tinted fill, and the assignment screen's
@@ -213,9 +297,20 @@ fun LmsAttachmentRow(
             if (trailing != null) {
                 trailing()
             } else {
+                // The glyph has to match where the tap goes: an eye for what opens here, the
+                // leaving-the-app arrow for what does not. One icon for both used to promise every
+                // attachment would open elsewhere, including the ones that never left.
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                    contentDescription = "Buka",
+                    imageVector = if (attachment.isPreviewable) {
+                        Icons.Filled.Visibility
+                    } else {
+                        Icons.AutoMirrored.Filled.OpenInNew
+                    },
+                    contentDescription = if (attachment.isPreviewable) {
+                        "Pratinjau"
+                    } else {
+                        "Buka di aplikasi lain"
+                    },
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
@@ -228,29 +323,56 @@ fun LmsAttachmentRow(
 private fun LmsAttachment.rowIcon(): ImageVector = when {
     kind == AttachmentKind.LINK -> Icons.Filled.Link
     isPdf -> Icons.Filled.PictureAsPdf
-    isOfType("image") -> Icons.Filled.Image
+    isImage -> Icons.Filled.Image
     isOfType("audio") -> Icons.Filled.MusicNote
     isOfType("video") -> Icons.Filled.PlayCircle
-    else -> Icons.Filled.Description
+    hasExtension(WORD) -> Icons.Filled.Description
+    hasExtension(SPREADSHEET) -> Icons.Filled.TableChart
+    hasExtension(PRESENTATION) -> Icons.Filled.Slideshow
+    else -> Icons.AutoMirrored.Filled.InsertDriveFile
 }
 
+/**
+ * The second line of the row. A previewable attachment just names its format; anything else says
+ * where the tap is about to take you.
+ *
+ * Android has no renderer for a Word, Excel or PowerPoint file — neither does the web app or iOS,
+ * which hand those off the same way — so the row promises what it can actually deliver instead of
+ * letting the tap be the first place anyone finds out.
+ */
 private fun LmsAttachment.rowLabel(): String = when {
     kind == AttachmentKind.LINK -> "Tautan"
     isPdf -> "PDF"
-    isOfType("image") -> "Gambar"
+    isImage -> "Gambar"
+    else -> "${formatName()} · buka di aplikasi lain"
+}
+
+private fun LmsAttachment.formatName(): String = when {
     isOfType("audio") -> "Audio"
     isOfType("video") -> "Video"
+    hasExtension(WORD) -> "Word"
+    hasExtension(SPREADSHEET) -> "Excel"
+    hasExtension(PRESENTATION) -> "PowerPoint"
     else -> "Berkas"
 }
 
 private fun LmsAttachment.isOfType(prefix: String): Boolean {
     if (mimeType.startsWith("$prefix/", ignoreCase = true)) return true
-    val extension = displayName.substringAfterLast('.', "").lowercase()
-    return extension in EXTENSIONS_BY_TYPE[prefix].orEmpty()
+    return hasExtension(EXTENSIONS_BY_TYPE[prefix].orEmpty())
 }
 
+private fun LmsAttachment.hasExtension(extensions: Set<String>): Boolean =
+    displayName.substringAfterLast('.', "").lowercase() in extensions
+
+// No "image" entry: what counts as a picture is decided by LmsAttachment.isImage, since that is
+// also what routes the tap to the preview dialog — the glyph must not disagree with the behaviour.
 private val EXTENSIONS_BY_TYPE = mapOf(
-    "image" to setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic"),
     "audio" to setOf("mp3", "m4a", "aac", "wav", "ogg", "opus"),
     "video" to setOf("mp4", "mov", "mkv", "webm", "3gp", "avi"),
 )
+
+// Office formats are matched on the extension: their mime types are long, easy to get wrong, and
+// older attachment rows carry none at all.
+private val WORD = setOf("doc", "docx", "odt", "rtf")
+private val SPREADSHEET = setOf("xls", "xlsx", "ods", "csv")
+private val PRESENTATION = setOf("ppt", "pptx", "odp")

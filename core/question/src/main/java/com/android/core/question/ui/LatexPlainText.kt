@@ -8,8 +8,12 @@ package com.android.core.question.ui
  * uses (fractions, powers, roots, greek letters, comparison operators) are rewritten into Unicode
  * and anything unrecognized is shown as its raw source. A formula is therefore always legible and
  * **never blank**, which is the property the student depends on.
+ *
+ * Public because the same `data-latex` spans reach any surface that renders authored HTML — LMS
+ * material bodies are written in the same editor as exam questions — and each of those surfaces
+ * styles its own formula chip while sharing this reading of the source.
  */
-internal object LatexPlainText {
+object LatexPlainText {
 
     private val SYMBOLS = mapOf(
         "\\alpha" to "α", "\\beta" to "β", "\\gamma" to "γ", "\\delta" to "δ", "\\epsilon" to "ε",
