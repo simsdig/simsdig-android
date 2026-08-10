@@ -89,13 +89,32 @@ data class LmsAttachment(
         get() = name.ifBlank { url.substringBefore('?').substringAfterLast('/').ifBlank { url } }
 
     /**
-     * Only a PDF may go to the in-app viewer: `PdfRenderer` throws on anything else, and that
-     * failure used to surface as an empty dialog. Everything else is handed to an external app.
-     * `mimeType` is only sent by the newer attachment schemas, so the file name is a fallback.
+     * A PDF goes to the in-app PDF viewer: `PdfRenderer` throws on anything else, and that failure
+     * used to surface as an empty dialog. `mimeType` is only sent by the newer attachment schemas,
+     * so the file name is a fallback.
      */
     val isPdf: Boolean
         get() = kind == AttachmentKind.FILE && (
             mimeType.equals("application/pdf", ignoreCase = true) ||
                 displayName.endsWith(".pdf", ignoreCase = true)
             )
+
+    /** A picture, which the preview dialog can show directly — the web's `isImageAttachment`. */
+    val isImage: Boolean
+        get() = kind == AttachmentKind.FILE && (
+            mimeType.startsWith("image/", ignoreCase = true) ||
+                IMAGE_EXTENSIONS.any { displayName.endsWith(it, ignoreCase = true) }
+            )
+
+    /**
+     * Openable without leaving the app. Everything else — a .docx, an audio file, a link — is handed
+     * to whichever app owns the format, since there is no renderer here that could do better.
+     */
+    val isPreviewable: Boolean
+        get() = isPdf || isImage
+
+    private companion object {
+        /** Kept a little wider than the web's list: Android decodes these natively too. */
+        val IMAGE_EXTENSIONS = listOf(".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".heic")
+    }
 }

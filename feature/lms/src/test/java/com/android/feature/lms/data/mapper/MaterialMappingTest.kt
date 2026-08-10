@@ -235,4 +235,84 @@ class MaterialMappingTest {
         // No mime type on the wire, so the name is what marks it previewable.
         assertTrue(attachment.isPdf)
     }
+
+    /**
+     * A picture opens in the same dialog a PDF does, instead of being handed to a gallery app, and
+     * it is recognised by mime type or by name — older attachment rows carry no mime type at all.
+     */
+    @Test
+    fun `an image attachment previews in-app whether or not it carries a mime type`() {
+        val detail = material(
+            """
+            {
+              "id": "m9",
+              "type": "TEXT",
+              "title": "Bacaan",
+              "attachments": [
+                {
+                  "id": "att5",
+                  "kind": "FILE",
+                  "fileUrl": "core/materials/17-ab/diagram.png",
+                  "fileName": "diagram.png",
+                  "mimeType": "image/png",
+                  "linkUrl": null
+                },
+                {
+                  "id": "att6",
+                  "kind": "FILE",
+                  "fileUrl": "core/submissions/17-ab/jawaban.JPG?X-Amz-Signature=abc",
+                  "fileName": null,
+                  "mimeType": null,
+                  "linkUrl": null
+                },
+                {
+                  "id": "att7",
+                  "kind": "FILE",
+                  "fileUrl": "core/materials/17-ab/rekaman.mp3",
+                  "fileName": "rekaman.mp3",
+                  "mimeType": "audio/mpeg",
+                  "linkUrl": null
+                }
+              ]
+            }
+            """.trimIndent(),
+        )
+
+        val (diagram, photo, recording) = detail.attachments
+        assertTrue(diagram.isImage)
+        assertTrue(diagram.isPreviewable)
+        // Name-only, upper-case extension, and a signature on the URL that must not hide it.
+        assertTrue(photo.isImage)
+        assertTrue(photo.isPreviewable)
+        // Audio has no in-app renderer here, so it still goes out to another app.
+        assertFalse(recording.isImage)
+        assertFalse(recording.isPreviewable)
+    }
+
+    @Test
+    fun `a link is never previewed in-app, however image-like its target looks`() {
+        val detail = material(
+            """
+            {
+              "id": "m10",
+              "type": "TEXT",
+              "title": "Bacaan",
+              "attachments": [
+                {
+                  "id": "att8",
+                  "kind": "LINK",
+                  "fileUrl": null,
+                  "fileName": null,
+                  "mimeType": null,
+                  "linkUrl": "https://contoh.id/poster.png"
+                }
+              ]
+            }
+            """.trimIndent(),
+        )
+
+        val attachment = detail.attachments.single()
+        assertFalse(attachment.isImage)
+        assertFalse(attachment.isPreviewable)
+    }
 }
