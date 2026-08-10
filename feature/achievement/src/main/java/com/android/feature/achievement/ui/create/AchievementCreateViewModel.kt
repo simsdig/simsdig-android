@@ -6,6 +6,7 @@ import com.android.core.common.Resource
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.core.common.user.GetCurrentUserUseCase
+import com.android.feature.achievement.domain.model.AchievementRank
 import com.android.feature.achievement.domain.model.CreateAchievement
 import com.android.feature.achievement.domain.model.ParticipantType
 import com.android.feature.achievement.domain.usecase.CreateAchievementUseCase
@@ -107,25 +108,25 @@ class AchievementCreateViewModel(
     }
 
     fun updateRank(value: String) {
+        // Digits only: a number keyboard still offers "-" and "." on some OEM builds and the server
+        // takes neither. "0" is deliberately kept — it is the "no placement" rank, not an empty
+        // field (AchievementRank).
         val digits = value.filter { c -> c.isDigit() }
-        // Rank is a 1-indexed placement ("juara ke-N") — a lone "0" isn't a valid typed placement;
-        // "no rank" is expressed explicitly via the noRank toggle instead (see updateNoRank()).
-        val sanitized = if (digits == "0") "" else digits
         _uiState.update {
             it.copy(
-                formState = it.formState.copy(rank = sanitized),
-                formErrors = it.formErrors.copy(rank = null)
+                formState = it.formState.copy(rank = digits),
+                // Out of range (e.g. a typed "100") is called out while typing, not only at submit.
+                formErrors = it.formErrors.copy(rank = rankError(digits, blankIsError = false))
             )
         }
     }
 
+    /** Shortcut for the 0 that means "no placement"; the field itself stays typeable either way. */
     fun updateNoRank(value: Boolean) {
         _uiState.update {
             it.copy(
                 formState = it.formState.copy(
-                    noRank = value,
-                    // Checking "Tidak ada peringkat" replaces any typed value with the explicit 0.
-                    rank = if (value) "" else it.formState.rank
+                    rank = if (value) AchievementRank.NONE.toString() else ""
                 ),
                 formErrors = it.formErrors.copy(rank = null)
             )
@@ -311,6 +312,17 @@ class AchievementCreateViewModel(
         sendEffect(AchievementCreateEffect.ShowToast(message, true))
     }
 
+    /**
+     * Rank is required by the server, but 0 satisfies it — only a blank field is missing. Range and
+     * whole-number checks run client-side so a typo lands as an inline message instead of a 400.
+     */
+    private fun rankError(raw: String, blankIsError: Boolean): String? = when {
+        raw.isBlank() -> if (blankIsError) "Peringkat wajib diisi (isi 0 bila tanpa peringkat)" else null
+        AchievementRank.parse(raw) == null ->
+            "Peringkat harus angka bulat ${AchievementRank.MIN}–${AchievementRank.MAX}"
+        else -> null
+    }
+
     private fun validateForm(): Boolean {
         val form = _uiState.value.formState
 
@@ -330,8 +342,7 @@ class AchievementCreateViewModel(
                 else -> null
             },
             organizer = if (form.organizer.isBlank()) "Penyelenggara wajib diisi" else null,
-            // Required unless the user explicitly picked "Tidak ada peringkat" (which sends rank=0).
-            rank = if (!form.noRank && form.rank.isBlank()) "Peringkat wajib diisi" else null,
+            rank = rankError(form.rank, blankIsError = true),
             date = if (form.date.isBlank()) "Tanggal wajib diisi" else null,
             photo = if (form.photoUrl.isNullOrBlank()) "Foto prestasi wajib diunggah" else null,
             attachment = if (form.attachmentUrl.isNullOrBlank()) "Sertifikat/lampiran wajib diunggah" else null
@@ -372,9 +383,9 @@ class AchievementCreateViewModel(
                 name = form.name,
                 date = formatToIsoDate(form.date),
                 organizer = form.organizer,
-                // Backend requires rank (min 0, max 9999); validateForm() already blocked submit
-                // unless noRank is set or rank was typed, so this is never a silent fallback.
-                rank = if (form.noRank) 0 else form.rank.toInt(),
+                // 0 goes to the wire as 0 — validateForm() already rejected anything that does not
+                // parse, so the elvis is unreachable rather than a "blank becomes 0" fallback.
+                rank = AchievementRank.parse(form.rank) ?: AchievementRank.NONE,
                 photoKey = form.photoKey,
                 photoUrl = form.photoUrl,
                 attachmentKey = form.attachmentKey,
