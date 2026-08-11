@@ -22,12 +22,12 @@ fun ExamStartScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // AND-53: only triggered when requireLocation is true (ExamStartEffect.RequestLocationPermission).
-    val requestLocationPermission = rememberLocationPermissionRequester(
-        onPermissionGranted = viewModel::onLocationPermissionGranted,
-        onPermissionDenied = viewModel::onLocationPermissionDenied,
-        onPermanentlyDenied = viewModel::onLocationPermissionDenied,
-    )
+    // Asked on load rather than on submit, and blocking nothing — see ExamDetailScreen for the
+    // reasoning (CR-706). The flag arrives as a nav arg here, already known by the detail screen.
+    val requestLocationPermission = rememberLocationPermissionRequester(onPermissionGranted = {})
+    LaunchedEffect(requireLocation) {
+        if (requireLocation) requestLocationPermission()
+    }
 
     LaunchedEffect(examId, requireLocation, enforceIntegrity) {
         viewModel.start(
@@ -47,8 +47,6 @@ fun ExamStartScreen(
                     // the passcode or detail screens.
                     popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
                 }
-
-                ExamStartEffect.RequestLocationPermission -> requestLocationPermission()
             }
         }
     }

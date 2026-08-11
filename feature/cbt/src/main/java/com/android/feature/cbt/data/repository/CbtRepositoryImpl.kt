@@ -127,10 +127,9 @@ class CbtRepositoryImpl(
             val response = retryWithBackoff { apiService.getExamAttempt(attemptId) }
 
             if (!response.isSuccessful) {
-                return Resource.Error(
-                    message = CbtErrors.examAttemptErrorMessage(response.code(), response.errorBody()?.string()),
-                    isUnauthorized = response.code() == 401,
-                )
+                val message = CbtErrors.examAttemptErrorMessage(response.code(), response.errorBody()?.string())
+                discardAttemptIdCacheIfUnreachable(message)
+                return Resource.Error(message = message, isUnauthorized = response.code() == 401)
             }
 
             val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
@@ -205,10 +204,9 @@ class CbtRepositoryImpl(
             }
 
             if (!response.isSuccessful) {
-                return Resource.Error(
-                    message = CbtErrors.saveAnswersErrorMessage(response.code(), response.errorBody()?.string()),
-                    isUnauthorized = response.code() == 401,
-                )
+                val message = CbtErrors.saveAnswersErrorMessage(response.code(), response.errorBody()?.string())
+                discardAttemptIdCacheIfUnreachable(message)
+                return Resource.Error(message = message, isUnauthorized = response.code() == 401)
             }
 
             Resource.Success(Unit)
@@ -228,10 +226,9 @@ class CbtRepositoryImpl(
             val response = apiService.submitExamAttempt(attemptId)
 
             if (!response.isSuccessful) {
-                return Resource.Error(
-                    message = CbtErrors.submitErrorMessage(response.code(), response.errorBody()?.string()),
-                    isUnauthorized = response.code() == 401,
-                )
+                val message = CbtErrors.submitErrorMessage(response.code(), response.errorBody()?.string())
+                discardAttemptIdCacheIfUnreachable(message)
+                return Resource.Error(message = message, isUnauthorized = response.code() == 401)
             }
 
             val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
@@ -263,10 +260,9 @@ class CbtRepositoryImpl(
             val response = apiService.reportAppSwitch(attemptId)
 
             if (!response.isSuccessful) {
-                return Resource.Error(
-                    message = CbtErrors.appSwitchErrorMessage(response.code(), response.errorBody()?.string()),
-                    isUnauthorized = response.code() == 401,
-                )
+                val message = CbtErrors.appSwitchErrorMessage(response.code(), response.errorBody()?.string())
+                discardAttemptIdCacheIfUnreachable(message)
+                return Resource.Error(message = message, isUnauthorized = response.code() == 401)
             }
 
             val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
@@ -298,10 +294,9 @@ class CbtRepositoryImpl(
             )
 
             if (!response.isSuccessful) {
-                return Resource.Error(
-                    message = CbtErrors.cameraFrameErrorMessage(response.code(), response.errorBody()?.string()),
-                    isUnauthorized = response.code() == 401,
-                )
+                val message = CbtErrors.cameraFrameErrorMessage(response.code(), response.errorBody()?.string())
+                discardAttemptIdCacheIfUnreachable(message)
+                return Resource.Error(message = message, isUnauthorized = response.code() == 401)
             }
 
             Resource.Success(Unit)
@@ -320,10 +315,9 @@ class CbtRepositoryImpl(
             val response = apiService.getMicrophoneState(attemptId)
 
             if (!response.isSuccessful) {
-                return Resource.Error(
-                    message = CbtErrors.microphoneStateErrorMessage(response.code(), response.errorBody()?.string()),
-                    isUnauthorized = response.code() == 401,
-                )
+                val message = CbtErrors.microphoneStateErrorMessage(response.code(), response.errorBody()?.string())
+                discardAttemptIdCacheIfUnreachable(message)
+                return Resource.Error(message = message, isUnauthorized = response.code() == 401)
             }
 
             val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
@@ -352,10 +346,9 @@ class CbtRepositoryImpl(
             )
 
             if (!response.isSuccessful) {
-                return Resource.Error(
-                    message = CbtErrors.audioChunkErrorMessage(response.code(), response.errorBody()?.string()),
-                    isUnauthorized = response.code() == 401,
-                )
+                val message = CbtErrors.audioChunkErrorMessage(response.code(), response.errorBody()?.string())
+                discardAttemptIdCacheIfUnreachable(message)
+                return Resource.Error(message = message, isUnauthorized = response.code() == 401)
             }
 
             Resource.Success(Unit)
@@ -382,10 +375,9 @@ class CbtRepositoryImpl(
             )
 
             if (!response.isSuccessful) {
-                return Resource.Error(
-                    message = CbtErrors.locationReportErrorMessage(response.code(), response.errorBody()?.string()),
-                    isUnauthorized = response.code() == 401,
-                )
+                val message = CbtErrors.locationReportErrorMessage(response.code(), response.errorBody()?.string())
+                discardAttemptIdCacheIfUnreachable(message)
+                return Resource.Error(message = message, isUnauthorized = response.code() == 401)
             }
 
             Resource.Success(Unit)
@@ -415,13 +407,12 @@ class CbtRepositoryImpl(
             )
 
             if (!response.isSuccessful) {
-                return Resource.Error(
-                    message = CbtErrors.integrityViolationErrorMessage(
-                        response.code(),
-                        response.errorBody()?.string(),
-                    ),
-                    isUnauthorized = response.code() == 401,
+                val message = CbtErrors.integrityViolationErrorMessage(
+                    response.code(),
+                    response.errorBody()?.string(),
                 )
+                discardAttemptIdCacheIfUnreachable(message)
+                return Resource.Error(message = message, isUnauthorized = response.code() == 401)
             }
 
             val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
@@ -440,6 +431,21 @@ class CbtRepositoryImpl(
         }
     }
 
+
+    /**
+     * The one place the app keeps an attempt id across screens is the cached exam list, whose
+     * `attempt` summary is what the list hands the detail screen and the runner. A terminal refusal
+     * from any attempt-scoped call means that id will never resolve again — deleted by CR-646's
+     * reset or by a roster removal (CR-650), or no longer this student's — so the cache is holding
+     * an id that can only lead back into the same refusal. Drop it and let the next visit refetch.
+     *
+     * Keyed on the mapped message rather than the status code on purpose: the capture endpoints
+     * answer a routine "not enabled" with 403, and throwing the list cache away every fifteen
+     * seconds of a camera-off exam would leave the cache doing nothing at all.
+     */
+    private fun discardAttemptIdCacheIfUnreachable(message: String) {
+        if (CbtErrors.isAttemptUnreachable(message)) cache.clear()
+    }
 
     private companion object {
         const val MAX_PAGE_SIZE = 1000

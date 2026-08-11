@@ -63,7 +63,6 @@ class ExamStartViewModel(
             _uiState.update {
                 it.copy(
                     submitError = "Masukkan kode akses ujian",
-                    locationUnavailable = false,
                     integrityRecheckable = false,
                 )
             }
@@ -74,45 +73,20 @@ class ExamStartViewModel(
             it.copy(
                 submitting = true,
                 submitError = null,
-                locationUnavailable = false,
                 integrityRecheckable = false,
             )
         }
-        if (requireLocation) {
-            _effect.trySend(ExamStartEffect.RequestLocationPermission)
-        } else {
-            beginStart(latitude = null, longitude = null)
-        }
-    }
 
-    /** Called back once [ExamStartEffect.RequestLocationPermission] resolved to a grant. */
-    fun onLocationPermissionGranted() {
         viewModelScope.launch {
-            val location = locationService.getCurrentLocation()
-            if (location == null) {
-                _uiState.update {
-                    it.copy(
-                        submitting = false,
-                        submitError = CbtErrors.LOCATION_UNAVAILABLE,
-                        locationUnavailable = true,
-                        integrityRecheckable = false,
-                    )
-                }
+            // One short best-effort lookup, sent if it lands — never waited on further and never a
+            // reason to refuse. See ExamDetailViewModel.beginStart for the whole reasoning (CR-706);
+            // the two ways into an attempt must not drift apart on this either.
+            val location = if (requireLocation) {
+                locationService.getCurrentLocation(LocationService.START_TIMEOUT_MS)
             } else {
-                beginStart(latitude = location.latitude, longitude = location.longitude)
+                null
             }
-        }
-    }
-
-    /** Called back once [ExamStartEffect.RequestLocationPermission] resolved to a denial (soft or permanent). */
-    fun onLocationPermissionDenied() {
-        _uiState.update {
-            it.copy(
-                submitting = false,
-                submitError = CbtErrors.LOCATION_REQUIRED,
-                locationUnavailable = false,
-                integrityRecheckable = false,
-            )
+            beginStart(latitude = location?.latitude, longitude = location?.longitude)
         }
     }
 
@@ -132,7 +106,6 @@ class ExamStartViewModel(
                     it.copy(
                         submitting = false,
                         submitError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
-                        locationUnavailable = false,
                         integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
                     )
                 }
@@ -176,7 +149,7 @@ class ExamStartViewModel(
                         _effect.trySend(ExamStartEffect.NavigateToRunner(examId, attemptId))
                     } else {
                         _uiState.update {
-                            it.copy(submitError = CbtErrors.UNEXPECTED_ERROR, locationUnavailable = false)
+                            it.copy(submitError = CbtErrors.UNEXPECTED_ERROR)
                         }
                     }
                 }
@@ -190,12 +163,12 @@ class ExamStartViewModel(
                             sendStart(passcode, deviceId, latitude, longitude, retry, allowTokenRetry = false)
                         } else {
                             _uiState.update {
-                                it.copy(submitting = false, submitError = result.message, locationUnavailable = false)
+                                it.copy(submitting = false, submitError = result.message)
                             }
                         }
                     } else {
                         _uiState.update {
-                            it.copy(submitting = false, submitError = result.message, locationUnavailable = false)
+                            it.copy(submitting = false, submitError = result.message)
                         }
                     }
 

@@ -49,7 +49,7 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.navigation.CbtRoutes
-import com.android.feature.cbt.ui.components.permission.LocationPermissionHandler
+import com.android.feature.cbt.ui.components.permission.LocationPermissionRequest
 import com.android.feature.cbt.ui.examrunner.capture.ExamAudioCapture
 import com.android.feature.cbt.ui.examrunner.capture.ExamCameraCapture
 import kotlinx.coroutines.delay
@@ -178,14 +178,12 @@ fun ExamRunnerScreen(
     var showFinishConfirm by remember { mutableStateOf(false) }
     val activity = LocalActivity.current
 
-    // Location permission (AND-53) gates the whole runner, reusing the same content-wrapping
-    // handler feature/attendance uses for clock-in: nothing below (attempt load, timer, capture,
-    // answering) starts until the student grants location, and a denial navigates back out of the
-    // runner entirely — unlike the camera/mic proctoring further down, which degrades gracefully.
-    LocationPermissionHandler(
-        onPermissionResult = {},
-        navController = navController,
-    ) {
+    // Location permission (AND-53) is asked for once here and gates nothing: CR-706 makes location
+    // advisory on every surface, so this now behaves like the camera/mic proctoring further down —
+    // granted, it feeds the five-minute position report; refused, the report simply skips its ticks
+    // and the exam is sat exactly as any other. It used to hold the whole runner hostage and
+    // navigate a refusing student back out.
+    LocationPermissionRequest(onPermissionResult = {}) {
         LaunchedEffect(examId, attemptId) {
             viewModel.start(examId = examId, attemptId = attemptId)
         }
@@ -302,6 +300,34 @@ fun ExamRunnerScreen(
                         // stale, so backing out of the result screen should land straight on the list
                         // (which refreshes itself on resume) rather than through screens showing old data.
                         navController.navigate(CbtRoutes.examResult(effect.examId, effect.attemptId, effect.locked)) {
+                            popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
+                        }
+                    }
+
+                    is ExamRunnerEffect.AttemptUnreachable -> {
+                        showFinishConfirm = false
+                        // The mapped refusal verbatim, code suffix included (AND-95): "reset by the
+                        // committee" and "no longer on this exam" send the student to different
+                        // people, so the screen must not flatten them into one sentence.
+                        ToastManager.showToast(
+                            message = effect.message,
+                            type = ToastType.WARNING,
+                            durationMs = 8000L,
+                            vibrate = true,
+                        )
+                        // Back to the exam's own page with no attempt of its own — which is what the
+                        // server now reports, so the CTA reads "Mulai Ujian" and a passcode exam asks
+                        // for the passcode again. Clears Detail/Start on the way, exactly as the
+                        // result navigation does: their carried-over attempt id points at a row that
+                        // no longer exists.
+                        navController.navigate(
+                            CbtRoutes.examDetail(
+                                examId = effect.examId,
+                                displayStatus = effect.displayStatus,
+                                attemptStatus = null,
+                                attemptId = null,
+                            )
+                        ) {
                             popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
                         }
                     }

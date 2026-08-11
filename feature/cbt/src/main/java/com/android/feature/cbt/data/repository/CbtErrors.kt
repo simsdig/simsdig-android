@@ -26,8 +26,46 @@ internal object CbtErrors {
     /** 404: the exam itself doesn't exist. */
     const val EXAM_NOT_FOUND = "Ujian tidak ditemukan."
 
-    /** 403/404 on `GET /exam-attempts/{attemptId}`: not this student's attempt, or it doesn't exist. */
+    /** 403 on an attempt endpoint: the attempt exists but isn't this student's. */
     const val EXAM_ATTEMPT_NOT_FOUND = "Sesi ujian tidak ditemukan. Coba buka kembali dari daftar ujian."
+
+    /* The refusals on an attempt call that retrying can never clear (CR-705). Matched by registry
+     * code rather than status, because status alone cannot separate them from refusals that are
+     * routine: a 403 on the camera endpoint is `cameraMode` being OFF, which the capture loop is
+     * meant to shrug off, while a 403 on the same attempt from E-310035 ends it. The runner reacts
+     * to both messages below identically — stop everything, go back to the exam page — but they say
+     * different things, because "your work was reset" and "you are no longer on this exam" send the
+     * student to different people. */
+
+    /**
+     * `E-310002` (404) on any `…/exam-attempts/{attemptId}` call: the attempt row is gone.
+     *
+     * Since CR-646 a committee's full answer reset **deletes** the attempt rather than blanking it,
+     * so the id the app is holding stops resolving on every endpoint at once — GET, autosave,
+     * submit, app-switch, camera, mic, audio, location, integrity-violation. CR-650 then routed
+     * roster removal through the same deletion, so this is also what a student removed mid-attempt
+     * reads. Never retried: the only way forward is to drop the id and start again from the exam
+     * page. See [isAttemptGone], which is how callers recognise it.
+     */
+    const val ATTEMPT_GONE_CODE = "E-310002"
+    const val ATTEMPT_GONE =
+        "Sesi ujian ini direset oleh pengawas ujian. Mulai lagi dari halaman ujian."
+
+    /**
+     * The other three terminal refusals (CR-705), which all say the same thing to a student: this
+     * attempt is not theirs to write to any more.
+     *
+     * `E-310001` is the one that actually reaches this app — `denyOrHide` answers a student dropped
+     * from the roster with the exam's own 404 rather than the roster refusal, so E-310043 is only
+     * ever read by a staff caller. `E-310035` needs an attempt id belonging to someone else, which
+     * this app never holds. Both are matched anyway: the cost is two lines and the alternative is an
+     * autosave loop that retries a 403 forever.
+     */
+    const val EXAM_GONE_CODE = "E-310001"
+    const val NOT_ATTEMPT_OWNER_CODE = "E-310035"
+    const val NOT_ROSTERED_CODE = "E-310043"
+    const val ATTEMPT_ACCESS_LOST =
+        "Kamu tidak lagi terdaftar pada ujian ini, atau ujiannya sudah dihapus. Hubungi pengawas ujian."
 
     /**
      * 400 on `PATCH /exam-attempts/{attemptId}` or `POST .../submit` (AND-50): the attempt no longer
@@ -59,12 +97,12 @@ internal object CbtErrors {
      *  attempt unmuted. Not shown to the student — treated as "capture disabled" (AND-52 DoD). */
     const val AUDIO_CAPTURE_DISABLED = "Mikrofon tidak sedang diaktifkan oleh panitia ujian."
 
-    /** Client-side guard (AND-53): `ExamDetail.requireLocation` is true but the student denied
-     *  (or permanently denied) the location permission request before start/resume. */
-    const val LOCATION_REQUIRED = "Ujian ini mewajibkan akses lokasi. Aktifkan izin lokasi untuk memulai ujian."
-
-    /** Client-side guard (AND-53): permission was granted but a GPS fix couldn't be obtained in time. */
-    const val LOCATION_UNAVAILABLE = "Tidak dapat mengambil lokasi. Pastikan GPS aktif dan coba lagi."
+    /* No LOCATION_REQUIRED / LOCATION_UNAVAILABLE any more. AND-53 refused a start when the student
+     * denied the permission or when no GPS fix arrived; CR-706 states the rule the server, the web
+     * client and iOS are all held to — `requireLocation` makes a client *ask* for a fix and send it
+     * when it has one, and no surface refuses a start for its absence. Those two strings were the
+     * only refusals this app had that the server did not, and they fell on exactly the student the
+     * rule is written for: the honest one in a room with poor reception. */
 
     /* Play Integrity refusals on attempt start (AND-66/CR-539). Distinguished by the registry code
      * in the error body rather than the status code, since 403 and 400 are already spoken for by
@@ -86,6 +124,54 @@ internal object CbtErrors {
     /** `E-310049` (400): Google rejected the token as malformed or expired — recoverable. */
     const val INTEGRITY_TOKEN_INVALID_CODE = "E-310049"
     const val INTEGRITY_TOKEN_INVALID = "Verifikasi perangkat gagal, mulai ulang aplikasi lalu coba lagi."
+
+    /** True when [message] is this module's [ATTEMPT_GONE] — the attempt no longer exists (AND-96). */
+    fun isAttemptGone(message: String?): Boolean = message.isFixedMessage(ATTEMPT_GONE)
+
+    /** True when [message] is this module's [ATTEMPT_ACCESS_LOST] — the attempt is not this
+     *  student's to write to any more (CR-705). */
+    fun isAttemptAccessLost(message: String?): Boolean = message.isFixedMessage(ATTEMPT_ACCESS_LOST)
+
+    /** True for either terminal refusal above: nothing the app does can reach this attempt again,
+     *  so the caller must stop rather than retry. The two are kept apart only for what they say. */
+    fun isAttemptUnreachable(message: String?): Boolean =
+        isAttemptGone(message) || isAttemptAccessLost(message)
+
+    /** True when [message] is this module's [ATTEMPT_CLOSED] — the attempt no longer takes changes. */
+    fun isAttemptClosed(message: String?): Boolean = message.isFixedMessage(ATTEMPT_CLOSED)
+
+    /**
+     * The terminal refusal [errorBody] carries, or null when this failure is not one of them.
+     *
+     * Checked ahead of the status `when` in every attempt-scoped mapper below, so the recognition
+     * follows CR-705's registry codes rather than the status codes those refusals share with the
+     * routine ones. The bare-404 fallback is for a body with no `errors[]` at all (a proxy's own
+     * 404, say): on an attempt route there is no other thing a 404 can mean.
+     */
+    private const val HTTP_NOT_FOUND = 404
+
+    private fun attemptTerminalMessage(code: Int, errorBody: String?): String? {
+        val errorCode = firstErrorCode(errorBody)
+        return when {
+            ApiErrorCode.matches(errorCode, ATTEMPT_GONE_CODE) -> ATTEMPT_GONE
+            ApiErrorCode.matches(errorCode, EXAM_GONE_CODE) -> ATTEMPT_ACCESS_LOST
+            ApiErrorCode.matches(errorCode, NOT_ATTEMPT_OWNER_CODE) -> ATTEMPT_ACCESS_LOST
+            ApiErrorCode.matches(errorCode, NOT_ROSTERED_CODE) -> ATTEMPT_ACCESS_LOST
+            code == HTTP_NOT_FOUND -> ATTEMPT_GONE
+            else -> null
+        }
+    }
+
+    /**
+     * Whether a `Resource.Error` message is one of the fixed strings above.
+     *
+     * Not `==`: [withCode] stamps the server's registry code onto every one of them (AND-95), so
+     * what reaches a caller is `Sesi ujian ini direset… (E-310002)`, not the bare constant. Every
+     * suffix this object can produce is ` (`-delimited and appended, so matching the head is exact
+     * without being brittle about which code arrived.
+     */
+    private fun String?.isFixedMessage(base: String): Boolean =
+        this != null && (this == base || startsWith("$base ("))
 
     fun httpError(code: Int): String = ApiErrorEnvelope.httpError(code)
 
@@ -133,12 +219,15 @@ internal object CbtErrors {
     }
 
     /** Maps a `POST /exam-attempts/{attemptId}/integrity-violation` failure (AND-66). Never shown
-     *  to the student — the report is fire-and-forget, same as the camera/mic/location calls. */
-    fun integrityViolationErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
-        400, 403, 404 -> EXAM_ATTEMPT_NOT_FOUND
-        401 -> SESSION_EXPIRED
-        else -> httpErrorWithDetail(code, errorBody)
-    } }
+     *  to the student — the report is fire-and-forget, same as the camera/mic/location calls — but
+     *  the 404 still has to be told apart from the rest, since it ends the attempt (AND-96). */
+    fun integrityViolationErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
+        attemptTerminalMessage(code, errorBody) ?: when (code) {
+            400, 403 -> EXAM_ATTEMPT_NOT_FOUND
+            401 -> SESSION_EXPIRED
+            else -> httpErrorWithDetail(code, errorBody)
+        }
+    }
 
     /** Maps a `GET /exams/{examId}` failure (AND-48 detail screen) to a distinct Indonesian message. */
     fun examDetailErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
@@ -149,71 +238,92 @@ internal object CbtErrors {
     } }
 
     /** Maps a `GET /exam-attempts/{attemptId}` failure (AND-49 runner) to a distinct Indonesian message. */
-    fun examAttemptErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
-        403, 404 -> EXAM_ATTEMPT_NOT_FOUND
-        401 -> SESSION_EXPIRED
-        else -> httpErrorWithDetail(code, errorBody)
-    } }
+    fun examAttemptErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
+        attemptTerminalMessage(code, errorBody) ?: when (code) {
+            403 -> EXAM_ATTEMPT_NOT_FOUND
+            401 -> SESSION_EXPIRED
+            else -> httpErrorWithDetail(code, errorBody)
+        }
+    }
 
-    /** Maps a `PATCH /exam-attempts/{attemptId}` failure (AND-50 autosave) to a distinct Indonesian message. */
-    fun saveAnswersErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
-        400 -> ATTEMPT_CLOSED
-        403, 404 -> EXAM_ATTEMPT_NOT_FOUND
-        401 -> SESSION_EXPIRED
-        else -> httpErrorWithDetail(code, errorBody)
-    } }
+    /** Maps a `PATCH /exam-attempts/{attemptId}` failure (AND-50 autosave) to a distinct Indonesian
+     *  message. The 400 covers `E-310008` (no longer IN_PROGRESS) and `E-310022` (past the deadline)
+     *  alike — both are terminal for the autosave loop, and [ATTEMPT_CLOSED] is what stops it. */
+    fun saveAnswersErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
+        attemptTerminalMessage(code, errorBody) ?: when (code) {
+            400 -> ATTEMPT_CLOSED
+            403 -> EXAM_ATTEMPT_NOT_FOUND
+            401 -> SESSION_EXPIRED
+            else -> httpErrorWithDetail(code, errorBody)
+        }
+    }
 
     /** Maps a `POST /exam-attempts/{attemptId}/submit` failure (AND-50) to a distinct Indonesian message. */
-    fun submitErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
-        400 -> ATTEMPT_CLOSED
-        403, 404 -> EXAM_ATTEMPT_NOT_FOUND
-        401 -> SESSION_EXPIRED
-        else -> httpErrorWithDetail(code, errorBody)
-    } }
+    fun submitErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
+        attemptTerminalMessage(code, errorBody) ?: when (code) {
+            400 -> ATTEMPT_CLOSED
+            403 -> EXAM_ATTEMPT_NOT_FOUND
+            401 -> SESSION_EXPIRED
+            else -> httpErrorWithDetail(code, errorBody)
+        }
+    }
 
     /** Maps a `POST /exam-attempts/{attemptId}/app-switch` failure (AND-51) to a distinct Indonesian message. */
-    fun appSwitchErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
-        400 -> ATTEMPT_CLOSED
-        403, 404 -> EXAM_ATTEMPT_NOT_FOUND
-        401 -> SESSION_EXPIRED
-        else -> httpErrorWithDetail(code, errorBody)
-    } }
+    fun appSwitchErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
+        attemptTerminalMessage(code, errorBody) ?: when (code) {
+            400 -> ATTEMPT_CLOSED
+            403 -> EXAM_ATTEMPT_NOT_FOUND
+            401 -> SESSION_EXPIRED
+            else -> httpErrorWithDetail(code, errorBody)
+        }
+    }
 
     /** Maps a `POST /exam-attempts/{attemptId}/camera` failure (AND-52) to a distinct Indonesian
      *  message. 403 is a benign "cameraMode is OFF" signal, distinguishable from a real 404 (the
      *  attempt itself doesn't exist/isn't this student's) only by status code. */
-    fun cameraFrameErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
-        403 -> CAMERA_CAPTURE_DISABLED
-        400, 404 -> EXAM_ATTEMPT_NOT_FOUND
-        401 -> SESSION_EXPIRED
-        else -> httpErrorWithDetail(code, errorBody)
-    } }
+    fun cameraFrameErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
+        // The terminal check runs first but leaves this 403 alone: `E-310038` (cameraMode OFF) is
+        // not on CR-705's list, so it falls through to the benign branch below.
+        attemptTerminalMessage(code, errorBody) ?: when (code) {
+            403 -> CAMERA_CAPTURE_DISABLED
+            400 -> EXAM_ATTEMPT_NOT_FOUND
+            401 -> SESSION_EXPIRED
+            else -> httpErrorWithDetail(code, errorBody)
+        }
+    }
 
     /** Maps a `GET /exam-attempts/{attemptId}/mic` failure (AND-52) to a distinct Indonesian message. */
-    fun microphoneStateErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
-        403, 404 -> EXAM_ATTEMPT_NOT_FOUND
-        401 -> SESSION_EXPIRED
-        else -> httpErrorWithDetail(code, errorBody)
-    } }
+    fun microphoneStateErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
+        attemptTerminalMessage(code, errorBody) ?: when (code) {
+            403 -> EXAM_ATTEMPT_NOT_FOUND
+            401 -> SESSION_EXPIRED
+            else -> httpErrorWithDetail(code, errorBody)
+        }
+    }
 
     /** Maps a `POST /exam-attempts/{attemptId}/audio` failure (AND-52) to a distinct Indonesian
      *  message. 403 is a benign "not currently unmuted" signal (a local mute-state race, since the
      *  client only records after its own poll says unmuted). */
-    fun audioChunkErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
-        403 -> AUDIO_CAPTURE_DISABLED
-        400, 404 -> EXAM_ATTEMPT_NOT_FOUND
-        401 -> SESSION_EXPIRED
-        else -> httpErrorWithDetail(code, errorBody)
-    } }
+    fun audioChunkErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
+        // Same shape as the camera above: the "not currently unmuted" 403 is not a terminal code.
+        attemptTerminalMessage(code, errorBody) ?: when (code) {
+            403 -> AUDIO_CAPTURE_DISABLED
+            400 -> EXAM_ATTEMPT_NOT_FOUND
+            401 -> SESSION_EXPIRED
+            else -> httpErrorWithDetail(code, errorBody)
+        }
+    }
 
     /** Maps a `POST /exam-attempts/{attemptId}/location` failure (AND-53) to an Indonesian message.
-     *  Never surfaced to the student (the report is logged and silently skipped on failure, same as
-     *  camera/mic capture) — kept only for consistent logging. */
-    fun locationReportErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) { when (code) {
-        400, 403, 404 -> EXAM_ATTEMPT_NOT_FOUND
-        401 -> SESSION_EXPIRED
-        else -> httpErrorWithDetail(code, errorBody)
-    } }
+     *  Logged and silently skipped on failure, same as camera/mic capture — with the one exception
+     *  of the 404, which is the attempt itself disappearing (AND-96) and stops the runner. */
+    fun locationReportErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
+        attemptTerminalMessage(code, errorBody) ?: when (code) {
+            400, 403 -> EXAM_ATTEMPT_NOT_FOUND
+            401 -> SESSION_EXPIRED
+            else -> httpErrorWithDetail(code, errorBody)
+        }
+    }
 
     /**
      * Stamps the server's registry code onto copy the app wrote itself (AND-95).

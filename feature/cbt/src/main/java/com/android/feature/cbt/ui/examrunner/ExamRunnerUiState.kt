@@ -2,6 +2,7 @@ package com.android.feature.cbt.ui.examrunner
 
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamCameraMode
+import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.core.question.model.Question
 import com.android.core.question.model.isAnswered
@@ -48,9 +49,19 @@ data class ExamRunnerUiState(
      *  attempt LOCKED — scored exactly like a normal submit, just for a reason other than the
      *  student's own tap. */
     val isAppSwitchLocked: Boolean = false,
+    /** True once any attempt call has come back with one of CR-705's terminal refusals: the
+     *  committee reset this student's answers (CR-646 deletes the row outright), they were removed
+     *  from the roster, or the exam itself is gone. Terminal — every loop stops, the local answers
+     *  are dropped, and the screen leaves for the exam page (AND-96). Never retried: there is
+     *  nothing left on the server to reach. */
+    val attemptUnreachable: Boolean = false,
     /** Fetched independently of the attempt itself (AND-52) via the exam detail endpoint — a
      *  failure to load it just leaves capture disabled (stays OFF), never blocking the exam. */
     val cameraMode: ExamCameraMode = ExamCameraMode.OFF,
+    /** From the same exam-detail fetch as [cameraMode], carried only so the exam page the student is
+     *  sent back to after a reset (AND-96) opens on the right status. Defaults to ONGOING, which is
+     *  what an attempt being sat implies; the detail screen refetches and overrides it either way. */
+    val displayStatus: ExamDisplayStatus = ExamDisplayStatus.ONGOING,
     /** Committee's mute/unmute toggle for this attempt (AND-52), refreshed by polling while
      *  IN_PROGRESS. The recording controller only records while this is true. */
     val micUnmuted: Boolean = false,
@@ -84,15 +95,17 @@ data class ExamRunnerUiState(
     /** Answering/autosaving is blocked: time ran out, the attempt was already closed, or it's finalized. */
     val isLocked: Boolean
         get() = isTimeUp || isReadOnly || isSubmitting || isSubmitted || autosaveBlocked ||
-            isAppSwitchLocked || isMockLocationBlocked || integrityBlock != null
+            isAppSwitchLocked || isMockLocationBlocked || integrityBlock != null || attemptUnreachable
     /** "Selesai Ujian" stays tappable through every lock reason above except a submit already in
      *  flight or already finalized — a timed-out or autosave-blocked attempt still needs a way out.
      *  An integrity lock is excluded too: the attempt is already scored server-side and the runner
      *  is navigating away, so there is nothing left to submit. A mock-location block is *not*
      *  excluded: that one is client-side, so the attempt is still open server-side and the student
      *  needs a way to hand in what they had rather than being stranded until the deadline. The same
-     *  goes for [integrityBlock], for the same reason. */
-    val canFinish: Boolean get() = !isSubmitting && !isSubmitted && !isAppSwitchLocked
+     *  goes for [integrityBlock], for the same reason. [attemptUnreachable] is excluded like the
+     *  app-switch lock but for the opposite cause — there is no attempt left to submit to (AND-96). */
+    val canFinish: Boolean
+        get() = !isSubmitting && !isSubmitted && !isAppSwitchLocked && !attemptUnreachable
     /** Whether the lockdown (AND-59) should be in force right now: an integrity exam actually being
      *  sat. Released once the attempt is locked or finished — pinning is what makes the phone feel
      *  seized, so it comes off the moment answering is over. */
@@ -140,4 +153,16 @@ sealed interface ExamRunnerEffect {
      *  location). The lock banner says the same thing, but the student may be scrolled past it —
      *  this makes the reason land the moment answering stops working. */
     data class ShowIntegrityBlocked(val message: String) : ExamRunnerEffect
+
+    /** The attempt stopped being writable out from under the student (AND-96): reset away, or no
+     *  longer theirs. Sends them back to the exam page with no attempt of their own, which is
+     *  exactly the state the server now reports, so the CTA there reads "start" and — for a passcode
+     *  exam — goes through the passcode step again rather than a resume that could not succeed.
+     *  [message] is the mapped refusal, carried rather than re-worded on the screen so a reset and a
+     *  lost roster place are not told to the student as the same event. */
+    data class AttemptUnreachable(
+        val examId: String,
+        val displayStatus: ExamDisplayStatus,
+        val message: String,
+    ) : ExamRunnerEffect
 }

@@ -8,6 +8,12 @@ import com.android.core.question.model.Question
 data class ExamResultUiState(
     val isLoading: Boolean = true,
     val error: String? = null,
+    /** True when the attempt this screen was opened for can no longer be read (AND-96): CR-646
+     *  deletes the row on a reset, so the id carried here — from the list, the detail screen, or a
+     *  submit that happened before the reset — resolves to a 404, and a roster removal reads the
+     *  same way. [error] still carries which one it was; this only says the load will never succeed,
+     *  so the screen explains itself instead of offering a "Coba lagi" that cannot help. */
+    val attemptUnreachable: Boolean = false,
     val status: ExamAttemptStatus? = null,
     /** Seeded from the `locked` nav arg (set by the caller before this screen's own fetch resolves)
      *  and confirmed/corrected once [status] loads — see [effectiveLocked]. */

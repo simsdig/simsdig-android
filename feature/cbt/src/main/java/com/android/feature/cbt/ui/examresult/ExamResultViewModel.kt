@@ -3,6 +3,7 @@ package com.android.feature.cbt.ui.examresult
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,6 +41,8 @@ class ExamResultViewModel(
     }
 
     fun retry() {
+        // A reset attempt was deleted server-side (AND-96) — refetching can only 404 again.
+        if (_uiState.value.attemptUnreachable) return
         loadExamConfig()
         loadAttempt()
     }
@@ -91,7 +94,13 @@ class ExamResultViewModel(
                         }
                     }
 
-                    is Resource.Error -> _uiState.update { it.copy(isLoading = false, error = result.message) }
+                    is Resource.Error -> _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = result.message,
+                            attemptUnreachable = CbtErrors.isAttemptUnreachable(result.message),
+                        )
+                    }
 
                     else -> Unit
                 }
