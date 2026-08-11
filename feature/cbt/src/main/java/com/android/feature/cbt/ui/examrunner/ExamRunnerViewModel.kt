@@ -118,8 +118,62 @@ class ExamRunnerViewModel(
     }
 
     fun retry() {
+        // A reset attempt is gone for good — reloading it can only fail the same way (AND-96).
+        if (_uiState.value.attemptUnreachable) return
         val attemptId = _uiState.value.attemptId
         if (attemptId.isNotEmpty()) load(attemptId)
+    }
+
+    /**
+     * Recognises the refusals that mean this attempt can never be written to again, and tears the
+     * runner down when one arrives. Returns true when it handled the message, so callers can stop
+     * where they are.
+     *
+     * Every attempt-scoped endpoint answers 404 the moment a committee reset deletes the row
+     * (CR-646), and each one of them is polled or retried on its own schedule — so the check belongs
+     * at each call site rather than only on the load path, or the runner would keep autosaving,
+     * polling and uploading into an attempt that isn't there. CR-705 names the same set for the web
+     * client's own autosave loop; [CbtErrors.isAttemptUnreachable] is this app's copy of it.
+     */
+    private fun handleIfAttemptUnreachable(message: String?): Boolean {
+        if (!CbtErrors.isAttemptUnreachable(message)) return false
+        onAttemptUnreachable(message.orEmpty())
+        return true
+    }
+
+    /**
+     * Stops everything and hands the student back to the exam page (AND-96).
+     *
+     * Deliberately not a lock like [blockForIntegrity]: those keep the attempt on screen because it
+     * still exists server-side and still needs submitting. Here there is nothing to submit to and
+     * nothing to come back to, so the local answers go with the attempt they belonged to — keeping
+     * them would only offer to save work into an id that resolves nowhere.
+     */
+    private fun onAttemptUnreachable(message: String) {
+        if (_uiState.value.attemptUnreachable) return
+        Log.w(TAG, "Attempt can no longer be reached ($message) — returning to the exam page")
+
+        countdownJob?.cancel()
+        micPollJob?.cancel()
+        locationReportJob?.cancel()
+        integrityJob?.cancel()
+        debounceJob?.cancel()
+        dirtyQuestionIds.clear()
+
+        val state = _uiState.value
+        _uiState.update {
+            it.copy(
+                attemptUnreachable = true,
+                answers = emptyMap(),
+                isSaving = false,
+                saveError = null,
+                isSubmitting = false,
+                submitError = null,
+            )
+        }
+        _effect.trySend(
+            ExamRunnerEffect.AttemptUnreachable(state.examId, state.displayStatus, message)
+        )
     }
 
     private fun load(attemptId: String) {
@@ -170,7 +224,12 @@ class ExamRunnerViewModel(
                         startIntegrityMonitoring()
                     }
 
-                    is Resource.Error -> _uiState.update { it.copy(isLoading = false, error = result.message) }
+                    is Resource.Error -> {
+                        // A reset attempt gets routed out rather than parked on an error state with
+                        // a "Coba lagi" that can only 404 again (AND-96).
+                        if (handleIfAttemptUnreachable(result.message)) return@collect
+                        _uiState.update { it.copy(isLoading = false, error = result.message) }
+                    }
 
                     else -> Unit
                 }
@@ -220,6 +279,7 @@ class ExamRunnerViewModel(
                                     cameraMode = detail.cameraMode,
                                     enforceIntegrity = detail.enforceIntegrity,
                                     appSwitchLimit = detail.appSwitchLimit,
+                                    displayStatus = detail.displayStatus,
                                 )
                             }
                         }
@@ -252,6 +312,10 @@ class ExamRunnerViewModel(
                 if (_uiState.value.isLocked) break
                 when (val result = getMicrophoneState(attemptId)) {
                     is Resource.Success -> _uiState.update { it.copy(micUnmuted = result.data ?: false) }
+                    // The poll runs every 5s, so it is usually the first call to learn the attempt
+                    // was reset — and the loop below would otherwise keep asking about an id the
+                    // server no longer knows (AND-96).
+                    is Resource.Error -> if (handleIfAttemptUnreachable(result.message)) break
                     else -> Unit
                 }
                 delay(MIC_POLL_INTERVAL_MS)
@@ -280,7 +344,10 @@ class ExamRunnerViewModel(
                         break
                     }
                     when (val result = reportExamLocation(attemptId, location.latitude, location.longitude)) {
-                        is Resource.Error -> Log.w(TAG, "Location report failed: ${result.message}")
+                        is Resource.Error -> {
+                            if (handleIfAttemptUnreachable(result.message)) break
+                            Log.w(TAG, "Location report failed: ${result.message}")
+                        }
                         else -> Unit
                     }
                 }
@@ -332,7 +399,11 @@ class ExamRunnerViewModel(
                 // Fire-and-forget with no retry, exactly like ReportAppSwitchUseCase: each call
                 // appends an evidence row, so a resent timeout would double-count one violation.
                 when (val result = reportIntegrityViolation(attemptId, finding)) {
-                    is Resource.Error -> Log.w(TAG, "Integrity violation report failed: ${result.message}")
+                    is Resource.Error -> {
+                        if (!handleIfAttemptUnreachable(result.message)) {
+                            Log.w(TAG, "Integrity violation report failed: ${result.message}")
+                        }
+                    }
                     else -> Unit
                 }
             }
@@ -449,12 +520,17 @@ class ExamRunnerViewModel(
                 current.copy(isSaving = false, saveError = null)
             }
 
-            is Resource.Error -> _uiState.update {
-                it.copy(
-                    isSaving = false,
-                    saveError = result.message,
-                    autosaveBlocked = it.autosaveBlocked || result.message == CbtErrors.ATTEMPT_CLOSED,
-                )
+            is Resource.Error -> {
+                // Checked before the state update: an attempt that no longer exists must not leave
+                // a save error (and its dirty ids) behind for the reschedule to pick up (AND-96).
+                if (handleIfAttemptUnreachable(result.message)) return
+                _uiState.update {
+                    it.copy(
+                        isSaving = false,
+                        saveError = result.message,
+                        autosaveBlocked = it.autosaveBlocked || CbtErrors.isAttemptClosed(result.message),
+                    )
+                }
             }
 
             else -> Unit
@@ -488,17 +564,26 @@ class ExamRunnerViewModel(
                         _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
                     }
 
-                    is Resource.Error -> if (result.message == CbtErrors.ATTEMPT_CLOSED) {
+                    is Resource.Error -> when {
+                        // Nothing to reconcile with: the attempt this submit was aimed at is gone,
+                        // and so are the answers it held (AND-96). handleIfAttemptGone does the
+                        // teardown and routes back to the exam page.
+                        handleIfAttemptUnreachable(result.message) -> Unit
+
                         // Already SUBMITTED/GRADED server-side (a race, or a previous session already
                         // finished it) — the desired end state is already true, so treat it as done.
-                        countdownJob?.cancel()
-                        micPollJob?.cancel()
-                        locationReportJob?.cancel()
-                        integrityJob?.cancel()
-                        _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
-                        _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
-                    } else {
-                        _uiState.update { it.copy(isSubmitting = false, submitError = result.message) }
+                        CbtErrors.isAttemptClosed(result.message) -> {
+                            countdownJob?.cancel()
+                            micPollJob?.cancel()
+                            locationReportJob?.cancel()
+                            integrityJob?.cancel()
+                            _uiState.update {
+                                it.copy(isSubmitting = false, isSubmitted = true, submitError = null)
+                            }
+                            _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
+                        }
+
+                        else -> _uiState.update { it.copy(isSubmitting = false, submitError = result.message) }
                     }
 
                     else -> Unit
@@ -555,6 +640,10 @@ class ExamRunnerViewModel(
                             }
                         }
                     }
+                    // 404 is the exception among the failures here: it means the attempt was reset
+                    // away while the student was out of the app (AND-96), which ends the runner.
+                    is Resource.Error -> handleIfAttemptUnreachable(result.message)
+
                     // A transient network error, or 400 because the attempt already closed elsewhere
                     // (SUBMITTED/GRADED/LOCKED) — nothing actionable client-side either way; the next
                     // autosave/submit or screen reload will surface the true state if it matters.
@@ -583,7 +672,11 @@ class ExamRunnerViewModel(
         viewModelScope.launch {
             try {
                 when (val result = uploadCameraFrame(state.attemptId, jpegBytes)) {
-                    is Resource.Error -> Log.w(TAG, "Camera frame upload failed: ${result.message}")
+                    is Resource.Error -> {
+                        if (!handleIfAttemptUnreachable(result.message)) {
+                            Log.w(TAG, "Camera frame upload failed: ${result.message}")
+                        }
+                    }
                     else -> Unit
                 }
             } finally {
@@ -603,7 +696,11 @@ class ExamRunnerViewModel(
         viewModelScope.launch {
             try {
                 when (val result = uploadAudioChunk(state.attemptId, webmBytes)) {
-                    is Resource.Error -> Log.w(TAG, "Audio chunk upload failed: ${result.message}")
+                    is Resource.Error -> {
+                        if (!handleIfAttemptUnreachable(result.message)) {
+                            Log.w(TAG, "Audio chunk upload failed: ${result.message}")
+                        }
+                    }
                     else -> Unit
                 }
             } finally {

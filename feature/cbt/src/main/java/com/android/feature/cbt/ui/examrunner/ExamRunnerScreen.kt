@@ -306,6 +306,34 @@ fun ExamRunnerScreen(
                         }
                     }
 
+                    is ExamRunnerEffect.AttemptUnreachable -> {
+                        showFinishConfirm = false
+                        // The mapped refusal verbatim, code suffix included (AND-95): "reset by the
+                        // committee" and "no longer on this exam" send the student to different
+                        // people, so the screen must not flatten them into one sentence.
+                        ToastManager.showToast(
+                            message = effect.message,
+                            type = ToastType.WARNING,
+                            durationMs = 8000L,
+                            vibrate = true,
+                        )
+                        // Back to the exam's own page with no attempt of its own — which is what the
+                        // server now reports, so the CTA reads "Mulai Ujian" and a passcode exam asks
+                        // for the passcode again. Clears Detail/Start on the way, exactly as the
+                        // result navigation does: their carried-over attempt id points at a row that
+                        // no longer exists.
+                        navController.navigate(
+                            CbtRoutes.examDetail(
+                                examId = effect.examId,
+                                displayStatus = effect.displayStatus,
+                                attemptStatus = null,
+                                attemptId = null,
+                            )
+                        ) {
+                            popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
+                        }
+                    }
+
                     is ExamRunnerEffect.ShowIntegrityBlocked ->
                         // Longer still than the warning below, and an error rather than a warning:
                         // this one ends the attempt instead of counting against it.

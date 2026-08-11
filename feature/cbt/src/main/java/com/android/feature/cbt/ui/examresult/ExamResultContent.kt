@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -107,6 +108,17 @@ fun ExamResultContent(
                 ) {
                     CircularProgressIndicator(color = Primary)
                 }
+
+                // Ahead of the generic error state: this one has no retry, because there is no
+                // longer an attempt at the other end to fetch (AND-96). The mapped refusal is shown
+                // as-is — it is what distinguishes a reset from a lost roster place.
+                uiState.attemptUnreachable -> ResultMessageState(
+                    icon = Icons.Filled.RestartAlt,
+                    color = Warning700,
+                    title = "Pengerjaan Tidak Ditemukan",
+                    message = uiState.error
+                        ?: "Pengerjaan ini sudah tidak ada. Buka ujian lagi dari daftar ujian.",
+                )
 
                 uiState.error != null && uiState.status == null -> Box(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
