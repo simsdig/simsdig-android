@@ -22,7 +22,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.android.core.designsystem.theme.Error
+import com.android.core.designsystem.theme.Primary
 import com.android.feature.cbt.ui.components.permission.isLocationEnabled
 import com.android.feature.cbt.ui.components.permission.openLocationSettings
 
@@ -46,16 +46,17 @@ fun rememberLocationEnabledState(): Boolean {
     return enabled
 }
 
-/** Opens the device's location toggle screen so the student can turn GPS back on (AND-53) — shown
- *  wherever a `requireLocation` exam is blocked on it, either proactively (the exam info card,
- *  paired with [rememberLocationEnabledState]) or reactively (after a start/resume/submit attempt
- *  fails because a fix couldn't be obtained even though permission was granted). */
+/** Opens the device's location toggle screen so the student can turn GPS back on (AND-53), offered
+ *  in the exam info card alongside [rememberLocationEnabledState] when a `requireLocation` exam is
+ *  opened with location off. An offer, not a demand: since CR-706 nothing is blocked on it, which is
+ *  why the tint is the ordinary accent rather than the refusal red it wore while it was a way out of
+ *  a gate. */
 @Composable
 fun LocationSettingsButton(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     OutlinedButton(
         onClick = { context.openLocationSettings() },
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Error),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Primary),
         modifier = modifier,
     ) {
         Icon(imageVector = Icons.Filled.LocationOn, contentDescription = null, modifier = Modifier.size(16.dp))

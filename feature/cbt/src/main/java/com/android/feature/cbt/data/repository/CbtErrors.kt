@@ -97,12 +97,12 @@ internal object CbtErrors {
      *  attempt unmuted. Not shown to the student — treated as "capture disabled" (AND-52 DoD). */
     const val AUDIO_CAPTURE_DISABLED = "Mikrofon tidak sedang diaktifkan oleh panitia ujian."
 
-    /** Client-side guard (AND-53): `ExamDetail.requireLocation` is true but the student denied
-     *  (or permanently denied) the location permission request before start/resume. */
-    const val LOCATION_REQUIRED = "Ujian ini mewajibkan akses lokasi. Aktifkan izin lokasi untuk memulai ujian."
-
-    /** Client-side guard (AND-53): permission was granted but a GPS fix couldn't be obtained in time. */
-    const val LOCATION_UNAVAILABLE = "Tidak dapat mengambil lokasi. Pastikan GPS aktif dan coba lagi."
+    /* No LOCATION_REQUIRED / LOCATION_UNAVAILABLE any more. AND-53 refused a start when the student
+     * denied the permission or when no GPS fix arrived; CR-706 states the rule the server, the web
+     * client and iOS are all held to — `requireLocation` makes a client *ask* for a fix and send it
+     * when it has one, and no surface refuses a start for its absence. Those two strings were the
+     * only refusals this app had that the server did not, and they fell on exactly the student the
+     * rule is written for: the honest one in a room with poor reception. */
 
     /* Play Integrity refusals on attempt start (AND-66/CR-539). Distinguished by the registry code
      * in the error body rather than the status code, since 403 and 400 are already spoken for by

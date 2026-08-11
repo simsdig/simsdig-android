@@ -126,37 +126,6 @@ class ExamDetailViewModel(
         }
     }
 
-    /** Called back once [ExamDetailEffect.RequestLocationPermission] resolved to a grant. */
-    fun onLocationPermissionGranted() {
-        viewModelScope.launch {
-            val location = locationService.getCurrentLocation()
-            if (location == null) {
-                _uiState.update {
-                    it.copy(
-                        starting = false,
-                        startError = CbtErrors.LOCATION_UNAVAILABLE,
-                        locationUnavailable = true,
-                        integrityRecheckable = false,
-                    )
-                }
-            } else {
-                attemptStart(passcode = null, latitude = location.latitude, longitude = location.longitude)
-            }
-        }
-    }
-
-    /** Called back once [ExamDetailEffect.RequestLocationPermission] resolved to a denial (soft or permanent). */
-    fun onLocationPermissionDenied() {
-        _uiState.update {
-            it.copy(
-                starting = false,
-                startError = CbtErrors.LOCATION_REQUIRED,
-                locationUnavailable = false,
-                integrityRecheckable = false,
-            )
-        }
-    }
-
     /** "Cek ulang" after a recoverable device-integrity refusal (AND-64): the student turned the
      *  offending setting off and wants another go without restarting the app. Re-runs the whole
      *  start path — the gate is inside it, so the check is fresh by construction. */
@@ -164,21 +133,29 @@ class ExamDetailViewModel(
 
     /**
      * Resume, or a fresh start with no passcode step — both call [attemptStart] with no passcode.
-     * When the exam's `requireLocation` is true (AND-53), a location fix must be obtained first;
-     * the screen requests permission in response to [ExamDetailEffect.RequestLocationPermission]
-     * and reports the outcome via [onLocationPermissionGranted]/[onLocationPermissionDenied]. The
-     * passcode path's own location gate lives in `ExamStartViewModel` instead, since this method
-     * is never reached when a passcode is required.
+     *
+     * When the exam's `requireLocation` is set, one short best-effort lookup rides along and the
+     * coordinate is sent if it arrives. It is never waited on beyond that and never refused for:
+     * CR-706 makes location advisory on every surface, and the screen has already asked for the
+     * permission on load, so by here the fix either exists or does not. The position the committee
+     * actually watches comes from the runner's own report on mount and every five minutes after
+     * (AND-53) — this one is an opportunistic sample, not the feed.
      */
     private fun beginStart() {
         if (_uiState.value.starting) return
-        _uiState.update {
-            it.copy(starting = true, startError = null, locationUnavailable = false, integrityRecheckable = false)
-        }
-        if (_uiState.value.exam?.requireLocation == true) {
-            _effect.trySend(ExamDetailEffect.RequestLocationPermission)
-        } else {
-            attemptStart(passcode = null)
+        _uiState.update { it.copy(starting = true, startError = null, integrityRecheckable = false) }
+
+        viewModelScope.launch {
+            val location = if (_uiState.value.exam?.requireLocation == true) {
+                locationService.getCurrentLocation(LocationService.START_TIMEOUT_MS)
+            } else {
+                null
+            }
+            attemptStart(
+                passcode = null,
+                latitude = location?.latitude,
+                longitude = location?.longitude,
+            )
         }
     }
 
@@ -195,7 +172,6 @@ class ExamDetailViewModel(
                     it.copy(
                         starting = false,
                         startError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
-                        locationUnavailable = false,
                         integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
                     )
                 }
@@ -242,7 +218,7 @@ class ExamDetailViewModel(
                         _effect.trySend(ExamDetailEffect.NavigateToRunner(examId, attemptId))
                     } else {
                         _uiState.update {
-                            it.copy(startError = CbtErrors.UNEXPECTED_ERROR, locationUnavailable = false)
+                            it.copy(startError = CbtErrors.UNEXPECTED_ERROR)
                         }
                     }
                 }
@@ -255,12 +231,12 @@ class ExamDetailViewModel(
                             sendStart(passcode, deviceId, latitude, longitude, retry, allowTokenRetry = false)
                         } else {
                             _uiState.update {
-                                it.copy(starting = false, startError = result.message, locationUnavailable = false)
+                                it.copy(starting = false, startError = result.message)
                             }
                         }
                     } else {
                         _uiState.update {
-                            it.copy(starting = false, startError = result.message, locationUnavailable = false)
+                            it.copy(starting = false, startError = result.message)
                         }
                     }
 

@@ -24,8 +24,18 @@ class LocationService(context: Context) {
 
     private val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
 
+    /**
+     * A fix, or null when none arrives inside [timeoutMs] (or permission was never granted — the
+     * client resolves to null rather than throwing).
+     *
+     * The default suits the periodic report, which is on its own five-minute tick and loses nothing
+     * by waiting. The start path passes [START_TIMEOUT_MS] instead: since CR-706 no surface refuses
+     * a start for a missing fix, so the coordinate is opportunistic there, and making a student in a
+     * room with poor reception watch a spinner for fifteen seconds would reintroduce the delay the
+     * removed gate used to impose — for a sample the runner re-reports on mount anyway.
+     */
     @SuppressLint("MissingPermission")
-    suspend fun getCurrentLocation(): ExamLocation? = withTimeoutOrNull(TIMEOUT_MS) {
+    suspend fun getCurrentLocation(timeoutMs: Long = TIMEOUT_MS): ExamLocation? = withTimeoutOrNull(timeoutMs) {
         suspendCancellableCoroutine { continuation ->
             val cancellationToken = CancellationTokenSource()
             continuation.invokeOnCancellation { cancellationToken.cancel() }
@@ -48,7 +58,10 @@ class LocationService(context: Context) {
         }
     }
 
-    private companion object {
-        const val TIMEOUT_MS = 15_000L
+    companion object {
+        private const val TIMEOUT_MS = 15_000L
+
+        /** How long a start may wait on an opportunistic fix before going ahead without one. */
+        const val START_TIMEOUT_MS = 3_000L
     }
 }

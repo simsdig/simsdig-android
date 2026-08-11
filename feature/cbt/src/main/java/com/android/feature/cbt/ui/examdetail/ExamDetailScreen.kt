@@ -25,12 +25,15 @@ fun ExamDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // AND-53: only triggered when the exam's requireLocation is true (ExamDetailEffect.RequestLocationPermission).
-    val requestLocationPermission = rememberLocationPermissionRequester(
-        onPermissionGranted = viewModel::onLocationPermissionGranted,
-        onPermissionDenied = viewModel::onLocationPermissionDenied,
-        onPermanentlyDenied = viewModel::onLocationPermissionDenied,
-    )
+    // Asked as soon as a requireLocation exam has loaded, not when the student taps start (AND-53,
+    // reshaped by CR-706). Nothing waits on the answer any more — the point is only that a
+    // permission never requested can never be granted, and asking here leaves the rationale and
+    // "Buka Pengaturan" dialogs somewhere they can actually be read.
+    val requestLocationPermission = rememberLocationPermissionRequester(onPermissionGranted = {})
+    val requireLocation = uiState.exam?.requireLocation == true
+    LaunchedEffect(requireLocation) {
+        if (requireLocation) requestLocationPermission()
+    }
 
     LaunchedEffect(examId, displayStatus, attemptStatus, attemptId) {
         viewModel.start(
@@ -58,8 +61,6 @@ fun ExamDetailScreen(
 
                 is ExamDetailEffect.NavigateToResult ->
                     navController.navigate(CbtRoutes.examResult(effect.examId, effect.attemptId, effect.locked))
-
-                ExamDetailEffect.RequestLocationPermission -> requestLocationPermission()
             }
         }
     }

@@ -49,7 +49,7 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.navigation.CbtRoutes
-import com.android.feature.cbt.ui.components.permission.LocationPermissionHandler
+import com.android.feature.cbt.ui.components.permission.LocationPermissionRequest
 import com.android.feature.cbt.ui.examrunner.capture.ExamAudioCapture
 import com.android.feature.cbt.ui.examrunner.capture.ExamCameraCapture
 import kotlinx.coroutines.delay
@@ -178,14 +178,12 @@ fun ExamRunnerScreen(
     var showFinishConfirm by remember { mutableStateOf(false) }
     val activity = LocalActivity.current
 
-    // Location permission (AND-53) gates the whole runner, reusing the same content-wrapping
-    // handler feature/attendance uses for clock-in: nothing below (attempt load, timer, capture,
-    // answering) starts until the student grants location, and a denial navigates back out of the
-    // runner entirely — unlike the camera/mic proctoring further down, which degrades gracefully.
-    LocationPermissionHandler(
-        onPermissionResult = {},
-        navController = navController,
-    ) {
+    // Location permission (AND-53) is asked for once here and gates nothing: CR-706 makes location
+    // advisory on every surface, so this now behaves like the camera/mic proctoring further down —
+    // granted, it feeds the five-minute position report; refused, the report simply skips its ticks
+    // and the exam is sat exactly as any other. It used to hold the whole runner hostage and
+    // navigate a refusing student back out.
+    LocationPermissionRequest(onPermissionResult = {}) {
         LaunchedEffect(examId, attemptId) {
             viewModel.start(examId = examId, attemptId = attemptId)
         }

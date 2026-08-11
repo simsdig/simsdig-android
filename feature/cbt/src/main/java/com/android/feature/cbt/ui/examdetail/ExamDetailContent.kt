@@ -239,27 +239,25 @@ private fun ExamDetailBody(
                     )
                 }
                 if (exam.requireLocation) {
+                    // Optional, and said so: CR-706 makes location advisory on every surface — the
+                    // server never refuses a start for a missing fix, so neither may this card.
+                    // The row stays even with the device's location off, because it is the only
+                    // thing explaining the permission prompt and the only way back to the toggle;
+                    // what it must not do is read like something standing between the student and
+                    // their exam, so the refusal styling is gone with the gate that earned it.
                     val locationEnabled = rememberLocationEnabledState()
                     if (locationEnabled) {
                         DetailInfoRow(
                             icon = Icons.Filled.LocationOn,
-                            label = "Lokasi",
-                            value = "Wajib diaktifkan sebelum bergabung",
+                            label = "Lokasi (opsional)",
+                            value = "Posisimu dilaporkan ke pengawas selama ujian",
                         )
                     } else {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 6.dp)
-                                .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
-                                .background(Error.copy(alpha = 0.08f))
-                                .padding(12.dp),
-                        ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
                             DetailInfoRow(
                                 icon = Icons.Filled.LocationOn,
-                                label = "Lokasi",
-                                value = "Nonaktif — aktifkan sebelum memulai ujian",
-                                valueColor = Error,
+                                label = "Lokasi (opsional)",
+                                value = "Perangkatmu sedang nonaktif — ujian tetap bisa dimulai",
                             )
                             Spacer(Modifier.height(6.dp))
                             LocationSettingsButton()
@@ -497,10 +495,6 @@ private fun ExamDetailActionBar(
         ) {
             if (uiState.startError != null) {
                 NoteBox(icon = Icons.Filled.ErrorOutline, color = Error, text = uiState.startError)
-                if (uiState.locationUnavailable) {
-                    Spacer(Modifier.height(8.dp))
-                    LocationSettingsButton()
-                }
                 if (uiState.integrityRecheckable) {
                     Spacer(Modifier.height(8.dp))
                     IntegrityRecheckButton(onClick = onRecheckIntegrity, enabled = !uiState.starting)
