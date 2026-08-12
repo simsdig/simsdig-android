@@ -138,7 +138,6 @@ val attendanceModule = module {
             clockInUseCase = get(),
             clockOutUseCase = get(),
             getAttendanceConfigUseCase = get(),
-            getAttendanceRecapUseCase = get(),
             getAttendanceRecordsUseCase = get(),
             createPresignedUrlUseCase = get(),
             uploadOkHttpClient = get(named("uploadOkHttpClient")),

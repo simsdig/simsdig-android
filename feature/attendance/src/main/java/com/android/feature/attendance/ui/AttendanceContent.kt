@@ -51,7 +51,6 @@ import com.android.feature.attendance.ui.components.DayArcCard
 import com.android.feature.attendance.ui.components.FailedPunchCard
 import com.android.feature.attendance.ui.components.HolidayBanner
 import com.android.feature.attendance.ui.components.HolidayCard
-import com.android.feature.attendance.ui.components.MonthRecapCard
 import com.android.feature.attendance.ui.components.PunchEvidenceCard
 import com.android.feature.attendance.ui.components.ReasonPickerSheet
 import com.android.feature.attendance.ui.components.RequirementChecklist
@@ -189,11 +188,9 @@ fun AttendanceContent(
                     PunchEvidenceCard(uiState = uiState)
                 }
 
-                MonthRecapCard(
-                    recap = uiState.recap,
-                    monthLabel = uiState.recapPeriodLabel
-                )
-
+                // The month's recap used to sit here. It belongs to the history screen, which is
+                // where it still is: this screen answers "what do I do now", and a monthly tally
+                // answers a question nobody opened it to ask.
                 HistoryLink(onClick = onNavigateToHistory)
             }
         }

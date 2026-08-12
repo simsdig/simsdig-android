@@ -7,7 +7,6 @@ import com.android.feature.attendance.data.local.AttendancePunchEvidence
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceReason
-import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.PhotoPolicy
@@ -94,11 +93,9 @@ data class AttendanceUiState(
      */
     val role: AttendanceRole = AttendanceRole.OTHER,
 
-    // Own outcome totals for the current calendar month, from GET /attendance/me/recap. Null while
-    // it loads or when it failed — the strip hides rather than showing zeroes that read as "absent".
-    val recap: AttendanceRecap? = null,
-    /** The period [recap] covers, e.g. "Juli 2026" — formatted where the range is built, not re-parsed here. */
-    val recapPeriodLabel: String = "",
+    // The month's recap is deliberately absent here: it belongs to the history screen, which loads
+    // its own. This screen answers what to do now, and carrying a monthly tally meant one more
+    // request on every open and every pull-to-refresh for something nobody came here to read.
 
     // Reason selection (outside-zone bypass), rendered entirely from config.reasons.
     // Chosen inline on the card itself now — no separate draft/confirm step.
