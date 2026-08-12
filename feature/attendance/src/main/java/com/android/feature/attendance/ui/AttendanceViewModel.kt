@@ -21,7 +21,6 @@ import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.usecase.ClockInUseCase
 import com.android.feature.attendance.domain.usecase.ClockOutUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
-import com.android.feature.attendance.domain.usecase.GetAttendanceRecapUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
 import com.android.feature.attendance.domain.usecase.LateTolerance
 import com.android.feature.attendance.domain.usecase.ZoneDetector
@@ -71,7 +70,6 @@ class AttendanceViewModel(
     private val clockInUseCase: ClockInUseCase,
     private val clockOutUseCase: ClockOutUseCase,
     private val getAttendanceConfigUseCase: GetAttendanceConfigUseCase,
-    private val getAttendanceRecapUseCase: GetAttendanceRecapUseCase,
     private val getAttendanceRecordsUseCase: GetAttendanceRecordsUseCase,
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
     private val uploadOkHttpClient: OkHttpClient,
@@ -87,7 +85,14 @@ class AttendanceViewModel(
     private val _uiState = MutableStateFlow(AttendanceUiState())
     val uiState = _uiState.asStateFlow()
 
-    private val _effect = Channel<AttendanceEffect>()
+    /**
+     * Buffered on purpose. Every emission here is a `trySend` from a place that cannot afford to
+     * suspend, and on an unbuffered (rendezvous) channel `trySend` fails the moment the collector is
+     * not already parked at `receive` — which is exactly the case for two signals sent back to back,
+     * like the punch toast immediately followed by the late-warning dialog. One of them was simply
+     * being dropped, and the reader saw nothing at all.
+     */
+    private val _effect = Channel<AttendanceEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
     companion object {
@@ -122,12 +127,11 @@ class AttendanceViewModel(
         loadIdentity()
         resumeQueuedPunches()
         viewModelScope.launch {
-            // Recap follows config rather than racing it: its month range is built in the school's
-            // timezone, which only the config knows. Today's evidence follows for the same reason,
-            // plus it needs the slot the config picked.
+            // Evidence follows config rather than racing it: today's date is resolved in the
+            // school's timezone, which only the config knows, and the lookup needs the slot the
+            // config picked.
             loadConfig()
             refreshTodayEvidence()
-            loadRecap()
         }
         startClock()
     }
@@ -166,33 +170,6 @@ class AttendanceViewModel(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load cached identity", e)
-            }
-        }
-    }
-
-    /**
-     * Own outcome totals for the current calendar month. Best-effort: a failure leaves [recap] null
-     * and the strip says it has nothing to show, rather than surfacing a second error toast for a
-     * summary nobody asked to load.
-     */
-    private suspend fun loadRecap() {
-        val today = nowInSchoolZone().toLocalDate()
-        val monthStart = today.withDayOfMonth(1)
-        val monthEnd = today.withDayOfMonth(today.lengthOfMonth())
-        val periodLabel = monthStart.format(
-            DateTimeFormatter.ofPattern("MMMM yyyy", Locale("id", "ID"))
-        )
-
-        _uiState.update { it.copy(recapPeriodLabel = periodLabel) }
-
-        getAttendanceRecapUseCase(
-            from = monthStart.toString(),
-            to = monthEnd.toString()
-        ).collect { resource ->
-            when (resource) {
-                is Resource.Success -> _uiState.update { it.copy(recap = resource.data) }
-                is Resource.Error -> Log.w(TAG, "Recap unavailable: ${resource.message}")
-                else -> {}
             }
         }
     }
@@ -428,10 +405,9 @@ class AttendanceViewModel(
             val locationJob = launch { refreshLocation() }
             configJob.join()
             locationJob.join()
-            // Both follow config: the recap's month range and today's date are resolved in the
-            // school's timezone, and the evidence lookup needs the slot config picked.
+            // Follows config: today's date is resolved in the school's timezone, and the evidence
+            // lookup needs the slot config picked.
             refreshTodayEvidence()
-            loadRecap()
             _uiState.update { it.copy(isRefreshing = false) }
         }
     }
@@ -448,7 +424,34 @@ class AttendanceViewModel(
      */
     private var configRequestId: Long = 0
 
-    private suspend fun loadConfig() {
+    /**
+     * The last punch the server itself confirmed, exactly as it confirmed it.
+     *
+     * Every gate field on screen used to be written by one function alone — [applyConfig], fed by a
+     * *second* round-trip fired after the success toast had already gone out. So a departure the
+     * server had accepted showed up only if that refetch also succeeded, quickly, and picked the same
+     * slot; when it didn't, the screen kept the pre-punch state under a toast promising otherwise.
+     *
+     * This holds only stamps the punch response returned — never one this client invented — so
+     * replaying it below can restate the server's answer but can never fabricate one. [date] scopes
+     * it to the day it belongs to, and it lives in memory only: a relaunch falls back to
+     * `/me/config` with nothing left to argue about.
+     */
+    private data class ConfirmedPunch(
+        val slotId: String,
+        val date: String,
+        val checkInAt: String?,
+        val checkOutAt: String?
+    )
+
+    private var confirmedPunch: ConfirmedPunch? = null
+
+    /**
+     * @param suppressFailureToast for the refetch that follows a punch, where the screen is already
+     * correct (the punch response wrote it) and a connection toast landing a second after "Berhasil
+     * presensi keluar" only reads as a contradiction of it.
+     */
+    private suspend fun loadConfig(suppressFailureToast: Boolean = false) {
         val requestId = ++configRequestId
         _uiState.update { it.copy(isLoading = true) }
         getAttendanceConfigUseCase().collect { resource ->
@@ -467,7 +470,11 @@ class AttendanceViewModel(
                     // said in place, and it has to stay, rather than vanish with the toast.
                     _uiState.update { it.onConfigFailure(message) }
                     if (!_uiState.value.isConfigUnavailable) {
-                        _effect.trySend(AttendanceEffect.ShowToast(message, ToastType.ERROR))
+                        if (suppressFailureToast) {
+                            Log.w(TAG, "Post-punch config refetch failed: $message — screen already holds the confirmed punch, staying quiet")
+                        } else {
+                            _effect.trySend(AttendanceEffect.ShowToast(message, ToastType.ERROR))
+                        }
                     }
                 }
                 is Resource.Idle -> {}
@@ -496,9 +503,25 @@ class AttendanceViewModel(
                     "picking the most actionable one instead of index 0"
             )
         }
-        val slot = config.slots.firstOrNull {
+        //
+        // The slot just punched outranks all of it. "Actionable" is the right preference right up
+        // until a departure lands: the slot then leaves the actionable set (CHECK_OUT → DONE), the
+        // first predicate stops matching it, and selection falls through to *array order* — which on
+        // any day carrying more than one DAILY slot can hand the screen a different slot whose
+        // `checkOutAt` is null, reverting the very punch that was just confirmed.
+        val justPunchedId = confirmedPunchForToday()?.slotId
+        val actionable = config.slots.firstOrNull {
             it.kind == SlotKind.DAILY && (it.state == SlotState.CHECK_IN || it.state == SlotState.CHECK_OUT)
         } ?: config.slots.firstOrNull { it.kind == SlotKind.DAILY } ?: config.slots.firstOrNull()
+        val justPunched = justPunchedId?.let { id -> config.slots.firstOrNull { it.slotId == id } }
+        if (justPunched != null && justPunched.slotId != actionable?.slotId) {
+            Log.w(
+                TAG,
+                "applyConfig(): keeping the slot that was just punched (${justPunched.slotId}) — " +
+                    "array order would have selected ${actionable?.slotId} instead"
+            )
+        }
+        val slot = mergeConfirmedPunch(justPunched ?: actionable)
 
         _uiState.update {
             it.copy(
@@ -522,6 +545,112 @@ class AttendanceViewModel(
         } else {
             updateButtonStates()
         }
+    }
+
+    /**
+     * The confirmed punch, but only while it is still today's — a stamp that outlived its date is
+     * dropped here rather than allowed to leak onto tomorrow's slot in a long-lived process.
+     */
+    private fun confirmedPunchForToday(): ConfirmedPunch? {
+        val today = nowInSchoolZone().toLocalDate().toString()
+        val punch = confirmedPunch ?: return null
+        if (punch.date != today) {
+            confirmedPunch = null
+            return null
+        }
+        return punch
+    }
+
+    /**
+     * Restates what the server already confirmed, and only where the config has nothing to say.
+     *
+     * [applyConfig] stays the canonical writer: a config that carries a stamp always wins, so a
+     * server-side correction (a manual override rewriting the time, say) still lands. This fills
+     * *nulls* only — which means the value shown can never be one the server didn't issue.
+     *
+     * Having to fill anything is itself the finding: `POST /me/check-out` answered 201 with a
+     * `checkOutAt`, and `GET /me/config` — which derives both `state` and `checkOutAt` from the same
+     * day-record row — still reports none. That disagreement is server-side, so it is logged loudly
+     * rather than smoothed over silently.
+     */
+    private fun mergeConfirmedPunch(slot: AttendanceSlot?): AttendanceSlot? {
+        val punch = confirmedPunchForToday() ?: return slot
+        if (slot == null || slot.slotId != punch.slotId) return slot
+
+        if (slot.checkOutAt == null && punch.checkOutAt != null) {
+            Log.e(
+                TAG,
+                "config still reports checkOutAt=null for slot ${slot.slotId} (state=${slot.state}) " +
+                    "after the server confirmed it at ${punch.checkOutAt} — the punch wrote it, /me/config disagrees"
+            )
+        }
+        if (slot.checkInAt == null && punch.checkInAt != null) {
+            Log.e(
+                TAG,
+                "config still reports checkInAt=null for slot ${slot.slotId} (state=${slot.state}) " +
+                    "after the server confirmed it at ${punch.checkInAt} — the punch wrote it, /me/config disagrees"
+            )
+        }
+
+        return slot.copy(
+            checkInAt = slot.checkInAt ?: punch.checkInAt,
+            checkOutAt = slot.checkOutAt ?: punch.checkOutAt
+        )
+    }
+
+    /**
+     * Writes the gate the server just stamped, straight from the punch response.
+     *
+     * This is what makes the screen agree with the toast at the moment the toast is sent, instead of
+     * one round-trip later. Deliberately narrow: it touches the two stamp-derived pairs and nothing
+     * else — no window flags, and no `state`, which the server owns and computes from this same
+     * stamp. [AttendanceUiState.isDayComplete] already reads `hasClockedOut`, so the action bar
+     * swaps to its finished strip without this client asserting a `DONE` it wasn't told about.
+     *
+     * A record with no stamp writes nothing at all; see the caller, where that case is reported for
+     * what it is rather than dressed up as a success.
+     */
+    private fun applyConfirmedPunch(slot: AttendanceSlot, record: AttendanceRecord, isCheckIn: Boolean) {
+        val stamp = (if (isCheckIn) record.checkInAt else record.checkOutAt) ?: return
+
+        // The server's own attribution wins over the slot this screen thought it was punching.
+        val slotId = record.slotId.takeIf { it.isNotBlank() } ?: slot.slotId
+        if (slotId != slot.slotId) {
+            Log.e(
+                TAG,
+                "Punch came back attributed to slot $slotId but was sent for ${slot.slotId} — " +
+                    "trusting the server's attribution, leaving the on-screen slot alone"
+            )
+        }
+
+        // Keeps the other gate's stamp when both are punched in one session: the response for a
+        // departure carries the morning's `checkInAt` too, but a partial response must not erase it.
+        val previous = confirmedPunchForToday()?.takeIf { it.slotId == slotId }
+        confirmedPunch = ConfirmedPunch(
+            slotId = slotId,
+            date = record.date.takeIf { it.isNotBlank() } ?: nowInSchoolZone().toLocalDate().toString(),
+            checkInAt = record.checkInAt ?: previous?.checkInAt,
+            checkOutAt = record.checkOutAt ?: previous?.checkOutAt
+        )
+
+        if (slotId != slot.slotId || _uiState.value.activeSlot?.slotId != slot.slotId) return
+
+        _uiState.update {
+            if (isCheckIn) {
+                it.copy(
+                    activeSlot = it.activeSlot?.copy(checkInAt = stamp),
+                    hasClockedIn = true,
+                    clockInTime = stamp.extractTime()
+                )
+            } else {
+                it.copy(
+                    activeSlot = it.activeSlot?.copy(checkOutAt = stamp),
+                    hasClockedOut = true,
+                    clockOutTime = stamp.extractTime()
+                )
+            }
+        }
+        updateButtonStates()
     }
 
     private fun updateZoneStatus(latitude: Double, longitude: Double) {
@@ -888,9 +1017,11 @@ class AttendanceViewModel(
                             )
                         }
                         clearFailuresFor(slot.slotId, isCheckIn)
+                        // Before the toast below is composed, so the screen it lands on already
+                        // agrees with what it says.
+                        if (record != null) applyConfirmedPunch(slot, record, isCheckIn)
                         _uiState.update {
                             it.copy(
-                                isSubmitting = false,
                                 lateMinutes = record?.lateMinutes ?: 0,
                                 lateMessage = if (record?.isLate == true) LateTolerance.generateLateMessage(record.lateMinutes) else "",
                                 capturedPhotoUri = null,
@@ -901,18 +1032,53 @@ class AttendanceViewModel(
                                 reasonNote = ""
                             )
                         }
+                        // The server accepted the punch and returned the day *without* the stamp this
+                        // punch was supposed to write. Both known causes are server-side and neither
+                        // is visible from here (a day record flagged `isManualOverride`, which makes
+                        // the recompute bail before saving; or the idempotency replay matching a
+                        // `clientRequestId` it never scoped to this user/slot/type). What matters is
+                        // that nothing was recorded — so this must not be announced as a success,
+                        // and the response goes in the log where it can be recognised.
+                        val stamp = if (isCheckIn) record?.checkInAt else record?.checkOutAt
+                        val acceptedButUnrecorded = record != null && !record.alreadyPresent && stamp == null
+                        if (acceptedButUnrecorded) {
+                            Log.e(
+                                TAG,
+                                "Punch accepted without a ${if (isCheckIn) "checkInAt" else "checkOutAt"}: " +
+                                    "slotId=${slot.slotId} clientRequestId=${request.clientRequestId} record=$record"
+                            )
+                        } else {
+                            // The other gate's stamp is not this punch's business, but a departure
+                            // filed against a day with no arrival at all is worth seeing.
+                            val counterpart = if (isCheckIn) record?.checkOutAt else record?.checkInAt
+                            if (record != null && !isCheckIn && counterpart == null) {
+                                Log.w(TAG, "Check-out recorded on a day with no checkInAt: record=$record")
+                            }
+                        }
                         _effect.trySend(
-                            AttendanceEffect.ShowToast(punchSuccessMessage(record, isCheckIn), ToastType.SUCCESS)
+                            if (acceptedButUnrecorded) {
+                                AttendanceEffect.ShowToast(punchNotRecordedMessage(isCheckIn), ToastType.WARNING)
+                            } else {
+                                AttendanceEffect.ShowToast(punchSuccessMessage(record, isCheckIn), ToastType.SUCCESS)
+                            }
                         )
                         // The dialog announces what this punch just cost, so it belongs to a punch
                         // that changed something. An `alreadyPresent` reply changed nothing — the
                         // lateness on the record is the morning's, already reported at the time, and
-                        // raising it again would read as a second penalty for tapping twice.
-                        if (record?.isLate == true && !record.alreadyPresent) {
+                        // raising it again would read as a second penalty for tapping twice. A punch
+                        // the server never recorded changed nothing either.
+                        if (record?.isLate == true && !record.alreadyPresent && !acceptedButUnrecorded) {
                             _effect.trySend(AttendanceEffect.ShowLateWarningDialog(record.lateMinutes))
                         }
-                        loadConfig()
-                        refreshTodayEvidence()
+                        // The button stays busy until the refetch settles: it is the only thing
+                        // stopping a second punch from being sent against a slot whose state the
+                        // screen hasn't re-read yet, and nothing else on screen renders this load.
+                        try {
+                            loadConfig(suppressFailureToast = true)
+                            refreshTodayEvidence()
+                        } finally {
+                            _uiState.update { it.copy(isSubmitting = false) }
+                        }
                     }
                     is Resource.Error -> {
                         _uiState.update { it.copy(isSubmitting = false) }
@@ -998,6 +1164,20 @@ class AttendanceViewModel(
                 "Presensi $verb$whenText tercatat sebagai ${record.outcome.label}"
             else -> "Berhasil presensi $verb$whenText"
         }
+    }
+
+    /**
+     * The punch was accepted and nothing was written.
+     *
+     * Deliberately not "Berhasil": the request succeeded, but the thing the reader came to do did
+     * not happen, and saying otherwise leaves them believing a departure is on file that isn't. It
+     * names what to try and who to ask, because there is nothing on this screen that can fix it —
+     * the cause is on the server, and the log line alongside this carries what admin needs.
+     */
+    private fun punchNotRecordedMessage(isCheckIn: Boolean): String {
+        val noun = if (isCheckIn) "masuk" else _uiState.value.role.checkOutNoun
+        return "Server menerima presensi $noun, tapi belum mencatat jamnya. " +
+            "Coba muat ulang halaman ini — kalau jamnya tetap kosong, hubungi admin sekolah."
     }
 
     /**
