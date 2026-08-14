@@ -69,7 +69,7 @@ object ProfileOptions {
 
     val residenceType = listOf(
         ProfileOption("WITH_PARENTS", "Bersama Orang Tua"),
-        ProfileOption("WITH_GUARDIAN", "Wali"),
+        ProfileOption("WITH_GUARDIAN", "Bersama Wali"),
         ProfileOption("BOARDING_HOUSE", "Kos"),
         ProfileOption("DORMITORY", "Asrama"),
         ProfileOption("ORPHANAGE", "Panti Asuhan"),
