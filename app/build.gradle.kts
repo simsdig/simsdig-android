@@ -29,17 +29,18 @@ plugins {
     alias(libs.plugins.google.services)
 }
 
-// CI (GitHub Actions) provides a unique, ever-increasing build number; every Play Store
-// upload needs a versionCode higher than the last, so CI builds override the local default.
-val releaseVersionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 6
+// The version lives in build_info.gradle.kts at the root, not here, so local builds, CI,
+// CHANGELOG and the release tag all use the same number. See CONTRIBUTING.md.
+val appVersionCode = rootProject.extra["appVersionCode"] as Int
+val appVersionName = rootProject.extra["appVersionName"] as String
 
 android {
     namespace = "com.android.coreapp"
 
     defaultConfig {
         applicationId = "com.simsdig.app"
-        versionCode = releaseVersionCode
-        versionName = "2.0.2"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -109,10 +110,28 @@ tasks.configureEach {
 // Google Play publishing (Gradle Play Publisher). Reads the service account key from the
 // ANDROID_PUBLISHER_CREDENTIALS env var (set by CI) — nothing to configure for local builds,
 // and `./gradlew publishProductionReleaseBundle` simply isn't runnable without it.
+//
+// Naming note: "Production" in that task name is the *flavor* name, not a Play Store track.
+// The track is set separately through PLAY_TRACK — `develop` goes to alpha, `main` to the
+// release track.
 play {
+    val playTrack = propertyOrEnv("PLAY_TRACK") ?: "alpha"
+
     defaultToAppBundles = true
-    track.set(propertyOrEnv("PLAY_TRACK") ?: "alpha")
-    releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.COMPLETED)
+    track.set(playTrack)
+    // The Play Console release name comes from the same version source, so it can never
+    // disagree with the block heading in CHANGELOG.
+    releaseName.set("$appVersionName ($appVersionCode)")
+
+    // Tester tracks go out in full — testers need everything. A public release goes out to
+    // 20% first, and the rest is raised by hand in Play Console once no crash spike shows up.
+    // This is the last brake before a build reaches the whole school.
+    if (playTrack == "production") {
+        releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.IN_PROGRESS)
+        userFraction.set(0.2)
+    } else {
+        releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.COMPLETED)
+    }
 }
 
 dependencies {
