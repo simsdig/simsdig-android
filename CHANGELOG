@@ -1,0 +1,86 @@
+Change Log SIMSDIG Android
+
+How to fill this in: CONTRIBUTING.md
+
+Version Code : 137
+Version Name : 2.1.0
+
+- AND-47..AND-54 Add the exam (CBT) module: list, detail, start flow, runner, answer autosave, submit, result screen
+- AND-51..AND-53, AND-59, AND-63 Add exam integrity: UI lockdown, app-switch detection, camera and microphone proctoring, live location, reject emulator, root and remote control
+- AND-71 Render rich HTML answer options (images and formulas) in exams
+- AND-81 Add the student quiz flow in LMS and move the 9 question types into :core:question
+- AND-91 Make LMS submissions editable drafts with multiple attachments and unsubmit
+- AND-73..AND-76 Add the User Directory admin module for students, teachers and staff
+- AND-57 Add Manage Classes (Rombel) behind the manage:class permission
+- AND-97 Add the notification inbox and session-bound FCM token registration
+- AND-93 Add the generic QR scanner :feature:qrscan with per-type dispatch and zoom
+- AND-85 Add the extracurricular advisor console and a poster-first browse list
+- AND-78 Open all letter types to all roles and add letter delete behind manage:letter
+- AND-95 Show server error codes to the user as <message> (E-xxxxxx)
+- AND-58 Rebuild Attendance: day arc, sticky action bar, monthly recap, today's photo evidence
+- AND-90 Gate every Home tile by permission instead of user.type and add Students, Teachers and Staff tiles
+- AND-60, AND-68, AND-82, AND-83, AND-86, AND-89, AND-92 Move Attendance to the v2 punch-event API, keep the reason on check-in only, say "pulang" to every role, render calendar holidays as a card, show rejected offline punches, stop losing photo evidence after a punch, stop reporting a slow server as lost internet
+- AND-62, AND-80, AND-102 Fix the LMS submit 500 and the Grades tab crash, render each material type properly, show material images and attachments in the app
+- AND-96 Return to the exam page instead of retrying when a teacher resets an attempt
+- AND-45 Show a clear message when the account is not registered yet
+- AND-87, AND-79 Scope the timetable to its owner and drop the retired read:schedule gate
+- AND-88 Split a multi-day room booking into one slot per day
+- AND-67, AND-100 Require the achievement rank and read 0 as "no rank"
+- AND-84 Send an explicit page size on every list route so rows past the 10th stop disappearing
+- AND-55, AND-61 Follow the staged presigned upload contract and move letter attachments to an array
+- AND-101 Send our own User-Agent instead of OkHttp's
+- AND-56, AND-69 Migrate letter permissions (CR-553) and gate the Classes tab on access:course
+- AND-94 Match API error codes by digits instead of prefix so CR- and E- both work
+- #88 Label the WITH_GUARDIAN residence option "Bersama Wali"
+- Add LMS teacher class settings, a move-topic action, merged Grades and Progress cards, and pull-to-refresh
+- Add the NUPTK and Special Needs fields to Profile and turn Spouse Occupation into a dropdown
+- Add status icons and a hero to the exam list and detail
+- Move every feature onto the shared toast component
+- Rebuild the attendance requirement checklist around a single action card
+- Trust the punch response for the gate it just stamped, so a confirmed check-out no longer shows the pre-punch state
+- Fix the "invalid type" error when saving non-student, teacher or staff accounts, and stop photo upload blocking the UI thread
+- Scope cached state per session and restore the school host when the app is reopened
+- Add the main branch and publish develop to Play track alpha and main to the release track, then tag and create the GitHub Release automatically
+- Move the app version into build_info.gradle.kts as its only source, read by CI, the CHANGELOG and the release tag
+- Replace .docs/RELEASE_NOTES.md with a CHANGELOG of one block per versionCode, and record every published build in BUILD_HISTORY.md
+- Stop a failed artifact upload from holding up a release; it had silently skipped every publish since build 136
+
+========================================================
+
+Version Code : 6
+Version Name : 2.0.2
+
+- Read the lesson attendance QR payload as sessionId:code:timestamp instead of JSON, so real QR codes stop failing with "QR tidak valid"
+
+========================================================
+
+Version Code : 5
+Version Name : 2.0.1
+
+- Fix the login redirect in production builds
+- Fix the taxNumber and npwp field id mismatch that cleared NPWP on every save
+- Show off-list dropdown values as an option instead of a blank
+- Highlight and open the field a backend validation error points at
+- Add the NUPTK and Special Needs fields and turn Spouse Occupation into a dropdown
+- Publish to Play Store closed testing automatically on every push to develop
+
+========================================================
+
+Version Code : 4
+Version Name : 2.0.0
+
+- Add the LMS module for students and teachers
+- Add lesson attendance by QR scan with mock location detection
+- Add room booking for teachers and staff
+- Add the class schedule (view only)
+- Add the school calendar
+- Add native Google Sign-In
+- Add self-service password change
+- Add achievement team (group) support
+- Add dark mode
+- Redesign Home, login, school selection, and the LMS course list and detail
+- Split the project into :core:* and :feature:* modules
+- Add the CASL-style Ability and Access permission model
+- Fix letter date fields, the revision flow, and the 90-day range cap
+- Send nickname in the profile object instead of the user object on update
+- Remove the dev-only school entry and the global cleartext traffic flag

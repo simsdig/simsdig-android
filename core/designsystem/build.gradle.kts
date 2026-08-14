@@ -24,7 +24,7 @@ android {
 dependencies {
     // The shared profile-field renderers take :core:common's EditProfileField as their parameter
     // type, so it has to be on the consumer's compile classpath too — hence `api`, not
-    // `implementation`. Allowed by .docs/ARCHITECTURE.md (":core:designsystem → :core:common").
+    // `implementation`. A :core module may depend on another :core module.
     api(project(":core:common"))
 
     implementation(libs.androidx.core.ktx)
