@@ -351,3 +351,150 @@ jobs:
             --title "${{ steps.version.outputs.name }} (${{ steps.version.outputs.code }})" \
             --notes-file "${{ runner.temp }}/release-notes.md" \
             "${ASSETS[@]}"
+
+  prune-caches:
+
+    name: Prune stale Gradle caches
+
+    # Housekeeping, so it goes last and gates nothing. always() is what keeps it
+    # running when the conditional jobs are skipped: version-and-changelog on push,
+    # release and record-build on a pull request, tag-and-release off main.
+    needs: [build, version-and-changelog, release, record-build, tag-and-release]
+    if: always()
+
+    runs-on: ubuntu-latest
+
+    # The workflow-level block grants contents: write and leaves every other scope at
+    # none. Deleting a cache needs actions: write, asked for here so that build and
+    # release keep the narrower token.
+    permissions:
+      actions: write
+
+    env:
+      # 0 keeps only what this UTC day has touched — which, in a run that just built,
+      # is exactly the caches it restored or wrote. A UTC day turns over at 08:00
+      # WITA. Widen the window by raising this number; nothing else has to change.
+      KEEP_DAYS: 0
+
+    steps:
+
+      # setup-gradle saves a cache set per job per run, and two kinds pile up that are
+      # never read again: gradle-home-v1|...|<job>[...]-<commit-sha>, dead as soon as
+      # the next commit lands, and gradle-transforms-v1-<hash> at 355-817 MB a copy.
+      # Together they held ~6.3 GB of the repository's 10 GB cache limit on 2026-08-15.
+      #
+      # GitHub's own eviction does not solve it. Over the limit it deletes by last
+      # access, oldest first, with no idea what is worth keeping — it will drop
+      # gradle-dependencies-v1 (396 MB, restored by every single run) and make the next
+      # build download the world again.
+      #
+      # This is a different budget from artifact storage. Pruning caches frees nothing
+      # there and protects nothing about the release job; it buys build speed and
+      # headroom, no more.
+      #
+      # The filter reads last_accessed_at, NOT created_at. gradle-wrapper-zips-v1 was
+      # created 2026-07-18 and was still being restored on 2026-08-14 — by creation
+      # date this step would delete precisely the caches that earn their keep.
+      - name: Delete caches not used since the cut-off
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -uo pipefail
+          export LC_ALL=C
+
+          mib() { awk -v b="${1:-0}" 'BEGIN { printf "%.0f", b / 1048576 }'; }
+
+          CUTOFF="$(date -u -d "${KEEP_DAYS} days ago" +%Y-%m-%d)T00:00:00Z"
+          echo "Cut-off: deleting caches whose last_accessed_at is before $CUTOFF (KEEP_DAYS=$KEEP_DAYS)."
+
+          ALL="$RUNNER_TEMP/caches-all.tsv"
+          FRESH="$RUNNER_TEMP/caches-fresh.tsv"
+          STALE="$RUNNER_TEMP/caches-stale.tsv"
+          DONE="$RUNNER_TEMP/caches-deleted.tsv"
+          : > "$DONE"
+
+          if ! gh api --paginate "repos/$REPO/actions/caches?per_page=100" \
+              --jq '.actions_caches[] | [.id, .size_in_bytes, .last_accessed_at, .key] | @tsv' > "$ALL"; then
+            echo "::warning::Could not read the cache list. This job needs \`actions: write\`; nothing was pruned."
+            exit 0
+          fi
+
+          # Both sides are ISO 8601 in UTC, so a string compare is a date compare. The
+          # empty-string concatenation only stops awk from guessing these are numbers.
+          awk -F'\t' -v c="$CUTOFF" '($3 "") <  (c "")' "$ALL" > "$STALE"
+          awk -F'\t' -v c="$CUTOFF" '($3 "") >= (c "")' "$ALL" > "$FRESH"
+
+          KEPT_COUNT="$(wc -l < "$FRESH")"
+          KEPT_BYTES="$(awk -F'\t' '{ s += $2 } END { print s + 0 }' "$FRESH")"
+
+          # A run cancelled before Setup Gradle restores nothing, so nothing looks fresh
+          # and the filter would select every cache in the repository. Never prune down
+          # to zero: the next build would start cold for no reason at all.
+          if [ "$KEPT_COUNT" -eq 0 ]; then
+            echo "::warning::Nothing was accessed on or after $CUTOFF, so this run cannot tell which caches are live. Nothing pruned."
+            {
+              echo "### Gradle cache prune skipped"
+              echo
+              echo "No cache was accessed on or after \`$CUTOFF\`, so the whole repository would have been deleted. Left untouched."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          DELETED=0
+          FAILED=0
+          FREED=0
+          while IFS=$'\t' read -r ID SIZE LAST KEY; do
+            [ -n "${ID:-}" ] || continue
+            # 204 No Content on success.
+            if gh api --silent --method DELETE "repos/$REPO/actions/caches/$ID" </dev/null; then
+              DELETED=$((DELETED + 1))
+              FREED=$((FREED + SIZE))
+              printf '%s\t%s\n' "$LAST" "$KEY" >> "$DONE"
+              echo "deleted $(mib "$SIZE") MiB  last used $LAST  $KEY"
+            else
+              FAILED=$((FAILED + 1))
+              echo "::warning::Could not delete cache $ID ($KEY)."
+            fi
+          done < "$STALE"
+
+          USAGE="$(gh api "repos/$REPO/actions/cache/usage" \
+            --jq '[.active_caches_size_in_bytes, .active_caches_count] | @tsv' || true)"
+
+          {
+            echo "### Gradle cache prune"
+            echo
+            echo "Deleted every cache last accessed before \`$CUTOFF\`."
+            echo
+            echo "|  | Caches | Size |"
+            echo "|---|---:|---:|"
+            echo "| Deleted | $DELETED | $(mib "$FREED") MiB |"
+            echo "| Kept | $KEPT_COUNT | $(mib "$KEPT_BYTES") MiB |"
+            echo
+            if [ "$FAILED" -gt 0 ]; then
+              echo "$FAILED cache(s) could not be deleted — see the warnings in the log."
+              echo
+            fi
+            if [ -n "$USAGE" ]; then
+              # The usage endpoint settles a few minutes behind a delete, so right
+              # after a prune it still counts some of what just went.
+              echo "Repository usage as reported now: **$(mib "$(printf '%s' "$USAGE" | cut -f1)") MiB across $(printf '%s' "$USAGE" | cut -f2) caches** of the 10 GB limit — this figure lags a delete by a few minutes."
+              echo
+            fi
+            echo "<details><summary>Kept ($KEPT_COUNT)</summary>"
+            echo
+            echo '```'
+            cut -f3,4 "$FRESH"
+            echo '```'
+            echo
+            echo "</details>"
+            echo
+            echo "<details><summary>Deleted ($DELETED)</summary>"
+            echo
+            echo '```'
+            cat "$DONE"
+            echo '```'
+            echo
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
