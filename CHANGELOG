@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 141
+Version Name : 2.1.0
+
+- AND-116 Measure test coverage and report it on every pull request (nothing changes in the app)
+
+========================================================
+
 Version Code : 140
 Version Name : 2.1.0
 

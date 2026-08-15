@@ -34,6 +34,15 @@ jobs:
 
     runs-on: ubuntu-latest
 
+    # The workflow-level block grants contents: write and leaves every other scope at none.
+    # Commenting the coverage report on a pull request needs pull-requests: write, asked for
+    # here so the publishing jobs keep the narrower token — the same thing prune-caches does
+    # for actions: write. Naming any scope here replaces the workflow-level block for this
+    # job, so contents has to be restated; read is all a checkout needs.
+    permissions:
+      contents: read
+      pull-requests: write
+
     steps:
 
       - name: Checkout Repository
@@ -51,8 +60,32 @@ jobs:
       - name: Grant Execute Permission
         run: chmod +x gradlew
 
-      - name: Run Unit Tests
-        run: ./gradlew test
+      # The report task depends on the unit-test tasks, so the tests still run here — one Gradle
+      # invocation, no second job. The narrowing is deliberate: `./gradlew test` ran the unit
+      # tests of every build variant, this runs them for the reported variant only (debug, or
+      # developmentDebug in the three modules that carry the environment flavor dimension).
+      # A failing test still fails this step, and so the build.
+      - name: Run Unit Tests and Measure Coverage
+        run: ./gradlew :koverXmlReportCoverage
+
+      # Report only, never a gate. Both minimums are 0 because the first baseline is ~6% and a
+      # threshold picked before one exists only teaches everyone to lower it. continue-on-error
+      # (the action's own default, restated so it cannot be lost) keeps a reporter outage from
+      # holding up a merge. update-comment + a fixed title keep it to one comment per pull
+      # request, edited in place; comment-type: both also writes the numbers into the workflow
+      # summary. Nothing is uploaded as an artifact — see the note on the APK step below.
+      - name: Report Coverage on the Pull Request
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        uses: madrapps/jacoco-report@v1.8.0
+        with:
+          paths: ${{ github.workspace }}/build/reports/kover/reportCoverage.xml
+          token: ${{ secrets.GITHUB_TOKEN }}
+          title: Code Coverage
+          min-coverage-overall: 0
+          min-coverage-changed-lines: 0
+          update-comment: true
+          comment-type: both
 
       - name: Run Lint
         run: ./gradlew lint

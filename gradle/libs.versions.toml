@@ -18,6 +18,8 @@ espressoCore = "3.7.0"
 mockk = "1.13.12"
 turbine = "1.1.0"
 json = "20231013"
+# Code coverage (AND-116). Needs Gradle >= 6.8.3, AGP >= 7.0.0, Kotlin >= 1.8.0.
+kover = "0.9.9"
 
 # Lifecycle & Activity
 lifecycleRuntime = "2.10.0"
@@ -215,6 +217,7 @@ vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref
 android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
 kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 compose-compiler-gradlePlugin = { group = "org.jetbrains.kotlin", name = "compose-compiler-gradle-plugin", version.ref = "kotlin" }
+kover-gradlePlugin = { group = "org.jetbrains.kotlinx", name = "kover-gradle-plugin", version.ref = "kover" }
 
 [bundles]
 
@@ -257,4 +260,7 @@ google-services = { id = "com.google.gms.google-services", version.ref = "google
 
 # Play Store publishing
 play-publisher = { id = "com.github.triplet.play", version.ref = "playPublisher" }
+
+# Code coverage — applied to the root project, which merges every module's report (AND-116)
+kotlinx-kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
 
