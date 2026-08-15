@@ -74,6 +74,11 @@ jobs:
       # holding up a merge. update-comment + a fixed title keep it to one comment per pull
       # request, edited in place; comment-type: both also writes the numbers into the workflow
       # summary. Nothing is uploaded as an artifact — see the note on the APK step below.
+      #
+      # coverage-counter-type is set because the action defaults to INSTRUCTION, and the same
+      # report then reads 4.67% here and 5.64% in Kover's own HTML, which counts lines. One
+      # number for one thing: LINE is what the HTML report, the baseline on AND-116 and
+      # CONTRIBUTING.md all quote.
       - name: Report Coverage on the Pull Request
         if: github.event_name == 'pull_request'
         continue-on-error: true
@@ -82,6 +87,7 @@ jobs:
           paths: ${{ github.workspace }}/build/reports/kover/reportCoverage.xml
           token: ${{ secrets.GITHUB_TOKEN }}
           title: Code Coverage
+          coverage-counter-type: LINE
           min-coverage-overall: 0
           min-coverage-changed-lines: 0
           update-comment: true

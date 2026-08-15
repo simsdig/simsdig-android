@@ -499,6 +499,10 @@ modules, written to `build/reports/kover/reportCoverage.xml` in Kover's JaCoCo-c
 **Code Coverage**, updated in place on every push instead of piling up one comment per push. The same
 numbers are copied into the workflow summary.
 
+Every number in this document, in the comment and in the HTML report is **line** coverage — the
+reporter is pinned to the `LINE` counter, because it defaults to `INSTRUCTION` and the same report
+would otherwise read 4.67% on the PR and 5.64% in the HTML.
+
 Both minimums are set to `0`, and the step is `continue-on-error`. So a low number, or a reporter
 outage, or an organisation policy that takes write access away from `GITHUB_TOKEN`, all end the same
 way: no comment, green build. Read the comment, do not obey it.
