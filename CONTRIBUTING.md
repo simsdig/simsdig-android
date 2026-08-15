@@ -225,6 +225,11 @@ Check it before you push — `./gradlew -q printChangelogSection` must print you
 same task, plus the versionCode check, on every PR (job `version-and-changelog`). There is no
 exemption label: every PR publishes, so every PR needs both edits.
 
+**Expect a coverage comment.** Every PR gets one comment titled **Code Coverage**, edited in place on
+each push, with two numbers: coverage of the whole project and coverage of the lines this PR changed.
+It is a note, not a gate — nothing about it can turn the `build` job red. See
+[Code coverage](#code-coverage) for what the numbers mean and how to move them.
+
 Before you ask for review: run the app yourself, read your own diff again, and make sure the branch
 has no conflict with `develop`. The debug APK from the PR build is attached to the run as the
 artifact `app-development-debug` (kept 5 days) if a reviewer wants to try it.
@@ -467,11 +472,102 @@ All five live in `.github/workflows/android-ci.yml`.
 
 | Job | Runs on | What it does |
 |---|---|---|
-| `build` | every PR and push | unit tests, lint, debug APK. On a PR it also uploads the `app-development-debug` artifact. |
+| `build` | every PR and push | unit tests, coverage, lint, debug APK. On a PR it also comments the coverage numbers and uploads the `app-development-debug` artifact. |
 | `version-and-changelog` | every PR, to `develop` and `main` alike | two checks. **1.** `appVersionCode` is higher than on the base branch — read from `build_info.gradle.kts` with a regex, and a base branch without that file counts as 0. **2.** `./gradlew -q printChangelogSection` succeeds — it fails when there is no `Version Code : <n>` block for the current version, or the `Version Name` line next to it disagrees with `build_info.gradle.kts`. |
 | `release` | push to `develop` / `main` | builds and publishes the bundle to Play, using the track from `PLAY_TRACK`. |
 | `record-build` | after `release` | runs `recordBuild` and commits one row to `BUILD_HISTORY.md` on `develop`. |
 | `tag-and-release` | after `release`, `main` only | creates the annotated tag `vX.Y.Z` and the GitHub Release, with `mapping.txt` attached. |
+
+---
+
+## Code coverage
+
+Coverage is **measured and reported, never enforced**. Nothing here can fail a build.
+
+### What happens on every PR
+
+The `build` job runs one command:
+
+```bash
+./gradlew :koverXmlReportCoverage
+```
+
+That task depends on the unit tests, so the tests still run inside it — a failing test still fails
+the job, exactly as `./gradlew test` used to. What it adds is a single merged report covering all 21
+modules, written to `build/reports/kover/reportCoverage.xml` in Kover's JaCoCo-compatible format.
+`madrapps/jacoco-report` then reads that file and leaves **one** comment on the PR, titled
+**Code Coverage**, updated in place on every push instead of piling up one comment per push. The same
+numbers are copied into the workflow summary.
+
+**The comment and the HTML report count different things.** `madrapps/jacoco-report@v1.8.0` can only
+report **instruction** coverage; Kover's HTML report, and the per-module baseline on the issue, count
+**lines**, which reads higher — 4.67% against 5.64% at `versionCode` 141. Same report, two units. The
+counter is selectable only on the action's unreleased main branch, so this stays until a release
+carries `coverage-counter-type`.
+
+Both minimums are set to `0`, and the step is `continue-on-error`. So a low number, or a reporter
+outage, or an organisation policy that takes write access away from `GITHUB_TOKEN`, all end the same
+way: no comment, green build. Read the comment, do not obey it.
+
+### Why there is no threshold
+
+The first measured baseline was **5.64%** of lines (2,012 of 35,686, `versionCode` 141). A threshold
+picked before a baseline exists only teaches everyone to lower the threshold. Writing the missing
+tests is tracked as its own tickets, off the back of that baseline — not as a number in this file.
+
+There is a second reason to wait. 58% of what is measured today is Compose that no JVM unit test can
+reach — all of `:core:designsystem` plus the components under each feature's `ui/` — so even a
+perfect suite would land the overall figure near 43%. Deciding what belongs in the denominator comes
+before deciding what percentage of it is enough.
+
+### What counts
+
+Measured: `domain/**`, `data/mapper/**`, `data/repository/**`, and `ui/*ViewModel` + `ui/*UiState`.
+That is what the existing tests already target, and what a JVM unit test can actually reach.
+
+Excluded, in the root `build.gradle.kts`: Compose UI (`*ScreenKt*`, `*ContentKt*`,
+`*ComposableSingletons*`), Koin modules (`*.di.*Module*`), navigation (`*.navigation.*Routes*`,
+`*NavGraph*`), DTOs (`*.remote.dto.*`, `*.data.dto.*`) and everything AGP generates (`BuildConfig`,
+`R`, `R$*`, `Manifest`).
+
+Two details worth knowing before you edit that list. A top-level `@Composable` compiles into a *file*
+class, so the pattern that matches `LmsHomeScreen.kt` is `*ScreenKt*` — plain `*Screen` matches
+nothing at all and silently excludes nobody. And a pattern wide enough to be comfortable is usually
+too wide: bare `*Content*` would also swallow `QuestionRichContent`, which is plain logic with a test
+of its own and sits at 100%.
+
+Only the debug variant is measured — `developmentDebug` in the three modules that carry the
+`environment` flavor dimension (`:app`, `:core:network`, `:feature:auth`), plain `debug` in the other
+eighteen.
+
+### If you add a module
+
+Kover comes with the `coreapp.android.library` / `coreapp.android.application` conventions, so a new
+module is instrumented the moment it uses one of them. One line is still manual:
+
+```kotlin
+// build.gradle.kts, root project
+dependencies {
+    kover(project(":feature:<name>"))
+}
+```
+
+Forget it and the module simply is not in the report — no error, no warning, and the overall
+percentage even goes *up*, because its uncovered lines left the denominator.
+
+### Running it yourself
+
+`./gradlew :koverXmlReportCoverage` writes the XML; `./gradlew :koverHtmlReportCoverage` writes a
+browsable report at `build/reports/kover/htmlCoverage/index.html` — line by line, green covered, red
+missed. Neither is committed and neither is uploaded as a build artifact; the artifact quota ran out
+once already and stopped every publish to Play for a week.
+
+> One setting keeps all of this honest and belongs nowhere else: `kover.android.excludes.disable` in
+> `gradle.properties`. Kover refuses to instrument `android.*` and `com.android.*` by default, so
+> that a unit test never loads an instrumented Android SDK stub. Every module in this repo is
+> namespaced `com.android.*`. Without that property the whole app measures 0% and nothing says why.
+> The half of the rule that was protecting something — `android.*`, `com.android.internal.*` — is put
+> back per module in `build-logic/`.
 
 ---
 
@@ -480,6 +576,8 @@ All five live in `.github/workflows/android-ci.yml`.
 | Command | What it is for |
 |---|---|
 | `./gradlew :feature:<name>:assembleDevelopmentDebug` | required build check before a PR |
+| `./gradlew :koverXmlReportCoverage` | run the unit tests and write the merged coverage report CI reads |
+| `./gradlew :koverHtmlReportCoverage` | the same run, as a browsable line-by-line HTML report |
 | `./gradlew -q printAppVersion` | print the active `<versionName> <versionCode>` |
 | `./gradlew -q printChangelogSection` | print the CHANGELOG block of the active version; fails hard if the block is missing or its `Version Name` differs |
 | `./gradlew recordBuild -Ptrack=local` | add one row to `BUILD_HISTORY.md` for a local build |
