@@ -4,9 +4,11 @@ import com.android.feature.achievement.data.remote.AchievementApiService
 import com.android.feature.achievement.data.repository.AchievementRepositoryImpl
 import com.android.feature.achievement.domain.repository.AchievementRepository
 import com.android.feature.achievement.domain.usecase.CreateAchievementUseCase
+import com.android.feature.achievement.domain.usecase.GetAchievementDetailUseCase
 import com.android.feature.achievement.domain.usecase.GetMyAchievementsUseCase
 import com.android.feature.achievement.domain.usecase.GetTeamMemberCandidatesUseCase
 import com.android.feature.achievement.ui.create.AchievementCreateViewModel
+import com.android.feature.achievement.ui.detail.AchievementDetailViewModel
 import com.android.feature.achievement.ui.list.AchievementListViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -28,11 +30,13 @@ val achievementModule = module {
     single<AchievementRepository> { AchievementRepositoryImpl(apiService = get()) }
 
     factory { GetMyAchievementsUseCase(get()) }
+    factory { GetAchievementDetailUseCase(get()) }
     factory { CreateAchievementUseCase(get()) }
     factory { GetTeamMemberCandidatesUseCase(get()) }
 
     viewModel { AchievementListViewModel(get()) }
+    viewModel { AchievementDetailViewModel(get()) }
     viewModel {
-        AchievementCreateViewModel(get(), get(), get(), get(), get(named("uploadOkHttpClient")))
+        AchievementCreateViewModel(get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")))
     }
 }

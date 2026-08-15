@@ -35,5 +35,11 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.lottie.compose)
 
+    // In-app file preview (FilePreviewDialog / PdfViewer): Coil renders the image case, OkHttp
+    // fetches the PDF into the cache, and Koin supplies the asset-URL resolver at the call site.
+    implementation(libs.bundles.coil)
+    implementation(libs.bundles.retrofit)
+    implementation(libs.bundles.koin)
+
     testImplementation(libs.junit)
 }

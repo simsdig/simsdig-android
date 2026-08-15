@@ -142,6 +142,15 @@ class PushRouteResolverTest {
     }
 
     @Test
+    fun `a queued achievement opens that achievement, not the reader's own list`() = runTest {
+        // The recipient is a verifier, so "Prestasi Saya" — which is /me — would not hold the row.
+        assertEquals(
+            "achievement/detail/achievement-8",
+            resolver.resolve(message(PushNotificationType.ACHIEVEMENT_SUBMITTED, "achievement-8")),
+        )
+    }
+
+    @Test
     fun `a type this build does not know has nowhere to go, and says so instead of guessing`() = runTest {
         assertNull(resolver.resolve(message(PushNotificationType.UNKNOWN, "post-1")))
     }

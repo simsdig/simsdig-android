@@ -39,6 +39,11 @@ class AchievementListViewModel(
 
     fun navigateToCreate() = sendEffect(AchievementListEffect.NavigateToCreate)
 
+    fun openAchievement(achievementId: String) {
+        if (achievementId.isBlank()) return
+        sendEffect(AchievementListEffect.NavigateToDetail(achievementId))
+    }
+
     private fun loadAchievements(isRefresh: Boolean = false) {
         viewModelScope.launch {
             getMyAchievementsUseCase(forceRefresh = isRefresh).collect { resource ->

@@ -36,6 +36,17 @@ enum class PushNotificationType {
     ASSIGNMENT_RESULT_RELEASED,
     ASSIGNMENT_GRADED,
 
+    /**
+     * An achievement has landed in the verification queue (CR-731). Sent to every holder of
+     * `verify:achievement` and to nobody else — a verifier-recorded one is born `APPROVED` and never
+     * queues, so it announces nothing. `entityId` is the achievement id.
+     *
+     * Core does not push this to mobile yet; it reaches this app only through the in-app inbox. It
+     * is named here anyway so the row carries the Prestasi icon and opens the achievement, rather
+     * than falling to [UNKNOWN] and becoming an untappable line of text (AND-104).
+     */
+    ACHIEVEMENT_SUBMITTED,
+
     UNKNOWN;
 
     companion object {

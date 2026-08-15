@@ -8,6 +8,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
@@ -24,6 +25,19 @@ interface AchievementApiService {
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = MAX_PAGE_LIMIT
     ): Response<AchievementsResponse>
+
+    /**
+     * One achievement with its members, the same row shape `/me` returns (CR-730).
+     *
+     * Admits a holder of `submit:achievement` or `verify:achievement` and refuses everyone else with
+     * `E-100015`. Past that gate a verifier may read any row, while anyone else may read only a row
+     * they participate in — which is `E-120009`, a **403 on a record that exists**, and is why the
+     * caller has to tell the two refusals apart instead of showing "tidak ditemukan" for both.
+     */
+    @GET("api/achievements/{achievementId}")
+    suspend fun getAchievement(
+        @Path("achievementId") achievementId: String
+    ): Response<AchievementResponse>
 
     @POST("api/achievements")
     suspend fun createAchievement(
