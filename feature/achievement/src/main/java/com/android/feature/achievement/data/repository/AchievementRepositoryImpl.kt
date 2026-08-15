@@ -50,6 +50,39 @@ class AchievementRepositoryImpl(
         }
     }
 
+    /**
+     * Never served from [cachedAchievements]: that list is `/me`, which a verifier's detail read is
+     * not scoped by, and a row opened from a notification may not be in it at all.
+     */
+    override suspend fun getAchievement(achievementId: String): Resource<Achievement> {
+        return try {
+            val response = retryWithBackoff { apiService.getAchievement(achievementId) }
+
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                return Resource.Error(AchievementErrors.detailError(response.code(), msg))
+            }
+
+            val body = response.body()
+                ?: return Resource.Error(AchievementErrors.EMPTY_RESPONSE)
+
+            if (body.success != true) {
+                return Resource.Error(body.message ?: AchievementErrors.UNEXPECTED_ERROR)
+            }
+
+            val achievement = AchievementMapper.toDomain(body)
+                ?: return Resource.Error(AchievementErrors.PARSE_ERROR)
+
+            Resource.Success(achievement)
+        } catch (e: IOException) {
+            Resource.Error(AchievementErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(AchievementErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: AchievementErrors.UNEXPECTED_ERROR)
+        }
+    }
+
     override suspend fun createAchievement(req: CreateAchievement): Resource<Achievement> {
         return try {
             val request = AchievementMapper.toRequest(req)

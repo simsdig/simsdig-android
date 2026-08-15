@@ -53,12 +53,19 @@ object AchievementMapper {
             rank = rank,
             photoUrl = photoUrl,
             attachmentUrl = attachmentUrl,
-            status = status
+            status = status,
+            rejectionNote = rejectionNote
         )
     }
 
-    private fun AchievementMemberDto.toMember(): AchievementMember {
-        return AchievementMember(id = id, name = name)
+    /**
+     * A member with no `user` payload is dropped rather than rendered nameless: the participant list
+     * is the achievement's claim about who won, and a blank row makes a weaker claim than no row.
+     */
+    private fun AchievementMemberDto.toMember(): AchievementMember? {
+        val account = user ?: return null
+        val name = account.name?.takeIf { it.isNotBlank() } ?: return null
+        return AchievementMember(id = account.id, name = name, imageUrl = account.image)
     }
 
     fun toTeamMemberCandidates(response: TeamMemberCandidatesResponse): List<TeamMemberCandidate> {

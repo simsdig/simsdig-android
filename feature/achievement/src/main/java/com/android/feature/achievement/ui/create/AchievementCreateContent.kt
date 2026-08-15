@@ -116,8 +116,22 @@ fun AchievementCreateContent(
                         onValueSelected = actions.onUpdateParticipantType,
                         isError = uiState.formErrors.participantType != null,
                         errorMessage = uiState.formErrors.participantType,
-                        placeholder = "Pilih jenis (Individu/Tim)"
+                        placeholder = "Pilih jenis prestasi"
                     )
+
+                    // A school award belongs to the school, not to anyone in it, so the member
+                    // picker is replaced by the note explaining why there is nothing to pick.
+                    if (form.participantType == ParticipantType.SCHOOL) {
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Text(
+                            text = "Prestasi sekolah tidak punya peserta perorangan dan langsung " +
+                                "tercatat sebagai disetujui.",
+                            fontFamily = CustomFontFamily,
+                            fontSize = 12.sp,
+                            color = TextSecondaryLight
+                        )
+                    }
 
                     if (form.participantType == ParticipantType.TEAM) {
                         Spacer(modifier = Modifier.height(16.dp))

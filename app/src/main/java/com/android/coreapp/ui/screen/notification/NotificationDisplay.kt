@@ -59,6 +59,11 @@ fun notificationDisplay(type: PushNotificationType): NotificationDisplay = when 
     PushNotificationType.ASSIGNMENT_RESULT_RELEASED -> NotificationDisplay(R.drawable.ic_task, Primary)
     PushNotificationType.ASSIGNMENT_GRADED -> NotificationDisplay(R.drawable.ic_task, Primary)
 
+    // Warning, like every other row still waiting on the recipient to do something — here, to
+    // verify the submission.
+    PushNotificationType.ACHIEVEMENT_SUBMITTED ->
+        NotificationDisplay(R.drawable.ic_trophy_fill_24, Warning)
+
     // A type this build has never heard of. It still gets a row — the text the server wrote is
     // readable and true — in the neutral bell icon, and tapping it goes nowhere by design.
     PushNotificationType.UNKNOWN ->

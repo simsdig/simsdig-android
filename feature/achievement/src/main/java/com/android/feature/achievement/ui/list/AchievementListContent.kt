@@ -44,6 +44,7 @@ fun AchievementListContent(
     onRefresh: () -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToCreate: () -> Unit,
+    onOpenAchievement: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -120,7 +121,10 @@ fun AchievementListContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(uiState.filteredAchievements, key = { it.id }) { achievement ->
-                            AchievementCard(achievement = achievement)
+                            AchievementCard(
+                                achievement = achievement,
+                                onClick = { onOpenAchievement(achievement.id) }
+                            )
                         }
                         item { Spacer(modifier = Modifier.height(80.dp)) }
                     }

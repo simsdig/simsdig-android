@@ -3,6 +3,8 @@ package com.android.feature.achievement.ui.create
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.common.access.AccessCatalog
+import com.android.core.common.session.SessionRepository
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.core.common.user.GetCurrentUserUseCase
@@ -30,6 +32,7 @@ class AchievementCreateViewModel(
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val getTeamMemberCandidatesUseCase: GetTeamMemberCandidatesUseCase,
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
+    private val sessionRepository: SessionRepository,
     private val uploadOkHttpClient: OkHttpClient
 ) : ViewModel() {
 
@@ -46,6 +49,31 @@ class AchievementCreateViewModel(
             loadCurrentUser()
             // Filtering the current user out of the picker needs currentUserId, so this runs after.
             loadMemberCandidates()
+        }
+        observeVerifierAccess()
+    }
+
+    /**
+     * Whether "Sekolah" is on offer at all. Losing the grant while the form is open also clears an
+     * already-picked SCHOOL, so the dropdown can never show a value it no longer lists.
+     */
+    private fun observeVerifierAccess() {
+        viewModelScope.launch {
+            sessionRepository.getAbilityFlow().collect { ability ->
+                val canRecordSchool = ability.can(AccessCatalog.verifyAchievement)
+                _uiState.update { state ->
+                    val picked = state.formState.participantType
+                    val stillAllowed = canRecordSchool || picked != ParticipantType.SCHOOL
+                    state.copy(
+                        canRecordSchoolAchievement = canRecordSchool,
+                        formState = if (stillAllowed) {
+                            state.formState
+                        } else {
+                            state.formState.copy(participantType = null)
+                        }
+                    )
+                }
+            }
         }
     }
 
@@ -327,7 +355,15 @@ class AchievementCreateViewModel(
         val form = _uiState.value.formState
 
         val errors = AchievementFormErrors(
-            participantType = if (form.participantType == null) "Pilih jenis prestasi" else null,
+            participantType = when {
+                form.participantType == null -> "Pilih jenis prestasi"
+                // Belt and braces behind the filtered dropdown: the server refuses a SCHOOL
+                // submission from a non-verifier outright (E-120007), so never send one.
+                form.participantType == ParticipantType.SCHOOL &&
+                    !_uiState.value.canRecordSchoolAchievement ->
+                    "Hanya verifikator yang dapat mencatat prestasi sekolah"
+                else -> null
+            },
             // Backend requires GROUP to have >= 2 members; self is always included, so >= 1 other.
             members = if (form.participantType == ParticipantType.TEAM && form.members.isEmpty()) {
                 "Pilih minimal 1 anggota tim lainnya"
@@ -368,11 +404,13 @@ class AchievementCreateViewModel(
 
         viewModelScope.launch {
             val form = _uiState.value.formState
-            // Self is always a participant; GROUP adds the picked teammates on top of that.
-            val memberIds = if (form.participantType == ParticipantType.TEAM) {
-                (listOfNotNull(currentUserId) + form.members).distinct()
-            } else {
-                listOfNotNull(currentUserId)
+            // The server counts members per type: SCHOOL must send exactly none, INDIVIDUAL exactly
+            // one, GROUP two or more — anything else is E-120008. Self is the participant on the
+            // first two; GROUP adds the picked teammates on top.
+            val memberIds = when (form.participantType) {
+                ParticipantType.SCHOOL -> emptyList()
+                ParticipantType.TEAM -> (listOfNotNull(currentUserId) + form.members).distinct()
+                else -> listOfNotNull(currentUserId)
             }
 
             val req = CreateAchievement(
