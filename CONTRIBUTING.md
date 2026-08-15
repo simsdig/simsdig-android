@@ -247,6 +247,40 @@ git switch develop && git pull --prune
 git branch -d AND-95            # local branch that is already merged
 ```
 
+### Install the pre-push guard
+
+Nothing on GitHub enforces "no direct push". Branch protection and rulesets need GitHub Pro on a
+private repository, and this one is private on a personal account — the API answers `403 Upgrade
+to GitHub Pro` and every branch reports `protected = false`. So the rule is enforced locally, by
+`.githooks/pre-push`, which refuses a push whose destination is `develop` or `main`.
+
+The hook is committed, but the setting that activates it is per-clone and cannot be. **Run this
+once after cloning:**
+
+```bash
+git config core.hooksPath .githooks
+```
+
+Check it took — this must be refused, not pushed:
+
+```bash
+git push --dry-run origin HEAD:develop
+```
+
+Be honest about what this is: a guard on the clone it is installed in. A machine that skipped the
+setup line has no protection at all, and neither does anything pushing from outside this checkout.
+It catches the push you did not mean to make, which is the failure that actually happens here —
+it does not make the rule unbreakable. If a real guarantee is ever needed, that means GitHub Pro
+or a public repository, nothing else.
+
+When a push genuinely has to bypass it, say so out loud rather than quietly:
+
+```bash
+ALLOW_DIRECT_PUSH=1 git push origin develop
+```
+
+Never reach for `--no-verify` instead. That switches off every hook, not this one.
+
 ---
 
 ## 7. Automatic publish to closed testing

@@ -1,0 +1,58 @@
+#!/bin/sh
+#
+# Refuses a direct push to develop or main.
+#
+# CLAUDE.md and CONTRIBUTING.md both say everything goes through a pull request, but
+# nothing on the server enforces it: branch protection and rulesets need GitHub Pro
+# on a private repository, and this one is private on a personal free account. So the
+# rule is enforced here, on the way out, before the push leaves the machine.
+#
+# Install once per clone:
+#
+#   git config core.hooksPath .githooks
+#
+# git feeds one line per ref on stdin: "<local ref> <local sha> <remote ref> <remote sha>".
+# A branch deletion sends "(delete)" as the local ref, and is refused the same way.
+
+if [ "${ALLOW_DIRECT_PUSH:-0}" = "1" ]; then
+    echo "pre-push: ALLOW_DIRECT_PUSH=1 — branch guard skipped on purpose." >&2
+    exit 0
+fi
+
+PROTECTED="refs/heads/develop refs/heads/main"
+
+blocked=""
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+    [ -n "$remote_ref" ] || continue
+    for protected_ref in $PROTECTED; do
+        if [ "$remote_ref" = "$protected_ref" ]; then
+            blocked="$blocked ${remote_ref#refs/heads/}"
+        fi
+    done
+done
+
+[ -n "$blocked" ] || exit 0
+
+cat >&2 <<MSG
+
+pre-push: refusing to push straight to$blocked.
+
+A direct push skips the build and the version-and-changelog check. Play then rejects
+the next upload for a versionCode it has already seen, and the CHANGELOG stops
+matching what actually shipped.
+
+Open the ticket in the YouTrack AND project first, then branch from it:
+
+  git switch -c AND-<n>
+  git push -u origin HEAD
+  gh pr create --base develop
+
+If this genuinely is the exception, say so out loud rather than quietly:
+
+  ALLOW_DIRECT_PUSH=1 git push ...
+
+Do not reach for --no-verify. That switches off every hook, not just this one.
+MSG
+
+exit 1
