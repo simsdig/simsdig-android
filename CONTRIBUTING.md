@@ -499,9 +499,11 @@ modules, written to `build/reports/kover/reportCoverage.xml` in Kover's JaCoCo-c
 **Code Coverage**, updated in place on every push instead of piling up one comment per push. The same
 numbers are copied into the workflow summary.
 
-Every number in this document, in the comment and in the HTML report is **line** coverage — the
-reporter is pinned to the `LINE` counter, because it defaults to `INSTRUCTION` and the same report
-would otherwise read 4.67% on the PR and 5.64% in the HTML.
+**The comment and the HTML report count different things.** `madrapps/jacoco-report@v1.8.0` can only
+report **instruction** coverage; Kover's HTML report, and the per-module baseline on the issue, count
+**lines**, which reads higher — 4.67% against 5.64% at `versionCode` 141. Same report, two units. The
+counter is selectable only on the action's unreleased main branch, so this stays until a release
+carries `coverage-counter-type`.
 
 Both minimums are set to `0`, and the step is `continue-on-error`. So a low number, or a reporter
 outage, or an organisation policy that takes write access away from `GITHUB_TOKEN`, all end the same
@@ -509,10 +511,14 @@ way: no comment, green build. Read the comment, do not obey it.
 
 ### Why there is no threshold
 
-The first measured baseline was **5.64%** (2,012 of 35,686 measurable lines, `versionCode` 141). A
-threshold picked before a baseline exists only teaches everyone to lower the threshold. Writing the
-missing tests is tracked as its own tickets, off the back of that baseline — not as a number in this
-file.
+The first measured baseline was **5.64%** of lines (2,012 of 35,686, `versionCode` 141). A threshold
+picked before a baseline exists only teaches everyone to lower the threshold. Writing the missing
+tests is tracked as its own tickets, off the back of that baseline — not as a number in this file.
+
+There is a second reason to wait. 58% of what is measured today is Compose that no JVM unit test can
+reach — all of `:core:designsystem` plus the components under each feature's `ui/` — so even a
+perfect suite would land the overall figure near 43%. Deciding what belongs in the denominator comes
+before deciding what percentage of it is enough.
 
 ### What counts
 
