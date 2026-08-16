@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 146
+Version Name : 2.1.0
+
+- AND-122 Cover the class roster with unit tests, the assign, move and unassign selections above all (nothing changes in the app)
+
+========================================================
+
 Version Code : 145
 Version Name : 2.1.0
 
