@@ -20,9 +20,9 @@ kover {
             excludes {
                 androidGeneratedClasses()
 
+                annotatedBy("androidx.compose.runtime.Composable")
+
                 classes(
-                    "*ScreenKt*",
-                    "*ContentKt*",
                     "*ComposableSingletons*",
                     "*.di.*Module*",
                     "*.navigation.*Routes*",
