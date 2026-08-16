@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 145
+Version Name : 2.1.0
+
+- AND-121 Cover the sign-in with unit tests, the school that picks the server above all (nothing changes in the app)
+
+========================================================
+
 Version Code : 144
 Version Name : 2.1.0
 
