@@ -501,8 +501,9 @@ numbers are copied into the workflow summary.
 
 **The comment and the HTML report count different things.** `madrapps/jacoco-report@v1.8.0` can only
 report **instruction** coverage; Kover's HTML report, and the per-module baseline on the issue, count
-**lines**, which reads higher — 4.67% against 5.64% at `versionCode` 141. Same report, two units. The
-counter is selectable only on the action's unreleased main branch, so this stays until a release
+**lines**. The two track each other but are not the same number, and neither is reliably the higher
+one: 4.67% against 5.64% at `versionCode` 141, 11.02% against 10.94% at 142. Same report, two units.
+The counter is selectable only on the action's unreleased main branch, so this stays until a release
 carries `coverage-counter-type`.
 
 Both minimums are set to `0`, and the step is `continue-on-error`. So a low number, or a reporter
@@ -511,30 +512,54 @@ way: no comment, green build. Read the comment, do not obey it.
 
 ### Why there is no threshold
 
-The first measured baseline was **5.64%** of lines (2,012 of 35,686, `versionCode` 141). A threshold
-picked before a baseline exists only teaches everyone to lower the threshold. Writing the missing
-tests is tracked as its own tickets, off the back of that baseline — not as a number in this file.
+The first measured baseline was **5.64%** of lines (2,012 of 35,686, `versionCode` 141). It reads
+**10.94%** today (2,012 of 18,389, `versionCode` 142) — not one test later, only a denominator that
+stopped counting Compose. A threshold picked before a baseline exists only teaches everyone to lower
+the threshold. Writing the missing tests is tracked as its own tickets, off the back of that
+baseline — not as a number in this file.
 
-There is a second reason to wait. 58% of what is measured today is Compose that no JVM unit test can
-reach — all of `:core:designsystem` plus the components under each feature's `ui/` — so even a
-perfect suite would land the overall figure near 43%. Deciding what belongs in the denominator comes
-before deciding what percentage of it is enough.
+The denominator is still not 100% reachable, so do not read a shortfall as neglect. `:core:designsystem`
+keeps 630 lines of design tokens — colours, the type scale, spacing — that a test can only restate;
+`@Preview` fixtures, permission helpers and thin wrappers over Android framework APIs sit at zero for
+the same reason. That residue is small enough to ignore now, which it was not before.
 
 ### What counts
 
-Measured: `domain/**`, `data/mapper/**`, `data/repository/**`, and `ui/*ViewModel` + `ui/*UiState`.
-That is what the existing tests already target, and what a JVM unit test can actually reach.
+Measured: `domain/**`, `data/mapper/**`, `data/repository/**`, `ui/*ViewModel` + `ui/*UiState`, and
+the plain helpers that happen to live in a Compose file — the formatters, status mappers and section
+builders a JVM unit test can reach even though the file next to them draws a screen.
 
-Excluded, in the root `build.gradle.kts`: Compose UI (`*ScreenKt*`, `*ContentKt*`,
-`*ComposableSingletons*`), Koin modules (`*.di.*Module*`), navigation (`*.navigation.*Routes*`,
-`*NavGraph*`), DTOs (`*.remote.dto.*`, `*.data.dto.*`) and everything AGP generates (`BuildConfig`,
-`R`, `R$*`, `Manifest`).
+Excluded, in the root `build.gradle.kts`:
 
-Two details worth knowing before you edit that list. A top-level `@Composable` compiles into a *file*
-class, so the pattern that matches `LmsHomeScreen.kt` is `*ScreenKt*` — plain `*Screen` matches
-nothing at all and silently excludes nobody. And a pattern wide enough to be comfortable is usually
-too wide: bare `*Content*` would also swallow `QuestionRichContent`, which is plain logic with a test
-of its own and sits at 100%.
+| What | How it is excluded |
+|---|---|
+| Compose UI | `annotatedBy("androidx.compose.runtime.Composable")` |
+| holders the Compose compiler generates for composable lambdas | `*ComposableSingletons*` |
+| Koin modules | `*.di.*Module*` |
+| navigation | `*.navigation.*Routes*`, `*NavGraph*` |
+| DTOs | `*.remote.dto.*`, `*.data.dto.*` |
+| everything AGP generates | `androidGeneratedClasses()` — `BuildConfig`, `R`, `R$*`, `Manifest` |
+
+**Compose is excluded by annotation, not by file name, and the difference is not stylistic.** Kover
+matches `annotatedBy` against the bytecode, so it reaches every `@Composable` whatever its file is
+called, and it works per function: a composable is dropped while the plain function beside it in the
+same file stays counted. Name patterns get both halves wrong. `*ScreenKt*` and `*ContentKt*`, the
+patterns this repo started with, matched almost nothing — the cards, sheets, dialogs, rows and
+headers that make up most of the UI are named none of those — and what they did match, they took
+whole: 260 lines of ordinary logic went missing with them, `describeAnswer` and `chosenOptions` in
+`ExamResultContent.kt`, `mapStatus` and `formatDate` in `LetterDetailContent.kt`.
+
+Two things still worth knowing before you edit that list. `*ComposableSingletons*` is not redundant —
+those classes carry no annotation of their own, and dropping the pattern puts 111 of them (317 lines)
+straight back in. And a pattern wide enough to feel comfortable is usually too wide: bare `*Content*`
+would swallow `QuestionRichContent`, plain logic with a test of its own that sits at 100%, and a
+name-based sweep of `*Sections*` would have taken `DirectoryDetailSections.kt` — 225 lines of
+`buildDetailSections`, not one of them Compose.
+
+**Verify an exclusion by the class list, never by the percentage.** The percentage moves whether you
+excluded the right thing or the wrong thing. Diff the classes in `build/reports/kover/reportCoverage.xml`
+before and after, and check that the covered-line total did not fall; if it did, you excluded
+something a test was reaching.
 
 Only the debug variant is measured — `developmentDebug` in the three modules that carry the
 `environment` flavor dimension (`:app`, `:core:network`, `:feature:auth`), plain `debug` in the other
