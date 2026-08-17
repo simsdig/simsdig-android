@@ -1140,14 +1140,18 @@ class ProfileFieldBuilder(
         mother: ParentInfo?,
     ) {
         if (!policy.schoolRecordFieldsVisible) return
+        // A picklist, not free text: Core validates the column against the `Rank` enum, and the
+        // 34 keys it accepts are nothing anyone would type — "III/a" is a fragment of a label.
         add(
-            EditProfileField(
+            dropdown(
                 id = "rank",
                 label = "Pangkat/Golongan",
                 value = rank ?: "",
                 icon = FieldIcon.VERIFIED,
                 section = FieldSection.EMPLOYMENT,
-                placeholder = "Contoh: III/a",
+                options = ProfileOptions.rank,
+                placeholder = "Pilih pangkat/golongan",
+                emptyOptionLabel = "Tidak ada (honorer)",
             )
         )
         add(
@@ -1371,18 +1375,29 @@ class ProfileFieldBuilder(
             placeholder: String = "Belum diisi",
             isEditable: Boolean = true,
             fieldType: FieldType = FieldType.DROPDOWN,
-        ) = EditProfileField(
-            id = id,
-            label = label,
-            value = value,
-            icon = icon,
-            isEditable = isEditable,
-            section = section,
-            fieldType = fieldType,
-            options = options.map { it.label },
-            optionValues = options.map { it.value },
-            placeholder = placeholder,
-        )
+            /**
+             * Label of a leading entry that stands for "no value". A dropdown otherwise has no way
+             * back to empty once something is picked, and a nullable column — `rank`, where honorer
+             * hold neither a pangkat nor a golongan — has to keep that way open. The entry carries
+             * the empty string, which the request assembly already reads as "clear this column";
+             * the option table itself stays exactly the server's enum.
+             */
+            emptyOptionLabel: String? = null,
+        ): EditProfileField {
+            val entries = listOfNotNull(emptyOptionLabel?.let { ProfileOption("", it) }) + options
+            return EditProfileField(
+                id = id,
+                label = label,
+                value = value,
+                icon = icon,
+                isEditable = isEditable,
+                section = section,
+                fieldType = fieldType,
+                options = entries.map { it.label },
+                optionValues = entries.map { it.value },
+                placeholder = placeholder,
+            )
+        }
 
         /** The editor treats blank and `"-"` as "no value"; keep that reading in one place. */
         fun Map<String, String>.filled(id: String): String? =
