@@ -1,11 +1,12 @@
 Pembaruan v2.1.0
 
-• Modul baru Ujian (CBT): kerjakan ujian di aplikasi, jawaban tersimpan otomatis
-• LMS: kuis siswa, tugas bisa disimpan sebagai draf, disunting & ditarik; semua tipe materi terbuka langsung
+• Ujian (CBT): kerjakan ujian di aplikasi, jawaban tersimpan otomatis
+• LMS: kuis siswa; tugas jadi draf yang bisa disunting & ditarik; semua materi terbuka langsung
 • Presensi tampil baru + rekap bulanan & hari libur
-• Notifikasi: kotak masuk + notifikasi otomatis
-• Direktori Siswa/Guru/Tendik & Rombel untuk admin
+• Prestasi: detail, peserta & pratinjau sertifikat
+• Direktori Siswa/Guru/Tendik & Rombel (admin)
 • Ekstrakurikuler: konsol pembina
+• Notifikasi: kotak masuk & otomatis
 • Banyak perbaikan bug & pesan error lebih jelas
 
-Terima kasih sudah membantu menguji aplikasi ini!
+Terima kasih sudah memakai SIMSDIG!
