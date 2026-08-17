@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 153
+Version Name : 2.1.0
+
+- AND-131 Stop asking for access to every photo on the device; picking a photo already goes through the Android photo picker
+
+========================================================
+
 Version Code : 152
 Version Name : 2.1.0
 
