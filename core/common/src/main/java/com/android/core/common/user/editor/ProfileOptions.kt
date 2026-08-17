@@ -205,6 +205,57 @@ object ProfileOptions {
     )
 
     /**
+     * Pangkat/golongan, guru & tendik only. Unlike [employmentStatus] this one *is* a closed
+     * contract: Core validates the column against the Prisma `Rank` enum
+     * (`shared/schemas/employment.ts` → `v.picklist(RANKS, …)`), so a value outside this table is
+     * rejected outright with "Pangkat/Golongan tidak valid".
+     *
+     * Two disjoint systems share the field, which is why the labels do not read alike. PNS carry a
+     * pangkat name paired with a golongan/ruang code (`PENATA_MUDA` → "Penata Muda, III/a"); PPPK
+     * have no pangkat at all and Perpres 98/2020 gives them a bare golongan number (`PPPK_IX` →
+     * "PPPK Golongan IX"). Honorer hold neither, so the column stays nullable.
+     *
+     * The order is Core's declaration order, which is seniority, lowest first — the picker shows it
+     * unchanged. Values and labels are copied from `shared/utils/rank.ts`.
+     */
+    val rank = listOf(
+        ProfileOption("JURU_MUDA", "Juru Muda, I/a"),
+        ProfileOption("JURU_MUDA_TINGKAT_I", "Juru Muda Tingkat I, I/b"),
+        ProfileOption("JURU", "Juru, I/c"),
+        ProfileOption("JURU_TINGKAT_I", "Juru Tingkat I, I/d"),
+        ProfileOption("PENGATUR_MUDA", "Pengatur Muda, II/a"),
+        ProfileOption("PENGATUR_MUDA_TINGKAT_I", "Pengatur Muda Tingkat I, II/b"),
+        ProfileOption("PENGATUR", "Pengatur, II/c"),
+        ProfileOption("PENGATUR_TINGKAT_I", "Pengatur Tingkat I, II/d"),
+        ProfileOption("PENATA_MUDA", "Penata Muda, III/a"),
+        ProfileOption("PENATA_MUDA_TINGKAT_I", "Penata Muda Tingkat I, III/b"),
+        ProfileOption("PENATA", "Penata, III/c"),
+        ProfileOption("PENATA_TINGKAT_I", "Penata Tingkat I, III/d"),
+        ProfileOption("PEMBINA", "Pembina, IV/a"),
+        ProfileOption("PEMBINA_TINGKAT_I", "Pembina Tingkat I, IV/b"),
+        ProfileOption("PEMBINA_UTAMA_MUDA", "Pembina Utama Muda, IV/c"),
+        ProfileOption("PEMBINA_UTAMA_MADYA", "Pembina Utama Madya, IV/d"),
+        ProfileOption("PEMBINA_UTAMA", "Pembina Utama, IV/e"),
+        ProfileOption("PPPK_I", "PPPK Golongan I"),
+        ProfileOption("PPPK_II", "PPPK Golongan II"),
+        ProfileOption("PPPK_III", "PPPK Golongan III"),
+        ProfileOption("PPPK_IV", "PPPK Golongan IV"),
+        ProfileOption("PPPK_V", "PPPK Golongan V"),
+        ProfileOption("PPPK_VI", "PPPK Golongan VI"),
+        ProfileOption("PPPK_VII", "PPPK Golongan VII"),
+        ProfileOption("PPPK_VIII", "PPPK Golongan VIII"),
+        ProfileOption("PPPK_IX", "PPPK Golongan IX"),
+        ProfileOption("PPPK_X", "PPPK Golongan X"),
+        ProfileOption("PPPK_XI", "PPPK Golongan XI"),
+        ProfileOption("PPPK_XII", "PPPK Golongan XII"),
+        ProfileOption("PPPK_XIII", "PPPK Golongan XIII"),
+        ProfileOption("PPPK_XIV", "PPPK Golongan XIV"),
+        ProfileOption("PPPK_XV", "PPPK Golongan XV"),
+        ProfileOption("PPPK_XVI", "PPPK Golongan XVI"),
+        ProfileOption("PPPK_XVII", "PPPK Golongan XVII"),
+    )
+
+    /**
      * Label for [value] in [options], falling back to the raw value so an option the app does not
      * know about still renders as itself instead of disappearing. Blank/null yields null, which
      * callers show as "belum diisi".

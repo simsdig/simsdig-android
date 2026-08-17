@@ -103,7 +103,10 @@ sealed class UserProfile {
         val assignmentDate: String?,
         val taxName: String?,
         val employmentStatus: String?,
-        /** Pangkat/golongan, e.g. "III/a". Free-form: the app has no option table for it. */
+        /**
+         * Pangkat/golongan as Core's `Rank` key, e.g. "PENATA_MUDA" — never the "III/a" fragment of
+         * its label. Null for honorer, who hold neither. Labels live in `ProfileOptions.rank`.
+         */
         val rank: String? = null,
         val maritalStatus: String?,
         val spouseName: String?,
@@ -138,7 +141,10 @@ sealed class UserProfile {
         val assignmentDate: String?,
         val taxName: String?,
         val employmentStatus: String?,
-        /** Pangkat/golongan, e.g. "III/a". Free-form: the app has no option table for it. */
+        /**
+         * Pangkat/golongan as Core's `Rank` key, e.g. "PENATA_MUDA" — never the "III/a" fragment of
+         * its label. Null for honorer, who hold neither. Labels live in `ProfileOptions.rank`.
+         */
         val rank: String? = null,
         val maritalStatus: String?,
         val spouseName: String?,

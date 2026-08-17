@@ -260,7 +260,7 @@ private fun personnelSections(
                 "Status Kepegawaian",
                 ProfileOptions.labelFor(ProfileOptions.employmentStatus, employmentStatus),
             ),
-            DetailRow("Pangkat/Golongan", rank),
+            DetailRow("Pangkat/Golongan", ProfileOptions.labelFor(ProfileOptions.rank, rank)),
             DetailRow("NPWP", taxNumber),
             DetailRow("Nama Wajib Pajak", taxName),
         ),
