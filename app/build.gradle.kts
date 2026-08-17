@@ -112,8 +112,9 @@ tasks.configureEach {
 // and `./gradlew publishProductionReleaseBundle` simply isn't runnable without it.
 //
 // Naming note: "Production" in that task name is the *flavor* name, not a Play Store track.
-// The track is set separately through PLAY_TRACK — `develop` goes to alpha, `main` to the
-// release track.
+// The track is set separately through PLAY_TRACK. Only `develop` uploads from here, to alpha;
+// `main` uploads nothing at all — it promotes the artifact alpha already holds, so its rollout
+// is decided by the workflow, not by this file.
 play {
     val playTrack = propertyOrEnv("PLAY_TRACK") ?: "alpha"
 
@@ -123,15 +124,16 @@ play {
     // disagree with the block heading in CHANGELOG.
     releaseName.set("$appVersionName ($appVersionCode)")
 
-    // Tester tracks go out in full — testers need everything. A public release goes out to
-    // 20% first, and the rest is raised by hand in Play Console once no crash spike shows up.
-    // This is the last brake before a build reaches the whole school.
-    if (playTrack == "production") {
-        releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.IN_PROGRESS)
-        userFraction.set(0.2)
-    } else {
-        releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.COMPLETED)
-    }
+    // Every upload this file performs is a full rollout, because every upload this file
+    // performs goes to a tester track, and testers need everything.
+    //
+    // The staged 20% rollout has moved out of here on purpose. It belongs to a promotion,
+    // not an upload, so it is the release job that passes --user-fraction to
+    // promoteProductionReleaseArtifact — from the SECOND production release onward. The first
+    // one is promoted with --release-status completed, because Play refuses a staged rollout on
+    // an app's first production release. A userFraction left here would pin a percentage onto
+    // exactly that release, the one the workflow is asking Play to complete in full.
+    releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.COMPLETED)
 }
 
 dependencies {
