@@ -53,14 +53,34 @@ data class ResultAchievement(
 	val attachmentUrl: String? = null,
 
 	@field:SerializedName("status")
-	val status: String? = null
+	val status: String? = null,
+
+	/** Why a verifier turned the submission down; null unless [status] is `REJECTED`. */
+	@field:SerializedName("rejectionNote")
+	val rejectionNote: String? = null
 )
 
+/**
+ * One row of `members`. The participant's name lives under [user] — the row's own [id] is the
+ * `AchievementMember` join id, not a user id, and there has never been a `name` beside it.
+ */
 data class AchievementMemberDto(
 
 	@field:SerializedName("id")
 	val id: String? = null,
 
+	@field:SerializedName("user")
+	val user: AchievementMemberUserDto? = null
+)
+
+data class AchievementMemberUserDto(
+
+	@field:SerializedName("id")
+	val id: String? = null,
+
 	@field:SerializedName("name")
-	val name: String? = null
+	val name: String? = null,
+
+	@field:SerializedName("image")
+	val image: String? = null
 )

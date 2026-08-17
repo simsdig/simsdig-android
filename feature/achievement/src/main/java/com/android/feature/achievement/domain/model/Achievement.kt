@@ -12,5 +12,7 @@ data class Achievement(
     val rank: Int? = null,
     val photoUrl: String? = null,
     val attachmentUrl: String? = null,
-    val status: String? = null
+    val status: String? = null,
+    /** The verifier's reason for a `REJECTED` achievement; null on every other status. */
+    val rejectionNote: String? = null
 )

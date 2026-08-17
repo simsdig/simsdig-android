@@ -34,6 +34,14 @@ android {
         buildConfig = true
     }
 
+    // The three auth ViewModels trace the sign-in through android.util.Log, whose stub in the JVM
+    // unit-test android.jar throws "not mocked" on every call. Returning defaults instead turns
+    // those calls into no-ops, so a test can follow the flow without standing up the platform
+    // logger. Same reason as :core:common.
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

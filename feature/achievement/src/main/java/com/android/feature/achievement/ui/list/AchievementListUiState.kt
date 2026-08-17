@@ -16,4 +16,5 @@ sealed interface AchievementListEffect {
     data class ShowToast(val message: String) : AchievementListEffect
     data object NavigateBack : AchievementListEffect
     data object NavigateToCreate : AchievementListEffect
+    data class NavigateToDetail(val achievementId: String) : AchievementListEffect
 }

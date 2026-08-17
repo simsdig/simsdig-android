@@ -29,17 +29,18 @@ plugins {
     alias(libs.plugins.google.services)
 }
 
-// CI (GitHub Actions) provides a unique, ever-increasing build number; every Play Store
-// upload needs a versionCode higher than the last, so CI builds override the local default.
-val releaseVersionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 6
+// The version lives in build_info.gradle.kts at the root, not here, so local builds, CI,
+// CHANGELOG and the release tag all use the same number. See CONTRIBUTING.md.
+val appVersionCode = rootProject.extra["appVersionCode"] as Int
+val appVersionName = rootProject.extra["appVersionName"] as String
 
 android {
     namespace = "com.android.coreapp"
 
     defaultConfig {
         applicationId = "com.simsdig.app"
-        versionCode = releaseVersionCode
-        versionName = "2.0.2"
+        versionCode = appVersionCode
+        versionName = appVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -109,9 +110,29 @@ tasks.configureEach {
 // Google Play publishing (Gradle Play Publisher). Reads the service account key from the
 // ANDROID_PUBLISHER_CREDENTIALS env var (set by CI) — nothing to configure for local builds,
 // and `./gradlew publishProductionReleaseBundle` simply isn't runnable without it.
+//
+// Naming note: "Production" in that task name is the *flavor* name, not a Play Store track.
+// The track is set separately through PLAY_TRACK. Only `develop` uploads from here, to alpha;
+// `main` uploads nothing at all — it promotes the artifact alpha already holds, so its rollout
+// is decided by the workflow, not by this file.
 play {
+    val playTrack = propertyOrEnv("PLAY_TRACK") ?: "alpha"
+
     defaultToAppBundles = true
-    track.set(propertyOrEnv("PLAY_TRACK") ?: "alpha")
+    track.set(playTrack)
+    // The Play Console release name comes from the same version source, so it can never
+    // disagree with the block heading in CHANGELOG.
+    releaseName.set("$appVersionName ($appVersionCode)")
+
+    // Every upload this file performs is a full rollout, because every upload this file
+    // performs goes to a tester track, and testers need everything.
+    //
+    // The staged 20% rollout has moved out of here on purpose. It belongs to a promotion,
+    // not an upload, so it is the release job that passes --user-fraction to
+    // promoteProductionReleaseArtifact — from the SECOND production release onward. The first
+    // one is promoted with --release-status completed, because Play refuses a staged rollout on
+    // an app's first production release. A userFraction left here would pin a percentage onto
+    // exactly that release, the one the workflow is asking Play to complete in full.
     releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.COMPLETED)
 }
 

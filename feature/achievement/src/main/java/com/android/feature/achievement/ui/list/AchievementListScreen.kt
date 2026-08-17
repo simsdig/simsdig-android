@@ -51,6 +51,11 @@ fun AchievementListScreen(
                         launchSingleTop = true
                     }
                 }
+                is AchievementListEffect.NavigateToDetail -> {
+                    navController.navigate(AchievementRoutes.detail(effect.achievementId)) {
+                        launchSingleTop = true
+                    }
+                }
                 is AchievementListEffect.ShowToast -> {
                     toastMessage = effect.message
                 }
@@ -71,7 +76,8 @@ fun AchievementListScreen(
             onSelectFilter = viewModel::selectFilter,
             onRefresh = viewModel::refresh,
             onNavigateBack = viewModel::navigateBack,
-            onNavigateToCreate = viewModel::navigateToCreate
+            onNavigateToCreate = viewModel::navigateToCreate,
+            onOpenAchievement = viewModel::openAchievement
         )
 
         if (toastMessage != null) {

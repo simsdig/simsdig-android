@@ -1,0 +1,4 @@
+# core.autocrlf is true on the Windows checkout, so a shell script would land with CRLF
+# line endings. sh refuses to run one: the \r ends up part of the interpreter path and the
+# hook dies with "bad interpreter". Git hooks have to stay LF whatever the platform.
+.githooks/** text eol=lf

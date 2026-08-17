@@ -1,0 +1,202 @@
+Change Log SIMSDIG Android
+
+How to fill this in: CONTRIBUTING.md
+
+Version Code : 151
+Version Name : 2.1.0
+
+Release 2.1.0 — the first release to reach the production track, carrying versionCodes 137 to 150.
+
+- AND-47..AND-54, AND-59, AND-63, AND-71, AND-96 Ujian (CBT): the whole student exam flow — list, detail, start, runner with answer autosave, submit and result — with integrity lockdown, proctoring, rich HTML answer options, and a clean exit to the exam page when a teacher resets an attempt
+- AND-81, AND-91, AND-62, AND-80, AND-102 LMS: the student quiz flow on the nine shared question types, submissions as editable drafts with several attachments and unsubmit, every material type opened in the app, teacher class settings and a move-topic action
+- AND-58, AND-60, AND-68, AND-82, AND-83, AND-86, AND-89, AND-92 Presensi rebuilt on the v2 punch-event API: day arc, sticky action bar, monthly recap, photo evidence that survives a punch, calendar holidays as a card, rejected offline punches, and "pulang" worded for every role
+- AND-73..AND-76, AND-57, AND-112 Direktori Pengguna for students, teachers and staff, Manage Classes (Rombel) behind manage:class, and Pangkat/Golongan picked from the official list instead of typed
+- AND-104, AND-67, AND-100 Prestasi: detail with participants and the reason for rejection, certificate preview inside the app, school-level achievements with no participant list, and a required rank
+- AND-97 Notification inbox, with the FCM token bound to the session
+- AND-93 Generic QR scanner that dispatches on the payload type
+- AND-85 Extracurricular advisor console and a poster-first browse list
+- AND-78, AND-56, AND-69, AND-90 Every letter type open to every role with delete behind manage:letter, and every Home tile gated by permission instead of the account type
+- AND-95, AND-94 Server errors shown as <message> (E-xxxxxx), matched by digits so both the CR- and E- prefixes work
+- AND-45, AND-55, AND-61, AND-84, AND-87, AND-79, AND-88, AND-101 Say plainly that an account is not registered, follow the staged presigned upload contract, move letter attachments to an array, send an explicit page size on every list so rows past the tenth stop vanishing, scope the timetable to its owner, split a multi-day room booking into one slot per day, and send our own User-Agent
+- AND-110, AND-111, AND-116, AND-118..AND-124, AND-128 Build and CI: coverage measured and reported on every pull request, stale Gradle caches pruned, direct pushes to develop and main refused, unit tests backfilled across seven modules, and main promoting the artifact testers already ran instead of uploading it a second time (nothing changes in the app)
+
+========================================================
+
+Version Code : 150
+Version Name : 2.1.0
+
+- AND-128 Send the build testers already ran to the store instead of uploading it a second time, so a release can reach users at all (nothing changes in the app)
+
+========================================================
+
+Version Code : 149
+Version Name : 2.1.0
+
+- AND-112 Pick Pangkat/Golongan from the official list instead of typing it, and read it back by name
+
+========================================================
+
+Version Code : 148
+Version Name : 2.1.0
+
+- AND-124 Cover the timetable with unit tests, the day index and the class it is scoped to above all (nothing changes in the app)
+
+========================================================
+
+Version Code : 147
+Version Name : 2.1.0
+
+- AND-123 Cover the announcement feed with unit tests, its paging and the slug a card opens by above all (nothing changes in the app)
+
+========================================================
+
+Version Code : 146
+Version Name : 2.1.0
+
+- AND-122 Cover the class roster with unit tests, the assign, move and unassign selections above all (nothing changes in the app)
+
+========================================================
+
+Version Code : 145
+Version Name : 2.1.0
+
+- AND-121 Cover the sign-in with unit tests, the school that picks the server above all (nothing changes in the app)
+
+========================================================
+
+Version Code : 144
+Version Name : 2.1.0
+
+- AND-120 Cover the profile tab with unit tests, the edit form and logout above all (nothing changes in the app)
+
+========================================================
+
+Version Code : 143
+Version Name : 2.1.0
+
+- AND-119 Cover the pengguna directory with unit tests, the admin edit form's save above all (nothing changes in the app)
+
+========================================================
+
+Version Code : 142
+Version Name : 2.1.0
+
+- AND-118 Measure test coverage against the code a unit test can actually reach, not the Compose it cannot (nothing changes in the app)
+
+========================================================
+
+Version Code : 141
+Version Name : 2.1.0
+
+- AND-116 Measure test coverage and report it on every pull request (nothing changes in the app)
+
+========================================================
+
+Version Code : 140
+Version Name : 2.1.0
+
+- AND-104 Open a prestasi from the list to see its detail, participants and reason for rejection
+- AND-104 Preview the certificate inside the app instead of handing it to the browser
+- AND-104 Show a school-level prestasi (Adiwiyata, Sekolah Sehat) with no participant list instead of naming a winner it does not have
+- AND-104 Offer "Sekolah" when recording a prestasi only to a verifier, and hide the member picker for it
+- AND-104 Say a prestasi is out of reach instead of "tidak ditemukan" when it belongs to someone else
+- AND-104 Show the new "prestasi awaiting verification" notification with the Prestasi icon and open the prestasi it names
+
+========================================================
+
+Version Code : 139
+Version Name : 2.1.0
+
+- AND-111 Refuse a direct push to develop or main from a local clone (nothing changes in the app)
+
+========================================================
+
+Version Code : 138
+Version Name : 2.1.0
+
+- AND-110 Prune stale Gradle caches in CI (nothing changes in the app)
+
+========================================================
+
+Version Code : 137
+Version Name : 2.1.0
+
+- AND-47..AND-54 Add the exam (CBT) module: list, detail, start flow, runner, answer autosave, submit, result screen
+- AND-51..AND-53, AND-59, AND-63 Add exam integrity: UI lockdown, app-switch detection, camera and microphone proctoring, live location, reject emulator, root and remote control
+- AND-71 Render rich HTML answer options (images and formulas) in exams
+- AND-81 Add the student quiz flow in LMS and move the 9 question types into :core:question
+- AND-91 Make LMS submissions editable drafts with multiple attachments and unsubmit
+- AND-73..AND-76 Add the User Directory admin module for students, teachers and staff
+- AND-57 Add Manage Classes (Rombel) behind the manage:class permission
+- AND-97 Add the notification inbox and session-bound FCM token registration
+- AND-93 Add the generic QR scanner :feature:qrscan with per-type dispatch and zoom
+- AND-85 Add the extracurricular advisor console and a poster-first browse list
+- AND-78 Open all letter types to all roles and add letter delete behind manage:letter
+- AND-95 Show server error codes to the user as <message> (E-xxxxxx)
+- AND-58 Rebuild Attendance: day arc, sticky action bar, monthly recap, today's photo evidence
+- AND-90 Gate every Home tile by permission instead of user.type and add Students, Teachers and Staff tiles
+- AND-60, AND-68, AND-82, AND-83, AND-86, AND-89, AND-92 Move Attendance to the v2 punch-event API, keep the reason on check-in only, say "pulang" to every role, render calendar holidays as a card, show rejected offline punches, stop losing photo evidence after a punch, stop reporting a slow server as lost internet
+- AND-62, AND-80, AND-102 Fix the LMS submit 500 and the Grades tab crash, render each material type properly, show material images and attachments in the app
+- AND-96 Return to the exam page instead of retrying when a teacher resets an attempt
+- AND-45 Show a clear message when the account is not registered yet
+- AND-87, AND-79 Scope the timetable to its owner and drop the retired read:schedule gate
+- AND-88 Split a multi-day room booking into one slot per day
+- AND-67, AND-100 Require the achievement rank and read 0 as "no rank"
+- AND-84 Send an explicit page size on every list route so rows past the 10th stop disappearing
+- AND-55, AND-61 Follow the staged presigned upload contract and move letter attachments to an array
+- AND-101 Send our own User-Agent instead of OkHttp's
+- AND-56, AND-69 Migrate letter permissions (CR-553) and gate the Classes tab on access:course
+- AND-94 Match API error codes by digits instead of prefix so CR- and E- both work
+- #88 Label the WITH_GUARDIAN residence option "Bersama Wali"
+- Add LMS teacher class settings, a move-topic action, merged Grades and Progress cards, and pull-to-refresh
+- Add the NUPTK and Special Needs fields to Profile and turn Spouse Occupation into a dropdown
+- Add status icons and a hero to the exam list and detail
+- Move every feature onto the shared toast component
+- Rebuild the attendance requirement checklist around a single action card
+- Trust the punch response for the gate it just stamped, so a confirmed check-out no longer shows the pre-punch state
+- Fix the "invalid type" error when saving non-student, teacher or staff accounts, and stop photo upload blocking the UI thread
+- Scope cached state per session and restore the school host when the app is reopened
+- Add the main branch and publish develop to Play track alpha and main to the release track, then tag and create the GitHub Release automatically
+- Move the app version into build_info.gradle.kts as its only source, read by CI, the CHANGELOG and the release tag
+- Replace .docs/RELEASE_NOTES.md with a CHANGELOG of one block per versionCode, and record every published build in BUILD_HISTORY.md
+- Stop a failed artifact upload from holding up a release; it had silently skipped every publish since build 136
+
+========================================================
+
+Version Code : 6
+Version Name : 2.0.2
+
+- Read the lesson attendance QR payload as sessionId:code:timestamp instead of JSON, so real QR codes stop failing with "QR tidak valid"
+
+========================================================
+
+Version Code : 5
+Version Name : 2.0.1
+
+- Fix the login redirect in production builds
+- Fix the taxNumber and npwp field id mismatch that cleared NPWP on every save
+- Show off-list dropdown values as an option instead of a blank
+- Highlight and open the field a backend validation error points at
+- Add the NUPTK and Special Needs fields and turn Spouse Occupation into a dropdown
+- Publish to Play Store closed testing automatically on every push to develop
+
+========================================================
+
+Version Code : 4
+Version Name : 2.0.0
+
+- Add the LMS module for students and teachers
+- Add lesson attendance by QR scan with mock location detection
+- Add room booking for teachers and staff
+- Add the class schedule (view only)
+- Add the school calendar
+- Add native Google Sign-In
+- Add self-service password change
+- Add achievement team (group) support
+- Add dark mode
+- Redesign Home, login, school selection, and the LMS course list and detail
+- Split the project into :core:* and :feature:* modules
+- Add the CASL-style Ability and Access permission model
+- Fix letter date fields, the revision flow, and the 90-day range cap
+- Send nickname in the profile object instead of the user object on update
+- Remove the dev-only school entry and the global cleartext traffic flag

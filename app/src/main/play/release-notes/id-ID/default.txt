@@ -1,0 +1,12 @@
+Pembaruan v2.1.0
+
+• Ujian (CBT): kerjakan ujian di aplikasi, jawaban tersimpan otomatis
+• LMS: kuis siswa; tugas jadi draf yang bisa disunting & ditarik; semua materi terbuka langsung
+• Presensi tampil baru + rekap bulanan & hari libur
+• Prestasi: detail, peserta & pratinjau sertifikat
+• Direktori Siswa/Guru/Tendik & Rombel (admin)
+• Ekstrakurikuler: konsol pembina
+• Notifikasi: kotak masuk & otomatis
+• Banyak perbaikan bug & pesan error lebih jelas
+
+Terima kasih sudah memakai SIMSDIG!

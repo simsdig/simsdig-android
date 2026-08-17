@@ -4,6 +4,7 @@ import android.util.Log
 import com.android.core.common.Resource
 import com.android.core.notification.domain.model.PushMessage
 import com.android.core.notification.domain.model.PushNotificationType
+import com.android.feature.achievement.navigation.AchievementRoutes
 import com.android.feature.cbt.domain.model.Exam
 import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
 import com.android.feature.cbt.navigation.CbtRoutes
@@ -55,6 +56,11 @@ class PushRouteResolver(
             -> examDetailRoute(entityId)
 
             PushNotificationType.EXAM_GRADED -> examResultRoute(entityId)
+
+            // `entityId` is the achievement id, so the detail screen takes it directly. The list
+            // would be the wrong landing: it is `/me`, scoped to the reader's own participations,
+            // and the recipient here is a verifier who is precisely not a participant.
+            PushNotificationType.ACHIEVEMENT_SUBMITTED -> AchievementRoutes.detail(entityId)
 
             // A type added to the backend enum after this build shipped. The notification was still
             // shown; there is simply no screen here that can hold it.
