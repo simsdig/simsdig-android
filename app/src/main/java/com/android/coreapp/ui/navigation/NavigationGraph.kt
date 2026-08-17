@@ -12,10 +12,8 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.android.coreapp.BuildConfig
 import com.android.coreapp.ui.components.BottomBarLayout
 import com.android.coreapp.ui.components.clearSessionCookies
-import com.android.core.common.SchoolProvider
 import com.android.core.common.SessionExpiredEvent
 import com.android.core.notification.push.PushNavigationEvent
 import com.android.feature.achievement.navigation.achievementNavGraph
@@ -78,15 +76,11 @@ fun NavigationGraph(startDestination: String) {
     LaunchedEffect(Unit) {
         SessionExpiredEvent.sessionExpired.collect {
             clearSessionCookies()
-            if (BuildConfig.IS_DEVELOPMENT) {
-                SchoolProvider.setCurrentBaseUrl(BuildConfig.STAGING_BASE_URL)
-                navController.navigate(Screen.Login.route + "?message=Sesi telah berakhir, silakan login kembali") {
-                    popUpTo(0) { inclusive = true }
-                }
-            } else {
-                navController.navigate(Screen.SchoolSelection.route + "?message=Sesi telah berakhir, silakan login kembali") {
-                    popUpTo(0) { inclusive = true }
-                }
+            // Both flavors go back to the picker (AND-130). A development build used to skip it and
+            // re-seed the staging host from BuildConfig instead, which is the one thing an expired
+            // session must not do: the server the next sign-in talks to is the user's to choose.
+            navController.navigate(Screen.SchoolSelection.route + "?message=Sesi telah berakhir, silakan login kembali") {
+                popUpTo(0) { inclusive = true }
             }
         }
     }

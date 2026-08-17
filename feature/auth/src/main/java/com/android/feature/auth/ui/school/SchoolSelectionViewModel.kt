@@ -3,6 +3,7 @@ package com.android.feature.auth.ui.school
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.feature.auth.BuildConfig
 import com.android.feature.auth.R
 import com.android.core.common.SchoolProvider
 import com.android.core.common.Resource
@@ -44,21 +45,40 @@ class SchoolSelectionViewModel(
         loadSchools()
     }
 
+    /**
+     * The schools this build may sign into — one per flavor, and never both (AND-130).
+     *
+     * The list used to hold staging *and* production regardless of flavor, so every user of
+     * `com.simsdig.app` on Play was offered "STAGING - SMAN 1 Samarinda" and could sign into the
+     * staging server by accident.
+     *
+     * Development lists staging only, and it has no choice in the matter:
+     * `DynamicBaseUrlInterceptor` returns early on `IS_DEVELOPMENT`, so a development build never
+     * rewrites the request host and always talks to :core:network's development `BASE_URL`, which is
+     * staging. Offering production there would name a server the build cannot reach.
+     */
     private fun loadSchools() {
-        val schools = listOf(
-            SchoolUiModel(
-                id = "sman1samarinda-staging",
-                name = "STAGING - SMAN 1 Samarinda",
-                domain = "https://staging-sims.sman1samarinda.sch.id/",
-                logoResId = R.drawable.simsdig_logo
-            ),
-            SchoolUiModel(
-                id = "sman1samarinda",
-                name = "SMAN 1 Samarinda",
-                domain = "https://sims.sman1samarinda.sch.id/",
-                logoResId = R.drawable.logo_smansa
+        val schools = if (BuildConfig.IS_DEVELOPMENT) {
+            listOf(
+                SchoolUiModel(
+                    id = "sman1samarinda-staging",
+                    name = "STAGING - SMAN 1 Samarinda",
+                    // From BuildConfig, not a literal: this is the same host the development
+                    // BASE_URL points at, and two copies of it would eventually disagree.
+                    domain = BuildConfig.STAGING_BASE_URL,
+                    logoResId = R.drawable.simsdig_logo
+                )
             )
-        )
+        } else {
+            listOf(
+                SchoolUiModel(
+                    id = "sman1samarinda",
+                    name = "SMAN 1 Samarinda",
+                    domain = "https://sims.sman1samarinda.sch.id/",
+                    logoResId = R.drawable.logo_smansa
+                )
+            )
+        }
         _uiState.update { it.copy(schools = schools) }
     }
 
@@ -85,7 +105,7 @@ class SchoolSelectionViewModel(
     fun onTokenReceived(token: String) = saveSessionAndNavigate(token)
 
     /**
-     * Native Google sign-in for the production flow. Requires a school to be selected so its domain
+     * Native Google sign-in from the picker, in both flavors. Requires a school to be selected so its domain
      * can seed [SchoolProvider] before the cookieless exchange (DynamicBaseUrlInterceptor rewrites
      * the request host from it). On success reuses [saveSessionAndNavigate].
      */
