@@ -4,7 +4,6 @@ import com.android.core.common.AuthTokenProvider
 import com.android.core.common.Resource
 import com.android.core.common.SchoolProvider
 import com.android.core.common.user.GetCurrentUserUseCase
-import com.android.feature.auth.BuildConfig
 import com.android.feature.auth.FakePushTokenLifecycle
 import com.android.feature.auth.FakeUserRepository
 import com.android.feature.auth.RecordingSessionRepository
@@ -28,11 +27,12 @@ import java.io.IOException
 
 /**
  * The gate every launch passes through. It answers one question — is there a session, and does it
- * name a server — and the three answers route three different ways.
+ * name a server — and routes to Home or to the school picker.
  *
- * Written against [BuildConfig] rather than a hardcoded destination, so the file is green under
- * both `testDevelopmentDebugUnitTest` and `testProductionDebugUnitTest`. Only the former is the
- * variant Kover measures.
+ * Flavor-blind since AND-130: a development build used to skip the picker and seed the staging host
+ * from `BuildConfig` instead, so this file asserted two different destinations depending on the
+ * variant under test. There is one answer now, and it is the same under
+ * `testDevelopmentDebugUnitTest` and `testProductionDebugUnitTest`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SplashViewModelTest {
@@ -63,20 +63,16 @@ class SplashViewModelTest {
     )
 
     /**
-     * Where a launch with no usable session goes: development already knows its server, so it drops
-     * straight onto the login sheet; production has to ask which school first.
+     * A launch with no usable session always asks which school, in either flavor — and names no host
+     * on the way out. Naming one here is what let a development build bypass the picker (AND-130);
+     * the host is the picker's to set, from what the user chose.
      */
-    private fun signedOutDestination(): SplashState =
-        if (BuildConfig.IS_DEVELOPMENT) SplashState.NavigateToLogin
-        else SplashState.NavigateToSchoolSelection
-
-    /** Development seeds staging on the way out; production leaves the host for the picker to set. */
-    private fun assertSignedOutHost() {
-        if (BuildConfig.IS_DEVELOPMENT) {
-            assertEquals(BuildConfig.STAGING_BASE_URL, SchoolProvider.getCurrentBaseUrl())
-        } else {
-            assertNull(SchoolProvider.getCurrentBaseUrl())
-        }
+    private fun assertAsksWhichSchool(vm: SplashViewModel) {
+        assertEquals(SplashState.NavigateToSchoolSelection, vm.splashState.value)
+        assertNull(
+            "the picker sets the host from the school that was picked, and nothing else may",
+            SchoolProvider.getCurrentBaseUrl(),
+        )
     }
 
     @Test
@@ -162,8 +158,7 @@ class SplashViewModelTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        assertEquals(signedOutDestination(), vm.splashState.value)
-        assertSignedOutHost()
+        assertAsksWhichSchool(vm)
         assertFalse(
             "there is nothing to clear, and clearing writes to DataStore for no reason",
             journal.contains("clearSession"),
@@ -187,8 +182,7 @@ class SplashViewModelTest {
 
         assertTrue("this is the one path that has to clear state", journal.contains("clearSession"))
         assertNull(session.storedToken)
-        assertEquals(signedOutDestination(), vm.splashState.value)
-        assertSignedOutHost()
+        assertAsksWhichSchool(vm)
         assertNull(
             "nothing may be authenticated with a bearer we just threw away",
             AuthTokenProvider.getToken(),
@@ -204,8 +198,7 @@ class SplashViewModelTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        assertEquals(signedOutDestination(), vm.splashState.value)
-        assertSignedOutHost()
+        assertAsksWhichSchool(vm)
         assertEquals(0, push.signedInCalls)
     }
 

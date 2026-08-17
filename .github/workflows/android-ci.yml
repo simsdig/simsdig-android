@@ -4,6 +4,9 @@ name: Android CI
 # main     → build and test, then PROMOTE that same alpha artifact to production, then
 #            tag + GitHub Release. main uploads nothing; see the note on PLAY_TRACK below.
 #
+# Each branch compiles its own flavor and nothing else: develop builds development (staging),
+# main builds production. See "Decide the flavor for this branch" in the build job.
+#
 # main never takes a direct commit. The only way in is a merge from develop.
 # The full workflow is documented in CONTRIBUTING.md.
 
@@ -61,11 +64,42 @@ jobs:
       - name: Grant Execute Permission
         run: chmod +x gradlew
 
+      # Which flavor this branch is: `develop` is the trunk everyone tests against staging, `main`
+      # is what ships. Deriving it here is what stops `develop` from compiling production and `main`
+      # from compiling a staging build nobody will ever install — `./gradlew assembleDebug` built
+      # both flavors on both branches, and the pull-request APK was hardcoded to development.
+      #
+      # On a push github.ref_name is the branch. On a pull request it is the merge ref (`123/merge`),
+      # so the branch that matters is the TARGET, github.base_ref — empty on a push, which is why
+      # the fallback order is base_ref first.
+      #
+      # Anything that is not main builds development, so a workflow_dispatch or a new long-lived
+      # branch gets the staging flavor rather than an unresolvable task name.
+      - name: Decide the flavor for this branch
+        id: variants
+        run: |
+          set -euo pipefail
+          BRANCH="${{ github.base_ref || github.ref_name }}"
+          if [ "$BRANCH" = "main" ]; then
+            FLAVOR=production
+            FLAVOR_TASK=Production
+          else
+            FLAVOR=development
+            FLAVOR_TASK=Development
+          fi
+          echo "Branch \"$BRANCH\" builds the $FLAVOR flavor."
+          echo "flavor=$FLAVOR"          >> "$GITHUB_OUTPUT"
+          echo "flavorTask=$FLAVOR_TASK" >> "$GITHUB_OUTPUT"
+
       # The report task depends on the unit-test tasks, so the tests still run here — one Gradle
       # invocation, no second job. The narrowing is deliberate: `./gradlew test` ran the unit
       # tests of every build variant, this runs them for the reported variant only (debug, or
       # developmentDebug in the three modules that carry the environment flavor dimension).
       # A failing test still fails this step, and so the build.
+      #
+      # Its variant is fixed in build-logic (Kover.kt) and does NOT follow the branch: coverage is a
+      # report, and one measured variant keeps the numbers comparable between branches. On main the
+      # step below covers the flavor that branch actually ships.
       - name: Run Unit Tests and Measure Coverage
         run: ./gradlew :koverXmlReportCoverage
 
@@ -97,11 +131,37 @@ jobs:
           update-comment: true
           comment-type: both
 
-      - name: Run Lint
-        run: ./gradlew lint
+      # Kover measures developmentDebug, so the auth tests that branch on IS_DEVELOPMENT are only
+      # ever executed for the development flavor by the step above. On main that is the wrong half:
+      # the flavor being shipped is production, and its branch of those tests would otherwise never
+      # run in CI at all. A failure here fails the job, exactly like the coverage step.
+      - name: Run Production-Flavor Unit Tests
+        if: steps.variants.outputs.flavor == 'production'
+        run: ./gradlew testProductionDebugUnitTest
 
+      # Both tasks, deliberately. `lint<Flavor>Debug` exists ONLY in the three modules that carry the
+      # environment dimension (:app, :core:network, :feature:auth), so running it alone would quietly
+      # stop linting the other 18 — a bigger hole than building the wrong flavor was. `lint` covers
+      # every module at its default variant; `lint<Flavor>Debug` covers the branch's flavor in the
+      # three that have one. On develop the two resolve to the same work and Gradle does it once; on
+      # main those three are linted twice, which costs a little time and misses nothing.
+      - name: Run Lint
+        run: ./gradlew lint lint${{ steps.variants.outputs.flavorTask }}Debug
+
+      # Root-level, not :app-only, so the two flavored libraries are assembled as well. The 18
+      # flavor-less modules have no such task and are compiled anyway, as :app's dependencies.
       - name: Build Debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew assemble${{ steps.variants.outputs.flavorTask }}Debug
+
+      # The variant that actually ships, compiled on every push and pull request rather than only
+      # inside the publish job — R8 and resource shrinking break builds that assemble cleanly in
+      # debug, and finding that out during a release is finding out too late.
+      #
+      # No keystore is needed: :app attaches a signingConfig only when KEYSTORE_FILE and friends are
+      # set, so this produces an unsigned artifact instead of failing. It does run R8, so it is the
+      # slowest step in the job.
+      - name: Build Release APK
+        run: ./gradlew assemble${{ steps.variants.outputs.flavorTask }}Release
 
       # Uploaded on pull requests only, because that is when someone actually
       # downloads the APK. Previously every push uploaded ~78 MB with no retention,
@@ -109,13 +169,17 @@ jobs:
       # Since the release job has `needs: build`, that failure silently stopped ALL
       # publishing to Play for a week. Two brakes so it cannot happen again: a short
       # retention, and continue-on-error so storage problems never hold up a release.
+      #
+      # The flavor follows the target branch, and the name says which one it is: a reviewer on a
+      # pull request into main needs the production APK — the one that talks to the live server and
+      # offers only the live school — not a staging build wearing the same file name.
       - name: Upload APK Artifact
         if: github.event_name == 'pull_request'
         continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
-          name: app-development-debug
-          path: app/build/outputs/apk/development/debug/*.apk
+          name: app-${{ steps.variants.outputs.flavor }}-debug
+          path: app/build/outputs/apk/${{ steps.variants.outputs.flavor }}/debug/*.apk
           retention-days: 5
 
   version-and-changelog:

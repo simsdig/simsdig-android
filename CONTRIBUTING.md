@@ -476,10 +476,41 @@ the real list.
 
 The two flavors:
 
-| Flavor | applicationId | versionName | Used for |
+| Flavor | applicationId | versionName | Server | Built by | Used for |
+|---|---|---|---|---|---|
+| `development` | `com.simsdig.app.dev` | `2.1.0-dev` | staging, always | `develop` | daily builds / local testing |
+| `production` | `com.simsdig.app` | `2.1.0` | whichever school is picked | `main` | everything uploaded to Play (alpha **and** production) |
+
+### Each branch compiles its own flavor
+
+The `build` job derives its variants from the branch — `github.base_ref` on a pull request (the
+**target**, not the source), `github.ref_name` on a push:
+
+| Branch | assembled | linted | extra tests |
 |---|---|---|---|
-| `development` | `com.simsdig.app.dev` | `2.1.0-dev` | daily builds / local testing |
-| `production` | `com.simsdig.app` | `2.1.0` | everything uploaded to Play (alpha **and** production) |
+| `develop` | `developmentDebug`, `developmentRelease` | `lintDevelopmentDebug` + whole-project `lint` | — |
+| `main` | `productionDebug`, `productionRelease` | `lintProductionDebug` + whole-project `lint` | `testProductionDebugUnitTest` |
+
+Three things follow from that, and each of them is the point:
+
+- The pull-request APK carries the flavor of the branch it is going into, and its artifact name says
+  which (`app-development-debug` / `app-production-debug`). It used to be hardcoded to development,
+  so a reviewer on a PR into `main` downloaded the wrong app.
+- The release variant is compiled on every push and pull request, not only inside the publish job.
+  R8 and resource shrinking break builds that assemble cleanly in debug; no keystore is needed
+  because `:app` attaches a `signingConfig` only when `KEYSTORE_FILE` and friends are set, so the
+  artifact comes out unsigned instead of the build failing.
+- `lint<Flavor>Debug` is run **alongside** plain `lint`, never instead of it: that task exists only
+  in the three modules with the `environment` dimension, and running it alone would silently stop
+  linting the other eighteen.
+
+Coverage is the exception: `:koverXmlReportCoverage` measures `developmentDebug` on both branches,
+because a report that changes units between branches cannot be compared. `main` therefore also runs
+`testProductionDebugUnitTest`, so the production half of the flavor-dependent auth tests is executed
+by the branch that ships it.
+
+Publishing does **not** follow the branch. `develop` uploads the `productionRelease` bundle to alpha
+and `main` promotes that same artifact, because `com.simsdig.app.dev` is not an app on Play.
 
 ---
 
@@ -503,7 +534,7 @@ All five live in `.github/workflows/android-ci.yml`.
 
 | Job | Runs on | What it does |
 |---|---|---|
-| `build` | every PR and push | unit tests, coverage, lint, debug APK. On a PR it also comments the coverage numbers and uploads the `app-development-debug` artifact. |
+| `build` | every PR and push | unit tests, coverage, lint, and the debug **and** release APK of the branch's flavor — see [Each branch compiles its own flavor](#each-branch-compiles-its-own-flavor). On a PR it also comments the coverage numbers and uploads `app-<flavor>-debug`. |
 | `version-and-changelog` | every PR, to `develop` and `main` alike | two checks. **1.** `appVersionCode` is higher than on the base branch — read from `build_info.gradle.kts` with a regex, and a base branch without that file counts as 0. **2.** `./gradlew -q printChangelogSection` succeeds — it fails when there is no `Version Code : <n>` block for the current version, or the `Version Name` line next to it disagrees with `build_info.gradle.kts`. |
 | `release` | push to `develop` / `main` | on `develop`, builds and uploads the bundle to `alpha`. On `main`, uploads nothing: it builds the bundle only to keep its R8 `mapping.txt`, then promotes the artifact already on `alpha` to `production`. |
 | `record-build` | after `release` | runs `recordBuild` and commits one row to `BUILD_HISTORY.md` on `develop`. |
@@ -594,7 +625,9 @@ something a test was reaching.
 
 Only the debug variant is measured — `developmentDebug` in the three modules that carry the
 `environment` flavor dimension (`:app`, `:core:network`, `:feature:auth`), plain `debug` in the other
-eighteen.
+eighteen. That does not follow the branch, even though the assembles do: `main` runs
+`testProductionDebugUnitTest` as a separate step so the production flavor is still tested there, but
+the reported numbers stay measured on one variant so they remain comparable.
 
 ### If you add a module
 
