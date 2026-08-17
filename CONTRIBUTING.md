@@ -31,9 +31,14 @@ your own format.
   PR develop → main ──[ CI: build + version-and-changelog ]──► MERGE COMMIT (--no-ff)
         │
         ▼
-  push main ──[ CI: build → Play release track ]──► release audience
+  push main ──[ CI: PROMOTE the alpha artifact → production ]──► users
                                           └──► tag vX.Y.Z + GitHub Release
 ```
+
+> `main` never uploads a bundle. It promotes the one `develop` already sent to `alpha`, because
+> Play refuses a `versionCode` it has seen — and because users should receive the build the
+> testers actually ran. Between cutting a release and merging it into `main`, **nothing may be
+> merged into `develop`**: the promotion takes whatever sits on `alpha` last.
 
 ---
 
@@ -355,14 +360,20 @@ answered with `git merge-base` instead of guesswork.
 
 ## 10. Publish to users, tag & GitHub Release
 
-A merge into `main` triggers a build and a publish to the release track — currently **`beta`** (open
-testing), later `production`; see [Branch, flavor, and track](#branch-flavor-and-track). After a
-successful publish, CI automatically:
+A merge into `main` **promotes** the artifact that already sits on `alpha` to **`production`**; see
+[Branch, flavor, and track](#branch-flavor-and-track). Nothing is uploaded: the bundle the testers
+have been running is the one that moves. After a successful promotion, CI automatically:
 
 1. creates an **annotated tag** `vX.Y.Z` (e.g. `v2.1.0`) on that merge commit;
 2. creates a **GitHub Release** for that tag — title `<versionName> (<versionCode>)`, body taken from
    `./gradlew -q printChangelogSection` (the `CHANGELOG` block of that version, as is), with the
    R8 `mapping.txt` attached so crash stack traces from that version stay readable later.
+
+The run on `main` does still compile the bundle, for one reason only: that `mapping.txt`. Play
+already has the mapping from the `alpha` upload, but the GitHub Release attachment needs a local
+copy, and there is no bundle on `main` to take it from once the upload is gone. Same commit, same
+tree, same pinned toolchain as the `develop` run, so the mapping describes the artifact being
+promoted. The bundle itself is thrown away — it is never sent anywhere.
 
 **No tag is ever created by hand.** If you need a tag, fix the flow. Do not run `git tag` yourself —
 a manual tag will differ from the one job `tag-and-release` uses. That job is safe to re-run: if the
@@ -372,23 +383,34 @@ How to confirm:
 
 | Check | Where |
 |---|---|
-| Build & publish green | GitHub → Actions, the run for the push to `main` |
+| Promotion & tag green | GitHub → Actions, the run for the push to `main` |
 | Tag & release appear | GitHub → Releases, `v2.1.0` with the CHANGELOG content |
-| Bundle reached the release track | Play Console → Testing → Open testing, release `2.1.0 (137)` |
+| Bundle reached production | Play Console → Production, the release named `<versionName> (<versionCode>)` — the same pair `./gradlew -q printAppVersion` prints |
 
 ### Rollout: full for testers, staged for the public
 
-Tester tracks (`alpha`, `beta`) upload as `COMPLETED` — full rollout, because testers need
-everything. The `production` track uploads as `IN_PROGRESS` with **`userFraction` 0.2**: the release
-goes to 20% of users first, and the rest is **raised by hand in Play Console** (20% → 50% → 100%)
-once you are sure there is no crash spike. The rule lives in the `play {}` block of
-`app/build.gradle.kts` and follows the value of `PLAY_TRACK`, so there is nothing to remember while
-releasing.
+Tester tracks upload as `COMPLETED` — full rollout, because testers need everything. That is the
+only thing the `play {}` block in `app/build.gradle.kts` decides, and it applies to the `alpha`
+upload from `develop`.
 
-This is the last brake before a build reaches every school. If something is wrong in the first 20%,
-halt the rollout in Play Console and fix it the normal way — branch off `develop` → PR → cut a new
-release → PR to `main`. Play still reviews the bundle before it really goes live, so "published" on
-GitHub is not the same as "downloadable".
+The rollout to the public is decided by the **release job**, on the promotion, not here:
+
+```
+--release-status inProgress --user-fraction 0.2
+```
+
+The release goes to 20% of users first, and the rest is **raised by hand in Play Console**
+(20% → 50% → 100%) once you are sure there is no crash spike. This is the last brake before a build
+reaches every school. If something is wrong in the first 20%, halt the rollout in Play Console and
+fix it the normal way — branch off `develop` → PR → cut a new release → PR to `main`. Play still
+reviews the bundle before it really goes live, so "published" on GitHub is not the same as
+"downloadable".
+
+> **The first release to production has no brake.** Play Console: *"Staged rollouts can only be used
+> for app updates, not when publishing an app for the first time."* Until `production` holds a
+> release, the job passes `--release-status completed` and the release goes out in full. Changing it
+> to the staged form above is the first thing to do after the first release lands — the line in
+> `.github/workflows/android-ci.yml` says so too.
 
 ---
 
@@ -426,22 +448,31 @@ must never disagree.
 
 ## Branch, flavor, and track
 
-| Branch | How code gets in | Play track | Audience |
-|---|---|---|---|
-| `develop` | squash merge from `AND-<n>` | `alpha` | closed testing |
-| `main` | merge commit from `develop` | `beta` (for now) → `production` | open testing → all users |
+| Branch | How code gets in | How it reaches Play | Play track | Audience |
+|---|---|---|---|---|
+| `develop` | squash merge from `AND-<n>` | uploads a new bundle | `alpha` | closed testing |
+| `main` | merge commit from `develop` | **promotes** the `alpha` artifact | `production` | all users |
 
-**Why `main` still goes to `beta`.** The `production` track in Play Console cannot take releases yet.
-Raising it later is **one word** in `.github/workflows/android-ci.yml` — `env.PLAY_TRACK` of the
-`release` job, `'beta'` becomes `'production'`. Nothing else: the staged rollout in
-`app/build.gradle.kts` switches itself on once the track is `production`.
+**Why `main` promotes instead of uploading.** It cannot upload. The `versionCode` on `main` reached
+`alpha` from the `develop` run of the same commit, and Play refuses a `versionCode` it has already
+seen; Gradle Play Publisher fails the build rather than guessing. Promotion turns that constraint
+into the right behaviour anyway — users get the artifact the testers ran, not a recompilation.
+
+There is no open-testing (`beta`) step. It existed only while the `production` track could not
+accept releases; open testing would now add a public install door to an app that carries pupil data,
+without adding a single tester who is not already on `alpha`.
 
 ### Naming trap: "Production" ≠ the production track
 
-The publish task is called **`publishProductionReleaseBundle`**. The word **"Production" there is the
-*flavor* name, not the Play Store track.** The track is set separately through the environment
-variable **`PLAY_TRACK`** (default `alpha` when unset). The exact same task is used for closed
-testing and for production — only the value of `PLAY_TRACK` differs.
+The upload task is called **`publishProductionReleaseBundle`** and the promotion task
+**`promoteProductionReleaseArtifact`**. The word **"Production" in both is the *flavor* name, not the
+Play Store track.** The track is set separately through the environment variable **`PLAY_TRACK`**
+(default `alpha` when unset).
+
+Use the per-variant task name, never the bare `promoteArtifact`: that one is documented as
+"Promotes a release for all variants" and would drag the `development` flavor along —
+`com.simsdig.app.dev` is not an app on Play. Run `./gradlew :app:tasks --group publishing` to see
+the real list.
 
 The two flavors:
 
@@ -474,7 +505,7 @@ All five live in `.github/workflows/android-ci.yml`.
 |---|---|---|
 | `build` | every PR and push | unit tests, coverage, lint, debug APK. On a PR it also comments the coverage numbers and uploads the `app-development-debug` artifact. |
 | `version-and-changelog` | every PR, to `develop` and `main` alike | two checks. **1.** `appVersionCode` is higher than on the base branch — read from `build_info.gradle.kts` with a regex, and a base branch without that file counts as 0. **2.** `./gradlew -q printChangelogSection` succeeds — it fails when there is no `Version Code : <n>` block for the current version, or the `Version Name` line next to it disagrees with `build_info.gradle.kts`. |
-| `release` | push to `develop` / `main` | builds and publishes the bundle to Play, using the track from `PLAY_TRACK`. |
+| `release` | push to `develop` / `main` | on `develop`, builds and uploads the bundle to `alpha`. On `main`, uploads nothing: it builds the bundle only to keep its R8 `mapping.txt`, then promotes the artifact already on `alpha` to `production`. |
 | `record-build` | after `release` | runs `recordBuild` and commits one row to `BUILD_HISTORY.md` on `develop`. |
 | `tag-and-release` | after `release`, `main` only | creates the annotated tag `vX.Y.Z` and the GitHub Release, with `mapping.txt` attached. |
 
@@ -660,7 +691,7 @@ release PR).
 8. Cut a release: raise `versionName` and `versionCode`, add the release block, refresh the Play
    "What's new" text → `chore(release): cut release x.y.z (N)`.
 9. PR `develop` → `main`, merge commit, `version-and-changelog` green.
-10. Automatic publish to the release track (`beta` for now) + tag `vX.Y.Z` + GitHub Release.
+10. Automatic promotion of the `alpha` artifact to `production` + tag `vX.Y.Z` + GitHub Release.
 
 Three things that are easy to miss: keep commits atomic (one commit = one logical change), run the
 app yourself before you ask for review, and sync your branch with **`develop`** — not `main` — before

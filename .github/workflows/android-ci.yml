@@ -1,7 +1,8 @@
 name: Android CI
 
-# develop  → build and test, then publish to Play track alpha (closed testing)
-# main     → build and test, then publish to the release track, then tag + GitHub Release
+# develop  → build and test, then upload the bundle to Play track alpha (closed testing)
+# main     → build and test, then PROMOTE that same alpha artifact to production, then
+#            tag + GitHub Release. main uploads nothing; see the note on PLAY_TRACK below.
 #
 # main never takes a direct commit. The only way in is a merge from develop.
 # The full workflow is documented in CONTRIBUTING.md.
@@ -190,14 +191,20 @@ jobs:
     runs-on: ubuntu-latest
 
     env:
-      # "Production" in the task name publishProductionReleaseBundle is the FLAVOR
-      # name, not the Play Store track. The track is decided here.
+      # "Production" in the task names below is the FLAVOR name, not a Play Store track.
+      # The track is decided here.
       #
-      # main points at 'beta' (open testing) for now, because the production track in
-      # Play Console is not ready to accept releases yet. When it is, change 'beta' to
-      # 'production' on this line — and only on this line. app/build.gradle.kts already
-      # sets up the staged 20% rollout that switches on as soon as the track is production.
-      PLAY_TRACK: ${{ github.ref_name == 'main' && 'beta' || 'alpha' }}
+      # The two branches reach Play by different routes, and that is deliberate:
+      #
+      #   develop  uploads a new bundle to alpha.
+      #   main     uploads nothing. It PROMOTES the artifact alpha already holds.
+      #
+      # main cannot upload, because the versionCode it carries went to alpha from the
+      # develop run of the very same commit, and Play refuses a versionCode it has seen
+      # before. Promotion is also the better answer on its own terms: what users receive
+      # is then the exact bundle the testers have been running, not a recompilation
+      # nobody has opened.
+      PLAY_TRACK: ${{ github.ref_name == 'main' && 'production' || 'alpha' }}
 
     steps:
 
@@ -220,6 +227,7 @@ jobs:
         run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "${{ runner.temp }}/release.jks"
 
       - name: Build & Publish Production Bundle to Play Store
+        if: github.ref_name != 'main'
         env:
           KEYSTORE_FILE: ${{ runner.temp }}/release.jks
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -228,11 +236,59 @@ jobs:
           ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: ./gradlew publishProductionReleaseBundle
 
+      # main builds the bundle and then throws it away. The build earns its place for one
+      # reason: the R8 mapping.txt the step below archives. It is the same commit, the same
+      # tree and the same pinned toolchain the develop run compiled, so the mapping matches
+      # the artifact actually being promoted.
+      - name: Build the Production Bundle for its R8 mapping
+        if: github.ref_name == 'main'
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: ./gradlew bundleProductionRelease
+
+      # Promote, do not upload — see the note on PLAY_TRACK above.
+      #
+      # promoteProductionReleaseArtifact, NOT the flagless promoteArtifact: the latter is
+      # documented as "Promotes a release for all variants", which would drag the
+      # DevelopmentRelease variant along, and com.simsdig.app.dev does not exist on Play.
+      #
+      # --release-status completed, not a staged rollout. Play Console: "Staged rollouts can
+      # only be used for app updates, not when publishing an app for the first time", and
+      # the production track has never held a release. Once one is live, this line becomes
+      #
+      #     --release-status inProgress --user-fraction 0.2
+      #
+      # and the remainder is raised by hand in Play Console (20% → 50% → 100%).
+      #
+      # The artifact promoted is whatever alpha holds LAST. Nothing may be merged into
+      # develop between cutting the release and merging into main, or the wrong build is
+      # what reaches users while the tag and CHANGELOG describe another one.
+      - name: Promote the alpha artifact to ${{ env.PLAY_TRACK }}
+        if: github.ref_name == 'main'
+        env:
+          ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: >-
+          ./gradlew promoteProductionReleaseArtifact
+          --from-track alpha
+          --promote-track "$PLAY_TRACK"
+          --release-status completed
+
       # The R8 mapping.txt has never been archived anywhere. Without it, crash stack
       # traces from an older version can no longer be read. Passed to the tag job so it
       # ends up attached to the GitHub Release.
+      #
+      # continue-on-error, for the same reason the debug APK upload has it: this file is
+      # ~110 MiB, artifact storage is a quota that has run out before, and a failure here
+      # would fail the release job — which tag-and-release needs, so the tag and the
+      # GitHub Release would be skipped and main would carry an untagged merge commit.
+      # A promotion that reached users must not be undone by a storage problem. The tag
+      # job already tolerates a missing mapping and says so in the Release.
       - name: Keep the R8 mapping for the release job
         if: github.ref_name == 'main'
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: mapping-productionRelease
@@ -272,10 +328,14 @@ jobs:
       - name: Grant Execute Permission
         run: chmod +x gradlew
 
+      # The track recorded here has to be the track the artifact actually landed on, which
+      # for main is where it was promoted to — not where it was uploaded. Keep this in step
+      # with env.PLAY_TRACK of the release job; the history is read later to answer "which
+      # build went where", and a wrong row is worse than a missing one.
       - name: Append history row
         run: |
           ./gradlew recordBuild \
-            -Ptrack="${{ github.ref_name == 'main' && 'beta' || 'alpha' }}" \
+            -Ptrack="${{ github.ref_name == 'main' && 'production' || 'alpha' }}" \
             -Pvariant=productionRelease \
             -Pcommit="${{ github.sha }}" \
             -PbuildSource="CI #${{ github.run_number }}"

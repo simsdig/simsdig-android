@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 150
+Version Name : 2.1.0
+
+- AND-128 Send the build testers already ran to the store instead of uploading it a second time, so a release can reach users at all (nothing changes in the app)
+
+========================================================
+
 Version Code : 149
 Version Name : 2.1.0
 
