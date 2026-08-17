@@ -2,6 +2,26 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 151
+Version Name : 2.1.0
+
+Release 2.1.0 — the first release to reach the production track, carrying versionCodes 137 to 150.
+
+- AND-47..AND-54, AND-59, AND-63, AND-71, AND-96 Ujian (CBT): the whole student exam flow — list, detail, start, runner with answer autosave, submit and result — with integrity lockdown, proctoring, rich HTML answer options, and a clean exit to the exam page when a teacher resets an attempt
+- AND-81, AND-91, AND-62, AND-80, AND-102 LMS: the student quiz flow on the nine shared question types, submissions as editable drafts with several attachments and unsubmit, every material type opened in the app, teacher class settings and a move-topic action
+- AND-58, AND-60, AND-68, AND-82, AND-83, AND-86, AND-89, AND-92 Presensi rebuilt on the v2 punch-event API: day arc, sticky action bar, monthly recap, photo evidence that survives a punch, calendar holidays as a card, rejected offline punches, and "pulang" worded for every role
+- AND-73..AND-76, AND-57, AND-112 Direktori Pengguna for students, teachers and staff, Manage Classes (Rombel) behind manage:class, and Pangkat/Golongan picked from the official list instead of typed
+- AND-104, AND-67, AND-100 Prestasi: detail with participants and the reason for rejection, certificate preview inside the app, school-level achievements with no participant list, and a required rank
+- AND-97 Notification inbox, with the FCM token bound to the session
+- AND-93 Generic QR scanner that dispatches on the payload type
+- AND-85 Extracurricular advisor console and a poster-first browse list
+- AND-78, AND-56, AND-69, AND-90 Every letter type open to every role with delete behind manage:letter, and every Home tile gated by permission instead of the account type
+- AND-95, AND-94 Server errors shown as <message> (E-xxxxxx), matched by digits so both the CR- and E- prefixes work
+- AND-45, AND-55, AND-61, AND-84, AND-87, AND-79, AND-88, AND-101 Say plainly that an account is not registered, follow the staged presigned upload contract, move letter attachments to an array, send an explicit page size on every list so rows past the tenth stop vanishing, scope the timetable to its owner, split a multi-day room booking into one slot per day, and send our own User-Agent
+- AND-110, AND-111, AND-116, AND-118..AND-124, AND-128 Build and CI: coverage measured and reported on every pull request, stale Gradle caches pruned, direct pushes to develop and main refused, unit tests backfilled across seven modules, and main promoting the artifact testers already ran instead of uploading it a second time (nothing changes in the app)
+
+========================================================
+
 Version Code : 150
 Version Name : 2.1.0
 
