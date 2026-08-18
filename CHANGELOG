@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 154
+Version Name : 2.1.0
+
+- AND-133 Stay in the exam when a proctoring request fails for a reason that is not a reset, instead of ending the session and losing the answers already written
+
+========================================================
+
 Version Code : 153
 Version Name : 2.1.0
 
