@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 157
+Version Name : 2.1.0
+
+- AND-137 Open notifications on a page of their own instead of a small list hanging off the bell, so the list scrolls and loads by itself, can be pulled down to refresh, and asks before emptying the inbox
+
+========================================================
+
 Version Code : 156
 Version Name : 2.1.0
 

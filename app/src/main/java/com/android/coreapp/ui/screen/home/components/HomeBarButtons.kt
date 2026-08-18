@@ -36,9 +36,6 @@ import com.android.coreapp.R
 import com.android.coreapp.ui.components.CoreDropdownMenuItem
 import com.android.coreapp.ui.components.ProfileAvatar
 import com.android.coreapp.ui.screen.notification.NotificationCountBadge
-import com.android.coreapp.ui.screen.notification.NotificationMenuActions
-import com.android.coreapp.ui.screen.notification.NotificationMenuContent
-import com.android.coreapp.ui.screen.notification.NotificationUiState
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
@@ -130,40 +127,30 @@ fun HomeProfileButton(
 }
 
 /**
- * Lonceng pada header Beranda. Tap membuka daftar notifikasi sebagai dropdown yang menempel di
- * ikonnya — bentuk yang sama dengan dropdown akun pada [HomeProfileButton] di sebelahnya, jadi dua
- * tombol header berperilaku serupa.
+ * Lonceng pada header Beranda. Sekarang hanya sebuah tombol: tap membuka layar Notifikasi
+ * (`Screen.NotificationList`) di atas bottom bar, bukan lagi dropdown yang menempel di ikonnya.
+ * Daftar notifikasi butuh gulir, tarik-untuk-muat-ulang, dan dialog konfirmasi — tiga hal yang
+ * tidak bisa hidup di dalam popup (AND-137).
  *
- * `uiState.unreadCount` datang dari `meta.unreadCount` milik server — bukan dari baris yang termuat,
- * karena yang belum dibaca bisa saja ada di halaman berikutnya. Nol berarti tidak ada lencana sama
- * sekali: titik merah yang selalu menyala membuat lonceng berhenti bermakna.
- *
- * Status buka/tutup disimpan lokal di sini, seperti dropdown profil, supaya lonceng pada header
- * penuh dan pada sticky bar tidak saling membuka satu sama lain.
+ * [unreadCount] datang dari `meta.unreadCount` milik server — bukan dari baris yang termuat, karena
+ * yang belum dibaca bisa saja ada di halaman berikutnya. Nol berarti tidak ada lencana sama sekali:
+ * titik merah yang selalu menyala membuat lonceng berhenti bermakna.
  */
 @Composable
 fun HomeNotificationButton(
-    uiState: NotificationUiState,
-    actions: NotificationMenuActions,
+    unreadCount: Int,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 44.dp,
     iconTint: Color = Color.White,
     containerColor: Color = Color.White.copy(alpha = 0.15f)
 ) {
-    var showMenu by remember { mutableStateOf(false) }
-    val unreadCount = uiState.unreadCount
-
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
             .background(containerColor)
-            .clickable {
-                // Re-read on every open: the badge may have been painted minutes ago, and a push
-                // that landed while the app was backgrounded never reached PushInboxEvent.
-                actions.onOpen()
-                showMenu = true
-            },
+            .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {
         Icon(
@@ -191,22 +178,6 @@ fun HomeNotificationButton(
             ) {
                 NotificationCountBadge(count = unreadCount)
             }
-        }
-
-        DropdownMenu(
-            expanded = showMenu,
-            onDismissRequest = { showMenu = false },
-            shape = RoundedCornerShape(16.dp),
-            containerColor = BackgroundPaperLight,
-            // Lebih lebar dari dropdown akun: isinya judul + isi pesan + waktu, bukan satu baris
-            // menu. Batas tinggi diurus DropdownMenu sendiri, yang menggulung isinya bila kepanjangan.
-            modifier = Modifier.width(320.dp)
-        ) {
-            NotificationMenuContent(
-                uiState = uiState,
-                actions = actions,
-                onDismiss = { showMenu = false }
-            )
         }
     }
 }
