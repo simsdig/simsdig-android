@@ -53,7 +53,6 @@ fun CourseDto.toDetail(): com.android.feature.lms.domain.model.CourseDetail =
         teacherImage = owner?.image?.takeIf { it.isNotBlank() }?.let { Constant.getAssetUrl(it) } ?: "",
         description = description.orEmpty(),
         studentCount = counts?.students ?: 0,
-        quizCount = counts?.quizzes,
         coverImage = coverImage?.takeIf { it.isNotBlank() }?.let { Constant.getAssetUrl(it) } ?: "",
         status = status.orEmpty(),
         academicYear = (academicYear ?: clazz?.academicYear).orEmpty(),

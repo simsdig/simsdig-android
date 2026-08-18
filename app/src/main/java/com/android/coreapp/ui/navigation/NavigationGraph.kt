@@ -14,6 +14,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.android.coreapp.ui.components.BottomBarLayout
 import com.android.coreapp.ui.components.clearSessionCookies
+import com.android.coreapp.ui.screen.notification.NotificationScreen
 import com.android.core.common.SessionExpiredEvent
 import com.android.core.notification.push.PushNavigationEvent
 import com.android.feature.achievement.navigation.achievementNavGraph
@@ -98,6 +99,7 @@ fun NavigationGraph(startDestination: String) {
     ) {
         authNavGraph(navController = navController)
         dashboardNavigation(navController = navController)
+        notificationNavigation(navController = navController)
         letterNavGraph(navController = navController)
         attendanceNavGraph(navController = navController)
         achievementNavGraph(navController = navController)
@@ -113,6 +115,18 @@ fun NavigationGraph(startDestination: String) {
         classRosterNavGraph(navController = navController)
         directoryNavGraph(navController = navController)
         qrScanNavGraph(navController = navController)
+    }
+}
+
+/**
+ * The notification inbox. It sits on the **root** host next to [dashboardNavigation] rather than
+ * inside the bottom-bar host, so it covers the tab bar instead of being framed by it — the bell is
+ * a place the user goes to and comes back from, not a fifth tab — and it inherits the app-wide
+ * slide transitions declared once on the NavHost above.
+ */
+private fun NavGraphBuilder.notificationNavigation(navController: NavHostController) {
+    composable(route = Screen.NotificationList.route) {
+        NotificationScreen(navController = navController)
     }
 }
 
