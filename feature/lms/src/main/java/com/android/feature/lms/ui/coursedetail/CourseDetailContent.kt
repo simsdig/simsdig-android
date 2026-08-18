@@ -260,6 +260,7 @@ private fun OverviewTab(
                 course = course,
                 materialsCount = materialsCount,
                 assignmentsCount = assignmentsCount,
+                quizzesCount = uiState.quizzesCount,
                 sections = uiState.classworkSections,
                 onOpenTopic = onOpenTopic,
                 onContinue = { item ->
