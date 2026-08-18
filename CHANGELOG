@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 155
+Version Name : 2.1.0
+
+- AND-132 Build, test and publish from our own Jenkins server instead of GitHub-hosted runners, so a release no longer depends on GitHub's runner availability, artifact quota or cache limit
+
+========================================================
+
 Version Code : 154
 Version Name : 2.1.0
 

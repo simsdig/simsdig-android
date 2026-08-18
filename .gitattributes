@@ -2,3 +2,8 @@
 # line endings. sh refuses to run one: the \r ends up part of the interpreter path and the
 # hook dies with "bad interpreter". Git hooks have to stay LF whatever the platform.
 .githooks/** text eol=lf
+
+# Same reason, one layer up: the Jenkinsfile embeds `sh` steps whose bodies are bash
+# scripts. A CRLF blob makes `#!/usr/bin/env bash\r` an unknown interpreter on the Linux
+# agent, and every `set -euo pipefail\r` a syntax error. Keep it LF on any platform.
+Jenkinsfile text eol=lf
