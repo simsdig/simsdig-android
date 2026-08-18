@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 156
+Version Name : 2.1.0
+
+- AND-114 Draw the date picker on the app's own surface colour instead of a fixed white sheet, so in dark mode the day numbers, weekday labels and year list stay readable instead of sitting near-white on white
+
+========================================================
+
 Version Code : 155
 Version Name : 2.1.0
 
