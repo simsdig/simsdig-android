@@ -72,6 +72,10 @@ sealed class Screen(val route: String){
     // :feature:qrscan's QrScanRoutes.SCANNER.
     object QrScan: Screen("qr/scan")
 
+    // Notification inbox — a destination of its own rather than a dropdown anchored to the bell
+    // (AND-137). Registered on the root graph, so it opens full-screen over the bottom bar.
+    object NotificationList: Screen("notification/list")
+
     // Settings
     object Settings: Screen("settings")
 }

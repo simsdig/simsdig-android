@@ -23,8 +23,6 @@ import com.android.core.designsystem.components.toast.SuccessToast
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
-import com.android.coreapp.ui.screen.notification.NotificationEffect
-import com.android.coreapp.ui.screen.notification.NotificationMenuActions
 import com.android.coreapp.ui.screen.notification.NotificationViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -49,6 +47,10 @@ fun HomeScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.onResume()
+                // The badge has to survive what the Notifikasi screen did to the inbox: that screen
+                // holds its own NotificationViewModel, so this instance only learns about a row
+                // read, deleted or cleared there by re-reading when Beranda is shown again.
+                notificationViewModel.refresh()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -104,34 +106,15 @@ fun HomeScreen(
         viewModel.onEvent(HomeEvent.LoadUserData)
     }
 
-    LaunchedEffect(key1 = true) {
-        notificationViewModel.effect.collectLatest { effect ->
-            when (effect) {
-                is NotificationEffect.ShowToast -> {
-                    toastMessage = effect.message
-                    toastType = ToastType.ERROR
-                }
-            }
-        }
-    }
-
-    val notificationActions = remember(notificationViewModel) {
-        NotificationMenuActions(
-            onOpen = notificationViewModel::refresh,
-            onItemClick = notificationViewModel::open,
-            onMarkAllRead = notificationViewModel::markAllAsRead,
-            onDelete = notificationViewModel::delete,
-            onClearAll = notificationViewModel::clearAll,
-            onLoadMore = notificationViewModel::loadMore
-        )
-    }
-
     Box(modifier = modifier) {
         HomeContent(
             uiState = uiState,
             onEvent = viewModel::onEvent,
-            notificationState = notificationState,
-            notificationActions = notificationActions,
+            // Beranda holds a NotificationViewModel only for this count; every action on the inbox
+            // now belongs to the Notifikasi screen, which opens on the root controller so it covers
+            // the bottom bar.
+            unreadCount = notificationState.unreadCount,
+            onNotificationClick = { navController.navigate(Screen.NotificationList.route) },
             modifier = Modifier
         )
 
