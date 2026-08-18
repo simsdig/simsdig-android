@@ -314,8 +314,13 @@ class ExamRunnerViewModel(
                     is Resource.Success -> _uiState.update { it.copy(micUnmuted = result.data ?: false) }
                     // The poll runs every 5s, so it is usually the first call to learn the attempt
                     // was reset — and the loop below would otherwise keep asking about an id the
-                    // server no longer knows (AND-96).
-                    is Resource.Error -> if (handleIfAttemptUnreachable(result.message)) break
+                    // server no longer knows (AND-96). Every other failure, a stray 404 included
+                    // (AND-133), is logged and skipped: the next tick is 5s away, and the committee
+                    // mute state is nothing the student can act on.
+                    is Resource.Error -> {
+                        if (handleIfAttemptUnreachable(result.message)) break
+                        Log.w(TAG, "Microphone state poll failed: ${result.message}")
+                    }
                     else -> Unit
                 }
                 delay(MIC_POLL_INTERVAL_MS)
