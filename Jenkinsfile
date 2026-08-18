@@ -86,7 +86,11 @@ pipeline {
                     // commit forever. The `[skip ci]` marker that commit already carries is the
                     // loop guard, and this is where it is read. Every real stage hangs off the
                     // `Pipeline` stage below, so one `when` switches all of them off at once.
-                    def subject = sh(returnStdout: true, script: 'git log -1 --pretty=%B').trim()
+                    //
+                    // The SUBJECT only (`%s`), not the whole message (`%B`). recordBuild puts the
+                    // marker in the subject, and reading the body as well means any commit that
+                    // merely writes about `[skip ci]` — this file's own commit did — skips itself.
+                    def subject = sh(returnStdout: true, script: 'git log -1 --pretty=%s').trim()
                     env.CI_SKIP = subject.contains('[skip ci]').toString()
 
                     if (env.CI_SKIP == 'true') {
