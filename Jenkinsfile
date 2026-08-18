@@ -190,10 +190,21 @@ pipeline {
 
                         stage('versionCode must increase') {
                             steps {
-                                sh '''#!/usr/bin/env bash
+                                withCredentials([usernamePassword(
+                                    credentialsId: 'github-token',
+                                    usernameVariable: 'GH_USER',
+                                    passwordVariable: 'GH_TOKEN',
+                                )]) {
+                                    sh '''#!/usr/bin/env bash
 set -euo pipefail
 
-git fetch --no-tags origin "$CHANGE_TARGET"
+# The checkout carried its credentials in GIT_ASKPASS, and that is gone by the time this
+# step runs: against a private repository a bare `git fetch origin` asks for a username on
+# a terminal that does not exist, and dies with "could not read Username". The token is
+# handed over explicitly, and the refspec is written out because `git fetch <url> <branch>`
+# updates FETCH_HEAD and nothing else — the comparison below reads origin/<target>.
+REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
+git fetch --no-tags "$REMOTE" "+$CHANGE_TARGET:refs/remotes/origin/$CHANGE_TARGET"
 
 HEAD_CODE="$(./gradlew -q printAppVersion | tail -n 1 | awk '{print $2}')"
 
@@ -211,6 +222,7 @@ if [ "$HEAD_CODE" -le "$BASE_CODE" ]; then
   exit 1
 fi
 '''
+                                }
                             }
                         }
 
