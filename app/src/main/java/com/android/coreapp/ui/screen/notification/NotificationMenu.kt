@@ -33,7 +33,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Error
@@ -161,17 +160,8 @@ private fun NotificationMenuHeader(
 
         if (unreadCount > 0) {
             Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = if (unreadCount > 99) "99+" else unreadCount.toString(),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = CustomFontFamily,
-                color = BackgroundPaperLight,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(Error)
-                    .padding(horizontal = 7.dp, vertical = 2.dp),
-            )
+            // Sized a shade larger than the bell's badge to sit beside a 15sp title.
+            NotificationCountBadge(count = unreadCount, minSize = 18.dp, fontSize = 11.sp)
         }
 
         Spacer(modifier = Modifier.weight(1f))

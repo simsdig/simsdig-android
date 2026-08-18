@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,13 +35,13 @@ import coil3.compose.AsyncImage
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.CoreDropdownMenuItem
 import com.android.coreapp.ui.components.ProfileAvatar
+import com.android.coreapp.ui.screen.notification.NotificationCountBadge
 import com.android.coreapp.ui.screen.notification.NotificationMenuActions
 import com.android.coreapp.ui.screen.notification.NotificationMenuContent
 import com.android.coreapp.ui.screen.notification.NotificationUiState
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
-import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 
@@ -179,8 +178,8 @@ fun HomeNotificationButton(
         )
 
         if (unreadCount > 0) {
-            // Cincin sewarna latar tombol memisahkan lencana dari ikon di belakangnya; angkanya
-            // berhenti di 99+ supaya lebar lencana tidak menggeser tata letak header.
+            // Cincin sewarna ikon memisahkan lencana dari lonceng di belakangnya. Bentuk dan
+            // angkanya diurus NotificationCountBadge; cincin ini milik lonceng, bukan lencana.
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -190,23 +189,7 @@ fun HomeNotificationButton(
                     .padding(2.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
-                        .clip(CircleShape)
-                        .background(Error)
-                        .padding(horizontal = 4.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = if (unreadCount > 99) "99+" else unreadCount.toString(),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = CustomFontFamily,
-                        color = Color.White,
-                        maxLines = 1
-                    )
-                }
+                NotificationCountBadge(count = unreadCount)
             }
         }
 
