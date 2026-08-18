@@ -45,8 +45,6 @@ import com.android.coreapp.ui.screen.home.components.SectionHeader
 import com.android.coreapp.ui.screen.home.components.StickyBarHome
 import com.android.coreapp.ui.screen.home.components.TodayAttendanceCard
 import com.android.coreapp.ui.screen.home.components.TopBarHome
-import com.android.coreapp.ui.screen.notification.NotificationMenuActions
-import com.android.coreapp.ui.screen.notification.NotificationUiState
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.SkyGradientBottom
 import com.android.core.designsystem.theme.SkyGradientTop
@@ -56,10 +54,10 @@ import com.android.core.designsystem.theme.SkyGradientTop
 fun HomeContent(
     uiState: HomeUiState,
     onEvent: (HomeEvent) -> Unit,
-    // The bell is not part of HomeUiState: it belongs to NotificationViewModel, which owns both the
-    // badge and the dropdown the header buttons anchor.
-    notificationState: NotificationUiState,
-    notificationActions: NotificationMenuActions,
+    // The bell is not part of HomeUiState: the count belongs to NotificationViewModel, which Beranda
+    // keeps alive purely to paint this badge. Tapping the bell opens the Notifikasi screen.
+    unreadCount: Int,
+    onNotificationClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -108,8 +106,8 @@ fun HomeContent(
                             userName = uiState.userName,
                             userProfile = uiState.userProfile,
                             onLogoutClick = { onEvent(HomeEvent.OnLogoutClick) },
-                            notificationState = notificationState,
-                            notificationActions = notificationActions
+                            unreadCount = unreadCount,
+                            onNotificationClick = onNotificationClick
                         )
                     }
                 }
@@ -199,8 +197,8 @@ fun HomeContent(
                     userName = uiState.userName,
                     userProfile = uiState.userProfile,
                     onLogoutClick = { onEvent(HomeEvent.OnLogoutClick) },
-                    notificationState = notificationState,
-                    notificationActions = notificationActions
+                    unreadCount = unreadCount,
+                    onNotificationClick = onNotificationClick
                 )
             }
         }
