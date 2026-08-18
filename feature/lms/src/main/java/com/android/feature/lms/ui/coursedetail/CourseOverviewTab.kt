@@ -54,6 +54,7 @@ fun LazyListScope.overviewTabBody(
     course: CourseDetail,
     materialsCount: Int?,
     assignmentsCount: Int?,
+    quizzesCount: Int?,
     sections: List<ClassworkSection>,
     onOpenTopic: (String) -> Unit,
     onContinue: (ClassworkItem) -> Unit,
@@ -79,7 +80,12 @@ fun LazyListScope.overviewTabBody(
             Spacer(Modifier.height(24.dp))
             SectionLabel("Ringkasan")
             Spacer(Modifier.height(8.dp))
-            SummaryRow(course = course, materialsCount = materialsCount, assignmentsCount = assignmentsCount)
+            SummaryRow(
+                course = course,
+                materialsCount = materialsCount,
+                assignmentsCount = assignmentsCount,
+                quizzesCount = quizzesCount,
+            )
 
             val nextItem = sections.asSequence().flatMap { it.items }.firstOrNull { !it.isCompleted }
             if (nextItem != null) {
@@ -144,15 +150,18 @@ private fun OverviewHeader(course: CourseDetail) {
 
 /** One grouped card of stat columns split by hairline dividers — iOS's App Store-style info row. */
 @Composable
-private fun SummaryRow(course: CourseDetail, materialsCount: Int?, assignmentsCount: Int?) {
+private fun SummaryRow(
+    course: CourseDetail,
+    materialsCount: Int?,
+    assignmentsCount: Int?,
+    quizzesCount: Int?,
+) {
     LmsCard(modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp)) {
             SummaryStat(modifier = Modifier.weight(1f), iconRes = R.drawable.ic_notebook_fill_24, value = materialsCount, label = "Materi")
             StatDivider()
-            if (course.quizCount != null) {
-                SummaryStat(modifier = Modifier.weight(1f), icon = Icons.Filled.Quiz, value = course.quizCount, label = "Kuis")
-                StatDivider()
-            }
+            SummaryStat(modifier = Modifier.weight(1f), icon = Icons.Filled.Quiz, value = quizzesCount, label = "Kuis")
+            StatDivider()
             SummaryStat(modifier = Modifier.weight(1f), icon = Icons.AutoMirrored.Filled.Assignment, value = assignmentsCount, label = "Tugas")
             StatDivider()
             SummaryStat(modifier = Modifier.weight(1f), icon = Icons.Filled.Groups, value = course.studentCount.takeIf { it > 0 }, label = "Anggota")
