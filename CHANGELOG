@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 160
+Version Name : 2.1.0
+
+- AND-138 Record every Jenkins release in the build history again, and let a production build reach its tag and GitHub Release instead of stopping one step short
+
+========================================================
+
 Version Code : 159
 Version Name : 2.1.0
 

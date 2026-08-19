@@ -380,7 +380,13 @@ set -euo pipefail
 TRACK=alpha
 if [ "$BRANCH_NAME" = "main" ]; then TRACK=production; fi
 
-git fetch --no-tags origin develop
+# Through the tokenised remote, not a bare `origin`: the checkout's credentials lived in
+# GIT_ASKPASS and are gone by now, so against a private repository a bare fetch asks for a
+# username on a terminal that does not exist. The refspec is written out because
+# `git fetch <url> <branch>` updates FETCH_HEAD and leaves origin/develop untouched — and
+# origin/develop is exactly what the next line checks out.
+REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
+git fetch --no-tags "$REMOTE" "+develop:refs/remotes/origin/develop"
 git checkout -B ci-history origin/develop
 
 ./gradlew recordBuild \\
@@ -402,8 +408,6 @@ git commit -m "chore(build): record build ${VERSION} in the history [skip ci]"
 
 # The [skip ci] marker in that subject is what the Context stage reads to stop this push
 # from starting another build. Rebase once in case another push got in first.
-set +x
-REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
 git push "$REMOTE" HEAD:develop || {
   git pull --rebase "$REMOTE" develop
   git push "$REMOTE" HEAD:develop
@@ -446,7 +450,9 @@ git checkout --detach "$GIT_COMMIT"
 read -r NAME CODE <<< "$(./gradlew -q printAppVersion | tail -n 1)"
 TAG="v$NAME"
 
-git fetch --tags --quiet origin
+# Same reason as the fetch in the stage above: `origin` alone has no credentials here.
+REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
+git fetch --tags --quiet "$REMOTE"
 if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
   echo "Tag $TAG already exists, nothing to do."
   exit 0
@@ -458,8 +464,6 @@ git config user.name  "jenkins[bot]"
 git config user.email "jenkins@sman1samarinda.sch.id"
 git tag -a "$TAG" -m "SIMSDIG Android $NAME (versionCode $CODE)"
 
-set +x
-REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
 git push "$REMOTE" "$TAG"
 
 # gh is not installed on the build node and the REST API needs no extra package, so the
