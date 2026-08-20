@@ -1,6 +1,6 @@
 
 extra["appVersionName"] = "2.1.0"
-extra["appVersionCode"] = 161
+extra["appVersionCode"] = 162
 val buildInfoVersionName = extra["appVersionName"] as String
 val buildInfoVersionCode = extra["appVersionCode"] as Int
 
