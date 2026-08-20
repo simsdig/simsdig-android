@@ -2,10 +2,45 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
-Version Code : 156
+Version Code : 161
 Version Name : 2.1.0
 
 - AND-114 Draw the date picker on the app's own surface colour instead of a fixed white sheet, so in dark mode the day numbers, weekday labels and year list stay readable instead of sitting near-white on white
+
+========================================================
+
+Version Code : 160
+Version Name : 2.1.0
+
+- AND-138 Record every Jenkins release in the build history again, and let a production build reach its tag and GitHub Release instead of stopping one step short
+
+========================================================
+
+Version Code : 159
+Version Name : 2.1.0
+
+- AND-135 Leave Jenkins as the only build server, so a merge is no longer built and shipped twice over and two racing jobs can no longer write the same release into the build history
+
+========================================================
+
+Version Code : 158
+Version Name : 2.1.0
+
+- AND-137 Open notifications on a page of their own instead of a small list hanging off the bell, so the list scrolls and loads by itself, can be pulled down to refresh, and asks before emptying the inbox
+
+========================================================
+
+Version Code : 157
+Version Name : 2.1.0
+
+- AND-136 Draw the unread notification counter as a round badge instead of a stretched oval, at every system font size
+
+========================================================
+
+Version Code : 156
+Version Name : 2.1.0
+
+- AND-134 Count the Kuis stat on the course Ringkasan from the same list Pembelajaran shows, so an unpublished quiz is no longer announced on one tab and missing from the other
 
 ========================================================
 

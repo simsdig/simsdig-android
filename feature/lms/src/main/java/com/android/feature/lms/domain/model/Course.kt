@@ -34,7 +34,6 @@ data class CourseDetail(
     val teacherImage: String = "",  // resolved owner.image URL; blank -> initials fallback
     val description: String,
     val studentCount: Int = 0,      // counts.students; 0 = unknown/hidden
-    val quizCount: Int? = null,     // counts.quizzes; null = API didn't send it, not just zero
     val coverImage: String = "",    // resolved banner URL; blank -> branded default cover
     val status: String = "",        // lifecycle status, e.g. "ACTIVE"
     val academicYear: String = "",  // e.g. "2024/2025"
