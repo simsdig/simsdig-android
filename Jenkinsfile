@@ -570,6 +570,28 @@ fi
             // workspace costs nothing but the next checkout — and it is what keeps a stale
             // build/outputs directory from being archived as if this build had produced it.
             cleanWs(deleteDirs: true, notFailBuild: true)
+
+            // NOT_BUILT still leaves a row in the branch's build list, and the only commit that
+            // ever reaches it is the build-history commit this pipeline pushed itself — a row
+            // nobody will ever open. Dropping the record keeps develop's build list showing real
+            // builds only. The `[skip ci]` guard in the Context stage cannot do this on its own:
+            // by the time a Jenkinsfile runs, the build it belongs to already exists.
+            //
+            // Deleted here in `cleanup`, the last block to run, so every earlier step still saw a
+            // build that existed. `rawBuild.delete()` needs a one-time approval under Manage
+            // Jenkins → In-process Script Approval; until that is granted the call throws and the
+            // build simply stays NOT_BUILT, exactly where it was before. That is what the catch is
+            // for — a missing approval must not turn a build red.
+            script {
+                if (env.CI_SKIP == 'true') {
+                    try {
+                        currentBuild.rawBuild.delete()
+                        echo 'Build record deleted; a [skip ci] commit leaves nothing to show.'
+                    } catch (err) {
+                        echo "WARNING: could not delete the build record, leaving it NOT_BUILT: ${err}"
+                    }
+                }
+            }
         }
     }
 }
