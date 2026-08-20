@@ -37,13 +37,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.components.Dimens
+import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.InputBorderLight
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.core.designsystem.theme.WhiteNeutral
 import com.android.feature.achievement.R
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -209,13 +209,13 @@ private fun DatePickerDialogComponent(
             }
         },
         colors = DatePickerDefaults.colors(
-            containerColor = WhiteNeutral
+            containerColor = BackgroundPaperLight
         )
     ) {
         DatePicker(
             state = datePickerState,
             colors = DatePickerDefaults.colors(
-                containerColor = WhiteNeutral
+                containerColor = BackgroundPaperLight
             )
         )
     }
