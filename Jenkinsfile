@@ -1,4 +1,10 @@
-// Android CI — the Jenkins port of .github/workflows/android-ci.yml (AND-132).
+// Android CI — the whole pipeline, and the only definition of it. Ported from GitHub Actions in
+// AND-132; the workflow file it replaced was deleted in the same change, and AND-139 took the rest
+// of GitHub Actions down with it (secrets, caches, run history, Actions itself).
+//
+// Some comments below still name GitHub Actions. They are there to explain a decision that only
+// makes sense against what the old harness did for free — not to point at anything you can go
+// and read.
 //
 // develop  → build and test, then upload the bundle to Play track alpha (closed testing)
 // main     → build and test, then PROMOTE that same alpha artifact to production, then
@@ -14,8 +20,8 @@
 // lives at 10.3.0.13:8080 in Docker; every stage below runs on the build node 10.3.0.33, which
 // carries the label `android` and holds JDK 17 and the Android SDK at /opt/android-sdk.
 //
-// One deliberate difference from the GitHub workflow: there is no cache-pruning job. Caches were
-// pruned there because the repository shared a 10 GB Actions quota; here GRADLE_USER_HOME is a
+// One deliberate difference from the harness this replaced: there is no cache-pruning stage. Caches
+// were pruned there because the repository shared a 10 GB Actions quota; here GRADLE_USER_HOME is a
 // directory in the agent's home on a node with 175 GB free that nothing competes for, so the
 // cache simply persists and no job has to reason about which part of it is still alive.
 
@@ -45,7 +51,7 @@ pipeline {
         PATH = "/usr/lib/jvm/java-17-openjdk-amd64/bin:${env.PATH}"
 
         // GRADLE_USER_HOME is deliberately left at the agent's default (~/.gradle): it is what
-        // makes the Gradle cache survive between builds, and that is what replaces
+        // makes the Gradle cache survive between builds, and that is what took the place of
         // gradle/actions/setup-gradle together with the whole prune-caches job.
         REPO_SLUG = 'fauzangifari/core-android'
     }

@@ -487,8 +487,8 @@ The two flavors:
 
 ### Each branch compiles its own flavor
 
-The `build` job derives its variants from the branch — `github.base_ref` on a pull request (the
-**target**, not the source), `github.ref_name` on a push:
+Stage *Context* derives the variants from the branch — `CHANGE_TARGET` on a pull request (the
+**target**, not the source), `BRANCH_NAME` on a push:
 
 | Branch | assembled | linted | extra tests |
 |---|---|---|---|
@@ -500,7 +500,7 @@ Three things follow from that, and each of them is the point:
 - The pull-request APK carries the flavor of the branch it is going into, and its artifact name says
   which (`app-development-debug` / `app-production-debug`). It used to be hardcoded to development,
   so a reviewer on a PR into `main` downloaded the wrong app.
-- The release variant is compiled on every push and pull request, not only inside the publish job.
+- The release variant is compiled on every push and pull request, not only inside the publish stage.
   R8 and resource shrinking break builds that assemble cleanly in debug; no keystore is needed
   because `:app` attaches a `signingConfig` only when `KEYSTORE_FILE` and friends are set, so the
   artifact comes out unsigned instead of the build failing.
@@ -713,7 +713,20 @@ once already and stopped every publish to Play for a week.
 ## GitHub setup (manual, once, in the web UI)
 
 This part **cannot** be set from a file in the repo. Open **Settings → Branches / Rules** and set it
-yourself:
+yourself.
+
+> **Not available on the plan this repository is on.** Branch protection and rulesets need a
+> **public** repository or a **paid** plan (Pro / Team / Enterprise); `core-android` is private on
+> the free plan, and both `GET /repos/{owner}/{repo}/rulesets` and
+> `GET /repos/{owner}/{repo}/branches/develop/protection` answer `403 Upgrade to GitHub Pro`. So the
+> table below is **what to apply the moment the plan allows it**, not what is in force today. Until
+> then nothing at GitHub's end stops a direct push to `develop` or `main` — the rule in
+> [Invariant: `main` never takes a direct commit](#invariant-main-never-takes-a-direct-commit) is
+> held by the people working here, not by the platform. Check before you assume you are protected:
+>
+> ```bash
+> gh api repos/fauzangifari/core-android/rulesets
+> ```
 
 | Setting | `develop` | `main` |
 |---|---|---|
@@ -729,9 +742,17 @@ PR, wait for Jenkins to report, and pick the name that actually appears in the l
 checks that actually run on that branch: requiring a check that never starts makes a PR hang forever,
 waiting for something that will never report.
 
-**Actions is disabled for this repository** (Settings → Actions → General). There is no workflow
-file any more, and Actions stays off so that one added later cannot quietly start publishing to Play
-a second time alongside Jenkins.
+**Actions is disabled for this repository** (Settings → Actions → General → *Disable actions*).
+There is no workflow file any more, and Actions stays off so that one added later cannot quietly
+start publishing to Play a second time alongside Jenkins. Nothing that belonged to it is left
+either: AND-139 deleted the five Actions secrets (the keystore and the Play service account now
+live only as Jenkins credentials), the 6.36 GB of Gradle cache the retired `prune-caches` job used
+to keep in check, and the 198 old workflow runs. What each of those runs published is still on
+record in `BUILD_HISTORY.md`, in the rows whose Source reads `CI #<n>`.
+
+```bash
+gh api repos/fauzangifari/core-android/actions/permissions   # expect "enabled": false
+```
 
 In **Settings → General → Pull Requests**, keep both **"Allow merge commits"** and **"Allow squash
 merging"** enabled — the method is chosen per PR (squash for feature PRs, merge commit for the

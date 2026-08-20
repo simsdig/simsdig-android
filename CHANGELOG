@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 163
+Version Name : 2.1.0
+
+- AND-139 Take the retired GitHub Actions setup down for good: its stored signing keys and Play service account are deleted, its leftover 6.36 GB of build cache and old run history are cleared, and Actions itself is switched off so nothing can publish to the Play Store alongside Jenkins
+
+========================================================
+
 Version Code : 162
 Version Name : 2.1.0
 

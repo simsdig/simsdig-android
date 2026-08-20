@@ -114,7 +114,7 @@ tasks.configureEach {
 // Naming note: "Production" in that task name is the *flavor* name, not a Play Store track.
 // The track is set separately through PLAY_TRACK. Only `develop` uploads from here, to alpha;
 // `main` uploads nothing at all — it promotes the artifact alpha already holds, so its rollout
-// is decided by the workflow, not by this file.
+// is decided by the promote stage in Jenkinsfile, not by this file.
 play {
     val playTrack = propertyOrEnv("PLAY_TRACK") ?: "alpha"
 
@@ -128,11 +128,11 @@ play {
     // performs goes to a tester track, and testers need everything.
     //
     // The staged 20% rollout has moved out of here on purpose. It belongs to a promotion,
-    // not an upload, so it is the release job that passes --user-fraction to
+    // not an upload, so it is the promote stage in Jenkinsfile that passes --user-fraction to
     // promoteProductionReleaseArtifact — from the SECOND production release onward. The first
     // one is promoted with --release-status completed, because Play refuses a staged rollout on
     // an app's first production release. A userFraction left here would pin a percentage onto
-    // exactly that release, the one the workflow is asking Play to complete in full.
+    // exactly that release, the one the pipeline is asking Play to complete in full.
     releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.COMPLETED)
 }
 
