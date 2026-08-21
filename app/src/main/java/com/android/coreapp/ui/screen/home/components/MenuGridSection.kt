@@ -39,6 +39,7 @@ import com.android.coreapp.ui.screen.home.MenuItem
 import com.android.core.common.access.Ability
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
+import com.android.core.common.user.model.UserType
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Error
@@ -67,7 +68,8 @@ private const val PAGE_SIZE = GRID_COLUMNS * GRID_ROWS
  *
  * Every service is gated on a permission the backend itself checks — never on `user.type` — so the
  * grid stays in lock-step with iOS/web and with what the API will actually serve. The exceptions are
- * Kalender and Jadwal, whose routes carry no permission at all server-side (see below).
+ * Kalender and Jadwal, whose routes carry no permission at all server-side, and Kartu Pelajar,
+ * which the server gates on the account type rather than on a permission (see below).
  */
 @Composable
 fun MenuGridSection(
@@ -76,6 +78,14 @@ fun MenuGridSection(
     onFeatureComingSoon: () -> Unit,
     sessionRepository: SessionRepository = koinInject()
 ) {
+    // Kartu Pelajar is the one tile with no permission to hang on: Core answers a card request
+    // from a non-student with `E-570001` regardless of what the account is granted, so the
+    // account type *is* the gate here. Read from the cached session, so the tile settles
+    // without waiting on /api/users/me.
+    val userType by sessionRepository.getUserTypeFlow()
+        .collectAsState(initial = null)
+    val isStudent = UserType.fromString(userType) == UserType.STUDENT
+
     val allMenuItems = buildList {
         add(
             MenuItem(
@@ -166,6 +176,17 @@ fun MenuGridSection(
                 exactAccess = true
             )
         )
+        // Kartu Pelajar: student-only, and by account type rather than permission — see above.
+        if (isStudent) {
+            add(
+                MenuItem(
+                    icon = R.drawable.ic_card_24,
+                    title = "Kartu Pelajar",
+                    backgroundColor = Primary,
+                    route = Screen.StudentCard.route
+                )
+            )
+        }
         // Class roster admin (Kelola Kelas / Rombel): gated on manage:class.
         add(
             MenuItem(
@@ -212,7 +233,7 @@ fun MenuGridSection(
     val ability by sessionRepository.getAbilityFlow()
         .collectAsState(initial = Ability.EMPTY)
 
-    val menuItems = remember(ability) {
+    val menuItems = remember(ability, isStudent) {
         allMenuItems.filter { item ->
             val required = item.requiredAccess ?: return@filter true
             if (item.exactAccess) ability.canExactly(required) else ability.can(required)

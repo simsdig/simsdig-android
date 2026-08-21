@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        No permission of its own. The card is fetched over the session's own HTTP client, and the
+        PDF is written to the public Downloads collection through MediaStore, which needs no
+        WRITE_EXTERNAL_STORAGE at minSdk 29.
+    -->
+
+</manifest>

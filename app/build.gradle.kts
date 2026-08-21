@@ -156,6 +156,7 @@ dependencies {
     implementation(project(":feature:classroster"))
     implementation(project(":feature:directory"))
     implementation(project(":feature:qrscan"))
+    implementation(project(":feature:studentcard"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

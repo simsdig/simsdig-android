@@ -29,6 +29,7 @@ import com.android.feature.lms.di.lmsModule
 import com.android.feature.profile.di.profileModule
 import com.android.feature.qrscan.di.qrScanModule
 import com.android.feature.roombooking.di.roomBookingModule
+import com.android.feature.studentcard.di.studentCardModule
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.GlobalContext
@@ -76,7 +77,8 @@ class CoreApplication : Application(), Configuration.Provider {
                     cbtModule,
                     classRosterModule,
                     directoryModule,
-                    qrScanModule
+                    qrScanModule,
+                    studentCardModule
                 )
             )
         }

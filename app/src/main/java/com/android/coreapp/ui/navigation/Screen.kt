@@ -57,6 +57,9 @@ sealed class Screen(val route: String){
     // CBT (Ujian) — student-only
     object ExamList: Screen("cbt/exam/list")
 
+    // Kartu Pelajar — student-only. Mirrors :feature:studentcard's StudentCardRoutes.CARD.
+    object StudentCard: Screen("student-card")
+
     // Class Roster (Kelola Kelas / Rombel) — admin only, manage:class
     object ClassRosterList: Screen("class-roster/list")
 

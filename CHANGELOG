@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 164
+Version Name : 2.1.0
+
+- AND-106 Add Kartu Pelajar to the Layanan Utama grid on Beranda for students: a screen showing the front and the back as two full-width cards, cut from the one two-up sheet Core prints, each tapped to open full-screen where it turns on its side to fill the long edge and pinches open for the small print, a PDF download that lands in the Download folder and opens without the app, and the server's own list of what is still missing when the card is locked
+
+========================================================
+
 Version Code : 163
 Version Name : 2.1.0
 
