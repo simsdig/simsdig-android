@@ -33,6 +33,7 @@ import com.android.feature.lms.navigation.teacherLmsNavGraph
 import com.android.feature.profile.navigation.profileNavGraph
 import com.android.feature.qrscan.navigation.qrScanNavGraph
 import com.android.feature.roombooking.navigation.roomBookingNavGraph
+import com.android.feature.studentcard.navigation.studentCardNavGraph
 import kotlinx.coroutines.flow.first
 import org.koin.compose.koinInject
 
@@ -115,6 +116,7 @@ fun NavigationGraph(startDestination: String) {
         classRosterNavGraph(navController = navController)
         directoryNavGraph(navController = navController)
         qrScanNavGraph(navController = navController)
+        studentCardNavGraph(navController = navController)
     }
 }
 
