@@ -1,8 +1,10 @@
 package com.android.feature.achievement.data.mapper
 
+import com.android.core.common.user.remote.dto.request.Patchable
 import com.android.feature.achievement.data.remote.dto.AchievementMemberDto
 import com.android.feature.achievement.data.remote.dto.AchievementRequest
 import com.android.feature.achievement.data.remote.dto.AchievementResponse
+import com.android.feature.achievement.data.remote.dto.AchievementUpdateRequest
 import com.android.feature.achievement.data.remote.dto.AchievementsResponse
 import com.android.feature.achievement.data.remote.dto.ResultAchievement
 import com.android.feature.achievement.data.remote.dto.TeamMemberCandidatesResponse
@@ -10,6 +12,7 @@ import com.android.feature.achievement.domain.model.Achievement
 import com.android.feature.achievement.domain.model.AchievementMember
 import com.android.feature.achievement.domain.model.CreateAchievement
 import com.android.feature.achievement.domain.model.TeamMemberCandidate
+import com.android.feature.achievement.domain.model.UpdateAchievement
 
 object AchievementMapper {
 
@@ -28,6 +31,29 @@ object AchievementMapper {
             photoUrl = create.photoUrl,
             attachmentKey = create.attachmentKey,
             attachmentUrl = create.attachmentUrl
+        )
+    }
+
+    /**
+     * The edit form's body. A domain `null` becomes an absent key — Gson drops it — which is the
+     * server's "leave this column alone", so an edit only ever names what it changes.
+     */
+    fun toUpdateRequest(update: UpdateAchievement): AchievementUpdateRequest {
+        return AchievementUpdateRequest(
+            participantType = update.participantType,
+            members = update.memberIds,
+            type = update.type,
+            level = update.level,
+            name = update.name,
+            date = update.date,
+            organizer = update.organizer,
+            rank = update.rank,
+            photoKey = update.photoKey,
+            attachmentKey = when (val edit = update.attachmentKey) {
+                is UpdateAchievement.AttachmentEdit.Unchanged -> Patchable.Unset
+                is UpdateAchievement.AttachmentEdit.Clear -> Patchable.Null
+                is UpdateAchievement.AttachmentEdit.Set -> Patchable.Value(edit.key)
+            }
         )
     }
 
@@ -52,7 +78,10 @@ object AchievementMapper {
             organizer = organizer,
             rank = rank,
             photoUrl = photoUrl,
+            photoKey = photoKey,
             attachmentUrl = attachmentUrl,
+            attachmentKey = attachmentKey,
+            submittedById = submittedById,
             status = status,
             rejectionNote = rejectionNote
         )

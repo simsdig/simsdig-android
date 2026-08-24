@@ -2,11 +2,13 @@ package com.android.feature.achievement.data.remote
 
 import com.android.feature.achievement.data.remote.dto.AchievementRequest
 import com.android.feature.achievement.data.remote.dto.AchievementResponse
+import com.android.feature.achievement.data.remote.dto.AchievementUpdateRequest
 import com.android.feature.achievement.data.remote.dto.AchievementsResponse
 import com.android.feature.achievement.data.remote.dto.TeamMemberCandidatesResponse
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -42,6 +44,21 @@ interface AchievementApiService {
     @POST("api/achievements")
     suspend fun createAchievement(
         @Body request: AchievementRequest
+    ): Response<AchievementResponse>
+
+    /**
+     * A partial write to one achievement, answering with the same detail row `GET` returns.
+     *
+     * Gated exactly like the read: `submit:achievement` or `verify:achievement` opens the route,
+     * then only the reporter or a verifier may actually write (`E-120005`). Past that the refusals
+     * worth telling apart are `E-120001` (a reporter editing an already-approved row), `E-120006`
+     * (clearing the certificate without `verify:achievement`) and `E-120010` (a file key this
+     * caller never staged) — see [AchievementErrors].
+     */
+    @PATCH("api/achievements/{achievementId}")
+    suspend fun updateAchievement(
+        @Path("achievementId") achievementId: String,
+        @Body request: AchievementUpdateRequest
     ): Response<AchievementResponse>
 
     // See TeamMemberCandidatesResponse for why this hits the letters/recipients route.

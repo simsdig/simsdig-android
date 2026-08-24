@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -42,6 +43,7 @@ import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
+import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
@@ -70,7 +72,7 @@ fun AchievementCreateContent(
             TopAppBar(
                 title = {
                     Text(
-                        "Ajukan Prestasi",
+                        if (uiState.mode.isEdit) "Ubah Prestasi" else "Ajukan Prestasi",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 18.sp,
                         fontFamily = CustomFontFamily,
@@ -94,6 +96,22 @@ fun AchievementCreateContent(
         containerColor = BackgroundDefaultLight
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
+            // An edit that could not read its record has nothing to correct, so the refusal
+            // replaces the form rather than sitting over an empty one the user could still submit.
+            val loadError = uiState.loadError
+            if (loadError != null) {
+                Text(
+                    text = loadError,
+                    fontFamily = CustomFontFamily,
+                    fontSize = 14.sp,
+                    color = TextSecondaryLight,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(Dimens.CONTENT_HORIZONTAL_PADDING)
+                )
+                return@Scaffold
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -257,7 +275,9 @@ fun AchievementCreateContent(
                     )
                 }
 
-                FormSection(title = "Foto Prestasi") {
+                FormSection(
+                    title = if (uiState.isPhotoRequired) "Foto Prestasi *" else "Foto Prestasi"
+                ) {
                     UploadSlot(
                         isUploading = uiState.isUploadingPhoto,
                         fileName = form.photoFileName,
@@ -266,11 +286,24 @@ fun AchievementCreateContent(
                         uploadTitle = "Upload Foto",
                         uploadSubtitle = "Format PNG, JPG (Maks. 5MB)",
                         onPick = onPickPhoto,
-                        onRemove = actions.onRemovePhoto
+                        // Absent while editing: the photo of a filed achievement may be swapped but
+                        // never taken away, so there is no control to press (CR-727). Replacing it
+                        // goes through "Ganti", below.
+                        onRemove = actions.onRemovePhoto.takeIf { uiState.canClearPhoto },
+                        replaceLabel = "Ganti Foto"
                     )
                 }
 
                 FormSection(title = "Sertifikat / Lampiran") {
+                    Text(
+                        text = "Opsional. Kosongkan bila prestasi ini tidak bersertifikat.",
+                        fontFamily = CustomFontFamily,
+                        fontSize = 12.sp,
+                        color = TextSecondaryLight
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
                     UploadSlot(
                         isUploading = uiState.isUploadingAttachment,
                         fileName = form.attachmentFileName,
@@ -279,16 +312,29 @@ fun AchievementCreateContent(
                         uploadTitle = "Upload Dokumen",
                         uploadSubtitle = "Format PDF, PNG, JPG (Maks. 5MB)",
                         onPick = onPickAttachment,
-                        onRemove = actions.onRemoveAttachment
+                        // The certificate is evidence: a participant may attach or replace one, but
+                        // only a verifier may wipe one the record already holds (`E-120006`).
+                        onRemove = actions.onRemoveAttachment.takeIf { uiState.canClearAttachment },
+                        replaceLabel = "Ganti Berkas"
                     )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 ButtonCustom(
-                    text = if (uiState.isSubmitting) "Mengirim..." else "Kirim Pengajuan",
+                    text = when {
+                        uiState.isSubmitting -> "Mengirim..."
+                        uiState.mode.isEdit -> "Simpan Perubahan"
+                        else -> "Kirim Pengajuan"
+                    },
                     onClick = actions.onSubmit,
-                    enabled = !uiState.isSubmitting && !uiState.isUploadingPhoto && !uiState.isUploadingAttachment,
+                    // Blocked until a photo is attached while creating, so a submission that the
+                    // server would refuse for a missing photo never leaves the device (CR-727).
+                    enabled = !uiState.isSubmitting &&
+                        !uiState.isUploadingPhoto &&
+                        !uiState.isUploadingAttachment &&
+                        !uiState.isLoadingRecord &&
+                        (!uiState.isPhotoRequired || form.hasPhoto),
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -296,13 +342,20 @@ fun AchievementCreateContent(
             }
 
             LoadingOverlay(
-                isLoading = uiState.isSubmitting,
-                message = "Sedang mengirim..."
+                isLoading = uiState.isSubmitting || uiState.isLoadingRecord,
+                message = if (uiState.isLoadingRecord) "Memuat prestasi..." else "Sedang mengirim..."
             )
         }
     }
 }
 
+/**
+ * One file field, in whichever of its three states applies: uploading, holding a file, or empty.
+ *
+ * [onRemove] is nullable because "may this file be taken away?" is a permission question this
+ * screen answers differently per field and per mode (CR-727) — a null hides the clear control while
+ * leaving [onPick] available, so a file that cannot be removed can still be replaced.
+ */
 @Composable
 private fun UploadSlot(
     isUploading: Boolean,
@@ -312,7 +365,8 @@ private fun UploadSlot(
     uploadTitle: String,
     uploadSubtitle: String,
     onPick: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: (() -> Unit)?,
+    replaceLabel: String
 ) {
     when {
         isUploading -> {
@@ -330,21 +384,50 @@ private fun UploadSlot(
             }
         }
         !uploadedUrl.isNullOrBlank() && fileName.isNotEmpty() -> {
-            TextInputField(
-                label = "File Terunggah",
-                value = fileName,
-                onValueChange = {},
-                readOnly = true,
-                trailingIcon = {
-                    IconButton(onClick = onRemove) {
-                        Icon(
-                            painter = painterResource(id = R.drawable.ic_close_24),
-                            contentDescription = "Hapus",
-                            tint = TextPrimaryLight
-                        )
+            Column {
+                TextInputField(
+                    label = "File Terunggah",
+                    value = fileName,
+                    onValueChange = {},
+                    readOnly = true,
+                    trailingIcon = onRemove?.let { remove ->
+                        {
+                            IconButton(onClick = remove) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_close_24),
+                                    contentDescription = "Hapus",
+                                    tint = TextPrimaryLight
+                                )
+                            }
+                        }
                     }
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // The only way back to the picker once a file is held. It matters most where the
+                // clear control is deliberately absent, which would otherwise leave the field
+                // frozen on the file it already has.
+                TextButton(onClick = onPick) {
+                    Text(
+                        text = replaceLabel,
+                        fontFamily = CustomFontFamily,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Primary
+                    )
                 }
-            )
+            }
+
+            if (errorMessage != null) {
+                Text(
+                    text = errorMessage,
+                    fontFamily = CustomFontFamily,
+                    fontSize = 12.sp,
+                    color = Error,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
         }
         else -> {
             FileUpload(
