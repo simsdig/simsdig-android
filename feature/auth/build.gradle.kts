@@ -9,15 +9,21 @@ android {
         consumerProguardFiles("consumer-rules.pro")
     }
 
-    // Auth carries flavor-specific config (IS_DEVELOPMENT / STAGING_BASE_URL) consumed by the
-    // splash/login ViewModels — mirrors :app / :core:network / :data. The shared "environment"
-    // dimension lets :app's development/production variants resolve the matching auth variant.
+    // Auth carries flavor-specific config (IS_DEVELOPMENT / STAGING_BASE_URL / LOCAL_BASE_URL)
+    // consumed by the school picker and the splash/login ViewModels — mirrors :app /
+    // :core:network / :data. The shared "environment" dimension lets :app's development/production
+    // variants resolve the matching auth variant.
     flavorDimensions += "environment"
     productFlavors {
         create("development") {
             dimension = "environment"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "true")
             buildConfigField("String", "STAGING_BASE_URL", "\"https://staging-sims.sman1samarinda.sch.id/\"")
+            // A Core server running on the LAN, offered as a second entry in the school picker so a
+            // development build can be pointed at a work-in-progress backend without a new build.
+            // Plain http, and reachable only from inside the network — see the cleartext opt-in in
+            // app/src/development/AndroidManifest.xml.
+            buildConfigField("String", "LOCAL_BASE_URL", "\"http://10.2.0.6:3000/\"")
             // WEB OAuth client ID (Google Cloud project 175468438411) used as serverClientId so the
             // Google ID token's audience is trusted by the backend. Same value for both flavors.
             buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"175468438411-icplvpdhmedl7n0lkm3fp62glpg27bhg.apps.googleusercontent.com\"")
@@ -26,6 +32,7 @@ android {
             dimension = "environment"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "false")
             buildConfigField("String", "STAGING_BASE_URL", "\"\"")
+            buildConfigField("String", "LOCAL_BASE_URL", "\"\"")
             buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"175468438411-icplvpdhmedl7n0lkm3fp62glpg27bhg.apps.googleusercontent.com\"")
         }
     }
