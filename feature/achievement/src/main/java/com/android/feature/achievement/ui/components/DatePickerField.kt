@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -45,8 +46,10 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.achievement.R
+import com.android.feature.achievement.domain.model.AchievementDateWindow
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.time.LocalDate
 import java.util.Locale
 import java.util.TimeZone
 
@@ -60,7 +63,12 @@ fun DatePickerField(
     isError: Boolean = false,
     errorMessage: String? = null,
     dateFormat: String = "yyyy-MM-dd",
-    initialDate: String? = null
+    initialDate: String? = null,
+    /**
+     * Which day counts as "today" for the selectable window. A parameter rather than a call to the
+     * clock inside the dialog so a caller — and a test — can pin it.
+     */
+    today: LocalDate = LocalDate.now()
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
@@ -141,6 +149,7 @@ fun DatePickerField(
     if (showDialog) {
         DatePickerDialogComponent(
             initialDate = initialDate ?: value.takeIf { it.isNotEmpty() },
+            today = today,
             onDateSelected = {
                 onDateSelected(it)
                 showDialog = false
@@ -155,6 +164,7 @@ fun DatePickerField(
 @Composable
 private fun DatePickerDialogComponent(
     initialDate: String?,
+    today: LocalDate,
     onDateSelected: (String) -> Unit,
     onDismiss: () -> Unit,
     dateFormat: String
@@ -169,8 +179,25 @@ private fun DatePickerDialogComponent(
         null
     }
 
+    // Three years back through today, matching what the server will accept (CR-727). Both halves
+    // are bounded: `selectableDates` greys out the days, `yearRange` keeps the year grid from
+    // offering a year that holds none — without it the grid still scrolls back to 1900.
+    val window = remember(today) { AchievementDateWindow.utcMillisRange(today) }
+    val years = remember(today) { AchievementDateWindow.yearRange(today) }
+
+    val selectableDates = remember(window) {
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis in window
+            override fun isSelectableYear(year: Int) = year in years
+        }
+    }
+
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = initialMillis ?: System.currentTimeMillis()
+        // A stored date outside the window (a row saved before the rule) must not preselect a day
+        // the picker refuses, so it opens on the newest day it can actually offer instead.
+        initialSelectedDateMillis = initialMillis?.takeIf { it in window } ?: window.last,
+        yearRange = years,
+        selectableDates = selectableDates
     )
 
     DatePickerDialog(

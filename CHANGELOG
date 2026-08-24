@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 166
+Version Name : 2.1.0
+
+- AND-99 Apply the tightened achievement rules: a documentation photo is now required to file a prestasi and can no longer be left off, a certificate is optional and no longer blocks submitting when there is none, the date picker only offers the last three years through today, and an existing prestasi can now be edited from its detail page — where the photo may be replaced but not removed, the certificate may be removed only by a verifier, and a record filed before these rules still saves with its old photo and date left as they are
+
+========================================================
+
 Version Code : 165
 Version Name : 2.1.0
 

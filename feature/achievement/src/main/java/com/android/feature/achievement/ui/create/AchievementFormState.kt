@@ -24,5 +24,20 @@ data class AchievementFormState(
     val photoUrl: String? = null,
     val attachmentFileName: String = "",
     val attachmentKey: String? = null,
-    val attachmentUrl: String? = null
-)
+    val attachmentUrl: String? = null,
+    /**
+     * The photo key the record was loaded with, so a save can tell a replacement from a
+     * restatement and send the key only when it actually changed. Null on a create, and also on an
+     * edit of a row saved before the photo became mandatory (CR-727) — those stay editable.
+     */
+    val storedPhotoKey: String? = null,
+    /** The certificate key the record was loaded with; null when it carries none. */
+    val storedAttachmentKey: String? = null
+) {
+
+    /** True once a photo is attached — a freshly staged one, or the one already on the record. */
+    val hasPhoto: Boolean get() = !photoKey.isNullOrBlank()
+
+    /** True when the record arrived with a certificate that a verifier could still clear. */
+    val hasStoredAttachment: Boolean get() = !storedAttachmentKey.isNullOrBlank()
+}

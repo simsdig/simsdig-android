@@ -47,7 +47,23 @@ fun AchievementDetailScreen(
             when (effect) {
                 is AchievementDetailEffect.NavigateBack -> navController.popBackStack()
                 is AchievementDetailEffect.ShowToast -> toastMessage = effect.message
+                is AchievementDetailEffect.NavigateToEdit ->
+                    navController.navigate(AchievementRoutes.edit(effect.achievementId))
             }
+        }
+    }
+
+    // The form signals a successful save on this entry's handle before popping, so the record the
+    // reader returns to is the one they just changed rather than the cached one they left.
+    val savedStateHandle = navController.currentBackStackEntry?.savedStateHandle
+    val savedEdit by savedStateHandle
+        ?.getStateFlow("refresh", false)
+        ?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
+
+    LaunchedEffect(savedEdit) {
+        if (savedEdit) {
+            savedStateHandle?.set("refresh", false)
+            viewModel.refresh()
         }
     }
 
@@ -68,6 +84,7 @@ fun AchievementDetailScreen(
             uiState = uiState,
             onRefresh = viewModel::refresh,
             onNavigateBack = viewModel::navigateBack,
+            onEdit = viewModel::editAchievement,
             onOpenAttachment = { previewedCertificate = it }
         )
 

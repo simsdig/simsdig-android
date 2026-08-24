@@ -27,4 +27,11 @@ fun NavGraphBuilder.achievementNavGraph(navController: NavController) {
     composable(route = AchievementRoutes.DETAIL) {
         AchievementDetailScreen(navController = navController)
     }
+
+    composable(route = AchievementRoutes.EDIT) { entry ->
+        AchievementCreateScreen(
+            navController = navController,
+            achievementId = entry.arguments?.getString(AchievementRoutes.ARG_ACHIEVEMENT_ID)
+        )
+    }
 }
