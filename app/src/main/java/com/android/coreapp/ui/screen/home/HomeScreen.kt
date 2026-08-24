@@ -23,6 +23,7 @@ import com.android.core.designsystem.components.toast.SuccessToast
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
+import com.android.coreapp.ui.screen.home.whatsnew.WhatsNewDialog
 import com.android.coreapp.ui.screen.notification.NotificationViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -141,6 +142,15 @@ fun HomeScreen(
                 .align(Alignment.TopCenter)
                 .padding(top = 80.dp)
         )
+
+        // Beranda is behind sign-in, so reaching here is already the "never before signed in"
+        // rule. Nothing else on this screen opens a dialog, so there is nothing to stack on.
+        uiState.whatsNew?.let { release ->
+            WhatsNewDialog(
+                release = release,
+                onDismiss = { viewModel.onEvent(HomeEvent.DismissWhatsNew) }
+            )
+        }
     }
 }
 
