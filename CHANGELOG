@@ -2,6 +2,25 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 171
+Version Name : 2.1.1
+
+Release 2.1.1 — carrying versionCodes 152 to 170.
+
+- AND-106 Kartu Pelajar on Beranda for students: the front and the back as two full-width cards, each opened full-screen where it turns on its side and pinches open for the small print, downloadable as a PDF, and the server's own list of what is still missing when the card is locked
+- AND-137, AND-136 Notifications on a page of their own — it scrolls and loads by itself, pulls down to refresh and asks before emptying the inbox — with the unread counter drawn as a round badge at every system font size
+- AND-99 Prestasi follows the tightened rules: a documentation photo is required and can no longer be removed, a certificate is optional and only a verifier may clear it, the date picker offers the last three years through today, and an existing prestasi can now be edited from its detail page
+- AND-143 Layanan Utama on Beranda redrawn: every service tile carries its own icon colour that holds in light and dark mode, Presensi is a fingerprint rather than a QR code, and the tiles are larger and rounder with labels on one line
+- AND-145 A short note about what changed the first time the app is opened after an update, shown once and only for releases that have something to announce; a fresh install goes straight to Beranda as before
+- AND-114 The date picker painted on the app's own surface colour, so its day numbers, weekday labels and year list stay readable in dark mode
+- AND-134 The Kuis stat on the course Ringkasan counted from the same list Pembelajaran shows, so an unpublished quiz is no longer announced on one tab and missing from the other
+- AND-133 Staying in the exam when a proctoring request fails for a reason that is not a reset, instead of ending the session and losing the answers already written
+- AND-144 No crash when a PDF preview is closed while its pages are still loading, and a page that fails to draw stays blank instead of blanking every page after it
+- AND-130, AND-131 Only the school this build can actually sign into is offered, and the app no longer asks for access to every photo on the device
+- AND-132, AND-135, AND-138, AND-139, AND-142 Build and CI: everything built, tested and published from our own Jenkins server, GitHub Actions taken down for good, every release recorded in the build history and tagged again, the build list showing real builds only, and a development build able to point at a Core server on the LAN (nothing changes in the app)
+
+========================================================
+
 Version Code : 170
 Version Name : 2.1.0
 
