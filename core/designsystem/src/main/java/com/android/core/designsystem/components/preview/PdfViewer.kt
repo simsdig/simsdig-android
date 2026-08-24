@@ -125,6 +125,9 @@ fun PdfViewer(
 private fun PdfRendererView(file: File) {
     var pdfRenderer by remember { mutableStateOf<PdfRenderer?>(null) }
     var pageCount by remember { mutableStateOf(0) }
+    // One lock shared by the renders and by disposal. Not the renderer itself: it is nulled on the
+    // way out, and a monitor that can disappear is no monitor at all.
+    val renderLock = remember { Any() }
 
     DisposableEffect(file) {
         val fileDescriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
@@ -139,8 +142,14 @@ private fun PdfRendererView(file: File) {
         pageCount = renderer?.pageCount ?: 0
 
         onDispose {
-            renderer?.close()
-            fileDescriptor.close()
+            // Disposal races an in-flight render. Cancelling the page coroutine does not interrupt a
+            // thread already inside the synchronized block below, so without taking the same monitor
+            // close() can run while a page is still open - which throws (AND-144).
+            synchronized(renderLock) {
+                runCatching { renderer?.close() }
+            }
+            // Runs whichever way close() went, so a failure there cannot leak the descriptor.
+            runCatching { fileDescriptor.close() }
         }
     }
 
@@ -151,30 +160,35 @@ private fun PdfRendererView(file: File) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             items(pageCount) { index ->
-                PdfPage(pdfRenderer = pdfRenderer!!, pageIndex = index)
+                PdfPage(pdfRenderer = pdfRenderer!!, renderLock = renderLock, pageIndex = index)
             }
         }
     }
 }
 
 @Composable
-private fun PdfPage(pdfRenderer: PdfRenderer, pageIndex: Int) {
+private fun PdfPage(pdfRenderer: PdfRenderer, renderLock: Any, pageIndex: Int) {
     var bitmap by remember { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(pageIndex) {
         withContext(Dispatchers.Default) {
             // PdfRenderer allows one open page at a time per renderer, so concurrent page
             // composition has to be serialised or the second call throws.
-            synchronized(pdfRenderer) {
+            synchronized(renderLock) {
                 try {
                     val page = pdfRenderer.openPage(pageIndex)
-
-                    // 2x scale keeps small text legible (minSdk 29 handles the memory fine)
-                    val bmp = Bitmap.createBitmap(page.width * 2, page.height * 2, Bitmap.Config.ARGB_8888)
-                    bmp.eraseColor(android.graphics.Color.WHITE)
-
-                    page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                    page.close()
+                    // close() in a finally: createBitmap can fail with OutOfMemoryError, which is an
+                    // Error and slips past the catch below. A page left open makes every later
+                    // openPage throw, and turns closing the viewer into a guaranteed crash (AND-144).
+                    val bmp = try {
+                        // 2x scale keeps small text legible (minSdk 29 handles the memory fine)
+                        Bitmap.createBitmap(page.width * 2, page.height * 2, Bitmap.Config.ARGB_8888).apply {
+                            eraseColor(android.graphics.Color.WHITE)
+                            page.render(this, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                        }
+                    } finally {
+                        page.close()
+                    }
                     bitmap = bmp
                 } catch (_: Exception) {
                     // Leaves this page on its placeholder; the rest of the document still renders.
