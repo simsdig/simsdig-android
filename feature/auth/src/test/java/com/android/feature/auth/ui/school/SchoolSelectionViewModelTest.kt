@@ -35,10 +35,10 @@ import kotlinx.coroutines.CancellationException
  * app talks to: the production `BASE_URL` is a localhost placeholder, so a request goes nowhere real
  * until the picked school's domain has reached [SchoolProvider] and the session store.
  *
- * Which school that is depends on the flavor — staging in development, the live school in
- * production — so the expectations below are read from [BuildConfig] and the file is green under
- * `testDevelopmentDebugUnitTest` and `testProductionDebugUnitTest` alike. What is NOT flavor-scoped
- * is the count: one school, never two.
+ * Which schools are on offer depends on the flavor — staging plus a LAN Core server in development,
+ * the live school alone in production — so the expectations below are read from [BuildConfig] and
+ * the file is green under `testDevelopmentDebugUnitTest` and `testProductionDebugUnitTest` alike.
+ * What is NOT flavor-scoped is the separation: production never lists a non-production server.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SchoolSelectionViewModelTest {
@@ -67,32 +67,34 @@ class SchoolSelectionViewModelTest {
         pushTokenLifecycle = push,
     )
 
-    /** The one school this flavor offers, and the one these tests sign into. */
-    private fun theSchool(vm: SchoolSelectionViewModel) = vm.uiState.value.schools.single()
+    /** The school these tests sign into: the flavor's first entry, staging in development. */
+    private fun theSchool(vm: SchoolSelectionViewModel) = vm.uiState.value.schools.first()
 
-    private val expectedSchoolId =
-        if (BuildConfig.IS_DEVELOPMENT) "sman1samarinda-staging" else "sman1samarinda"
+    private val expectedSchoolIds =
+        if (BuildConfig.IS_DEVELOPMENT) listOf("sman1samarinda-staging", "sman1samarinda-local")
+        else listOf("sman1samarinda")
 
     /**
-     * Development takes its host from `BuildConfig`, which is the same value :core:network's
-     * development `BASE_URL` carries; production names the live host, because there is nothing in
-     * `BuildConfig` that holds it.
+     * Development takes both hosts from `BuildConfig` — staging is the same value :core:network's
+     * development `BASE_URL` carries, and the LAN server is the one the interceptor rewrites to
+     * when it is picked. Production names the live host, because there is nothing in `BuildConfig`
+     * that holds it.
      */
-    private val expectedDomain =
-        if (BuildConfig.IS_DEVELOPMENT) BuildConfig.STAGING_BASE_URL
-        else "https://sims.sman1samarinda.sch.id/"
+    private val expectedDomains =
+        if (BuildConfig.IS_DEVELOPMENT) listOf(BuildConfig.STAGING_BASE_URL, BuildConfig.LOCAL_BASE_URL)
+        else listOf("https://sims.sman1samarinda.sch.id/")
+
+    /** The domain of [theSchool] — what the sign-in tests below expect to be routed to. */
+    private val expectedDomain = expectedDomains.first()
 
     // ---- picking a school ----
 
     @Test
-    fun `this flavor offers exactly one school before anything is picked`() = runTest {
+    fun `this flavor offers its own schools and none is picked yet`() = runTest {
         val vm = viewModel()
 
-        assertEquals(
-            listOf(expectedSchoolId),
-            vm.uiState.value.schools.map { it.id },
-        )
-        assertEquals(listOf(expectedDomain), vm.uiState.value.schools.map { it.domain })
+        assertEquals(expectedSchoolIds, vm.uiState.value.schools.map { it.id })
+        assertEquals(expectedDomains, vm.uiState.value.schools.map { it.domain })
         assertNull(vm.uiState.value.selectedSchool)
     }
 
@@ -102,12 +104,14 @@ class SchoolSelectionViewModelTest {
         val schools = vm.uiState.value.schools
 
         if (BuildConfig.IS_DEVELOPMENT) {
+            // Both are servers DynamicBaseUrlInterceptor rewrites the host to; the production
+            // server is deliberately absent, and neither entry may be left without a host.
             assertEquals(
-                "a development build cannot honour a production pick — DynamicBaseUrlInterceptor " +
-                    "returns early on IS_DEVELOPMENT and always talks to the development BASE_URL",
-                BuildConfig.STAGING_BASE_URL,
-                schools.single().domain,
+                listOf(BuildConfig.STAGING_BASE_URL, BuildConfig.LOCAL_BASE_URL),
+                schools.map { it.domain },
             )
+            assertTrue(schools.none { it.domain.isBlank() })
+            assertTrue(schools.none { it.domain == "https://sims.sman1samarinda.sch.id/" })
         } else {
             // The sheet filters this same list by name, so an entry that is not here cannot be
             // searched up either. Before AND-130 every user on Play was offered it.
@@ -146,7 +150,7 @@ class SchoolSelectionViewModelTest {
         assertEquals("smaN 1", vm.uiState.value.searchQuery)
         assertEquals(
             "filtering is the sheet's job — this state carries the query, not the result",
-            1,
+            expectedSchoolIds.size,
             vm.uiState.value.schools.size,
         )
     }

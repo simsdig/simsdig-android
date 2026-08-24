@@ -46,16 +46,16 @@ class SchoolSelectionViewModel(
     }
 
     /**
-     * The schools this build may sign into — one per flavor, and never both (AND-130).
+     * The schools this build may sign into — never the production server on a development build,
+     * and never a non-production server on `com.simsdig.app` (AND-130).
      *
      * The list used to hold staging *and* production regardless of flavor, so every user of
      * `com.simsdig.app` on Play was offered "STAGING - SMAN 1 Samarinda" and could sign into the
      * staging server by accident.
      *
-     * Development lists staging only, and it has no choice in the matter:
-     * `DynamicBaseUrlInterceptor` returns early on `IS_DEVELOPMENT`, so a development build never
-     * rewrites the request host and always talks to :core:network's development `BASE_URL`, which is
-     * staging. Offering production there would name a server the build cannot reach.
+     * Development offers staging and a LAN Core server, both of which `DynamicBaseUrlInterceptor`
+     * can actually reach: it rewrites the request host to whichever one is picked here. Production
+     * is not offered, and adding it would only name a server this build must not sign into.
      */
     private fun loadSchools() {
         val schools = if (BuildConfig.IS_DEVELOPMENT) {
@@ -66,6 +66,14 @@ class SchoolSelectionViewModel(
                     // From BuildConfig, not a literal: this is the same host the development
                     // BASE_URL points at, and two copies of it would eventually disagree.
                     domain = BuildConfig.STAGING_BASE_URL,
+                    logoResId = R.drawable.simsdig_logo
+                ),
+                SchoolUiModel(
+                    id = "sman1samarinda-local",
+                    name = "LOKAL - SMAN 1 Samarinda",
+                    // A Core instance on the LAN. Plain http, so it only resolves on a development
+                    // build, which is the only flavor that opts into cleartext traffic.
+                    domain = BuildConfig.LOCAL_BASE_URL,
                     logoResId = R.drawable.simsdig_logo
                 )
             )
