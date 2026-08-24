@@ -23,6 +23,11 @@ import okhttp3.Response
  * So fall back to the same disk copy the URL was saved to at login, exactly as [AuthInterceptor]
  * does for the token, and re-seed the provider from it so every later request (and the UI reading
  * it directly) is served from memory again.
+ *
+ * The rewrite runs in both flavors. Development used to return early here, which pinned it to the
+ * staging host its [BuildConfig.BASE_URL] names and made the school picker's second entry — a Core
+ * server on the LAN — unreachable. Picking staging there still rewrites staging to staging, so the
+ * behaviour that flavor had is unchanged.
  */
 class DynamicBaseUrlInterceptor(
     private val authPreferences: AuthPreferences
@@ -31,8 +36,6 @@ class DynamicBaseUrlInterceptor(
     override fun intercept(chain: Interceptor.Chain): Response {
         val originalRequest = chain.request()
         val originalUrl = originalRequest.url
-
-        if (BuildConfig.IS_DEVELOPMENT) return chain.proceed(originalRequest)
 
         val currentBaseUrl = currentBaseUrl()
             ?: return chain.proceed(originalRequest)
