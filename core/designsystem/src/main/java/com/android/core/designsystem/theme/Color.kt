@@ -163,6 +163,29 @@ val LinkedIn = Color(0xFF007BB6)
 val GitHub = Color(0xFF272727)
 val GooglePlus = Color(0xFFDB4437)
 
+// Service icon tints for the Beranda menu grid. Identity, not status: these say *which service*
+// a tile is, so they must never be swapped for Primary/Info/Warning and friends, which move with
+// the theme and mean something else entirely. Fixed in both themes for the same reason a brand
+// colour is - a service that changes colour at dusk reads as a different service. Each one is
+// checked against both tile surfaces (white, and the dark elevated card).
+val ServiceBlue = Color(0xFF007AFF)
+val ServiceTeal = Color(0xFF34BFAE)
+val ServiceBrown = Color(0xFF9A6B4F)
+val ServicePurple = Color(0xFF6C4CF1)
+val ServiceYellow = Color(0xFFF5C518)
+val ServiceOrange = Color(0xFFF2792B)
+val ServiceRed = Color(0xFFE5484D)
+val ServiceCyan = Color(0xFF0EA5C9)
+val ServiceGreen = Color(0xFF2FA84F)
+val ServiceIndigo = Color(0xFF4C5FD7)
+val ServicePink = Color(0xFFE0518F)
+
+// Menu tile card. Light leans on a shadow against the paper background; dark cannot - a #1C2128
+// card on the #161B22 -> #0D1117 body gradient is nearly invisible, and a shadow adds nothing on
+// a dark ground - so it gets a lighter surface and a hairline stroke instead.
+val MenuTileSurfaceDark = Color(0xFF262C34)
+val MenuTileStrokeDark = Color(0xFF39414B)
+
 // ---------------------------------------------------------------------------
 // 2. THEME-AWARE SHIMS
 //    Historical names kept so existing call sites stay unchanged. Each reads

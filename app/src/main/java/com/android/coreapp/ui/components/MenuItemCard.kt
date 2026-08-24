@@ -67,7 +67,7 @@ fun MenuItemCard(
                     Icon(
                         painter = painterResource(menuItem.icon),
                         contentDescription = menuItem.title,
-                        tint = menuItem.backgroundColor,
+                        tint = menuItem.iconTint,
                         modifier = Modifier.size(24.dp)
                     )
                 }
