@@ -7,6 +7,7 @@ import com.android.feature.announcement.domain.model.Announcement
 import com.android.feature.jadwal.domain.model.ScheduleEntry
 import com.android.core.common.access.Access
 import com.android.core.common.user.model.UserType
+import com.android.coreapp.ui.screen.home.whatsnew.WhatsNewRelease
 
 data class HomeUiState(
     val isLoading: Boolean = false,
@@ -37,7 +38,13 @@ data class HomeUiState(
     val announcements: List<Announcement> = emptyList(),
     val isAnnouncementsLoading: Boolean = false,
     val appShortName: String = "SIMSDIG",
-    val schoolLogoUrl: String? = null
+    val schoolLogoUrl: String? = null,
+    /**
+     * The release note to greet the user with, or null - which is the answer almost every time:
+     * this build has nothing to announce, the user has already seen it, or this is a fresh
+     * install with no previous version to have updated from.
+     */
+    val whatsNew: WhatsNewRelease? = null
 )
 
 sealed interface HomeEvent {
@@ -51,6 +58,7 @@ sealed interface HomeEvent {
     data class ToggleUpdateDetail(val isVisible: Boolean) : HomeEvent
     data class OnAnnouncementClick(val slug: String) : HomeEvent
     data object OnSeeAllAnnouncements : HomeEvent
+    data object DismissWhatsNew : HomeEvent
 }
 
 sealed interface HomeEffect {
