@@ -32,8 +32,12 @@ data class WhatsNewRelease(
 object WhatsNewContent {
 
     private val releases: Map<Int, WhatsNewRelease> = listOf(
+        // The versionCode the 2.1.1 cut will carry, which is not this build's. It has already moved
+        // once - AND-143 merged ahead of AND-144 and pushed the whole chain up by one - and it will
+        // move again if anything else lands on develop before the cut. Nothing catches it if it is
+        // wrong: no entry matches, no modal appears, no error is raised.
         WhatsNewRelease(
-            versionCode = 170,
+            versionCode = 171,
             versionName = "2.1.1",
             title = "Ada yang baru di SIMSDIG",
             highlights = listOf(
