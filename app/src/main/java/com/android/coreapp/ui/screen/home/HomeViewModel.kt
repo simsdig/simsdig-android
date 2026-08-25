@@ -68,7 +68,8 @@ class HomeViewModel(
      *  - **They have not already closed this one.** Stored code below the current one, so a user who
      *    skips a release entirely (166 straight to 170) is greeted by 170's note, not by 167's.
      *
-     * Called from [HomeEvent.LoadUserData], so it can only run on a signed-in Beranda.
+     * Called from [syncSession] once the session has actually been validated, never merely
+     * because Beranda composed - see the comment there.
      */
     private fun checkWhatsNew() {
         viewModelScope.launch {
@@ -164,6 +165,11 @@ class HomeViewModel(
             val isSessionValid = validateSession()
             if (isSessionValid) {
                 getDataCurrentUser()
+                // Only once the session is known good. Reaching Beranda is not the same as
+                // being signed in: a dead session still composes this screen for as long as
+                // it takes to be bounced to login, and marking the release seen there would
+                // spend the note on someone who never saw it.
+                checkWhatsNew()
             }
         }
     }
@@ -231,10 +237,7 @@ class HomeViewModel(
 
     fun onEvent(event: HomeEvent) {
         when (event) {
-            is HomeEvent.LoadUserData -> {
-                loadUserData()
-                checkWhatsNew()
-            }
+            is HomeEvent.LoadUserData -> loadUserData()
             is HomeEvent.Refresh -> refreshAll()
             is HomeEvent.LoadAttendanceStatus -> loadTodayAttendance(forceRefresh = true)
             is HomeEvent.OnLogoutClick -> logout()
