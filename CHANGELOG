@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 169
+Version Name : 2.1.0
+
+- AND-144 Stop the app crashing when a PDF preview is closed while its pages are still loading, and let a page that fails to draw stay blank instead of blanking every page after it
+
+========================================================
+
 Version Code : 168
 Version Name : 2.1.0
 
