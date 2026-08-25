@@ -32,9 +32,6 @@ data class WhatsNewRelease(
 object WhatsNewContent {
 
     private val releases: Map<Int, WhatsNewRelease> = listOf(
-        // Keyed to the versionCode the 2.1.1 release cut will carry, not to the build that added
-        // this file — the note belongs to the release, and only the release is worth announcing.
-        // If anything else lands on develop before the cut, this number moves with it.
         WhatsNewRelease(
             versionCode = 170,
             versionName = "2.1.1",
