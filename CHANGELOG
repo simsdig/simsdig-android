@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 168
+Version Name : 2.1.0
+
+- AND-143 Redraw the Layanan Utama grid on Beranda: every service now has one icon colour of its own that stays the same in light and dark mode, instead of borrowing status colours that left Jadwal, Ekskul and Peminjaman Ruangan looking grey or disabled; Presensi is a fingerprint rather than a QR code; the tiles are larger, rounder and no longer dissolve into the background in dark mode; and labels sit on one line, with Peminjaman Ruangan shortened to Ruangan
+
+========================================================
+
 Version Code : 166
 Version Name : 2.1.0
 

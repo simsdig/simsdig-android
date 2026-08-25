@@ -3,6 +3,7 @@ package com.android.coreapp.ui.screen.home.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -41,14 +42,23 @@ import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.user.model.UserType
 import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.DarkAppColors
 import com.android.core.designsystem.theme.DividerLight
-import com.android.core.designsystem.theme.Error
-import com.android.core.designsystem.theme.Info
+import com.android.core.designsystem.theme.LocalAppColors
+import com.android.core.designsystem.theme.MenuTileStrokeDark
+import com.android.core.designsystem.theme.MenuTileSurfaceDark
 import com.android.core.designsystem.theme.Primary
-import com.android.core.designsystem.theme.Secondary
-import com.android.core.designsystem.theme.Success
+import com.android.core.designsystem.theme.ServiceBlue
+import com.android.core.designsystem.theme.ServiceBrown
+import com.android.core.designsystem.theme.ServiceCyan
+import com.android.core.designsystem.theme.ServiceGreen
+import com.android.core.designsystem.theme.ServiceIndigo
+import com.android.core.designsystem.theme.ServiceOrange
+import com.android.core.designsystem.theme.ServicePink
+import com.android.core.designsystem.theme.ServiceRed
+import com.android.core.designsystem.theme.ServiceTeal
+import com.android.core.designsystem.theme.ServiceYellow
 import com.android.core.designsystem.theme.TextPrimaryLight
-import com.android.core.designsystem.theme.Warning
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import org.koin.compose.koinInject
 
@@ -58,6 +68,18 @@ private const val GRID_ROWS = 2
 
 /** Services per page; once the list overflows one page, it pages instead of opening a sheet. */
 private const val PAGE_SIZE = GRID_COLUMNS * GRID_ROWS
+
+/**
+ * Tile geometry, shared by [ServiceTile] and the blank [EmptyServiceTile] that pads a page.
+ *
+ * Every number here is iOS's, read off `Core/Features/Home/Components/MenuTile.swift` rather than
+ * measured off a screenshot: the mockup this was built from *is* an iOS screenshot, so the source
+ * is what actually produces it. `TILE_ICON_SIZE` is iOS's `iconSize / 4` inset expressed as the
+ * glyph box it leaves behind (56 - 14 - 14), and the radius is their `.radiusL`.
+ */
+private val TILE_SIZE = 56.dp
+private val TILE_RADIUS = 16.dp
+private val TILE_ICON_SIZE = 28.dp
 
 /**
  * Layanan grid: a 4-column grid of service icons, up to two rows per page.
@@ -91,7 +113,7 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_envelope_simple_fill_24,
                 title = "Surat",
-                backgroundColor = Info,
+                iconTint = ServiceBlue,
                 route = Screen.LetterList.route,
                 requiredAccess = AccessCatalog.submitLetter
             )
@@ -104,16 +126,18 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_calendar_blank_fill_24,
                 title = "Kalender",
-                backgroundColor = Primary,
+                iconTint = ServicePink,
                 route = Screen.Calendar.route
             )
         )
         // Attendance (presensi): gated on submit:attendance (self clock-in/out).
         add(
             MenuItem(
-                icon = R.drawable.ic_qr,
+                // Fingerprint, not the QR glyph: QR stopped being the only way to check in,
+                // and the QR mark is already spoken for as its own action in the bottom bar.
+                icon = R.drawable.ic_fingerprint_fill_24,
                 title = "Presensi",
-                backgroundColor = Success,
+                iconTint = ServiceBlue,
                 route = Screen.Attendance.route,
                 requiredAccess = AccessCatalog.submitAttendance
             )
@@ -124,7 +148,7 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_trophy_fill_24,
                 title = "Prestasi",
-                backgroundColor = Warning,
+                iconTint = ServiceYellow,
                 route = Screen.AchievementList.route,
                 requiredAccess = AccessCatalog.accessAchievement
             )
@@ -136,7 +160,7 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_clock_fill_24,
                 title = "Jadwal",
-                backgroundColor = Secondary,
+                iconTint = ServiceCyan,
                 route = Screen.Jadwal.route
             )
         )
@@ -146,7 +170,7 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_basketball_fill_24,
                 title = "Ekskul",
-                backgroundColor = TextPrimaryLight,
+                iconTint = ServiceOrange,
                 route = Screen.ExtracurricularList.route,
                 requiredAccess = AccessCatalog.accessExtracurricular
             )
@@ -156,9 +180,12 @@ fun MenuGridSection(
         // as a derived rule off manage:facility) submit bookings too.
         add(
             MenuItem(
-                icon = R.drawable.ic_door_open_fill_24,
-                title = "Peminjaman Ruangan",
-                backgroundColor = Secondary,
+                // Both from iOS: the calendar-check glyph, because booking a room is an act of
+                // scheduling rather than of opening a door, and the full title - "Ruangan" alone
+                // is already the name of their facility-room tile, so it cannot mean this one.
+                icon = R.drawable.ic_calendar_check_fill_24,
+                title = "Peminjaman Ruang",
+                iconTint = ServiceGreen,
                 route = Screen.RoomBookingList.route,
                 requiredAccess = AccessCatalog.createRoomBooking
             )
@@ -170,7 +197,7 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_exam_24,
                 title = "Ujian",
-                backgroundColor = Error,
+                iconTint = ServiceRed,
                 route = Screen.ExamList.route,
                 requiredAccess = AccessCatalog.takeExam,
                 exactAccess = true
@@ -182,7 +209,7 @@ fun MenuGridSection(
                 MenuItem(
                     icon = R.drawable.ic_card_24,
                     title = "Kartu Pelajar",
-                    backgroundColor = Primary,
+                    iconTint = ServiceTeal,
                     route = Screen.StudentCard.route
                 )
             )
@@ -192,7 +219,7 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_users_three_fill_24,
                 title = "Rombel",
-                backgroundColor = Info,
+                iconTint = ServiceTeal,
                 route = Screen.ClassRosterList.route,
                 requiredAccess = AccessCatalog.manageClass
             )
@@ -205,7 +232,7 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_student_fill_24,
                 title = "Siswa",
-                backgroundColor = Primary,
+                iconTint = ServiceBlue,
                 route = Screen.StudentDirectory.route,
                 requiredAccess = AccessCatalog.manageStudent
             )
@@ -214,7 +241,7 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_chalkboard_teacher_fill_24,
                 title = "Guru",
-                backgroundColor = Warning,
+                iconTint = ServiceBrown,
                 route = Screen.TeacherDirectory.route,
                 requiredAccess = AccessCatalog.manageTeacher
             )
@@ -223,7 +250,7 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_identification_badge_fill_24,
                 title = "Tendik",
-                backgroundColor = Secondary,
+                iconTint = ServiceIndigo,
                 route = Screen.StaffDirectory.route,
                 requiredAccess = AccessCatalog.manageStaff
             )
@@ -297,7 +324,7 @@ private fun ServiceGrid(
                         ServiceTile(
                             icon = item.icon,
                             title = item.title,
-                            tint = item.backgroundColor,
+                            tint = item.iconTint,
                             onClick = { onServiceClick(item) },
                             modifier = Modifier.weight(1f)
                         )
@@ -360,13 +387,23 @@ private fun ServiceTile(
         ),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val isDark = LocalAppColors.current === DarkAppColors
+        val tileShape = RoundedCornerShape(TILE_RADIUS)
+
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(TILE_SIZE)
+                // No shadow, matching iOS, which draws the plate as a flat card surface. Dark is
+                // the one place Android has to add something of its own: our body is a
+                // #161B22 -> #0D1117 gradient, so a #1C2128 card dissolves into it and leaves a
+                // floating icon. A lighter surface and a hairline stroke carry it instead.
+                .then(
+                    if (isDark) Modifier.border(1.dp, MenuTileStrokeDark, tileShape)
+                    else Modifier
+                )
                 .background(
-                    // Card surface: white in light, dark elevated surface (#1C2128) in dark.
-                    color = BackgroundPaperLight,
-                    shape = RoundedCornerShape(18.dp)
+                    color = if (isDark) MenuTileSurfaceDark else BackgroundPaperLight,
+                    shape = tileShape
                 ),
             contentAlignment = Alignment.Center
         ) {
@@ -374,7 +411,7 @@ private fun ServiceTile(
                 painter = painterResource(icon),
                 contentDescription = title,
                 tint = tint,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(TILE_ICON_SIZE)
             )
         }
 
@@ -383,11 +420,15 @@ private fun ServiceTile(
         Text(
             text = title,
             fontFamily = CustomFontFamily,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
             fontWeight = FontWeight.Medium,
             color = TextPrimaryLight,
             textAlign = TextAlign.Center,
+            // Two reserved lines, as iOS does. Not a formatting preference: they tried one line
+            // first and it clipped the leading glyph off long titles, because a centred single
+            // line scaled wider than its cell overflows the clip on both sides. Wrapping removes
+            // the overflow, and it keeps every tile the same height whatever the title.
             minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -405,13 +446,13 @@ private fun EmptyServiceTile(modifier: Modifier = Modifier) {
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Spacer(modifier = Modifier.size(56.dp))
+        Spacer(modifier = Modifier.size(TILE_SIZE))
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "",
             fontFamily = CustomFontFamily,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
             minLines = 2,
             maxLines = 2
         )

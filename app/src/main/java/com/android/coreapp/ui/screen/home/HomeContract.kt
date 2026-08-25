@@ -73,7 +73,8 @@ sealed interface HomeEffect {
 data class MenuItem(
     val icon: Int,
     val title: String,
-    val backgroundColor: Color,
+    /** Icon tint, not a fill: the tile's card surface is the same for every service. */
+    val iconTint: Color,
     val route: String,
     /**
      * Permission gate for this tile — `null` means universal (shown to every signed-in user,
