@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -56,7 +55,6 @@ import com.android.core.designsystem.theme.ServiceGreen
 import com.android.core.designsystem.theme.ServiceIndigo
 import com.android.core.designsystem.theme.ServiceOrange
 import com.android.core.designsystem.theme.ServicePink
-import com.android.core.designsystem.theme.ServicePurple
 import com.android.core.designsystem.theme.ServiceRed
 import com.android.core.designsystem.theme.ServiceTeal
 import com.android.core.designsystem.theme.ServiceYellow
@@ -71,10 +69,17 @@ private const val GRID_ROWS = 2
 /** Services per page; once the list overflows one page, it pages instead of opening a sheet. */
 private const val PAGE_SIZE = GRID_COLUMNS * GRID_ROWS
 
-/** Tile geometry, shared by [ServiceTile] and the blank [EmptyServiceTile] that pads a page. */
-private val TILE_SIZE = 64.dp
-private val TILE_RADIUS = 20.dp
-private val TILE_ICON_SIZE = 32.dp
+/**
+ * Tile geometry, shared by [ServiceTile] and the blank [EmptyServiceTile] that pads a page.
+ *
+ * Every number here is iOS's, read off `Core/Features/Home/Components/MenuTile.swift` rather than
+ * measured off a screenshot: the mockup this was built from *is* an iOS screenshot, so the source
+ * is what actually produces it. `TILE_ICON_SIZE` is iOS's `iconSize / 4` inset expressed as the
+ * glyph box it leaves behind (56 - 14 - 14), and the radius is their `.radiusL`.
+ */
+private val TILE_SIZE = 56.dp
+private val TILE_RADIUS = 16.dp
+private val TILE_ICON_SIZE = 28.dp
 
 /**
  * Layanan grid: a 4-column grid of service icons, up to two rows per page.
@@ -121,7 +126,7 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_calendar_blank_fill_24,
                 title = "Kalender",
-                iconTint = ServiceRed,
+                iconTint = ServicePink,
                 route = Screen.Calendar.route
             )
         )
@@ -175,10 +180,11 @@ fun MenuGridSection(
         // as a derived rule off manage:facility) submit bookings too.
         add(
             MenuItem(
-                icon = R.drawable.ic_door_open_fill_24,
-                // Labels are one line now, so the longest title is shortened at the source
-                // rather than ellipsised into "Peminjaman R...".
-                title = "Ruangan",
+                // Both from iOS: the calendar-check glyph, because booking a room is an act of
+                // scheduling rather than of opening a door, and the full title - "Ruangan" alone
+                // is already the name of their facility-room tile, so it cannot mean this one.
+                icon = R.drawable.ic_calendar_check_fill_24,
+                title = "Peminjaman Ruang",
                 iconTint = ServiceGreen,
                 route = Screen.RoomBookingList.route,
                 requiredAccess = AccessCatalog.createRoomBooking
@@ -191,7 +197,7 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_exam_24,
                 title = "Ujian",
-                iconTint = ServiceIndigo,
+                iconTint = ServiceRed,
                 route = Screen.ExamList.route,
                 requiredAccess = AccessCatalog.takeExam,
                 exactAccess = true
@@ -203,7 +209,7 @@ fun MenuGridSection(
                 MenuItem(
                     icon = R.drawable.ic_card_24,
                     title = "Kartu Pelajar",
-                    iconTint = ServicePink,
+                    iconTint = ServiceTeal,
                     route = Screen.StudentCard.route
                 )
             )
@@ -244,7 +250,7 @@ fun MenuGridSection(
             MenuItem(
                 icon = R.drawable.ic_identification_badge_fill_24,
                 title = "Tendik",
-                iconTint = ServicePurple,
+                iconTint = ServiceIndigo,
                 route = Screen.StaffDirectory.route,
                 requiredAccess = AccessCatalog.manageStaff
             )
@@ -302,7 +308,7 @@ private fun ServiceGrid(
     modifier: Modifier = Modifier
 ) {
     val itemSpacing = 12.dp
-    val rowSpacing = 24.dp
+    val rowSpacing = 16.dp
 
     Column(
         modifier = modifier,
@@ -387,21 +393,13 @@ private fun ServiceTile(
         Box(
             modifier = Modifier
                 .size(TILE_SIZE)
-                // A shadow is all light mode needs against the paper background. In dark it is
-                // invisible, so the card is carried by a lighter surface and a hairline stroke -
-                // without them the tile dissolves into the body gradient and only the icon is left.
+                // No shadow, matching iOS, which draws the plate as a flat card surface. Dark is
+                // the one place Android has to add something of its own: our body is a
+                // #161B22 -> #0D1117 gradient, so a #1C2128 card dissolves into it and leaves a
+                // floating icon. A lighter surface and a hairline stroke carry it instead.
                 .then(
                     if (isDark) Modifier.border(1.dp, MenuTileStrokeDark, tileShape)
-                    // Low and pale on purpose. Material's default shadow colour at a
-                    // useful elevation reads as a dark smudge under every tile; the card
-                    // only needs to lift off the paper background, not cast.
-                    else Modifier.shadow(
-                        elevation = 3.dp,
-                        shape = tileShape,
-                        clip = false,
-                        ambientColor = Color.Black.copy(alpha = 0.06f),
-                        spotColor = Color.Black.copy(alpha = 0.10f)
-                    )
+                    else Modifier
                 )
                 .background(
                     color = if (isDark) MenuTileSurfaceDark else BackgroundPaperLight,
@@ -427,7 +425,12 @@ private fun ServiceTile(
             fontWeight = FontWeight.Medium,
             color = TextPrimaryLight,
             textAlign = TextAlign.Center,
-            maxLines = 1,
+            // Two reserved lines, as iOS does. Not a formatting preference: they tried one line
+            // first and it clipped the leading glyph off long titles, because a centred single
+            // line scaled wider than its cell overflows the clip on both sides. Wrapping removes
+            // the overflow, and it keeps every tile the same height whatever the title.
+            minLines = 2,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
     }
@@ -450,7 +453,8 @@ private fun EmptyServiceTile(modifier: Modifier = Modifier) {
             fontFamily = CustomFontFamily,
             fontSize = 12.sp,
             lineHeight = 16.sp,
-            maxLines = 1
+            minLines = 2,
+            maxLines = 2
         )
     }
 }
