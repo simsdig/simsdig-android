@@ -130,7 +130,7 @@ fun MenuGridSection(
             MenuItem(
                 // Fingerprint, not the QR glyph: QR stopped being the only way to check in,
                 // and the QR mark is already spoken for as its own action in the bottom bar.
-                icon = R.drawable.ic_fingerprint_24,
+                icon = R.drawable.ic_fingerprint_fill_24,
                 title = "Presensi",
                 iconTint = ServiceBlue,
                 route = Screen.Attendance.route,
@@ -392,7 +392,16 @@ private fun ServiceTile(
                 // without them the tile dissolves into the body gradient and only the icon is left.
                 .then(
                     if (isDark) Modifier.border(1.dp, MenuTileStrokeDark, tileShape)
-                    else Modifier.shadow(elevation = 6.dp, shape = tileShape, clip = false)
+                    // Low and pale on purpose. Material's default shadow colour at a
+                    // useful elevation reads as a dark smudge under every tile; the card
+                    // only needs to lift off the paper background, not cast.
+                    else Modifier.shadow(
+                        elevation = 3.dp,
+                        shape = tileShape,
+                        clip = false,
+                        ambientColor = Color.Black.copy(alpha = 0.06f),
+                        spotColor = Color.Black.copy(alpha = 0.10f)
+                    )
                 )
                 .background(
                     color = if (isDark) MenuTileSurfaceDark else BackgroundPaperLight,
