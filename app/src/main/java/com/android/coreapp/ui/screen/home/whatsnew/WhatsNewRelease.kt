@@ -1,0 +1,57 @@
+package com.android.coreapp.ui.screen.home.whatsnew
+
+import com.android.coreapp.BuildConfig
+
+/**
+ * What one release says for itself when the user first opens the app after taking it.
+ *
+ * Written by hand and shipped inside the build rather than generated from `CHANGELOG` or fetched
+ * from Core. `CHANGELOG` is written for us — one long sentence per ticket, in the vocabulary of the
+ * people who wrote the code — and the audience here is students. Bundling also means the modal
+ * still appears on a first launch with no network, which is exactly when a user who just updated
+ * over school wifi is most likely to open the app.
+ */
+data class WhatsNewRelease(
+    /** The `versionCode` this note belongs to. */
+    val versionCode: Int,
+    /** The `versionName` shown in the header, e.g. "2.1.1". */
+    val versionName: String,
+    val title: String,
+    val highlights: List<String>
+)
+
+/**
+ * The releases that have something to announce.
+ *
+ * **Presence in this map is the marker.** A release with no entry shows no modal, which is what
+ * makes "only releases we explicitly mark" work without a second flag to keep in sync: this repo
+ * raises `versionCode` on every pull request, so a modal keyed on "the number went up" would greet
+ * alpha testers almost daily and teach everyone to dismiss it unread. Adding an entry is a
+ * deliberate act, taken when cutting a release that is worth interrupting someone for.
+ */
+object WhatsNewContent {
+
+    private val releases: Map<Int, WhatsNewRelease> = listOf(
+        // The versionCode the 2.1.1 cut will carry, which is not this build's. It has already moved
+        // once - AND-143 merged ahead of AND-144 and pushed the whole chain up by one - and it will
+        // move again if anything else lands on develop before the cut. Nothing catches it if it is
+        // wrong: no entry matches, no modal appears, no error is raised.
+        WhatsNewRelease(
+            versionCode = 171,
+            versionName = "2.1.1",
+            title = "Ada yang baru di SIMSDIG",
+            highlights = listOf(
+                "Kartu Pelajar bisa dilihat langsung di Beranda, dibuka layar penuh, dan diunduh sebagai PDF.",
+                "Notifikasi punya halamannya sendiri — bisa digulir, ditarik untuk menyegarkan, dan dikosongkan.",
+                "Prestasi bisa disunting dari halaman detailnya.",
+                "Tampilan menu di Beranda dirapikan, dan mode gelap jadi lebih enak dibaca."
+            )
+        )
+    ).associateBy { it.versionCode }
+
+    /** The note for [versionCode], or `null` when that release has nothing to announce. */
+    fun forVersion(versionCode: Int): WhatsNewRelease? = releases[versionCode]
+
+    /** The note for the build the user is holding right now. */
+    fun current(): WhatsNewRelease? = forVersion(BuildConfig.VERSION_CODE)
+}

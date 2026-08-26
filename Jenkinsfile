@@ -1,0 +1,603 @@
+// Android CI — the whole pipeline, and the only definition of it. Ported from GitHub Actions in
+// AND-132; the workflow file it replaced was deleted in the same change, and AND-139 took the rest
+// of GitHub Actions down with it (secrets, caches, run history, Actions itself).
+//
+// Some comments below still name GitHub Actions. They are there to explain a decision that only
+// makes sense against what the old harness did for free — not to point at anything you can go
+// and read.
+//
+// develop  → build and test, then upload the bundle to Play track alpha (closed testing)
+// main     → build and test, then PROMOTE that same alpha artifact to production, then
+//            tag + GitHub Release. main uploads nothing; see the note above the promote stage.
+//
+// Each branch compiles its own flavor and nothing else: develop builds development (staging),
+// main builds production. See the "Context" stage.
+//
+// main never takes a direct commit. The only way in is a merge from develop.
+// The full workflow is documented in CONTRIBUTING.md.
+//
+// Runs as a Multibranch Pipeline that discovers develop, main and pull requests. Jenkins itself
+// lives at 10.3.0.13:8080 in Docker; every stage below runs on the build node 10.3.0.33, which
+// carries the label `android` and holds JDK 17 and the Android SDK at /opt/android-sdk.
+//
+// One deliberate difference from the harness this replaced: there is no cache-pruning stage. Caches
+// were pruned there because the repository shared a 10 GB Actions quota; here GRADLE_USER_HOME is a
+// directory in the agent's home on a node with 175 GB free that nothing competes for, so the
+// cache simply persists and no job has to reason about which part of it is still alive.
+
+pipeline {
+
+    // The node that builds Android. If a second builder ever joins, give it the same label
+    // rather than editing this line.
+    agent { label 'android' }
+
+    options {
+        timestamps()
+        // A push already publishing to Play must NOT be interrupted, and this job is per-branch,
+        // so serialising is the safe reading of the workflow's concurrency group: a second push
+        // to develop waits for the upload in flight instead of racing it.
+        disableConcurrentBuilds()
+        buildDiscarder(logRotator(numToKeepStr: '30', artifactNumToKeepStr: '10'))
+        timeout(time: 90, unit: 'MINUTES')
+    }
+
+    environment {
+        // The workflow pinned temurin 17 and the toolchain is unchanged by this migration.
+        // Both 17 and 21 are installed on the node; naming 17 here is what keeps a Jenkins build
+        // comparable with the GitHub build of the same commit.
+        JAVA_HOME = '/usr/lib/jvm/java-17-openjdk-amd64'
+        ANDROID_HOME = '/opt/android-sdk'
+        ANDROID_SDK_ROOT = '/opt/android-sdk'
+        PATH = "/usr/lib/jvm/java-17-openjdk-amd64/bin:${env.PATH}"
+
+        // GRADLE_USER_HOME is deliberately left at the agent's default (~/.gradle): it is what
+        // makes the Gradle cache survive between builds, and that is what took the place of
+        // gradle/actions/setup-gradle together with the whole prune-caches job.
+        REPO_SLUG = 'fauzangifari/core-android'
+    }
+
+    stages {
+
+        // Which flavor this branch is, whether this is a pull request, and whether the commit is
+        // one the pipeline wrote itself.
+        //
+        // `develop` is the trunk everyone tests against staging, `main` is what ships. Deriving
+        // the flavor here is what stops `develop` from compiling production and `main` from
+        // compiling a staging build nobody will ever install.
+        //
+        // On a branch build BRANCH_NAME is the branch. On a pull request BRANCH_NAME is `PR-123`,
+        // so the branch that matters is the TARGET, CHANGE_TARGET — null on a branch build, which
+        // is why the fallback order is CHANGE_TARGET first. Anything that is not main builds
+        // development, so a manual build or a new long-lived branch gets the staging flavor
+        // rather than an unresolvable task name.
+        stage('Context') {
+            steps {
+                script {
+                    env.IS_PR = (env.CHANGE_ID != null).toString()
+                    env.TARGET_BRANCH = env.CHANGE_TARGET ?: env.BRANCH_NAME
+
+                    if (env.TARGET_BRANCH == 'main') {
+                        env.FLAVOR = 'production'
+                        env.FLAVOR_TASK = 'Production'
+                    } else {
+                        env.FLAVOR = 'development'
+                        env.FLAVOR_TASK = 'Development'
+                    }
+
+                    sh 'chmod +x gradlew'
+
+                    // The record-build stage pushes BUILD_HISTORY.md back to develop. GitHub
+                    // silenced the resulting webhook, because a push made with GITHUB_TOKEN does
+                    // not start a workflow; Jenkins has no such rule and would build its own
+                    // commit forever. The `[skip ci]` marker that commit already carries is the
+                    // loop guard, and this is where it is read. Every real stage hangs off the
+                    // `Pipeline` stage below, so one `when` switches all of them off at once.
+                    //
+                    // The SUBJECT only (`%s`), not the whole message (`%B`). recordBuild puts the
+                    // marker in the subject, and reading the body as well means any commit that
+                    // merely writes about `[skip ci]` — this file's own commit did — skips itself.
+                    def subject = sh(returnStdout: true, script: 'git log -1 --pretty=%s').trim()
+                    env.CI_SKIP = subject.contains('[skip ci]').toString()
+
+                    if (env.CI_SKIP == 'true') {
+                        currentBuild.result = 'NOT_BUILT'
+                        currentBuild.description = 'Skipped — [skip ci]'
+                        echo 'Head commit carries [skip ci]; this is the build-history commit the pipeline wrote itself. Nothing to do.'
+                    } else {
+                        currentBuild.description = env.IS_PR == 'true' ?
+                            "${env.FLAVOR} · PR → ${env.TARGET_BRANCH}" :
+                            "${env.FLAVOR} · ${env.BRANCH_NAME}"
+                        echo "Branch \"${env.TARGET_BRANCH}\" builds the ${env.FLAVOR} flavor."
+                    }
+                }
+            }
+        }
+
+        stage('Pipeline') {
+
+            when { expression { env.CI_SKIP != 'true' } }
+
+            stages {
+
+                // The report task depends on the unit-test tasks, so the tests still run here —
+                // one Gradle invocation, no second stage. Its variant is fixed in build-logic
+                // (Kover.kt) and does NOT follow the branch: coverage is a report, and one
+                // measured variant keeps the numbers comparable between branches. On main the
+                // stage below covers the flavor that branch actually ships.
+                //
+                // A failing test fails this stage, and so the build. The JUnit XML is published in
+                // post{} either way, so a red build names the test that broke it — something the
+                // GitHub run could only show by reading the log.
+                stage('Unit tests and coverage') {
+                    steps {
+                        sh './gradlew :koverXmlReportCoverage'
+                    }
+                }
+
+                // Kover measures developmentDebug, so the auth tests that branch on IS_DEVELOPMENT
+                // are only ever executed for the development flavor by the stage above. On main
+                // that is the wrong half: the flavor being shipped is production, and its branch
+                // of those tests would otherwise never run in CI at all.
+                stage('Production-flavor unit tests') {
+                    when { expression { env.FLAVOR == 'production' } }
+                    steps {
+                        sh './gradlew testProductionDebugUnitTest'
+                    }
+                }
+
+                // Both tasks, deliberately. `lint<Flavor>Debug` exists ONLY in the three modules
+                // that carry the environment dimension (:app, :core:network, :feature:auth), so
+                // running it alone would quietly stop linting the other 18. `lint` covers every
+                // module at its default variant; `lint<Flavor>Debug` covers the branch's flavor in
+                // the three that have one. On develop the two resolve to the same work and Gradle
+                // does it once; on main those three are linted twice, which costs a little time
+                // and misses nothing.
+                stage('Lint') {
+                    steps {
+                        sh "./gradlew lint lint${env.FLAVOR_TASK}Debug"
+                    }
+                }
+
+                // Root-level, not :app-only, so the two flavored libraries are assembled as well.
+                // The 18 flavor-less modules have no such task and are compiled anyway, as :app's
+                // dependencies.
+                stage('Assemble debug APK') {
+                    steps {
+                        sh "./gradlew assemble${env.FLAVOR_TASK}Debug"
+                    }
+                }
+
+                // The variant that actually ships, compiled on every push and pull request rather
+                // than only inside the publish stage — R8 and resource shrinking break builds that
+                // assemble cleanly in debug, and finding that out during a release is finding out
+                // too late.
+                //
+                // No keystore is needed: :app attaches a signingConfig only when KEYSTORE_FILE and
+                // friends are set, so this produces an unsigned artifact instead of failing. It
+                // does run R8, so it is the slowest stage in the build.
+                stage('Assemble release APK') {
+                    steps {
+                        sh "./gradlew assemble${env.FLAVOR_TASK}Release"
+                    }
+                }
+
+                // Both gates below run on pull requests only, to develop and to main alike.
+                //
+                // Every merge into develop publishes to Play, and Play rejects an upload whose
+                // versionCode is not higher than the last one. So every pull request has to raise
+                // appVersionCode and bring its own CHANGELOG block. This replaces the old
+                // guarantee from GITHUB_RUN_NUMBER: the number is manual now, so the increase is
+                // verified, not assumed.
+                stage('Version and CHANGELOG') {
+
+                    when { expression { env.IS_PR == 'true' } }
+
+                    stages {
+
+                        stage('versionCode must increase') {
+                            steps {
+                                withCredentials([usernamePassword(
+                                    credentialsId: 'github-token',
+                                    usernameVariable: 'GH_USER',
+                                    passwordVariable: 'GH_TOKEN',
+                                )]) {
+                                    sh '''#!/usr/bin/env bash
+set -euo pipefail
+
+# The checkout carried its credentials in GIT_ASKPASS, and that is gone by the time this
+# step runs: against a private repository a bare `git fetch origin` asks for a username on
+# a terminal that does not exist, and dies with "could not read Username". The token is
+# handed over explicitly, and the refspec is written out because `git fetch <url> <branch>`
+# updates FETCH_HEAD and nothing else — the comparison below reads origin/<target>.
+REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
+git fetch --no-tags "$REMOTE" "+$CHANGE_TARGET:refs/remotes/origin/$CHANGE_TARGET"
+
+HEAD_CODE="$(./gradlew -q printAppVersion | tail -n 1 | awk '{print $2}')"
+
+# The base branch may not have build_info.gradle.kts yet on the first release.
+BASE_CODE="$(git show "origin/$CHANGE_TARGET:build_info.gradle.kts" 2>/dev/null \\
+  | grep -oP 'extra\\["appVersionCode"\\]\\s*=\\s*\\K[0-9]+' || true)"
+BASE_CODE="${BASE_CODE:-0}"
+
+echo "versionCode on $CHANGE_TARGET: $BASE_CODE"
+echo "versionCode on PR   : $HEAD_CODE"
+
+if [ "$HEAD_CODE" -le "$BASE_CODE" ]; then
+  echo "ERROR: versionCode must increase. Play rejects any upload whose versionCode is not higher than the last one."
+  echo "Raise appVersionCode in build_info.gradle.kts, and add a matching block at the top of CHANGELOG."
+  exit 1
+fi
+'''
+                                }
+                            }
+                        }
+
+                        // printChangelogSection fails hard when there is no block for this
+                        // versionCode, or when the versionName next to it disagrees with
+                        // build_info.gradle.kts. The same task later fills the GitHub Release, so
+                        // passing here also proves the notes can be read. This is what makes
+                        // "every task is recorded" actually happen.
+                        stage('CHANGELOG block must exist and match') {
+                            steps {
+                                sh './gradlew -q printChangelogSection'
+                            }
+                        }
+                    }
+                }
+
+                // ---------------------------------------------------------------------------
+                // Everything below publishes, so none of it runs on a pull request.
+                //
+                // "Production" in the task names is the FLAVOR name, not a Play Store track.
+                //
+                // The two branches reach Play by different routes, and that is deliberate:
+                //
+                //   develop  uploads a new bundle to alpha.
+                //   main     uploads nothing. It PROMOTES the artifact alpha already holds.
+                //
+                // main cannot upload, because the versionCode it carries went to alpha from the
+                // develop run of the very same commit, and Play refuses a versionCode it has seen
+                // before. Promotion is also the better answer on its own terms: what users receive
+                // is then the exact bundle the testers have been running, not a recompilation
+                // nobody has opened.
+                // ---------------------------------------------------------------------------
+
+                stage('Publish the bundle to Play track alpha') {
+
+                    when {
+                        allOf {
+                            expression { env.IS_PR != 'true' }
+                            branch 'develop'
+                        }
+                    }
+
+                    steps {
+                        withCredentials([
+                            file(credentialsId: 'android-release-keystore', variable: 'KEYSTORE_FILE'),
+                            string(credentialsId: 'android-keystore-password', variable: 'KEYSTORE_PASSWORD'),
+                            string(credentialsId: 'android-key-alias', variable: 'KEY_ALIAS'),
+                            string(credentialsId: 'android-key-password', variable: 'KEY_PASSWORD'),
+                            file(credentialsId: 'play-service-account-json', variable: 'PLAY_JSON'),
+                        ]) {
+                            // Gradle Play Publisher reads the service account from the
+                            // environment, and the environment is assembled inside the shell — so
+                            // the key never passes through a Groovy variable and never reaches the
+                            // build log.
+                            sh '''#!/usr/bin/env bash
+set -euo pipefail
+export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
+export PLAY_TRACK=alpha
+./gradlew publishProductionReleaseBundle
+'''
+                        }
+                    }
+                }
+
+                stage('Promote the alpha artifact to production') {
+
+                    when {
+                        allOf {
+                            expression { env.IS_PR != 'true' }
+                            branch 'main'
+                        }
+                    }
+
+                    steps {
+                        withCredentials([
+                            file(credentialsId: 'android-release-keystore', variable: 'KEYSTORE_FILE'),
+                            string(credentialsId: 'android-keystore-password', variable: 'KEYSTORE_PASSWORD'),
+                            string(credentialsId: 'android-key-alias', variable: 'KEY_ALIAS'),
+                            string(credentialsId: 'android-key-password', variable: 'KEY_PASSWORD'),
+                            file(credentialsId: 'play-service-account-json', variable: 'PLAY_JSON'),
+                        ]) {
+                            // main builds the bundle and then throws it away. The build earns its
+                            // place for one reason: the R8 mapping.txt archived in post{}. It is
+                            // the same commit, the same tree and the same pinned toolchain the
+                            // develop run compiled, so the mapping matches the artifact actually
+                            // being promoted.
+                            //
+                            // Promote, do not upload.
+                            //
+                            // promoteProductionReleaseArtifact, NOT the flagless promoteArtifact:
+                            // the latter is documented as "Promotes a release for all variants",
+                            // which would drag the DevelopmentRelease variant along, and
+                            // com.simsdig.app.dev does not exist on Play.
+                            //
+                            // --release-status completed, not a staged rollout. Play Console:
+                            // "Staged rollouts can only be used for app updates, not when
+                            // publishing an app for the first time", and the production track has
+                            // never held a release. Once one is live, this becomes
+                            //
+                            //     --release-status inProgress --user-fraction 0.2
+                            //
+                            // and the remainder is raised by hand in Play Console (20% → 50% → 100%).
+                            //
+                            // The artifact promoted is whatever alpha holds LAST. Nothing may be
+                            // merged into develop between cutting the release and merging into
+                            // main, or the wrong build is what reaches users while the tag and
+                            // CHANGELOG describe another one.
+                            sh '''#!/usr/bin/env bash
+set -euo pipefail
+
+./gradlew bundleProductionRelease
+
+export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
+./gradlew promoteProductionReleaseArtifact \\
+  --from-track alpha \\
+  --promote-track production \\
+  --release-status completed
+'''
+                        }
+                    }
+                }
+
+                // The build history is always written on develop, including for builds that came
+                // from main, so that main never takes a direct commit and the two branches never
+                // diverge. main picks the history up at the next release merge.
+                //
+                // The track recorded here has to be the track the artifact actually landed on,
+                // which for main is where it was promoted to — not where it was uploaded. The
+                // history is read later to answer "which build went where", and a wrong row is
+                // worse than a missing one.
+                stage('Record build history') {
+
+                    // Only the two branches that publish write history. A feature branch builds
+                    // for its own sake — it has sent nothing to Play, so it has nothing to record,
+                    // and a push to develop from it would be a commit nobody asked for.
+                    when {
+                        allOf {
+                            expression { env.IS_PR != 'true' }
+                            anyOf {
+                                branch 'develop'
+                                branch 'main'
+                            }
+                        }
+                    }
+
+                    steps {
+                        withCredentials([usernamePassword(
+                            credentialsId: 'github-token',
+                            usernameVariable: 'GH_USER',
+                            passwordVariable: 'GH_TOKEN',
+                        )]) {
+                            sh '''#!/usr/bin/env bash
+set -euo pipefail
+
+TRACK=alpha
+if [ "$BRANCH_NAME" = "main" ]; then TRACK=production; fi
+
+# Through the tokenised remote, not a bare `origin`: the checkout's credentials lived in
+# GIT_ASKPASS and are gone by now, so against a private repository a bare fetch asks for a
+# username on a terminal that does not exist. The refspec is written out because
+# `git fetch <url> <branch>` updates FETCH_HEAD and leaves origin/develop untouched — and
+# origin/develop is exactly what the next line checks out.
+REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
+git fetch --no-tags "$REMOTE" "+develop:refs/remotes/origin/develop"
+git checkout -B ci-history origin/develop
+
+./gradlew recordBuild \\
+  -Ptrack="$TRACK" \\
+  -Pvariant=productionRelease \\
+  -Pcommit="$GIT_COMMIT" \\
+  -PbuildSource="Jenkins #$BUILD_NUMBER"
+
+if git diff --quiet -- BUILD_HISTORY.md; then
+  echo "No history change."
+  exit 0
+fi
+
+VERSION="$(./gradlew -q printAppVersion | tail -n 1)"
+git config user.name  "jenkins[bot]"
+git config user.email "jenkins@sman1samarinda.sch.id"
+git add BUILD_HISTORY.md
+git commit -m "chore(build): record build ${VERSION} in the history [skip ci]"
+
+# The [skip ci] marker in that subject is what the Context stage reads to stop this push
+# from starting another build. Rebase once in case another push got in first.
+git push "$REMOTE" HEAD:develop || {
+  git pull --rebase "$REMOTE" develop
+  git push "$REMOTE" HEAD:develop
+}
+'''
+                        }
+                    }
+                }
+
+                // Re-running a build is normal. An overwritten tag would make the release history
+                // lie, so this stage stops successfully when the tag already exists.
+                //
+                // The R8 mapping.txt had never been archived anywhere before this migration.
+                // Without it, crash stack traces from an older version can no longer be read, so
+                // it is attached to the Release when the build produced one. A missing mapping is
+                // tolerated and said out loud: a promotion that already reached users must not be
+                // undone by an archiving problem.
+                stage('Tag and GitHub Release') {
+
+                    when {
+                        allOf {
+                            expression { env.IS_PR != 'true' }
+                            branch 'main'
+                        }
+                    }
+
+                    steps {
+                        withCredentials([usernamePassword(
+                            credentialsId: 'github-token',
+                            usernameVariable: 'GH_USER',
+                            passwordVariable: 'GH_TOKEN',
+                        )]) {
+                            sh '''#!/usr/bin/env bash
+set -euo pipefail
+
+# The record-build stage left the workspace on develop; the version and the notes have to be
+# read from the commit that is being released.
+git checkout --detach "$GIT_COMMIT"
+
+read -r NAME CODE <<< "$(./gradlew -q printAppVersion | tail -n 1)"
+TAG="v$NAME"
+
+# Same reason as the fetch in the stage above: `origin` alone has no credentials here.
+REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
+git fetch --tags --quiet "$REMOTE"
+if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+  echo "Tag $TAG already exists, nothing to do."
+  exit 0
+fi
+
+./gradlew -q printChangelogSection > release-notes.md
+
+git config user.name  "jenkins[bot]"
+git config user.email "jenkins@sman1samarinda.sch.id"
+git tag -a "$TAG" -m "SIMSDIG Android $NAME (versionCode $CODE)"
+
+git push "$REMOTE" "$TAG"
+
+# gh is not installed on the build node and the REST API needs no extra package, so the
+# Release is created with curl and jq.
+BODY="$(jq -Rs . < release-notes.md)"
+RELEASE_ID="$(curl -sS -X POST \\
+  -H "Authorization: Bearer $GH_TOKEN" \\
+  -H "Accept: application/vnd.github+json" \\
+  "https://api.github.com/repos/${REPO_SLUG}/releases" \\
+  -d "{\\"tag_name\\":\\"$TAG\\",\\"name\\":\\"$NAME ($CODE)\\",\\"body\\":$BODY}" \\
+  | jq -r '.id')"
+
+if [ -z "$RELEASE_ID" ] || [ "$RELEASE_ID" = "null" ]; then
+  echo "ERROR: the GitHub Release was not created. The tag $TAG is already pushed, so create the Release by hand."
+  exit 1
+fi
+
+MAPPING="app/build/outputs/mapping/productionRelease/mapping.txt"
+if [ -f "$MAPPING" ]; then
+  curl -sS -X POST \\
+    -H "Authorization: Bearer $GH_TOKEN" \\
+    -H "Content-Type: text/plain" \\
+    --data-binary "@$MAPPING" \\
+    "https://uploads.github.com/repos/${REPO_SLUG}/releases/${RELEASE_ID}/assets?name=mapping-${TAG}.txt" \\
+    > /dev/null
+  echo "mapping.txt attached to $TAG."
+else
+  echo "WARNING: mapping.txt not found, so the Release was created without an attachment."
+fi
+'''
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+
+        always {
+            script {
+                if (env.CI_SKIP == 'true') {
+                    return
+                }
+
+                // Reporting only, never a gate — which is why each of these is allowed to fail on
+                // its own. A reporter outage, or a plugin not yet installed, must not turn a green
+                // build red or hold up a release that already reached Play.
+
+                // A red build should name the test that broke it. allowEmptyResults, because a
+                // build that failed before the test task ran has no XML to publish and that is not
+                // a second failure.
+                try {
+                    junit allowEmptyResults: true, testResults: '**/build/test-results/**/TEST-*.xml'
+                } catch (err) {
+                    echo "WARNING: could not publish the test results: ${err}"
+                }
+
+                // Kover writes the JaCoCo XML schema, so the Coverage plugin reads it unchanged.
+                // Both minimums stay unset because the first baseline is ~6% and a threshold
+                // picked before one exists only teaches everyone to lower it. The percentage shown
+                // is INSTRUCTION coverage, the same counter the GitHub comment reported; Kover's
+                // own HTML counts LINES and reads higher (4.67% vs 5.64% at versionCode 141).
+                try {
+                    recordCoverage(
+                        tools: [[parser: 'JACOCO', pattern: 'build/reports/kover/reportCoverage.xml']],
+                        sourceCodeRetention: 'LAST_BUILD',
+                    )
+                } catch (err) {
+                    echo "WARNING: could not publish the coverage report: ${err}"
+                }
+
+                // Archived on pull requests only, because that is when someone actually downloads
+                // the APK. The flavor follows the target branch, and the name says which one it
+                // is: a reviewer on a pull request into main needs the production APK — the one
+                // that talks to the live server and offers only the live school — not a staging
+                // build wearing the same file name.
+                if (env.IS_PR == 'true') {
+                    archiveArtifacts(
+                        artifacts: "app/build/outputs/apk/${env.FLAVOR}/debug/*.apk",
+                        allowEmptyArchive: true,
+                        fingerprint: true,
+                    )
+                }
+
+                // Kept for the same reason the GitHub run kept it: without the mapping, crash
+                // stack traces from this version can no longer be read.
+                if (env.BRANCH_NAME == 'main' && env.IS_PR != 'true') {
+                    archiveArtifacts(
+                        artifacts: 'app/build/outputs/mapping/productionRelease/mapping.txt',
+                        allowEmptyArchive: true,
+                    )
+                }
+
+                archiveArtifacts(
+                    artifacts: '**/build/reports/lint-results-*.html',
+                    allowEmptyArchive: true,
+                )
+            }
+        }
+
+        cleanup {
+            // The Gradle cache lives in the agent's home, not in the workspace, so wiping the
+            // workspace costs nothing but the next checkout — and it is what keeps a stale
+            // build/outputs directory from being archived as if this build had produced it.
+            cleanWs(deleteDirs: true, notFailBuild: true)
+
+            // NOT_BUILT still leaves a row in the branch's build list, and the only commit that
+            // ever reaches it is the build-history commit this pipeline pushed itself — a row
+            // nobody will ever open. Dropping the record keeps develop's build list showing real
+            // builds only. The `[skip ci]` guard in the Context stage cannot do this on its own:
+            // by the time a Jenkinsfile runs, the build it belongs to already exists.
+            //
+            // Deleted here in `cleanup`, the last block to run, so every earlier step still saw a
+            // build that existed. `rawBuild.delete()` needs a one-time approval under Manage
+            // Jenkins → In-process Script Approval; until that is granted the call throws and the
+            // build simply stays NOT_BUILT, exactly where it was before. That is what the catch is
+            // for — a missing approval must not turn a build red.
+            script {
+                if (env.CI_SKIP == 'true') {
+                    try {
+                        currentBuild.rawBuild.delete()
+                        echo 'Build record deleted; a [skip ci] commit leaves nothing to show.'
+                    } catch (err) {
+                        echo "WARNING: could not delete the build record, leaving it NOT_BUILT: ${err}"
+                    }
+                }
+            }
+        }
+    }
+}

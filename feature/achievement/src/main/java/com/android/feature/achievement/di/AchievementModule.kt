@@ -7,6 +7,7 @@ import com.android.feature.achievement.domain.usecase.CreateAchievementUseCase
 import com.android.feature.achievement.domain.usecase.GetAchievementDetailUseCase
 import com.android.feature.achievement.domain.usecase.GetMyAchievementsUseCase
 import com.android.feature.achievement.domain.usecase.GetTeamMemberCandidatesUseCase
+import com.android.feature.achievement.domain.usecase.UpdateAchievementUseCase
 import com.android.feature.achievement.ui.create.AchievementCreateViewModel
 import com.android.feature.achievement.ui.detail.AchievementDetailViewModel
 import com.android.feature.achievement.ui.list.AchievementListViewModel
@@ -32,11 +33,14 @@ val achievementModule = module {
     factory { GetMyAchievementsUseCase(get()) }
     factory { GetAchievementDetailUseCase(get()) }
     factory { CreateAchievementUseCase(get()) }
+    factory { UpdateAchievementUseCase(get()) }
     factory { GetTeamMemberCandidatesUseCase(get()) }
 
     viewModel { AchievementListViewModel(get()) }
-    viewModel { AchievementDetailViewModel(get()) }
+    viewModel { AchievementDetailViewModel(get(), get(), get()) }
     viewModel {
-        AchievementCreateViewModel(get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")))
+        AchievementCreateViewModel(
+            get(), get(), get(), get(), get(), get(), get(), get(named("uploadOkHttpClient"))
+        )
     }
 }

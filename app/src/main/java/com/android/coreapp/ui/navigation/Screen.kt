@@ -57,6 +57,9 @@ sealed class Screen(val route: String){
     // CBT (Ujian) — student-only
     object ExamList: Screen("cbt/exam/list")
 
+    // Kartu Pelajar — student-only. Mirrors :feature:studentcard's StudentCardRoutes.CARD.
+    object StudentCard: Screen("student-card")
+
     // Class Roster (Kelola Kelas / Rombel) — admin only, manage:class
     object ClassRosterList: Screen("class-roster/list")
 
@@ -71,6 +74,10 @@ sealed class Screen(val route: String){
     // it decoded and the server decides which feature the code belonged to (AND-93). Mirrors
     // :feature:qrscan's QrScanRoutes.SCANNER.
     object QrScan: Screen("qr/scan")
+
+    // Notification inbox — a destination of its own rather than a dropdown anchored to the bell
+    // (AND-137). Registered on the root graph, so it opens full-screen over the bottom bar.
+    object NotificationList: Screen("notification/list")
 
     // Settings
     object Settings: Screen("settings")

@@ -22,4 +22,12 @@ object AchievementRoutes {
     const val DETAIL = "achievement/detail/{$ARG_ACHIEVEMENT_ID}"
 
     fun detail(achievementId: String) = "achievement/detail/$achievementId"
+
+    /**
+     * The same form as [CREATE], opened on an existing achievement. Reached from the detail screen,
+     * which is also where the "may this reader edit it at all" question is answered.
+     */
+    const val EDIT = "achievement/edit/{$ARG_ACHIEVEMENT_ID}"
+
+    fun edit(achievementId: String) = "achievement/edit/$achievementId"
 }

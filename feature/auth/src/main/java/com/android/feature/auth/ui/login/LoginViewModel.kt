@@ -3,7 +3,6 @@ package com.android.feature.auth.ui.login
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.feature.auth.BuildConfig
 import com.android.core.common.Resource
 import com.android.core.common.push.PushTokenLifecycle
 import com.android.core.common.session.SessionRepository
@@ -99,12 +98,10 @@ class LoginViewModel(
             try {
                 _uiState.update { it.copy(isLoading = true) }
 
-                // Save base URL for development flavor before fetching session
-                if (BuildConfig.IS_DEVELOPMENT) {
-                    withContext(NonCancellable) {
-                        sessionRepository.saveBaseUrl(BuildConfig.STAGING_BASE_URL)
-                    }
-                }
+                // No base url is written here, in either flavor (AND-130). The school picker is now
+                // the only place that names a server, and it saves the picked domain before this
+                // screen is ever reached — a development build that seeded staging from
+                // BuildConfig.STAGING_BASE_URL would silently overwrite that choice.
 
                 // Persist the token before get-session so AuthInterceptor attaches
                 // "Authorization: Bearer" — required for the cookieless Google sign-in path (no

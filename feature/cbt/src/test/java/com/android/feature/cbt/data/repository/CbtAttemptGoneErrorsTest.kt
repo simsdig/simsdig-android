@@ -29,18 +29,28 @@ class CbtAttemptGoneErrorsTest {
 
     private fun stamped(message: String, code: String) = "$message ($code)"
 
-    /** Every mapper for a `…/exam-attempts/{attemptId}` call. */
-    private val attemptMappers: List<Pair<String, (Int, String?) -> String>> = listOf(
+    /** The four calls that carry the student's work: a 404 they cannot read is still the end of
+     *  the attempt, because there is nowhere left to save the answers either way. */
+    private val authoritativeMappers: List<Pair<String, (Int, String?) -> String>> = listOf(
         "get" to CbtErrors::examAttemptErrorMessage,
         "autosave" to CbtErrors::saveAnswersErrorMessage,
         "submit" to CbtErrors::submitErrorMessage,
         "app-switch" to CbtErrors::appSwitchErrorMessage,
+    )
+
+    /** The five proctoring calls the runner fires and forgets. A failure here must never interrupt
+     *  the exam (AND-52/AND-53 DoD), so only an explicit registry code may end the attempt. */
+    private val fireAndForgetMappers: List<Pair<String, (Int, String?) -> String>> = listOf(
         "camera" to CbtErrors::cameraFrameErrorMessage,
         "mic" to CbtErrors::microphoneStateErrorMessage,
         "audio" to CbtErrors::audioChunkErrorMessage,
         "location" to CbtErrors::locationReportErrorMessage,
         "integrity-violation" to CbtErrors::integrityViolationErrorMessage,
     )
+
+    /** Every mapper for a `…/exam-attempts/{attemptId}` call. */
+    private val attemptMappers: List<Pair<String, (Int, String?) -> String>> =
+        authoritativeMappers + fireAndForgetMappers
 
     @Test
     fun `every attempt endpoint reports a deleted attempt as a reset`() {
@@ -102,11 +112,30 @@ class CbtAttemptGoneErrorsTest {
     }
 
     @Test
-    fun `a 404 with no error body still reads as a reset`() {
-        // A proxy's own 404, or a body the envelope can't parse: on an attempt route there is
-        // nothing else a 404 can mean, and guessing "transient" would restart the retry loop.
-        assertEquals(CbtErrors.ATTEMPT_GONE, CbtErrors.examAttemptErrorMessage(404, null))
-        assertTrue(CbtErrors.isAttemptUnreachable(CbtErrors.saveAnswersErrorMessage(404, "not json")))
+    fun `a 404 with no error body still reads as a reset on the calls that carry the answers`() {
+        // A proxy's own 404, or a body the envelope can't parse: on the GET, autosave, submit and
+        // app-switch routes there is nowhere left to save the student's work either way, so
+        // guessing "transient" would only restart a retry loop that can never succeed.
+        authoritativeMappers.forEach { (name, mapper) ->
+            assertEquals(name, CbtErrors.ATTEMPT_GONE, mapper(404, null))
+            assertTrue(name, CbtErrors.isAttemptUnreachable(mapper(404, "not json")))
+        }
+    }
+
+    @Test
+    fun `a 404 with no error body does not end the attempt from a proctoring call`() {
+        // AND-133: attemptTerminalMessage is shared by all nine mappers, so the bare-404 fallback
+        // was ending live exams — and wiping the local answers — over a route missing from the
+        // deployment or an nginx 404 on the 5s mic poll. Without a registry code naming the reset,
+        // these five have to fall through to their own branch and let the next tick carry on.
+        fireAndForgetMappers.forEach { (name, mapper) ->
+            listOf(null, "not json", "").forEach { errorBody ->
+                val message = mapper(404, errorBody)
+                assertEquals("$name/${errorBody ?: "null"}", CbtErrors.EXAM_ATTEMPT_NOT_FOUND, message)
+                assertFalse("$name/${errorBody ?: "null"}", CbtErrors.isAttemptUnreachable(message))
+                assertFalse("$name/${errorBody ?: "null"}", CbtErrors.isAttemptGone(message))
+            }
+        }
     }
 
     @Test

@@ -2,6 +2,151 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 171
+Version Name : 2.1.1
+
+Release 2.1.1 — carrying versionCodes 152 to 170.
+
+- AND-106 Kartu Pelajar on Beranda for students: the front and the back as two full-width cards, each opened full-screen where it turns on its side and pinches open for the small print, downloadable as a PDF, and the server's own list of what is still missing when the card is locked
+- AND-137, AND-136 Notifications on a page of their own — it scrolls and loads by itself, pulls down to refresh and asks before emptying the inbox — with the unread counter drawn as a round badge at every system font size
+- AND-99 Prestasi follows the tightened rules: a documentation photo is required and can no longer be removed, a certificate is optional and only a verifier may clear it, the date picker offers the last three years through today, and an existing prestasi can now be edited from its detail page
+- AND-143 Layanan Utama on Beranda redrawn: every service tile carries its own icon colour that holds in light and dark mode, Presensi is a fingerprint rather than a QR code, and the tiles are larger and rounder with labels on one line
+- AND-145 A short note about what changed the first time the app is opened after an update, shown once and only for releases that have something to announce; a fresh install goes straight to Beranda as before
+- AND-114 The date picker painted on the app's own surface colour, so its day numbers, weekday labels and year list stay readable in dark mode
+- AND-134 The Kuis stat on the course Ringkasan counted from the same list Pembelajaran shows, so an unpublished quiz is no longer announced on one tab and missing from the other
+- AND-133 Staying in the exam when a proctoring request fails for a reason that is not a reset, instead of ending the session and losing the answers already written
+- AND-144 No crash when a PDF preview is closed while its pages are still loading, and a page that fails to draw stays blank instead of blanking every page after it
+- AND-130, AND-131 Only the school this build can actually sign into is offered, and the app no longer asks for access to every photo on the device
+- AND-132, AND-135, AND-138, AND-139, AND-142 Build and CI: everything built, tested and published from our own Jenkins server, GitHub Actions taken down for good, every release recorded in the build history and tagged again, the build list showing real builds only, and a development build able to point at a Core server on the LAN (nothing changes in the app)
+
+========================================================
+
+Version Code : 170
+Version Name : 2.1.0
+
+- AND-145 Greet the user with a short note about what changed the first time they open the app after an update, shown once and only for releases that have something worth announcing; a fresh install goes straight to Beranda as before
+
+========================================================
+
+Version Code : 169
+Version Name : 2.1.0
+
+- AND-144 Stop the app crashing when a PDF preview is closed while its pages are still loading, and let a page that fails to draw stay blank instead of blanking every page after it
+
+========================================================
+
+Version Code : 168
+Version Name : 2.1.0
+
+- AND-143 Redraw the Layanan Utama grid on Beranda: every service now has one icon colour of its own that stays the same in light and dark mode, instead of borrowing status colours that left Jadwal, Ekskul and Peminjaman Ruangan looking grey or disabled; Presensi is a fingerprint rather than a QR code; the tiles are larger, rounder and no longer dissolve into the background in dark mode; and labels sit on one line, with Peminjaman Ruangan shortened to Ruangan
+
+========================================================
+
+Version Code : 166
+Version Name : 2.1.0
+
+- AND-99 Apply the tightened achievement rules: a documentation photo is now required to file a prestasi and can no longer be left off, a certificate is optional and no longer blocks submitting when there is none, the date picker only offers the last three years through today, and an existing prestasi can now be edited from its detail page — where the photo may be replaced but not removed, the certificate may be removed only by a verifier, and a record filed before these rules still saves with its old photo and date left as they are
+
+========================================================
+
+Version Code : 165
+Version Name : 2.1.0
+
+- AND-142 Offer the LAN Core server as a second school in the development build, so a test build can be pointed at a work-in-progress backend without rebuilding it
+
+========================================================
+
+Version Code : 164
+Version Name : 2.1.0
+
+- AND-106 Add Kartu Pelajar to the Layanan Utama grid on Beranda for students: a screen showing the front and the back as two full-width cards, cut from the one two-up sheet Core prints, each tapped to open full-screen where it turns on its side to fill the long edge and pinches open for the small print, a PDF download that lands in the Download folder and opens without the app, and the server's own list of what is still missing when the card is locked
+
+========================================================
+
+Version Code : 163
+Version Name : 2.1.0
+
+- AND-139 Take the retired GitHub Actions setup down for good: its stored signing keys and Play service account are deleted, its leftover 6.36 GB of build cache and old run history are cleared, and Actions itself is switched off so nothing can publish to the Play Store alongside Jenkins
+
+========================================================
+
+Version Code : 162
+Version Name : 2.1.0
+
+- Drop the empty "Skipped — [skip ci]" build from the develop build list instead of leaving a row nobody can open, so the list shows real builds only
+
+========================================================
+
+Version Code : 161
+Version Name : 2.1.0
+
+- AND-114 Draw the date picker on the app's own surface colour instead of a fixed white sheet, so in dark mode the day numbers, weekday labels and year list stay readable instead of sitting near-white on white
+
+========================================================
+
+Version Code : 160
+Version Name : 2.1.0
+
+- AND-138 Record every Jenkins release in the build history again, and let a production build reach its tag and GitHub Release instead of stopping one step short
+
+========================================================
+
+Version Code : 159
+Version Name : 2.1.0
+
+- AND-135 Leave Jenkins as the only build server, so a merge is no longer built and shipped twice over and two racing jobs can no longer write the same release into the build history
+
+========================================================
+
+Version Code : 158
+Version Name : 2.1.0
+
+- AND-137 Open notifications on a page of their own instead of a small list hanging off the bell, so the list scrolls and loads by itself, can be pulled down to refresh, and asks before emptying the inbox
+
+========================================================
+
+Version Code : 157
+Version Name : 2.1.0
+
+- AND-136 Draw the unread notification counter as a round badge instead of a stretched oval, at every system font size
+
+========================================================
+
+Version Code : 156
+Version Name : 2.1.0
+
+- AND-134 Count the Kuis stat on the course Ringkasan from the same list Pembelajaran shows, so an unpublished quiz is no longer announced on one tab and missing from the other
+
+========================================================
+
+Version Code : 155
+Version Name : 2.1.0
+
+- AND-132 Build, test and publish from our own Jenkins server instead of GitHub-hosted runners, so a release no longer depends on GitHub's runner availability, artifact quota or cache limit
+
+========================================================
+
+Version Code : 154
+Version Name : 2.1.0
+
+- AND-133 Stay in the exam when a proctoring request fails for a reason that is not a reset, instead of ending the session and losing the answers already written
+
+========================================================
+
+Version Code : 153
+Version Name : 2.1.0
+
+- AND-131 Stop asking for access to every photo on the device; picking a photo already goes through the Android photo picker
+
+========================================================
+
+Version Code : 152
+Version Name : 2.1.0
+
+- AND-130 Only offer the school this build can actually sign into, so the staging server is no longer on the list in the Play Store app
+
+========================================================
+
 Version Code : 151
 Version Name : 2.1.0
 

@@ -4,7 +4,9 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.designsystem.components.toast.ToastType
+import com.android.coreapp.BuildConfig
 import com.android.coreapp.ui.navigation.Screen
+import com.android.coreapp.ui.screen.home.whatsnew.WhatsNewContent
 import com.android.core.common.Constant
 import com.android.core.common.Resource
 import com.android.core.common.SchoolProvider
@@ -12,6 +14,7 @@ import com.android.core.common.access.Ability
 import com.android.core.common.access.Access
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.user.model.UserType
+import com.android.core.common.session.AuthPreferences
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.GetSessionUseCase
 import com.android.core.common.session.SignOutUseCase
@@ -38,7 +41,8 @@ class HomeViewModel(
     private val getAttendanceConfigUseCase: GetAttendanceConfigUseCase,
     private val getSchoolSettingsUseCase: GetSchoolSettingsUseCase,
     private val getAnnouncementsUseCase: GetAnnouncementsUseCase,
-    private val getSchedulesUseCase: GetSchedulesUseCase
+    private val getSchedulesUseCase: GetSchedulesUseCase,
+    private val authPreferences: AuthPreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -48,6 +52,49 @@ class HomeViewModel(
     val effect = _effect.receiveAsFlow()
 
     private var lastAttendanceFetchTime: Long = 0L
+
+
+    /**
+     * Decides whether this launch owes the user a release note, and remembers where they stand
+     * either way.
+     *
+     * Three things have to be true, and each rules out a case that would otherwise annoy someone:
+     *
+     *  - **This build has a note.** Presence in [WhatsNewContent] is the marker; versionCode rises
+     *    on every pull request here, so "the number went up" is not an announcement.
+     *  - **They have run an older build before.** A stored versionCode is the only evidence of that.
+     *    Absent, this is a fresh install: record silently and show nothing, because release notes
+     *    for a version someone never ran are noise.
+     *  - **They have not already closed this one.** Stored code below the current one, so a user who
+     *    skips a release entirely (166 straight to 170) is greeted by 170's note, not by 167's.
+     *
+     * Called from [syncSession] once the session has actually been validated, never merely
+     * because Beranda composed - see the comment there.
+     */
+    private fun checkWhatsNew() {
+        viewModelScope.launch {
+            val seenVersion = authPreferences.getWhatsNewSeenVersion()
+            val currentVersion = BuildConfig.VERSION_CODE
+
+            if (seenVersion == null) {
+                // Fresh install. Claim the current version so the *next* update is an update.
+                authPreferences.saveWhatsNewSeenVersion(currentVersion)
+                return@launch
+            }
+
+            if (seenVersion >= currentVersion) return@launch
+
+            val release = WhatsNewContent.current()
+            if (release == null) {
+                // Nothing to announce for this build, but they are on it now - move the marker so a
+                // later release does not replay every note between here and there.
+                authPreferences.saveWhatsNewSeenVersion(currentVersion)
+                return@launch
+            }
+
+            _uiState.update { it.copy(whatsNew = release) }
+        }
+    }
 
     /** A permission a home widget's destination needs, and the feature name to name in the toast. */
     private data class WidgetGate(val access: Access, val label: String)
@@ -118,6 +165,11 @@ class HomeViewModel(
             val isSessionValid = validateSession()
             if (isSessionValid) {
                 getDataCurrentUser()
+                // Only once the session is known good. Reaching Beranda is not the same as
+                // being signed in: a dead session still composes this screen for as long as
+                // it takes to be bounced to login, and marking the release seen there would
+                // spend the note on someone who never saw it.
+                checkWhatsNew()
             }
         }
     }
@@ -225,6 +277,15 @@ class HomeViewModel(
             is HomeEvent.OnAnnouncementClick -> {
                 viewModelScope.launch {
                     _effect.trySend(HomeEffect.NavigateTo(Screen.AnnouncementDetail.createRoute(event.slug)))
+                }
+            }
+            is HomeEvent.DismissWhatsNew -> {
+                // Written on dismissal rather than on display, so a note the user never actually
+                // saw - the app killed while it was opening - is still owed to them next time.
+                val release = _uiState.value.whatsNew ?: return
+                _uiState.update { it.copy(whatsNew = null) }
+                viewModelScope.launch {
+                    authPreferences.saveWhatsNewSeenVersion(release.versionCode)
                 }
             }
             is HomeEvent.OnSeeAllAnnouncements -> {

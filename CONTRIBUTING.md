@@ -19,19 +19,19 @@ your own format.
         │   commit: type(scope): description
         │   versionCode +1  +  one new block on top of CHANGELOG
         ▼
-  PR to develop ──[ CI: build + version-and-changelog ]──► SQUASH merge ──► delete branch
+  PR to develop ──[ Jenkins: build + Version and CHANGELOG ]──► SQUASH merge ──► delete branch
         │
         ▼
-  push develop ──[ CI: build → Play track alpha ]──► closed testing
+  push develop ──[ Jenkins: build → Play track alpha ]──► closed testing
         │                                     └──► recordBuild → BUILD_HISTORY.md
         ▼
   cut release  (versionName + versionCode + one CHANGELOG block, one commit)
         │
         ▼
-  PR develop → main ──[ CI: build + version-and-changelog ]──► MERGE COMMIT (--no-ff)
+  PR develop → main ──[ Jenkins: build + Version and CHANGELOG ]──► MERGE COMMIT (--no-ff)
         │
         ▼
-  push main ──[ CI: PROMOTE the alpha artifact → production ]──► users
+  push main ──[ Jenkins: PROMOTE the alpha artifact → production ]──► users
                                           └──► tag vX.Y.Z + GitHub Release
 ```
 
@@ -50,6 +50,7 @@ your own format.
 | `CHANGELOG` | release notes, one block per `versionCode`; the GitHub Release body is read from here | by hand, every PR |
 | `BUILD_HISTORY.md` | history of every published build | **automatic** (`recordBuild`) — do not edit |
 | `app/src/main/play/release-notes/id-ID/default.txt` | the "What's new" text testers and users read in Play, in Indonesian, max 500 characters | by hand, when you cut a release |
+| `Jenkinsfile` | the whole pipeline — every gate, publish, history and tag step | by hand, when the process changes |
 
 > The old `.docs/RELEASE_NOTES.md` was deleted; its content (releases 2.0.0–2.1.0) moved into
 > `CHANGELOG`. Do not create it again — release notes live in one place only.
@@ -226,18 +227,19 @@ How to write the lines:
 - `Version Code : <n>` and `Version Name : <x.y.z>` are parsed by Gradle. Keep exactly that spelling
   and spacing, or the block will not be found.
 
-Check it before you push — `./gradlew -q printChangelogSection` must print your lines. CI runs the
-same task, plus the versionCode check, on every PR (job `version-and-changelog`). There is no
+Check it before you push — `./gradlew -q printChangelogSection` must print your lines. Jenkins runs the
+same task, plus the versionCode check, on every PR (stage `Version and CHANGELOG`). There is no
 exemption label: every PR publishes, so every PR needs both edits.
 
-**Expect a coverage comment.** Every PR gets one comment titled **Code Coverage**, edited in place on
-each push, with two numbers: coverage of the whole project and coverage of the lines this PR changed.
-It is a note, not a gate — nothing about it can turn the `build` job red. See
+**The coverage numbers are on the Jenkins build page, not on the PR.** Nothing is posted as a
+comment. Open the build for your PR and read the **Coverage** trend the pipeline records from the
+Kover report. It is a note, not a gate — nothing about it can turn the build red. See
 [Code coverage](#code-coverage) for what the numbers mean and how to move them.
 
 Before you ask for review: run the app yourself, read your own diff again, and make sure the branch
-has no conflict with `develop`. The debug APK from the PR build is attached to the run as the
-artifact `app-development-debug` (kept 5 days) if a reviewer wants to try it.
+has no conflict with `develop`. The debug APK of the PR's flavor is archived on the Jenkins build
+page (`app/build/outputs/apk/<flavor>/debug/*.apk`) if a reviewer wants to try it — on pull requests
+only, because that is when someone actually downloads it.
 
 ---
 
@@ -247,7 +249,7 @@ artifact `app-development-debug` (kept 5 days) if a reviewer wants to try it.
 |---|---|
 | **Squash merge**, always | One ticket = one commit on `develop`. WIP history ("fix typo", "try again") stays out, and reverting one feature is one revert. |
 | **Delete the branch** after the merge | A squashed branch already exists inside `develop` in another shape. Keeping it only fills the branch list with junk. |
-| **No direct push** to `develop` | Everything goes through a PR, so the build and the version-and-changelog check cannot be skipped. |
+| **No direct push** to `develop` | Everything goes through a PR, so the build and the Version and CHANGELOG gate cannot be skipped. |
 
 Right now 13 stale `AND-*` branches sit in local checkouts, because this delete step was never done.
 Clean up from time to time:
@@ -300,12 +302,14 @@ Every push to `develop` (that is, every merged PR) is built and uploaded to Play
 
 How to confirm it really shipped:
 
-1. **GitHub → Actions** → the run for that push. Job `build` green, then job `release` green.
+1. **Jenkins** (`http://10.3.0.13:8080`) → the Multibranch job → branch `develop` → the build for
+   that push. Stage *Publish the bundle to Play track alpha* green.
 2. **Play Console → Testing → Closed testing** → track alpha. The new release appears as
    `<versionName> (<versionCode>)`, e.g. `2.1.0 (137)`.
-3. **`BUILD_HISTORY.md`** on `develop` gets one more row (written by job `record-build`).
+3. **`BUILD_HISTORY.md`** on `develop` gets one more row, its Source reading `Jenkins #<n>` (written
+   by stage *Record build history*).
 
-If the publish job ever fails with a versionCode complaint, a PR reached `develop` without raising
+If the publish stage ever fails with a versionCode complaint, a PR reached `develop` without raising
 `appVersionCode` — see step 5.
 
 ---
@@ -346,8 +350,8 @@ is an ordinary PR with one extra move: `versionName` changes too.
 Once the release-cut commit is on `develop`, open a PR from `develop` to `main`.
 
 - Title: `chore(release): release 2.2.0 (145)`.
-- The **`version-and-changelog`** check must be green — the same job as on every other PR, only here
-  it compares against `main` (see [CI jobs](#ci-jobs)).
+- The **Version and CHANGELOG** stage must be green — the same gate as on every other PR, only here
+  it compares against `main` (see [CI stages](#ci-stages)).
 - **Merge with a merge commit (`--no-ff`), NOT a squash.**
 
 Why is this different from a feature PR? A squash creates a new commit with a new sha. If `main` is
@@ -376,14 +380,14 @@ tree, same pinned toolchain as the `develop` run, so the mapping describes the a
 promoted. The bundle itself is thrown away — it is never sent anywhere.
 
 **No tag is ever created by hand.** If you need a tag, fix the flow. Do not run `git tag` yourself —
-a manual tag will differ from the one job `tag-and-release` uses. That job is safe to re-run: if the
-tag already exists, it stops without overwriting anything.
+a manual tag will differ from the one stage *Tag and GitHub Release* uses. That stage is safe to
+re-run: if the tag already exists, it stops without overwriting anything.
 
 How to confirm:
 
 | Check | Where |
 |---|---|
-| Promotion & tag green | GitHub → Actions, the run for the push to `main` |
+| Promotion & tag green | Jenkins → the Multibranch job → branch `main` → the build for that push |
 | Tag & release appear | GitHub → Releases, `v2.1.0` with the CHANGELOG content |
 | Bundle reached production | Play Console → Production, the release named `<versionName> (<versionCode>)` — the same pair `./gradlew -q printAppVersion` prints |
 
@@ -393,7 +397,7 @@ Tester tracks upload as `COMPLETED` — full rollout, because testers need every
 only thing the `play {}` block in `app/build.gradle.kts` decides, and it applies to the `alpha`
 upload from `develop`.
 
-The rollout to the public is decided by the **release job**, on the promotion, not here:
+The rollout to the public is decided by the **promote stage**, on the promotion, not here:
 
 ```
 --release-status inProgress --user-fraction 0.2
@@ -408,9 +412,9 @@ reviews the bundle before it really goes live, so "published" on GitHub is not t
 
 > **The first release to production has no brake.** Play Console: *"Staged rollouts can only be used
 > for app updates, not when publishing an app for the first time."* Until `production` holds a
-> release, the job passes `--release-status completed` and the release goes out in full. Changing it
-> to the staged form above is the first thing to do after the first release lands — the line in
-> `.github/workflows/android-ci.yml` says so too.
+> release, the stage passes `--release-status completed` and the release goes out in full. Changing
+> it to the staged form above is the first thing to do after the first release lands — the line in
+> `Jenkinsfile` says so too.
 
 ---
 
@@ -441,8 +445,8 @@ SemVer in this project:
 | **MINOR** (2.`2`.0) | new feature |
 | **PATCH** (2.1.`1`) | fixes |
 
-Job `version-and-changelog` enforces both halves on every PR — see [CI jobs](#ci-jobs). The two files
-must never disagree.
+Stage *Version and CHANGELOG* enforces both halves on every PR — see [CI stages](#ci-stages). The two
+files must never disagree.
 
 ---
 
@@ -476,10 +480,41 @@ the real list.
 
 The two flavors:
 
-| Flavor | applicationId | versionName | Used for |
+| Flavor | applicationId | versionName | Server | Built by | Used for |
+|---|---|---|---|---|---|
+| `development` | `com.simsdig.app.dev` | `2.1.0-dev` | staging, always | `develop` | daily builds / local testing |
+| `production` | `com.simsdig.app` | `2.1.0` | whichever school is picked | `main` | everything uploaded to Play (alpha **and** production) |
+
+### Each branch compiles its own flavor
+
+Stage *Context* derives the variants from the branch — `CHANGE_TARGET` on a pull request (the
+**target**, not the source), `BRANCH_NAME` on a push:
+
+| Branch | assembled | linted | extra tests |
 |---|---|---|---|
-| `development` | `com.simsdig.app.dev` | `2.1.0-dev` | daily builds / local testing |
-| `production` | `com.simsdig.app` | `2.1.0` | everything uploaded to Play (alpha **and** production) |
+| `develop` | `developmentDebug`, `developmentRelease` | `lintDevelopmentDebug` + whole-project `lint` | — |
+| `main` | `productionDebug`, `productionRelease` | `lintProductionDebug` + whole-project `lint` | `testProductionDebugUnitTest` |
+
+Three things follow from that, and each of them is the point:
+
+- The pull-request APK carries the flavor of the branch it is going into, and its artifact name says
+  which (`app-development-debug` / `app-production-debug`). It used to be hardcoded to development,
+  so a reviewer on a PR into `main` downloaded the wrong app.
+- The release variant is compiled on every push and pull request, not only inside the publish stage.
+  R8 and resource shrinking break builds that assemble cleanly in debug; no keystore is needed
+  because `:app` attaches a `signingConfig` only when `KEYSTORE_FILE` and friends are set, so the
+  artifact comes out unsigned instead of the build failing.
+- `lint<Flavor>Debug` is run **alongside** plain `lint`, never instead of it: that task exists only
+  in the three modules with the `environment` dimension, and running it alone would silently stop
+  linting the other eighteen.
+
+Coverage is the exception: `:koverXmlReportCoverage` measures `developmentDebug` on both branches,
+because a report that changes units between branches cannot be compared. `main` therefore also runs
+`testProductionDebugUnitTest`, so the production half of the flavor-dependent auth tests is executed
+by the branch that ships it.
+
+Publishing does **not** follow the branch. `develop` uploads the `productionRelease` bundle to alpha
+and `main` promotes that same artifact, because `com.simsdig.app.dev` is not an app on Play.
 
 ---
 
@@ -489,25 +524,54 @@ The only way into `main` is a merge from `develop`. No direct commits, no hotfix
 no manual tags. Even an emergency fix goes: branch off `develop` → PR → `develop` → cut a release →
 PR to `main`.
 
-Because of that, `BUILD_HISTORY.md` is only ever written on `develop`: job `record-build` always
-checks out `develop` and commits there, **including for builds that came from `main`** (the row still
-records the release track used, and the sha that was really built — CI passes it with `-Pcommit`,
-because `develop`'s HEAD is a different commit). `main` picks those rows up later, with the next
-release merge. The build history on `main` is one release behind on purpose. That is not a bug.
+Because of that, `BUILD_HISTORY.md` is only ever written on `develop`: stage *Record build history*
+always checks out `develop` and commits there, **including for builds that came from `main`** (the row
+still records the release track used, and the sha that was really built — CI passes it with
+`-Pcommit`, because `develop`'s HEAD is a different commit). `main` picks those rows up later, with
+the next release merge. The build history on `main` is one release behind on purpose. That is not a
+bug.
 
 ---
 
-## CI jobs
+## CI stages
 
-All five live in `.github/workflows/android-ci.yml`.
+All of them live in `Jenkinsfile`, at the root of the repository. Jenkins runs it as a **Multibranch
+Pipeline** that discovers `develop`, `main` and pull requests; Jenkins itself is at
+`http://10.3.0.13:8080`, and every stage runs on the build node `10.3.0.33`, which carries the label
+`android` and holds JDK 17 and the Android SDK at `/opt/android-sdk`.
 
-| Job | Runs on | What it does |
+| Stage | Runs on | What it does |
 |---|---|---|
-| `build` | every PR and push | unit tests, coverage, lint, debug APK. On a PR it also comments the coverage numbers and uploads the `app-development-debug` artifact. |
-| `version-and-changelog` | every PR, to `develop` and `main` alike | two checks. **1.** `appVersionCode` is higher than on the base branch — read from `build_info.gradle.kts` with a regex, and a base branch without that file counts as 0. **2.** `./gradlew -q printChangelogSection` succeeds — it fails when there is no `Version Code : <n>` block for the current version, or the `Version Name` line next to it disagrees with `build_info.gradle.kts`. |
-| `release` | push to `develop` / `main` | on `develop`, builds and uploads the bundle to `alpha`. On `main`, uploads nothing: it builds the bundle only to keep its R8 `mapping.txt`, then promotes the artifact already on `alpha` to `production`. |
-| `record-build` | after `release` | runs `recordBuild` and commits one row to `BUILD_HISTORY.md` on `develop`. |
-| `tag-and-release` | after `release`, `main` only | creates the annotated tag `vX.Y.Z` and the GitHub Release, with `mapping.txt` attached. |
+| `Context` | every build | derives the flavor from the **target** branch (a PR into `main` builds production, everything else development), and reads `[skip ci]` off the head commit's subject. A build-history commit the pipeline wrote itself carries that marker, is marked `NOT_BUILT`, and skips every stage below. |
+| `Unit tests and coverage` | every PR and push | `./gradlew :koverXmlReportCoverage` — the task depends on the unit tests, so a failing test fails the stage. Writes the merged report all 21 modules share. |
+| `Production-flavor unit tests` | when the flavor is production | `./gradlew testProductionDebugUnitTest`. Kover measures `developmentDebug`, so on `main` this is the only thing that runs the production branch of the tests that switch on `IS_DEVELOPMENT`. |
+| `Lint` | every PR and push | `./gradlew lint lint<Flavor>Debug` — both, deliberately. `lint<Flavor>Debug` exists only in the three modules with the environment dimension, so running it alone would stop linting the other 18. |
+| `Assemble debug APK` / `Assemble release APK` | every PR and push | the debug **and** release APK of the branch's flavor — see [Each branch compiles its own flavor](#each-branch-compiles-its-own-flavor). |
+| `Version and CHANGELOG` | every PR, to `develop` and `main` alike | two nested stages. **1.** *versionCode must increase* — `appVersionCode` is higher than on the base branch, read from `build_info.gradle.kts` with a regex, and a base branch without that file counts as 0. **2.** *CHANGELOG block must exist and match* — `./gradlew -q printChangelogSection` succeeds; it fails when there is no `Version Code : <n>` block for the current version, or the `Version Name` line next to it disagrees with `build_info.gradle.kts`. |
+| `Publish the bundle to Play track alpha` | push to `develop` | signs and uploads the bundle to `alpha` (`./gradlew publishProductionReleaseBundle` with `PLAY_TRACK=alpha`). |
+| `Promote the alpha artifact to production` | push to `main` | uploads nothing: it builds the bundle only to keep its R8 `mapping.txt`, then promotes the artifact already on `alpha` to `production`. |
+| `Record build history` | push to `develop` / `main` | runs `recordBuild` and commits one row to `BUILD_HISTORY.md` on `develop`, as `jenkins[bot]`. The row's Source reads `Jenkins #<build number>`. |
+| `Tag and GitHub Release` | push to `main` | creates the annotated tag `vX.Y.Z` and the GitHub Release, with `mapping.txt` attached. |
+
+Everything that publishes is skipped on a pull request, so a PR never reaches Play, never writes
+history and never tags.
+
+**Reporting, after every build.** These run in `post { always { … } }` and are never a gate — each is
+wrapped so that a reporter outage cannot turn a green build red: the JUnit XML (so a red build names
+the test that broke it), the coverage report, the debug APK on pull requests only, `mapping.txt` on
+`main`, and the lint HTML. The workspace is then wiped; the Gradle cache lives in the agent's home,
+not the workspace, so it survives.
+
+### Credentials the pipeline needs
+
+Configured in Jenkins, not in the repository. If one is missing or renamed, the stage that uses it
+fails at its last step — after the work is done.
+
+| Credential id | Used by |
+|---|---|
+| `github-token` | *versionCode must increase* (reads the base branch), *Record build history* (pushes to `develop`), *Tag and GitHub Release* (pushes the tag and creates the release) |
+| `android-release-keystore`, `android-keystore-password`, `android-key-alias`, `android-key-password` | signing, in both Play stages |
+| `play-service-account-json` | the Play upload and the promotion |
 
 ---
 
@@ -517,29 +581,33 @@ Coverage is **measured and reported, never enforced**. Nothing here can fail a b
 
 ### What happens on every PR
 
-The `build` job runs one command:
+Stage *Unit tests and coverage* runs one command:
 
 ```bash
 ./gradlew :koverXmlReportCoverage
 ```
 
 That task depends on the unit tests, so the tests still run inside it — a failing test still fails
-the job, exactly as `./gradlew test` used to. What it adds is a single merged report covering all 21
+the stage, exactly as `./gradlew test` used to. What it adds is a single merged report covering all 21
 modules, written to `build/reports/kover/reportCoverage.xml` in Kover's JaCoCo-compatible format.
-`madrapps/jacoco-report` then reads that file and leaves **one** comment on the PR, titled
-**Code Coverage**, updated in place on every push instead of piling up one comment per push. The same
-numbers are copied into the workflow summary.
+Jenkins reads that file with `recordCoverage` — Kover writes the JaCoCo schema, so the Coverage plugin
+takes it unchanged — and publishes it on the build.
 
-**The comment and the HTML report count different things.** `madrapps/jacoco-report@v1.8.0` can only
-report **instruction** coverage; Kover's HTML report, and the per-module baseline on the issue, count
-**lines**. The two track each other but are not the same number, and neither is reliably the higher
-one: 4.67% against 5.64% at `versionCode` 141, 11.02% against 10.94% at 142. Same report, two units.
-The counter is selectable only on the action's unreleased main branch, so this stays until a release
-carries `coverage-counter-type`.
+> **The numbers are on the Jenkins build page. There is no comment on the pull request.** Until
+> AND-132 the workflow posted one titled **Code Coverage**; the Jenkins port does not, and this is a
+> deliberate trade, not an oversight. To see where a PR stands, open its build in Jenkins and read
+> the **Coverage** panel. If someone wants the number back on the PR itself, that is a new ticket
+> against `Jenkinsfile`, not a thing this file promises.
 
-Both minimums are set to `0`, and the step is `continue-on-error`. So a low number, or a reporter
-outage, or an organisation policy that takes write access away from `GITHUB_TOKEN`, all end the same
-way: no comment, green build. Read the comment, do not obey it.
+**The Jenkins panel and the HTML report count different things.** `recordCoverage` shows
+**instruction** coverage — the same counter the old GitHub comment reported; Kover's own HTML report,
+and the per-module baseline on the issue, count **lines**. The two track each other but are not the
+same number, and neither is reliably the higher one: 4.67% against 5.64% at `versionCode` 141, 11.02%
+against 10.94% at 142. Same report, two units.
+
+No minimum is set, and the step is wrapped so a failure only logs a warning. So a low number, a
+plugin not yet installed, or a reporter outage all end the same way: no coverage panel, green build.
+Read the numbers, do not obey them.
 
 ### Why there is no threshold
 
@@ -594,7 +662,9 @@ something a test was reaching.
 
 Only the debug variant is measured — `developmentDebug` in the three modules that carry the
 `environment` flavor dimension (`:app`, `:core:network`, `:feature:auth`), plain `debug` in the other
-eighteen.
+eighteen. That does not follow the branch, even though the assembles do: `main` runs
+`testProductionDebugUnitTest` as a separate step so the production flavor is still tested there, but
+the reported numbers stay measured on one variant so they remain comparable.
 
 ### If you add a module
 
@@ -643,39 +713,63 @@ once already and stopped every publish to Play for a week.
 ## GitHub setup (manual, once, in the web UI)
 
 This part **cannot** be set from a file in the repo. Open **Settings → Branches / Rules** and set it
-yourself:
+yourself.
+
+> **Not available on the plan this repository is on.** Branch protection and rulesets need a
+> **public** repository or a **paid** plan (Pro / Team / Enterprise); `core-android` is private on
+> the free plan, and both `GET /repos/{owner}/{repo}/rulesets` and
+> `GET /repos/{owner}/{repo}/branches/develop/protection` answer `403 Upgrade to GitHub Pro`. So the
+> table below is **what to apply the moment the plan allows it**, not what is in force today. Until
+> then nothing at GitHub's end stops a direct push to `develop` or `main` — the rule in
+> [Invariant: `main` never takes a direct commit](#invariant-main-never-takes-a-direct-commit) is
+> held by the people working here, not by the platform. Check before you assume you are protected:
+>
+> ```bash
+> gh api repos/fauzangifari/core-android/rulesets
+> ```
 
 | Setting | `develop` | `main` |
 |---|---|---|
 | Require a pull request before merging | yes | yes |
-| Require status check for job `build` | yes | yes |
-| Require status check for job `version-and-changelog` | yes | yes |
+| Require the status check the Jenkins Multibranch job reports | yes | yes |
 | Require branches to be up to date before merging | yes | yes |
 | Allow force push | **no** | **no** |
 | Allow deletions | **no** | **no** |
 
-The required status check list shows the **display name** of a job (its `name:` field in
-`android-ci.yml`), not its id — match them by reading the workflow file. Only require checks that
-actually run on that branch: requiring a job that never starts makes a PR hang forever, waiting for
-a check that will never report.
+The required status check list shows the name Jenkins reports back through the GitHub Checks /
+commit-status API, not a name written in `Jenkinsfile`. **Read it off a real pull request** — open a
+PR, wait for Jenkins to report, and pick the name that actually appears in the list. Only require
+checks that actually run on that branch: requiring a check that never starts makes a PR hang forever,
+waiting for something that will never report.
+
+**Actions is disabled for this repository** (Settings → Actions → General → *Disable actions*).
+There is no workflow file any more, and Actions stays off so that one added later cannot quietly
+start publishing to Play a second time alongside Jenkins. Nothing that belonged to it is left
+either: AND-139 deleted the five Actions secrets (the keystore and the Play service account now
+live only as Jenkins credentials), the 6.36 GB of Gradle cache the retired `prune-caches` job used
+to keep in check, and the 198 old workflow runs. What each of those runs published is still on
+record in `BUILD_HISTORY.md`, in the rows whose Source reads `CI #<n>`.
+
+```bash
+gh api repos/fauzangifari/core-android/actions/permissions   # expect "enabled": false
+```
 
 In **Settings → General → Pull Requests**, keep both **"Allow merge commits"** and **"Allow squash
 merging"** enabled — the method is chosen per PR (squash for feature PRs, merge commit for the
 release PR).
 
-> **Warning — do not lock CI out.** The rules above must still let `GITHUB_TOKEN` (GitHub Actions) do
-> two things: **push the build-history commit to `develop`** and **push `v*` tags**. If it cannot,
-> jobs `record-build` and `tag-and-release` run all the way to their last step and then fail — and
-> because the publish already succeeded, you only see the failure after the bundle is uploaded to
-> Play. Make sure that:
+> **Warning — do not lock CI out.** The rules above must still let the account behind the Jenkins
+> `github-token` credential do two things: **push the build-history commit to `develop`** and **push
+> `v*` tags**. If it cannot, stages *Record build history* and *Tag and GitHub Release* run all the
+> way to their last step and then fail — and because the publish already succeeded, you only see the
+> failure after the bundle is uploaded to Play. Make sure that:
 >
-> - `github-actions[bot]` / a repository admin is on the **bypass list** of the `develop` ruleset (if
->   you use Rulesets), or the `develop` protection does not apply to that actor. A "require a pull
+> - the `github-token` account / a repository admin is on the **bypass list** of the `develop` ruleset
+>   (if you use Rulesets), or the `develop` protection does not apply to that actor. A "require a pull
 >   request" rule without a bypass rejects the build-history push.
 > - There is no **tag protection rule** that blocks the `v*` pattern.
-> - The workflow already declares `permissions: contents: write`, so **Settings → Actions → General →
->   Workflow permissions** needs no change — as long as no organization policy stops a workflow from
->   raising its token permissions.
+> - The token still carries `repo` scope. Nothing in the repository grants it — unlike the old
+>   `permissions:` block in the workflow, the scope now lives entirely on the credential in Jenkins.
 
 ---
 
@@ -690,7 +784,7 @@ release PR).
 7. Automatic publish to track `alpha`.
 8. Cut a release: raise `versionName` and `versionCode`, add the release block, refresh the Play
    "What's new" text → `chore(release): cut release x.y.z (N)`.
-9. PR `develop` → `main`, merge commit, `version-and-changelog` green.
+9. PR `develop` → `main`, merge commit, *Version and CHANGELOG* green.
 10. Automatic promotion of the `alpha` artifact to `production` + tag `vX.Y.Z` + GitHub Release.
 
 Three things that are easy to miss: keep commits atomic (one commit = one logical change), run the

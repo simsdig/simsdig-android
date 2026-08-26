@@ -3,7 +3,6 @@ package com.android.feature.auth.ui.splash
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.feature.auth.BuildConfig
 import com.android.core.common.AuthTokenProvider
 import com.android.core.common.SchoolProvider
 import com.android.core.common.push.PushTokenLifecycle
@@ -33,6 +32,15 @@ class SplashViewModel(
         checkSession()
     }
 
+    /**
+     * Decides where a launch goes: Home with a session that names a server, the school picker
+     * without one.
+     *
+     * Both flavors take the same route (AND-130). This used to send a development build straight to
+     * Login after seeding [SchoolProvider] with the staging host, which meant the picker was
+     * production-only and never exercised in the flavor it is developed in. The flavor now decides
+     * only *which* schools the picker lists, not whether it is shown.
+     */
     fun checkSession() {
         viewModelScope.launch {
             _splashState.value = SplashState.Loading
@@ -42,29 +50,17 @@ class SplashViewModel(
                 Log.d(TAG, "Local token exists: ${!localToken.isNullOrEmpty()}")
 
                 if (localToken.isNullOrEmpty()) {
-                    Log.d(TAG, "No local token, checking build flavor")
-                    if (BuildConfig.IS_DEVELOPMENT) {
-                        Log.d(TAG, "Development flavor, navigating to login")
-                        SchoolProvider.setCurrentBaseUrl(BuildConfig.STAGING_BASE_URL)
-                        _splashState.value = SplashState.NavigateToLogin
-                    } else {
-                        Log.d(TAG, "Production flavor, navigating to school selection")
-                        _splashState.value = SplashState.NavigateToSchoolSelection
-                    }
+                    Log.d(TAG, "No local token, navigating to school selection")
+                    _splashState.value = SplashState.NavigateToSchoolSelection
                     return@launch
                 }
 
                 val savedBaseUrl = sessionRepository.getBaseUrl()
                 Log.d(TAG, "Saved BASE_URL: $savedBaseUrl")
                 if (savedBaseUrl.isNullOrEmpty()) {
-                    Log.d(TAG, "No saved BASE_URL, checking build flavor")
+                    Log.d(TAG, "No saved BASE_URL, navigating to school selection")
                     sessionRepository.clearSession()
-                    if (BuildConfig.IS_DEVELOPMENT) {
-                        SchoolProvider.setCurrentBaseUrl(BuildConfig.STAGING_BASE_URL)
-                        _splashState.value = SplashState.NavigateToLogin
-                    } else {
-                        _splashState.value = SplashState.NavigateToSchoolSelection
-                    }
+                    _splashState.value = SplashState.NavigateToSchoolSelection
                     return@launch
                 }
 
@@ -89,12 +85,7 @@ class SplashViewModel(
 
             } catch (e: Exception) {
                 Log.e(TAG, "Error checking session: ${e.message}")
-                if (BuildConfig.IS_DEVELOPMENT) {
-                    SchoolProvider.setCurrentBaseUrl(BuildConfig.STAGING_BASE_URL)
-                    _splashState.value = SplashState.NavigateToLogin
-                } else {
-                    _splashState.value = SplashState.NavigateToSchoolSelection
-                }
+                _splashState.value = SplashState.NavigateToSchoolSelection
             }
         }
     }

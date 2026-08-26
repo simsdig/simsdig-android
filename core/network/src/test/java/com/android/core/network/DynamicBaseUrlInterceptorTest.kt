@@ -25,7 +25,8 @@ import org.junit.Test
  * keeps that from happening when [SchoolProvider] is empty because the process was restarted behind
  * the user's back (restored back stack, or a WorkManager replay in a fresh process).
  *
- * Skipped on the development flavor, which points BASE_URL straight at staging and rewrites nothing.
+ * The rewrite itself runs in both flavors, but these assertions are written against the production
+ * BASE_URL (`localhost`) and the production host, so they are skipped on development.
  */
 class DynamicBaseUrlInterceptorTest {
 

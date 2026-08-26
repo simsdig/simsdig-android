@@ -3,6 +3,7 @@ package com.android.core.common.session
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -23,6 +24,7 @@ class AuthPreferences(
         private val USER_ROLES_KEY = stringPreferencesKey("user_roles")
         private val SCHOOL_BASE_URL_KEY = stringPreferencesKey("school_base_url")
         private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
+        private val WHATS_NEW_SEEN_VERSION_KEY = intPreferencesKey("whats_new_seen_version")
     }
 
     // Theme preference operations (persisted independently of session)
@@ -35,6 +37,24 @@ class AuthPreferences(
     fun getThemeModeFlow(): Flow<String?> {
         return dataStore.data.map { prefs ->
             prefs[THEME_MODE_KEY]
+        }
+    }
+
+    /**
+     * The last versionCode whose what's-new note the user closed, or null on a device that has
+     * never recorded one - which is how a fresh install is told apart from an update.
+     *
+     * Device state, not session state: [clear] leaves it alone on purpose, the same way the theme
+     * survives a sign-out. Signing in as somebody else does not make the release notes new again.
+     */
+    suspend fun getWhatsNewSeenVersion(): Int? {
+        val prefs = dataStore.data.first()
+        return prefs[WHATS_NEW_SEEN_VERSION_KEY]
+    }
+
+    suspend fun saveWhatsNewSeenVersion(versionCode: Int) {
+        dataStore.edit { prefs ->
+            prefs[WHATS_NEW_SEEN_VERSION_KEY] = versionCode
         }
     }
 

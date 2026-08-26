@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Development flavor only. The school picker offers a Core server on the LAN
+  (http://10.2.0.6:3000/), and Android blocks cleartext by default since API 28, so the request
+  would fail before it left the device.
+
+  Scoped to that one host on purpose: everything else — staging included — stays HTTPS-only, and
+  com.simsdig.app never sees this file at all.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">10.2.0.6</domain>
+    </domain-config>
+</network-security-config>

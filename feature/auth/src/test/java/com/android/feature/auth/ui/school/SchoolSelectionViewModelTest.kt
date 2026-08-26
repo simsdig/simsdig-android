@@ -4,6 +4,7 @@ import com.android.core.common.Resource
 import com.android.core.common.SchoolProvider
 import com.android.core.common.session.GetSessionUseCase
 import com.android.core.common.session.SignInWithGoogleUseCase
+import com.android.feature.auth.BuildConfig
 import com.android.feature.auth.FakeAuthRepository
 import com.android.feature.auth.FakePushTokenLifecycle
 import com.android.feature.auth.FakeSocialAuthRepository
@@ -30,9 +31,14 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 
 /**
- * The production entry point, and the only screen that decides which server the app talks to: the
- * production `BASE_URL` is a localhost placeholder, so a request goes nowhere real until the picked
- * school's domain has reached [SchoolProvider] and the session store.
+ * The entry point of both flavors since AND-130, and the only screen that decides which server the
+ * app talks to: the production `BASE_URL` is a localhost placeholder, so a request goes nowhere real
+ * until the picked school's domain has reached [SchoolProvider] and the session store.
+ *
+ * Which schools are on offer depends on the flavor — staging plus a LAN Core server in development,
+ * the live school alone in production — so the expectations below are read from [BuildConfig] and
+ * the file is green under `testDevelopmentDebugUnitTest` and `testProductionDebugUnitTest` alike.
+ * What is NOT flavor-scoped is the separation: production never lists a non-production server.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class SchoolSelectionViewModelTest {
@@ -61,27 +67,60 @@ class SchoolSelectionViewModelTest {
         pushTokenLifecycle = push,
     )
 
-    /** The school these tests sign into. Staging, so no assertion here names the live host. */
-    private fun staging(vm: SchoolSelectionViewModel) =
-        vm.uiState.value.schools.first { it.id == "sman1samarinda-staging" }
+    /** The school these tests sign into: the flavor's first entry, staging in development. */
+    private fun theSchool(vm: SchoolSelectionViewModel) = vm.uiState.value.schools.first()
 
-    private val stagingDomain = "https://staging-sims.sman1samarinda.sch.id/"
+    private val expectedSchoolIds =
+        if (BuildConfig.IS_DEVELOPMENT) listOf("sman1samarinda-staging", "sman1samarinda-local")
+        else listOf("sman1samarinda")
+
+    /**
+     * Development takes both hosts from `BuildConfig` — staging is the same value :core:network's
+     * development `BASE_URL` carries, and the LAN server is the one the interceptor rewrites to
+     * when it is picked. Production names the live host, because there is nothing in `BuildConfig`
+     * that holds it.
+     */
+    private val expectedDomains =
+        if (BuildConfig.IS_DEVELOPMENT) listOf(BuildConfig.STAGING_BASE_URL, BuildConfig.LOCAL_BASE_URL)
+        else listOf("https://sims.sman1samarinda.sch.id/")
+
+    /** The domain of [theSchool] — what the sign-in tests below expect to be routed to. */
+    private val expectedDomain = expectedDomains.first()
 
     // ---- picking a school ----
 
     @Test
-    fun `both schools are on the list before anything is picked`() = runTest {
+    fun `this flavor offers its own schools and none is picked yet`() = runTest {
         val vm = viewModel()
 
-        assertEquals(
-            listOf("sman1samarinda-staging", "sman1samarinda"),
-            vm.uiState.value.schools.map { it.id },
-        )
-        assertEquals(
-            listOf(stagingDomain, "https://sims.sman1samarinda.sch.id/"),
-            vm.uiState.value.schools.map { it.domain },
-        )
+        assertEquals(expectedSchoolIds, vm.uiState.value.schools.map { it.id })
+        assertEquals(expectedDomains, vm.uiState.value.schools.map { it.domain })
         assertNull(vm.uiState.value.selectedSchool)
+    }
+
+    @Test
+    fun `the list names only a server this build can actually reach`() = runTest {
+        val vm = viewModel()
+        val schools = vm.uiState.value.schools
+
+        if (BuildConfig.IS_DEVELOPMENT) {
+            // Both are servers DynamicBaseUrlInterceptor rewrites the host to; the production
+            // server is deliberately absent, and neither entry may be left without a host.
+            assertEquals(
+                listOf(BuildConfig.STAGING_BASE_URL, BuildConfig.LOCAL_BASE_URL),
+                schools.map { it.domain },
+            )
+            assertTrue(schools.none { it.domain.isBlank() })
+            assertTrue(schools.none { it.domain == "https://sims.sman1samarinda.sch.id/" })
+        } else {
+            // The sheet filters this same list by name, so an entry that is not here cannot be
+            // searched up either. Before AND-130 every user on Play was offered it.
+            assertTrue(
+                "com.simsdig.app must not offer the staging server to a real user",
+                schools.none { it.name.contains("staging", ignoreCase = true) },
+            )
+            assertTrue(schools.none { it.domain.contains("staging", ignoreCase = true) })
+        }
     }
 
     @Test
@@ -90,9 +129,9 @@ class SchoolSelectionViewModelTest {
         vm.openSchoolList()
         vm.updateSearchQuery("Sam")
 
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
 
-        assertEquals(staging(vm), vm.uiState.value.selectedSchool)
+        assertEquals(theSchool(vm), vm.uiState.value.selectedSchool)
         assertFalse(vm.uiState.value.showSchoolListSheet)
         assertEquals("the query belongs to one visit to the list", "", vm.uiState.value.searchQuery)
         assertNull(
@@ -111,7 +150,7 @@ class SchoolSelectionViewModelTest {
         assertEquals("smaN 1", vm.uiState.value.searchQuery)
         assertEquals(
             "filtering is the sheet's job — this state carries the query, not the result",
-            2,
+            expectedSchoolIds.size,
             vm.uiState.value.schools.size,
         )
     }
@@ -135,13 +174,13 @@ class SchoolSelectionViewModelTest {
     @Test
     fun `continuing points the client at the selected school's host`() = runTest {
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
 
         vm.onContinueClicked()
 
         assertEquals(
             "DynamicBaseUrlInterceptor reads this — without it every request goes to the placeholder",
-            stagingDomain,
+            expectedDomain,
             SchoolProvider.getCurrentBaseUrl(),
         )
         assertTrue(vm.uiState.value.showLoginSheet)
@@ -160,7 +199,7 @@ class SchoolSelectionViewModelTest {
     @Test
     fun `backing out of the login sheet gives the host back`() = runTest {
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
         vm.onContinueClicked()
 
         vm.dismissLogin()
@@ -174,7 +213,7 @@ class SchoolSelectionViewModelTest {
     @Test
     fun `a signed-in session is written, base url and all, before Home is announced`() = runTest {
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
         vm.onContinueClicked()
         auth.enqueue(Resource.Success(sessionResp()))
         val effects = record(vm.effect, journal)
@@ -184,7 +223,7 @@ class SchoolSelectionViewModelTest {
 
         assertEquals(
             "the picked school's domain has to outlive this screen, or the next launch is lost",
-            stagingDomain,
+            expectedDomain,
             session.storedBaseUrl,
         )
         assertEquals(
@@ -210,7 +249,7 @@ class SchoolSelectionViewModelTest {
     @Test
     fun `the token is persisted before the session is fetched, so the request carries it`() = runTest {
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
         auth.enqueue(Resource.Success(sessionResp()))
 
         vm.onTokenReceived("web-token")
@@ -238,7 +277,7 @@ class SchoolSelectionViewModelTest {
     @Test
     fun `a session the server will not return clears what was written and gives the host back`() = runTest {
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
         vm.onContinueClicked()
         repeat(3) { auth.enqueue(Resource.Error("Sesi tidak ditemukan (E-100003)")) }
         val effects = record(vm.effect, journal)
@@ -264,7 +303,7 @@ class SchoolSelectionViewModelTest {
     @Test
     fun `a session fetch that fails twice is retried, and the third answer signs the user in`() = runTest {
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
         auth.enqueue(
             Resource.Error("Tidak ada koneksi internet"),
             Resource.Error("Tidak ada koneksi internet"),
@@ -284,7 +323,7 @@ class SchoolSelectionViewModelTest {
     fun `a session store that will not take the write says so instead of hanging on the spinner`() = runTest {
         session.saveSessionFailure = IOException("DataStore is out of space")
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
         auth.enqueue(Resource.Success(sessionResp()))
         val effects = record(vm.effect, journal)
 
@@ -307,7 +346,7 @@ class SchoolSelectionViewModelTest {
         // minted by then, and losing it would make the user sign in a second time for nothing.
         auth.failure = CancellationException("the screen was left before the session arrived")
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
 
         vm.onTokenReceived("web-token")
         advanceUntilIdle()
@@ -315,7 +354,7 @@ class SchoolSelectionViewModelTest {
         assertEquals("web-token", session.storedToken)
         assertEquals(
             "the school's domain is written on the way in and survives too",
-            stagingDomain,
+            expectedDomain,
             session.storedBaseUrl,
         )
         assertEquals(
@@ -331,7 +370,7 @@ class SchoolSelectionViewModelTest {
     @Test
     fun `the bearer the exchange returns is what the session is saved with`() = runTest {
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
         social.answer = { Resource.Success("bearer-google") }
         auth.enqueue(Resource.Success(sessionResp()))
         val effects = record(vm.effect, journal)
@@ -343,7 +382,7 @@ class SchoolSelectionViewModelTest {
         assertEquals("bearer-google", session.savedSessions.single().token)
         assertEquals(
             "the exchange is cookieless, so the host has to be set before it goes out",
-            stagingDomain,
+            expectedDomain,
             SchoolProvider.getCurrentBaseUrl(),
         )
         assertHappensBefore(journal, "exchangeGoogleIdToken", "saveToken")
@@ -370,7 +409,7 @@ class SchoolSelectionViewModelTest {
     @Test
     fun `an exchange the backend refuses gives the host back and surfaces its message`() = runTest {
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
         social.answer = { Resource.Error("Akun Google Anda belum tertaut (E-100011)") }
 
         vm.onGoogleIdTokenReceived("google-id-token")
@@ -386,7 +425,7 @@ class SchoolSelectionViewModelTest {
     @Test
     fun `an exchange that succeeds with an empty bearer is a failure, not a sign-in`() = runTest {
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
         social.answer = { Resource.Success("") }
 
         vm.onGoogleIdTokenReceived("google-id-token")
@@ -418,7 +457,7 @@ class SchoolSelectionViewModelTest {
     @Test
     fun `the device is registered for push once, and only after the session is written`() = runTest {
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
         auth.enqueue(Resource.Success(sessionResp()))
 
         vm.onTokenReceived("web-token")
@@ -431,7 +470,7 @@ class SchoolSelectionViewModelTest {
     @Test
     fun `a sign-in that never got a session registers nothing for push`() = runTest {
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
         repeat(3) { auth.enqueue(Resource.Error("Sesi tidak ditemukan (E-100003)")) }
 
         vm.onTokenReceived("web-token")
@@ -450,7 +489,7 @@ class SchoolSelectionViewModelTest {
         // so currentFcmToken() is null and the lifecycle returns without a request.
         push.hasFcmToken = false
         val vm = viewModel()
-        vm.selectSchool(staging(vm))
+        vm.selectSchool(theSchool(vm))
         auth.enqueue(Resource.Success(sessionResp()))
         val effects = record(vm.effect, journal)
 

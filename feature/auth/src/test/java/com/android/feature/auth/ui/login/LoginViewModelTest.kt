@@ -4,7 +4,6 @@ import com.android.core.common.Resource
 import com.android.core.common.session.GetSessionUseCase
 import com.android.core.common.session.SignInWithGoogleUseCase
 import com.android.core.common.user.GetCurrentUserUseCase
-import com.android.feature.auth.BuildConfig
 import com.android.feature.auth.FakeAuthRepository
 import com.android.feature.auth.FakePushTokenLifecycle
 import com.android.feature.auth.FakeSocialAuthRepository
@@ -33,8 +32,8 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * The WebView login sheet, and the flow both sign-in surfaces share: token → get-session →
- * save-session → prefetch → Home. Unlike the school screen this one never picks a server; the
- * development flavor already knows its own.
+ * save-session → prefetch → Home. Unlike the school screen this one never names a server, in either
+ * flavor — the picker did that before the user got here (AND-130).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LoginViewModelTest {
@@ -105,22 +104,18 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun `the development flavor names its own server before signing in`() = runTest {
+    fun `this screen names no server, in either flavor`() = runTest {
         val vm = viewModel()
         auth.enqueue(Resource.Success(sessionResp()))
 
         vm.onTokenReceived("web-token")
         advanceUntilIdle()
 
-        // Production reaches this screen only from the school picker, which has already saved the
-        // base url; development has no picker and hardcodes staging instead.
-        if (BuildConfig.IS_DEVELOPMENT) {
-            assertEquals(BuildConfig.STAGING_BASE_URL, session.storedBaseUrl)
-            assertHappensBefore(journal, "saveBaseUrl", "getSession")
-        } else {
-            assertNull(session.storedBaseUrl)
-            assertFalse(journal.contains("saveBaseUrl"))
-        }
+        // Both flavors reach this screen from the school picker, which saved the picked domain on the
+        // way in. Development used to write BuildConfig.STAGING_BASE_URL here instead (AND-130) —
+        // a write that would now overwrite the user's own choice with a hardcoded one.
+        assertNull(session.storedBaseUrl)
+        assertFalse(journal.contains("saveBaseUrl"))
     }
 
     @Test
