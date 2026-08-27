@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 173
+Version Name : 2.1.2
+
+- AND-147 Unit tests for notifications: push payload parsing and its Intent round-trip, the device token lifecycle across sign-in and sign-out, and the inbox's unread count, error copy and delete rules (nothing changes in the app)
+
+========================================================
+
 Version Code : 172
 Version Name : 2.1.2
 
