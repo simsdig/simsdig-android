@@ -41,8 +41,16 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.letter.domain.model.UserInfo
 
+/**
+ * The names the letter carries, exactly as the server listed them.
+ *
+ * The applicant is one of those names now and arrives inside `recipients` — on letters filed before
+ * the change too, which were backfilled (CR-741). So nothing is prepended here: the list is
+ * rendered as it came, and [applicantId] only decides which row wears the "Pemohon" mark. Matched
+ * by id rather than by position, because an old row need not lead with them.
+ */
 @Composable
-fun LetterRecipientsCard(recipients: List<UserInfo>) {
+fun LetterRecipientsCard(recipients: List<UserInfo>, applicantId: String? = null) {
     var isExpanded by remember { mutableStateOf(false) }
     val displayRecipients = if (isExpanded) recipients else recipients.take(5)
 
@@ -69,7 +77,7 @@ fun LetterRecipientsCard(recipients: List<UserInfo>) {
                     tint = Primary
                 )
                 Text(
-                    text = "Ditunjukan kepada",
+                    text = "Nama dalam Surat",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = TextPrimaryLight,
@@ -80,7 +88,10 @@ fun LetterRecipientsCard(recipients: List<UserInfo>) {
             HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
             
             displayRecipients.forEachIndexed { index, recipient ->
-                RecipientItem(recipient = recipient)
+                RecipientItem(
+                    recipient = recipient,
+                    isApplicant = applicantId != null && recipient.id == applicantId
+                )
                 if (index < displayRecipients.lastIndex) {
                     HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
                 }
@@ -105,7 +116,7 @@ fun LetterRecipientsCard(recipients: List<UserInfo>) {
 }
 
 @Composable
-private fun RecipientItem(recipient: UserInfo) {
+private fun RecipientItem(recipient: UserInfo, isApplicant: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -127,13 +138,30 @@ private fun RecipientItem(recipient: UserInfo) {
         }
         
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = recipient.name ?: "Unknown",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimaryLight,
-                fontFamily = CustomFontFamily
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = recipient.name ?: "Unknown",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimaryLight,
+                    fontFamily = CustomFontFamily
+                )
+                if (isApplicant) {
+                    Text(
+                        text = "Pemohon",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Primary,
+                        fontFamily = CustomFontFamily,
+                        modifier = Modifier
+                            .background(Primary16, RoundedCornerShape(6.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+            }
             if (!recipient.email.isNullOrEmpty()) {
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(

@@ -10,6 +10,20 @@ data class LetterAttachmentForm(
     val type: String
 )
 
+/**
+ * The applicant as the form carries them: the first name in "Nama dalam Surat", locked.
+ *
+ * Held beside [LetterFormState] rather than inside it because it is not something the applicant can
+ * edit — it is read off the session on create and off the letter on revise, it is kept out of the
+ * people picker's options so it cannot be chosen a second time, and it is added back to
+ * `recipientIds` on submit. [LetterFormState.ccList] stays "everyone else", so the count the form
+ * validates ("minimal 1 orang selain pemohon") is a count of that list alone.
+ */
+data class LetterApplicant(
+    val id: String,
+    val name: String
+)
+
 data class LetterFormState(
     val letterType: LetterType? = null,
     val title: String = "",

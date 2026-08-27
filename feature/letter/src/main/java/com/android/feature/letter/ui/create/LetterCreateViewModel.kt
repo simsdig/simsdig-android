@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
+import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.feature.letter.domain.model.CreateLetter
 import com.android.feature.letter.domain.model.LetterAttachment
 import com.android.feature.letter.domain.model.LetterType
@@ -37,6 +38,7 @@ class LetterCreateViewModel(
     private val getAvailableLetterTypesUseCase: GetAvailableLetterTypesUseCase,
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
     private val getListrecipientsUseCase: GetListrecipientsUseCase,
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
     private val uploadOkHttpClient: OkHttpClient
 ) : ViewModel() {
 
@@ -61,7 +63,12 @@ class LetterCreateViewModel(
                     startDate = if (isExitPermit) currentDate else it.formState.startDate,
                     endDate = if (isExitPermit) currentDate else it.formState.endDate
                 ),
-                formErrors = it.formErrors.copy(letterType = null)
+                formErrors = it.formErrors.copy(
+                    letterType = null,
+                    // Whether a second name is needed is a property of the type, so a refusal
+                    // raised under the old one must not outlive the switch.
+                    cc = if (type.requiresSecondName) it.formErrors.cc else null
+                )
             )
         }
     }
@@ -285,28 +292,46 @@ class LetterCreateViewModel(
         }
     }
 
-    private fun getListRecipients() {
-        viewModelScope.launch {
-            when (val result = getListrecipientsUseCase()) {
-                is Resource.Success -> {
-                    val recipients = result.data ?: emptyList()
-                    val recipientOptions = recipients.mapNotNull { recipient ->
-                        if (recipient.id != null && recipient.name != null) {
-                            DropdownOption(recipient.id!!, recipient.name!!)
-                        } else {
-                            null
-                        }
+    private suspend fun getListRecipients() {
+        when (val result = getListrecipientsUseCase()) {
+            is Resource.Success -> {
+                val recipients = result.data ?: emptyList()
+                val applicantId = _uiState.value.applicant?.id
+                val recipientOptions = recipients.mapNotNull { recipient ->
+                    if (recipient.id != null && recipient.name != null) {
+                        DropdownOption(recipient.id!!, recipient.name!!)
+                    } else {
+                        null
                     }
+                    // The applicant is already the locked first name — offering them here would
+                    // only let the same person be named twice.
+                }.filter { it.value != applicantId }
 
-                    _uiState.update {
-                        it.copy(studentOptions = recipientOptions)
-                    }
+                _uiState.update {
+                    it.copy(studentOptions = recipientOptions)
                 }
-                is Resource.Error -> {
-                    Log.e("LetterCreateViewModel", "Error fetching recipients: ${result.message}")
-                    sendEffect(LetterCreateEffect.ShowToast(result.message ?: "Gagal memuat daftar penerima", true))
-                }
-                else -> {}
+            }
+            is Resource.Error -> {
+                Log.e("LetterCreateViewModel", "Error fetching recipients: ${result.message}")
+                sendEffect(LetterCreateEffect.ShowToast(result.message ?: "Gagal memuat daftar penerima", true))
+            }
+            else -> {}
+        }
+    }
+
+    /**
+     * Reads whoever is signed in — they are the applicant, and the letter's first name.
+     *
+     * A read that fails leaves [LetterCreateUiState.applicant] null: the form then shows no locked
+     * chip and sends only the other names, which the server still accepts (it writes the applicant
+     * in itself). The per-type "someone besides the applicant" rule counts that same other-names
+     * list, so it says the same thing either way.
+     */
+    private suspend fun loadApplicant() {
+        getCurrentUserUseCase().collect { resource ->
+            if (resource is Resource.Success) {
+                val user = resource.data?.user ?: return@collect
+                _uiState.update { it.copy(applicant = LetterApplicant(id = user.id, name = user.name)) }
             }
         }
     }
@@ -347,13 +372,16 @@ class LetterCreateViewModel(
                 DropdownOption(type, type.label)
             }
 
-            getListRecipients()
-
             _uiState.update {
                 it.copy(
                     letterTypeOptions = typeOptions
                 )
             }
+
+            // Who the applicant is has to be known before the picker is built — the options are
+            // the candidate list with them taken out of it.
+            loadApplicant()
+            getListRecipients()
         }
     }
 
@@ -417,7 +445,14 @@ class LetterCreateViewModel(
             startTime = if (timeRequired && formState.startTime.isBlank()) "Waktu mulai wajib diisi" else null,
             endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else timeError,
             attachment = if (formState.attachments.isEmpty()) "Lampiran pendukung wajib diunggah" else null,
-            cc = if (formState.ccList.isEmpty()) "Penerima surat wajib diisi minimal 1 orang" else null
+            // The applicant alone satisfies `recipientIds`, so the only thing left to check is
+            // whether this type needs a second person (CR-742) — and `ccList` is exactly the
+            // names besides them.
+            cc = if (type?.requiresSecondName == true && formState.ccList.isEmpty()) {
+                SECOND_NAME_REQUIRED
+            } else {
+                null
+            }
         )
 
         _uiState.update { it.copy(formErrors = errors) }
@@ -469,7 +504,7 @@ class LetterCreateViewModel(
                 val req = CreateLetter(
                     beginDate = beginDateIso,
                     reason = formState.description,
-                    recipientIds = formState.ccList,
+                    recipientIds = recipientIdsFor(formState),
                     attachments = formState.attachments.map { LetterAttachment(type = it.type, key = it.key) },
                     endDate = endDateIso,
                     subject = formState.title,
@@ -496,7 +531,8 @@ class LetterCreateViewModel(
                             _uiState.update {
                                 it.copy(
                                     isSubmitting = false,
-                                    error = result.message ?: "Gagal mengirim pengajuan"
+                                    error = result.message ?: "Gagal mengirim pengajuan",
+                                    formErrors = it.formErrors.withServerErrors(result.fieldErrors)
                                 )
                             }
                             sendEffect(LetterCreateEffect.ShowToast(result.message ?: "Terjadi kesalahan", true))
@@ -516,6 +552,16 @@ class LetterCreateViewModel(
             }
         }
     }
+
+    /**
+     * The names the letter carries, applicant first (CR-741).
+     *
+     * The server strips the applicant's id out of whatever arrives and writes them in front anyway,
+     * so sending them is not what makes the row correct — sending them is what keeps the array the
+     * form validates and the array it submits the same list.
+     */
+    private fun recipientIdsFor(formState: LetterFormState): List<String> =
+        (listOfNotNull(_uiState.value.applicant?.id) + formState.ccList).distinct()
 
     private fun formatToIsoDate(dateStr: String, timeStr: String?): String {
         return try {

@@ -1,11 +1,14 @@
 package com.android.feature.letter.ui.create
 
+import com.android.core.common.FieldError
 import com.android.core.common.Resource
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.core.common.upload.Presigned
 import com.android.core.common.upload.UploadRepository
+import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.feature.letter.FakeLetterRepository
+import com.android.feature.letter.FakeUserRepository
 import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.usecase.CreateLetterUseCase
 import com.android.feature.letter.domain.usecase.GetAvailableLetterTypesUseCase
@@ -46,9 +49,11 @@ import java.time.format.DateTimeFormatter
 /**
  * Raising a letter: what the form refuses, and what it finally sends.
  *
- * Create is the strict half of the pair — it demands an attachment and at least one recipient for
- * *every* letter type, where revise demands neither. Both of those are asserted per type below,
- * because "for every type" is exactly the kind of rule a later `when` branch quietly narrows.
+ * Create demands an attachment for *every* letter type, asserted per type below, because "for
+ * every type" is exactly the kind of rule a later `when` branch quietly narrows. The names rule is
+ * no longer flat: the applicant is one of the names the letter carries now (CR-741), so they meet
+ * the minimum on their own, and only the four types needing a *second* person refuse a list that
+ * holds nobody else (CR-742).
  *
  * The date/time fields are the other half. `formatToIsoDate` stamps a `Z` onto whatever wall clock
  * the pickers collected, with no zone conversion at all — the same convention the detail screen
@@ -59,6 +64,7 @@ class LetterCreateViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeLetterRepository()
+    private val userRepository = FakeUserRepository()
     private val uploadRepository: UploadRepository = mockk()
     private val okHttpClient: OkHttpClient = mockk()
     private val call: Call = mockk()
@@ -95,6 +101,7 @@ class LetterCreateViewModelTest {
         getAvailableLetterTypesUseCase = GetAvailableLetterTypesUseCase(),
         createPresignedUrlUseCase = CreatePresignedUrlUseCase(uploadRepository),
         getListrecipientsUseCase = GetListrecipientsUseCase(repository),
+        getCurrentUserUseCase = GetCurrentUserUseCase(userRepository),
         uploadOkHttpClient = okHttpClient,
     )
 
@@ -180,6 +187,31 @@ class LetterCreateViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("user-5"), vm.uiState.value.studentOptions.map { it.value })
+    }
+
+    @Test
+    fun `the applicant is the locked first name and is kept out of the picker`() = runTest {
+        repository.recipientsAnswer = {
+            Resource.Success(listOf(listRecipients(id = "user-1", name = "Fauzan"), listRecipients(id = "user-2")))
+        }
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(LetterApplicant("user-1", "Fauzan"), vm.uiState.value.applicant)
+        // Offering them here would only let the same person be named twice.
+        assertEquals(listOf("user-2"), vm.uiState.value.studentOptions.map { it.value })
+    }
+
+    @Test
+    fun `a session that cannot be read leaves the form usable, with no locked name`() = runTest {
+        userRepository.answer = { Resource.Error("Masalah koneksi internet") }
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.applicant)
+        // Nothing is filtered out, and the request carries only the other names - which the server
+        // still accepts, because it writes the applicant in itself.
+        assertEquals(listOf("user-2", "user-3"), vm.uiState.value.studentOptions.map { it.value })
     }
 
     @Test
@@ -485,9 +517,7 @@ class LetterCreateViewModelTest {
     // ---- validation ----
 
     @Test
-    fun `an attachment and a recipient are required for every letter type`() = runTest {
-        // The whole asymmetry with revise lives in these two lines: create asks for both on every
-        // type, revise asks for neither on any.
+    fun `an attachment is required for every letter type`() = runTest {
         LetterType.entries.forEach { type ->
             val vm = viewModel()
             advanceUntilIdle()
@@ -502,13 +532,124 @@ class LetterCreateViewModelTest {
             vm.submit()
             advanceUntilIdle()
 
-            val errors = vm.uiState.value.formErrors
-            assertEquals(type.name, "Lampiran pendukung wajib diunggah", errors.attachment)
-            assertEquals(type.name, "Penerima surat wajib diisi minimal 1 orang", errors.cc)
+            assertEquals(
+                type.name,
+                "Lampiran pendukung wajib diunggah",
+                vm.uiState.value.formErrors.attachment
+            )
             assertFalse(type.name, vm.uiState.value.isSubmitting)
         }
 
         assertTrue("nothing reached the server", repository.created.isEmpty())
+    }
+
+    @Test
+    fun `four of the six types refuse a letter naming only the applicant`() = runTest {
+        val needSecond = listOf(
+            LetterType.EXIT_PERMIT,
+            LetterType.DISPENSATION,
+            LetterType.RECOMMENDATION,
+            LetterType.ACTIVE_STUDENT,
+        )
+
+        needSecond.forEach { type ->
+            val repository = FakeLetterRepository()
+            val vm = LetterCreateViewModel(
+                createLetterUseCase = CreateLetterUseCase(repository),
+                getUserLettersUseCase = GetUserLettersUseCase(repository),
+                getAvailableLetterTypesUseCase = GetAvailableLetterTypesUseCase(),
+                createPresignedUrlUseCase = CreatePresignedUrlUseCase(uploadRepository),
+                getListrecipientsUseCase = GetListrecipientsUseCase(repository),
+                getCurrentUserUseCase = GetCurrentUserUseCase(userRepository),
+                uploadOkHttpClient = okHttpClient,
+            )
+            advanceUntilIdle()
+            vm.updateLetterType(type)
+            vm.updateTitle("Judul surat")
+            vm.updateDescription("Keterangan singkat")
+            vm.selectStartDate("2026-08-27")
+            vm.selectEndDate("2026-08-28")
+            vm.selectStartTime("08:00")
+            vm.selectEndTime("09:00")
+            attach(vm, fileName = "surat.pdf")
+
+            vm.submit()
+            advanceUntilIdle()
+
+            assertEquals(type.name, SECOND_NAME_REQUIRED, vm.uiState.value.formErrors.cc)
+            assertTrue(type.name, repository.created.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a Surat Tugas or a Kustom naming only the applicant is filed`() = runTest {
+        // CR-742: a teacher may assign a duty to themselves, so the applicant is the whole list.
+        listOf(LetterType.DUTY_ASSIGNMENT, LetterType.CUSTOM).forEach { type ->
+            val repository = FakeLetterRepository()
+            val vm = LetterCreateViewModel(
+                createLetterUseCase = CreateLetterUseCase(repository),
+                getUserLettersUseCase = GetUserLettersUseCase(repository),
+                getAvailableLetterTypesUseCase = GetAvailableLetterTypesUseCase(),
+                createPresignedUrlUseCase = CreatePresignedUrlUseCase(uploadRepository),
+                getListrecipientsUseCase = GetListrecipientsUseCase(repository),
+                getCurrentUserUseCase = GetCurrentUserUseCase(userRepository),
+                uploadOkHttpClient = okHttpClient,
+            )
+            advanceUntilIdle()
+            vm.updateLetterType(type)
+            vm.updateTitle("Judul surat")
+            vm.updateDescription("Keterangan singkat")
+            vm.selectStartDate("2026-08-27")
+            vm.selectEndDate("2026-08-28")
+            vm.selectStartTime("08:00")
+            vm.selectEndTime("09:00")
+            attach(vm, fileName = "surat.pdf")
+
+            vm.submit()
+            advanceUntilIdle()
+
+            assertNull(type.name, vm.uiState.value.formErrors.cc)
+            assertEquals(type.name, listOf("user-1"), repository.created.single().recipientIds)
+        }
+    }
+
+    @Test
+    fun `switching to a type that needs no second name clears the refusal raised under the old one`() =
+        runTest {
+            val vm = viewModel()
+            advanceUntilIdle()
+            vm.updateLetterType(LetterType.DISPENSATION)
+            vm.updateTitle("Judul surat")
+            vm.updateDescription("Keterangan singkat")
+            vm.selectStartDate("2026-08-27")
+            vm.selectEndDate("2026-08-28")
+            attach(vm, fileName = "surat.pdf")
+            vm.submit()
+            advanceUntilIdle()
+            assertEquals(SECOND_NAME_REQUIRED, vm.uiState.value.formErrors.cc)
+
+            vm.updateLetterType(LetterType.DUTY_ASSIGNMENT)
+
+            assertNull(vm.uiState.value.formErrors.cc)
+        }
+
+    @Test
+    fun `a refusal naming recipientIds lands on the names field, not only in the toast`() = runTest {
+        repository.createAnswer = {
+            Resource.Error(
+                message = "Minimal harus ada 1 orang selain pemohon (E-350016)",
+                fieldErrors = listOf(FieldError("recipientIds", SECOND_NAME_REQUIRED)),
+            )
+        }
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.fillValidDispensation()
+        attach(vm, fileName = "surat.pdf")
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(SECOND_NAME_REQUIRED, vm.uiState.value.formErrors.cc)
     }
 
     @Test
@@ -569,7 +710,8 @@ class LetterCreateViewModelTest {
         assertEquals("Permohonan Dispensasi", sent.subject)
         assertEquals("Mengikuti lomba olimpiade sains tingkat provinsi", sent.reason)
         assertEquals("DISPENSATION", sent.letterType)
-        assertEquals(listOf("user-2"), sent.recipientIds)
+        // The applicant heads the list, the picked names follow.
+        assertEquals(listOf("user-1", "user-2"), sent.recipientIds)
         assertEquals(listOf("letters/staged/surat.pdf"), sent.attachments.map { it.key })
         assertFalse(sent.isPrinted)
     }

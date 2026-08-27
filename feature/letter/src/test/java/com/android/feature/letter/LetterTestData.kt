@@ -5,6 +5,13 @@ import com.android.core.common.Resource
 import com.android.core.common.session.model.Session
 import com.android.core.common.session.model.SessionResp
 import com.android.core.common.session.model.UserAuth
+import com.android.core.common.user.UserRepository
+import com.android.core.common.user.model.CurrentUser
+import com.android.core.common.user.model.UpdateCurrentUserRequest
+import com.android.core.common.user.model.UploadImage
+import com.android.core.common.user.model.UserProfile
+import com.android.core.common.user.model.UserType
+import com.android.core.common.user.model.UserInfo as CoreUserInfo
 import com.android.feature.letter.data.remote.dto.Actor
 import com.android.feature.letter.data.remote.dto.ActorDetail
 import com.android.feature.letter.data.remote.dto.Applicant
@@ -353,4 +360,46 @@ class FakeLetterRepository : LetterRepository {
         deleted += letterId
         return deleteAnswer()
     }
+}
+
+/**
+ * The signed-in reader, as the create form reads them off the session.
+ *
+ * Defaults to the same id and name `resultLetter`/`letterDetail` give their applicant, so a create
+ * test and a revise test are talking about one person — the applicant is now a name inside the
+ * letter (CR-741), and the two halves have to agree on which name that is.
+ */
+fun currentUser(id: String = "user-1", name: String = "Fauzan") = CurrentUser(
+    user = CoreUserInfo(
+        id = id,
+        name = name,
+        nickname = null,
+        email = "fauzan@sekolah.id",
+        image = null,
+        emailVerified = true,
+        active = true,
+        secondaryEmail = null,
+        createdAt = null,
+        updatedAt = null,
+    ),
+    profile = UserProfile.General,
+    type = UserType.STUDENT,
+)
+
+/** Answers the one read the letter forms make of it; the rest of the interface is inert here. */
+class FakeUserRepository : UserRepository {
+
+    var answer: () -> Resource<CurrentUser> = { Resource.Success(currentUser()) }
+
+    override suspend fun getCurrentUser(forceRefresh: Boolean): Resource<CurrentUser> = answer()
+
+    override suspend fun getUserType(): UserType = UserType.STUDENT
+
+    override suspend fun updateCurrentUser(request: UpdateCurrentUserRequest): Resource<CurrentUser> =
+        throw UnsupportedOperationException("the letter screens never write a profile")
+
+    override suspend fun uploadImage(imageBytes: ByteArray, filename: String): Resource<UploadImage> =
+        throw UnsupportedOperationException("the letter screens upload through the presigned route")
+
+    override fun clearCache() = Unit
 }
