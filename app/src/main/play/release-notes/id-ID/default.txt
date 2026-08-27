@@ -1,11 +1,5 @@
-Pembaruan v2.1.1
+Pembaruan v2.1.2
 
-• Kartu Pelajar: lihat kartu depan & belakang di Beranda, buka layar penuh, unduh PDF
-• Notifikasi punya halaman sendiri, tarik untuk menyegarkan
-• Prestasi: foto dokumentasi wajib, sertifikat opsional, dan prestasi bisa disunting dari halaman detail
-• Menu Beranda dirapikan & pemilih tanggal terbaca di mode gelap
-• Ujian tidak keluar sendiri saat pengawasan gagal
-• Kuis di Ringkasan kelas dihitung benar
-• Perbaikan bug lainnya
+• Pemeliharaan internal: pengujian otomatis untuk fitur Presensi
 
-Terima kasih sudah memakai SIMSDIG!
+Tidak ada perubahan tampilan maupun cara pakai. Terima kasih sudah memakai SIMSDIG!
