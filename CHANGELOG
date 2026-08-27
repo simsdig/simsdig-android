@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 181
+Version Name : 2.1.2
+
+- AND-155 Unit tests for the shared core: what signing out clears and what it deliberately keeps, which profile fields a save can blank and which it leaves untouched, and the messages shown when a password change or an upload is refused (nothing changes in the app)
+
+========================================================
+
 Version Code : 180
 Version Name : 2.1.2
 
