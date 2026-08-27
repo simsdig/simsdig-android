@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 175
+Version Name : 2.1.2
+
+- AND-149 Unit tests for Ujian: telling a reset attempt apart from a dropped connection so a student is never shown the wrong ending, the answer autosave and the submit guards, and the exam status and date mapping (nothing changes in the app)
+
+========================================================
+
 Version Code : 174
 Version Name : 2.1.2
 
