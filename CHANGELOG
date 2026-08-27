@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 172
+Version Name : 2.1.2
+
+- AND-146 Unit tests for Presensi: the two punch gates and their asymmetry, the offline punch queue, slot selection, the photo sweep and the month's history paging (nothing changes in the app)
+
+========================================================
+
 Version Code : 171
 Version Name : 2.1.1
 
