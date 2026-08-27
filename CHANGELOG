@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 176
+Version Name : 2.1.2
+
+- AND-150 Unit tests for Peminjaman Ruangan: what the booking form refuses and why, how a clash with an existing booking is explained day by day, and the times a slot is actually sent with (nothing changes in the app)
+
+========================================================
+
 Version Code : 175
 Version Name : 2.1.2
 
