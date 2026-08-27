@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 179
+Version Name : 2.1.2
+
+- AND-153 Unit tests for Beranda and the notification inbox: what the app does when a session ends while it is open, the release note shown once after an update, and the inbox's read and delete taps that apply at once and roll back when the server refuses (nothing changes in the app)
+
+========================================================
+
 Version Code : 178
 Version Name : 2.1.2
 
