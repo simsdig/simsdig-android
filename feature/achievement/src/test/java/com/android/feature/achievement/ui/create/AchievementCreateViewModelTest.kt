@@ -5,6 +5,8 @@ import com.android.core.common.Resource
 import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.upload.CreatePresignedUrlUseCase
+import com.android.core.common.upload.Presigned
+import com.android.core.common.upload.UploadRepository
 import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.core.common.user.UserRepository
 import com.android.feature.achievement.FakeAchievementRepository
@@ -15,14 +17,17 @@ import com.android.feature.achievement.domain.model.AchievementLevel
 import com.android.feature.achievement.domain.model.AchievementMember
 import com.android.feature.achievement.domain.model.AchievementType
 import com.android.feature.achievement.domain.model.ParticipantType
+import com.android.feature.achievement.domain.model.TeamMemberCandidate
 import com.android.feature.achievement.domain.model.UpdateAchievement
 import com.android.feature.achievement.domain.usecase.CreateAchievementUseCase
 import com.android.feature.achievement.domain.usecase.GetAchievementDetailUseCase
 import com.android.feature.achievement.domain.usecase.GetTeamMemberCandidatesUseCase
 import com.android.feature.achievement.domain.usecase.UpdateAchievementUseCase
+import com.android.feature.achievement.recordEffects
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -65,6 +70,12 @@ class AchievementCreateViewModelTest {
         coEvery { getCurrentUser(any()) } returns Resource.Success(currentUser())
     }
 
+    /**
+     * The presigned half of an upload. Relaxed by default — most of these tests never stage a file —
+     * and stubbed explicitly by the two that follow the upload through to its failure.
+     */
+    private val uploadRepository: UploadRepository = mockk(relaxed = true)
+
     private fun grant(vararg permissions: String) {
         ability.value = Ability.from(permissions.toList())
     }
@@ -81,7 +92,7 @@ class AchievementCreateViewModelTest {
         getAchievementDetailUseCase = GetAchievementDetailUseCase(repository),
         getCurrentUserUseCase = GetCurrentUserUseCase(userRepository),
         getTeamMemberCandidatesUseCase = GetTeamMemberCandidatesUseCase(repository),
-        createPresignedUrlUseCase = CreatePresignedUrlUseCase(mockk(relaxed = true)),
+        createPresignedUrlUseCase = CreatePresignedUrlUseCase(uploadRepository),
         sessionRepository = session,
         uploadOkHttpClient = OkHttpClient(),
         today = { today }
@@ -334,6 +345,498 @@ class AchievementCreateViewModelTest {
 
         assertEquals("Prestasi tidak ditemukan atau sudah dihapus.", vm.uiState.value.loadError)
         assertFalse(vm.uiState.value.isLoadingRecord)
+    }
+
+    // ---- who may record a school award (CR-732) ----
+
+    @Test
+    fun `Sekolah is not on offer to a submitter at all`() = runTest {
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        // Filtered out rather than shown and refused: a school award has no individual winner to
+        // file it, so offering it to a self-reporter only ever produces E-120007.
+        assertEquals(
+            listOf(ParticipantType.INDIVIDUAL, ParticipantType.TEAM),
+            vm.uiState.value.participantTypeOptions.map { it.value }
+        )
+    }
+
+    @Test
+    fun `the option appears when the grant lands, not only on the next navigation`() = runTest {
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.canRecordSchoolAchievement)
+
+        grant("verify:achievement")
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.canRecordSchoolAchievement)
+        assertTrue(vm.uiState.value.participantTypeOptions.any { it.value == ParticipantType.SCHOOL })
+    }
+
+    /** The dropdown must never show a value it no longer lists. */
+    @Test
+    fun `losing the grant clears a school award already picked`() = runTest {
+        grant("verify:achievement")
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        vm.updateParticipantType(ParticipantType.SCHOOL)
+        assertEquals(ParticipantType.SCHOOL, vm.uiState.value.formState.participantType)
+
+        grant()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.formState.participantType)
+    }
+
+    @Test
+    fun `losing the grant leaves any other pick where it was`() = runTest {
+        grant("verify:achievement")
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+        vm.updateParticipantType(ParticipantType.TEAM)
+
+        grant()
+        advanceUntilIdle()
+
+        assertEquals(ParticipantType.TEAM, vm.uiState.value.formState.participantType)
+    }
+
+    // ---- the validation branches the rules above do not reach ----
+
+    /** Belt to the filtered dropdown's braces: Core refuses this outright with `E-120007`. */
+    @Test
+    fun `a school award from a submitter never leaves the device`() = runTest {
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        vm.fillValidForm()
+        vm.updateParticipantType(ParticipantType.SCHOOL)
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(
+            "Hanya verifikator yang dapat mencatat prestasi sekolah",
+            vm.uiState.value.formErrors.participantType
+        )
+        assertEquals(emptyList<Any>(), repository.created)
+    }
+
+    /** Core requires a GROUP achievement to name two people, and self is always one of them. */
+    @Test
+    fun `a team submission with nobody else picked is refused before it is sent`() = runTest {
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        vm.fillValidForm()
+        vm.updateParticipantType(ParticipantType.TEAM)
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals("Pilih minimal 1 anggota tim lainnya", vm.uiState.value.formErrors.members)
+        assertEquals(emptyList<Any>(), repository.created)
+    }
+
+    @Test
+    fun `a name under the server's minimum lands inline instead of as a 400`() = runTest {
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        vm.fillValidForm()
+        vm.updateName("OS")
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals("Nama prestasi minimal 3 karakter", vm.uiState.value.formErrors.name)
+
+        // Blank is a different message: nothing typed is missing, not too short.
+        vm.updateName("   ")
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals("Nama prestasi wajib diisi", vm.uiState.value.formErrors.name)
+    }
+
+    @Test
+    fun `a blank organizer and a blank rank are each named separately`() = runTest {
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        vm.fillValidForm()
+        vm.updateOrganizer("")
+        vm.updateRank("")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals("Penyelenggara wajib diisi", vm.uiState.value.formErrors.organizer)
+        assertEquals(
+            "Peringkat wajib diisi (isi 0 bila tanpa peringkat)",
+            vm.uiState.value.formErrors.rank
+        )
+    }
+
+    /** A date nobody picked is missing, not out of range — the window has nothing to bind yet. */
+    @Test
+    fun `filing with no date at all reads as a missing field`() = runTest {
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        vm.updateParticipantType(ParticipantType.INDIVIDUAL)
+        vm.updateType(AchievementType.SAINS)
+        vm.updateLevel(AchievementLevel.PROVINSI)
+        vm.updateName("Juara 1 OSN Provinsi")
+        vm.updateOrganizer("Dinas Pendidikan Provinsi")
+        vm.updateRank("1")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals("Tanggal wajib diisi", vm.uiState.value.formErrors.date)
+        assertEquals(emptyList<Any>(), repository.created)
+    }
+
+    // ---- how many people a submission claims (E-120008) ----
+
+    /**
+     * Core counts members per participant type: SCHOOL exactly none, INDIVIDUAL exactly one, GROUP
+     * two or more. Anything else is `E-120008`, and the count is assembled here rather than by the
+     * picker — self is never in the picker and always in the request.
+     */
+    @Test
+    fun `an individual submission claims exactly its own submitter`() = runTest {
+        repository.detail = Resource.Success(
+            storedAchievement(
+                participantType = "GROUP",
+                members = listOf(
+                    AchievementMember(id = SELF_ID, name = "Fauzan"),
+                    AchievementMember(id = "user-2", name = "Rani")
+                )
+            )
+        )
+        val vm = viewModel()
+        vm.start("ach-1")
+        advanceUntilIdle()
+
+        vm.updateParticipantType(ParticipantType.INDIVIDUAL)
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(listOf(SELF_ID), repository.updated.single().memberIds)
+    }
+
+    @Test
+    fun `a school award claims nobody`() = runTest {
+        repository.detail = Resource.Success(storedAchievement())
+        grant("verify:achievement")
+        val vm = viewModel()
+        vm.start("ach-1")
+        advanceUntilIdle()
+
+        vm.updateParticipantType(ParticipantType.SCHOOL)
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(emptyList<String>(), repository.updated.single().memberIds)
+    }
+
+    @Test
+    fun `a team submission claims its submitter plus the teammates, each once`() = runTest {
+        repository.detail = Resource.Success(storedAchievement())
+        val vm = viewModel()
+        vm.start("ach-1")
+        advanceUntilIdle()
+
+        vm.updateParticipantType(ParticipantType.TEAM)
+        // The picker leaves self out, but a list that reached the form some other way must not
+        // claim the same person twice — the server counts these and answers a mismatch, not a
+        // duplicate, with E-120008.
+        vm.updateMembers(listOf("user-2", SELF_ID, "user-2"))
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(listOf(SELF_ID, "user-2"), repository.updated.single().memberIds)
+    }
+
+    @Test
+    fun `leaving a team submission drops the teammates already picked`() = runTest {
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        vm.updateParticipantType(ParticipantType.TEAM)
+        vm.updateMembers(listOf("user-2", "user-3"))
+        assertEquals(listOf("user-2", "user-3"), vm.uiState.value.formState.members)
+
+        vm.updateParticipantType(ParticipantType.INDIVIDUAL)
+
+        assertEquals(emptyList<String>(), vm.uiState.value.formState.members)
+    }
+
+    // ---- the rank field ----
+
+    /** A number keyboard still offers "-" and "." on some OEM builds, and Core takes neither. */
+    @Test
+    fun `the rank field keeps digits and drops everything else`() = runTest {
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        vm.updateRank("1a2")
+        assertEquals("12", vm.uiState.value.formState.rank)
+
+        vm.updateRank("-1")
+        assertEquals("1", vm.uiState.value.formState.rank)
+
+        vm.updateRank("1.5")
+        assertEquals("15", vm.uiState.value.formState.rank)
+    }
+
+    @Test
+    fun `a rank past the server's maximum is called out while it is being typed`() = runTest {
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        vm.updateRank("100")
+
+        assertEquals("100", vm.uiState.value.formState.rank)
+        assertNotNull(vm.uiState.value.formErrors.rank)
+
+        vm.updateRank("10")
+
+        assertNull(vm.uiState.value.formErrors.rank)
+    }
+
+    /** Typing has to be allowed to pass through empty on the way to a value. */
+    @Test
+    fun `an empty rank is not flagged until the form is submitted`() = runTest {
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        vm.updateRank("")
+
+        assertNull(vm.uiState.value.formErrors.rank)
+    }
+
+    @Test
+    fun `the no-placement shortcut writes the zero the server expects`() = runTest {
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        vm.updateNoRank(true)
+        assertEquals("0", vm.uiState.value.formState.rank)
+        assertNull(vm.uiState.value.formErrors.rank)
+
+        // Unticking hands the field back empty rather than leaving the 0 behind as a real placement.
+        vm.updateNoRank(false)
+        assertEquals("", vm.uiState.value.formState.rank)
+    }
+
+    // ---- the team picker ----
+
+    @Test
+    fun `the picker never offers the submitter themselves`() = runTest {
+        repository.candidatesResult = Resource.Success(
+            listOf(
+                TeamMemberCandidate(id = SELF_ID, name = "Fauzan"),
+                TeamMemberCandidate(id = "user-2", name = "Rani")
+            )
+        )
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        assertEquals(listOf("user-2"), vm.uiState.value.memberCandidates.map { it.value })
+        assertEquals(listOf("Rani"), vm.uiState.value.memberCandidates.map { it.label })
+        assertFalse(vm.uiState.value.isLoadingMemberCandidates)
+    }
+
+    @Test
+    fun `a picker that could not be loaded stops spinning`() = runTest {
+        repository.candidatesResult = Resource.Error("Masalah koneksi internet")
+        val vm = viewModel()
+        vm.start()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isLoadingMemberCandidates)
+        assertEquals(emptyList<Any>(), vm.uiState.value.memberCandidates)
+    }
+
+    // ---- uploads that fail before any byte leaves ----
+
+    /**
+     * The staged filename is written optimistically the moment a file is picked, so every failure
+     * has to take it back off. Leaving it would show a photo that is attached to nothing, and the
+     * submit that follows would be refused for a photo the reader can see on screen.
+     */
+    @Test
+    fun `an upload that could not even be prepared leaves nothing staged`() = runTest {
+        coEvery { uploadRepository.createPresignedUrl(any()) } returns
+            Resource.Error("Masalah koneksi internet")
+        val vm = viewModel()
+        val effects = recordEffects(vm.effect)
+        vm.start()
+        advanceUntilIdle()
+
+        vm.pickPhoto(ByteArray(8), "foto.jpg", "image/jpeg")
+        advanceUntilIdle()
+
+        assertEquals("", vm.uiState.value.formState.photoFileName)
+        assertNull(vm.uiState.value.formState.photoKey)
+        assertFalse(vm.uiState.value.isUploadingPhoto)
+        assertEquals(
+            listOf(AchievementCreateEffect.ShowToast("Masalah koneksi internet", true)),
+            effects
+        )
+    }
+
+    @Test
+    fun `a presigned response with no upload url is a failure, not a silent no-op`() = runTest {
+        coEvery { uploadRepository.createPresignedUrl(any()) } returns Resource.Success(
+            Presigned(success = true, uploadUrl = null, key = "uploads/sertifikat.pdf")
+        )
+        val vm = viewModel()
+        val effects = recordEffects(vm.effect)
+        vm.start()
+        advanceUntilIdle()
+
+        vm.pickAttachment(ByteArray(8), "sertifikat.pdf", "application/pdf")
+        advanceUntilIdle()
+
+        assertEquals("", vm.uiState.value.formState.attachmentFileName)
+        assertNull(vm.uiState.value.formState.attachmentKey)
+        assertFalse(vm.uiState.value.isUploadingAttachment)
+        assertEquals(
+            listOf(AchievementCreateEffect.ShowToast("Gagal mendapatkan URL unggah", true)),
+            effects
+        )
+    }
+
+    // ---- start() and submit() are both re-entrant ----
+
+    /**
+     * The screen re-runs its `LaunchedEffect`. Refetching there would cost a round trip and, worse,
+     * overwrite the form with the stored record — throwing away whatever had been typed into it.
+     */
+    @Test
+    fun `a recomposition neither refetches the record nor discards what was typed`() = runTest {
+        repository.detail = Resource.Success(storedAchievement())
+        val vm = viewModel()
+        vm.start("ach-1")
+        advanceUntilIdle()
+
+        vm.updateName("Juara 1 OSN Nasional")
+        vm.start("ach-1")
+        advanceUntilIdle()
+
+        assertEquals(listOf("ach-1"), repository.detailCalls)
+        assertEquals("Juara 1 OSN Nasional", vm.uiState.value.formState.name)
+    }
+
+    @Test
+    fun `a double tap on save writes once`() = runTest {
+        repository.detail = Resource.Success(storedAchievement())
+        val inFlight = CompletableDeferred<Unit>()
+        repository.writeGate = inFlight
+        val vm = viewModel()
+        vm.start("ach-1")
+        advanceUntilIdle()
+
+        vm.submit()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isSubmitting)
+
+        vm.submit()
+        advanceUntilIdle()
+
+        inFlight.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(1, repository.updated.size)
+        assertFalse(vm.uiState.value.isSubmitting)
+    }
+
+    /** Saving a form that is still being filled in from the record would write the empty one. */
+    @Test
+    fun `save does nothing while the record is still loading`() = runTest {
+        repository.detail = Resource.Success(storedAchievement())
+        val stillReading = CompletableDeferred<Unit>()
+        repository.detailGate = stillReading
+        val vm = viewModel()
+        vm.start("ach-1")
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isLoadingRecord)
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(emptyList<Any>(), repository.updated)
+
+        stillReading.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isLoadingRecord)
+    }
+
+    // ---- what a save says on its way out ----
+
+    @Test
+    fun `a saved edit says so and then leaves the form`() = runTest {
+        repository.detail = Resource.Success(storedAchievement())
+        val vm = viewModel()
+        val effects = recordEffects(vm.effect)
+        vm.start("ach-1")
+        advanceUntilIdle()
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                AchievementCreateEffect.ShowToast("Perubahan prestasi tersimpan"),
+                AchievementCreateEffect.NavigateBack
+            ),
+            effects
+        )
+        assertFalse(vm.uiState.value.isSubmitting)
+    }
+
+    /**
+     * The other half of the field-error mapping: a refusal that names no input of this form — a
+     * `_root` error, or a key the form has no slot for — is left to the toast rather than dropped
+     * onto whichever field happened to be nearest.
+     */
+    @Test
+    fun `a refusal that names no input of this form is left to the toast`() = runTest {
+        val refusal = "Jumlah peserta tidak sesuai dengan jenis prestasi (E-120008)"
+        repository.detail = Resource.Success(storedAchievement())
+        repository.updateResult = Resource.Error(
+            message = refusal,
+            fieldErrors = listOf(
+                FieldError("_root", refusal),
+                FieldError("cabang", "Bidang lomba tidak dikenali")
+            )
+        )
+        val vm = viewModel()
+        val effects = recordEffects(vm.effect)
+        vm.start("ach-1")
+        advanceUntilIdle()
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(AchievementFormErrors(), vm.uiState.value.formErrors)
+        assertEquals(refusal, vm.uiState.value.error)
+        assertEquals(listOf(AchievementCreateEffect.ShowToast(refusal, true)), effects)
     }
 
     private fun storedAchievement(
