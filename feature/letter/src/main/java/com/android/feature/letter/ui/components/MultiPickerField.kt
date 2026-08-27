@@ -25,6 +25,14 @@ import androidx.compose.ui.window.Dialog
 import com.android.feature.letter.R
 import com.android.core.designsystem.theme.*
 
+/**
+ * A read-only field that opens a checklist dialog, optionally with one name pinned in front.
+ *
+ * [lockedOption] is that pinned name: it leads the display text and the dialog's chip row, it
+ * carries no remove control, and — because the field itself is never editable — no backspace can
+ * reach it either. The caller keeps it out of [options] as well, so it cannot be chosen a second
+ * time, and out of [selectedValues], which stay the values the picker may actually change.
+ */
 @Composable
 fun <T> MultiPickerField(
     label: String,
@@ -34,18 +42,16 @@ fun <T> MultiPickerField(
     modifier: Modifier = Modifier,
     placeholder: String = "Pilih opsi",
     isError: Boolean = false,
-    errorMessage: String? = null
+    errorMessage: String? = null,
+    lockedOption: DropdownOption<T>? = null
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
-    val displayText = remember(selectedValues, options) {
-        if (selectedValues.isEmpty()) ""
-        else {
-            val names = selectedValues.mapNotNull { value ->
-                options.find { it.value == value }?.label
-            }
-            if (names.isEmpty()) "" else names.joinToString(", ")
+    val displayText = remember(selectedValues, options, lockedOption) {
+        val names = selectedValues.mapNotNull { value ->
+            options.find { it.value == value }?.label
         }
+        (listOfNotNull(lockedOption?.label) + names).joinToString(", ")
     }
 
     Column(modifier = modifier) {
@@ -123,6 +129,7 @@ fun <T> MultiPickerField(
                 title = label,
                 options = options,
                 selectedValues = selectedValues,
+                lockedOption = lockedOption,
                 onDismiss = { showDialog = false },
                 onSave = { newValues ->
                     onValuesChanged(newValues)
@@ -138,6 +145,7 @@ private fun <T> MultiSelectionDialog(
     title: String,
     options: List<DropdownOption<T>>,
     selectedValues: List<T>,
+    lockedOption: DropdownOption<T>?,
     onDismiss: () -> Unit,
     onSave: (List<T>) -> Unit
 ) {
@@ -154,8 +162,9 @@ private fun <T> MultiSelectionDialog(
         filteredOptions.take(visibleCount)
     }
 
-    val selectedItems = remember(currentSelection, options) {
-        options.filter { it.value in currentSelection }
+    // The locked name leads the row and is not removable from it; the rest follow in options order.
+    val selectedItems = remember(currentSelection, options, lockedOption) {
+        listOfNotNull(lockedOption) + options.filter { it.value in currentSelection }
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -206,6 +215,7 @@ private fun <T> MultiSelectionDialog(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(selectedItems) { item ->
+                            val isLocked = item == lockedOption
                             Surface(
                                 color = Primary.copy(alpha = 0.1f),
                                 shape = RoundedCornerShape(8.dp),
@@ -222,14 +232,16 @@ private fun <T> MultiSelectionDialog(
                                         color = Primary,
                                         fontFamily = CustomFontFamily
                                     )
-                                    Icon(
-                                        painter = painterResource(id = R.drawable.ic_close_24),
-                                        contentDescription = "Hapus",
-                                        modifier = Modifier
-                                            .size(14.dp)
-                                            .clickable { currentSelection = currentSelection - item.value },
-                                        tint = Primary
-                                    )
+                                    if (!isLocked) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_close_24),
+                                            contentDescription = "Hapus",
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clickable { currentSelection = currentSelection - item.value },
+                                            tint = Primary
+                                        )
+                                    }
                                 }
                             }
                         }

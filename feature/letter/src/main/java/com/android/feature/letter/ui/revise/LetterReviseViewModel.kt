@@ -13,9 +13,13 @@ import com.android.feature.letter.domain.usecase.GetLetterDetailUseCase
 import com.android.feature.letter.domain.usecase.GetListrecipientsUseCase
 import com.android.feature.letter.domain.usecase.UpdateLetterUseCase
 import com.android.feature.letter.ui.components.DropdownOption
+import com.android.feature.letter.ui.create.LetterApplicant
 import com.android.feature.letter.ui.create.LetterAttachmentForm
 import com.android.feature.letter.ui.create.LetterFormErrors
+import com.android.feature.letter.ui.create.LetterFormState
 import com.android.feature.letter.ui.create.MAX_LETTER_ATTACHMENTS
+import com.android.feature.letter.ui.create.SECOND_NAME_REQUIRED
+import com.android.feature.letter.ui.create.withServerErrors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -51,6 +55,14 @@ class LetterReviseViewModel(
     val effect = _effect.receiveAsFlow()
 
     private var currentLetterId: String? = null
+
+    /**
+     * The candidate list exactly as the server sent it, kept because the applicant is only known
+     * once the letter itself has loaded — and these two reads race. Whichever lands second
+     * re-derives [LetterReviseUiState.studentOptions] from this, so the picker never offers the
+     * applicant no matter which order they arrived in.
+     */
+    private var allRecipientOptions: List<DropdownOption<String>> = emptyList()
 
     init {
         getListRecipients()
@@ -220,7 +232,17 @@ class LetterReviseViewModel(
                         val (endDate, endTime) = splitDateTime(letter.endDate)
                         val letterType = mapLetterType(letter.letterType)
 
-                        val ccIds = letter.recipients?.mapNotNull { it.id } ?: emptyList()
+                        // The applicant is one of the names the letter carries now, and older
+                        // letters were backfilled the same way (CR-741) — so they arrive inside
+                        // `recipients` and are lifted back out into the locked chip. Matched by id,
+                        // never by position, because an un-backfilled row need not lead with them.
+                        val applicant = letter.applicant?.id?.let { id ->
+                            LetterApplicant(id = id, name = letter.applicant?.name.orEmpty())
+                        }
+                        val ccIds = letter.recipients
+                            ?.mapNotNull { it.id }
+                            ?.filter { it != applicant?.id }
+                            ?: emptyList()
                         val attachments = letter.attachments?.map {
                             LetterAttachmentForm(
                                 fileName = it.key.substringAfterLast('/'),
@@ -232,6 +254,7 @@ class LetterReviseViewModel(
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
+                                applicant = applicant,
                                 formState = it.formState.copy(
                                     letterType = letterType,
                                     title = letter.subject ?: "",
@@ -247,6 +270,9 @@ class LetterReviseViewModel(
                                 letterTypeOptions = listOf(DropdownOption(letterType, getLetterTypeLabel(letterType)))
                             )
                         }
+                        // The candidate list may already be in hand — re-derive so the applicant
+                        // is dropped from it whichever read finished first.
+                        applyRecipientOptions()
                     } else {
                         _uiState.update { it.copy(isLoading = false, error = "Data surat tidak ditemukan") }
                     }
@@ -276,6 +302,13 @@ class LetterReviseViewModel(
             Pair("", "")
         }
     }
+
+    /**
+     * The names the letter carries, applicant first (CR-741) — the same list create submits, and
+     * the same list the "1 orang selain pemohon" rule was checked against.
+     */
+    private fun recipientIdsFor(formState: LetterFormState): List<String> =
+        (listOfNotNull(_uiState.value.applicant?.id) + formState.ccList).distinct()
 
     private fun mapLetterType(type: String?): LetterType = LetterType.fromApiKey(type)
 
@@ -341,17 +374,14 @@ class LetterReviseViewModel(
             when (val result = getListrecipientsUseCase()) {
                 is Resource.Success -> {
                     val recipients = result.data ?: emptyList()
-                    val recipientOptions = recipients.mapNotNull { recipient ->
+                    allRecipientOptions = recipients.mapNotNull { recipient ->
                         if (recipient.id != null && recipient.name != null) {
                             DropdownOption(recipient.id!!, recipient.name!!)
                         } else {
                             null
                         }
                     }
-
-                    _uiState.update {
-                        it.copy(studentOptions = recipientOptions)
-                    }
+                    applyRecipientOptions()
                 }
                 is Resource.Error -> {
                     Log.e("LetterReviseViewModel", "Error fetching recipients: ${result.message}")
@@ -359,6 +389,17 @@ class LetterReviseViewModel(
                 }
                 else -> {}
             }
+        }
+    }
+
+    /**
+     * The picker's options: every candidate but the applicant, who is already the locked first
+     * name and must not be offered a second time.
+     */
+    private fun applyRecipientOptions() {
+        _uiState.update { state ->
+            val applicantId = state.applicant?.id
+            state.copy(studentOptions = allRecipientOptions.filter { it.value != applicantId })
         }
     }
 
@@ -439,8 +480,6 @@ class LetterReviseViewModel(
 
         val timeRequired = type == LetterType.EXIT_PERMIT || type == LetterType.CUSTOM
 
-        val ccRequired = type == LetterType.DISPENSATION || type == LetterType.CUSTOM
-
         val dateError =
             if (dateRequired) validateDateLogic(formState.startDate, formState.endDate) else null
 
@@ -464,22 +503,18 @@ class LetterReviseViewModel(
             startDate = if (dateRequired && formState.startDate.isBlank()) "Tanggal mulai wajib diisi" else null,
             endDate = if (dateRequired && formState.endDate.isBlank()) "Tanggal selesai wajib diisi" else dateError,
             startTime = if (timeRequired && formState.startTime.isBlank()) "Waktu mulai wajib diisi" else null,
-            endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else timeError
+            endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else timeError,
+            // Revise stays the permissive half — it still asks for no attachment — but the names
+            // rule is Core's, not this screen's, so it is the same one create applies (CR-742).
+            // `ccList` is the names besides the applicant, who counts as one on their own.
+            cc = if (type?.requiresSecondName == true && formState.ccList.isEmpty()) {
+                SECOND_NAME_REQUIRED
+            } else {
+                null
+            }
         )
 
-        val isCcValid = if (ccRequired) formState.ccList.isNotEmpty() else true
-
         _uiState.update { it.copy(formErrors = errors) }
-
-        if (!isCcValid) {
-            sendEffect(
-                LetterReviseEffect.ShowToast(
-                    "Penerima tambahan wajib diisi minimal 1 orang",
-                    true
-                )
-            )
-            return false
-        }
 
         return errors.letterType == null &&
                 errors.title == null &&
@@ -487,7 +522,8 @@ class LetterReviseViewModel(
                 errors.startDate == null &&
                 errors.endDate == null &&
                 errors.startTime == null &&
-                errors.endTime == null
+                errors.endTime == null &&
+                errors.cc == null
     }
 
     fun submit() {
@@ -518,7 +554,7 @@ class LetterReviseViewModel(
                 val req = LetterActions(
                     beginDate = beginDateIso,
                     reason = formState.description,
-                    recipientIds = formState.ccList,
+                    recipientIds = recipientIdsFor(formState),
                     attachments = formState.attachments.map { LetterAttachment(type = it.type, key = it.key) },
                     endDate = endDateIso,
                     subject = formState.title,
@@ -547,7 +583,8 @@ class LetterReviseViewModel(
                             _uiState.update {
                                 it.copy(
                                     isSubmitting = false,
-                                    error = result.message ?: "Gagal mengirim perbaikan"
+                                    error = result.message ?: "Gagal mengirim perbaikan",
+                                    formErrors = it.formErrors.withServerErrors(result.fieldErrors)
                                 )
                             }
                             sendEffect(LetterReviseEffect.ShowToast(result.message ?: "Terjadi kesalahan", true))

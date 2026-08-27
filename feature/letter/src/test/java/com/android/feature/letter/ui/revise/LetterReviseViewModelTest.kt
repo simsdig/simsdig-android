@@ -17,7 +17,9 @@ import com.android.feature.letter.listRecipients
 import com.android.feature.letter.record
 import com.android.feature.letter.silenceAndroidLog
 import com.android.feature.letter.successWithNoData
+import com.android.feature.letter.ui.create.LetterApplicant
 import com.android.feature.letter.ui.create.MAX_LETTER_ATTACHMENTS
+import com.android.feature.letter.ui.create.SECOND_NAME_REQUIRED
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -54,9 +56,11 @@ import org.junit.Test
  * and a clock, deriving a file name from a storage key, and — deliberately — locking the type
  * dropdown to the single type the letter already is.
  *
- * The submit half is the permissive twin of create: no attachment is required, no recipient is
- * required except for DISPENSATION and CUSTOM, and that one exception is reported by a toast rather
- * than by a field error, so `formErrors.attachment` and `formErrors.cc` are permanently null here.
+ * The submit half is still the permissive twin of create over attachments — none is required, so
+ * `formErrors.attachment` is permanently null here. The names rule is not this screen's own any
+ * more: it is Core's, so revise applies exactly what create applies (CR-742), on the same field.
+ * The applicant is one of those names now and arrives inside `recipients`, so prefill has to lift
+ * them back out — by id, never by position — or they would be listed twice.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LetterReviseViewModelTest {
@@ -162,6 +166,51 @@ class LetterReviseViewModelTest {
         assertEquals("Mengikuti lomba olimpiade sains tingkat provinsi", form.description)
         assertEquals(listOf("user-2"), form.ccList)
         assertTrue(form.isPrinted)
+    }
+
+    @Test
+    fun `the applicant is lifted out of the letter's names and locked in front of them`() = runTest {
+        repository.detailAnswer = {
+            Resource.Success(
+                letterDetail(
+                    recipients = listOf(
+                        UserInfo(id = "user-1", name = "Fauzan"),
+                        UserInfo(id = "user-2", name = "Budi Santoso"),
+                    )
+                )
+            )
+        }
+        repository.recipientsAnswer = {
+            Resource.Success(listOf(listRecipients(id = "user-1", name = "Fauzan"), listRecipients(id = "user-2")))
+        }
+        val vm = viewModel()
+
+        vm.loadLetter("letter-1")
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(LetterApplicant("user-1", "Fauzan"), state.applicant)
+        // Left in `ccList` they would be shown, counted and submitted twice.
+        assertEquals(listOf("user-2"), state.formState.ccList)
+        assertEquals(listOf("user-2"), state.studentOptions.map { it.value })
+    }
+
+    @Test
+    fun `the applicant is dropped from the picker whichever read lands first`() = runTest {
+        // The candidate list is fetched from `init`, the letter only once the screen asks for it —
+        // so the applicant can arrive after the options they have to be removed from.
+        repository.recipientsAnswer = {
+            Resource.Success(listOf(listRecipients(id = "user-1", name = "Fauzan"), listRecipients(id = "user-2")))
+        }
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(listOf("user-1", "user-2"), vm.uiState.value.studentOptions.map { it.value })
+
+        vm.loadLetter("letter-1")
+        advanceUntilIdle()
+
+        assertEquals(listOf("user-2"), vm.uiState.value.studentOptions.map { it.value })
     }
 
     @Test
@@ -351,7 +400,8 @@ class LetterReviseViewModelTest {
         assertEquals("2026-08-28T07:00:00.000Z", sent.beginDate)
         assertEquals("2026-08-29T15:30:00.000Z", sent.endDate)
         assertEquals("DISPENSATION", sent.letterType)
-        assertEquals(listOf("user-2"), sent.recipientIds)
+        // The applicant heads the list, the letter's other names follow.
+        assertEquals(listOf("user-1", "user-2"), sent.recipientIds)
         assertEquals(listOf("letters/staged/2026/surat-izin.pdf"), sent.attachments.map { it.key })
     }
 
@@ -430,11 +480,11 @@ class LetterReviseViewModelTest {
     // ---- the permissive half of the contract ----
 
     @Test
-    fun `neither an attachment nor a recipient is required to resubmit`() = runTest {
+    fun `neither an attachment nor a second name is required to resubmit a Surat Tugas`() = runTest {
         repository.detailAnswer = {
             Resource.Success(
                 letterDetail(
-                    letterType = "ACTIVE_STUDENT",
+                    letterType = "DUTY_ASSIGNMENT",
                     attachments = emptyList(),
                     recipients = emptyList(),
                 )
@@ -459,8 +509,15 @@ class LetterReviseViewModelTest {
     }
 
     @Test
-    fun `dispensation and custom are the two types that still need a recipient`() = runTest {
-        listOf(LetterType.DISPENSATION, LetterType.CUSTOM).forEach { type ->
+    fun `the four types needing a second name refuse one that names only the applicant`() = runTest {
+        val needSecond = listOf(
+            LetterType.EXIT_PERMIT,
+            LetterType.DISPENSATION,
+            LetterType.RECOMMENDATION,
+            LetterType.ACTIVE_STUDENT,
+        )
+
+        needSecond.forEach { type ->
             val repository = FakeLetterRepository()
             repository.detailAnswer = {
                 Resource.Success(letterDetail(letterType = type.name, recipients = emptyList()))
@@ -480,20 +537,20 @@ class LetterReviseViewModelTest {
             advanceUntilIdle()
 
             assertTrue(type.name, repository.updated.isEmpty())
-            // Reported by toast, not as a field error — which is why `formErrors.cc` stays null.
+            // Against the names field now, the way create reports it and the way the server does.
+            assertEquals(type.name, SECOND_NAME_REQUIRED, vm.uiState.value.formErrors.cc)
             assertTrue(
                 type.name,
                 effects.contains(
-                    LetterReviseEffect.ShowToast("Penerima tambahan wajib diisi minimal 1 orang", true)
+                    LetterReviseEffect.ShowToast("Mohon lengkapi formulir dengan benar", true)
                 )
             )
-            assertNull(type.name, vm.uiState.value.formErrors.cc)
         }
     }
 
     @Test
-    fun `every other type resubmits with no recipient at all`() = runTest {
-        val permissive = LetterType.entries - LetterType.DISPENSATION - LetterType.CUSTOM
+    fun `Surat Tugas and Kustom resubmit with the applicant as the only name`() = runTest {
+        val permissive = listOf(LetterType.DUTY_ASSIGNMENT, LetterType.CUSTOM)
 
         permissive.forEach { type ->
             val repository = FakeLetterRepository()
@@ -514,7 +571,11 @@ class LetterReviseViewModelTest {
             advanceUntilIdle()
 
             assertEquals(type.name, 1, repository.updated.size)
-            assertEquals(type.name, emptyList<String>(), repository.updated.single().second.recipientIds)
+            assertEquals(
+                type.name,
+                listOf("user-1"),
+                repository.updated.single().second.recipientIds
+            )
         }
     }
 
@@ -536,7 +597,11 @@ class LetterReviseViewModelTest {
         vm.submit()
         advanceUntilIdle()
 
-        assertEquals(listOf("user-7", "user-8"), repository.updated.single().second.recipientIds)
+        // The applicant is not one of the names the picker may replace.
+        assertEquals(
+            listOf("user-1", "user-7", "user-8"),
+            repository.updated.single().second.recipientIds
+        )
     }
 
     @Test

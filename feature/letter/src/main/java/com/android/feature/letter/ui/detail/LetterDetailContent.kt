@@ -258,7 +258,10 @@ private fun LetterDetailView(
         )
 
         if (!letter.recipients.isNullOrEmpty()) {
-            LetterRecipientsCard(recipients = letter.recipients!!)
+            LetterRecipientsCard(
+                recipients = letter.recipients!!,
+                applicantId = letter.applicant?.id
+            )
         }
 
         if (!letter.history.isNullOrEmpty()) {
