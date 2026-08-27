@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 178
+Version Name : 2.1.2
+
+- AND-152 Unit tests for Ekstrakurikuler: what a pembina's edits send and what they deliberately leave alone, joining a club and what the device remembers of the outcome, and the limits an image must pass before it is uploaded (nothing changes in the app)
+
+========================================================
+
 Version Code : 177
 Version Name : 2.1.2
 
