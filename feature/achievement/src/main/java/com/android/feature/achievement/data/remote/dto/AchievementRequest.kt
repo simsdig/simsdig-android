@@ -2,6 +2,15 @@ package com.android.feature.achievement.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
+/**
+ * Body of `POST /api/achievements`. `photoKey` is required — an approved achievement is published
+ * on the school website, so it must carry its documentation photo — while `attachmentKey` is the
+ * optional certificate.
+ *
+ * There is no `photoUrl` / `attachmentUrl` half: CR-745 collapsed each file to one stored column
+ * and derives the URL from the key on every read. The server strips a url it is sent rather than
+ * refusing it, so the pair only ever travelled as noise.
+ */
 data class AchievementRequest(
 
 	@field:SerializedName("participantType")
@@ -31,12 +40,6 @@ data class AchievementRequest(
 	@field:SerializedName("photoKey")
 	val photoKey: String? = null,
 
-	@field:SerializedName("photoUrl")
-	val photoUrl: String? = null,
-
 	@field:SerializedName("attachmentKey")
 	val attachmentKey: String? = null,
-
-	@field:SerializedName("attachmentUrl")
-	val attachmentUrl: String? = null,
 )

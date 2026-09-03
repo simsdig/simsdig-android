@@ -581,8 +581,7 @@ class AchievementRepositoryImplTest {
         date = "2026-05-10T00:00:00.000Z",
         organizer = "Dinas Pendidikan Provinsi",
         rank = 1,
-        photoKey = "uploads/foto.jpg",
-        photoUrl = "https://cdn.test/foto.jpg"
+        photoKey = "uploads/foto.jpg"
     )
 
     private fun updateRequest(id: String = "ach-1") = UpdateAchievement(id = id, name = "Juara 2 OSN")
