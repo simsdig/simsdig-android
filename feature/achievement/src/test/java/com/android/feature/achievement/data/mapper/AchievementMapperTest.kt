@@ -39,9 +39,7 @@ class AchievementMapperTest {
                 organizer = "Puspresnas",
                 rank = 1,
                 photoKey = "uploads/foto.jpg",
-                photoUrl = "https://cdn.test/foto.jpg",
-                attachmentKey = "uploads/sertifikat.pdf",
-                attachmentUrl = "https://cdn.test/sertifikat.pdf"
+                attachmentKey = "uploads/sertifikat.pdf"
             )
         )
 
@@ -53,12 +51,10 @@ class AchievementMapperTest {
         assertEquals("2026-05-10T00:00:00.000Z", request.date)
         assertEquals("Puspresnas", request.organizer)
         assertEquals(1, request.rank)
-        // Both halves of each pair travel: the key is what Core promotes, the staged url is what it
-        // reads the object back from before the promotion (CR-485).
+        // One value per file, its object key. The staged url the presigned step returned has no
+        // field left to travel in — CR-745 derives the stored url from the key instead.
         assertEquals("uploads/foto.jpg", request.photoKey)
-        assertEquals("https://cdn.test/foto.jpg", request.photoUrl)
         assertEquals("uploads/sertifikat.pdf", request.attachmentKey)
-        assertEquals("https://cdn.test/sertifikat.pdf", request.attachmentUrl)
     }
 
     /**
@@ -73,13 +69,11 @@ class AchievementMapperTest {
     }
 
     @Test
-    fun `an achievement with no files sends neither key nor url`() {
+    fun `an achievement with no files sends no key at all`() {
         val request = AchievementMapper.toRequest(submission())
 
         assertNull(request.photoKey)
-        assertNull(request.photoUrl)
         assertNull(request.attachmentKey)
-        assertNull(request.attachmentUrl)
     }
 
     @Test

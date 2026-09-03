@@ -21,9 +21,15 @@ data class AchievementFormState(
     val date: String = "",
     val photoFileName: String = "",
     val photoKey: String? = null,
+    /**
+     * What the photo slot previews — the staged url of a fresh upload, or the one the record was
+     * read with. Display only: a save sends [photoKey] alone, because CR-745 left the server one
+     * column per file and it derives the url from the key itself.
+     */
     val photoUrl: String? = null,
     val attachmentFileName: String = "",
     val attachmentKey: String? = null,
+    /** The certificate's preview url, on the same display-only terms as [photoUrl]. */
     val attachmentUrl: String? = null,
     /**
      * The photo key the record was loaded with, so a save can tell a replacement from a
