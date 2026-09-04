@@ -1,13 +1,21 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample backup rules file; uncomment and customize as necessary.
-   See https://developer.android.com/guide/topics/data/autobackup
-   for details.
-   Note: This file is ignored for devices older than API 31
-   See https://developer.android.com/about/versions/12/backup-restore
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Auto Backup rules for Android 11 and below (API 30-). Android 12+ reads
+  data_extraction_rules.xml instead, so any rule added here must be added there too.
+
+  Everything the signed-in session is made of is excluded. Auto Backup is on by default and
+  uploads app-private files to the user's Google account, so without these rules the session
+  credential travels off the device and is restored onto whatever phone the user signs in to next
+  — a session silently continuing on hardware it was never issued to.
+
+  - datastore/  holds auth_preferences.preferences_pb: the session token plus the user's id, name,
+                email, roles and permissions, all in plaintext protobuf.
+  - auth/       holds the OAuth token store, whose ciphertext is bound to an AndroidKeyStore key
+                that never leaves the device. Restoring it elsewhere would only yield bytes that
+                cannot be decrypted, but excluding it keeps "restore lands on the sign-in screen"
+                a rule rather than a side effect of key binding (SG-4).
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="file" path="datastore/" />
+    <exclude domain="file" path="auth/" />
 </full-backup-content>
