@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
@@ -46,7 +47,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.WindowWidth
+import com.android.core.designsystem.adaptive.rememberWindowWidth
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.InputBorderLight
@@ -59,7 +63,17 @@ import com.android.core.question.model.Question
 import com.android.core.question.model.QuestionOption
 import com.android.core.question.model.QuestionType
 
-/** Dispatches to the type-specific renderer for [question], round-tripping through [AnswerResponse]. */
+/**
+ * Dispatches to the type-specific renderer for [question], round-tripping through [AnswerResponse].
+ *
+ * Every renderer takes the width the caller gives it and, above [WindowWidth.COMPACT], bounds the
+ * controls that are short by contract (see [AnswerFieldWidth]). MULTIPLE_CHOICE, MULTIPLE_ANSWER and
+ * ESSAY deliberately keep the whole column: an option carries whatever the author wrote — a
+ * paragraph, a formula, an `<img>` (CR-579) — and an option row has to stay a row, so narrowing it
+ * would only make a long option or a figure smaller than it needs to be. Bounding the *column* is
+ * the caller's job, and on the exam runner the question card is capped at
+ * `Dimens.MAX_CONTENT_WIDTH`.
+ */
 @Composable
 fun QuestionAnswerField(
     question: Question,
@@ -152,6 +166,41 @@ fun QuestionAnswerField(
         )
     }
 }
+
+/**
+ * How wide a control that is *short by nature* is allowed to get, whatever column it was handed.
+ *
+ * Some answer types carry as much as the author wrote — an option's rich content, an essay — and
+ * those keep the full width of the question card. The rest are short by contract: a number, a word
+ * in a blank, a "Benar / Salah" pair, the item to put in order. Stretched across a tablet those turn
+ * into ribbons, and on an ordering row the reorder buttons end up half a screen away from the text
+ * they move, which is a reach problem rather than only an ugly one.
+ *
+ * Applied through [Modifier.answerWidth], which does nothing at [WindowWidth.COMPACT] — so this is a
+ * tablet-only bound and phone rendering is untouched at *every* phone width, including the 599dp
+ * upper edge of the compact bucket, rather than only at the 412dp a phone preview happens to use.
+ */
+private object AnswerFieldWidth {
+    /** The "Benar" / "Salah" pair. */
+    val TRUE_FALSE = 360.dp
+
+    /** A number, plus its unit suffix. */
+    val NUMERIC = 260.dp
+
+    /** A word or a short phrase: SHORT_ANSWER, and each blank of a FILL_BLANK. */
+    val SHORT_TEXT = 420.dp
+
+    /** An ORDERING row, so its up/down buttons stay next to the item they reorder. */
+    val ORDERING_ROW = 560.dp
+}
+
+/**
+ * [max], but only above [WindowWidth.COMPACT]. Takes the bucket as a parameter rather than reading
+ * it so the caller resolves [rememberWindowWidth] once at the top of its own composable, never
+ * inside a `forEach` over options or blanks.
+ */
+private fun Modifier.answerWidth(width: WindowWidth, max: Dp): Modifier =
+    if (width == WindowWidth.COMPACT) this else widthIn(max = max)
 
 /** A/B/C/D… badge for option N — the answer-sheet vocabulary students already know from paper exams. */
 private fun optionLetter(index: Int): String = ('A' + index).toString()
@@ -286,7 +335,13 @@ private fun TrueFalseField(
     onSelect: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier = modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val windowWidth = rememberWindowWidth()
+    Row(
+        modifier = modifier
+            .answerWidth(windowWidth, AnswerFieldWidth.TRUE_FALSE)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
         listOf(true to "Benar", false to "Salah").forEach { (option, label) ->
             val selected = value == option
             Box(
@@ -319,6 +374,11 @@ private fun TrueFalseField(
     }
 }
 
+/**
+ * SHORT_ANSWER when [singleLine], ESSAY otherwise. The two differ in more than line count on a
+ * tablet: a short answer is a word or a phrase and is bounded, an essay is prose the student writes
+ * at length and keeps the full column.
+ */
 @Composable
 private fun ShortTextField(
     value: String,
@@ -327,13 +387,18 @@ private fun ShortTextField(
     onChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val windowWidth = rememberWindowWidth()
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
         enabled = enabled,
         singleLine = singleLine,
         minLines = if (singleLine) 1 else 5,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (singleLine) Modifier.answerWidth(windowWidth, AnswerFieldWidth.SHORT_TEXT) else Modifier,
+            ),
         placeholder = { Text(if (singleLine) "Jawaban kamu" else "Tulis jawaban kamu di sini") },
         shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS),
         colors = OutlinedTextFieldDefaults.colors(
@@ -352,6 +417,7 @@ private fun NumericField(
     onChange: (Double?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val windowWidth = rememberWindowWidth()
     var text by remember(value) { mutableStateOf(value?.let { formatNumeric(it) } ?: "") }
     OutlinedTextField(
         value = text,
@@ -361,7 +427,9 @@ private fun NumericField(
         },
         enabled = enabled,
         singleLine = true,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .answerWidth(windowWidth, AnswerFieldWidth.NUMERIC),
         placeholder = { Text("Jawaban angka") },
         suffix = unit?.let { { Text(it, color = TextSecondaryLight) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
@@ -377,6 +445,13 @@ private fun NumericField(
 private fun formatNumeric(value: Double): String =
     if (value == value.toLong().toDouble()) value.toLong().toString() else value.toString()
 
+/**
+ * MATCHING: one card per left-hand item, each with the dropdown that pairs it.
+ *
+ * The item and its dropdown stack on a phone, where there is no room for anything else, and sit
+ * side by side above [WindowWidth.COMPACT] — the only answer type whose own shape is two columns, so
+ * the extra width buys the pairing being readable across rather than in a zig-zag down the card.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MatchingField(
@@ -387,6 +462,8 @@ private fun MatchingField(
     onPairChange: (leftId: String, rightId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val sideBySide = rememberWindowWidth() != WindowWidth.COMPACT
+
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         left.forEachIndexed { index, leftOption ->
             var expanded by remember { mutableStateOf(false) }
@@ -394,18 +471,10 @@ private fun MatchingField(
             val selectedRightText = right.find { it.id == selectedRightId }?.text
             val isPaired = selectedRightId != null
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
-                    .border(
-                        width = if (isPaired) 1.5.dp else 1.dp,
-                        color = if (isPaired) Primary else DividerLight,
-                        shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS),
-                    )
-                    .padding(14.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+            // The item and the dropdown are the same two children either way; only the container
+            // that arranges them changes, so the phone path stays the Column it has always been.
+            val itemLabel: @Composable (Modifier) -> Unit = { rowModifier ->
+                Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
                     OptionLetterBadge(letter = optionLetter(index), selected = isPaired, enabled = enabled)
                     Spacer(Modifier.width(10.dp))
                     Text(
@@ -415,10 +484,12 @@ private fun MatchingField(
                         modifier = Modifier.weight(1f),
                     )
                 }
-                Spacer(Modifier.height(10.dp))
+            }
+            val pairPicker: @Composable (Modifier) -> Unit = { boxModifier ->
                 ExposedDropdownMenuBox(
                     expanded = expanded && enabled,
                     onExpandedChange = { if (enabled) expanded = it },
+                    modifier = boxModifier,
                 ) {
                     OutlinedTextField(
                         value = selectedRightText ?: "Pilih pasangan",
@@ -446,6 +517,38 @@ private fun MatchingField(
                     }
                 }
             }
+
+            val cardModifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
+                .border(
+                    width = if (isPaired) 1.5.dp else 1.dp,
+                    color = if (isPaired) Primary else DividerLight,
+                    shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS),
+                )
+                .padding(14.dp)
+
+            if (sideBySide) {
+                Row(
+                    modifier = cardModifier,
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    // An even split rather than a fixed picker width: the left item is whatever the
+                    // author wrote and the right options are usually shorter, and at the 600dp low
+                    // edge of MEDIUM a fixed picker would leave the item too little to read.
+                    itemLabel(Modifier.weight(1f))
+                    pairPicker(Modifier.weight(1f))
+                }
+            } else {
+                // Both children keep the modifiers they had before the two-arrangement split, so the
+                // phone path is the same Column it always was.
+                Column(modifier = cardModifier) {
+                    itemLabel(Modifier)
+                    Spacer(Modifier.height(10.dp))
+                    pairPicker(Modifier)
+                }
+            }
         }
     }
 }
@@ -458,6 +561,7 @@ private fun OrderingField(
     onReorder: (List<String>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val windowWidth = rememberWindowWidth()
     val itemsById = items.associateBy { it.id }
     val orderedIds = order.ifEmpty { items.map { it.id } }
 
@@ -467,6 +571,10 @@ private fun OrderingField(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // Bounded rather than full-bleed on a tablet: the up/down buttons live at the
+                    // end of the row, and across a landscape tablet they would sit a hand's travel
+                    // away from the item whose position they change.
+                    .answerWidth(windowWidth, AnswerFieldWidth.ORDERING_ROW)
                     .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
                     .border(width = 1.dp, color = DividerLight, shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
                     .padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
@@ -518,6 +626,7 @@ private fun FillBlankField(
     onBlankChange: (blankId: String, text: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val windowWidth = rememberWindowWidth()
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         blankIds.forEachIndexed { index, blankId ->
             OutlinedTextField(
@@ -526,7 +635,9 @@ private fun FillBlankField(
                 enabled = enabled,
                 singleLine = true,
                 label = { Text("Isian ${index + 1}") },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .answerWidth(windowWidth, AnswerFieldWidth.SHORT_TEXT),
                 shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = Primary,

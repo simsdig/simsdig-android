@@ -32,11 +32,30 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
+import com.android.core.designsystem.adaptive.WindowWidth
+import com.android.core.designsystem.adaptive.rememberWindowWidth
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+
+/**
+ * How tall an image inside a question stem or an option may get before [RichImage] scales it down.
+ *
+ * The image is measured `fillMaxWidth()` and fitted, so this height is what actually decides how
+ * much of the offered width a portrait or square diagram gets to use: capped at the phone value on a
+ * tablet, a 4:3 figure in a 600dp-wide question card renders 293dp wide with the rest of the row
+ * left empty. The phone value is unchanged — [WindowWidth.COMPACT] returns exactly the 220dp this
+ * has always been — so only a tablet sees a taller image, and the two tablet buckets stay well under
+ * a landscape tablet's 800dp of height so the question text above the figure is never pushed off.
+ */
+@Composable
+fun rememberQuestionImageMaxHeight(): Dp = when (rememberWindowWidth()) {
+    WindowWidth.COMPACT -> 220.dp
+    WindowWidth.MEDIUM -> 300.dp
+    WindowWidth.EXPANDED -> 340.dp
+}
 
 /**
  * Renders sanitized question HTML — a stem or an answer option (CR-579) — as formatted text,
@@ -53,7 +72,7 @@ fun QuestionRichText(
     style: TextStyle = MaterialTheme.typography.bodyMedium,
     color: Color = TextPrimaryLight,
     fontWeight: FontWeight? = null,
-    imageMaxHeight: Dp = 220.dp,
+    imageMaxHeight: Dp = rememberQuestionImageMaxHeight(),
 ) {
     val nodes = remember(html) { QuestionRichContent.parse(html) }
     if (nodes.isEmpty()) return
