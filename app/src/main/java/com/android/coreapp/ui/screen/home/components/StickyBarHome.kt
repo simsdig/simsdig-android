@@ -20,6 +20,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.GradientEnd
 import com.android.core.designsystem.theme.GradientStart
@@ -56,6 +59,9 @@ fun StickyBarHome(
             modifier = Modifier
                 .statusBarsPadding()
                 .fillMaxWidth()
+                // The bar itself spans the window like any app bar; its contents line up with the
+                // bounded header underneath instead of drifting to the two far edges on a tablet.
+                .contentWidth()
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -90,5 +96,23 @@ fun StickyBarHome(
                 size = 40.dp
             )
         }
+    }
+}
+
+/**
+ * The scrolled-state bar at each window width: the blue bar still spans the window, its contents
+ * stop at the same measure as the header they replace.
+ */
+@AdaptivePreviews
+@Composable
+private fun StickyBarHomePreview() {
+    CoreAppTheme {
+        StickyBarHome(
+            userName = "Fauzan Gifari",
+            userProfile = null,
+            onLogoutClick = {},
+            unreadCount = 3,
+            onNotificationClick = {}
+        )
     }
 }

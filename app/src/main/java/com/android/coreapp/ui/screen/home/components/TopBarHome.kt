@@ -14,7 +14,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
@@ -39,6 +42,9 @@ fun TopBarHome(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            // The sky behind the header stays full-bleed; the row on top of it does not, or the
+            // greeting and the bell end up a window apart on a tablet. A no-op on a phone.
+            .contentWidth()
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -81,6 +87,24 @@ fun TopBarHome(
             iconTint = TextPrimaryLight,
             containerColor = BackgroundPaperLight,
             size = 44.dp
+        )
+    }
+}
+
+/**
+ * The header at each window width. The row is bounded, so on a tablet the bell stays beside the
+ * greeting instead of being pushed to the far edge of the window.
+ */
+@AdaptivePreviews
+@Composable
+private fun TopBarHomePreview() {
+    CoreAppTheme {
+        TopBarHome(
+            userName = "Fauzan Gifari",
+            userProfile = null,
+            onLogoutClick = {},
+            unreadCount = 3,
+            onNotificationClick = {}
         )
     }
 }

@@ -31,6 +31,7 @@ import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.DarkAppColors
 import com.android.core.designsystem.theme.LocalAppColors
 import com.android.coreapp.R
@@ -49,6 +50,15 @@ fun HomeSkyBackdrop(modifier: Modifier = Modifier) {
     val isDark = LocalAppColors.current === DarkAppColors
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // The streaks below are sized and placed as fractions of a width, and those fractions were
+        // authored against a phone header. Measured against the whole sky on a 1280dp landscape
+        // window they make a ~950dp streak whose centre lands ~370dp under a header barely 120dp
+        // tall: scaled up, then clipped away to nothing. Measuring them against the width the
+        // header content is bounded to keeps them the size and in the place they have on a phone,
+        // which is narrower than the cap, so nothing changes there. The clouds still drift across
+        // the full sky, which is what they are for.
+        val decorationWidth = maxWidth.coerceAtMost(Dimens.MAX_CONTENT_WIDTH)
+
         if (isDark) {
             StarsLayer()
         }
@@ -58,14 +68,14 @@ fun HomeSkyBackdrop(modifier: Modifier = Modifier) {
         if (isDark) {
             // Falls from near the status-bar/battery area down toward the widget row.
             ShootingStarLayer(
-                containerWidth = maxWidth,
+                containerWidth = decorationWidth,
                 xFraction = 0.80f,
                 yFraction = 0.29f,
                 sizeFraction = 0.74f
             )
             // Smaller/fainter, above the greeting.
             ShootingStarLayer(
-                containerWidth = maxWidth,
+                containerWidth = decorationWidth,
                 xFraction = 0.25f,
                 yFraction = 0.16f,
                 sizeFraction = 0.5f

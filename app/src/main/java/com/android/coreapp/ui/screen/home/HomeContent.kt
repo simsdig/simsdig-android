@@ -45,6 +45,7 @@ import com.android.coreapp.ui.screen.home.components.SectionHeader
 import com.android.coreapp.ui.screen.home.components.StickyBarHome
 import com.android.coreapp.ui.screen.home.components.TodayAttendanceCard
 import com.android.coreapp.ui.screen.home.components.TopBarHome
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.SkyGradientBottom
 import com.android.core.designsystem.theme.SkyGradientTop
@@ -115,6 +116,11 @@ fun HomeContent(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        // Everything below the sky header is one column, so it is bounded and
+                        // centred as one: without this the 1:1 widget pair grows into two 600dp
+                        // squares on a landscape tablet and the announcement rows stretch to the
+                        // window. A no-op on a phone, which is narrower than the cap.
+                        .contentWidth()
                         .offset(y = (-44).dp)
                 ) {
                     Row(
