@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 186
+Version Name : 2.1.2
+
+- SG-32 On a tablet or a wide window, forms, buttons, search bars, dropdowns and toasts built from the shared design system stay a readable width in the middle of the screen instead of stretching edge to edge; phones look exactly as before
+
+========================================================
+
 Version Code : 184
 Version Name : 2.1.2
 

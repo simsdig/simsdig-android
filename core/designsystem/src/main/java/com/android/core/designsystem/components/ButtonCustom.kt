@@ -8,11 +8,14 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -25,6 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 
@@ -45,7 +51,9 @@ fun ButtonCustom(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .then(if (isFullWidth) Modifier.fillMaxWidth() else Modifier)
+            // Full width, but never wider than a form column: on a tablet a full-width button is
+            // 640dp and centred, on a phone the cap does nothing (see Modifier.contentWidth).
+            .then(if (isFullWidth) Modifier.fillMaxWidth().contentWidth() else Modifier)
             .height(48.dp),
         shape = RoundedCornerShape(10.dp),
         border = borderColor?.let {
@@ -90,6 +98,27 @@ fun ButtonCustom(
                     fontFamily = CustomFontFamily
                 )
             }
+        }
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun ButtonCustomPreview() {
+    CoreAppTheme(darkTheme = false) {
+        Column(
+            modifier = Modifier.padding(Dimens.CONTENT_HORIZONTAL_PADDING),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ButtonCustom(text = "Simpan", onClick = {}, isFullWidth = true)
+            ButtonCustom(
+                text = "Batal",
+                onClick = {},
+                isFullWidth = true,
+                backgroundColor = Color.Transparent,
+                textColor = Primary,
+                borderColor = Primary
+            )
         }
     }
 }

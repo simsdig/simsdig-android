@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -45,7 +46,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
@@ -70,6 +74,9 @@ object CoreSearchBarDefaults {
  * keystroke and the list reacts instantly. For a search that hits the network, pass
  * [CoreSearchBarDefaults.DEBOUNCE_MILLIS] so one pause costs one request instead of one
  * per character — the field still renders keystrokes immediately either way.
+ *
+ * Never wider than [Dimens.MAX_CONTENT_WIDTH]: on a tablet the pill is capped and centred in the
+ * width the caller gives it; on a phone the cap does nothing (see [contentWidth]).
  */
 @Composable
 fun CoreSearchBar(
@@ -122,6 +129,7 @@ fun CoreSearchBar(
         onValueChange = { text = it },
         modifier = modifier
             .fillMaxWidth()
+            .contentWidth()
             .height(CoreSearchBarDefaults.Height),
         enabled = enabled,
         singleLine = true,
@@ -190,4 +198,18 @@ fun CoreSearchBar(
             }
         },
     )
+}
+
+@AdaptivePreviews
+@Composable
+private fun CoreSearchBarPreview() {
+    CoreAppTheme(darkTheme = false) {
+        Column(
+            modifier = Modifier.padding(Dimens.CONTENT_HORIZONTAL_PADDING),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            CoreSearchBar(query = "", onQueryChange = {}, placeholder = "Cari siswa...")
+            CoreSearchBar(query = "Kelas X", onQueryChange = {})
+        }
+    }
 }

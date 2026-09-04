@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.TextSecondaryLight
 
@@ -53,4 +55,18 @@ fun NumberTextField(
             }
         }
     )
+}
+
+@AdaptivePreviews
+@Composable
+private fun NumberTextFieldPreview() {
+    CoreAppTheme(darkTheme = false) {
+        NumberTextField(
+            value = "165",
+            onValueChange = {},
+            label = "Tinggi badan",
+            suffix = "cm",
+            modifier = Modifier.padding(Dimens.CONTENT_HORIZONTAL_PADDING)
+        )
+    }
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -35,7 +36,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.R
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Error
@@ -65,7 +69,7 @@ fun <T> DropdownField(
     val selectedOption = options.find { it.value == selectedValue }
     val displayValue = selectedOption?.label ?: ""
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth().contentWidth()) {
         Box {
             OutlinedTextField(
                 value = displayValue,
@@ -139,6 +143,10 @@ fun <T> DropdownField(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
                 modifier = Modifier
+                    // The popup measures against the window, not the field. Capping first keeps
+                    // the menu in step with the capped field on a tablet (0.8 x 640dp) while a
+                    // phone, narrower than the cap, still gets 0.8 x its window as before.
+                    .widthIn(max = Dimens.MAX_CONTENT_WIDTH)
                     .fillMaxWidth(0.8f)
                     .background(BackgroundPaperLight, RoundedCornerShape(12.dp))
             ) {
@@ -216,5 +224,19 @@ fun <T> DropdownField(
                 )
             }
         }
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun DropdownFieldPreview() {
+    CoreAppTheme(darkTheme = false) {
+        DropdownField(
+            label = "Kelas",
+            selectedValue = "x-1",
+            options = listOf(DropdownOption("x-1", "X-1"), DropdownOption("x-2", "X-2")),
+            onValueSelected = {},
+            modifier = Modifier.padding(Dimens.CONTENT_HORIZONTAL_PADDING)
+        )
     }
 }

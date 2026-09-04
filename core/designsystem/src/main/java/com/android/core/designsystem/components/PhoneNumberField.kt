@@ -24,6 +24,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.R
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.InputBorderLight
@@ -67,7 +70,7 @@ fun PhoneNumberField(
 
     var phoneNumber by remember(value) { mutableStateOf(phoneComponents) }
 
-    Column(modifier = modifier) {
+    Column(modifier = modifier.contentWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
@@ -158,5 +161,18 @@ fun PhoneNumberField(
                 )
             }
         }
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun PhoneNumberFieldPreview() {
+    CoreAppTheme(darkTheme = false) {
+        PhoneNumberField(
+            label = "Nomor HP",
+            value = "+628123456789",
+            onValueChange = {},
+            modifier = Modifier.padding(Dimens.CONTENT_HORIZONTAL_PADDING)
+        )
     }
 }

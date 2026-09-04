@@ -3,6 +3,7 @@ package com.android.core.designsystem.components.userfield
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,9 +26,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.common.user.editor.EditProfileField
+import com.android.core.common.user.editor.FieldIcon
 import com.android.core.designsystem.R
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
@@ -166,6 +172,9 @@ private fun SectionCardSurface(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // Cap before the chrome, so shadow, clip and border hug the 640dp card on a tablet
+            // rather than the full-width strip behind it; a no-op on a phone.
+            .contentWidth()
             .shadow(elevation = 1.dp, shape = RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
             .background(BackgroundPaperLight)
@@ -239,3 +248,33 @@ private val RELATIVE_PREFIXES = listOf("father_", "mother_", "guardian_")
 private fun EditProfileField.clickHandler(
     onFieldClick: (EditProfileField) -> Unit,
 ): (() -> Unit)? = if (isEditable) ({ onFieldClick(this) }) else null
+
+@AdaptivePreviews
+@Composable
+private fun ProfileFieldCardsPreview() {
+    CoreAppTheme(darkTheme = false) {
+        Column(
+            modifier = Modifier.padding(Dimens.CONTENT_HORIZONTAL_PADDING),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            ProfileFieldSectionCard(
+                fields = listOf(
+                    EditProfileField(id = "name", label = "Nama lengkap", value = "Siti Rahma", icon = FieldIcon.PERSON),
+                    EditProfileField(id = "email", label = "Email", value = "", icon = FieldIcon.EMAIL),
+                    EditProfileField(id = "nisn", label = "NISN", value = "0051234567", icon = FieldIcon.BADGE, isEditable = false),
+                ),
+                onFieldClick = {},
+                notice = "Alamat berubah, belum disimpan"
+            )
+            ProfileFieldFamilyCard(
+                fields = listOf(
+                    EditProfileField(id = "father_name", label = "Nama ayah", value = "Budi Santoso", icon = FieldIcon.PERSON),
+                    EditProfileField(id = "mother_name", label = "Nama ibu", value = "Ani Lestari", icon = FieldIcon.PERSON),
+                    EditProfileField(id = "guardian_name", label = "Nama wali", value = "", icon = FieldIcon.PERSON),
+                ),
+                onFieldClick = {},
+                guardianToggle = GuardianToggle(enabled = true, onToggle = {})
+            )
+        }
+    }
+}

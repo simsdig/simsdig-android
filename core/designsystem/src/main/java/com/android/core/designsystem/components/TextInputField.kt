@@ -1,6 +1,7 @@
 package com.android.core.designsystem.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +24,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.R
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.InputBorderLight
@@ -30,6 +34,11 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 
+/**
+ * Shared outlined text field. Never wider than [Dimens.MAX_CONTENT_WIDTH]: on a tablet the field,
+ * with its helper and error text, is capped and centred in whatever width the caller gives it;
+ * on a phone the cap does nothing (see [contentWidth]).
+ */
 @Composable
 fun TextInputField(
     value: String,
@@ -50,7 +59,7 @@ fun TextInputField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None
 ) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier.contentWidth()) {
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
@@ -133,6 +142,32 @@ fun TextInputField(
                     color = Error
                 )
             }
+        }
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun TextInputFieldPreview() {
+    CoreAppTheme(darkTheme = false) {
+        Column(
+            modifier = Modifier.padding(Dimens.CONTENT_HORIZONTAL_PADDING),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            TextInputField(
+                value = "Siti Rahma",
+                onValueChange = {},
+                label = "Nama lengkap",
+                helperText = "Sesuai kartu pelajar"
+            )
+            TextInputField(
+                value = "",
+                onValueChange = {},
+                label = "Email",
+                placeholder = "nama@sekolah.sch.id",
+                isError = true,
+                errorMessage = "Email wajib diisi"
+            )
         }
     }
 }

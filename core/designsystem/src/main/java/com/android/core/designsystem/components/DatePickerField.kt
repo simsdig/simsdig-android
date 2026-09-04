@@ -37,7 +37,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.R
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.InputBorderLight
@@ -63,7 +66,7 @@ fun DatePickerField(
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
-    Column(modifier = modifier) {
+    Column(modifier = modifier.contentWidth()) {
         OutlinedTextField(
             value = value,
             onValueChange = { },
@@ -216,6 +219,19 @@ private fun DatePickerDialogComponent(
             colors = DatePickerDefaults.colors(
                 containerColor = BackgroundPaperLight
             )
+        )
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun DatePickerFieldPreview() {
+    CoreAppTheme(darkTheme = false) {
+        DatePickerField(
+            label = "Tanggal lahir",
+            value = "2008-05-17",
+            onDateSelected = {},
+            modifier = Modifier.padding(Dimens.CONTENT_HORIZONTAL_PADDING)
         )
     }
 }

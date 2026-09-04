@@ -57,7 +57,10 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.android.core.designsystem.R
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundBodySolid
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.InputBorderLight
@@ -92,7 +95,7 @@ fun TimePickerField(
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
-    Column(modifier = modifier) {
+    Column(modifier = modifier.contentWidth()) {
         OutlinedTextField(
             value = value,
             onValueChange = { },
@@ -490,5 +493,18 @@ private fun NumberPicker.applyPickerColors(selectedColor: Int, wheelColor: Int) 
         field.isAccessible = true
         field.set(this, null)
         invalidate()
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun TimePickerFieldPreview() {
+    CoreAppTheme(darkTheme = false) {
+        TimePickerField(
+            label = "Jam mulai",
+            value = "07:30",
+            onTimeSelected = {},
+            modifier = Modifier.padding(Dimens.CONTENT_HORIZONTAL_PADDING)
+        )
     }
 }

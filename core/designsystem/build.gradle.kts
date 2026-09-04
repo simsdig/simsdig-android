@@ -33,6 +33,9 @@ dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.compose)
     implementation(libs.androidx.compose.material.icons.extended)
+    // The only module that may compile against the window size class library (SG-32); everything
+    // else reads the bucket through com.android.core.designsystem.adaptive.rememberWindowWidth().
+    implementation(libs.androidx.material3.windowsizeclass)
     implementation(libs.lottie.compose)
 
     // In-app file preview (FilePreviewDialog / PdfViewer): Coil renders the image case, OkHttp

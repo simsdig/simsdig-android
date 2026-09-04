@@ -29,9 +29,13 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.common.user.editor.FieldIcon
 import com.android.core.designsystem.R
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.ButtonCustom
 import com.android.core.designsystem.components.DatePickerField
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.components.DropdownField
 import com.android.core.designsystem.components.DropdownOption
 import com.android.core.designsystem.components.NumberTextField
@@ -42,6 +46,7 @@ import com.android.core.common.user.editor.FieldType
 import com.android.core.common.user.editor.formatPhoneForDisplay
 import com.android.core.common.user.editor.parseDisplayToIso
 import com.android.core.common.user.editor.parseIsoToDisplay
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
@@ -59,7 +64,7 @@ fun EditFieldSheet(
     onDateClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier.contentWidth()) {
         Text(
             text = field.label,
             fontSize = 18.sp,
@@ -225,5 +230,23 @@ fun EditFieldSheet(
                 modifier = Modifier.weight(1f)
             )
         }
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun EditFieldSheetPreview() {
+    CoreAppTheme(darkTheme = false) {
+        EditFieldSheet(
+            field = EditProfileField(id = "nickname", label = "Nama panggilan", value = "Siti", icon = FieldIcon.PERSON),
+            value = "Siti",
+            validationError = null,
+            onValueChange = {},
+            onCancel = {},
+            onSave = {},
+            onClear = {},
+            onDateClick = {},
+            modifier = Modifier.padding(Dimens.CONTENT_HORIZONTAL_PADDING)
+        )
     }
 }

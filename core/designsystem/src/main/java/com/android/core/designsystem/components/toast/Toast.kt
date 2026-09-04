@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -44,7 +46,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.android.core.designsystem.R
+import com.android.core.designsystem.adaptive.AdaptivePreviews
 import com.android.core.designsystem.components.Dimens
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Info
@@ -200,6 +204,9 @@ fun CustomToast(
     ) {
         Box(
             modifier = Modifier
+                // Wrap-content and already centred by GlobalToast, so a plain cap is enough: a long
+                // message wraps at a readable width on a tablet instead of spanning the screen.
+                .widthIn(max = Dimens.MAX_CONTENT_WIDTH)
                 .clip(RoundedCornerShape(12.dp))
                 .background(backgroundColor)
                 .padding(horizontal = 20.dp, vertical = 12.dp)
@@ -249,4 +256,24 @@ fun InfoToast(
     modifier: Modifier = Modifier
 ) {
     CustomToast(visible, message, ToastType.INFO, modifier)
+}
+
+@AdaptivePreviews
+@Composable
+private fun CustomToastPreview() {
+    CoreAppTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            CustomToast(
+                visible = true,
+                message = "Gagal menyimpan perubahan. Periksa koneksi internet lalu coba lagi, atau " +
+                    "hubungi admin sekolah jika masalah berlanjut (E-100003)",
+                type = ToastType.ERROR
+            )
+        }
+    }
 }

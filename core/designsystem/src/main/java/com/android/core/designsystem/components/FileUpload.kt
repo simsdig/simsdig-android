@@ -24,9 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.theme.CoreAppTheme
 
 /**
  * Shared upload affordance. Themed via Material 3 [MaterialTheme] slots so it can live in the
@@ -47,7 +49,7 @@ fun FileUpload(
     val bgColor = tintColor.copy(alpha = 0.1f)
     val iconBgColor = tintColor.copy(alpha = 0.15f)
 
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth().contentWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -110,12 +112,15 @@ fun FileUpload(
     }
 }
 
-@Preview(showBackground = true)
+@AdaptivePreviews
 @Composable
 private fun FileUploadPreview() {
-    FileUpload(
-        title = "Upload Dokumen",
-        subtitle = "Format File PNG, JPEG, JPG atau PDF(Maks. 5MB)",
-        onClick = {}
-    )
+    CoreAppTheme(darkTheme = false) {
+        FileUpload(
+            title = "Upload Dokumen",
+            subtitle = "Format File PNG, JPEG, JPG atau PDF(Maks. 5MB)",
+            onClick = {},
+            modifier = Modifier.padding(Dimens.CONTENT_HORIZONTAL_PADDING)
+        )
+    }
 }
