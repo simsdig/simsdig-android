@@ -39,7 +39,7 @@ import javax.crypto.spec.GCMParameterSpec
  */
 class EncryptedTokenStore(
     context: Context,
-) {
+) : TokenStore {
 
     private val appContext = context.applicationContext
 
@@ -50,7 +50,7 @@ class EncryptedTokenStore(
         get() = File(appContext.filesDir, "$DIRECTORY/$FILE_NAME")
 
     /** Replaces whatever was stored. There is only ever one session on the device. */
-    suspend fun save(tokens: OAuthTokens): Unit = withContext(Dispatchers.IO) {
+    override suspend fun save(tokens: OAuthTokens): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
             runCatching {
                 val plaintext = encode(tokens)
@@ -70,7 +70,7 @@ class EncryptedTokenStore(
     }
 
     /** The stored tokens, or null when there are none, or none that can still be decrypted. */
-    suspend fun load(): OAuthTokens? = withContext(Dispatchers.IO) {
+    override suspend fun load(): OAuthTokens? = withContext(Dispatchers.IO) {
         mutex.withLock {
             val source = file
             if (!source.exists()) return@withLock null
@@ -96,7 +96,7 @@ class EncryptedTokenStore(
     }
 
     /** Sign-out, and the only correct reaction to a refresh the server refuses. */
-    suspend fun clear(): Unit = withContext(Dispatchers.IO) {
+    override suspend fun clear(): Unit = withContext(Dispatchers.IO) {
         mutex.withLock {
             runCatching { file.delete() }
                 .onFailure { Log.w(TAG, "could not delete the token store", it) }
