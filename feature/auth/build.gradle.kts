@@ -82,6 +82,9 @@ dependencies {
     // Credential Manager — native Google sign-in (obtain a Google ID token)
     implementation(libs.bundles.credential.manager)
 
+    // Chrome Custom Tabs — the system browser hosts the OAuth2 sign-in page (SG-4)
+    implementation(libs.androidx.browser)
+
     // Lottie — animated login scenery (mascots, sky, stars/leaf)
     implementation(libs.lottie.compose)
 

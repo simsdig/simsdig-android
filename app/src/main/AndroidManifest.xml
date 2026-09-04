@@ -63,6 +63,33 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!--
+                 The OAuth2 callback (SG-4). One verified https host serves every school, so adding
+                 a school never touches this file. autoVerify makes Android fetch
+                 https://simsdig.janjianaja.net/.well-known/assetlinks.json at install time and
+                 check this package against the certificate that signed it; when it matches, the
+                 link opens here with no disambiguation dialog.
+
+                 The central host currently lists com.simsdig.app only, so a development or debug
+                 build fails verification and will not receive the callback until its package and
+                 certificate are added there (repo akhmadqasim/simsdig-core).
+            -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:scheme="https"
+                    android:host="simsdig.janjianaja.net"
+                    android:path="/callback" />
+            </intent-filter>
+
+            <!--
+                 The session-token deep link the WebView login still uses. It has never actually
+                 fired: LoginWebView catches the URL in shouldOverrideUrlLoading, so it never
+                 reaches the Activity. Removed together with the WebView login itself (SG-4).
+            -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
