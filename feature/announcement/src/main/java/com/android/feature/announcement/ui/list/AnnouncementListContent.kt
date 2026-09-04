@@ -18,10 +18,15 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.components.LoadingAnimation
 import com.android.core.designsystem.theme.*
 import com.android.feature.announcement.R
+import com.android.feature.announcement.domain.model.Announcement
+import com.android.feature.announcement.domain.model.PostCategory
+import com.android.feature.announcement.domain.model.PostTag
 import com.android.feature.announcement.ui.components.AnnouncementCard
 import com.android.feature.announcement.ui.components.PinnedAnnouncementCard
 import com.android.feature.announcement.ui.components.SectionHeader
@@ -113,7 +118,10 @@ fun AnnouncementListContent(
                                 Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 16.dp),
+                                        .padding(horizontal = 16.dp)
+                                        // Cap before the card chrome, so the rounded surface hugs
+                                        // the column on a tablet instead of the full-width strip.
+                                        .contentWidth(),
                                     shape = RoundedCornerShape(20.dp),
                                     colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight),
                                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -153,10 +161,19 @@ fun AnnouncementListContent(
                         ) {
                             if (pinned.isNotEmpty()) {
                                 item(key = "pinned-header") {
-                                    SectionHeader(title = "Disematkan")
+                                    SectionHeader(
+                                        title = "Disematkan",
+                                        modifier = Modifier.contentWidth()
+                                    )
                                 }
                                 item(key = "pinned-row") {
+                                    // Capped like the cards below rather than left full-bleed: a
+                                    // carousel starting at the screen edge under a centred column
+                                    // reads as a different screen.
                                     LazyRow(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .contentWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         items(pinned, key = { "pinned-${it.id}" }) { announcement ->
@@ -169,7 +186,10 @@ fun AnnouncementListContent(
                                 }
                                 if (feed.isNotEmpty()) {
                                     item(key = "feed-header") {
-                                        SectionHeader(title = "Terbaru")
+                                        SectionHeader(
+                                            title = "Terbaru",
+                                            modifier = Modifier.contentWidth()
+                                        )
                                     }
                                 }
                             }
@@ -177,7 +197,8 @@ fun AnnouncementListContent(
                             items(feed, key = { it.id }) { announcement ->
                                 AnnouncementCard(
                                     announcement = announcement,
-                                    onClick = { onSelect(announcement.slug) }
+                                    onClick = { onSelect(announcement.slug) },
+                                    modifier = Modifier.contentWidth()
                                 )
                             }
 
@@ -218,3 +239,66 @@ fun AnnouncementListContent(
         }
     }
 }
+
+// === Previews ===
+
+/**
+ * The feed at all three window widths (see [AdaptivePreviews]). The compact frame must look exactly
+ * as the screen does today; on the two tablet frames the pinned carousel, the section headers and
+ * the cards share one centred column instead of stretching edge to edge.
+ */
+@AdaptivePreviews
+@Composable
+private fun AnnouncementListContentPreview() {
+    CoreAppTheme(darkTheme = false) {
+        AnnouncementListContent(
+            uiState = AnnouncementListUiState(
+                announcements = previewAnnouncements,
+                isEndReached = true
+            ),
+            onRefresh = {},
+            onLoadMore = {},
+            onSelect = {},
+            onSearchChange = {}
+        )
+    }
+}
+
+private val previewAnnouncements = listOf(
+    Announcement(
+        id = "1",
+        slug = "libur-semester",
+        title = "Jadwal libur akhir semester ganjil",
+        excerpt = "Kegiatan belajar mengajar diliburkan mulai 20 Desember sampai 4 Januari.",
+        coverImageUrl = null,
+        pinned = true,
+        publishedAt = "2026-08-01T02:00:00.000Z",
+        category = PostCategory(id = "c1", slug = "akademik", name = "Akademik"),
+        tags = listOf(PostTag(id = "t1", slug = "libur", name = "Libur"))
+    ),
+    Announcement(
+        id = "2",
+        slug = "seleksi-osn",
+        title = "Pendaftaran seleksi OSN tingkat kota dibuka",
+        excerpt = "Pendaftaran dibuka sampai 15 September melalui wali kelas masing-masing.",
+        coverImageUrl = null,
+        pinned = false,
+        publishedAt = "2026-08-20T02:00:00.000Z",
+        category = PostCategory(id = "c2", slug = "prestasi", name = "Prestasi"),
+        tags = listOf(
+            PostTag(id = "t2", slug = "osn", name = "OSN"),
+            PostTag(id = "t3", slug = "lomba", name = "Lomba")
+        )
+    ),
+    Announcement(
+        id = "3",
+        slug = "rapat-komite",
+        title = "Rapat komite sekolah semester ganjil",
+        excerpt = "Orang tua/wali murid diharapkan hadir pada pukul 09.00 di aula sekolah.",
+        coverImageUrl = null,
+        pinned = false,
+        publishedAt = "2026-08-25T02:00:00.000Z",
+        category = null,
+        tags = emptyList()
+    )
+)

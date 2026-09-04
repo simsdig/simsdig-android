@@ -33,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil3.compose.AsyncImage
+import com.android.core.designsystem.adaptive.readingWidth
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.components.LoadingAnimation
 import com.android.core.designsystem.theme.*
 import com.android.feature.announcement.R
@@ -184,11 +186,15 @@ fun AnnouncementDetailContent(
                                     )
                             )
 
+                            // The hero image stays full-bleed, but the badges, title and meta line
+                            // overlaid on it sit in the same reading column as the body below, so
+                            // the title does not run the whole width of a tablet.
                             Column(
                                 modifier = Modifier
                                     .align(Alignment.BottomStart)
                                     .fillMaxWidth()
-                                    .padding(20.dp),
+                                    .padding(20.dp)
+                                    .readingWidth(),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 if (announcement.category != null || announcement.pinned) {
@@ -220,6 +226,10 @@ fun AnnouncementDetailContent(
                             }
                         }
 
+                        // The article proper. One reading column at Dimens.MAX_READING_WIDTH holds
+                        // the body, the tags, the divider and the attachment gallery together, so
+                        // a line of 16px prose stays a readable measure on a tablet instead of
+                        // running the full width of the window. A no-op on a phone.
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -227,7 +237,8 @@ fun AnnouncementDetailContent(
                                     alpha = enter
                                     translationY = (1f - enter) * 12.dp.toPx()
                                 }
-                                .padding(horizontal = 20.dp, vertical = 20.dp),
+                                .padding(horizontal = 20.dp, vertical = 20.dp)
+                                .readingWidth(),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
                             HtmlText(html = announcement.contentHtml)
@@ -266,7 +277,14 @@ fun AnnouncementDetailContent(
 
                 uiState.error != null -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(text = uiState.error, color = Error, fontFamily = CustomFontFamily)
+                        Text(
+                            text = uiState.error,
+                            color = Error,
+                            fontFamily = CustomFontFamily,
+                            // Wrap-content and already centred by the Box, so a plain widthIn is
+                            // enough to stop a long message running the width of a tablet.
+                            modifier = Modifier.widthIn(max = Dimens.MAX_READING_WIDTH)
+                        )
                     }
                 }
             }
