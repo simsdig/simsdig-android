@@ -29,12 +29,17 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.ButtonCustom
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
+import com.android.feature.studentcard.domain.model.CardBlocker
+import com.android.feature.studentcard.domain.model.StudentCardStatus
 import com.android.feature.studentcard.ui.card.components.CardBlockerCard
 import com.android.feature.studentcard.ui.card.components.CardPreview
 import com.android.feature.studentcard.ui.card.components.CardStatusBadge
@@ -99,12 +104,17 @@ fun StudentCardContent(
             return@Scaffold
         }
 
+        // The whole page is one capped column, deliberately: the badge, the card, the reasons and
+        // the buttons belong to each other, and capping them together keeps them in one line down
+        // the middle of a tablet. It also makes ButtonCustom's own cap a no-op here, which is what
+        // stops the card being 640dp wide with a 1248dp button under it. A no-op on a phone.
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = CONTENT_INSET, vertical = 16.dp),
+                .padding(horizontal = CONTENT_INSET, vertical = 16.dp)
+                .contentWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             CardStatusBadge(status = uiState.status)
@@ -161,6 +171,39 @@ fun StudentCardContent(
                 )
             }
         }
+    }
+}
+
+// === Previews ===
+
+/**
+ * The "there is no card yet" shape at all three window widths (see [AdaptivePreviews]) — the one
+ * shape a preview can render, since the card itself is a PDF rasterised at runtime. Compact must
+ * look exactly as the screen does today; on the two tablet frames the badge, the checklist and the
+ * buttons stay in one centred column.
+ *
+ * The card itself has to be checked on a device: its aspect ratio is measured off the rendered page
+ * (see CardPreview), so no preview can stand in for it.
+ */
+@AdaptivePreviews
+@Composable
+private fun StudentCardContentIncompletePreview() {
+    CoreAppTheme(darkTheme = false) {
+        StudentCardContent(
+            uiState = StudentCardUiState(
+                isLoading = false,
+                status = StudentCardStatus.INCOMPLETE,
+                blockers = listOf(
+                    CardBlocker(label = "Foto profil belum diunggah", fixable = true),
+                    CardBlocker(label = "NISN belum diisi", fixable = true),
+                    CardBlocker(label = "Kop surat sekolah belum diatur", fixable = false),
+                ),
+            ),
+            onBackClick = {},
+            onDownloadClick = {},
+            onFixProfileClick = {},
+            onRetry = {},
+        )
     }
 }
 

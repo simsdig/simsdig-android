@@ -206,6 +206,12 @@ private fun ZoomHint() {
  * The turn is a plain 2D rotation, so pointer coordinates inside it are Compose's job and the pinch
  * below works in the card's own frame without any axis-swapping here. A page that is already taller
  * than it is wide is left alone — there would be nothing to gain.
+ *
+ * A window can now be wider than it is tall without the page being turned — a tablet on its side,
+ * where there is nothing to gain from a turn either. There the page must fit the *height* it is
+ * given, so the frame is not asked to fill the width: forcing the full width of a 1280 x 800 window
+ * onto a 1.59:1 card would make it 787dp tall in 768dp of room and shave the top and bottom edges
+ * off. The turned frame keeps filling its width, which is where the size it bought actually is.
  */
 @Composable
 private fun FullScreenPage(
@@ -244,7 +250,11 @@ private fun FullScreenPage(
                 },
                 contentAlignment = Alignment.Center,
             ) {
-                ZoomablePage(page = page, aspectRatio = pageRatio)
+                ZoomablePage(
+                    page = page,
+                    aspectRatio = pageRatio,
+                    fillWidth = turned,
+                )
             }
 
             IconButton(
@@ -267,9 +277,14 @@ private fun FullScreenPage(
  * Panning is clamped to what is actually off-screen, so the card can never be dragged out of its own
  * frame and left as an empty white box. At rest there is nothing off-screen at all, so a stray drag
  * does nothing rather than nudging the page.
+ *
+ * @param fillWidth whether to take the whole width offered. True for a turned frame, which was
+ *   sized to the card's own shape and where the width is the point. False when the frame is just
+ *   the window, so [aspectRatio] is free to fit against whichever side runs out first — otherwise a
+ *   window wider than the page's own ratio pushes the card past the bottom of its frame.
  */
 @Composable
-private fun ZoomablePage(page: ImageBitmap, aspectRatio: Float) {
+private fun ZoomablePage(page: ImageBitmap, aspectRatio: Float, fillWidth: Boolean) {
     var scale by remember(page) { mutableFloatStateOf(MIN_SCALE) }
     var offset by remember(page) { mutableStateOf(Offset.Zero) }
 
@@ -288,7 +303,7 @@ private fun ZoomablePage(page: ImageBitmap, aspectRatio: Float) {
 
     Box(
         modifier = Modifier
-            .fillMaxWidth()
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
             .aspectRatio(aspectRatio)
             .background(Color.White)
             .pointerInput(page) {
