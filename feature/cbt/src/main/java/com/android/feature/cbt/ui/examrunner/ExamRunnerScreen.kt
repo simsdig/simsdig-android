@@ -270,12 +270,20 @@ fun ExamRunnerScreen(
 
         // The runner is the sole foreground destination while an attempt is being sat (the exit/finish
         // dialogs above are the only other UI, and both stay on this same screen), so an ON_STOP here
-        // means the student actually left the app (AND-51) rather than just navigated in-graph.
+        // means the student actually left the app (AND-51) rather than just navigated in-graph —
+        // unless the Activity is being recreated for a configuration change (SG-30): Android 16 no
+        // longer honours the portrait lock on sw600dp+ displays, so a rotation or a window resize
+        // stops this owner too. `isChangingConfigurations` is the platform's flag for exactly that
+        // recreation, and it has to be read on the Activity at the moment ON_STOP arrives: the owner
+        // here is the NavBackStackEntry, which has no such flag of its own. A null Activity is treated
+        // as a departure, since under-reporting is the worse way to be wrong.
         val lifecycleOwner = LocalLifecycleOwner.current
-        DisposableEffect(lifecycleOwner) {
+        DisposableEffect(lifecycleOwner, activity) {
             val observer = LifecycleEventObserver { _, event ->
                 when (event) {
-                    Lifecycle.Event.ON_STOP -> viewModel.onAppBackgrounded()
+                    Lifecycle.Event.ON_STOP -> viewModel.onAppBackgrounded(
+                        isChangingConfigurations = activity?.isChangingConfigurations == true,
+                    )
                     // Closes the "one violation per leave" window (AND-59) and re-arms the lockdown
                     // (see resumeTick): a student who used the unpin gesture to leave comes back to
                     // an unpinned app, and the on-screen claim has to follow that either way.

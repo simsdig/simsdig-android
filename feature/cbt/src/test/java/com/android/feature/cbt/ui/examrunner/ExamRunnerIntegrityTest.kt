@@ -106,6 +106,47 @@ class ExamRunnerIntegrityTest {
         assertEquals(2, repository.appSwitchCalls.size)
     }
 
+    /**
+     * A rotation or a window resize on a large screen recreates the Activity and dispatches the same
+     * ON_STOP as leaving would (SG-30). The screen tags that stop with the platform's own
+     * `isChangingConfigurations`, and a stop so tagged is not a departure: nothing goes to the
+     * server, nothing shows over the exam.
+     */
+    @Test
+    fun `a stop for a configuration change is not reported as leaving`() = harness.runnerTest {
+        val vm = loadedRunner()
+        val effects = record(vm.effect)
+
+        vm.onAppBackgrounded(isChangingConfigurations = true)
+        settle()
+        vm.onAppBackgrounded(isChangingConfigurations = true)
+        settle()
+
+        assertTrue(repository.appSwitchCalls.isEmpty())
+        assertTrue(effects.isEmpty())
+        assertEquals(0, vm.uiState.value.appSwitchCount)
+    }
+
+    /**
+     * The configuration-change stop must not spend the one-violation-per-leave budget either: it
+     * neither arms `awaitingForeground` nor opens the coalescing window. Otherwise a student who
+     * turned the tablet and then walked out within a second and a half would have the real departure
+     * swallowed — under-reporting, which is the worse way to be wrong here.
+     */
+    @Test
+    fun `a real departure right after a configuration change is still reported`() =
+        harness.runnerTest {
+            val vm = loadedRunner()
+
+            vm.onAppBackgrounded(isChangingConfigurations = true)
+            settle()
+            vm.onAppForegrounded()
+            vm.onAppBackgrounded(isChangingConfigurations = false)
+            settle()
+
+            assertEquals(listOf("attempt-1"), repository.appSwitchCalls)
+        }
+
     @Test
     fun `nothing is reported while the attempt is still loading`() = harness.runnerTest {
         repository.attemptInFlight = CompletableDeferred()

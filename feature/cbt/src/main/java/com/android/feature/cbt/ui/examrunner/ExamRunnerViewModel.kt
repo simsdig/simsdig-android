@@ -599,8 +599,17 @@ class ExamRunnerViewModel(
 
     /** Called when the runner screen detects the app was backgrounded (AND-51) — the exam is only
      *  ever the single foreground destination while an attempt is being sat, so an ON_STOP on its
-     *  own lifecycle owner means the student actually left the app, not just navigated in-graph. */
-    fun onAppBackgrounded() {
+     *  own lifecycle owner means the student actually left the app, not just navigated in-graph.
+     *
+     *  With one exception (SG-30): on a large screen Android 16 ignores the manifest's portrait
+     *  lock, so a rotation or a window resize recreates the Activity and dispatches the very same
+     *  ON_STOP to a student who never left. The screen passes [isChangingConfigurations] — the
+     *  platform's own flag around a configuration-driven recreation, false for a home/recents/other
+     *  app departure — and a stop that carries it is not a departure and is not reported. It defaults
+     *  to false so that a caller that cannot tell still errs towards reporting: a missed real
+     *  departure is the worse failure. */
+    fun onAppBackgrounded(isChangingConfigurations: Boolean = false) {
+        if (isChangingConfigurations) return
         val state = _uiState.value
         if (state.isLoading || state.error != null || state.isLocked || isReportingAppSwitch) return
         // One violation per leave (AND-59) — see [awaitingForeground].
