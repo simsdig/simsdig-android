@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 190
+Version Name : 2.1.2
+
+- SG-36 On a tablet the exam screens use the space instead of stretching: the exam list, briefing, passcode, question and result pages keep a readable column, all nine question types stay a sensible size, and on a wide screen the question navigator sits beside the question so you can jump between questions without opening a panel
+
+========================================================
+
 Version Code : 186
 Version Name : 2.1.2
 
