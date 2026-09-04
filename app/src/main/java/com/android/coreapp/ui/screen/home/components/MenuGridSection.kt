@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
@@ -41,6 +42,10 @@ import com.android.core.common.access.Ability
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.user.model.UserType
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.adaptiveColumns
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DarkAppColors
 import com.android.core.designsystem.theme.DividerLight
@@ -66,8 +71,21 @@ import org.koin.compose.koinInject
 private const val GRID_COLUMNS = 4
 private const val GRID_ROWS = 2
 
-/** Services per page; once the list overflows one page, it pages instead of opening a sheet. */
-private const val PAGE_SIZE = GRID_COLUMNS * GRID_ROWS
+/**
+ * Columns for the services grid at the current window width — four on a phone, more where there is
+ * width to spend.
+ *
+ * Extra width has to buy more tiles per row rather than wider tiles: [ServiceTile] is a fixed 56dp
+ * plate under a two-line 12sp label, so a wider cell only pushes the plates apart. The counts are
+ * spelled out instead of taken from `adaptiveColumns`' doubling defaults, which are meant for a
+ * two-column card grid — this grid is already dense at four, and 8 or 12 columns would leave a
+ * cell narrower than "Peminjaman Ruang" needs. They are chosen against the width the home content
+ * column is actually bounded to (`Dimens.MAX_CONTENT_WIDTH`) less the screen's 20dp sides and the
+ * grid's 12dp gutters: about a 100dp cell at medium and 90dp at expanded, against a phone's 84dp.
+ */
+@Composable
+private fun serviceGridColumns(): Int =
+    adaptiveColumns(compact = GRID_COLUMNS, medium = 5, expanded = 6)
 
 /**
  * Tile geometry, shared by [ServiceTile] and the blank [EmptyServiceTile] that pads a page.
@@ -82,7 +100,7 @@ private val TILE_RADIUS = 16.dp
 private val TILE_ICON_SIZE = 28.dp
 
 /**
- * Layanan grid: a 4-column grid of service icons, up to two rows per page.
+ * Layanan grid: a grid of service icons up to two rows per page, [serviceGridColumns] wide.
  *
  * When the service list overflows a single page, it splits into multiple pages the user swipes
  * through (with a dot indicator) instead of opening a "Lainnya" bottom sheet. Every page is padded
@@ -271,11 +289,16 @@ fun MenuGridSection(
         if (item.route.isNotEmpty()) onMenuClick(item) else onFeatureComingSoon()
     }
 
-    // Once the services overflow one page, split into PAGE_SIZE-sized pages the user swipes
+    // Page size follows the column count, or a wider window would keep padding to a phone's eight
+    // cells and leave the second row half empty.
+    val columns = serviceGridColumns()
+    val pageSize = columns * GRID_ROWS
+
+    // Once the services overflow one page, split into pageSize-sized pages the user swipes
     // through. Every page — including a lone first page with few items — is padded to a full
     // page so the grid's height stays fixed regardless of item count or page count.
-    val pages = remember(menuItems) {
-        menuItems.chunked(PAGE_SIZE).map { page -> page + List(PAGE_SIZE - page.size) { null } }
+    val pages = remember(menuItems, pageSize) {
+        menuItems.chunked(pageSize).map { page -> page + List(pageSize - page.size) { null } }
     }
 
     val pagerState = rememberPagerState { pages.size }
@@ -284,6 +307,7 @@ fun MenuGridSection(
         HorizontalPager(state = pagerState, verticalAlignment = Alignment.Top) { page ->
             ServiceGrid(
                 items = pages[page],
+                columns = columns,
                 onServiceClick = onItemClick,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -300,10 +324,11 @@ fun MenuGridSection(
     }
 }
 
-/** Renders [items] as a static grid of [GRID_COLUMNS] equal-width columns; `null` pads empty cells. */
+/** Renders [items] as a static grid of [columns] equal-width columns; `null` pads empty cells. */
 @Composable
 private fun ServiceGrid(
     items: List<MenuItem?>,
+    columns: Int,
     onServiceClick: (MenuItem) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -314,7 +339,7 @@ private fun ServiceGrid(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(rowSpacing)
     ) {
-        items.chunked(GRID_COLUMNS).forEach { rowItems ->
+        items.chunked(columns).forEach { rowItems ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(itemSpacing)
@@ -337,7 +362,7 @@ private fun ServiceGrid(
                     }
                 }
                 // Pad the final row so the remaining columns keep their width.
-                repeat(GRID_COLUMNS - rowItems.size) {
+                repeat(columns - rowItems.size) {
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
@@ -435,6 +460,64 @@ private fun ServiceTile(
         )
     }
 }
+
+/**
+ * A full page of tiles at each window width, inside the same bounded column and side padding the
+ * home screen gives the grid, so the column count and the label wrapping can be compared. The
+ * tiles are preview-only: the real catalogue is permission-gated and built in [MenuGridSection],
+ * which needs a session to resolve.
+ */
+@AdaptivePreviews
+@Composable
+private fun ServiceGridPreview() {
+    CoreAppTheme {
+        val columns = serviceGridColumns()
+        val pageSize = columns * GRID_ROWS
+        ServiceGrid(
+            items = List(pageSize) { PreviewServices[it % PreviewServices.size] },
+            columns = columns,
+            onServiceClick = {},
+            modifier = Modifier
+                .fillMaxWidth()
+                .contentWidth()
+                .padding(horizontal = 20.dp)
+        )
+    }
+}
+
+/** A handful of real tiles for [ServiceGridPreview], including the longest title in the catalogue. */
+private val PreviewServices = listOf(
+    MenuItem(
+        icon = R.drawable.ic_envelope_simple_fill_24,
+        title = "Surat",
+        iconTint = ServiceBlue,
+        route = ""
+    ),
+    MenuItem(
+        icon = R.drawable.ic_calendar_check_fill_24,
+        title = "Peminjaman Ruang",
+        iconTint = ServiceGreen,
+        route = ""
+    ),
+    MenuItem(
+        icon = R.drawable.ic_fingerprint_fill_24,
+        title = "Presensi",
+        iconTint = ServiceBlue,
+        route = ""
+    ),
+    MenuItem(
+        icon = R.drawable.ic_trophy_fill_24,
+        title = "Prestasi",
+        iconTint = ServiceYellow,
+        route = ""
+    ),
+    MenuItem(
+        icon = R.drawable.ic_identification_badge_fill_24,
+        title = "Tendik",
+        iconTint = ServiceIndigo,
+        route = ""
+    ),
+)
 
 /**
  * Blank stand-in for a padded grid cell — same icon-box + label footprint as [ServiceTile] so a
