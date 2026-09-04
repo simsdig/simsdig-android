@@ -42,9 +42,9 @@ A direct push skips the build and the version-and-changelog check. Play then rej
 the next upload for a versionCode it has already seen, and the CHANGELOG stops
 matching what actually shipped.
 
-Open the ticket in the YouTrack AND project first, then branch from it:
+Open the ticket in the YouTrack SG project first (Platform: Android), then branch from it:
 
-  git switch -c AND-<n>
+  git switch -c SG-<n>
   git push -u origin HEAD
   gh pr create --base develop
 
