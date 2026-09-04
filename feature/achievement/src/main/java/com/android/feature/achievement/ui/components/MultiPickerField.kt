@@ -161,6 +161,10 @@ private fun <T> MultiSelectionDialog(
     Dialog(onDismissRequest = onDismiss) {
         Card(
             modifier = Modifier
+                // The dialog window wraps and centres its content, so the plain cap is enough
+                // here. It has to come before fillMaxWidth, which would otherwise pin the
+                // minimum width to the whole window and coerce the cap away.
+                .widthIn(max = Dimens.MAX_CONTENT_WIDTH)
                 .fillMaxWidth()
                 .heightIn(max = 600.dp),
             shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS),

@@ -41,6 +41,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.adaptive.readingWidth
 import com.android.core.designsystem.components.LoadingAnimation
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
@@ -151,7 +153,11 @@ private fun AchievementDetailView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(16.dp)
+            // A record read top to bottom: photo, facts, participants, the verifier's note. One
+            // measure for the whole column keeps the 16:9 photo from growing to 700dp tall on a
+            // tablet and keeps the cards' edges in line with it.
+            .readingWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         AchievementPhoto(photoUrl = achievement.photoUrl, name = achievement.name)
@@ -356,6 +362,7 @@ private fun ErrorView(error: String, isForbidden: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .contentWidth()
             .padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally

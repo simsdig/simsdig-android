@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -141,6 +142,11 @@ fun <T> DropdownField(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
                 modifier = Modifier
+                    // The popup measures against the window, not the field, so it escapes the
+                    // form's cap. Capping first keeps the menu in step with the capped field on a
+                    // tablet (0.8 x 640dp) while a phone, narrower than the cap, still gets
+                    // 0.8 x its window as before.
+                    .widthIn(max = Dimens.MAX_CONTENT_WIDTH)
                     .fillMaxWidth(0.8f)
                     .background(BackgroundPaperLight, RoundedCornerShape(12.dp))
             ) {

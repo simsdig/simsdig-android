@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -25,6 +27,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.adaptiveColumns
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -47,6 +50,11 @@ fun AchievementListContent(
     onOpenAchievement: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // One row of cards on a phone, then more of them rather than wider ones: the card is a
+    // 56dp thumbnail beside two lines of text, so at 2 and 3 columns each cell lands at roughly
+    // the width it already has on a phone instead of stretching to the edge of a tablet.
+    val cardColumns = adaptiveColumns(compact = 1)
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -100,10 +108,12 @@ fun AchievementListContent(
                 modifier = Modifier.fillMaxSize()
             ) {
                 if (uiState.isLoading) {
-                    LazyColumn(
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(cardColumns),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(5) { LetterCardShimmer() }
                     }
@@ -115,10 +125,12 @@ fun AchievementListContent(
                             .verticalScroll(rememberScrollState())
                     )
                 } else {
-                    LazyColumn(
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(cardColumns),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(uiState.filteredAchievements, key = { it.id }) { achievement ->
                             AchievementCard(
@@ -126,7 +138,10 @@ fun AchievementListContent(
                                 onClick = { onOpenAchievement(achievement.id) }
                             )
                         }
-                        item { Spacer(modifier = Modifier.height(80.dp)) }
+                        // Room for the FAB to sit over, so the last row is still reachable.
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            Spacer(modifier = Modifier.height(80.dp))
+                        }
                     }
                 }
             }
