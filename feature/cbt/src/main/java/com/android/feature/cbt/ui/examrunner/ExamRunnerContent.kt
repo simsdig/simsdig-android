@@ -12,8 +12,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,8 +58,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +75,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.WindowWidth
+import com.android.core.designsystem.adaptive.columns
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.adaptive.rememberWindowWidth
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.BackgroundDefaultLight
@@ -95,6 +103,17 @@ import com.android.feature.cbt.ui.components.CbtErrorState
 import com.android.core.question.ui.QuestionRichText
 import com.android.feature.cbt.ui.util.ExamDateUtils
 
+/**
+ * How wide the question navigator gets when it sits beside the question instead of inside the bottom
+ * sheet. Enough for the five-across palette the student already knows from the sheet (5 × 44dp chips
+ * with 10dp gaps, inside 20dp of padding) with the legend stacked under the heading; wider than that
+ * and it starts taking width the question needs more.
+ */
+private val NAVIGATOR_PANE_WIDTH = 320.dp
+
+/** Chips across the navigator pane — the same five as the phone's sheet, which is what fits. */
+private const val NAVIGATOR_PANE_COLUMNS = 5
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExamRunnerContent(
@@ -110,6 +129,17 @@ fun ExamRunnerContent(
 ) {
     var showNavigator by remember { mutableStateOf(false) }
     val showProgress = !uiState.isLoading && uiState.error == null && uiState.questions.isNotEmpty()
+
+    // The one screen in the app where a wide window changes the layout rather than only bounding it:
+    // with 840dp or more the navigator stops being a sheet the student has to open and becomes a
+    // pane beside the question, so "where am I in the paper" is answered without leaving the
+    // question. Held back to EXPANDED on purpose — split at the 600dp low edge of MEDIUM the
+    // question column would end up narrower than a phone's, which is worse than stacking.
+    val windowWidth = rememberWindowWidth()
+    val twoPane = windowWidth == WindowWidth.EXPANDED
+    // A window that grows into two panes while the sheet is open (a fold opening, a split-screen
+    // drag) would otherwise leave the sheet covering a navigator that is already on screen.
+    LaunchedEffect(twoPane) { if (twoPane) showNavigator = false }
 
     Scaffold(
         modifier = modifier,
@@ -175,35 +205,17 @@ fun ExamRunnerContent(
                     CbtErrorState(message = uiState.error, onRetry = onRetry)
                 }
 
-                question != null -> {
-                    Box(modifier = Modifier.weight(1f)) {
-                        RunnerBody(
-                            uiState = uiState,
-                            question = question,
-                            response = uiState.answers[question.id] ?: emptyResponseFor(question.type),
-                            enabled = !uiState.isLocked,
-                            onResponseChange = { onResponseChange(question.id, it) },
-                            onShowNavigator = { showNavigator = true },
-                        )
-                        // Floats over the content rather than sitting in the scrolling column: the
-                        // autosave status comes and goes on its own debounce, and inline it shoved
-                        // the question card down and back up while the student was reading it.
-                        SaveStatusPill(
-                            uiState = uiState,
-                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
-                        )
-                    }
-                    RunnerNavigationBar(
-                        canGoPrevious = uiState.currentIndex > 0,
-                        canGoNext = uiState.currentIndex < uiState.questions.lastIndex,
-                        isLastQuestion = uiState.currentIndex == uiState.questions.lastIndex,
-                        canFinish = uiState.canFinish,
-                        isSubmitting = uiState.isSubmitting,
-                        onPrevious = onPrevious,
-                        onNext = onNext,
-                        onFinish = onFinish,
-                    )
-                }
+                question != null -> RunnerLayout(
+                    uiState = uiState,
+                    question = question,
+                    twoPane = twoPane,
+                    onShowNavigator = { showNavigator = true },
+                    onJumpToQuestion = onJumpToQuestion,
+                    onPrevious = onPrevious,
+                    onNext = onNext,
+                    onFinish = onFinish,
+                    onResponseChange = { onResponseChange(question.id, it) },
+                )
 
                 // Loaded successfully but the attempt has no questions (e.g. the exam's question
                 // bank was emptied after the student's questions were frozen onto the attempt).
@@ -218,9 +230,12 @@ fun ExamRunnerContent(
         }
     }
 
-    if (showNavigator) {
+    if (showNavigator && !twoPane) {
         ExamNavigatorSheet(
             uiState = uiState,
+            // Already five across on a phone, so the defaults' 10 / 15 would be far too dense — the
+            // sheet only ever renders below EXPANDED, hence the same count for both tablet buckets.
+            columns = windowWidth.columns(compact = 5, medium = 8, expanded = 8),
             onDismiss = { showNavigator = false },
             onJumpToQuestion = {
                 onJumpToQuestion(it)
@@ -231,6 +246,82 @@ fun ExamRunnerContent(
                 onFinish()
             },
         )
+    }
+}
+
+/**
+ * The question, its navigation bar, and — at [twoPane] — the navigator pane beside them.
+ *
+ * At compact and medium widths this is exactly what it has always been: the scrolling question with
+ * the previous/next bar under it, and the navigator behind the "Lihat semua soal" sheet. At
+ * [twoPane] the navigator is permanently on screen, so the sheet's own "Selesai Ujian" button goes
+ * with it and the navigation bar carries finish instead — a student on question 3 of 40 has to be
+ * able to hand in, and on a phone the sheet is what gives them that.
+ */
+@Composable
+private fun ColumnScope.RunnerLayout(
+    uiState: ExamRunnerUiState,
+    question: Question,
+    twoPane: Boolean,
+    onShowNavigator: () -> Unit,
+    onJumpToQuestion: (Int) -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onFinish: () -> Unit,
+    onResponseChange: (AnswerResponse) -> Unit,
+) {
+    val navigationBar: @Composable () -> Unit = {
+        RunnerNavigationBar(
+            canGoPrevious = uiState.currentIndex > 0,
+            canGoNext = uiState.currentIndex < uiState.questions.lastIndex,
+            isLastQuestion = uiState.currentIndex == uiState.questions.lastIndex,
+            canFinish = uiState.canFinish,
+            isSubmitting = uiState.isSubmitting,
+            alwaysShowFinish = twoPane,
+            onPrevious = onPrevious,
+            onNext = onNext,
+            onFinish = onFinish,
+        )
+    }
+    val questionPane: @Composable (Modifier) -> Unit = { paneModifier ->
+        Box(modifier = paneModifier) {
+            RunnerBody(
+                uiState = uiState,
+                question = question,
+                response = uiState.answers[question.id] ?: emptyResponseFor(question.type),
+                enabled = !uiState.isLocked,
+                onResponseChange = onResponseChange,
+                // No affordance to open a navigator that is already on screen.
+                onShowNavigator = onShowNavigator.takeIf { !twoPane },
+            )
+            // Floats over the content rather than sitting in the scrolling column: the
+            // autosave status comes and goes on its own debounce, and inline it shoved
+            // the question card down and back up while the student was reading it.
+            SaveStatusPill(
+                uiState = uiState,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+            )
+        }
+    }
+
+    if (twoPane) {
+        Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                questionPane(Modifier.weight(1f))
+                // Inside the question column, not across the whole window: previous/next/finish act
+                // on the question, so they belong under it rather than under the navigator too.
+                navigationBar()
+            }
+            VerticalDivider(color = DividerLight)
+            ExamNavigatorPane(
+                uiState = uiState,
+                onJumpToQuestion = onJumpToQuestion,
+                modifier = Modifier.width(NAVIGATOR_PANE_WIDTH).fillMaxHeight(),
+            )
+        }
+    } else {
+        questionPane(Modifier.weight(1f))
+        navigationBar()
     }
 }
 
@@ -287,6 +378,7 @@ private fun ExamTimerBadge(uiState: ExamRunnerUiState, modifier: Modifier = Modi
 @Composable
 private fun ExamNavigatorSheet(
     uiState: ExamRunnerUiState,
+    columns: Int,
     onDismiss: () -> Unit,
     onJumpToQuestion: (Int) -> Unit,
     onFinish: () -> Unit,
@@ -297,18 +389,7 @@ private fun ExamNavigatorSheet(
         sheetState = rememberModalBottomSheetState(),
     ) {
         Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp)) {
-            Text(
-                text = "Navigasi Soal",
-                style = MaterialTheme.typography.titleLarge,
-                fontFamily = CustomFontFamily,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimaryLight,
-            )
-            Text(
-                text = "${uiState.answeredCount} dari ${uiState.questions.size} soal sudah dijawab",
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondaryLight,
-            )
+            NavigatorHeading(uiState = uiState)
             Spacer(Modifier.height(14.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 LegendDot(color = Success500, label = "Terjawab")
@@ -316,24 +397,12 @@ private fun ExamNavigatorSheet(
                 LegendDot(color = Color.Transparent, borderColor = DividerLight, label = "Belum")
             }
             Spacer(Modifier.height(16.dp))
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(5),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            NavigatorGrid(
+                uiState = uiState,
+                columns = columns,
+                onJumpToQuestion = onJumpToQuestion,
                 modifier = Modifier.heightIn(max = 320.dp),
-            ) {
-                items(uiState.questions.size) { index ->
-                    val question = uiState.questions[index]
-                    val answered = uiState.answers[question.id]?.isAnswered(question) == true
-                    QuestionChip(
-                        number = index + 1,
-                        isCurrent = index == uiState.currentIndex,
-                        isAnswered = answered,
-                        onClick = { onJumpToQuestion(index) },
-                        size = 44.dp,
-                    )
-                }
-            }
+            )
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = onFinish,
@@ -350,6 +419,87 @@ private fun ExamNavigatorSheet(
                 }
             }
             Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+/**
+ * The same navigator as [ExamNavigatorSheet], as a permanent sidebar for a window wide enough to
+ * hold it (see `RunnerLayout`). No finish button of its own — that moved into the navigation bar
+ * beside it, so there is exactly one on screen — and the legend stacks rather than running across,
+ * because three dots with their labels do not fit in [NAVIGATOR_PANE_WIDTH] on one line.
+ *
+ * The chip grid takes the height left over instead of a fixed cap: a 40-question paper is what this
+ * layout exists for, and it should scroll inside the pane rather than pushing the legend off it.
+ */
+@Composable
+private fun ExamNavigatorPane(
+    uiState: ExamRunnerUiState,
+    onJumpToQuestion: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .background(BackgroundPaperLight)
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = Dimens.CONTENT_VERTICAL_PADDING),
+    ) {
+        NavigatorHeading(uiState = uiState)
+        Spacer(Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LegendDot(color = Success500, label = "Terjawab")
+            LegendDot(color = Primary, label = "Sedang dibuka")
+            LegendDot(color = Color.Transparent, borderColor = DividerLight, label = "Belum")
+        }
+        Spacer(Modifier.height(16.dp))
+        NavigatorGrid(
+            uiState = uiState,
+            columns = NAVIGATOR_PANE_COLUMNS,
+            onJumpToQuestion = onJumpToQuestion,
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun NavigatorHeading(uiState: ExamRunnerUiState) {
+    Text(
+        text = "Navigasi Soal",
+        style = MaterialTheme.typography.titleLarge,
+        fontFamily = CustomFontFamily,
+        fontWeight = FontWeight.Bold,
+        color = TextPrimaryLight,
+    )
+    Text(
+        text = "${uiState.answeredCount} dari ${uiState.questions.size} soal sudah dijawab",
+        style = MaterialTheme.typography.bodySmall,
+        color = TextSecondaryLight,
+    )
+}
+
+@Composable
+private fun NavigatorGrid(
+    uiState: ExamRunnerUiState,
+    columns: Int,
+    onJumpToQuestion: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(columns),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = modifier,
+    ) {
+        items(uiState.questions.size) { index ->
+            val question = uiState.questions[index]
+            val answered = uiState.answers[question.id]?.isAnswered(question) == true
+            QuestionChip(
+                number = index + 1,
+                isCurrent = index == uiState.currentIndex,
+                isAnswered = answered,
+                onClick = { onJumpToQuestion(index) },
+                size = 44.dp,
+            )
         }
     }
 }
@@ -424,6 +574,18 @@ private fun QuestionType.label(): String = when (this) {
     QuestionType.ESSAY -> "Esai"
 }
 
+/**
+ * The scrolling question column: lock banner, integrity banner, the progress/navigator row, and the
+ * question card itself.
+ *
+ * [onShowNavigator] is null when the navigator is already a pane beside this column, which drops the
+ * "Lihat semua soal" affordance and the tap target with it; the answered count stays either way.
+ *
+ * The column is capped at [Dimens.MAX_CONTENT_WIDTH] and centred, so a landscape tablet reads the
+ * stem and the options at the same measure a phone does instead of stretching a sentence across
+ * 1200dp. A no-op at phone width, and it is the only cap in the chain — `QuestionAnswerField` bounds
+ * individual short controls inside it, never the column.
+ */
 @Composable
 private fun RunnerBody(
     uiState: ExamRunnerUiState,
@@ -431,13 +593,14 @@ private fun RunnerBody(
     response: AnswerResponse,
     enabled: Boolean,
     onResponseChange: (AnswerResponse) -> Unit,
-    onShowNavigator: () -> Unit,
+    onShowNavigator: (() -> Unit)?,
 ) {
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Dimens.CONTENT_VERTICAL_PADDING),
+            .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Dimens.CONTENT_VERTICAL_PADDING)
+            .contentWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING),
     ) {
         // A submit in flight freezes answering but isn't a lock reason of its own: the question stays
@@ -495,11 +658,19 @@ private fun RunnerBody(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onShowNavigator,
-            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (onShowNavigator != null) {
+                        Modifier.clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onShowNavigator,
+                        )
+                    } else {
+                        Modifier
+                    },
+                ),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -508,19 +679,21 @@ private fun RunnerBody(
                 style = MaterialTheme.typography.labelMedium,
                 color = TextSecondaryLight,
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "Lihat semua soal",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Primary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Icon(
-                    imageVector = Icons.Filled.GridView,
-                    contentDescription = null,
-                    tint = Primary,
-                    modifier = Modifier.padding(start = 4.dp).size(14.dp),
-                )
+            if (onShowNavigator != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Lihat semua soal",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Primary,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.GridView,
+                        contentDescription = null,
+                        tint = Primary,
+                        modifier = Modifier.padding(start = 4.dp).size(14.dp),
+                    )
+                }
             }
         }
 
@@ -670,6 +843,11 @@ private fun SaveStatusPill(uiState: ExamRunnerUiState, modifier: Modifier = Modi
     }
 }
 
+/**
+ * Previous / next, with finish taking the next button's place on the last question — except when
+ * [alwaysShowFinish], where finish is a third button that is there from question one because the
+ * navigator pane no longer carries one (see `RunnerLayout`).
+ */
 @Composable
 private fun RunnerNavigationBar(
     canGoPrevious: Boolean,
@@ -677,6 +855,7 @@ private fun RunnerNavigationBar(
     isLastQuestion: Boolean,
     canFinish: Boolean,
     isSubmitting: Boolean,
+    alwaysShowFinish: Boolean,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onFinish: () -> Unit,
@@ -686,7 +865,11 @@ private fun RunnerNavigationBar(
             .fillMaxWidth()
             .background(BackgroundPaperLight)
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 16.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+            // After the background on purpose, the reverse of the usual order: the bar's surface is
+            // chrome and has to reach the edges, while the buttons inside it are a bounded row —
+            // a 52dp-tall button stretched to 1200dp reads as a banner, not as something to tap.
+            .contentWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         OutlinedButton(
@@ -697,21 +880,13 @@ private fun RunnerNavigationBar(
             Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, modifier = Modifier.size(18.dp))
             Text(text = "Sebelumnya", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
         }
-        if (isLastQuestion) {
-            Button(
-                onClick = onFinish,
-                enabled = canFinish,
-                modifier = Modifier.weight(1f).height(52.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Primary),
-            ) {
-                if (isSubmitting) {
-                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
-                } else {
-                    Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(text = "Selesai Ujian", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
-                }
-            }
+        if (isLastQuestion && !alwaysShowFinish) {
+            RunnerFinishButton(
+                canFinish = canFinish,
+                isSubmitting = isSubmitting,
+                onFinish = onFinish,
+                modifier = Modifier.weight(1f),
+            )
         } else {
             Button(
                 onClick = onNext,
@@ -722,6 +897,37 @@ private fun RunnerNavigationBar(
                 Text(text = "Selanjutnya", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
                 Icon(imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(18.dp))
             }
+            if (alwaysShowFinish) {
+                RunnerFinishButton(
+                    canFinish = canFinish,
+                    isSubmitting = isSubmitting,
+                    onFinish = onFinish,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RunnerFinishButton(
+    canFinish: Boolean,
+    isSubmitting: Boolean,
+    onFinish: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Button(
+        onClick = onFinish,
+        enabled = canFinish,
+        modifier = modifier.height(52.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Primary),
+    ) {
+        if (isSubmitting) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+        } else {
+            Icon(imageVector = Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(text = "Selesai Ujian", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
         }
     }
 }
