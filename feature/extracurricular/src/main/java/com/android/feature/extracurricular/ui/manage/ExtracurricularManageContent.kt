@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -293,7 +294,8 @@ private fun MembersTab(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 4.dp),
+                    .padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 4.dp)
+                    .contentWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 SectionTitle(text = "Anggota (${uiState.approvedMembers.size})", modifier = Modifier.weight(1f))
@@ -340,7 +342,10 @@ private fun MembersTab(
                 Text(
                     text = "Mereka tetap bisa mengajukan diri lagi kapan saja — pengajuan barunya " +
                         "akan muncul kembali di atas. Hapus hanya kalau catatannya tidak perlu disimpan.",
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
+                        .contentWidth(),
                     fontFamily = CustomFontFamily,
                     fontSize = 12.sp,
                     lineHeight = 18.sp,
@@ -366,7 +371,8 @@ private fun ManageSectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .contentWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SectionTitle(text = title)
@@ -394,7 +400,8 @@ private fun MemberRowFrame(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .contentWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ProfileAvatar(
@@ -594,7 +601,8 @@ private fun ActivitySectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 4.dp),
+            .padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 4.dp)
+            .contentWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SectionTitle(text = title, modifier = Modifier.weight(1f))
@@ -629,7 +637,8 @@ private fun ActivityEditRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = 20.dp, vertical = 6.dp)
+            .contentWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -738,7 +747,9 @@ private fun ActivitySaveBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+                // The bar keeps its full-bleed surface; only the controls on it are bounded.
+                .contentWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             TextButton(onClick = onDiscard, enabled = !isSaving) {
@@ -767,7 +778,8 @@ private fun EmptyRow(text: String) {
         text = text,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .contentWidth(),
         fontFamily = CustomFontFamily,
         fontSize = 13.sp,
         color = TextSecondaryLight,
@@ -781,7 +793,9 @@ private fun ManageError(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.padding(32.dp),
+        modifier = modifier
+            .contentWidth()
+            .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

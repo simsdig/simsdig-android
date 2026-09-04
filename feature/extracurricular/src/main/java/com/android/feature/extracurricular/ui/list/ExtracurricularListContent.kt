@@ -12,9 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -40,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.adaptiveColumns
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
@@ -64,6 +68,11 @@ fun ExtracurricularListContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The poster is the card, at a fixed 16:9. Left to fill a tablet it would be 1240dp wide and
+    // some 700dp tall — one club per screen. More columns keep each poster at about the width it
+    // has on a phone, so the wall of posters gets longer sideways instead of taller.
+    val posterColumns = adaptiveColumns(compact = 1)
+
     Scaffold(
         modifier = modifier,
         containerColor = BackgroundDefaultLight,
@@ -109,10 +118,12 @@ fun ExtracurricularListContent(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 when {
-                    uiState.isLoading -> LazyColumn(
+                    uiState.isLoading -> LazyVerticalGrid(
+                        columns = GridCells.Fixed(posterColumns),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         items(3) { ExtracurricularCardShimmer() }
                     }
@@ -142,12 +153,14 @@ fun ExtracurricularListContent(
                         val entered = remember { mutableSetOf<String>() }
                         val reducedMotion = rememberReducedMotion()
 
-                        LazyColumn(
+                        LazyVerticalGrid(
+                            columns = GridCells.Fixed(posterColumns),
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
-                            item {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
                                 ResultCount(
                                     shown = uiState.visible.size,
                                     total = uiState.all.size,
@@ -167,7 +180,9 @@ fun ExtracurricularListContent(
                                     )
                                 }
                             }
-                            item { Spacer(modifier = Modifier.height(80.dp)) }
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Spacer(modifier = Modifier.height(80.dp))
+                            }
                         }
                     }
                 }
@@ -240,6 +255,7 @@ private fun ErrorState(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .contentWidth()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
@@ -330,7 +331,10 @@ private fun FormSection(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            // Every group on this tab is built here, banner included, so one cap keeps the
+            // 160dp banner and the fields below it in a single readable column on a tablet.
+            .contentWidth(),
     ) {
         SectionTitle(text = title)
         Spacer(modifier = Modifier.height(10.dp))
@@ -347,7 +351,8 @@ private fun ListSectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp),
+            .padding(start = 20.dp, end = 8.dp, top = 12.dp, bottom = 4.dp)
+            .contentWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SectionTitle(text = title, modifier = Modifier.weight(1f))
@@ -381,7 +386,8 @@ private fun EditableRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 6.dp),
+            .padding(horizontal = 20.dp, vertical = 6.dp)
+            .contentWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -431,7 +437,8 @@ private fun EmptyHint(text: String) {
         text = text,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            .contentWidth(),
         fontFamily = CustomFontFamily,
         fontSize = 13.sp,
         color = TextSecondaryLight,

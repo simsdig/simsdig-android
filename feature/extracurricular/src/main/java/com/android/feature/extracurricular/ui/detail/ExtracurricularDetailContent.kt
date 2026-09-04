@@ -52,6 +52,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.adaptive.readingWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -180,7 +182,12 @@ private fun DetailBody(detail: ExtracurricularDetail, joinState: JoinState) {
         }
 
         item {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .readingWidth()
+            ) {
                 Text(
                     text = detail.title,
                     fontFamily = CustomFontFamily,
@@ -292,6 +299,9 @@ private fun HeroBanner(imageUrl: String?) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 20.dp, vertical = 8.dp)
+            // Same measure as the body below it, so the banner reads as the head of this page
+            // rather than a 1240dp letterbox strip above a column of text.
+            .readingWidth()
             .height(200.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Primary.copy(alpha = 0.10f)),
@@ -320,7 +330,8 @@ private fun AdvisorRow(name: String, photoUrl: String?) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 4.dp),
+            .padding(horizontal = 20.dp, vertical = 4.dp)
+            .readingWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         ProfileAvatar(name = name, photoUrl = photoUrl, modifier = Modifier.size(44.dp))
@@ -351,7 +362,11 @@ private fun Section(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp)
+            // Every section of the club's page — Tentang, Visi, Misi, Jadwal, Program, Anggota,
+            // FAQ, Kontak — goes through here, so one cap bounds the prose, the schedule rows and
+            // the member strip together instead of each growing to the width of a tablet.
+            .readingWidth(),
     ) {
         SectionTitle(text = title)
         Spacer(modifier = Modifier.height(10.dp))
@@ -367,12 +382,15 @@ private fun BottomCtaBar(
     canJoin: Boolean,
     onApplyClick: () -> Unit,
 ) {
+    // The bar itself stays full-bleed so its surface still reaches both edges; only what sits on
+    // it is bounded, so "Ajukan Bergabung" is a button rather than a 1240dp band of colour.
     Surface(color = BackgroundPaperLight, shadowElevation = 8.dp) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .contentWidth(),
         ) {
             when (joinState) {
                 JoinState.Joined -> JoinStatusBanner(
@@ -573,7 +591,9 @@ private fun DetailError(
     modifier: Modifier = Modifier,
 ) {
     Column(
-        modifier = modifier.padding(32.dp),
+        modifier = modifier
+            .contentWidth()
+            .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
