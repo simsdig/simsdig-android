@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.PrimaryDark
@@ -44,7 +45,10 @@ fun BannerSection(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp),
+            .padding(horizontal = 20.dp)
+            // Bound before the card paints itself, so the chrome hugs the column instead of a
+            // 1240dp strip whose decorative circle sits nowhere near its corner. No-op on a phone.
+            .contentWidth(),
         shape = RoundedCornerShape(28.dp),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {

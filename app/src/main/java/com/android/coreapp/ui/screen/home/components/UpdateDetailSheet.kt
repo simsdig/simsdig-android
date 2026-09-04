@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.coreapp.R
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Success
@@ -62,6 +63,9 @@ fun UpdateDetailSheet(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            // One bounded, centred column wherever this is hosted, so the release note does not
+            // read as a full-width sheet on a tablet. A no-op on a phone.
+            .contentWidth()
             .padding(24.dp)
             .verticalScroll(rememberScrollState())
     ) {

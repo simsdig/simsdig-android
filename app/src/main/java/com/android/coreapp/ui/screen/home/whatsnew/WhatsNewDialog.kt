@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
@@ -44,6 +46,10 @@ fun WhatsNewDialog(
     Dialog(onDismissRequest = { /* the button is the only way out — see the doc above */ }) {
         Column(
             modifier = Modifier
+                // A Dialog centres what it is given, so a plain cap is all this needs (the same
+                // shape the design system's toast uses). Without it the note runs the full width
+                // of a tablet window and every highlight becomes a one-line ribbon.
+                .widthIn(max = Dimens.MAX_CONTENT_WIDTH)
                 .fillMaxWidth()
                 .background(BackgroundPaperLight, RoundedCornerShape(20.dp))
                 .padding(24.dp)
