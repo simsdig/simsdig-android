@@ -40,13 +40,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.feature.letter.R
+import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.ui.components.CreateLetterFAB
 import com.android.feature.letter.ui.components.EmptyLetterState
 import com.android.feature.letter.ui.components.LetterCard
 import com.android.feature.letter.ui.components.LetterCardShimmer
+import com.android.feature.letter.ui.components.LetterItemData
+import com.android.feature.letter.ui.components.LetterStatus
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
@@ -106,10 +112,14 @@ fun LetterListContent(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            // The whole filter bar is bounded, not just the pill inside it: CoreSearchBar carries
+            // its own cap, and on a tablet that alone would leave the filter button stranded at the
+            // far right of the window with the pill centred hundreds of dp away from it.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp, vertical = 12.dp)
+                    .contentWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -191,7 +201,11 @@ fun LetterListContent(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(5) {
-                            LetterCardShimmer()
+                            LetterCardShimmer(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .contentWidth()
+                            )
                         }
                     }
                 } else if (uiState.filteredLetters.isEmpty()) {
@@ -200,6 +214,7 @@ fun LetterListContent(
                             .fillMaxSize()
                             .padding(16.dp)
                             .verticalScroll(rememberScrollState())
+                            .contentWidth()
                     )
                 } else {
                     LazyColumn(
@@ -210,12 +225,19 @@ fun LetterListContent(
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // The cap goes on each row, not on the list, so the list keeps scrolling
+                        // edge to edge while the rows themselves stay a readable width.
+                        // fillMaxWidth first: contentWidth centres its child at the width the child
+                        // measured, so a row that did not fill would end up floating mid-window.
                         items(uiState.filteredLetters, key = { it.id }) { letter ->
                             LetterCard(
                                 letter = letter,
                                 onClick = {
                                     onNavigateToDetail(letter.id)
-                                }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .contentWidth()
                             )
                         }
 
@@ -226,5 +248,76 @@ fun LetterListContent(
                 }
             }
         }
+    }
+}
+
+private val previewLetters = listOf(
+    LetterItemData(
+        id = "1",
+        title = "Izin Sakit 2 Hari",
+        description = "Demam dan perlu istirahat",
+        createdAt = 0L,
+        formattedDate = "12 Agu 2026",
+        status = LetterStatus.PROCESS,
+        letterType = LetterType.DISPENSATION,
+        reviewerName = "Bu Rina"
+    ),
+    LetterItemData(
+        id = "2",
+        title = "Surat Tugas Lomba Robotik Tingkat Provinsi",
+        description = "Pendampingan tim",
+        createdAt = 0L,
+        formattedDate = "10 Agu 2026",
+        status = LetterStatus.APPROVED,
+        letterType = LetterType.DUTY_ASSIGNMENT,
+        reviewerName = "Pak Hendra"
+    ),
+    LetterItemData(
+        id = "3",
+        title = "Izin Keluar Sekolah",
+        description = "Kontrol ke dokter",
+        createdAt = 0L,
+        formattedDate = "8 Agu 2026",
+        status = LetterStatus.REVISION,
+        letterType = LetterType.EXIT_PERMIT,
+        reviewerName = null
+    )
+)
+
+@AdaptivePreviews
+@Composable
+private fun LetterListContentPreview() {
+    CoreAppTheme(darkTheme = false) {
+        LetterListContent(
+            uiState = LetterListUiState(
+                letters = previewLetters,
+                filteredLetters = previewLetters,
+                canCreateLetter = true
+            ),
+            onSearchQueryChange = {},
+            onSelectFilter = {},
+            onToggleFilterMenu = {},
+            onRefresh = {},
+            onNavigateBack = {},
+            onNavigateToCreate = {},
+            onNavigateToDetail = {}
+        )
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun LetterListContentEmptyPreview() {
+    CoreAppTheme(darkTheme = false) {
+        LetterListContent(
+            uiState = LetterListUiState(canCreateLetter = true),
+            onSearchQueryChange = {},
+            onSelectFilter = {},
+            onToggleFilterMenu = {},
+            onRefresh = {},
+            onNavigateBack = {},
+            onNavigateToCreate = {},
+            onNavigateToDetail = {}
+        )
     }
 }

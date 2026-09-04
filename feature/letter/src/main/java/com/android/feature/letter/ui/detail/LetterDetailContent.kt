@@ -33,6 +33,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.feature.letter.R
 import com.android.feature.letter.ui.components.ButtonCustom
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.adaptive.readingWidth
 import com.android.core.designsystem.components.LoadingAnimation
 import com.android.feature.letter.ui.components.LetterDetailsCard
 import com.android.feature.letter.ui.components.LetterHistoryTimeline
@@ -44,11 +47,14 @@ import com.android.feature.letter.ui.components.LetterTimePeriodCard
 import com.android.feature.letter.domain.model.LetterType
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.feature.letter.domain.model.History
 import com.android.feature.letter.domain.model.LetterDetail
+import com.android.feature.letter.domain.model.UserInfo
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -215,10 +221,14 @@ private fun LetterDetailView(
     val status = remember(letter.status) { mapStatus(letter.status) }
     val letterType = remember(letter.letterType) { mapLetterType(letter.letterType) }
 
+    // A letter is read top to bottom - the reason, the reviewer's notes, the history - so the whole
+    // detail column takes the reading measure rather than the form one, and the cards inside it hug
+    // that column instead of the full window.
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .readingWidth()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -290,6 +300,7 @@ private fun ErrorView(error: String) {
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .contentWidth()
             .padding(32.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -315,6 +326,56 @@ private fun ErrorView(error: String) {
             color = TextSecondaryLight,
             fontFamily = CustomFontFamily,
             textAlign = TextAlign.Center
+        )
+    }
+}
+
+private val previewLetterDetail = LetterDetail(
+    id = "1",
+    subject = "Surat Dispensasi Lomba Robotik",
+    reason = "Mengikuti seleksi tim robotik tingkat provinsi selama dua hari, sehingga tidak " +
+        "dapat mengikuti kegiatan belajar mengajar pada tanggal tersebut. Materi yang " +
+        "tertinggal akan dikejar bersama teman satu kelas setelah kegiatan selesai.",
+    letterType = "DISPENSATION",
+    beginDate = "2026-08-12",
+    endDate = "2026-08-13",
+    letterDate = "2026-08-10",
+    letterNumber = "421/SMA1/VIII/2026",
+    status = "PROCESS",
+    applicant = UserInfo(id = "u1", name = "Siti Rahma"),
+    reviewer = UserInfo(id = "u2", name = "Bu Rina"),
+    recipients = listOf(
+        UserInfo(id = "u1", name = "Siti Rahma"),
+        UserInfo(id = "u3", name = "Budi Santoso")
+    ),
+    history = listOf(
+        History(
+            actor = UserInfo(id = "u1", name = "Siti Rahma"),
+            note = "Pengajuan dibuat",
+            status = "PENDING",
+            timestamp = "2026-08-10T08:15:00Z"
+        ),
+        History(
+            actor = UserInfo(id = "u2", name = "Bu Rina"),
+            note = "Sedang diperiksa Tata Usaha",
+            status = "PROCESS",
+            timestamp = "2026-08-10T10:02:00Z"
+        )
+    )
+)
+
+@AdaptivePreviews
+@Composable
+private fun LetterDetailContentPreview() {
+    CoreAppTheme(darkTheme = false) {
+        LetterDetailContent(
+            uiState = LetterDetailUiState(letter = previewLetterDetail),
+            onRefresh = {},
+            onNavigateBack = {},
+            onNavigateToRevise = {},
+            onRequestDelete = {},
+            onDismissDelete = {},
+            onConfirmDelete = {}
         )
     }
 }

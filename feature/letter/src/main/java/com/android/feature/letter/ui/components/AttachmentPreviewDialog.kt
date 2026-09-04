@@ -46,6 +46,7 @@ import com.android.feature.letter.R
 import com.android.feature.letter.ui.components.PdfViewer
 import com.android.core.common.Resource
 import com.android.core.common.files.ResolveAssetUrlUseCase
+import com.android.core.designsystem.adaptive.readingWidth
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -101,10 +102,14 @@ fun AttachmentPreviewDialog(
             usePlatformDefaultWidth = false
         )
     ) {
+        // usePlatformDefaultWidth is off, so without a cap the card would take the whole window -
+        // a 1200dp-wide sheet around a 400dp-tall page. Bounded at the reading measure instead, and
+        // centred; on a phone the cap is wider than the screen and does nothing.
         Card(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
+                .readingWidth()
                 .wrapContentHeight(),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight)

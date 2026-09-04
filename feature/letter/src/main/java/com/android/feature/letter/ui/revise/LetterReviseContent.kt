@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.feature.letter.R
 import com.android.feature.letter.ui.components.ButtonCustom
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.Dimens
 import com.android.feature.letter.ui.components.DatePickerField
 import com.android.feature.letter.ui.components.DropdownField
@@ -46,9 +48,13 @@ import com.android.feature.letter.ui.components.SectionCard
 import com.android.feature.letter.ui.components.TextInputField
 import com.android.core.designsystem.components.TimePickerField
 import com.android.feature.letter.domain.model.LetterType
+import com.android.feature.letter.ui.create.LetterApplicant
+import com.android.feature.letter.ui.create.LetterAttachmentForm
+import com.android.feature.letter.ui.create.LetterFormState
 import com.android.feature.letter.ui.create.MAX_LETTER_ATTACHMENTS
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.TextPrimaryLight
 
@@ -92,12 +98,16 @@ fun LetterReviseContent(
         containerColor = BackgroundDefaultLight
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
+            // One bounded column for the whole form, the same choice as the submit form so the two
+            // stay identical on a tablet: capping the column caps the SectionCards with it, and the
+            // inner caps of FileUpload/TimePickerField become no-ops inside it.
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(scrollState)
                     .imePadding()
+                    .contentWidth()
                     .padding(
                         horizontal = 20.dp,
                         vertical = Dimens.HEADER_SPACING
@@ -335,5 +345,48 @@ fun LetterReviseContent(
                 message = if (uiState.isLoading) "Memuat data..." else "Sedang mengirim..."
             )
         }
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun LetterReviseContentPreview() {
+    CoreAppTheme(darkTheme = false) {
+        LetterReviseContent(
+            uiState = LetterReviseUiState(
+                formState = LetterFormState(
+                    letterType = LetterType.EXIT_PERMIT,
+                    title = "Izin Keluar Sekolah",
+                    description = "Kontrol ke dokter, kembali sebelum jam terakhir.",
+                    startDate = "2026-08-12",
+                    endDate = "2026-08-12",
+                    startTime = "09:30",
+                    endTime = "11:00",
+                    attachments = listOf(
+                        LetterAttachmentForm(
+                            fileName = "rujukan.pdf",
+                            key = "core/letters/1/rujukan.pdf",
+                            type = "DOCUMENT"
+                        )
+                    )
+                ),
+                letterTypeOptions = LetterType.entries.map { DropdownOption(it, it.label) },
+                applicant = LetterApplicant(id = "u1", name = "Siti Rahma")
+            ),
+            actions = LetterReviseActions(
+                onUpdateTitle = {},
+                onUpdateDescription = {},
+                onUpdateCcList = {},
+                onUpdateIsPrinted = {},
+                onSelectStartDate = {},
+                onSelectEndDate = {},
+                onSelectStartTime = {},
+                onSelectEndTime = {},
+                onRemoveAttachment = {},
+                onSubmit = {},
+                onNavigateBack = {}
+            ),
+            onPickAttachment = {}
+        )
     }
 }

@@ -1,4 +1,5 @@
 package com.android.feature.letter.ui.components
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.components.Dimens
 
@@ -171,6 +172,9 @@ private fun <T> MultiSelectionDialog(
         Card(
             modifier = Modifier
                 .fillMaxWidth()
+                // The platform decides a dialog's width, and on a tablet that is wider than a
+                // checklist of names needs. Capped so the picker reads the same at every width.
+                .contentWidth()
                 .heightIn(max = 600.dp),
             shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS),
             colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight)

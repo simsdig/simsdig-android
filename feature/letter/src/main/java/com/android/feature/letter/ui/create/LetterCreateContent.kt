@@ -42,12 +42,15 @@ import com.android.feature.letter.ui.components.DropdownOption
 import com.android.feature.letter.ui.components.MultiPickerField
 import com.android.feature.letter.ui.components.SectionCard
 import com.android.feature.letter.ui.components.TextInputField
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.TimePickerField
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.components.FileUpload
 import com.android.feature.letter.domain.model.LetterType
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.TextPrimaryLight
 
@@ -91,12 +94,17 @@ fun LetterCreateContent(
         containerColor = BackgroundDefaultLight
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
+            // One bounded column for the whole form, deliberately: the fields sit inside
+            // SectionCards, so capping each field on its own would leave the card chrome spanning
+            // the window with a 640dp input floating in the middle of it. Capping the column caps
+            // the cards too, and turns the inner caps of FileUpload/TimePickerField into no-ops.
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(scrollState)
                     .imePadding()
+                    .contentWidth()
                     .padding(
                         horizontal = Dimens.CONTENT_HORIZONTAL_PADDING,
                         vertical = Dimens.HEADER_SPACING
@@ -344,5 +352,47 @@ fun LetterCreateContent(
                 message = "Sedang mengirim..."
             )
         }
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun LetterCreateContentPreview() {
+    CoreAppTheme(darkTheme = false) {
+        LetterCreateContent(
+            uiState = LetterCreateUiState(
+                formState = LetterFormState(
+                    letterType = LetterType.DISPENSATION,
+                    title = "Izin Lomba Robotik",
+                    description = "Mengikuti seleksi tim robotik tingkat provinsi.",
+                    startDate = "2026-08-12",
+                    endDate = "2026-08-13",
+                    attachments = listOf(
+                        LetterAttachmentForm(
+                            fileName = "surat-undangan.pdf",
+                            key = "core/letters/1/surat-undangan.pdf",
+                            type = "DOCUMENT"
+                        )
+                    )
+                ),
+                letterTypeOptions = LetterType.entries.map { DropdownOption(it, it.label) },
+                applicant = LetterApplicant(id = "u1", name = "Siti Rahma")
+            ),
+            actions = LetterCreateActions(
+                onUpdateLetterType = {},
+                onUpdateTitle = {},
+                onUpdateDescription = {},
+                onUpdateCcList = {},
+                onUpdateIsPrinted = {},
+                onSelectStartDate = {},
+                onSelectEndDate = {},
+                onSelectStartTime = {},
+                onSelectEndTime = {},
+                onRemoveAttachment = {},
+                onSubmit = {},
+                onNavigateBack = {}
+            ),
+            onPickAttachment = {}
+        )
     }
 }
