@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 193
+Version Name : 2.1.2
+
+- SG-39 On a tablet the attendance, calendar, timetable and class-roster screens use the extra width: the month calendar sits beside its agenda, a full day of the timetable fits in two columns, classes and student rosters go two and three cards across, and the presensi flow, its main button and the monthly recap stay a readable width instead of stretching edge to edge; phones look exactly as before
+
+========================================================
+
 Version Code : 186
 Version Name : 2.1.2
 
