@@ -46,9 +46,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.LoadingAnimation
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Error
@@ -318,6 +321,10 @@ private fun NotificationRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            // Bounded per row rather than on the LazyColumn, so the list can still hold a
+            // full-bleed item if it ever needs one — and the tap target stops at the row the user
+            // can see instead of running the whole width of a tablet. No-op on a phone.
+            .contentWidth()
             .then(if (isOpenable) Modifier.clickable { onClick() } else Modifier)
             .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.Top,
@@ -402,6 +409,8 @@ private fun NotificationDivider(startPadding: Dp = 0.dp) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            // Same cap as the rows it separates, or the rule runs past both ends of them.
+            .contentWidth()
             .padding(start = startPadding)
             .height(1.dp)
             .background(DividerLight),
@@ -416,6 +425,8 @@ private fun NotificationMessage(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            // Keeps the explanation a readable measure instead of one line across a tablet.
+            .contentWidth()
             .padding(horizontal = 24.dp, vertical = 64.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -447,3 +458,75 @@ private fun NotificationMessage(
         }
     }
 }
+
+/**
+ * The inbox at each window width. The rows are capped and centred under a full-bleed app bar, so a
+ * tablet shows a readable column instead of a title on one edge and a timestamp on the other.
+ */
+@AdaptivePreviews
+@Composable
+private fun NotificationContentPreview() {
+    CoreAppTheme {
+        NotificationContent(
+            uiState = NotificationUiState(
+                notifications = PreviewNotifications,
+                unreadCount = 2,
+            ),
+            onBack = {},
+            onRefresh = {},
+            onLoadMore = {},
+            onItemClick = {},
+            onMarkAllRead = {},
+            onDelete = {},
+            onClearAll = {},
+        )
+    }
+}
+
+/** The empty inbox at each window width — the state most likely to look adrift on a wide window. */
+@AdaptivePreviews
+@Composable
+private fun NotificationContentEmptyPreview() {
+    CoreAppTheme {
+        NotificationContent(
+            uiState = NotificationUiState(),
+            onBack = {},
+            onRefresh = {},
+            onLoadMore = {},
+            onItemClick = {},
+            onMarkAllRead = {},
+            onDelete = {},
+            onClearAll = {},
+        )
+    }
+}
+
+private val PreviewNotifications = listOf(
+    AppNotification(
+        id = "1",
+        type = PushNotificationType.LETTER_APPROVED,
+        title = "Surat izin disetujui",
+        body = "Surat izin tidak masuk pada 4 September 2026 sudah disetujui wali kelas.",
+        entityId = "letter-1",
+        isRead = false,
+        createdAt = "2026-09-04T02:30:00Z",
+    ),
+    AppNotification(
+        id = "2",
+        type = PushNotificationType.ASSIGNMENT_DEADLINE_REMINDER,
+        title = "Tugas Matematika jatuh tempo besok",
+        body = "Pengumpulan ditutup 5 September 2026 pukul 23.59.",
+        entityId = "assignment-1",
+        isRead = false,
+        createdAt = "2026-09-03T09:00:00Z",
+    ),
+    AppNotification(
+        id = "3",
+        type = PushNotificationType.EXAM_RESULT_RELEASED,
+        title = "Nilai Ujian Tengah Semester sudah bisa dilihat",
+        body = "Hasil ujian Bahasa Indonesia sudah dirilis.",
+        entityId = "exam-1",
+        isRead = true,
+        createdAt = "2026-09-01T04:15:00Z",
+    ),
+)
