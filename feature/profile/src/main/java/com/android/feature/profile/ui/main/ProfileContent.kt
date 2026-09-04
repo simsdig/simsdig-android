@@ -36,8 +36,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.GradientEnd
@@ -202,7 +205,14 @@ fun ProfileContent(
                                 }
 
                                 // Body pulled up so the identity card straddles the gradient.
-                                Column(modifier = Modifier.offset(y = (-44).dp)) {
+                                Column(
+                                    modifier = Modifier
+                                        .offset(y = (-44).dp)
+                                        // One bounded column for the identity card, the menu
+                                        // groups and the sign-out button, so on a tablet they sit
+                                        // together in the middle under the full-width gradient.
+                                        .contentWidth()
+                                ) {
                                     ProfileHeader(
                                         name = uiState.userName,
                                         identityLine = uiState.identityLine,
@@ -345,6 +355,32 @@ fun ProfileContent(
         LoadingOverlay(
             isLoading = uiState.isLoggingOut,
             message = "Sedang keluar..."
+        )
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun ProfileContentPreview() {
+    CoreAppTheme(darkTheme = false) {
+        ProfileContent(
+            uiState = ProfileUiState(
+                userName = "Siti Rahma Wulandari",
+                userEmail = "siti.rahma@sman1samarinda.sch.id",
+                identityLine = "NISN 0051234567 - Siswa"
+            ),
+            onRefresh = {},
+            onSettingsClick = {},
+            onEditProfileClick = {},
+            onAttendanceHistoryClick = {},
+            onLetterListClick = {},
+            onChangePasswordClick = {},
+            onNotificationClick = {},
+            onPrivacyPolicyClick = {},
+            onTermsConditionsClick = {},
+            onLogoutClick = {},
+            onConfirmLogout = {},
+            onDismissLogoutDialog = {}
         )
     }
 }

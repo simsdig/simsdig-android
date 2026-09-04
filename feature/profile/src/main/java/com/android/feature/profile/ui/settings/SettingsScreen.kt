@@ -15,8 +15,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.android.core.common.settings.ThemeMode
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.feature.profile.ui.components.ThemeSettingItem
 import com.android.feature.profile.ui.components.TopBarGeneral
 
@@ -49,6 +52,9 @@ fun SettingsScreen(
                 .padding(innerPadding)
                 .background(BackgroundDefaultLight)
                 .padding(horizontal = 20.dp)
+                // The settings card is a single column of rows: bounded and centred on a tablet,
+                // untouched on a phone.
+                .contentWidth()
         ) {
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -65,5 +71,17 @@ fun SettingsScreen(
                 )
             }
         }
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun SettingsScreenPreview() {
+    CoreAppTheme(darkTheme = false) {
+        SettingsScreen(
+            themeMode = ThemeMode.SYSTEM,
+            onThemeSelected = {},
+            onBackClick = {}
+        )
     }
 }

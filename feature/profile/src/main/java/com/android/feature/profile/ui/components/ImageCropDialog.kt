@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.android.feature.profile.R
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
@@ -92,7 +93,11 @@ fun ImageCropDialog(
                     .padding(16.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    // Cancel / title / done stay together over the photo instead of being thrown
+                    // to opposite edges of a tablet.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .contentWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -143,7 +148,11 @@ fun ImageCropDialog(
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
+                            // Deliberately no fillMaxWidth: with the ratio alone the square takes
+                            // the shorter of the two axes of this region, so in a landscape window
+                            // it fits the height instead of being measured at the full width and
+                            // clipped. In portrait the width is already the shorter axis, so the
+                            // square is the size it has always been.
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(16.dp))
                             .background(Color(0xFF1A1A1A))
@@ -283,6 +292,9 @@ fun ImageCropDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        // Before the chrome, so the control bar hugs the 640dp column rather than
+                        // the full width of the window behind it.
+                        .contentWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .background(BackgroundPaperLight)
                         .padding(16.dp),

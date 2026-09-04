@@ -64,8 +64,15 @@ import com.android.feature.profile.ui.components.LoadingOverlay
 import com.android.feature.profile.ui.components.ProfileAvatar
 import com.android.feature.profile.ui.components.identityLine
 import com.android.core.common.user.editor.EditProfileField
+import com.android.core.common.user.editor.FieldIcon
 import com.android.core.common.user.editor.FieldSection
+import com.android.core.common.user.model.CurrentUser
 import com.android.core.common.user.model.LocationLevel
+import com.android.core.common.user.model.UserInfo
+import com.android.core.common.user.model.UserProfile
+import com.android.core.common.user.model.UserType
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.ButtonCustom
 import com.android.core.designsystem.components.userfield.CountryPickerBottomSheet
 import com.android.core.designsystem.components.userfield.EditFieldSheet
@@ -75,6 +82,7 @@ import com.android.core.designsystem.components.userfield.ProfileFieldFamilyCard
 import com.android.core.designsystem.components.userfield.ProfileFieldSectionCard
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Error
@@ -154,7 +162,10 @@ fun EditProfileContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            // The bar keeps its full-width surface and shadow; the two buttons sit
+                            // in the same 640dp column as the fields above them.
+                            .contentWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         OutlinedButton(
@@ -274,7 +285,11 @@ fun EditProfileContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(BackgroundPaperLight)
-                                .padding(horizontal = 16.dp, vertical = 20.dp),
+                                .padding(horizontal = 16.dp, vertical = 20.dp)
+                                // The paper band stays edge to edge; the avatar, the name and the
+                                // completeness meter inside it are capped, so the meter does not
+                                // become a metre-long ribbon on a tablet.
+                                .contentWidth(),
                             verticalArrangement = Arrangement.spacedBy(20.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -330,6 +345,13 @@ fun EditProfileContent(
                         // Material 3 Secondary Tab Row
                         if (visibleSections.isNotEmpty()) {
                             ScrollableTabRow(
+                                // Paper is painted across the full width, the tabs themselves are
+                                // capped: the section switcher stays over the card it controls
+                                // rather than running away from it on a wide window.
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(BackgroundPaperLight)
+                                    .contentWidth(),
                                 selectedTabIndex = safeTabIndex,
                                 containerColor = BackgroundPaperLight,
                                 edgePadding = 16.dp,
@@ -630,3 +652,92 @@ private fun sectionCompletion(fields: List<EditProfileField>): SectionCompletion
     )
 }
 
+private val PreviewUser = CurrentUser(
+    user = UserInfo(
+        id = "u-1",
+        name = "Siti Rahma Wulandari",
+        nickname = null,
+        email = "siti.rahma@sman1samarinda.sch.id",
+        image = null,
+        emailVerified = true,
+        active = true,
+        secondaryEmail = null,
+        createdAt = null,
+        updatedAt = null
+    ),
+    profile = UserProfile.General,
+    type = UserType.GENERAL
+)
+
+private val PreviewActions = EditProfileActions(
+    onRefresh = {},
+    onRetry = {},
+    onSelectField = {},
+    onUpdateFieldValue = {},
+    onSaveField = {},
+    onSaveAllChanges = {},
+    onDiscardAllChanges = {},
+    onDismissSheet = {},
+    onShowDatePicker = {},
+    onClearActiveField = {},
+    onToggleGuardian = {},
+    onSearchLocation = {},
+    onSelectLocation = { _, _ -> },
+    onOpenLocationPicker = {},
+    onClearLocation = {},
+    onDismissLocationPicker = {},
+    onRetryLocationLoad = {},
+    onSearchCountry = {},
+    onSelectCountry = {},
+    onDismissCountryPicker = {},
+    onRetryCountriesLoad = {},
+    onDismissCropDialog = {},
+    onImageCropped = { _, _ -> }
+)
+
+@AdaptivePreviews
+@Composable
+private fun EditProfileContentPreview() {
+    CoreAppTheme(darkTheme = false) {
+        EditProfileContent(
+            uiState = EditProfileUiState(
+                currentUser = PreviewUser,
+                hasPendingChanges = true,
+                fieldsBySection = mapOf(
+                    FieldSection.ACCOUNT_INFO to listOf(
+                        EditProfileField(
+                            id = "name",
+                            label = "Nama lengkap",
+                            value = "Siti Rahma Wulandari",
+                            icon = FieldIcon.PERSON
+                        ),
+                        EditProfileField(
+                            id = "email",
+                            label = "Email",
+                            value = "siti.rahma@sman1samarinda.sch.id",
+                            icon = FieldIcon.EMAIL,
+                            isEditable = false
+                        ),
+                        EditProfileField(
+                            id = "phone",
+                            label = "Nomor telepon",
+                            value = "",
+                            icon = FieldIcon.PHONE
+                        )
+                    ),
+                    FieldSection.PERSONAL_INFO to listOf(
+                        EditProfileField(
+                            id = "gender",
+                            label = "Jenis kelamin",
+                            value = "Perempuan",
+                            icon = FieldIcon.GENDER
+                        )
+                    )
+                )
+            ),
+            actions = PreviewActions,
+            onBackClick = {},
+            onPickImageClick = {}
+        )
+    }
+}

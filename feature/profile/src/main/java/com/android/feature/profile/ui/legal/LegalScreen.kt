@@ -20,10 +20,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.readingWidth
 import com.android.core.designsystem.components.Dimens
 import com.android.feature.profile.ui.components.TopBarGeneral
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
@@ -72,6 +75,10 @@ private fun LegalContent(
             .fillMaxSize()
             .verticalScroll(scrollState)
             .padding(Dimens.CONTENT_HORIZONTAL_PADDING)
+            // Long-form prose, so the narrower reading measure rather than the form cap: the
+            // privacy policy keeps a readable line length on a tablet instead of running the full
+            // width of the window.
+            .readingWidth()
     ) {
         Box(
             modifier = Modifier
@@ -102,5 +109,16 @@ private fun LegalContent(
         }
 
         Spacer(modifier = Modifier.height(Dimens.HEADER_SPACING))
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun LegalContentPreview() {
+    CoreAppTheme(darkTheme = false) {
+        LegalContent(
+            title = ProfileLegalTexts.PRIVACY_TITLE,
+            content = ProfileLegalTexts.PRIVACY_POLICY
+        )
     }
 }

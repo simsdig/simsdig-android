@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
@@ -97,6 +98,11 @@ fun ChangePasswordScreen(
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp)
+                    // One bounded column for the whole form. The fields and the submit button
+                    // carry their own cap, but the sign-out-other-devices checkbox does not, so
+                    // capping here keeps the three lined up instead of leaving the checkbox
+                    // stretched across a tablet.
+                    .contentWidth()
             ) {
                 PasswordField(
                     value = uiState.currentPassword,
