@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.contentWidth
 
 /**
  * Animated shimmer sweep used to build skeleton placeholders. Kept local to :feature:lms because
@@ -102,11 +103,14 @@ fun CourseCardGridShimmer(modifier: Modifier = Modifier) {
     }
 }
 
-/** A 2-column grid of [CourseCardGridShimmer] placeholders, matching the real course grid. */
+/**
+ * A grid of [CourseCardGridShimmer] placeholders on the same [courseGridColumns] as the real course
+ * grid, so the skeleton does not reflow the moment the courses arrive.
+ */
 @Composable
 fun CourseGridShimmer(modifier: Modifier = Modifier, count: Int = 6) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Fixed(courseGridColumns()),
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -117,13 +121,17 @@ fun CourseGridShimmer(modifier: Modifier = Modifier, count: Int = 6) {
     }
 }
 
-/** Skeleton mimicking a material/assignment row while a course-detail tab loads. */
+/**
+ * Skeleton mimicking a material/assignment row while a course-detail tab loads. Bounded to the same
+ * width as the rows it stands in for, so the list does not shift sideways when they load.
+ */
 @Composable
 fun LmsRowsShimmer(modifier: Modifier = Modifier, count: Int = 6) {
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .contentWidth(),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         repeat(count) {

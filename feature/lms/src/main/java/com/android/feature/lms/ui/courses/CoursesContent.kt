@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.DividerLight
@@ -52,6 +53,7 @@ import com.android.feature.lms.ui.components.CourseCard
 import com.android.feature.lms.ui.components.CourseGridShimmer
 import com.android.feature.lms.ui.components.LmsEmptyState
 import com.android.feature.lms.ui.components.LmsErrorState
+import com.android.feature.lms.ui.components.courseGridColumns
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,7 +87,13 @@ fun CoursesContent(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        // Bounds the search bar AND its sort button as one unit. CoreSearchBar caps
+                        // itself at MAX_CONTENT_WIDTH and centres inside whatever width it is given,
+                        // so left to fill a tablet's `weight(1f)` slot the pill would float in the
+                        // middle with a wide gap before the button. Capping the row instead makes
+                        // that inner cap a no-op and keeps the pair together, as on a phone.
+                        .contentWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -131,7 +139,7 @@ fun CoursesContent(
                         }
 
                         else -> LazyVerticalGrid(
-                            columns = GridCells.Fixed(2),
+                            columns = GridCells.Fixed(courseGridColumns()),
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.feature.lms.ui.components.LmsEmptyState
 import com.android.feature.lms.ui.components.LmsErrorState
+import com.android.feature.lms.ui.components.courseGridColumns
 import com.android.feature.lms.ui.teacher.components.TeacherCourseCard
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -83,6 +84,8 @@ fun TeacherCoursesContent(
                     query = uiState.query,
                     onQueryChange = onQueryChange,
                     placeholder = "Cari kelas, mapel, atau rombel",
+                    // No cap of our own: this bar has no trailing filter button, so CoreSearchBar's
+                    // own MAX_CONTENT_WIDTH cap already centres the pill correctly on a tablet.
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -117,7 +120,7 @@ fun TeacherCoursesContent(
                         }
 
                         else -> LazyVerticalGrid(
-                            columns = GridCells.Fixed(2),
+                            columns = GridCells.Fixed(courseGridColumns()),
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(16.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
