@@ -12,6 +12,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -38,18 +42,26 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.adaptiveColumns
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.feature.roombooking.domain.model.BookingDisplayStatus
 import com.android.feature.roombooking.domain.model.BookingStatus
+import com.android.feature.roombooking.domain.model.Room
 import com.android.feature.roombooking.domain.model.RoomBooking
+import com.android.feature.roombooking.domain.model.RoomType
 import com.android.feature.roombooking.ui.components.BookingCard
 import com.android.feature.roombooking.ui.components.BookingDetailBottomSheet
 import com.android.feature.roombooking.ui.components.RoomCard
+import java.time.LocalDateTime
 
 private data class StatusChip(val label: String, val status: BookingStatus?)
 
@@ -169,6 +181,12 @@ private fun RoomsTab(
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
 ) {
+    // A room card is a photo tile, not a text row: stretched across a tablet its 16:9 cover becomes
+    // a 700dp-tall band. The catalogue therefore gains columns with the window (1 / 2 / 3) instead
+    // of being capped to one narrow strip - the only place in these two modules where the layout
+    // genuinely changes shape rather than just narrowing.
+    val roomColumns = adaptiveColumns(compact = 1, medium = 2, expanded = 3)
+
     Column(modifier = Modifier.fillMaxSize()) {
         CoreSearchBar(
             query = uiState.roomQuery,
@@ -198,15 +216,19 @@ private fun RoomsTab(
                     },
                 )
 
-                else -> LazyColumn(
+                else -> LazyVerticalGrid(
+                    columns = GridCells.Fixed(roomColumns),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(uiState.visibleRooms, key = { it.id }) { room ->
+                    gridItems(uiState.visibleRooms, key = { it.id }) { room ->
                         RoomCard(room = room, onClick = { onRoomClick(room.id) })
                     }
-                    item { Spacer(modifier = Modifier.height(80.dp)) }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Spacer(modifier = Modifier.height(80.dp))
+                    }
                 }
             }
         }
@@ -223,9 +245,14 @@ private fun MyBookingsTab(
     onRetry: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxSize()) {
+        // Bounded so the chips sit over the cards below them instead of trailing off to the left of
+        // an empty half-window. The cap goes before the scroller, not after: a horizontal scroller
+        // offers its child an unbounded width, and contentWidth is a no-op against that. The 20dp
+        // padding stays inside the scroller so it still scrolls away as it does today.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .contentWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -270,13 +297,23 @@ private fun MyBookingsTab(
                     },
                 )
 
+                // A chronological list of text summaries, so it stays one column and is bounded
+                // per row - not a grid like the room catalogue next door.
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    // fillMaxWidth first: contentWidth centres its child at the width the child
+                    // measured, so a card that did not fill would float mid-window.
                     items(uiState.visibleBookings, key = { it.id }) { booking ->
-                        BookingCard(booking = booking, onClick = { onBookingClick(booking) })
+                        BookingCard(
+                            booking = booking,
+                            onClick = { onBookingClick(booking) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .contentWidth(),
+                        )
                     }
                     item { Spacer(modifier = Modifier.height(80.dp)) }
                 }
@@ -298,6 +335,7 @@ private fun EmptyState(message: String) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .contentWidth()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -319,6 +357,7 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .contentWidth()
             .padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
@@ -335,5 +374,125 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
         TextButton(onClick = onRetry) {
             Text(text = "Coba lagi", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
         }
+    }
+}
+
+private val previewRooms = listOf(
+    Room(
+        id = "r1",
+        name = "Laboratorium Komputer 1",
+        type = RoomType.LABORATORY,
+        code = "LAB-01",
+        floor = 2,
+        capacity = 36,
+        imageUrl = null,
+        buildingName = "Gedung A",
+        locationName = "Sayap Utara",
+    ),
+    Room(
+        id = "r2",
+        name = "Aula Serbaguna",
+        type = RoomType.SUPPORTING_ROOM,
+        code = "AULA",
+        floor = 1,
+        capacity = 200,
+        imageUrl = null,
+        buildingName = "Gedung B",
+        locationName = null,
+    ),
+    Room(
+        id = "r3",
+        name = "Perpustakaan",
+        type = RoomType.LIBRARY,
+        code = "PERPUS",
+        floor = 1,
+        capacity = 60,
+        imageUrl = null,
+        buildingName = "Gedung C",
+        locationName = null,
+    ),
+    Room(
+        id = "r4",
+        name = "Ruang Rapat Guru",
+        type = RoomType.PRINCIPAL_TEACHER_ROOM,
+        code = "RPT-01",
+        floor = 2,
+        capacity = 20,
+        imageUrl = null,
+        buildingName = "Gedung A",
+        locationName = null,
+    ),
+)
+
+private val previewBookings = listOf(
+    RoomBooking(
+        id = "b1",
+        roomId = "r1",
+        roomName = "Laboratorium Komputer 1",
+        purpose = "Pelatihan olimpiade informatika untuk kelas XI dan XII",
+        startAt = LocalDateTime.of(2026, 8, 12, 9, 0),
+        endAt = LocalDateTime.of(2026, 8, 12, 11, 0),
+        status = BookingStatus.PENDING,
+        displayStatus = BookingDisplayStatus.PENDING,
+        reviewNote = null,
+        requestedByName = "Pak Hendra",
+    ),
+    RoomBooking(
+        id = "b2",
+        roomId = "r2",
+        roomName = "Aula Serbaguna",
+        purpose = "Rapat wali kelas",
+        startAt = LocalDateTime.of(2026, 8, 14, 13, 0),
+        endAt = LocalDateTime.of(2026, 8, 14, 15, 0),
+        status = BookingStatus.APPROVED,
+        displayStatus = BookingDisplayStatus.APPROVED,
+        reviewNote = "Disetujui, siapkan proyektor sendiri.",
+        requestedByName = "Bu Rina",
+    ),
+)
+
+@AdaptivePreviews
+@Composable
+private fun RoomBookingListRoomsPreview() {
+    CoreAppTheme(darkTheme = false) {
+        RoomBookingListContent(
+            uiState = RoomBookingListUiState(
+                selectedTab = RoomBookingTab.ROOMS,
+                rooms = previewRooms,
+            ),
+            onTabSelected = {},
+            onRoomQueryChange = {},
+            onStatusFilterChange = {},
+            onRoomClick = {},
+            onRefresh = {},
+            onRetry = {},
+            onBack = {},
+            onBookingClick = {},
+            onDismissSheet = {},
+            onCancelBooking = {},
+        )
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun RoomBookingListMyBookingsPreview() {
+    CoreAppTheme(darkTheme = false) {
+        RoomBookingListContent(
+            uiState = RoomBookingListUiState(
+                selectedTab = RoomBookingTab.MY_BOOKINGS,
+                bookings = previewBookings,
+            ),
+            onTabSelected = {},
+            onRoomQueryChange = {},
+            onStatusFilterChange = {},
+            onRoomClick = {},
+            onRefresh = {},
+            onRetry = {},
+            onBack = {},
+            onBookingClick = {},
+            onDismissSheet = {},
+            onCancelBooking = {},
+        )
     }
 }

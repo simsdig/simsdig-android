@@ -45,13 +45,17 @@ import coil3.compose.AsyncImage
 import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.temporal.ChronoUnit
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.roombooking.domain.model.Room
+import com.android.feature.roombooking.domain.model.RoomType
 import com.android.feature.roombooking.ui.components.BookingFormat
 import com.android.feature.roombooking.ui.components.ButtonCustom
 import com.android.feature.roombooking.ui.components.DatePickerField
@@ -116,6 +120,7 @@ fun RoomBookingCreateContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
+                    .contentWidth()
                     .padding(32.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
@@ -133,11 +138,16 @@ fun RoomBookingCreateContent(
                 }
             }
 
+            // One bounded column for the whole form, the same choice as the letter forms: the room
+            // summary card and the helper paragraphs are part of the form and have to travel with
+            // the fields, and the date|date and time|time pairs already read as two columns on a
+            // phone, so there is nothing here worth pairing up only on a wide window.
             else -> Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
                     .verticalScroll(rememberScrollState())
+                    .contentWidth()
                     .padding(horizontal = 20.dp, vertical = 16.dp),
             ) {
                 uiState.selectedRoom?.let { room ->
@@ -364,5 +374,43 @@ private fun RoomSummaryCard(room: Room) {
                 }
             }
         }
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun RoomBookingCreateContentPreview() {
+    val room = Room(
+        id = "r1",
+        name = "Laboratorium Komputer 1",
+        type = RoomType.LABORATORY,
+        code = "LAB-01",
+        floor = 2,
+        capacity = 36,
+        imageUrl = null,
+        buildingName = "Gedung A",
+        locationName = "Sayap Utara",
+    )
+    CoreAppTheme(darkTheme = false) {
+        RoomBookingCreateContent(
+            uiState = RoomBookingCreateUiState(
+                rooms = listOf(room),
+                selectedRoom = room,
+                startDate = "2026-08-12",
+                endDate = "2026-08-13",
+                startTime = "09:00",
+                endTime = "11:00",
+                purpose = "Pelatihan olimpiade informatika untuk kelas XI dan XII.",
+            ),
+            onRoomChange = {},
+            onStartDateChange = {},
+            onEndDateChange = {},
+            onStartTimeChange = {},
+            onEndTimeChange = {},
+            onPurposeChange = {},
+            onSubmit = {},
+            onRetryLoad = {},
+            onBack = {},
+        )
     }
 }
