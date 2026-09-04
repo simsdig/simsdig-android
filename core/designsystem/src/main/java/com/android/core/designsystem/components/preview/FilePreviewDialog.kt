@@ -45,6 +45,8 @@ import coil3.compose.AsyncImage
 import com.android.core.common.Resource
 import com.android.core.common.files.ResolveAssetUrlUseCase
 import com.android.core.designsystem.R
+import com.android.core.designsystem.adaptive.readingWidth
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -71,6 +73,11 @@ import com.android.core.designsystem.theme.Error as ErrorColor
  *
  * The resolve is injected as a use case rather than hoisted into a ViewModel because every caller
  * owns its own preview state and hands this dialog nothing but a reference.
+ *
+ * The dialog turns off `usePlatformDefaultWidth`, so the card is capped at
+ * [Dimens.MAX_READING_WIDTH] and centred rather than taking the whole window: on a tablet an
+ * uncapped card would be a 1200dp-wide frame around a 400dp-tall page. On a phone the cap is wider
+ * than the screen and does nothing.
  */
 @Composable
 fun FilePreviewDialog(
@@ -110,6 +117,7 @@ fun FilePreviewDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
+                .readingWidth()
                 .wrapContentHeight(),
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight)

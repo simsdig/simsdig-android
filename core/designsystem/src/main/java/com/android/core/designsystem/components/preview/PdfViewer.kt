@@ -31,6 +31,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.android.core.common.AppUserAgent
 import com.android.core.common.Constant
+import com.android.core.designsystem.adaptive.readingWidth
+import com.android.core.designsystem.components.Dimens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -52,6 +54,12 @@ import java.io.FileOutputStream
  *   different on every resolve (it carries a fresh signature and expiry), so a caller loading a
  *   private object should pass the stable object key instead — otherwise every open re-downloads
  *   the same file under a new name.
+ *
+ * The viewer itself fills whatever box the caller gives it, but a *page* is capped at
+ * [Dimens.MAX_READING_WIDTH] and centred. The pages are bitmaps drawn with
+ * `ContentScale.FillWidth`, so on a wide window an uncapped page would be scaled far past the
+ * resolution it was rendered at and come out blurred as well as unreadably long. Below the cap
+ * nothing changes, which is every phone.
  */
 @Composable
 fun PdfViewer(
@@ -203,6 +211,7 @@ private fun PdfPage(pdfRenderer: PdfRenderer, renderLock: Any, pageIndex: Int) {
             contentDescription = "Halaman ${pageIndex + 1}",
             modifier = Modifier
                 .fillMaxWidth()
+                .readingWidth()
                 .padding(horizontal = 16.dp)
                 .background(Color.White),
             contentScale = ContentScale.FillWidth
@@ -211,6 +220,7 @@ private fun PdfPage(pdfRenderer: PdfRenderer, renderLock: Any, pageIndex: Int) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .readingWidth()
                 .heightIn(min = 200.dp)
                 .padding(16.dp)
                 .background(Color.White),
