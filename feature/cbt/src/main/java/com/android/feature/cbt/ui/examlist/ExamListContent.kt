@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundDefaultLight
@@ -160,13 +161,18 @@ internal fun ExamListContent(
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
+                        // The cap goes on each item rather than on the list, so the pull-to-refresh
+                        // indicator and the scrollbar keep the whole screen while a card stays the
+                        // width of the search bar above it (CoreSearchBar carries the same cap
+                        // internally), instead of a 1200dp exam tile with a 54dp date block on one
+                        // edge and a status pill on the other.
                         uiState.groupedExams.forEach { (section, exams) ->
                             if (uiState.showSectionHeaders) {
                                 item(key = "header_${section.name}") {
                                     SectionHeader(
                                         section = section,
                                         count = exams.size,
-                                        modifier = Modifier.animateItem(),
+                                        modifier = Modifier.animateItem().contentWidth(),
                                     )
                                 }
                             }
@@ -175,7 +181,7 @@ internal fun ExamListContent(
                                     exam = exam,
                                     now = now,
                                     onClick = { onExamClick(exam) },
-                                    modifier = Modifier.animateItem(),
+                                    modifier = Modifier.animateItem().contentWidth(),
                                 )
                             }
                         }

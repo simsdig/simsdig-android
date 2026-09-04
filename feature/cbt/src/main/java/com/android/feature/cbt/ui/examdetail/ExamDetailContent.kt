@@ -66,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
@@ -192,7 +193,11 @@ private fun ExamDetailBody(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Dimens.CONTENT_VERTICAL_PADDING),
+            .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Dimens.CONTENT_VERTICAL_PADDING)
+            // One cap for the whole briefing column: the hero, the instructions and the info cards
+            // are read top to bottom as a single column, and a stat strip whose three cells sit a
+            // tablet's width apart stops reading as one row of facts.
+            .contentWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING),
     ) {
         ExamTicketHero(exam = exam, visual = visual, section = section)
@@ -491,7 +496,11 @@ private fun ExamDetailActionBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = 16.dp),
+                .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = 16.dp)
+                // Inside the Surface, so the bar itself still reaches both edges and paints behind
+                // the navigation bar while "Mulai Ujian" stays a button rather than a full-width
+                // band. Same cap as the briefing column above it, so the two line up.
+                .contentWidth(),
         ) {
             if (uiState.startError != null) {
                 NoteBox(icon = Icons.Filled.ErrorOutline, color = Error, text = uiState.startError)

@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
@@ -174,7 +175,7 @@ private fun ResultMessageState(
 ) {
     Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(32.dp),
+            modifier = Modifier.fillMaxWidth().padding(32.dp).contentWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Icon(
@@ -212,7 +213,11 @@ private fun ExamResultBody(uiState: ExamResultUiState, modifier: Modifier = Modi
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Dimens.CONTENT_VERTICAL_PADDING),
+            .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Dimens.CONTENT_VERTICAL_PADDING)
+            // The same cap the runner puts on the question column, so a student comparing their
+            // answer against the question they just sat sees it at the same measure. It also keeps
+            // the score off to one side of a 1200dp card and the "Nilai Kamu" label with it.
+            .contentWidth(),
         verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING),
     ) {
         if (uiState.totalScore != null) {

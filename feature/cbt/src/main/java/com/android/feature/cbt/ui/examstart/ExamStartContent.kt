@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -104,7 +105,12 @@ private fun PasscodeForm(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp, vertical = 32.dp),
+            .padding(horizontal = 24.dp, vertical = 32.dp)
+            // One cap for the whole form rather than per control: PasscodeField is this module's own
+            // OutlinedTextField, not one of the design system's self-bounding inputs, and the
+            // heading, the field, the recheck button and "Mulai Ujian" are meant to read as one
+            // centred column — bounding them separately would leave them at different widths.
+            .contentWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(
