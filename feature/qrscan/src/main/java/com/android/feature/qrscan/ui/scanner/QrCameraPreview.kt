@@ -32,6 +32,18 @@ import java.util.concurrent.Executors
  * rotates every 3 seconds is read and posted well inside its window — the reason the app scans
  * in-process instead of handing off to the stock camera.
  *
+ * ### The preview never stretches, at any window shape
+ *
+ * The feed is scaled uniformly and centre-cropped ([PreviewView.ScaleType.FILL_CENTER], set
+ * explicitly below rather than left to the default), so the image keeps the camera's own aspect
+ * ratio whatever shape the window is — portrait, landscape, or half a tablet in split screen. What
+ * a wider window changes is how much of the frame is *visible*, not its proportions.
+ *
+ * Decoding is unaffected either way: [ImageAnalysis] is a separate use case with its own buffer, so
+ * `QrCodeAnalyzer` always sees the whole frame the camera produced, not the part the preview
+ * happens to show. That makes the crop safe in the only direction that matters — anything the
+ * student can see inside the viewfinder is inside the analysed frame.
+ *
  * @param isPaused stops *reporting* decodes, not the preview. The camera stays live through a
  *   refusal so the student can re-aim at the next rotation without the screen flickering.
  * @param zoom shared with the on-screen chips, so pinching and tapping move the same ratio.
@@ -73,7 +85,12 @@ internal fun QrCameraPreview(
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { context ->
-                val previewView = PreviewView(context)
+                val previewView = PreviewView(context).apply {
+                    // Uniform scale + centre crop. Already the default, said out loud because it
+                    // is the guarantee the scanner rests on: no window shape may stretch the feed,
+                    // and a stretched feed is something a build cannot catch.
+                    scaleType = PreviewView.ScaleType.FILL_CENTER
+                }
                 val providerFuture = ProcessCameraProvider.getInstance(context)
 
                 providerFuture.addListener({

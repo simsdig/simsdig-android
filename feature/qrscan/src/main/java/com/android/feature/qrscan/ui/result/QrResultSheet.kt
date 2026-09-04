@@ -27,7 +27,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.ButtonCustom
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Info
@@ -35,6 +38,7 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.feature.qrscan.domain.model.QrScanRefusal
 import com.android.feature.qrscan.domain.model.QrScanResult
 import com.android.feature.qrscan.ui.scanner.QrScannerOutcome
 
@@ -54,12 +58,17 @@ fun QrResultSheet(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // A ModalBottomSheet spans the window, so the result is capped as one column and centred:
+    // otherwise on a tablet the icon, the sentence and the two buttons sit a metre apart. This also
+    // makes ButtonCustom's own cap a no-op here, which is what keeps the buttons the same width as
+    // the text above them. A no-op on a phone.
     Column(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 24.dp)
-            .padding(top = 8.dp, bottom = 24.dp),
+            .padding(top = 8.dp, bottom = 24.dp)
+            .contentWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         when (outcome) {
@@ -188,6 +197,32 @@ internal fun ResultDetailRow(
             fontWeight = FontWeight.SemiBold,
             color = TextPrimaryLight,
             textAlign = TextAlign.End,
+        )
+    }
+}
+
+// === Previews ===
+
+/**
+ * A refusal at all three window widths (see [AdaptivePreviews]). Compact must look exactly as the
+ * sheet does today; on the two tablet frames the icon, the sentence and the buttons stay one column
+ * wide instead of spreading across the window.
+ */
+@AdaptivePreviews
+@Composable
+private fun QrResultSheetBlockedPreview() {
+    CoreAppTheme(darkTheme = false) {
+        QrResultSheet(
+            outcome = QrScannerOutcome.Blocked(
+                refusal = QrScanRefusal(
+                    code = "E-520003",
+                    message = "Kode ini sudah tidak berlaku. Minta guru menampilkan kode terbaru, " +
+                        "lalu pindai lagi.",
+                    recoverable = false,
+                ),
+            ),
+            onScanAgain = {},
+            onClose = {},
         )
     }
 }

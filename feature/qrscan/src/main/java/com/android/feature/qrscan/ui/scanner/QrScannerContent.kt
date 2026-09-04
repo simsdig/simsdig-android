@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -54,8 +55,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.android.core.designsystem.adaptive.AdaptivePreviews
 import com.android.core.designsystem.components.ButtonCustom
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundBodySolid
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.feature.qrscan.ui.components.permission.PermissionRationaleDialog
@@ -141,11 +145,15 @@ fun QrScannerContent(
                 modifier = Modifier.fillMaxSize(),
             )
 
+            // Wrap-content and already centred by the Box, so a plain widthIn is enough (see
+            // Modifier.contentWidth): it stops a refusal sentence running the whole width of a
+            // tablet under a 300dp viewfinder, and does nothing on a phone.
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(horizontal = 28.dp, vertical = 40.dp),
+                    .padding(horizontal = 28.dp, vertical = 40.dp)
+                    .widthIn(max = Dimens.MAX_CONTENT_WIDTH),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 if (zoom.canZoom) {
@@ -175,7 +183,11 @@ fun QrScannerContent(
                 onBack = onBack,
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(horizontal = 32.dp),
+                    .padding(horizontal = 32.dp)
+                    // ButtonCustom(isFullWidth = true) caps itself but still reports the full width
+                    // to this column, so without a cap here the explanation above the buttons would
+                    // wrap at the window's width instead of at theirs.
+                    .widthIn(max = Dimens.MAX_CONTENT_WIDTH),
             )
         }
 
@@ -382,6 +394,35 @@ private fun CameraBlockedState(
             textColor = Color.White,
             borderColor = Color.White.copy(alpha = 0.5f),
         )
+    }
+}
+
+// === Previews ===
+
+/**
+ * The permission-refused state at all three window widths (see [AdaptivePreviews]). The scanner
+ * itself cannot be previewed — it needs a camera and a permission launcher — so this is the one
+ * branch of the screen a preview can stand behind; the live camera has to be checked on a device.
+ */
+@AdaptivePreviews
+@Composable
+private fun CameraBlockedStatePreview() {
+    CoreAppTheme(darkTheme = false) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black),
+        ) {
+            CameraBlockedState(
+                permanentlyDenied = true,
+                onGrant = {},
+                onBack = {},
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 32.dp)
+                    .widthIn(max = Dimens.MAX_CONTENT_WIDTH),
+            )
+        }
     }
 }
 
