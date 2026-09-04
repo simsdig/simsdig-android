@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 192
+Version Name : 2.1.2
+
+- SG-38 Prestasi dan Ekstrakurikuler: on a tablet or a wide window the achievement and club cards now tile into more columns instead of stretching, the club poster keeps its shape, and detail pages, forms, pickers and empty states stay a readable width in the middle of the screen; phones look exactly as before
+
+========================================================
+
 Version Code : 186
 Version Name : 2.1.2
 
