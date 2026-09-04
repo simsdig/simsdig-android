@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 187
+Version Name : 2.1.2
+
+- SG-33 On a tablet or a wide window the home screen keeps one readable, centred column: the Presensi and Jadwal widgets stay square instead of growing into huge tiles, the Layanan Utama grid shows more services per row rather than wider ones, and the notification inbox, the header and the release-note dialog stop stretching edge to edge; phones look exactly as before
+
+========================================================
+
 Version Code : 186
 Version Name : 2.1.2
 
