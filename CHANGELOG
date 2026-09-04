@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 188
+Version Name : 2.1.2
+
+- SG-34 The sign-in screen and Profil now use the space on a tablet: the sign-in card, the profile menu, the edit-profile form with its section tabs, the password form, settings, the legal pages and the photo cropper stay a readable width in the middle of the window instead of stretching across it or being cut off in landscape; on a phone everything looks exactly as before
+
+========================================================
+
 Version Code : 186
 Version Name : 2.1.2
 
