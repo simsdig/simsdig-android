@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.components.LoadingAnimation
 import com.android.feature.auth.ui.components.GoogleSignInButton
 import com.android.feature.auth.ui.components.LoginWebView
@@ -74,7 +76,10 @@ fun LoginContent(
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(16.dp),
+                        .padding(16.dp)
+                        // Wrap content the Box already centres, so a plain cap is enough: the
+                        // message wraps at a readable width instead of spanning a tablet.
+                        .widthIn(max = Dimens.MAX_CONTENT_WIDTH),
                     color = MaterialTheme.colorScheme.errorContainer,
                     shape = RoundedCornerShape(8.dp)
                 ) {

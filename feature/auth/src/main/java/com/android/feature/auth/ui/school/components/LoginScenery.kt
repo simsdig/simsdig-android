@@ -30,6 +30,7 @@ import com.airbnb.lottie.compose.LottieCompositionSpec
 import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.animateLottieCompositionAsState
 import com.airbnb.lottie.compose.rememberLottieComposition
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.DarkAppColors
 import com.android.core.designsystem.theme.LocalAppColors
 import com.android.core.designsystem.theme.SkyGradientBottom
@@ -54,13 +55,22 @@ fun LoginBackdrop(modifier: Modifier = Modifier, showLeaf: Boolean = true, leafT
             .background(Brush.verticalGradient(listOf(SkyGradientTop, SkyGradientBottom)))
     ) {
         if (isDark) {
-            StarsBackdrop(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth())
+            // The starfield and the leaf are fixed artboards drawn at whatever width they are
+            // given. Capped, they keep roughly their phone size over the sign-in column instead of
+            // being blown up to a tablet's full width and clipped by the bottom of the window.
+            StarsBackdrop(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .contentWidth()
+            )
             ShootingStarBackdrop(modifier = Modifier.matchParentSize())
         } else if (showLeaf) {
             LeafBackdrop(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
+                    .contentWidth()
                     .padding(top = leafTopInset)
             )
         }
@@ -97,13 +107,17 @@ private fun ShootingStarBackdrop(modifier: Modifier = Modifier) {
         key(pass) {
             val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.shooting_star))
             val progress by animateLottieCompositionAsState(composition, iterations = 1)
-            val size = maxWidth * 0.6f
+            // Sized and placed off the shorter edge rather than off the width. On a phone that is
+            // still the width, so nothing moves; on a landscape tablet the streak stays inside the
+            // window instead of being thrown off the right edge and down past the card.
+            val basis = minOf(maxWidth, maxHeight)
+            val size = basis * 0.6f
             LottieAnimation(
                 composition = composition,
                 progress = { progress },
                 modifier = Modifier
                     .size(size)
-                    .offset(x = maxWidth * 0.5f, y = maxWidth * 0.16f)
+                    .offset(x = basis * 0.5f, y = basis * 0.16f)
             )
         }
     }

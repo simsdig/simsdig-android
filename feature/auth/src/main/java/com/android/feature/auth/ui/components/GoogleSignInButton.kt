@@ -19,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.feature.auth.R
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.InputBorderLight
@@ -41,6 +42,9 @@ fun GoogleSignInButton(
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
+            // Full width, but never wider than a form column, matching ButtonCustom: on a tablet
+            // the pill is 640dp and centred, on a phone the cap does nothing.
+            .contentWidth()
             .height(52.dp),
         shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS),
         border = BorderStroke(1.dp, InputBorderLight),

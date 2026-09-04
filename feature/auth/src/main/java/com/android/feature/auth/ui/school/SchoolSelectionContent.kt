@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.feature.auth.R
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.components.LoadingAnimation
 import com.android.feature.auth.ui.components.GoogleSignInButton
@@ -44,6 +46,7 @@ import com.android.feature.auth.ui.school.components.MascotPairView
 import com.android.feature.auth.ui.school.components.SchoolListBottomSheet
 import com.android.feature.auth.ui.school.components.SkylineView
 import com.android.core.designsystem.theme.ActionFocusLight
+import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
@@ -76,7 +79,12 @@ fun SchoolSelectionContent(
             modifier = Modifier
                 .fillMaxSize()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp)
+                // One bounded column for the whole foreground. On a tablet the skyline, the
+                // mascots and the card stay a single composition in the middle of the window -
+                // the mascots keep flanking the card instead of hugging the screen edges - while
+                // the backdrop behind them still runs edge to edge. A no-op at phone width.
+                .contentWidth(),
         ) {
             Spacer(modifier = Modifier.height(24.dp))
             SkylineView(modifier = Modifier.fillMaxWidth())
@@ -307,5 +315,23 @@ private fun LoginButton(
                 fontSize = 16.sp
             )
         }
+    }
+}
+
+@AdaptivePreviews
+@Composable
+private fun SchoolSelectionContentPreview() {
+    CoreAppTheme(darkTheme = false) {
+        SchoolSelectionContent(
+            uiState = SchoolSelectionUiState(),
+            onOpenSchoolList = {},
+            onCloseSchoolList = {},
+            onSchoolSelected = {},
+            onSearchQueryChanged = {},
+            onContinueClicked = {},
+            onLoginDismissed = {},
+            onTokenReceived = {},
+            onGoogleSignInClick = {},
+        )
     }
 }
