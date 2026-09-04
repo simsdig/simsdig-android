@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.feature.lms.domain.model.TeacherDashboard
 import com.android.feature.lms.ui.components.LmsErrorState
 import com.android.feature.lms.ui.components.LmsRowsShimmer
@@ -100,7 +101,9 @@ private fun DashboardList(
         }
 
         item {
-            Column {
+            // One capped column for the KPI grid and the "Per Kelas" heading, so they line up with
+            // the hero card above and the class rows below — those cap themselves.
+            Column(modifier = Modifier.fillMaxWidth().contentWidth()) {
                 Spacer(Modifier.height(4.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     StatTile(icon = Icons.Filled.School, value = dashboard.totalClasses, label = "Kelas", modifier = Modifier.weight(1f))

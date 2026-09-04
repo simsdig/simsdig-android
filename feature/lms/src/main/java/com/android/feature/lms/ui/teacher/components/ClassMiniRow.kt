@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.lms.domain.model.TeacherCourse
@@ -40,6 +41,7 @@ fun ClassMiniRow(course: TeacherCourse, onClick: () -> Unit, modifier: Modifier 
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .contentWidth()
             .clip(RoundedCornerShape(16.dp))
             .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, DividerLight, RoundedCornerShape(16.dp))

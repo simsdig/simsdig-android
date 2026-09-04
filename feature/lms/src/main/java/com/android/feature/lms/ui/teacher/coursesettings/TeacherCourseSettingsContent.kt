@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Error
@@ -114,10 +115,13 @@ fun TeacherCourseSettingsContent(
                 }
 
                 item {
+                    // Per item, so the cover photo above stays full-bleed while the form below it
+                    // is bounded. These are plain Material fields and buttons, not the design
+                    // system's own, so nothing here carries a cap already.
                     DescriptionSection(
                         value = uiState.descriptionInput,
                         onValueChange = onDescriptionChange,
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp).contentWidth(),
                     )
                 }
 
@@ -125,7 +129,7 @@ fun TeacherCourseSettingsContent(
                     Button(
                         onClick = onSave,
                         enabled = uiState.hasUnsavedChanges && !uiState.isSaving,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).contentWidth(),
                     ) {
                         if (uiState.isSaving) {
                             CircularProgressIndicator(
@@ -144,7 +148,7 @@ fun TeacherCourseSettingsContent(
                         isArchived = uiState.isArchived,
                         isPerforming = uiState.isPerformingAction,
                         onClick = onRequestArchiveConfirm,
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(horizontal = 16.dp).contentWidth(),
                     )
                 }
             }

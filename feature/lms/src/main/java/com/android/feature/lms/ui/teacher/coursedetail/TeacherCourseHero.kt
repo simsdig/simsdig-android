@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.TextSecondaryLight
@@ -91,7 +92,7 @@ internal fun TeacherCourseHero(course: TeacherCourseDetail, modifier: Modifier =
         info.academicYear.ifBlank { null },
     ).joinToString("  •  ")
 
-    Column(modifier = modifier.fillMaxWidth().padding(16.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(16.dp).contentWidth()) {
         if (meta.isNotBlank()) {
             Text(text = meta, style = MaterialTheme.typography.labelMedium, color = TextSecondaryLight)
             Spacer(Modifier.height(4.dp))

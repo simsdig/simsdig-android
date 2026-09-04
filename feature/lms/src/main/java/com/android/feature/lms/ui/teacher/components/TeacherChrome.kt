@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BorderRadius
 
 /** Back button on teacher drill-down app bars (Ringkasan, Detail Kelas) — plain icon, no background, matching the student LMS's back button. */
@@ -55,6 +56,10 @@ fun <T> SegmentedTabs(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            // Capped before the track is drawn: a pill stretched across a tablet leaves four short
+            // labels adrift at its far edges. The pinned header's own opaque backing stays full
+            // width — that is what stops content showing through it.
+            .contentWidth()
             .clip(RoundedCornerShape(BorderRadius.full))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(4.dp),

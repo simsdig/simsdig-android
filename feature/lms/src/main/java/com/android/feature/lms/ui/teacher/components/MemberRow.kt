@@ -26,16 +26,25 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundGreyLight
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.lms.domain.model.CourseMember
 
-/** A student row for the Anggota tab: avatar, name, NISN/rombel. */
+/**
+ * A student row for the Anggota tab: avatar, name, NISN/rombel.
+ *
+ * Capped inside the component, before the border, so the card chrome hugs the bounded row rather
+ * than a tablet-wide strip behind it — and so every caller gets the same width without repeating it.
+ */
 @Composable
 fun MemberRow(member: CourseMember, modifier: Modifier = Modifier) {
     Surface(
-        modifier = modifier.fillMaxWidth().border(1.dp, DividerLight, RoundedCornerShape(16.dp)),
+        modifier = modifier
+            .fillMaxWidth()
+            .contentWidth()
+            .border(1.dp, DividerLight, RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {

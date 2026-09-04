@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Success
@@ -76,7 +77,12 @@ fun GradebookStudentCard(
     val rotation by animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "gradebookChevron")
 
     Surface(
-        modifier = modifier.fillMaxWidth().border(1.dp, DividerLight, RoundedCornerShape(16.dp)),
+        // Capped here rather than at each of the three call sites (Perlu Perhatian, Siswa Lainnya,
+        // and the ungrouped roster), and before the border so the chrome follows the bounded card.
+        modifier = modifier
+            .fillMaxWidth()
+            .contentWidth()
+            .border(1.dp, DividerLight, RoundedCornerShape(16.dp)),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {

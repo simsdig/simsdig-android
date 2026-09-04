@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.GradientEnd
 import com.android.core.designsystem.theme.GradientStart
 
@@ -40,6 +41,8 @@ fun HeroMetricCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            .contentWidth()
+            // After the cap, so the gradient fills the card and not the strip behind it.
             .clip(RoundedCornerShape(24.dp))
             .background(Brush.verticalGradient(listOf(GradientStart, GradientEnd))),
     ) {

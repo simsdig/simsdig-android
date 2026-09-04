@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -258,7 +259,7 @@ private fun SummaryTab(
 
                     if (course.teachers.isNotEmpty()) {
                         item {
-                            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).contentWidth()) {
                                 Text("Pengajar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Spacer(Modifier.height(10.dp))
                                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -354,7 +355,14 @@ private fun MembersTab(
                 stickyExtra = if (showSearch) {
                     {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                            // Capped as one unit: CoreSearchBar bounds and centres itself, so
+                            // filling a tablet's `weight(1f)` slot would leave the pill floating
+                            // with a gap before the filter button. Bounding the row instead makes
+                            // that inner cap a no-op and keeps the pair together, as on a phone.
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 8.dp)
+                                .contentWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -450,7 +458,11 @@ private fun MaterialsTab(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    // Capped with the topic cards below so the heading keeps their left edge.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .contentWidth(),
                 )
             }
 
@@ -483,7 +495,12 @@ private fun MaterialsTab(
                             onReorderSections = onReorderSections,
                             onMoveItemToSection = onMoveClasswork,
                             onRequestMoveToTopic = onRequestMoveToTopic,
-                            modifier = Modifier.padding(horizontal = 16.dp),
+                            // Bounded, drag-to-reorder included: the gesture is measured in
+                            // vertical offsets, so a narrower column changes nothing about it — it
+                            // only stops a one-line topic row spanning a whole tablet.
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp)
+                                .contentWidth(),
                         )
                     }
 
@@ -494,6 +511,15 @@ private fun MaterialsTab(
     }
 }
 
+/**
+ * Section heading on the Nilai tab. Capped in the component, so all four headings line up with the
+ * student cards under them at every width instead of each call site repeating it.
+ *
+ * `fillMaxWidth` before the cap is load-bearing, not decoration: `contentWidth` centres its child
+ * at the width the child measured, so a wrap-content label would come out in the middle of the
+ * screen rather than on the left edge of the capped column. Filling first makes the label exactly
+ * as wide as that column, and the text starts where the cards start.
+ */
 @Composable
 private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
@@ -501,7 +527,10 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.SemiBold,
         color = TextSecondaryLight,
-        modifier = modifier.padding(top = 4.dp, bottom = 2.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = 4.dp, bottom = 2.dp)
+            .contentWidth(),
     )
 }
 
@@ -562,7 +591,11 @@ private fun GradesTab(
             stickyExtra = if (showSearch) {
                 {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                        // Capped as one unit, for the same reason as the Anggota tab's.
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                            .contentWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
@@ -588,8 +621,12 @@ private fun GradesTab(
             report != null && report.rows.isNotEmpty() -> {
                 item { SectionLabel("Ringkasan Kelas", modifier = Modifier.padding(horizontal = 20.dp)) }
                 item {
+                    // The row is capped, not each tile: the three keep splitting it equally.
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .contentWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         StatTile(icon = Icons.AutoMirrored.Filled.MenuBook, value = report.totals.materials, label = "Materi", modifier = Modifier.weight(1f))
@@ -597,7 +634,14 @@ private fun GradesTab(
                         StatTile(icon = Icons.AutoMirrored.Filled.Assignment, value = report.totals.assignments, label = "Tugas", modifier = Modifier.weight(1f))
                     }
                 }
-                item { HorizontalDivider(color = DividerLight, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
+                item {
+                    HorizontalDivider(
+                        color = DividerLight,
+                        modifier = Modifier
+                            .padding(horizontal = 20.dp, vertical = 8.dp)
+                            .contentWidth(),
+                    )
+                }
             }
             // Loading/error/empty progress states are otherwise skipped here — the gradebook below
             // is this tab's primary content and shouldn't be blocked by a secondary data source.
