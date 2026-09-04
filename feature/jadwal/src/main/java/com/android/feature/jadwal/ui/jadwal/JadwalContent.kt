@@ -3,6 +3,7 @@ package com.android.feature.jadwal.ui.jadwal
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,12 +30,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.WindowWidth
+import com.android.core.designsystem.adaptive.columns
+import com.android.core.designsystem.adaptive.rememberWindowWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.feature.jadwal.domain.model.ScheduleEntry
 import com.android.feature.jadwal.ui.components.ClassFilterDropdown
 import com.android.feature.jadwal.ui.components.DayTabRow
 import com.android.feature.jadwal.ui.components.ScheduleRow
@@ -104,6 +109,17 @@ private fun LoadedState(
     onDaySelected: (Int) -> Unit,
     onClassSelected: (String?) -> Unit,
 ) {
+    val windowWidth = rememberWindowWidth()
+
+    // Day tabs and the class filter narrow the same list, so on a tablet they share one line
+    // instead of stacking and pushing the timetable itself further down the page.
+    val filtersShareALine = windowWidth != WindowWidth.COMPACT
+
+    // A day of the timetable reads top to bottom, so extra width buys a second chronological
+    // column rather than a wider card. Two columns only from EXPANDED: at the low end of MEDIUM
+    // (600dp) two of them leave under 180dp for a subject name — narrower than a phone gives it.
+    val timetableColumns = windowWidth.columns(compact = 1, medium = 1, expanded = 2)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -112,36 +128,96 @@ private fun LoadedState(
     ) {
         Spacer(modifier = Modifier.height(12.dp))
 
-        DayTabRow(
-            days = uiState.availableDays,
-            selectedDay = uiState.selectedDay,
-            onDaySelected = onDaySelected,
-        )
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        if (uiState.showClassFilter) {
-            ClassFilterDropdown(
-                classes = uiState.classes,
-                selectedClassId = uiState.selectedClassId,
-                selectedClassName = uiState.selectedClassName,
-                onClassSelected = onClassSelected,
-            )
+        if (filtersShareALine && uiState.showClassFilter) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                DayTabRow(
+                    days = uiState.availableDays,
+                    selectedDay = uiState.selectedDay,
+                    onDaySelected = onDaySelected,
+                    modifier = Modifier.weight(1f),
+                )
+                ClassFilterDropdown(
+                    classes = uiState.classes,
+                    selectedClassId = uiState.selectedClassId,
+                    selectedClassName = uiState.selectedClassName,
+                    onClassSelected = onClassSelected,
+                )
+            }
 
             Spacer(modifier = Modifier.height(20.dp))
+        } else {
+            DayTabRow(
+                days = uiState.availableDays,
+                selectedDay = uiState.selectedDay,
+                onDaySelected = onDaySelected,
+            )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            if (uiState.showClassFilter) {
+                ClassFilterDropdown(
+                    classes = uiState.classes,
+                    selectedClassId = uiState.selectedClassId,
+                    selectedClassName = uiState.selectedClassName,
+                    onClassSelected = onClassSelected,
+                )
+
+                Spacer(modifier = Modifier.height(20.dp))
+            }
         }
 
         if (uiState.isDayEmpty) {
             EmptyState(text = "Tidak ada jadwal pada hari ini.")
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                uiState.visibleEntries.forEach { entry ->
+            Timetable(entries = uiState.visibleEntries, columns = timetableColumns)
+        }
+
+        Spacer(modifier = Modifier.height(80.dp))
+    }
+}
+
+/**
+ * The selected day's slots. One column is the phone layout, untouched. Beyond that the day is split
+ * *by column*, not by row, so each column keeps the day's own order top to bottom the way a printed
+ * timetable is read, instead of zig-zagging left, right, left.
+ */
+@Composable
+private fun Timetable(entries: List<ScheduleEntry>, columns: Int) {
+    if (columns <= 1 || entries.isEmpty()) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            entries.forEach { entry ->
+                ScheduleRow(entry = entry)
+            }
+        }
+        return
+    }
+
+    val perColumn = (entries.size + columns - 1) / columns
+    val chunks = entries.chunked(perColumn)
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        chunks.forEach { columnEntries ->
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                columnEntries.forEach { entry ->
                     ScheduleRow(entry = entry)
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(80.dp))
+        // Fewer entries than columns: the ones that exist keep their column width rather than
+        // stretching to fill the row and breaking alignment with the fuller days.
+        repeat(columns - chunks.size) {
+            Spacer(modifier = Modifier.weight(1f))
+        }
     }
 }
 
