@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 194
+Version Name : 2.1.2
+
+- SG-40 On a tablet, announcements now read as an article in one column instead of a line of text a metre wide, the user directory and the student card sit centred at a comfortable width, and the QR scanner keeps its aim window and its camera image the right shape in either orientation; phones look exactly as before
+
+========================================================
+
 Version Code : 186
 Version Name : 2.1.2
 
