@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -32,6 +34,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.columns
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.adaptive.rememberWindowWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -72,6 +77,10 @@ fun ClassRosterDetailContent(
     onConfirmUnassign: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // A student row is short — a checkbox, a name and an id — so a rombel of 36 collapses from 36
+    // scrolling rows to 12 on a tablet in landscape, which is the whole point of opening it there.
+    val studentColumns = rememberWindowWidth().columns(compact = 1, medium = 2, expanded = 3)
+
     Scaffold(
         modifier = modifier,
         containerColor = BackgroundDefaultLight,
@@ -106,25 +115,33 @@ fun ClassRosterDetailContent(
         bottomBar = {
             if (uiState.hasSelection) {
                 BottomAppBar(containerColor = BackgroundPaperLight) {
-                    Text(
-                        text = "${uiState.selectedStudentIds.size} dipilih",
-                        fontFamily = CustomFontFamily,
-                        fontSize = 13.sp,
-                        color = TextSecondaryLight,
-                        modifier = Modifier.padding(start = 16.dp).weight(1f),
-                    )
-                    ButtonCustom(
-                        text = "Pindahkan",
-                        onClick = onOpenMoveSheet,
-                        backgroundColor = Primary,
-                        modifier = Modifier.padding(end = 8.dp),
-                    )
-                    ButtonCustom(
-                        text = "Keluarkan",
-                        onClick = onOpenUnassignDialog,
-                        backgroundColor = Error,
-                        modifier = Modifier.padding(end = 16.dp),
-                    )
+                    // The bar's surface stays full-bleed; the count and its two buttons stay
+                    // together in a bounded, centred strip rather than being flung to opposite
+                    // edges of a 1280dp window.
+                    Row(
+                        modifier = Modifier.fillMaxWidth().contentWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "${uiState.selectedStudentIds.size} dipilih",
+                            fontFamily = CustomFontFamily,
+                            fontSize = 13.sp,
+                            color = TextSecondaryLight,
+                            modifier = Modifier.padding(start = 16.dp).weight(1f),
+                        )
+                        ButtonCustom(
+                            text = "Pindahkan",
+                            onClick = onOpenMoveSheet,
+                            backgroundColor = Primary,
+                            modifier = Modifier.padding(end = 8.dp),
+                        )
+                        ButtonCustom(
+                            text = "Keluarkan",
+                            onClick = onOpenUnassignDialog,
+                            backgroundColor = Error,
+                            modifier = Modifier.padding(end = 16.dp),
+                        )
+                    }
                 }
             }
         },
@@ -152,12 +169,14 @@ fun ClassRosterDetailContent(
                     modifier = Modifier.fillMaxSize(),
                 )
 
-                uiState.classDetail != null -> LazyColumn(
+                uiState.classDetail != null -> LazyVerticalGrid(
+                    columns = GridCells.Fixed(studentColumns),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    item { ClassHeader(uiState) }
+                    item(span = { GridItemSpan(maxLineSpan) }) { ClassHeader(uiState) }
                     items(uiState.students, key = { it.id }) { student ->
                         RosterStudentRow(
                             student = student,
@@ -165,7 +184,9 @@ fun ClassRosterDetailContent(
                             onToggle = { onToggleStudent(student.id) },
                         )
                     }
-                    item { Spacer(modifier = Modifier.height(80.dp)) }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Spacer(modifier = Modifier.height(80.dp))
+                    }
                 }
 
                 else -> Unit
