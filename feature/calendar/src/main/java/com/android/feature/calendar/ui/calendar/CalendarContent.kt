@@ -33,6 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.WindowWidth
+import com.android.core.designsystem.adaptive.columns
+import com.android.core.designsystem.adaptive.rememberWindowWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -63,6 +66,17 @@ fun CalendarContent(
 ) {
     val today = remember { LocalDate.now() }
     val entriesByDate = remember(uiState.entries) { uiState.entries.groupBy { it.date } }
+    val windowWidth = rememberWindowWidth()
+
+    // A month grid grows square: at 1280dp a full-width one would be over a thousand dp tall and
+    // push the agenda off the page entirely. From EXPANDED the two halves of the screen sit side by
+    // side instead — the month keeps a sane cell size and the agenda is visible next to it, which is
+    // how a month view is read on a tablet.
+    val sideBySide = windowWidth == WindowWidth.EXPANDED
+
+    // Below EXPANDED the agenda stays under the grid, and MEDIUM pairs the cards up rather than
+    // stretching one date block across 760dp.
+    val agendaColumns = if (sideBySide) 1 else windowWidth.columns(compact = 1, medium = 2, expanded = 2)
 
     Scaffold(
         modifier = modifier,
@@ -106,42 +120,49 @@ fun CalendarContent(
             ) {
                 Spacer(modifier = Modifier.height(8.dp))
 
-                MonthHeader(
-                    title = CalendarDateUtils.monthTitle(uiState.currentMonth),
-                    onPrevious = onPreviousMonth,
-                    onNext = onNextMonth,
-                )
+                if (sideBySide) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            MonthPane(
+                                uiState = uiState,
+                                entriesByDate = entriesByDate,
+                                today = today,
+                                onPreviousMonth = onPreviousMonth,
+                                onNextMonth = onNextMonth,
+                                onDayClick = onDayClick,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            AgendaPane(
+                                uiState = uiState,
+                                columns = agendaColumns,
+                                onEntryClick = onEntryClick,
+                                onRetry = onRetry,
+                            )
+                        }
+                    }
+                } else {
+                    MonthPane(
+                        uiState = uiState,
+                        entriesByDate = entriesByDate,
+                        today = today,
+                        onPreviousMonth = onPreviousMonth,
+                        onNextMonth = onNextMonth,
+                        onDayClick = onDayClick,
+                    )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                MonthCalendarGrid(
-                    month = uiState.currentMonth,
-                    entriesByDate = entriesByDate,
-                    today = today,
-                    onDayClick = onDayClick,
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                CalendarLegend()
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Text(
-                    text = "Agenda Bulan Ini",
-                    fontFamily = CustomFontFamily,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimaryLight,
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                AgendaSection(
-                    uiState = uiState,
-                    onEntryClick = onEntryClick,
-                    onRetry = onRetry,
-                )
+                    AgendaPane(
+                        uiState = uiState,
+                        columns = agendaColumns,
+                        onEntryClick = onEntryClick,
+                        onRetry = onRetry,
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(80.dp))
             }
@@ -155,6 +176,63 @@ fun CalendarContent(
             onDismiss = onSheetDismiss,
         )
     }
+}
+
+/** The month itself: its navigation header, the grid, and the legend that explains the markers. */
+@Composable
+private fun MonthPane(
+    uiState: CalendarUiState,
+    entriesByDate: Map<LocalDate, List<CalendarEntry>>,
+    today: LocalDate,
+    onPreviousMonth: () -> Unit,
+    onNextMonth: () -> Unit,
+    onDayClick: (LocalDate) -> Unit,
+) {
+    MonthHeader(
+        title = CalendarDateUtils.monthTitle(uiState.currentMonth),
+        onPrevious = onPreviousMonth,
+        onNext = onNextMonth,
+    )
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    MonthCalendarGrid(
+        month = uiState.currentMonth,
+        entriesByDate = entriesByDate,
+        today = today,
+        onDayClick = onDayClick,
+    )
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    CalendarLegend()
+}
+
+/** The month's entries as a list, with its own heading. */
+@Composable
+private fun AgendaPane(
+    uiState: CalendarUiState,
+    columns: Int,
+    onEntryClick: (CalendarEntry) -> Unit,
+    onRetry: () -> Unit,
+) {
+    Text(
+        text = "Agenda Bulan Ini",
+        modifier = Modifier.fillMaxWidth(),
+        fontFamily = CustomFontFamily,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Bold,
+        color = TextPrimaryLight,
+    )
+
+    Spacer(modifier = Modifier.height(12.dp))
+
+    AgendaSection(
+        uiState = uiState,
+        columns = columns,
+        onEntryClick = onEntryClick,
+        onRetry = onRetry,
+    )
 }
 
 @Composable
@@ -197,6 +275,7 @@ private fun MonthHeader(
 @Composable
 private fun AgendaSection(
     uiState: CalendarUiState,
+    columns: Int,
     onEntryClick: (CalendarEntry) -> Unit,
     onRetry: () -> Unit,
 ) {
@@ -241,9 +320,31 @@ private fun AgendaSection(
             textAlign = TextAlign.Center,
         )
 
-        else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        columns <= 1 -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             uiState.agenda.forEach { entry ->
                 AgendaRow(entry = entry, onClick = { onEntryClick(entry) })
+            }
+        }
+
+        // Wider than one card needs: rows of [columns] cards, still ascending by date left to
+        // right. Short final rows keep the column width instead of stretching to fill.
+        else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            uiState.agenda.chunked(columns).forEach { rowEntries ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    rowEntries.forEach { entry ->
+                        AgendaRow(
+                            entry = entry,
+                            onClick = { onEntryClick(entry) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(columns - rowEntries.size) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
             }
         }
     }
