@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.readingWidth
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Warning
 import com.android.feature.lms.domain.model.AssignmentDetail
@@ -170,7 +171,11 @@ private fun AssignmentBody(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(16.dp)
+            // The instructions are prose, so the whole page takes the reading measure — one bounded
+            // column, deliberately: the answer editor and the submit button here are plain
+            // Material components with no cap of their own, so nothing is double-bounded.
+            .readingWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         AssignmentHeaderCard(

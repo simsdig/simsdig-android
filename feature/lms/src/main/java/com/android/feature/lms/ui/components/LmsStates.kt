@@ -23,8 +23,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.contentWidth
 
-/** Friendly, consistent empty state used across LMS screens. */
+/**
+ * Friendly, consistent empty state used across LMS screens. Callers hand it the whole viewport
+ * (`fillMaxSize`, `fillParentMaxSize`), so the message itself is capped rather than set on one long
+ * line across a tablet; the icon and text stay centred either way.
+ */
 @Composable
 fun LmsEmptyState(
     icon: ImageVector,
@@ -37,7 +42,8 @@ fun LmsEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(32.dp),
+            .padding(32.dp)
+            .contentWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {

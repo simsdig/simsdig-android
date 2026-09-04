@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.SubcomposeAsyncImage
+import com.android.core.designsystem.adaptive.readingWidth
 import com.android.feature.lms.domain.model.AttachmentKind
 import com.android.feature.lms.domain.model.LmsAttachment
 
@@ -147,12 +148,15 @@ private fun AttachmentPreviewDialog(attachment: LmsAttachment, onDismiss: () -> 
                     .padding(padding),
             ) {
                 if (attachment.isImage) {
+                    // Left full-bleed on purpose: this is the pinch-to-zoom view of a photographed
+                    // or scanned sheet, so every dp of width is width the student can read at.
                     ImagePreview(
                         url = attachment.url,
                         contentDescription = attachment.displayName,
                     )
                 } else {
-                    PdfViewer(url = attachment.url)
+                    // A rendered PDF page is the opposite case — bounded to a page-like measure.
+                    PdfViewer(url = attachment.url, modifier = Modifier.readingWidth())
                 }
             }
         }

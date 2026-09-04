@@ -43,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.Error
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.Question
@@ -162,7 +163,11 @@ private fun TakingBody(
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+            .padding(16.dp)
+            // contentWidth, not readingWidth: the answer inputs come from :core:question, and a cap
+            // of its own there lands on the same MAX_CONTENT_WIDTH — equal caps nest as a no-op,
+            // where a wider outer one would leave the field centred inside a wider question card.
+            .contentWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         ProgressHeader(uiState)

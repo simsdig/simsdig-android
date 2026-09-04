@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.readingWidth
 import com.android.feature.lms.domain.model.Quiz
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.QuizAttemptSummary
@@ -103,7 +104,9 @@ fun QuizDetailContent(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(16.dp),
+                        .padding(16.dp)
+                        // Reading measure: the instructions card carries the teacher's HTML.
+                        .readingWidth(),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     QuizHeader(quiz)

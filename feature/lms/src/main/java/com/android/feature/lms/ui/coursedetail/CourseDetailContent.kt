@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BorderRadius
 import com.android.feature.lms.ui.components.CourseCoverBanner
 import com.android.feature.lms.ui.components.LmsEmptyState
@@ -161,6 +162,8 @@ private fun LazyListScope.courseOverviewHeader(
         CourseCoverBanner(coverImage = coverImage, status = status)
     }
     stickyHeader(key = "tabbar") {
+        // The opaque backing stays full width — it is what stops scrolled content showing through
+        // the pinned header — while the pill itself is capped, in line with the body below it.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -172,6 +175,7 @@ private fun LazyListScope.courseOverviewHeader(
                 accent = accent,
                 onAccentInk = MaterialTheme.colorScheme.onPrimary,
                 onSelect = onSelectTab,
+                modifier = Modifier.contentWidth(),
             )
             Spacer(Modifier.height(8.dp))
         }
@@ -326,7 +330,12 @@ private fun ClassworkTab(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    // Capped like the topic cards below, so the heading keeps sitting on their
+                    // left edge instead of drifting off to the side of them on a tablet.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .contentWidth(),
                 )
             }
 
@@ -356,7 +365,11 @@ private fun ClassworkTab(
                             onOpenMaterial = onOpenMaterial,
                             onOpenAssignment = onOpenAssignment,
                             onOpenQuiz = onOpenQuiz,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            // Per item, not on the LazyColumn: the cover banner above stays
+                            // full-bleed while the topic cards are capped.
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .contentWidth(),
                         )
                     }
 

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundGreyLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.lms.R
@@ -60,7 +61,9 @@ fun LazyListScope.overviewTabBody(
     onContinue: (ClassworkItem) -> Unit,
 ) {
     item(key = "overview-header") {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        // One capped column for the whole block — title, "Tentang Kelas", the stat row and the
+        // continue button read as one card stack rather than four separately centred pieces.
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp).contentWidth()) {
             OverviewHeader(course = course)
 
             if (course.description.isNotBlank()) {
@@ -97,7 +100,7 @@ fun LazyListScope.overviewTabBody(
 
     if (sections.isNotEmpty()) {
         item(key = "topic-menu") {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).contentWidth()) {
                 SectionLabel("Topik")
                 Spacer(Modifier.height(8.dp))
                 LmsCard(modifier = Modifier.fillMaxWidth()) {

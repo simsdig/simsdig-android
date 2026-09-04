@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.android.core.designsystem.adaptive.readingWidth
 import com.android.feature.lms.domain.model.MaterialDetail
 import com.android.feature.lms.domain.model.MaterialType
 import com.android.feature.lms.ui.components.HtmlText
@@ -149,7 +150,11 @@ fun MaterialDetailContent(
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(scrollState)
-                            .padding(16.dp),
+                            .padding(16.dp)
+                            // The reading measure bounds the body text and, with it, the media that
+                            // sizes itself off the column: a 16:9 video and the 3:4 PDF preview are
+                            // otherwise as tall as they are wide on a tablet.
+                            .readingWidth(),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         MaterialHeaderCard(material)
@@ -284,7 +289,10 @@ private fun MaterialPdfCard(reference: String) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding),
+                        .padding(padding)
+                        // Full screen, not full width: a rendered page stretched across a tablet is
+                        // wider than any measure it was typeset for.
+                        .readingWidth(),
                 ) {
                     PdfViewer(url = reference)
                 }
