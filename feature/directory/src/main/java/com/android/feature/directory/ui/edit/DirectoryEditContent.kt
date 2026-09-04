@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import com.android.core.common.user.editor.FieldSection
 import com.android.core.common.user.model.LocationLevel
 import com.android.core.designsystem.R
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.components.ButtonCustom
 import com.android.core.designsystem.components.userfield.CountryPickerBottomSheet
 import com.android.core.designsystem.components.userfield.EditFieldSheet
@@ -156,11 +157,16 @@ fun DirectoryEditContent(
                             .navigationBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                     ) {
+                        // isFullWidth is left off, so ButtonCustom's own cap never applies — the
+                        // width comes from this modifier and has to be capped here, or the Simpan
+                        // bar is a metre-wide button over a 640dp form.
                         ButtonCustom(
                             text = if (uiState.saving) "Menyimpan..." else "Simpan Perubahan",
                             onClick = actions.onSave,
                             enabled = !uiState.saving,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .contentWidth(),
                         )
                     }
                 }
@@ -233,7 +239,15 @@ fun DirectoryEditContent(
 
                         LazyColumn(modifier = Modifier.fillMaxSize()) {
                             if (activeSection == FieldSection.WELFARE && !uiState.canManageAll) {
-                                item { WelfareLockNotice(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
+                                item {
+                                    // The section cards below carry their own cap; this strip does
+                                    // not, so it is capped here to line up with them.
+                                    WelfareLockNotice(
+                                        modifier = Modifier
+                                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                                            .contentWidth(),
+                                    )
+                                }
                             }
                             if (sectionFields.isNotEmpty()) {
                                 item {

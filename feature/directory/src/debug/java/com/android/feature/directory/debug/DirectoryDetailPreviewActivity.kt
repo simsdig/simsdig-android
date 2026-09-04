@@ -3,10 +3,12 @@ package com.android.feature.directory.debug
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import com.android.core.common.user.model.LocationItem
 import com.android.core.common.user.model.ParentInfo
 import com.android.core.common.user.model.UserAddress
 import com.android.core.common.user.model.UserProfile
+import com.android.core.designsystem.adaptive.AdaptivePreviews
 import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.feature.directory.domain.model.DirectoryAccount
 import com.android.feature.directory.domain.model.DirectoryClass
@@ -148,3 +150,22 @@ private val sampleStudent = DirectoryUserDetail(
     ),
     rolesAvailable = true,
 )
+
+/**
+ * The same record at all three window widths (see [AdaptivePreviews]), so the sheet's cap can be
+ * reviewed without installing the debug build. Compact must look exactly as it does today; on the
+ * two tablet frames the hero, the pinned index and every section share one centred page.
+ */
+@AdaptivePreviews
+@Composable
+private fun DirectoryDetailContentPreview() {
+    CoreAppTheme(darkTheme = false) {
+        DirectoryDetailContent(
+            uiState = DirectoryDetailUiState(detail = sampleStudent, canEdit = true),
+            onBack = {},
+            onRefresh = {},
+            onRetry = {},
+            onEdit = {},
+        )
+    }
+}

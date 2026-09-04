@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -125,7 +126,9 @@ fun DirectoryDetailContent(
                     uiState.showError -> DirectoryErrorState(
                         message = uiState.error ?: "Terjadi kesalahan",
                         onRetry = onRetry,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .contentWidth(),
                     )
 
                     uiState.detail != null -> DetailBody(detail = uiState.detail)
@@ -140,6 +143,13 @@ fun DirectoryDetailContent(
  * school file, and a file reads as a document. Sections are separated by a rule and a heading, not
  * by gaps and shadows, which also gives every value the full width of the screen — a long email or
  * street address no longer breaks across three lines.
+ *
+ * On a tablet the sheet is capped at [com.android.core.designsystem.components.Dimens
+ * .MAX_CONTENT_WIDTH] and centred, block by block, so it reads as a page on a desk rather than a
+ * strip of rows a metre wide. Every block is capped — the pinned index included — so the index's
+ * own paper still covers exactly the rows scrolling under it. That cap is also what keeps
+ * [INLINE_VALUE_MAX_LENGTH] honest: the "does this value fit beside its label" test was measured
+ * against a phone-width row, and an uncapped 1280dp row would have made it meaningless.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -187,20 +197,25 @@ private fun DetailBody(detail: DirectoryUserDetail, modifier: Modifier = Modifie
                                 listState.animateScrollToItem(target, -indexHeightPx)
                             }
                         },
-                        modifier = Modifier.onSizeChanged { indexHeightPx = it.height },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .contentWidth()
+                            .onSizeChanged { indexHeightPx = it.height },
                     )
                 }
 
                 else -> item(key = block.key) {
                     val isFirstAfterIndex = position == indexPosition + 1
+                    val blockModifier = Modifier.contentWidth()
                     when (block) {
-                        is DetailBlock.Hero -> DirectoryDetailHero(block.detail)
-                        is DetailBlock.Deactivated -> DeactivatedNotice()
-                        is DetailBlock.NoProfile -> NoProfileNotice()
-                        is DetailBlock.Roles -> DirectoryRolesBlock(block.roles)
+                        is DetailBlock.Hero -> DirectoryDetailHero(block.detail, blockModifier)
+                        is DetailBlock.Deactivated -> DeactivatedNotice(blockModifier)
+                        is DetailBlock.NoProfile -> NoProfileNotice(blockModifier)
+                        is DetailBlock.Roles -> DirectoryRolesBlock(block.roles, blockModifier)
                         is DetailBlock.Section -> SectionBlock(
                             section = block.section,
                             withTopRule = !isFirstAfterIndex,
+                            modifier = blockModifier,
                         )
 
                         is DetailBlock.Index -> Unit
@@ -211,7 +226,11 @@ private fun DetailBody(detail: DirectoryUserDetail, modifier: Modifier = Modifie
 
         // Closes the sheet so the record has a visible end rather than fading into the background.
         item(key = "sheet-end") {
-            Column {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .contentWidth(),
+            ) {
                 HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
                 Spacer(
                     Modifier
@@ -311,9 +330,13 @@ fun SectionHeading(title: String, withTopRule: Boolean = true) {
 }
 
 @Composable
-private fun SectionBlock(section: DetailSection, withTopRule: Boolean) {
+private fun SectionBlock(
+    section: DetailSection,
+    withTopRule: Boolean,
+    modifier: Modifier = Modifier,
+) {
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(BackgroundPaperLight),
     ) {
