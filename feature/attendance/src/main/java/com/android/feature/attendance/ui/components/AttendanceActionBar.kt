@@ -24,6 +24,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
@@ -101,6 +102,11 @@ fun AttendanceActionBar(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 20.dp, vertical = 12.dp)
+                // The bar's paper surface and its hairline stay full-bleed, because that is what
+                // separates the bar from the page. What sits on it does not: a 1240dp-wide primary
+                // button is a target the eye has to travel, and the note above it would run to a
+                // line nobody reads to the end of.
+                .contentWidth()
         ) {
             if (uiState.isDayComplete) {
                 FinishedStrip()

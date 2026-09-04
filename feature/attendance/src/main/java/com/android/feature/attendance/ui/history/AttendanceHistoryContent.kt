@@ -32,6 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.WindowWidth
+import com.android.core.designsystem.adaptive.contentWidth
+import com.android.core.designsystem.adaptive.rememberWindowWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -76,6 +79,13 @@ fun AttendanceHistoryContent(
     onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Summary and detail are two answers to the same question, so from EXPANDED they sit next to
+    // each other: the month's tally stays on screen while the reader scans the days behind it,
+    // instead of scrolling out of sight the moment the list starts. Below that there is not enough
+    // room for two useful columns, so the page stays one bounded column — a 9dp meter drawn 1200dp
+    // wide and a date block with 700dp of nothing beside it are not uses of the space.
+    val sideBySide = rememberWindowWidth() == WindowWidth.EXPANDED
+
     Scaffold(
         topBar = {
             TopBarGeneral(title = "Riwayat Presensi", onBackClick = onNavigateBack)
@@ -88,70 +98,109 @@ fun AttendanceHistoryContent(
                 .padding(paddingValues)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
-                .padding(top = 16.dp, bottom = 24.dp),
+                .padding(top = 16.dp, bottom = 24.dp)
+                .then(if (sideBySide) Modifier else Modifier.contentWidth()),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            MonthYearPicker(
-                selectedMonth = uiState.selectedMonth,
-                selectedYear = uiState.selectedYear,
-                onMonthYearChanged = onMonthYearChanged
-            )
-
-            // The summary leads: it answers the question in one glance, and the list below is the
-            // detail behind it rather than the other way round.
-            MonthRecapCard(
-                recap = uiState.recap,
-                monthLabel = uiState.recapPeriodLabel
-            )
-
-            when {
-                uiState.isLoading -> LoadingBlock()
-
-                !uiState.historyError.isNullOrBlank() && uiState.attendanceRecords.isEmpty() ->
-                    HistoryErrorCard(message = uiState.historyError, onRetry = onRefresh)
-
-                uiState.attendanceRecords.isEmpty() -> EmptyBlock()
-
-                else -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SectionLabel("RINCIAN HARIAN")
-
-                        uiState.attendanceRecords.forEachIndexed { index, record ->
-                            AttendanceHistoryRow(record = record, zoneId = uiState.timeZoneId)
-
-                            if (index == uiState.attendanceRecords.lastIndex - 2 &&
-                                !uiState.isEndReached &&
-                                !uiState.isLoadingMore
-                            ) {
-                                LaunchedEffect(uiState.attendanceRecords.size) { onLoadMore() }
-                            }
-                        }
-
-                        if (uiState.isLoadingMore) {
-                            Box(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    color = Primary,
-                                    strokeWidth = 2.dp
-                                )
-                            }
-                        }
-
-                        if (uiState.isEndReached) {
-                            Text(
-                                text = "Semua riwayat bulan ini sudah ditampilkan",
-                                fontFamily = CustomFontFamily,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = TextSecondaryLight,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
-                            )
-                        }
+            if (sideBySide) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                    ) {
+                        SummaryPane(uiState = uiState, onMonthYearChanged = onMonthYearChanged)
                     }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                    ) {
+                        DetailPane(uiState = uiState, onLoadMore = onLoadMore, onRefresh = onRefresh)
+                    }
+                }
+            } else {
+                SummaryPane(uiState = uiState, onMonthYearChanged = onMonthYearChanged)
+                DetailPane(uiState = uiState, onLoadMore = onLoadMore, onRefresh = onRefresh)
+            }
+        }
+    }
+}
+
+/** The period picker and the month's tally — what the reader came here to know. */
+@Composable
+private fun SummaryPane(
+    uiState: AttendanceHistoryUiState,
+    onMonthYearChanged: (month: Int, year: Int) -> Unit
+) {
+    MonthYearPicker(
+        selectedMonth = uiState.selectedMonth,
+        selectedYear = uiState.selectedYear,
+        onMonthYearChanged = onMonthYearChanged
+    )
+
+    // The summary leads: it answers the question in one glance, and the list is the detail behind it
+    // rather than the other way round — beside it on a wide window, below it otherwise.
+    MonthRecapCard(
+        recap = uiState.recap,
+        monthLabel = uiState.recapPeriodLabel
+    )
+}
+
+/** The days behind the tally, one row each. */
+@Composable
+private fun DetailPane(
+    uiState: AttendanceHistoryUiState,
+    onLoadMore: () -> Unit,
+    onRefresh: () -> Unit
+) {
+    when {
+        uiState.isLoading -> LoadingBlock()
+
+        !uiState.historyError.isNullOrBlank() && uiState.attendanceRecords.isEmpty() ->
+            HistoryErrorCard(message = uiState.historyError, onRetry = onRefresh)
+
+        uiState.attendanceRecords.isEmpty() -> EmptyBlock()
+
+        else -> {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel("RINCIAN HARIAN")
+
+                uiState.attendanceRecords.forEachIndexed { index, record ->
+                    AttendanceHistoryRow(record = record, zoneId = uiState.timeZoneId)
+
+                    if (index == uiState.attendanceRecords.lastIndex - 2 &&
+                        !uiState.isEndReached &&
+                        !uiState.isLoadingMore
+                    ) {
+                        LaunchedEffect(uiState.attendanceRecords.size) { onLoadMore() }
+                    }
+                }
+
+                if (uiState.isLoadingMore) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Primary,
+                            strokeWidth = 2.dp
+                        )
+                    }
+                }
+
+                if (uiState.isEndReached) {
+                    Text(
+                        text = "Semua riwayat bulan ini sudah ditampilkan",
+                        fontFamily = CustomFontFamily,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = TextSecondaryLight,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                    )
                 }
             }
         }

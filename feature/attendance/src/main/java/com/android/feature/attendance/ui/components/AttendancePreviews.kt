@@ -9,12 +9,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.adaptive.AdaptivePreviews
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendanceHoliday
+import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceReason
 import com.android.feature.attendance.domain.model.AttendanceRecap
+import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.HolidayKind
 import com.android.feature.attendance.domain.model.PhotoPolicy
@@ -24,6 +28,8 @@ import com.android.feature.attendance.domain.model.SlotWindow
 import com.android.feature.attendance.ui.AttendanceRole
 import com.android.feature.attendance.ui.AttendanceUiState
 import com.android.feature.attendance.ui.LocationFetchState
+import com.android.feature.attendance.ui.history.AttendanceHistoryContent
+import com.android.feature.attendance.ui.history.AttendanceHistoryUiState
 
 // ============================================================================
 // Previews for the redesigned presensi surfaces, on the real body colour so the
@@ -477,5 +483,148 @@ private fun MonthRecapCardPreview() {
 
         // Nothing recorded yet, or the endpoint failed.
         MonthRecapCard(recap = null, monthLabel = "Agustus 2026")
+    }
+}
+
+// ============================================================================
+// Large-screen previews (SG-39). Compact must look exactly as the previews above
+// do; MEDIUM and EXPANDED are what a tablet gets.
+// ============================================================================
+
+/**
+ * The punch flow's bounded column.
+ *
+ * `AttendanceContent` itself cannot be previewed — it registers a camera launcher, and a `@Preview`
+ * has no `ActivityResultRegistryOwner` — so this carries the same `contentWidth()` the screen puts
+ * on its scrolling column, over the cards that column holds. If the cap moves there, move it here.
+ */
+@AdaptivePreviews
+@Composable
+private fun AttendancePunchFlowAdaptivePreview() {
+    CoreAppTheme(darkTheme = false) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(BackgroundBodySolid)
+                .padding(20.dp)
+                .contentWidth(),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            DayArcCard(uiState = previewState(insideZone = false), onRetryLocation = {})
+            RequirementChecklist(
+                uiState = previewState(insideZone = false),
+                onCapturePhoto = {},
+                onRemovePhoto = {},
+                onOpenReasonPicker = {},
+                onMemoChanged = {}
+            )
+        }
+    }
+}
+
+/** The bar's surface stays full-bleed; the button and its note stay a bounded, centred strip. */
+@AdaptivePreviews
+@Composable
+private fun AttendanceActionBarAdaptivePreview() {
+    CoreAppTheme(darkTheme = false) {
+        Column(
+            modifier = Modifier.fillMaxWidth().background(BackgroundBodySolid),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            AttendanceActionBar(previewState(), {}, {}, {}, {})
+            AttendanceActionBar(previewState(insideZone = false), {}, {}, {}, {})
+            AttendanceActionBar(leavingFromOutside(), {}, {}, {}, {})
+        }
+    }
+}
+
+/** The legend goes from two stacked half-empty lines to one line under the meter. */
+@AdaptivePreviews
+@Composable
+private fun MonthRecapCardAdaptivePreview() {
+    PreviewCanvas {
+        MonthRecapCard(
+            recap = AttendanceRecap(
+                from = "2026-07-01",
+                to = "2026-07-31",
+                pending = 1,
+                present = 18,
+                permit = 2,
+                absent = 1,
+                late = 3,
+                total = 22
+            ),
+            monthLabel = "Juli 2026"
+        )
+    }
+}
+
+private fun previewRecord(
+    day: Int,
+    outcome: AttendanceOutcome,
+    checkInAt: String? = null,
+    checkOutAt: String? = null,
+    isLate: Boolean = false,
+    lateMinutes: Int = 0,
+    missingCheckOut: Boolean = false,
+    workMinutes: Int? = null,
+    note: String? = null
+) = AttendanceRecord(
+    id = "record-$day",
+    date = "2026-07-%02d".format(day),
+    slotId = "slot-1",
+    outcome = outcome,
+    reasonId = null,
+    checkInAt = checkInAt,
+    checkOutAt = checkOutAt,
+    isLate = isLate,
+    lateMinutes = lateMinutes,
+    isEarlyLeave = false,
+    earlyLeaveMinutes = 0,
+    missingCheckIn = checkInAt == null,
+    missingCheckOut = missingCheckOut,
+    workMinutes = workMinutes,
+    note = note
+)
+
+private val previewHistory = listOf(
+    previewRecord(1, AttendanceOutcome.PRESENT, "2026-07-01T06:51:00+08:00", "2026-07-01T15:12:00+08:00", workMinutes = 501),
+    previewRecord(2, AttendanceOutcome.PRESENT, "2026-07-02T07:09:00+08:00", "2026-07-02T15:08:00+08:00", isLate = true, lateMinutes = 9, workMinutes = 479),
+    previewRecord(3, AttendanceOutcome.PERMIT, note = "Sakit — surat keterangan dokter terlampir."),
+    previewRecord(6, AttendanceOutcome.PRESENT, "2026-07-06T06:44:00+08:00", missingCheckOut = true),
+    previewRecord(7, AttendanceOutcome.ABSENT),
+    previewRecord(8, AttendanceOutcome.PRESENT, "2026-07-08T06:58:00+08:00", "2026-07-08T15:05:00+08:00", workMinutes = 487),
+    previewRecord(9, AttendanceOutcome.PENDING, "2026-07-09T06:47:00+08:00")
+)
+
+/** Summary above the list at phone and MEDIUM width; beside it from EXPANDED. */
+@AdaptivePreviews
+@Composable
+private fun AttendanceHistoryContentAdaptivePreview() {
+    CoreAppTheme(darkTheme = false) {
+        AttendanceHistoryContent(
+            uiState = AttendanceHistoryUiState(
+                attendanceRecords = previewHistory,
+                selectedMonth = 7,
+                selectedYear = 2026,
+                isEndReached = true,
+                recap = AttendanceRecap(
+                    from = "2026-07-01",
+                    to = "2026-07-31",
+                    pending = 1,
+                    present = 18,
+                    permit = 2,
+                    absent = 1,
+                    late = 3,
+                    total = 22
+                ),
+                recapPeriodLabel = "Juli 2026",
+                timeZoneId = "Asia/Makassar"
+            ),
+            onMonthYearChanged = { _, _ -> },
+            onLoadMore = {},
+            onRefresh = {},
+            onNavigateBack = {}
+        )
     }
 }

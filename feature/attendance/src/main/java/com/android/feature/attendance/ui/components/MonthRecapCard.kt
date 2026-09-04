@@ -23,6 +23,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.adaptive.adaptiveColumns
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
@@ -198,13 +199,18 @@ private fun StackedMeter(segments: List<RecapSegment>, total: Int) {
 
 @Composable
 private fun Legend(segments: List<RecapSegment>) {
+    // Two per line is what fits a phone; there are never more than four outcomes, so from MEDIUM the
+    // legend is one line under the meter instead of two stacked half-empty ones. Explicit counts,
+    // because the helper's defaults would ask for 4 and 6 slots the data can't fill.
+    val columns = adaptiveColumns(compact = 2, medium = 4, expanded = 4)
+
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        segments.chunked(2).forEach { pair ->
+        segments.chunked(columns).forEach { line ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                pair.forEach { segment ->
+                line.forEach { segment ->
                     Row(
                         modifier = Modifier.weight(1f),
                         verticalAlignment = Alignment.CenterVertically
@@ -227,7 +233,9 @@ private fun Legend(segments: List<RecapSegment>) {
                         )
                     }
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                // A short last line keeps its column width so the dots stay aligned with the line
+                // above rather than spreading out.
+                repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

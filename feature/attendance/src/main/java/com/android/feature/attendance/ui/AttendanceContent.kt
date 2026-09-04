@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
+import com.android.core.designsystem.adaptive.contentWidth
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.MainColor
@@ -129,7 +130,13 @@ fun AttendanceContent(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
-                    .padding(top = 12.dp, bottom = 20.dp),
+                    .padding(top = 12.dp, bottom = 20.dp)
+                    // Unlike the recap and the calendar, this is not grid-shaped: it is one flow of
+                    // cards in a deliberate order — the refusal above the arc, the arc, then what
+                    // today still needs, then what was already sent. Reordering that into panes
+                    // would break the reading it was designed around, so the width goes to a
+                    // bounded, centred column instead of a 1240dp-wide arc card.
+                    .contentWidth(),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 // Above everything, including the arc: an offline punch the server refused is the
