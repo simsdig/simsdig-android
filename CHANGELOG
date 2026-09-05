@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 195
+Version Name : 2.1.2
+
+- SG-42 Build: Compose previews can now render in Android Studio; every Compose module's debug build carries the ui-tooling preview renderer, release builds do not, and nothing changes in the app
+
+========================================================
+
 Version Code : 184
 Version Name : 2.1.2
 
