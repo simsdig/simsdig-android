@@ -21,7 +21,6 @@ import com.android.core.designsystem.components.toast.ErrorToast
 import com.android.core.designsystem.components.toast.InfoToast
 import com.android.core.designsystem.components.toast.SuccessToast
 import com.android.core.designsystem.components.toast.ToastType
-import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.navigation.Screen
 import com.android.coreapp.ui.screen.home.whatsnew.WhatsNewDialog
 import com.android.coreapp.ui.screen.notification.NotificationViewModel
@@ -76,8 +75,6 @@ fun HomeScreen(
                     }
                 }
                 is HomeEffect.NavigateToLogin -> {
-                    clearSessionCookies()
-
                     val route = if (effect.message != null) {
                         "${Screen.SchoolSelection.route}?message=${effect.message}"
                     } else {

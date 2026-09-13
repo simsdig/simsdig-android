@@ -84,22 +84,6 @@
                     android:host="simsdig.janjianaja.net"
                     android:path="/callback" />
             </intent-filter>
-
-            <!--
-                 The session-token deep link the WebView login still uses. It has never actually
-                 fired: LoginWebView catches the URL in shouldOverrideUrlLoading, so it never
-                 reaches the Activity. Removed together with the WebView login itself (SG-4).
-            -->
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data
-                    android:scheme="coreapp"
-                    android:host="auth"
-                    android:pathPrefix="/callback" />
-            </intent-filter>
         </activity>
     </application>
 
