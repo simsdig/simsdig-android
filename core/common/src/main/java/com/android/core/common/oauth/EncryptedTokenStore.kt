@@ -36,6 +36,13 @@ import javax.crypto.spec.GCMParameterSpec
  *
  * Every failure path is deliberately silent about the cause to the caller and returns null. There
  * is exactly one useful reaction to unreadable tokens, and it is to sign in again.
+ *
+ * **What a failed write must not leave behind.** A refresh rotates the pair on the server before
+ * it is written here. If the write then fails, the record on disk still holds the *previous*
+ * refresh token — which the next launch would present, and which the server reads as a replay:
+ * it revokes the whole family, signing the user out of every Android device they own. So a write
+ * that fails takes the stale record with it, and the write itself goes through a temporary file so
+ * a crash mid-way leaves either the old record or the new one, never half of each.
  */
 class EncryptedTokenStore(
     context: Context,
@@ -55,7 +62,7 @@ class EncryptedTokenStore(
             runCatching {
                 val plaintext = encode(tokens)
                 val cipher = Cipher.getInstance(TRANSFORMATION).apply {
-                    init(Cipher.ENCRYPT_MODE, secretKey())
+                    init(Cipher.ENCRYPT_MODE, secretKey(createIfMissing = true))
                 }
                 val ciphertext = cipher.doFinal(plaintext)
                 val iv = cipher.iv
@@ -64,16 +71,42 @@ class EncryptedTokenStore(
                 target.parentFile?.mkdirs()
                 // IV length is written first so the reader never has to assume GCM's 12-byte
                 // default, which a future provider is free to change.
-                target.writeBytes(byteArrayOf(iv.size.toByte()) + iv + ciphertext)
-            }.onFailure { Log.w(TAG, "could not write the token store", it) }
+                val staging = File(target.parentFile, "$FILE_NAME.tmp")
+                staging.writeBytes(byteArrayOf(iv.size.toByte()) + iv + ciphertext)
+                check(staging.renameTo(target)) { "could not move the token record into place" }
+            }.onFailure { cause ->
+                Log.w(TAG, "could not write the token store, dropping the stale record", cause)
+                runCatching { file.delete() }
+            }
         }
     }
 
-    /** The stored tokens, or null when there are none, or none that can still be decrypted. */
+    /**
+     * The stored tokens, or null when there are none, or none that can still be decrypted.
+     *
+     * A record that fails to open is deleted: a restored backup, a reinstall that dropped the key,
+     * or a corrupted write, none of them recoverable. A KeyStore that could not be *asked* is a
+     * different case — the AndroidKeyStore is known to fail transiently on some devices — and there
+     * the record is left alone, so a bad moment costs one launch rather than the session.
+     */
     override suspend fun load(): OAuthTokens? = withContext(Dispatchers.IO) {
         mutex.withLock {
             val source = file
             if (!source.exists()) return@withLock null
+
+            // Never created here. A key that is missing at read time cannot open this record
+            // whatever happens next, and generating one under the same alias would destroy the
+            // real key if the KeyStore had merely failed to answer. The record is left where it
+            // is either way: it is a few bytes, the next sign-in overwrites it, and deleting it
+            // on a KeyStore that answered "nothing" for one launch would turn a flake into a
+            // sign-out.
+            val key = runCatching { secretKey(createIfMissing = false) }.getOrElse { cause ->
+                Log.w(TAG, "the key store could not be read, leaving the session for the next launch", cause)
+                return@withLock null
+            } ?: run {
+                Log.w(TAG, "no key for the stored record, treating the session as signed out")
+                return@withLock null
+            }
 
             runCatching {
                 val blob = source.readBytes()
@@ -82,12 +115,10 @@ class EncryptedTokenStore(
                 val ciphertext = blob.copyOfRange(1 + ivSize, blob.size)
 
                 val cipher = Cipher.getInstance(TRANSFORMATION).apply {
-                    init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(TAG_BITS, iv))
+                    init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv))
                 }
                 decode(cipher.doFinal(ciphertext))
             }.getOrElse { cause ->
-                // A restored backup, a reinstall that dropped the key, or a corrupted write. None
-                // of them are recoverable, and leaving the file behind would only repeat the work.
                 Log.w(TAG, "token store unreadable, treating the session as signed out", cause)
                 runCatching { source.delete() }
                 null
@@ -104,18 +135,21 @@ class EncryptedTokenStore(
     }
 
     /**
-     * The AndroidKeyStore key, created on first use.
+     * The AndroidKeyStore key, created on first write. A read that finds no key gets null: the
+     * record it would decrypt was sealed under a key that no longer exists.
      *
      * `setUserAuthenticationRequired` is left off on purpose: requiring a device credential would
      * make every background refresh fail on a locked phone, and the offline attendance queue runs
      * in exactly that state. The protection this key provides is that it cannot be extracted, not
      * that it is gated behind a fingerprint.
      */
-    private fun secretKey(): SecretKey {
+    private fun secretKey(createIfMissing: Boolean): SecretKey? {
         val keyStore = KeyStore.getInstance(PROVIDER).apply { load(null) }
         (keyStore.getEntry(KEY_ALIAS, null) as? KeyStore.SecretKeyEntry)
             ?.secretKey
             ?.let { return it }
+
+        if (!createIfMissing) return null
 
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, PROVIDER).apply {
             init(

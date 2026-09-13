@@ -51,6 +51,13 @@ fun interface RefreshTokenExchange {
  * A caller passes the access token its failed request actually used. That is the comparison that
  * makes "already refreshed" detectable; passing null forces a refresh and is only correct when the
  * caller genuinely has nothing to compare.
+ *
+ * **A failure is shared the same way.** When the attempt fails on the network, the token is not
+ * replaced, so the comparison above cannot tell the callers that queued behind it from a fresh
+ * request arriving later. The attempt counter can: whoever was already waiting when the attempt
+ * finished is handed its failure, rather than repeating an exchange that just timed out, once each,
+ * behind the same lock. A caller that arrives afterwards makes a real attempt — that is the request
+ * on a connection that has since come back.
  */
 class TokenRefreshCoordinator(
     private val store: TokenStore,
@@ -59,33 +66,59 @@ class TokenRefreshCoordinator(
 
     private val mutex = Mutex()
 
-    suspend fun refresh(staleAccessToken: String?): RefreshOutcome = mutex.withLock {
-        val stored = store.load() ?: return@withLock RefreshOutcome.NoSession
+    /** Exchanges completed so far; read before queueing, compared after. */
+    @Volatile
+    private var attempts = 0L
 
-        // Refreshed by whoever held the lock before this caller. Hand back what they stored; the
-        // caller retries with it and the server never sees a second rotation.
-        if (staleAccessToken != null && stored.accessToken != staleAccessToken) {
-            return@withLock RefreshOutcome.Refreshed(stored)
-        }
+    /** The most recent outcome, kept only while it is a failure worth sharing. */
+    private var lastFailure: RefreshOutcome.Failed? = null
 
-        when (val outcome = exchange.exchange(stored.refreshToken)) {
-            is RefreshOutcome.Refreshed -> {
-                store.save(outcome.tokens)
-                outcome
+    suspend fun refresh(staleAccessToken: String?): RefreshOutcome {
+        val seen = attempts
+
+        return mutex.withLock {
+            val stored = store.load() ?: return@withLock RefreshOutcome.NoSession
+
+            // Refreshed by whoever held the lock before this caller. Hand back what they stored; the
+            // caller retries with it and the server never sees a second rotation.
+            if (staleAccessToken != null && stored.accessToken != staleAccessToken) {
+                return@withLock RefreshOutcome.Refreshed(stored)
             }
 
-            // The refusal is final, so the credentials go now rather than at the next launch. The
-            // caller turns this into a trip back to the sign-in screen.
-            RefreshOutcome.Refused -> {
-                store.clear()
-                outcome
-            }
+            // An attempt finished while this caller waited and did not replace the token — it
+            // failed, for the token this caller holds. Its answer is this caller's answer.
+            if (attempts > seen) lastFailure?.let { return@withLock it }
 
-            // Transient. Keep the tokens: the next request, on a working connection, will get a
-            // perfectly good pair out of the same refresh token.
-            RefreshOutcome.NoSession,
-            is RefreshOutcome.Failed,
-            -> outcome
+            val outcome = exchange.exchange(stored.refreshToken)
+            attempts++
+
+            when (outcome) {
+                is RefreshOutcome.Refreshed -> {
+                    lastFailure = null
+                    store.save(outcome.tokens)
+                    outcome
+                }
+
+                // The refusal is final, so the credentials go now rather than at the next launch.
+                // The caller turns this into a trip back to the sign-in screen.
+                RefreshOutcome.Refused -> {
+                    lastFailure = null
+                    store.clear()
+                    outcome
+                }
+
+                // Transient. Keep the tokens: the next request, on a working connection, will get
+                // a perfectly good pair out of the same refresh token.
+                is RefreshOutcome.Failed -> {
+                    lastFailure = outcome
+                    outcome
+                }
+
+                RefreshOutcome.NoSession -> {
+                    lastFailure = null
+                    outcome
+                }
+            }
         }
     }
 }
