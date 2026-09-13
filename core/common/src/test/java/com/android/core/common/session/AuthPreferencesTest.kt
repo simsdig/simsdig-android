@@ -2,7 +2,9 @@ package com.android.core.common.session
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
 import app.cash.turbine.test
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,9 +41,8 @@ class AuthPreferencesTest {
 
     @Test
     fun `clear removes every session key`() = runTest {
-        preferences.saveSession(
-            token = "tok",
-            sessionData = "{}",
+        preferences.saveSessionData("{}")
+        preferences.saveIdentity(
             userId = "u1",
             userName = "Budi",
             userEmail = "budi@sman1samarinda.sch.id",
@@ -53,7 +54,6 @@ class AuthPreferencesTest {
 
         preferences.clear()
 
-        assertNull(preferences.getToken())
         assertNull(preferences.getSessionData())
         assertNull(preferences.getUserId())
         assertNull(preferences.getUserName())
@@ -64,9 +64,43 @@ class AuthPreferencesTest {
         assertEquals(emptyList<String>(), preferences.getRoles())
     }
 
+    /**
+     * The one thing nothing writes any more. An app updated from a pre-SG-4 build still has the
+     * plaintext `session_token` on disk, and the first `clear()` after the update — which the
+     * splash runs the moment it finds no OAuth pair — is what takes it off the device.
+     */
+    @Test
+    fun `clear drops the plaintext token an older build left behind`() = runTest {
+        store.edit { it[stringPreferencesKey("session_token")] = "legacy-session-token" }
+
+        preferences.clear()
+
+        assertFalse("session_token" in storedKeys())
+    }
+
+    /**
+     * The splash clears whenever it finds no session, and "no session" is also what the app has
+     * while the user is signing in inside the browser. A process killed during that round trip
+     * comes back through the splash, and the verifier has to still be there when the callback lands.
+     */
+    @Test
+    fun `clear leaves a sign-in that is still in flight alone`() = runTest {
+        preferences.savePendingAuthorization(
+            state = "state-1",
+            codeVerifier = "verifier-1",
+            baseUrl = "https://sims.sman1samarinda.sch.id/",
+            startedAtMillis = 1_756_000_000_000L,
+        )
+
+        preferences.clear()
+
+        assertEquals("state-1", preferences.getPendingAuthorizationState())
+        assertEquals("verifier-1", preferences.getPendingAuthorizationVerifier())
+    }
+
     @Test
     fun `clear leaves the school, the theme and the what's-new marker in place`() = runTest {
-        preferences.saveSession(token = "tok", userId = "u1", userType = "TEACHER")
+        preferences.saveIdentity(userId = "u1", userType = "TEACHER")
         preferences.saveBaseUrl("https://sims.sman1samarinda.sch.id/")
         preferences.saveThemeMode("DARK")
         preferences.saveWhatsNewSeenVersion(171)
@@ -88,31 +122,31 @@ class AuthPreferencesTest {
      */
     @Test
     fun `clearBaseUrl is separate from clear and touches nothing else`() = runTest {
-        preferences.saveSession(token = "tok")
+        preferences.saveIdentity(userId = "u1")
         preferences.saveBaseUrl("https://staging-sims.sman1samarinda.sch.id/")
 
         preferences.clearBaseUrl()
 
         assertNull(preferences.getBaseUrl())
-        assertEquals("tok", preferences.getToken())
+        assertEquals("u1", preferences.getUserId())
     }
 
     // endregion
 
-    // region saveSession
+    // region saveIdentity
 
+    /** No token among the keys, in either direction: this file never holds the credential (SG-4). */
     @Test
-    fun `saveSession writes only the optionals it was given`() = runTest {
-        preferences.saveSession(token = "tok", userId = "u1", userType = "STUDENT")
+    fun `saveIdentity writes only the optionals it was given, and never a token`() = runTest {
+        preferences.saveIdentity(userId = "u1", userType = "STUDENT")
 
-        assertEquals("tok", preferences.getToken())
         assertEquals("u1", preferences.getUserId())
         assertEquals("STUDENT", preferences.getUserType())
         assertNull(preferences.getUserName())
         assertNull(preferences.getUserEmail())
         assertNull(preferences.getUserProfile())
         assertNull(preferences.getSessionData())
-        assertEquals(setOf("session_token", "user_id", "user_type"), storedKeys())
+        assertEquals(setOf("user_id", "user_type"), storedKeys())
     }
 
     /**
@@ -123,10 +157,10 @@ class AuthPreferencesTest {
     fun `a null optional does not erase a value written earlier`() = runTest {
         preferences.saveUserProfile("core/avatars/u1.jpg")
 
-        preferences.saveSession(token = "tok-2", userProfile = null)
+        preferences.saveIdentity(userId = "u1", userProfile = null)
 
         assertEquals("core/avatars/u1.jpg", preferences.getUserProfile())
-        assertEquals("tok-2", preferences.getToken())
+        assertEquals("u1", preferences.getUserId())
     }
 
     // endregion
@@ -163,31 +197,6 @@ class AuthPreferencesTest {
 
         assertEquals(emptyList<String>(), preferences.getRoles())
         assertEquals(emptyList<String>(), preferences.getRolesFlow().first())
-    }
-
-    // endregion
-
-    // region isLoggedIn
-
-    /**
-     * An empty token is not a session. The distinction matters because a failed refresh used to
-     * write `""` rather than removing the key, which left the app "signed in" with nothing to send.
-     */
-    @Test
-    fun `isLoggedIn is false for an absent token and for an empty one`() = runTest {
-        assertFalse(preferences.isLoggedIn())
-
-        preferences.saveToken("")
-
-        assertFalse(preferences.isLoggedIn())
-
-        preferences.saveToken("tok")
-
-        assertTrue(preferences.isLoggedIn())
-
-        preferences.clear()
-
-        assertFalse(preferences.isLoggedIn())
     }
 
     // endregion
@@ -232,14 +241,7 @@ class AuthPreferencesTest {
     }
 
     @Test
-    fun `the token, type and permission flows follow the writes behind them`() = runTest {
-        preferences.getTokenFlow().test {
-            assertNull(awaitItem())
-            preferences.saveToken("tok")
-            assertEquals("tok", awaitItem())
-            cancelAndIgnoreRemainingEvents()
-        }
-
+    fun `the type and permission flows follow the writes behind them`() = runTest {
         preferences.getUserTypeFlow().test {
             assertNull(awaitItem())
             preferences.saveUserType("STAFF")

@@ -3,11 +3,10 @@ package com.android.feature.auth.ui.splash
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.core.common.AuthTokenProvider
 import com.android.core.common.SchoolProvider
 import com.android.core.common.push.PushTokenLifecycle
 import com.android.core.common.session.SessionRepository
-import com.android.core.common.user.GetCurrentUserUseCase
+import com.android.core.common.session.SyncSessionUseCase
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,7 +16,7 @@ import kotlinx.coroutines.withContext
 
 class SplashViewModel(
     private val sessionRepository: SessionRepository,
-    private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val syncSessionUseCase: SyncSessionUseCase,
     private val pushTokenLifecycle: PushTokenLifecycle
 ) : ViewModel() {
 
@@ -47,10 +46,13 @@ class SplashViewModel(
 
             try {
                 val localToken = sessionRepository.getToken()
-                Log.d(TAG, "Local token exists: ${!localToken.isNullOrEmpty()}")
+                Log.d(TAG, "Stored session exists: ${!localToken.isNullOrEmpty()}")
 
                 if (localToken.isNullOrEmpty()) {
-                    Log.d(TAG, "No local token, navigating to school selection")
+                    Log.d(TAG, "No stored session, navigating to school selection")
+                    // Also clears what a pre-SG-4 build left in preferences — a plaintext session
+                    // token this app can no longer use, on the first launch after the update.
+                    sessionRepository.clearSession()
                     _splashState.value = SplashState.NavigateToSchoolSelection
                     return@launch
                 }
@@ -64,16 +66,15 @@ class SplashViewModel(
                     return@launch
                 }
 
-                // Restore session state for API calls
+                // Restore the host every request is rewritten to. The access token needs no
+                // restoring: AuthInterceptor asks the token store for it on the first request, and
+                // refreshes it there if the night was long enough for it to expire.
                 SchoolProvider.setCurrentBaseUrl(savedBaseUrl)
-                AuthTokenProvider.setToken(localToken)
 
                 try {
-                    Log.d(TAG, "Prefetching current user on splash...")
-                    getCurrentUserUseCase().collect { resource ->
-                        Log.d(TAG, "Splash prefetch result: $resource")
-                    }
-                    Log.d(TAG, "Splash prefetch done")
+                    Log.d(TAG, "Reading the current user on splash...")
+                    val result = syncSessionUseCase()
+                    Log.d(TAG, "Splash sync result: $result")
                 } catch (e: Exception) {
                     Log.w(TAG, "Failed to refresh current user on splash, continuing", e)
                 }

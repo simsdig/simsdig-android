@@ -3,7 +3,7 @@ package com.android.feature.auth.ui.splash
 import com.android.core.common.AuthTokenProvider
 import com.android.core.common.Resource
 import com.android.core.common.SchoolProvider
-import com.android.core.common.user.GetCurrentUserUseCase
+import com.android.core.common.session.SyncSessionUseCase
 import com.android.feature.auth.FakePushTokenLifecycle
 import com.android.feature.auth.FakeUserRepository
 import com.android.feature.auth.RecordingSessionRepository
@@ -58,7 +58,7 @@ class SplashViewModelTest {
 
     private fun viewModel() = SplashViewModel(
         sessionRepository = session,
-        getCurrentUserUseCase = GetCurrentUserUseCase(user),
+        syncSessionUseCase = SyncSessionUseCase(user, session),
         pushTokenLifecycle = push,
     )
 
@@ -102,11 +102,8 @@ class SplashViewModelTest {
             restoredBaseUrl,
             SchoolProvider.getCurrentBaseUrl(),
         )
-        assertEquals(
-            "AuthInterceptor reads the in-memory copy, not DataStore",
-            "saved-token",
-            AuthTokenProvider.getToken(),
-        )
+        // The access token is deliberately NOT restored here since SG-4: AuthInterceptor asks the
+        // token store on the first request, and refreshes it there if the night was long enough.
         assertFalse("a good session must survive the launch", journal.contains("clearSession"))
     }
 
@@ -119,7 +116,7 @@ class SplashViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, user.reads)
-        assertHappensBefore(journal, "prefetchCurrentUser", "registerPushToken")
+        assertHappensBefore(journal, "readCurrentUser", "registerPushToken")
     }
 
     @Test
@@ -153,16 +150,18 @@ class SplashViewModelTest {
 
     // ---- no session at all ----
 
+    /**
+     * The clear is not housekeeping: an app updated from a pre-SG-4 build still has the old
+     * plaintext `session_token` in preferences, and this launch — the first one that finds no OAuth
+     * pair — is where that credential stops existing on the device.
+     */
     @Test
-    fun `nothing stored asks who is signing in, and leaves the store untouched`() = runTest {
+    fun `nothing stored asks who is signing in, and drops what an older build left behind`() = runTest {
         val vm = viewModel()
         advanceUntilIdle()
 
         assertAsksWhichSchool(vm)
-        assertFalse(
-            "there is nothing to clear, and clearing writes to DataStore for no reason",
-            journal.contains("clearSession"),
-        )
+        assertTrue(journal.contains("clearSession"))
         assertNull(AuthTokenProvider.getToken())
         assertEquals(0, user.reads)
         assertEquals(0, push.signedInCalls)

@@ -4,17 +4,19 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.feature.auth.BuildConfig
-import com.android.feature.auth.R
 import com.android.core.common.SchoolProvider
 import com.android.core.common.Resource
+import com.android.core.common.oauth.CompleteSignInUseCase
+import com.android.core.common.oauth.OAuthCallbackSource
+import com.android.core.common.oauth.SignInOutcome
+import com.android.core.common.oauth.StartSignInUseCase
+import com.android.core.common.schools.GetSchoolsUseCase
+import com.android.core.common.schools.School
 import com.android.core.common.push.PushTokenLifecycle
 import com.android.core.common.session.SessionRepository
-import com.android.core.common.session.GetSessionUseCase
-import com.android.core.common.session.SignInWithGoogleUseCase
-import kotlinx.coroutines.CancellationException
+import com.android.core.common.session.SyncSessionUseCase
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -22,10 +24,21 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/**
+ * Pick a school, then sign in through the system browser (SG-4).
+ *
+ * The screen never sees a password. It hands the browser an authorization request and waits for the
+ * verified App Link to come back through [OAuthCallbackSource]; what it gets is a one-time code
+ * that is worthless without the verifier this device kept, and the tokens it buys never leave
+ * [com.android.core.common.oauth.TokenStore].
+ */
 class SchoolSelectionViewModel(
-    private val getSessionUseCase: GetSessionUseCase,
+    private val getSchoolsUseCase: GetSchoolsUseCase,
+    private val startSignInUseCase: StartSignInUseCase,
+    private val completeSignInUseCase: CompleteSignInUseCase,
+    private val syncSessionUseCase: SyncSessionUseCase,
     private val sessionRepository: SessionRepository,
-    private val signInWithGoogleUseCase: SignInWithGoogleUseCase,
+    private val callbacks: OAuthCallbackSource,
     private val pushTokenLifecycle: PushTokenLifecycle
 ) : ViewModel() {
 
@@ -37,58 +50,119 @@ class SchoolSelectionViewModel(
 
     companion object {
         private const val TAG = "SchoolSelectionVM"
-        private const val MAX_SESSION_RETRIES = 3
-        private const val INITIAL_RETRY_DELAY_MS = 1000L
     }
 
     init {
         loadSchools()
+        awaitCallback()
     }
 
     /**
-     * The schools this build may sign into — never the production server on a development build,
-     * and never a non-production server on `com.simsdig.app` (AND-130).
+     * The schools this build may sign into.
      *
-     * The list used to hold staging *and* production regardless of flavor, so every user of
-     * `com.simsdig.app` on Play was offered "STAGING - SMAN 1 Samarinda" and could sign into the
-     * staging server by accident.
+     * Production reads them from the central host (SG-4), so a school added there is in the picker
+     * on the next launch without an app release. Development deliberately does not: that list names
+     * production servers, and offering one to a build that must not sign into it is what AND-130
+     * closed. It keeps naming the two servers `DynamicBaseUrlInterceptor` can actually reach — the
+     * staging host its `BASE_URL` points at, and a Core server on the LAN.
      *
-     * Development offers staging and a LAN Core server, both of which `DynamicBaseUrlInterceptor`
-     * can actually reach: it rewrites the request host to whichever one is picked here. Production
-     * is not offered, and adding it would only name a server this build must not sign into.
+     * The flavor decides, so both build types follow it: `developmentDebug` and
+     * `developmentRelease` sign into staging or the LAN server, `productionDebug` and
+     * `productionRelease` into whichever school the directory lists.
      */
     private fun loadSchools() {
-        val schools = if (BuildConfig.IS_DEVELOPMENT) {
-            listOf(
-                SchoolUiModel(
-                    id = "sman1samarinda-staging",
-                    name = "STAGING - SMAN 1 Samarinda",
-                    // From BuildConfig, not a literal: this is the same host the development
-                    // BASE_URL points at, and two copies of it would eventually disagree.
-                    domain = BuildConfig.STAGING_BASE_URL,
-                    logoResId = R.drawable.simsdig_logo
-                ),
-                SchoolUiModel(
-                    id = "sman1samarinda-local",
-                    name = "LOKAL - SMAN 1 Samarinda",
-                    // A Core instance on the LAN. Plain http, so it only resolves on a development
-                    // build, which is the only flavor that opts into cleartext traffic.
-                    domain = BuildConfig.LOCAL_BASE_URL,
-                    logoResId = R.drawable.simsdig_logo
-                )
-            )
-        } else {
-            listOf(
-                SchoolUiModel(
-                    id = "sman1samarinda",
-                    name = "SMAN 1 Samarinda",
-                    domain = "https://sims.sman1samarinda.sch.id/",
-                    logoResId = R.drawable.logo_smansa
-                )
+        viewModelScope.launch {
+            if (BuildConfig.IS_DEVELOPMENT) {
+                showSchools(buildTimeSchools())
+                return@launch
+            }
+
+            _uiState.update { it.copy(isLoadingSchools = true, schoolsError = null) }
+
+            when (val result = getSchoolsUseCase()) {
+                is Resource.Success -> {
+                    val schools = result.data.orEmpty().map(School::toUiModel)
+                    if (schools.isEmpty()) {
+                        _uiState.update {
+                            it.copy(
+                                isLoadingSchools = false,
+                                schoolsError = "Belum ada sekolah yang terdaftar",
+                            )
+                        }
+                    } else {
+                        showSchools(schools)
+                    }
+                }
+                is Resource.Error -> {
+                    Log.w(TAG, "Could not load the school list: ${result.message}")
+                    _uiState.update {
+                        it.copy(
+                            isLoadingSchools = false,
+                            schoolsError = result.message ?: "Gagal memuat daftar sekolah",
+                        )
+                    }
+                }
+                else -> _uiState.update { it.copy(isLoadingSchools = false) }
+            }
+        }
+    }
+
+    /**
+     * Loads the list again after it failed — the only way out of an empty picker, and the reason a
+     * network error is held in the state instead of being announced once as a toast.
+     */
+    fun retryLoadSchools() {
+        if (_uiState.value.isLoadingSchools) return
+        loadSchools()
+    }
+
+    /**
+     * Publishes the list, preselecting the school this device signed into last.
+     *
+     * The base URL written at login survives a sign-out (`AuthPreferences.clear` leaves
+     * `school_base_url` alone, and neither Profil nor Beranda drops it), so the next user of the
+     * same device opens on the same school instead of picking it again. The match is on that URL
+     * rather than on a name, because the URL is what the app actually talks to and a school may be
+     * renamed on the central host.
+     *
+     * A choice already made in this session wins: a retry after a failed load must not move the
+     * selection out from under the user.
+     */
+    private suspend fun showSchools(schools: List<SchoolUiModel>) {
+        val lastBaseUrl = runCatching { sessionRepository.getBaseUrl() }.getOrNull()
+        val remembered = schools.firstOrNull { it.baseUrl == lastBaseUrl }
+
+        _uiState.update {
+            it.copy(
+                schools = schools,
+                isLoadingSchools = false,
+                schoolsError = null,
+                selectedSchool = it.selectedSchool ?: remembered,
             )
         }
-        _uiState.update { it.copy(schools = schools) }
     }
+
+    /**
+     * The development flavor's own two entries. Both hosts come from `BuildConfig` — the staging one
+     * is the same value :core:network's development `BASE_URL` carries, and two copies of it would
+     * eventually disagree.
+     */
+    private fun buildTimeSchools(): List<SchoolUiModel> = listOf(
+        SchoolUiModel(
+            npsn = "sman1samarinda-staging",
+            name = "STAGING - SMAN 1 Samarinda",
+            baseUrl = BuildConfig.STAGING_BASE_URL,
+            logoUrl = null,
+        ),
+        SchoolUiModel(
+            npsn = "sman1samarinda-local",
+            name = "LOKAL - SMAN 1 Samarinda",
+            // Plain http, so it only resolves on a development build, which is the only flavor that
+            // opts into cleartext traffic.
+            baseUrl = BuildConfig.LOCAL_BASE_URL,
+            logoUrl = null,
+        ),
+    )
 
     fun openSchoolList() {
         _uiState.update { it.copy(showSchoolListSheet = true, searchQuery = "") }
@@ -108,46 +182,43 @@ class SchoolSelectionViewModel(
         _uiState.update { it.copy(searchQuery = query) }
     }
 
-    fun onContinueClicked() = openLoginSheet()
-
-    fun onTokenReceived(token: String) = saveSessionAndNavigate(token)
-
     /**
-     * Native Google sign-in from the picker, in both flavors. Requires a school to be selected so its domain
-     * can seed [SchoolProvider] before the cookieless exchange (DynamicBaseUrlInterceptor rewrites
-     * the request host from it). On success reuses [saveSessionAndNavigate].
+     * Opens the school's own sign-in page in the browser.
+     *
+     * [SchoolProvider] is pointed at the school first, because reading its discovery document is
+     * itself a request to that host. The spinner is dropped as soon as the browser has the URL:
+     * from there the user is in the browser, and a user who backs out of it must come back to a
+     * screen they can use rather than to a spinner that never ends.
      */
-    fun onGoogleIdTokenReceived(idToken: String) {
+    fun signIn() {
         val school = _uiState.value.selectedSchool
         if (school == null) {
-            _uiState.update { it.copy(isLoading = false, errorMessage = "Sekolah tidak dipilih") }
+            _uiState.update { it.copy(errorMessage = "Pilih sekolah dulu untuk masuk") }
             return
         }
-        SchoolProvider.setCurrentBaseUrl(school.domain)
+
+        SchoolProvider.setCurrentBaseUrl(school.baseUrl)
+
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            when (val result = signInWithGoogleUseCase(idToken)) {
+
+            when (val request = startSignInUseCase(school.baseUrl)) {
                 is Resource.Success -> {
-                    val bearer = result.data
-                    if (bearer.isNullOrBlank()) {
-                        SchoolProvider.setCurrentBaseUrl(null)
-                        _uiState.update { it.copy(isLoading = false, errorMessage = "Token tidak valid") }
-                    } else {
-                        saveSessionAndNavigate(bearer)
-                    }
-                }
-                is Resource.Error -> {
-                    SchoolProvider.setCurrentBaseUrl(null)
-                    _uiState.update { it.copy(isLoading = false, errorMessage = result.message) }
-                }
-                else -> {
                     _uiState.update { it.copy(isLoading = false) }
+                    request.data?.let { _effect.trySend(SchoolSelectionEffect.OpenSignInPage(it)) }
+                }
+
+                else -> {
+                    SchoolProvider.setCurrentBaseUrl(null)
+                    _uiState.update {
+                        it.copy(isLoading = false, errorMessage = request.message ?: "Gagal membuka halaman masuk")
+                    }
                 }
             }
         }
     }
 
-    /** Surfaces a Credential Manager error (e.g. no Google account) coming from the UI layer. */
+    /** Surfaces an error raised by the UI layer — a device with no browser to sign in with. */
     fun showError(message: String) {
         _uiState.update { it.copy(isLoading = false, errorMessage = message) }
     }
@@ -156,104 +227,70 @@ class SchoolSelectionViewModel(
         _uiState.update { it.copy(errorMessage = null) }
     }
 
-    private fun openLoginSheet() {
-        val school = _uiState.value.selectedSchool ?: return
-        SchoolProvider.setCurrentBaseUrl(school.domain)
-        _uiState.update { it.copy(showLoginSheet = true) }
-    }
-
-    fun dismissLogin() {
-        SchoolProvider.setCurrentBaseUrl(null)
-        _uiState.update { it.copy(showLoginSheet = false) }
-    }
-
-    private fun saveSessionAndNavigate(token: String) {
+    /**
+     * Waits for the browser to come back.
+     *
+     * The channel behind [OAuthCallbackSource] is what makes this safe across a process death: the
+     * Activity emits the link the moment it arrives, and it is held until this collector exists —
+     * which, after Android killed the app behind the browser, is several hundred milliseconds after
+     * the picker is on screen again.
+     */
+    private fun awaitCallback() {
         viewModelScope.launch {
-            try {
-                _uiState.update { it.copy(isLoading = true) }
+            callbacks.links.collect { link -> onCallback(link) }
+        }
+    }
 
-                val selectedSchool = _uiState.value.selectedSchool
-                    ?: run {
-                        _uiState.update { it.copy(isLoading = false, errorMessage = "Sekolah tidak dipilih") }
-                        return@launch
-                    }
+    private suspend fun onCallback(link: String) {
+        _uiState.update { it.copy(isLoading = true, errorMessage = null) }
 
-                withContext(NonCancellable) {
-                    sessionRepository.saveToken(token)
-                    sessionRepository.saveBaseUrl(selectedSchool.domain)
-                }
+        when (val outcome = completeSignInUseCase(link)) {
+            is SignInOutcome.SignedIn -> finishSignIn(outcome.baseUrl)
 
-                val result = getSessionWithRetry()
-
-                when (result) {
-                    is Resource.Success -> {
-                        val sessionResp = result.data
-                        Log.d(TAG, "Session fetched for: ${sessionResp?.user?.name}")
-
-                        withContext(NonCancellable) {
-                            sessionRepository.saveSession(
-                                token = token,
-                                userId = sessionResp?.user?.id,
-                                userName = sessionResp?.user?.name,
-                                userEmail = sessionResp?.user?.email,
-                                userProfile = sessionResp?.user?.image,
-                            )
-                            sessionResp?.user?.permissions?.filterNotNull()?.let {
-                                sessionRepository.savePermissions(it)
-                            }
-                            sessionResp?.user?.roles?.filterNotNull()?.let {
-                                sessionRepository.saveRoles(it)
-                            }
-                        }
-
-                        registerPushToken()
-
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                isLoggedIn = true,
-                                showLoginSheet = false,
-                                errorMessage = null
-                            )
-                        }
-                        _effect.trySend(SchoolSelectionEffect.NavigateToHome)
-                    }
-                    is Resource.Error -> {
-                        withContext(NonCancellable) {
-                            sessionRepository.clearSession()
-                            SchoolProvider.setCurrentBaseUrl(null)
-                        }
-                        _uiState.update {
-                            it.copy(
-                                isLoading = false,
-                                showLoginSheet = false,
-                                errorMessage = "Gagal memuat sesi: ${result.message}"
-                            )
-                        }
-                    }
-                    else -> {
-                        _uiState.update { it.copy(isLoading = false) }
-                    }
-                }
-
-            } catch (e: CancellationException) {
-                saveTokenSafely(token)
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Error during login", e)
-                _uiState.update {
-                    it.copy(
-                        isLoading = false,
-                        errorMessage = "Gagal menyimpan sesi: ${e.message}"
-                    )
-                }
+            is SignInOutcome.Refused -> {
+                SchoolProvider.setCurrentBaseUrl(null)
+                _uiState.update { it.copy(isLoading = false, errorMessage = outcome.message) }
             }
+
+            is SignInOutcome.Failed -> {
+                SchoolProvider.setCurrentBaseUrl(null)
+                _uiState.update { it.copy(isLoading = false, errorMessage = outcome.message) }
+            }
+
+            // Somebody else's link. Nothing was in flight, or nothing matched — either way the
+            // screen goes back to how it was without accusing the user of anything.
+            SignInOutcome.Ignored -> _uiState.update { it.copy(isLoading = false) }
         }
     }
 
     /**
+     * The session exists from here on: the tokens are stored, so the school has to be stored with
+     * them before anything navigates. A relaunch reads that value back to know which host to talk
+     * to, and a session whose school was never written would send every request to the production
+     * placeholder.
+     *
+     * The identity that follows is best effort. It fills in the name and the avatar the dashboard
+     * opens with, but the sign-in is already complete, and a profile call that fails on a flaky
+     * connection must not throw away a session the server has issued.
+     */
+    private suspend fun finishSignIn(baseUrl: String) {
+        withContext(NonCancellable) { sessionRepository.saveBaseUrl(baseUrl) }
+        SchoolProvider.setCurrentBaseUrl(baseUrl)
+
+        val synced = withContext(NonCancellable) { syncSessionUseCase() }
+        if (synced is Resource.Error) {
+            Log.w(TAG, "signed in, but the profile could not be read yet: ${synced.message}")
+        }
+
+        registerPushToken()
+
+        _uiState.update { it.copy(isLoading = false, isLoggedIn = true, errorMessage = null) }
+        _effect.trySend(SchoolSelectionEffect.NavigateToHome)
+    }
+
+    /**
      * Hands this device's FCM token to the backend now that the session is confirmed (AND-97).
-     * Fired on its own coroutine so the sign-in sheet is not held open while Firebase answers, and
+     * Fired on its own coroutine so the sign-in is not held open while Firebase answers, and
      * [NonCancellable] so it survives this ViewModel being cleared by the navigation that follows.
      */
     private fun registerPushToken() {
@@ -261,32 +298,12 @@ class SchoolSelectionViewModel(
             withContext(NonCancellable) { pushTokenLifecycle.onSignedIn() }
         }
     }
-
-    private suspend fun getSessionWithRetry(): Resource<com.android.core.common.session.model.SessionResp> {
-        var lastResult: Resource<com.android.core.common.session.model.SessionResp> = Resource.Error("Unknown error")
-        var retryDelay = INITIAL_RETRY_DELAY_MS
-
-        repeat(MAX_SESSION_RETRIES) { attempt ->
-            lastResult = getSessionUseCase()
-            if (lastResult is Resource.Success) return lastResult
-
-            if (attempt < MAX_SESSION_RETRIES - 1) {
-                Log.w(TAG, "getSession attempt ${attempt + 1} failed, retrying in ${retryDelay}ms...")
-                delay(retryDelay)
-                retryDelay *= 2
-            }
-        }
-
-        return lastResult
-    }
-
-    private suspend fun saveTokenSafely(token: String) {
-        try {
-            withContext(NonCancellable) {
-                sessionRepository.saveToken(token)
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error saving token", e)
-        }
-    }
 }
+
+/** The picker's row for one listed school; the logo is an address, not a bundled drawable. */
+private fun School.toUiModel() = SchoolUiModel(
+    npsn = npsn,
+    name = name,
+    baseUrl = baseUrl,
+    logoUrl = logoUrl,
+)

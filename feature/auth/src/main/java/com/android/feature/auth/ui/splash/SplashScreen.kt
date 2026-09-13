@@ -73,14 +73,6 @@ fun SplashScreen(
                     popUpTo(AuthRoutes.SPLASH) { inclusive = true }
                 }
             }
-            is SplashState.NavigateToLogin -> {
-                delay(1500)
-                shouldFadeOut = true
-                delay(500)
-                navController.navigate(AuthRoutes.LOGIN) {
-                    popUpTo(AuthRoutes.SPLASH) { inclusive = true }
-                }
-            }
             is SplashState.NavigateToHome -> {
                 delay(1500)
                 shouldFadeOut = true

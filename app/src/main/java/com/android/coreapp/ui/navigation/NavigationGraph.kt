@@ -13,7 +13,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.android.coreapp.ui.components.BottomBarLayout
-import com.android.coreapp.ui.components.clearSessionCookies
 import com.android.coreapp.ui.screen.notification.NotificationScreen
 import com.android.core.common.SessionExpiredEvent
 import com.android.core.notification.push.PushNavigationEvent
@@ -46,7 +45,6 @@ private const val NavTransitionMillis = 280
  */
 private val AuthRoutes = setOf(
     Screen.Splash.route,
-    Screen.Login.route,
     Screen.SchoolSelection.route,
 )
 
@@ -77,7 +75,8 @@ fun NavigationGraph(startDestination: String) {
 
     LaunchedEffect(Unit) {
         SessionExpiredEvent.sessionExpired.collect {
-            clearSessionCookies()
+            // Nothing to clear before navigating since SG-4: the tokens are dropped by whoever
+            // raised this, and there is no WebView cookie jar left to empty.
             // Both flavors go back to the picker (AND-130). A development build used to skip it and
             // re-seed the staging host from BuildConfig instead, which is the one thing an expired
             // session must not do: the server the next sign-in talks to is the user's to choose.

@@ -18,13 +18,25 @@ import kotlinx.coroutines.flow.receiveAsFlow
  * to this https link, so it means nothing until [OAuthAuthorization.parseCallback] has matched it
  * against the `state` this device sent.
  */
-object OAuthCallbackEvent {
+object OAuthCallbackEvent : OAuthCallbackSource {
 
     private val _links = Channel<String>(Channel.BUFFERED)
 
-    val links: Flow<String> = _links.receiveAsFlow()
+    override val links: Flow<String> = _links.receiveAsFlow()
 
     fun emit(url: String) {
         _links.trySend(url)
     }
+}
+
+/**
+ * The reading half, as whoever waits for the browser sees it.
+ *
+ * Injected rather than read off the object directly, for the reason a channel has: a collector that
+ * is never cancelled stays queued on it. Two screens — or two instances of one — sharing a
+ * process-wide channel would take turns receiving, and the one that gets the link might not be the
+ * one that started the sign-in.
+ */
+interface OAuthCallbackSource {
+    val links: Flow<String>
 }

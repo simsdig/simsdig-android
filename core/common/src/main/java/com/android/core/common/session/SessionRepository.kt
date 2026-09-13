@@ -5,13 +5,21 @@ import kotlinx.coroutines.flow.Flow
 
 interface SessionRepository {
 
+    /**
+     * The credential this device holds, or null when nobody is signed in.
+     *
+     * Since SG-4 that is the stored OAuth access token, read from the encrypted store rather than
+     * from preferences. Callers use it the way they always have — as the answer to "is there a
+     * session" — and it is [com.android.core.network.AuthInterceptor], not any of them, that puts
+     * it on a request.
+     */
     suspend fun getToken(): String?
 
-    suspend fun saveToken(token: String)
-
-    suspend fun saveSession(
-        token: String,
-        sessionData: String? = null,
+    /**
+     * Records who is signed in. There is no token parameter and no `saveToken`: the pair belongs to
+     * the encrypted store, and a copy of it in preferences is exactly what SG-4 removed.
+     */
+    suspend fun saveIdentity(
         userId: String? = null,
         userName: String? = null,
         userEmail: String? = null,

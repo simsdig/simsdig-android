@@ -5,6 +5,8 @@ import com.android.core.common.AuthTokenProvider
 import com.android.core.common.SchoolProvider
 import com.android.core.common.access.Access
 import com.android.core.common.cache.SessionScopedValue
+import com.android.core.common.oauth.OAuthTokens
+import com.android.core.common.oauth.TokenStore
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -24,20 +26,20 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * DataStore is only half of where a session lives. The token is mirrored into [AuthTokenProvider],
- * a process-wide `object` read by the OkHttp interceptors and by `currentSessionScope()` — the
- * identity every [SessionScopedValue] in the app is keyed on. A write that reached only DataStore
- * would leave the interceptor sending the previous token and every session-scoped cache still
- * serving the previous account's data.
+ * DataStore is only half of where a session lives. The credential itself is in the encrypted token
+ * store since SG-4, and [AuthTokenProvider] — the process-wide `object` `currentSessionScope()`
+ * keys every [SessionScopedValue] on — has to be emptied with it. A sign-out that reached only
+ * DataStore would leave every session-scoped cache serving the previous account's data.
  *
  * [SessionScopedCacheTest] pins the cache; this pins the thing that invalidates it.
  */
 class SessionRepositoryImplTest {
 
     private val authPreferences = mockk<AuthPreferences>(relaxed = true)
+    private val tokenStore = mockk<TokenStore>(relaxed = true)
     private val connectionPool = mockk<ConnectionPool>(relaxed = true)
     private val okHttpClient = mockk<OkHttpClient>()
-    private val repository = SessionRepositoryImpl(authPreferences, okHttpClient)
+    private val repository = SessionRepositoryImpl(authPreferences, tokenStore, okHttpClient)
 
     @Before
     fun stubConnectionPool() {
@@ -52,21 +54,32 @@ class SessionRepositoryImplTest {
         SchoolProvider.setCurrentBaseUrl(null)
     }
 
-    // region the token mirror
+    // region the credential
 
+    /**
+     * The one place the app answers "is anybody signed in": the encrypted store. Preferences no
+     * longer has a token to read — `AuthPreferences` lost that accessor with SG-4, so a build that
+     * tried to accept the old `session_token` row would not compile — and this pins the store it
+     * reads instead.
+     */
     @Test
-    fun `saveToken mirrors the token into the provider the interceptors read`() = runTest {
-        repository.saveToken("bearer-123")
+    fun `the credential is read from the encrypted store`() = runTest {
+        coEvery { tokenStore.load() } returns OAuthTokens("access-123", "refresh-123", 0L)
 
-        assertEquals("bearer-123", AuthTokenProvider.getToken())
-        coVerify(exactly = 1) { authPreferences.saveToken("bearer-123") }
+        assertEquals("access-123", repository.getToken())
+        coVerify(exactly = 1) { tokenStore.load() }
     }
 
     @Test
-    fun `saveSession mirrors the token too, not just the DataStore row`() = runTest {
-        repository.saveSession(
-            token = "bearer-123",
-            sessionData = "{}",
+    fun `no stored pair means nobody is signed in`() = runTest {
+        coEvery { tokenStore.load() } returns null
+
+        assertNull(repository.getToken())
+    }
+
+    @Test
+    fun `saving an identity writes no token anywhere`() = runTest {
+        repository.saveIdentity(
             userId = "u1",
             userName = "Budi",
             userEmail = "budi@sman1samarinda.sch.id",
@@ -74,11 +87,8 @@ class SessionRepositoryImplTest {
             userType = "TEACHER",
         )
 
-        assertEquals("bearer-123", AuthTokenProvider.getToken())
         coVerify(exactly = 1) {
-            authPreferences.saveSession(
-                token = "bearer-123",
-                sessionData = "{}",
+            authPreferences.saveIdentity(
                 userId = "u1",
                 userName = "Budi",
                 userEmail = "budi@sman1samarinda.sch.id",
@@ -86,6 +96,8 @@ class SessionRepositoryImplTest {
                 userType = "TEACHER",
             )
         }
+        assertNull(AuthTokenProvider.getToken())
+        coVerify(exactly = 0) { tokenStore.save(any()) }
     }
 
     // endregion
@@ -93,12 +105,15 @@ class SessionRepositoryImplTest {
     // region clearSession
 
     @Test
-    fun `clearSession nulls the token provider, clears the store and evicts the connection pool`() = runTest {
+    fun `clearSession drops the tokens, the provider and the store, and evicts the pool`() = runTest {
         AuthTokenProvider.setToken("bearer-123")
 
         repository.clearSession()
 
         assertNull(AuthTokenProvider.getToken())
+        // The refresh token above all: left behind, it would keep minting access tokens for an
+        // account this device has just forgotten.
+        coVerify(exactly = 1) { tokenStore.clear() }
         coVerify(exactly = 1) { authPreferences.clear() }
         verify(exactly = 1) { connectionPool.evictAll() }
     }
@@ -209,7 +224,7 @@ class SessionRepositoryImplTest {
 
     @Test
     fun `the cached identity is read straight back off the store`() = runTest {
-        coEvery { authPreferences.getToken() } returns "bearer-123"
+        coEvery { tokenStore.load() } returns OAuthTokens("bearer-123", "refresh-123", 0L)
         coEvery { authPreferences.getUserId() } returns "u1"
         coEvery { authPreferences.getUserName() } returns "Budi"
         coEvery { authPreferences.getUserEmail() } returns "budi@sman1samarinda.sch.id"
