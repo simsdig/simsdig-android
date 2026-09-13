@@ -4,8 +4,6 @@ data class ChangePasswordUiState(
     val currentPassword: String = "",
     val newPassword: String = "",
     val confirmPassword: String = "",
-    /** "Keluar dari perangkat lain" — maps to the request's revokeOtherSessions flag. */
-    val revokeOtherSessions: Boolean = false,
     val showCurrentPassword: Boolean = false,
     val showNewPassword: Boolean = false,
     val showConfirmPassword: Boolean = false,

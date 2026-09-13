@@ -4,21 +4,25 @@ import com.android.core.common.session.remote.dto.request.ChangePasswordRequest
 import com.android.core.common.session.remote.dto.response.ChangePasswordResponse
 import retrofit2.Response
 import retrofit2.http.Body
-import retrofit2.http.POST
+import retrofit2.http.PATCH
 
 /**
- * Self-service change-password exchange (POST /api/auth/change-password).
+ * Changing your own password: `PATCH api/users/me/password`.
  *
- * IMPORTANT: must be created from the COOKIE + ORIGIN Retrofit (`named("authCookieOriginRetrofit")`).
- * This is a Better Auth endpoint under `api/auth`; the user is authenticated by the **session cookie**
- * (the credential that authenticates every other request in the app — the Bearer token alone was
- * rejected with 401 UNAUTHORIZED on the previous cookieless client). That client keeps the cookie and
- * adds an `Origin` header (via `OriginHeaderInterceptor`) so Better Auth's origin-check does not reject
- * the cookie-bearing request with 403 MISSING_OR_NULL_ORIGIN.
+ * Core's own route, not Better Auth's `POST api/auth/change-password` the app called until SG-4.
+ * That endpoint resolves a session token and answers 401 to an OAuth access token by design, so an
+ * app that signs in through the browser cannot reach it at all — SG-11 added this one for exactly
+ * that reason and it accepts the bearer the rest of the app already sends.
+ *
+ * Built from the shared `named("retrofit")`, like every other authenticated call. The cookie +
+ * Origin client the old endpoint needed is gone with the WebView session it carried.
+ *
+ * The route ends every other session the account holds and keeps the one making the request, so
+ * there is nothing to send about other devices and no rotated token to store.
  */
 interface ChangePasswordApiService {
 
-    @POST("api/auth/change-password")
+    @PATCH("api/users/me/password")
     suspend fun changePassword(
         @Body request: ChangePasswordRequest
     ): Response<ChangePasswordResponse>
