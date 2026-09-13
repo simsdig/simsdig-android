@@ -16,7 +16,7 @@ import com.android.core.common.access.AccessCatalog
 import com.android.core.common.user.model.UserType
 import com.android.core.common.session.AuthPreferences
 import com.android.core.common.session.SessionRepository
-import com.android.core.common.session.GetSessionUseCase
+import com.android.core.common.session.SyncSessionUseCase
 import com.android.core.common.session.SignOutUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.announcement.domain.usecase.GetAnnouncementsUseCase
@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 class HomeViewModel(
-    private val getSessionUseCase: GetSessionUseCase,
+    private val syncSessionUseCase: SyncSessionUseCase,
     private val signOutUseCase: SignOutUseCase,
     private val sessionRepository: SessionRepository,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
@@ -174,36 +174,29 @@ class HomeViewModel(
         }
     }
 
+    /**
+     * Confirms the session is still good and refreshes what the reader is allowed to see.
+     *
+     * Asks `GET api/users/me` and `GET api/users/me/session` through [SyncSessionUseCase] rather
+     * than `/api/auth/get-session`, which answers 401 to an OAuth access token since SG-4. The use
+     * case is what writes the identity and the permission list; this only reflects the answer on
+     * the screen.
+     */
     private suspend fun validateSession(): Boolean {
         _uiState.update { it.copy(isLoading = true) }
 
         return try {
-            when (val result = getSessionUseCase()) {
+            when (val result = syncSessionUseCase()) {
                 is Resource.Success -> {
                     result.data?.user?.let { user ->
-                        sessionRepository.saveSession(
-                            token = sessionRepository.getToken() ?: "",
-                            userId = user.id,
-                            userName = user.name,
-                            userEmail = user.email,
-                            userProfile = user.image
-                        )
-
-                        user.permissions?.filterNotNull()?.let { permissions ->
-                            sessionRepository.savePermissions(permissions)
-                        }
-                        user.roles?.filterNotNull()?.let { roles ->
-                            sessionRepository.saveRoles(roles)
-                        }
-
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
                                 isSessionValid = true,
-                                userName = user.name ?: _uiState.value.userName,
-                                userEmail = user.email ?: _uiState.value.userEmail
-                                // userProfile is not set here: saveSession above stores the image,
-                                // and observeUserProfile picks it up from there.
+                                userName = user.name.ifBlank { _uiState.value.userName },
+                                userEmail = user.email.ifBlank { _uiState.value.userEmail }
+                                // userProfile is not set here: the use case stores the image, and
+                                // observeUserProfile picks it up from there.
                             )
                         }
                     }
@@ -489,15 +482,21 @@ class HomeViewModel(
         _effect.trySend(HomeEffect.NavigateToLogin("Sesi Anda Telah Berakhir"))
     }
 
+    /**
+     * Signs out, keeping the school this device signed into (SG-4).
+     *
+     * `school_base_url` stays on disk so the picker opens on the same school, the way it does after
+     * a sign-out from Profil. It is an address rather than a credential, and the session it belonged
+     * to is gone by the line above.
+     */
     private fun logout() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
 
             try {
-                signOutUseCase.invoke(success = true)
+                signOutUseCase()
 
                 sessionRepository.clearSession()
-                sessionRepository.clearBaseUrl()
                 SchoolProvider.setCurrentBaseUrl(null)
 
                 _uiState.update { it.copy(isLoading = false) }
@@ -506,7 +505,6 @@ class HomeViewModel(
             } catch (e: Exception) {
                 Log.e(TAG, "Logout failed: ${e.message}")
                 sessionRepository.clearSession()
-                sessionRepository.clearBaseUrl()
                 SchoolProvider.setCurrentBaseUrl(null)
 
                 _uiState.update { it.copy(isLoading = false) }

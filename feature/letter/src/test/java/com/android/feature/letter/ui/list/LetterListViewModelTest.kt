@@ -2,14 +2,18 @@ package com.android.feature.letter.ui.list
 
 import com.android.core.common.Resource
 import com.android.core.common.access.Ability
-import com.android.core.common.session.AuthRepository
-import com.android.core.common.session.GetSessionUseCase
 import com.android.core.common.session.SessionRepository
+import com.android.core.common.session.SyncSessionUseCase
+import com.android.core.common.user.UserRepository
+import com.android.core.common.user.model.CurrentUser
+import com.android.core.common.user.model.SessionAccess
+import com.android.core.common.user.model.UserInfo
+import com.android.core.common.user.model.UserProfile
+import com.android.core.common.user.model.UserType
 import com.android.feature.letter.FakeLetterRepository
 import com.android.feature.letter.domain.usecase.GetUserLettersUseCase
 import com.android.feature.letter.letter
 import com.android.feature.letter.record
-import com.android.feature.letter.sessionResp
 import com.android.feature.letter.silenceAndroidLog
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -45,8 +49,13 @@ class LetterListViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeLetterRepository()
-    private val authRepository: AuthRepository = mockk(relaxed = true) {
-        coEvery { getSession() } returns Resource.Success(sessionResp())
+    /**
+     * The screen re-reads `GET api/users/me` and `GET api/users/me/session` to pick up a permission
+     * change, not `/api/auth/get-session`, which answers 401 to an OAuth access token since SG-4.
+     */
+    private val users: UserRepository = mockk(relaxed = true) {
+        coEvery { getCurrentUser(any()) } returns Resource.Success(currentUser())
+        coEvery { getSessionAccess() } returns Resource.Success(sessionAccess())
     }
 
     private val ability = MutableStateFlow(Ability.EMPTY)
@@ -66,7 +75,30 @@ class LetterListViewModelTest {
     private fun viewModel() = LetterListViewModel(
         getUserLettersUseCase = GetUserLettersUseCase(repository),
         sessionRepository = session,
-        getSessionUseCase = GetSessionUseCase(authRepository),
+        syncSessionUseCase = SyncSessionUseCase(users, session),
+    )
+
+    private fun currentUser() = CurrentUser(
+        user = UserInfo(
+            id = "user-1",
+            name = "Fauzan",
+            nickname = null,
+            email = "fauzan@sekolah.id",
+            image = null,
+            emailVerified = true,
+            active = true,
+            secondaryEmail = null,
+            createdAt = null,
+            updatedAt = null,
+        ),
+        profile = UserProfile.General,
+        type = UserType.STUDENT,
+    )
+
+    private fun sessionAccess(permissions: List<String> = listOf("submit:letter")) = SessionAccess(
+        roles = listOf("Siswa"),
+        permissions = permissions,
+        isHomeroomTeacher = false,
     )
 
     private fun grant(vararg permissions: String) {
@@ -131,14 +163,14 @@ class LetterListViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(false, true), repository.userLetterCalls)
-        coVerify(exactly = 1) { authRepository.getSession() }
+        coVerify(exactly = 1) { users.getCurrentUser(true) }
         assertFalse(vm.uiState.value.isRefreshing)
     }
 
     @Test
     fun `a refreshed session writes its permissions back`() = runTest {
-        coEvery { authRepository.getSession() } returns Resource.Success(
-            sessionResp(permissions = listOf("submit:letter", null, "manage:letter"))
+        coEvery { users.getSessionAccess() } returns Resource.Success(
+            sessionAccess(permissions = listOf("submit:letter", "manage:letter"))
         )
         val vm = viewModel()
         advanceUntilIdle()
@@ -146,13 +178,12 @@ class LetterListViewModelTest {
         vm.refresh()
         advanceUntilIdle()
 
-        // The nulls the DTO allows are dropped before anything is stored.
         coVerify(exactly = 1) { session.savePermissions(listOf("submit:letter", "manage:letter")) }
     }
 
     @Test
     fun `a failed session read leaves the stored permissions alone`() = runTest {
-        coEvery { authRepository.getSession() } returns Resource.Error("Sesi berakhir")
+        coEvery { users.getCurrentUser(any()) } returns Resource.Error("Sesi berakhir")
         val vm = viewModel()
         advanceUntilIdle()
 

@@ -1,6 +1,7 @@
 package com.android.core.common.user
 
 import com.android.core.common.user.mapper.CurrentUserMapper
+import com.android.core.common.user.mapper.SessionAccessMapper
 import com.android.core.common.user.mapper.UpdateCurrentUserMapper
 import com.android.core.common.user.mapper.UploadImageMapper
 import com.android.core.common.session.AuthPreferences
@@ -11,6 +12,7 @@ import com.android.core.common.error.ApiError
 import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.common.cache.SessionScopedValue
 import com.android.core.common.user.model.CurrentUser
+import com.android.core.common.user.model.SessionAccess
 import com.android.core.common.user.model.UpdateCurrentUserRequest
 import com.android.core.common.user.model.UploadImage
 import com.android.core.common.user.model.UserType
@@ -73,6 +75,34 @@ class UserRepositoryImpl(
             }
         } catch (e: Exception) {
             Log.e(TAG, "getCurrentUser: exception", e)
+            Resource.Error(e.message ?: UNEXPECTED_ERROR)
+        }
+    }
+
+    /**
+     * Not cached on purpose. The profile above is served from memory for five minutes because it
+     * changes rarely and is read from many screens; this list is read by [SyncSessionUseCase]
+     * alone, and what it wants is exactly the copy the server holds now (SG-65).
+     */
+    override suspend fun getSessionAccess(): Resource<SessionAccess> {
+        return try {
+            val response = retryWithBackoff { apiService.getSessionAccess() }
+
+            if (response.success == true) {
+                val access = SessionAccessMapper.toDomain(response)
+                if (access != null) {
+                    Log.d(TAG, "getSessionAccess: ${access.permissions.size} permissions, roles=${access.roles}")
+                    Resource.Success(access)
+                } else {
+                    Log.w(TAG, "getSessionAccess: parse error, response.result=${response.result}")
+                    Resource.Error(PARSE_ERROR)
+                }
+            } else {
+                Log.w(TAG, "getSessionAccess: API returned success=false, msg=${response.message}")
+                Resource.Error(response.message ?: UNEXPECTED_ERROR)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "getSessionAccess: exception", e)
             Resource.Error(e.message ?: UNEXPECTED_ERROR)
         }
     }

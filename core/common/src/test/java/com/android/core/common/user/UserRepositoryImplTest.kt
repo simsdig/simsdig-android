@@ -9,11 +9,13 @@ import com.android.core.common.user.model.UpdateUserProfile
 import com.android.core.common.user.model.UserType
 import com.android.core.common.user.remote.UserApiService
 import com.android.core.common.user.remote.dto.response.GetCurrentUserResponse
+import com.android.core.common.user.remote.dto.response.GetSessionAccessResponse
 import com.android.core.common.user.remote.dto.response.Profile
 import com.android.core.common.user.remote.dto.response.ProfileStudent
 import com.android.core.common.user.remote.dto.response.ProfileImageResponse
 import com.android.core.common.user.remote.dto.response.Result
 import com.android.core.common.user.remote.dto.response.ResultProfileImage
+import com.android.core.common.user.remote.dto.response.SessionAccessResult
 import com.android.core.common.user.remote.dto.response.User
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -393,6 +395,47 @@ class UserRepositoryImplTest {
 
     // endregion
 
+    // region getSessionAccess
+
+    /**
+     * Never cached, and read past the profile cache on purpose: `SyncSessionUseCase` asks it to
+     * notice a role change made on the web, and a five-minute-old answer would defeat that.
+     */
+    @Test
+    fun `every access read goes to the server, even inside the profile TTL`() = runTest {
+        coEvery { api.getCurrentUser() } returns studentResponse()
+        coEvery { api.getSessionAccess() } returns accessResponse()
+
+        repository.getCurrentUser()
+        val first = repository.getSessionAccess()
+        val second = repository.getSessionAccess()
+
+        assertTrue(first is Resource.Success)
+        assertEquals(listOf("submit:letter", "read:schedule"), second.data?.permissions)
+        coVerify(exactly = 2) { api.getSessionAccess() }
+    }
+
+    @Test
+    fun `an access read that cannot be mapped or reports failure is refused`() = runTest {
+        coEvery { api.getSessionAccess() } returns GetSessionAccessResponse(success = true, result = null)
+        assertEquals("Gagal memproses data", repository.getSessionAccess().message)
+
+        coEvery { api.getSessionAccess() } returns GetSessionAccessResponse(success = false, message = "Unable to authenticate you.")
+        assertEquals("Unable to authenticate you.", repository.getSessionAccess().message)
+    }
+
+    @Test
+    fun `an offline access read is retried like the profile read`() = runTest {
+        coEvery { api.getSessionAccess() } throws IOException("connection reset") andThen accessResponse()
+
+        val result = repository.getSessionAccess()
+
+        assertTrue(result is Resource.Success)
+        coVerify(exactly = 2) { api.getSessionAccess() }
+    }
+
+    // endregion
+
     // region getUserType
 
     @Test
@@ -418,6 +461,15 @@ class UserRepositoryImplTest {
             type = "STUDENT",
             user = User(id = "u1", name = name, email = "ani@sman1samarinda.sch.id"),
             profile = Profile.Student(ProfileStudent(id = "s1", userId = "u1")),
+        ),
+    )
+
+    private fun accessResponse() = GetSessionAccessResponse(
+        success = true,
+        result = SessionAccessResult(
+            roles = listOf("Siswa"),
+            permissions = listOf("submit:letter", "read:schedule"),
+            isHomeroomTeacher = false,
         ),
     )
 

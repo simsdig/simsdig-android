@@ -7,11 +7,9 @@ import com.android.core.common.Resource
 import com.android.core.common.SchoolProvider
 import com.android.core.common.access.Ability
 import com.android.core.common.session.AuthPreferences
-import com.android.core.common.session.GetSessionUseCase
+import com.android.core.common.session.SyncSessionUseCase
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.SignOutUseCase
-import com.android.core.common.session.model.SessionResp
-import com.android.core.common.session.model.UserAuth
 import com.android.core.common.settings.GetSchoolSettingsUseCase
 import com.android.core.common.settings.SchoolSettings
 import com.android.core.common.user.GetCurrentUserUseCase
@@ -65,27 +63,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
 
 // ---- fixtures ----------------------------------------------------------------------------------
-
-fun userAuth(
-    id: String? = "user-1",
-    name: String? = "Fauzan",
-    email: String? = "fauzan@sman1samarinda.sch.id",
-    image: String? = "avatar/user-1.png",
-    permissions: List<String?>? = listOf("submit:attendance"),
-    roles: List<String?>? = listOf("student"),
-) = UserAuth(
-    emailVerified = true,
-    image = image,
-    secondaryEmail = null,
-    permissions = permissions,
-    roles = roles,
-    name = name,
-    active = true,
-    id = id,
-    email = email,
-)
-
-fun sessionResp(user: UserAuth? = userAuth()) = SessionResp(session = null, user = user)
 
 fun currentUser(type: UserType = UserType.STUDENT) = CurrentUser(
     user = UserInfo(
@@ -293,7 +270,7 @@ fun <T> TestScope.record(flow: Flow<T>): List<T> {
  */
 class HomeViewModelHarness {
 
-    val getSessionUseCase = mockk<GetSessionUseCase>()
+    val syncSessionUseCase = mockk<SyncSessionUseCase>()
     val signOutUseCase = mockk<SignOutUseCase>()
     val sessionRepository = mockk<SessionRepository>(relaxed = true)
     val getCurrentUserUseCase = mockk<GetCurrentUserUseCase>()
@@ -309,7 +286,7 @@ class HomeViewModelHarness {
     /** What `observeUserProfile` watches — the only writer of `userProfile` in the state. */
     val userProfileFlow = MutableStateFlow<String?>(null)
 
-    var sessionAnswer: () -> Resource<SessionResp> = { Resource.Success(sessionResp()) }
+    var sessionAnswer: () -> Resource<CurrentUser> = { Resource.Success(currentUser()) }
     var currentUserAnswer: () -> Flow<Resource<CurrentUser>> =
         { flowOf(Resource.Loading(), Resource.Success(currentUser())) }
     var attendanceAnswer: () -> Flow<Resource<AttendanceConfig>> =
@@ -344,8 +321,8 @@ class HomeViewModelHarness {
         coEvery { sessionRepository.getCachedUserEmail() } returns "fauzan@sman1samarinda.sch.id"
         coEvery { sessionRepository.getCachedUserType() } returns "STUDENT"
 
-        coEvery { getSessionUseCase() } answers { sessionAnswer() }
-        coEvery { signOutUseCase(any()) } returns Resource.Success(true)
+        coEvery { syncSessionUseCase(any()) } answers { sessionAnswer() }
+        coEvery { signOutUseCase() } returns Resource.Success(true)
         every { getCurrentUserUseCase(any()) } answers { currentUserAnswer() }
         every { getAttendanceConfigUseCase() } answers {
             attendanceCalls += Unit
@@ -367,7 +344,7 @@ class HomeViewModelHarness {
     }
 
     fun create(): HomeViewModel = HomeViewModel(
-        getSessionUseCase = getSessionUseCase,
+        syncSessionUseCase = syncSessionUseCase,
         signOutUseCase = signOutUseCase,
         sessionRepository = sessionRepository,
         getCurrentUserUseCase = getCurrentUserUseCase,
