@@ -8,9 +8,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 private const val TAG = "FcmToken"
 
 /**
- * This device's current FCM registration token, or null when Firebase cannot produce one —
- * no `google-services.json` for this build (which is the case on the `development` flavor), Play
- * Services missing on the handset, or the network refusing the registration call.
+ * This device's current FCM registration token, or null when Firebase cannot produce one — no
+ * `google-services.json` client for this build, Play Services missing on the handset, or the
+ * network refusing the registration call. Both flavors are registered since SG-4, so on a phone
+ * with Play Services a null here is worth a look at the log.
  *
  * Null is a normal answer, not an error: every caller is best-effort and simply registers nothing.
  * Bridged by hand instead of pulling in `kotlinx-coroutines-play-services` for one `Task`.
