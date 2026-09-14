@@ -111,6 +111,8 @@ pipeline {
                     }
                 }
             }
+
+            post { failure { noteFailedStage() } }
         }
 
         stage('Pipeline') {
@@ -132,6 +134,8 @@ pipeline {
                     steps {
                         sh './gradlew :koverXmlReportCoverage'
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // Kover measures developmentDebug, so the auth tests that branch on IS_DEVELOPMENT
@@ -143,6 +147,8 @@ pipeline {
                     steps {
                         sh './gradlew testProductionDebugUnitTest'
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // Both tasks, deliberately. `lint<Flavor>Debug` exists ONLY in the three modules
@@ -156,6 +162,8 @@ pipeline {
                     steps {
                         sh "./gradlew lint lint${env.FLAVOR_TASK}Debug"
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // Root-level, not :app-only, so the two flavored libraries are assembled as well.
@@ -165,6 +173,8 @@ pipeline {
                     steps {
                         sh "./gradlew assemble${env.FLAVOR_TASK}Debug"
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // The variant that actually ships, compiled on every push and pull request rather
@@ -179,6 +189,8 @@ pipeline {
                     steps {
                         sh "./gradlew assemble${env.FLAVOR_TASK}Release"
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // Both gates below run on pull requests only, to develop and to main alike.
@@ -230,6 +242,8 @@ fi
 '''
                                 }
                             }
+
+                            post { failure { noteFailedStage() } }
                         }
 
                         // printChangelogSection fails hard when there is no block for this
@@ -241,6 +255,8 @@ fi
                             steps {
                                 sh './gradlew -q printChangelogSection'
                             }
+
+                            post { failure { noteFailedStage() } }
                         }
                     }
                 }
@@ -290,7 +306,10 @@ export PLAY_TRACK=alpha
 ./gradlew publishProductionReleaseBundle
 '''
                         }
+                        notePublished('Play alpha ')
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 stage('Promote the alpha artifact to production') {
@@ -348,7 +367,10 @@ export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
   --release-status completed
 '''
                         }
+                        notePublished('Play production, tag v')
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // The build history is always written on develop, including for builds that came
@@ -421,6 +443,8 @@ git push "$REMOTE" HEAD:develop || {
 '''
                         }
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // Re-running a build is normal. An overwritten tag would make the release history
@@ -502,6 +526,8 @@ fi
 '''
                         }
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
             }
         }
@@ -675,6 +701,12 @@ def notifyDiscord(String credentialsId) {
         fields << '{"name":"Branch","value":' + jsonString(where) + ',"inline":true}'
         fields << '{"name":"Flavor","value":' + jsonString(discordSafe(env.FLAVOR)) + ',"inline":true}'
         fields << '{"name":"Took","value":' + jsonString(took) + ',"inline":true}'
+        if (env.FAILED_STAGE) {
+            fields << '{"name":"Failed stage","value":' + jsonString(env.FAILED_STAGE) + ',"inline":true}'
+        }
+        if (env.PUBLISHED) {
+            fields << '{"name":"Published","value":' + jsonString(env.PUBLISHED) + ',"inline":true}'
+        }
         fields << '{"name":"Commit","value":' + jsonString(discordSafe(sha) + ' - ' + clip(discordSafe(subject), 200)) + ',"inline":false}'
         fields << '{"name":"Author","value":' + jsonString(discordSafe(author)) + ',"inline":true}'
         if (env.CHANGE_URL) {
@@ -705,6 +737,24 @@ def notifyDiscord(String credentialsId) {
         // Discord outage or a mistyped credential ID must not colour the build.
         echo "WARNING: could not send the Discord notification: ${err}"
     }
+}
+
+// Declarative Pipeline keeps no record of which stage failed, so every leaf stage reports
+// itself from its own post { failure }. A parent stage's post runs after its children's, so
+// the leaf writes first and the parents find the answer already taken.
+def noteFailedStage() {
+    if (!env.FAILED_STAGE) {
+        env.FAILED_STAGE = env.STAGE_NAME
+    }
+}
+
+// What a develop or main build put on Play, read from the tree that was just uploaded or
+// promoted: "Play alpha 2.1.2 (185)", or "Play production, tag v2.1.2 (185)". Called only
+// after the Gradle task succeeded, so a failed upload never claims a version.
+def notePublished(String where) {
+    def version = sh(returnStdout: true, script: './gradlew -q printAppVersion | tail -n 1').trim()
+    def parts = version.split(' ')
+    env.PUBLISHED = parts.size() >= 2 ? "${where}${parts[0]} (${parts[1]})" : "${where}${version}"
 }
 
 // Discord rejects an embed field whose value is the empty string, so everything that
