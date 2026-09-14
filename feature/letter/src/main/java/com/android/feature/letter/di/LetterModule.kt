@@ -45,7 +45,7 @@ val letterModule = module {
     viewModel { LetterListViewModel(get(), get(), get()) }
     viewModel { LetterDetailViewModel(get(), get(), get()) }
     viewModel {
-        LetterCreateViewModel(get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")))
+        LetterCreateViewModel(get(), get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")))
     }
     viewModel {
         LetterReviseViewModel(get(), get(), get(), get(), get(named("uploadOkHttpClient")))

@@ -3,10 +3,10 @@ package com.android.feature.profile.ui.main
 import com.android.core.common.Resource
 import com.android.core.common.SchoolProvider
 import com.android.core.common.session.SessionRepository
+import com.android.core.common.oauth.OAuthSessionManager
 import com.android.core.common.session.SignOutUseCase
 import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.core.common.user.model.UserType
-import com.android.feature.profile.FakeAuthRepository
 import com.android.feature.profile.FakePushTokenLifecycle
 import com.android.feature.profile.FakeUserRepository
 import com.android.feature.profile.currentUser
@@ -41,7 +41,13 @@ class ProfileViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val users = FakeUserRepository()
-    private val auth = FakeAuthRepository()
+    /**
+     * The OAuth session, mocked rather than faked: what a sign-out has to do to it — hand the
+     * refresh token back and drop the pair — is [OAuthSessionManager]'s own business and is pinned
+     * in :core:common. What matters here is that confirming is what calls it, and cancelling is
+     * not.
+     */
+    private val oauthSession = mockk<OAuthSessionManager>(relaxed = true)
     private val push = FakePushTokenLifecycle()
     private val session = mockk<SessionRepository>(relaxed = true)
     private val storedProfileImage = MutableStateFlow<String?>(null)
@@ -220,7 +226,7 @@ class ProfileViewModelTest {
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.showLogoutDialog)
-        assertEquals("nothing may be signed out until it is confirmed", 0, auth.signOutCalls)
+        coVerify(exactly = 0) { oauthSession.signOut() }
         coVerify(exactly = 0) { session.clearSession() }
     }
 
@@ -239,11 +245,12 @@ class ProfileViewModelTest {
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.showLogoutDialog)
-        assertEquals(1, auth.signOutCalls)
+        coVerify(exactly = 1) { oauthSession.signOut() }
         assertEquals("the device token is deleted while the bearer is still valid", 1, push.signedOutCalls)
         assertEquals("the cached user must not outlive the session", 1, users.cacheCleared)
         coVerify(exactly = 1) { session.clearSession() }
-        coVerify(exactly = 1) { session.clearBaseUrl() }
+        // The school outlives the session on purpose (SG-4): the picker preselects it next time.
+        coVerify(exactly = 0) { session.clearBaseUrl() }
         assertNull(SchoolProvider.getCurrentBaseUrl())
         assertEquals(listOf(ProfileEffect.NavigateToLogin), effects)
         assertFalse(vm.uiState.value.isLoggingOut)
@@ -275,7 +282,7 @@ class ProfileViewModelTest {
     private fun TestScope.loaded(): ProfileViewModel {
         val vm = ProfileViewModel(
             sessionRepository = session,
-            signOutUseCase = SignOutUseCase(auth, users, push),
+            signOutUseCase = SignOutUseCase(oauthSession, users, push),
             getCurrentUserUseCase = GetCurrentUserUseCase(users),
         )
         advanceUntilIdle()

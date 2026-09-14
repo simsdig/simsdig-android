@@ -12,7 +12,9 @@ android {
     // Auth carries flavor-specific config (IS_DEVELOPMENT / STAGING_BASE_URL / LOCAL_BASE_URL)
     // consumed by the school picker and the splash/login ViewModels — mirrors :app /
     // :core:network / :data. The shared "environment" dimension lets :app's development/production
-    // variants resolve the matching auth variant.
+    // variants resolve the matching auth variant. IS_DEVELOPMENT is also what decides where the
+    // school list comes from (SG-4): the central host on production, the two servers named below on
+    // development.
     flavorDimensions += "environment"
     productFlavors {
         create("development") {
@@ -24,16 +26,12 @@ android {
             // Plain http, and reachable only from inside the network — see the cleartext opt-in in
             // app/src/development/AndroidManifest.xml.
             buildConfigField("String", "LOCAL_BASE_URL", "\"http://10.2.0.6:3000/\"")
-            // WEB OAuth client ID (Google Cloud project 175468438411) used as serverClientId so the
-            // Google ID token's audience is trusted by the backend. Same value for both flavors.
-            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"175468438411-icplvpdhmedl7n0lkm3fp62glpg27bhg.apps.googleusercontent.com\"")
         }
         create("production") {
             dimension = "environment"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "false")
             buildConfigField("String", "STAGING_BASE_URL", "\"\"")
             buildConfigField("String", "LOCAL_BASE_URL", "\"\"")
-            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"175468438411-icplvpdhmedl7n0lkm3fp62glpg27bhg.apps.googleusercontent.com\"")
         }
     }
 
@@ -41,7 +39,7 @@ android {
         buildConfig = true
     }
 
-    // The three auth ViewModels trace the sign-in through android.util.Log, whose stub in the JVM
+    // Both auth ViewModels trace the sign-in through android.util.Log, whose stub in the JVM
     // unit-test android.jar throws "not mocked" on every call. Returning defaults instead turns
     // those calls into no-ops, so a test can follow the flow without standing up the platform
     // logger. Same reason as :core:common.
@@ -76,11 +74,8 @@ dependencies {
     // Image loading
     implementation(libs.bundles.coil)
 
-    // Networking — reuse the shared Retrofit/OkHttp/Gson via Koin qualifiers (no :data / :core:network dep)
-    implementation(libs.bundles.retrofit)
-
-    // Credential Manager — native Google sign-in (obtain a Google ID token)
-    implementation(libs.bundles.credential.manager)
+    // Chrome Custom Tabs — the system browser hosts the OAuth2 sign-in page (SG-4)
+    implementation(libs.androidx.browser)
 
     // Lottie — animated login scenery (mascots, sky, stars/leaf)
     implementation(libs.lottie.compose)

@@ -2,37 +2,29 @@ package com.android.core.common.session
 
 import com.android.core.common.AuthTokenProvider
 import com.android.core.common.access.Ability
+import com.android.core.common.oauth.TokenStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import okhttp3.OkHttpClient
 
 class SessionRepositoryImpl(
     private val authPreferences: AuthPreferences,
+    private val tokenStore: TokenStore,
     private val okHttpClient: OkHttpClient
 ) : SessionRepository {
 
     override suspend fun getToken(): String? {
-        return authPreferences.getToken()
+        return tokenStore.load()?.accessToken
     }
 
-    override suspend fun saveToken(token: String) {
-        AuthTokenProvider.setToken(token)
-        authPreferences.saveToken(token)
-    }
-
-    override suspend fun saveSession(
-        token: String,
-        sessionData: String?,
+    override suspend fun saveIdentity(
         userId: String?,
         userName: String?,
         userEmail: String?,
         userProfile: String?,
         userType: String?
     ) {
-        AuthTokenProvider.setToken(token)
-        authPreferences.saveSession(
-            token = token,
-            sessionData = sessionData,
+        authPreferences.saveIdentity(
             userId = userId,
             userName = userName,
             userEmail = userEmail,
@@ -41,8 +33,17 @@ class SessionRepositoryImpl(
         )
     }
 
+    /**
+     * Drops everything this device knows about the person who was signed in.
+     *
+     * The tokens go with it. They are the session since SG-4, and leaving them behind would let the
+     * next request mint a new access token for an account the app has just forgotten. The
+     * connection pool is evicted last so no socket carries the old credential's TLS session into
+     * the next sign-in.
+     */
     override suspend fun clearSession() {
         AuthTokenProvider.setToken(null)
+        tokenStore.clear()
         authPreferences.clear()
         okHttpClient.connectionPool.evictAll()
     }

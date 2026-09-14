@@ -2,6 +2,7 @@ package com.android.feature.letter.data.repository
 
 import com.android.core.common.Resource
 import com.android.core.common.cache.SessionScopedValue
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.feature.letter.data.mapper.LetterMapper
 import com.android.feature.letter.data.remote.LetterApiService
 import com.android.feature.letter.domain.model.CreateLetter
@@ -25,8 +26,14 @@ class LetterRepositoryImpl(
             val response = apiService.createLetter(request)
 
             if (!response.isSuccessful) {
-                val msg = response.errorBody()?.string()
-                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
+                // Decomposed rather than flattened: a refusal naming `recipientIds` — "Minimal
+                // harus ada 1 orang selain pemohon" (`E-350016`) — belongs under that field, not
+                // in a toast floating over the whole form.
+                val envelope = ApiErrorEnvelope.parse(response.errorBody()?.string())
+                return Resource.Error(
+                    message = envelope.displayMessage(ErrorMessages.httpError(response.code())),
+                    fieldErrors = envelope.toFieldErrors()
+                )
             }
 
             val body = response.body()
@@ -155,8 +162,12 @@ class LetterRepositoryImpl(
             val response = apiService.updateLetter(letterId, request)
 
             if (!response.isSuccessful) {
-                val msg = response.errorBody()?.string()
-                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
+                // Same decomposition as create — a resubmit is refused by the same field rules.
+                val envelope = ApiErrorEnvelope.parse(response.errorBody()?.string())
+                return Resource.Error(
+                    message = envelope.displayMessage(ErrorMessages.httpError(response.code())),
+                    fieldErrors = envelope.toFieldErrors()
+                )
             }
 
             val body = response.body()

@@ -105,9 +105,6 @@ class ApiErrorEnvelopeTest {
     @Test
     fun `only the session-dead codes force a re-login`() {
         assertTrue(
-            ApiErrorEnvelope.parse(body("""{ "code": "E-100003", "field": "_root", "message": "x" }""")).forcesReLogin,
-        )
-        assertTrue(
             ApiErrorEnvelope.parse(body("""{ "code": "E-100013", "field": "_root", "message": "x" }""")).forcesReLogin,
         )
         // A wrong current password, an email already taken, a device already signed out: ordinary
@@ -121,10 +118,21 @@ class ApiErrorEnvelopeTest {
         }
     }
 
+    /**
+     * The code an expired OAuth access token comes back as. Ending the session on it is what made a
+     * token refresh impossible before SG-4; it is the authenticator's to answer now, by refreshing.
+     */
+    @Test
+    fun `an unauthenticated response is a refresh, not a dead session`() {
+        assertFalse(
+            ApiErrorEnvelope.parse(body("""{ "code": "E-100003", "field": "_root", "message": "x" }""")).forcesReLogin,
+        )
+    }
+
     @Test
     fun `the old CR- prefix still counts as the same session-dead code`() {
         assertTrue(
-            ApiErrorEnvelope.parse(body("""{ "code": "CR-100003", "field": "_root", "message": "x" }""")).forcesReLogin,
+            ApiErrorEnvelope.parse(body("""{ "code": "CR-100013", "field": "_root", "message": "x" }""")).forcesReLogin,
         )
     }
 

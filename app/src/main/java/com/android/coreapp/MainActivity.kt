@@ -13,6 +13,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import com.android.core.designsystem.components.toast.GlobalToast
+import com.android.core.common.oauth.OAuthCallbackEvent
 import com.android.core.notification.push.PushNavigationEvent
 import com.android.core.notification.push.PushPayload
 import com.android.coreapp.ui.components.permission.NotificationPermissionRequester
@@ -31,6 +32,7 @@ class MainActivity : ComponentActivity() {
         // A tap that started the app cold. Read before setContent so the nav graph's collector,
         // which is what actually navigates, finds it already queued.
         handlePushIntent(intent)
+        handleOAuthCallback(intent)
         setContent {
             val themeViewModel: ThemeViewModel = koinViewModel()
             val themeMode by themeViewModel.themeMode.collectAsState()
@@ -65,6 +67,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handlePushIntent(intent)
+        handleOAuthCallback(intent)
     }
 
     /**
@@ -78,5 +81,23 @@ class MainActivity : ComponentActivity() {
         val message = PushPayload.fromIntent(intent) ?: return
         PushPayload.consume(intent)
         PushNavigationEvent.emit(message)
+    }
+
+    /**
+     * Hands the OAuth callback link to [OAuthCallbackEvent], which the sign-in flow collects.
+     *
+     * This is the only place `intent.data` is read. The browser returns through the verified App
+     * Link on `simsdig.janjianaja.net`, and `singleTask` routes it to [onNewIntent] rather than to
+     * a second instance, which is also what clears the Custom Tab off the top of the task.
+     *
+     * The link is consumed on the way through, exactly as the push payload is: Android re-delivers
+     * the launch Intent on every configuration change, and a code left on it would be re-exchanged
+     * on each recreation. Nothing is validated here — the collector matches it against the `state`
+     * this device sent before it believes a word of it.
+     */
+    private fun handleOAuthCallback(intent: Intent?) {
+        val link = intent?.data?.toString() ?: return
+        intent.data = null
+        OAuthCallbackEvent.emit(link)
     }
 }

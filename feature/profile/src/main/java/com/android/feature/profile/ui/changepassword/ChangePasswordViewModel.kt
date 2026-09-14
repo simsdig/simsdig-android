@@ -2,10 +2,8 @@ package com.android.feature.profile.ui.changepassword
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.core.common.AuthTokenProvider
 import com.android.core.common.Resource
 import com.android.core.common.session.ChangePasswordUseCase
-import com.android.core.common.session.SessionRepository
 import com.android.feature.profile.ui.changepassword.ChangePasswordUiState.Companion.MIN_PASSWORD_LENGTH
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,8 +13,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 class ChangePasswordViewModel(
-    private val changePasswordUseCase: ChangePasswordUseCase,
-    private val sessionRepository: SessionRepository
+    private val changePasswordUseCase: ChangePasswordUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChangePasswordUiState())
@@ -50,10 +47,6 @@ class ChangePasswordViewModel(
         }
     }
 
-    fun onToggleRevokeOtherSessions(value: Boolean) {
-        _uiState.update { it.copy(revokeOtherSessions = value) }
-    }
-
     fun onToggleCurrentVisibility() {
         _uiState.update { it.copy(showCurrentPassword = !it.showCurrentPassword) }
     }
@@ -80,22 +73,15 @@ class ChangePasswordViewModel(
 
             val result = changePasswordUseCase(
                 currentPassword = state.currentPassword,
-                newPassword = state.newPassword,
-                revokeOtherSessions = state.revokeOtherSessions
+                newPassword = state.newPassword
             )
 
             _uiState.update { it.copy(isSubmitting = false) }
 
             when (result) {
-                is Resource.Success -> {
-                    // Persist the rotated token (if any) to BOTH the in-memory cache and DataStore so
-                    // AuthInterceptor uses the new token immediately and the session survives a revoke.
-                    result.data?.let { newToken ->
-                        sessionRepository.saveToken(newToken)
-                        AuthTokenProvider.setToken(newToken)
-                    }
-                    _effect.trySend(ChangePasswordEffect.Success)
-                }
+                // Nothing to store: Core's route keeps this session and ends the others, so the
+                // access token in hand is still the right one.
+                is Resource.Success -> _effect.trySend(ChangePasswordEffect.Success)
 
                 is Resource.Error ->
                     _effect.trySend(ChangePasswordEffect.ShowError(result.message ?: GENERIC_ERROR))

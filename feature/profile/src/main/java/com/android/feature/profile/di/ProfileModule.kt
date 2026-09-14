@@ -29,8 +29,9 @@ val profileModule = module {
         SettingsViewModel(get(), get())
     }
 
-    // Change-password ViewModel — uses the shared kernel's ChangePasswordUseCase + SessionRepository.
+    // Change-password ViewModel — uses the shared kernel's ChangePasswordUseCase. Nothing to store
+    // afterwards since SG-4: Core's route keeps the calling session alive.
     viewModel {
-        ChangePasswordViewModel(get(), get())
+        ChangePasswordViewModel(get())
     }
 }

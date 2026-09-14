@@ -1,0 +1,471 @@
+package com.android.feature.cbt.ui.examrunner
+
+import com.android.core.common.Resource
+import com.android.feature.cbt.ExamRunnerHarness
+import com.android.feature.cbt.appSwitchResult
+import com.android.feature.cbt.domain.model.ExamAttemptStatus
+import com.android.feature.cbt.domain.model.ExamIntegrityFinding
+import com.android.feature.cbt.domain.model.ExamIntegritySignal
+import com.android.feature.cbt.examAttemptDetail
+import com.android.feature.cbt.examDetail
+import com.android.feature.cbt.question
+import com.android.feature.cbt.record
+import com.android.feature.cbt.runnerTest
+import com.android.feature.cbt.settle
+import com.android.feature.cbt.settleAfter
+import com.android.feature.cbt.util.ExamLocation
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * The three things watching a student mid-exam: the app-switch counter (AND-51/AND-59), the device
+ * integrity monitor (AND-64/65/66) and the mock-location check (AND-59).
+ *
+ * They react in deliberately different ways, and that is most of what is pinned here. An app-switch
+ * lock is scored server-side, so the runner leaves for the result screen and "Selesai Ujian" goes
+ * away with it. An integrity finding and a spoofed position are client-side only — CR-539's
+ * violation endpoint records evidence and never touches the attempt's status — so the attempt stays
+ * open server-side, answering stops, and handing in stays available. Treating those two the same
+ * would strand a student's saved answers unsubmitted.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ExamRunnerIntegrityTest {
+
+    private val harness = ExamRunnerHarness()
+    private val repository = harness.repository
+
+    @Before
+    fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    // ---- leaving the app -------------------------------------------------------------------------
+
+    /**
+     * One violation per leave. A single departure can dispatch several ON_STOPs — an activity
+     * recreate, an OEM's overview animation — and each report increments a counter that locks
+     * someone out of their exam, so a second report waits for an actual return *and* for the
+     * coalescing window to pass.
+     */
+    @Test
+    fun `one departure is reported once, however many times ON_STOP fires`() = harness.runnerTest {
+        val vm = loadedRunner()
+
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppBackgrounded()
+        settle()
+
+        assertEquals(listOf("attempt-1"), repository.appSwitchCalls)
+    }
+
+    @Test
+    fun `a return to the exam is not enough on its own — the coalescing window has to pass too`() =
+        harness.runnerTest {
+            val vm = loadedRunner()
+
+            vm.onAppBackgrounded()
+            settle()
+            vm.onAppForegrounded()
+            vm.onAppBackgrounded()
+            settle()
+
+            assertEquals("a stop-start-stop flicker is one leave", 1, repository.appSwitchCalls.size)
+
+            harness.elapsedRealtimeMs += 1_500
+            vm.onAppBackgrounded()
+            settle()
+
+            assertEquals(2, repository.appSwitchCalls.size)
+        }
+
+    @Test
+    fun `a genuine second departure after the window is reported`() = harness.runnerTest {
+        val vm = loadedRunner()
+
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+        harness.elapsedRealtimeMs += 30_000
+        vm.onAppBackgrounded()
+        settle()
+
+        assertEquals(2, repository.appSwitchCalls.size)
+    }
+
+    @Test
+    fun `nothing is reported while the attempt is still loading`() = harness.runnerTest {
+        repository.attemptInFlight = CompletableDeferred()
+        val vm = harness.started()
+        settle()
+
+        vm.onAppBackgrounded()
+        settle()
+
+        assertTrue(repository.appSwitchCalls.isEmpty())
+    }
+
+    @Test
+    fun `nothing is reported once the paper is locked`() = harness.runnerTest {
+        repository.attemptAnswer = {
+            Resource.Success(examAttemptDetail(status = ExamAttemptStatus.SUBMITTED))
+        }
+        val vm = harness.started()
+        settle()
+
+        vm.onAppBackgrounded()
+        settle()
+
+        assertTrue(repository.appSwitchCalls.isEmpty())
+    }
+
+    /**
+     * A no-op response — the exam has `enforceIntegrity` off, so the server counted nothing — leaves
+     * the count where it was, and that is exactly how the runner tells the two apart. Warning on it
+     * would put a violation toast over a live exam that recorded no violation.
+     */
+    @Test
+    fun `a report that did not move the count raises no warning`() = harness.runnerTest {
+        repository.appSwitchAnswer = { Resource.Success(appSwitchResult(appSwitchCount = 0, remainingWarnings = 3)) }
+        val vm = loadedRunner()
+        val effects = record(vm.effect)
+
+        vm.onAppBackgrounded()
+        settle()
+
+        assertTrue(effects.filterIsInstance<ExamRunnerEffect.ShowAppSwitchWarning>().isEmpty())
+        assertEquals(0, vm.uiState.value.appSwitchCount)
+    }
+
+    @Test
+    fun `a report that moved the count warns with the warnings left`() = harness.runnerTest {
+        repository.appSwitchAnswer = { Resource.Success(appSwitchResult(appSwitchCount = 1, remainingWarnings = 2)) }
+        val vm = loadedRunner()
+        val effects = record(vm.effect)
+
+        vm.onAppBackgrounded()
+        settle()
+
+        assertEquals(
+            listOf(ExamRunnerEffect.ShowAppSwitchWarning("Pelanggaran terdeteksi! Sisa peringatan: 2.")),
+            effects,
+        )
+        assertEquals(1, vm.uiState.value.appSwitchCount)
+    }
+
+    @Test
+    fun `the last warning before the lock says so instead of counting down to zero`() =
+        harness.runnerTest {
+            repository.appSwitchAnswer = {
+                Resource.Success(appSwitchResult(appSwitchCount = 2, remainingWarnings = 0))
+            }
+            val vm = loadedRunner()
+            val effects = record(vm.effect)
+
+            vm.onAppBackgrounded()
+            settle()
+
+            assertEquals(
+                listOf(
+                    ExamRunnerEffect.ShowAppSwitchWarning(
+                        "Pelanggaran terakhir! Ujian otomatis terkunci jika terulang.",
+                    ),
+                ),
+                effects,
+            )
+        }
+
+    /**
+     * Reaching the limit is scored exactly like a normal submit server-side, so the runner stops the
+     * clock and routes away just as its own submit path does — with `locked = true`, so the result
+     * screen shows a lockout rather than a finish.
+     */
+    @Test
+    fun `reaching the limit routes to a locked result and stops every loop`() = harness.runnerTest {
+        repository.appSwitchAnswer = {
+            Resource.Success(appSwitchResult(appSwitchCount = 3, remainingWarnings = 0, locked = true))
+        }
+        val vm = loadedRunner()
+        val effects = record(vm.effect)
+
+        vm.onAppBackgrounded()
+        settle()
+
+        assertEquals(
+            listOf(ExamRunnerEffect.NavigateToResult("exam-1", "attempt-1", locked = true)),
+            effects,
+        )
+        assertTrue(vm.uiState.value.isAppSwitchLocked)
+        assertFalse("a locked attempt is already scored — there is nothing to hand in", vm.uiState.value.canFinish)
+
+        val pollsSoFar = repository.micStateCalls.size
+        settleAfter(600_000)
+        assertEquals(pollsSoFar, repository.micStateCalls.size)
+    }
+
+    @Test
+    fun `a failed app-switch report is swallowed rather than shown over live exam content`() =
+        harness.runnerTest {
+            repository.appSwitchAnswer = { Resource.Error("Terjadi kesalahan server") }
+            val vm = loadedRunner()
+            val effects = record(vm.effect)
+
+            vm.onAppBackgrounded()
+            settle()
+
+            assertTrue(effects.isEmpty())
+            assertNull(vm.uiState.value.error)
+            assertFalse(vm.uiState.value.isLocked)
+        }
+
+    // ---- device integrity ------------------------------------------------------------------------
+
+    /**
+     * Monitoring needs both halves: the attempt, to know it is IN_PROGRESS and worth reporting on,
+     * and the exam, to know whether a finding blocks. Starting on whichever landed first would let
+     * the very first emission — the runner's own re-check — be judged against a default
+     * `enforceIntegrity` of false and then never fire again.
+     */
+    @Test
+    fun `monitoring waits for the exam settings, not just for the attempt`() = harness.runnerTest {
+        repository.examDetailInFlight = CompletableDeferred()
+        harness.integritySignals.tryEmit(listOf(ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING)))
+
+        harness.started()
+        settle()
+        assertTrue("nothing may be judged before enforceIntegrity is known", repository.integrityViolationCalls.isEmpty())
+
+        repository.examDetailInFlight!!.complete(Unit)
+        settle()
+
+        assertEquals(listOf("DEBUGGING"), repository.integrityViolationCalls.map { it.first })
+    }
+
+    @Test
+    fun `a read-only attempt is never monitored — it is already over`() = harness.runnerTest {
+        repository.attemptAnswer = {
+            Resource.Success(examAttemptDetail(status = ExamAttemptStatus.SUBMITTED))
+        }
+        harness.integritySignals.tryEmit(listOf(ExamIntegrityFinding(ExamIntegritySignal.ROOT)))
+
+        harness.started()
+        settle()
+
+        assertTrue(repository.integrityViolationCalls.isEmpty())
+    }
+
+    /**
+     * The monitor re-emits the whole picture on every change — a display unplugged while an
+     * accessibility service stays on re-reports nothing — and each report appends an evidence row
+     * server-side, so a set of what has been seen is what keeps the record honest.
+     */
+    @Test
+    fun `each signal is reported at most once per attempt, however often it is seen`() =
+        harness.runnerTest {
+            loadedRunner()
+
+            harness.integritySignals.tryEmit(listOf(ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING)))
+            settle()
+            harness.integritySignals.tryEmit(
+                listOf(
+                    ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING),
+                    ExamIntegrityFinding(ExamIntegritySignal.EXTERNAL_DISPLAY),
+                ),
+            )
+            settle()
+            harness.integritySignals.tryEmit(listOf(ExamIntegrityFinding(ExamIntegritySignal.EXTERNAL_DISPLAY)))
+            settle()
+
+            assertEquals(
+                listOf("DEBUGGING", "EXTERNAL_DISPLAY"),
+                repository.integrityViolationCalls.map { it.first },
+            )
+        }
+
+    @Test
+    fun `screen recording is reported through the same once-per-attempt gate`() = harness.runnerTest {
+        // It arrives from the runner screen rather than the checker — WindowManager's callback needs
+        // a window — but it must not be able to double-report by coming in on a different door.
+        val vm = loadedRunner()
+
+        vm.onScreenRecordingDetected()
+        settle()
+        vm.onScreenRecordingDetected()
+        settle()
+        harness.integritySignals.tryEmit(listOf(ExamIntegrityFinding(ExamIntegritySignal.SCREEN_RECORDING)))
+        settle()
+
+        assertEquals(listOf("SCREEN_RECORDING"), repository.integrityViolationCalls.map { it.first })
+    }
+
+    @Test
+    fun `the evidence carries what tripped the signal, not just the signal`() = harness.runnerTest {
+        loadedRunner()
+
+        harness.integritySignals.tryEmit(
+            listOf(
+                ExamIntegrityFinding(
+                    ExamIntegritySignal.ACCESSIBILITY_SERVICE,
+                    detail = "com.example.remote/.RemoteService",
+                ),
+            ),
+        )
+        settle()
+
+        assertEquals(
+            "ACCESSIBILITY_SERVICE" to "com.example.remote/.RemoteService",
+            repository.integrityViolationCalls.single(),
+        )
+    }
+
+    /**
+     * With `enforceIntegrity` off the endpoint stores nothing and the exam carries on untouched, but
+     * the report still goes out — the evidence trail is what the committee reads either way, and
+     * only the refusal is withheld.
+     */
+    @Test
+    fun `a finding on an exam that does not enforce integrity is reported but never blocks`() =
+        harness.runnerTest {
+            val vm = loadedRunner()
+            val effects = record(vm.effect)
+
+            harness.integritySignals.tryEmit(listOf(ExamIntegrityFinding(ExamIntegritySignal.EXTERNAL_DISPLAY)))
+            settle()
+
+            assertEquals(1, repository.integrityViolationCalls.size)
+            assertNull(vm.uiState.value.integrityBlock)
+            assertFalse(vm.uiState.value.isLocked)
+            assertTrue(effects.isEmpty())
+        }
+
+    @Test
+    fun `a finding on an integrity exam stops answering but leaves the way out open`() =
+        harness.runnerTest {
+            repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+            val vm = loadedRunner()
+            val effects = record(vm.effect)
+
+            harness.integritySignals.tryEmit(listOf(ExamIntegrityFinding(ExamIntegritySignal.ROOT)))
+            settle()
+
+            assertEquals(ExamIntegritySignal.ROOT, vm.uiState.value.integrityBlock?.signal)
+            assertTrue(vm.uiState.value.isLocked)
+            assertTrue(
+                "the attempt is still open server-side, so handing in must stay available",
+                vm.uiState.value.canFinish,
+            )
+            assertEquals(
+                listOf(ExamRunnerEffect.ShowIntegrityBlocked(ExamIntegritySignal.ROOT.message)),
+                effects,
+            )
+        }
+
+    @Test
+    fun `a second finding does not overwrite the one that stopped the attempt`() = harness.runnerTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+        val vm = loadedRunner()
+
+        harness.integritySignals.tryEmit(listOf(ExamIntegrityFinding(ExamIntegritySignal.ROOT)))
+        settle()
+        vm.onScreenRecordingDetected()
+        settle()
+
+        assertEquals(ExamIntegritySignal.ROOT, vm.uiState.value.integrityBlock?.signal)
+    }
+
+    @Test
+    fun `a blocked attempt stops feeding the monitor anything more to judge`() = harness.runnerTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+        loadedRunner()
+
+        harness.integritySignals.tryEmit(listOf(ExamIntegrityFinding(ExamIntegritySignal.ROOT)))
+        settle()
+        harness.integritySignals.tryEmit(listOf(ExamIntegrityFinding(ExamIntegritySignal.EXTERNAL_DISPLAY)))
+        settle()
+
+        assertEquals(listOf("ROOT"), repository.integrityViolationCalls.map { it.first })
+    }
+
+    // ---- a simulated position --------------------------------------------------------------------
+
+    /**
+     * The endpoint takes latitude/longitude and has no field to record a spoof, so the spoofed
+     * position is never sent and the block is client-side — the same posture as an integrity
+     * finding, and for the same reason: the attempt stays open server-side.
+     */
+    @Test
+    fun `a simulated fix on an integrity exam stops the attempt and is never reported`() =
+        harness.runnerTest {
+            repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+            harness.locationAnswer = { ExamLocation(-0.5, 117.1, isMock = true) }
+            val vm = harness.started()
+            val effects = record(vm.effect)
+            settle()
+
+            assertTrue(vm.uiState.value.isMockLocationBlocked)
+            assertTrue("a fabricated position is never sent", repository.locationReportCalls.isEmpty())
+            assertTrue(vm.uiState.value.isLocked)
+            assertTrue("the student still needs a way to hand in what they had", vm.uiState.value.canFinish)
+            assertEquals(1, effects.filterIsInstance<ExamRunnerEffect.ShowIntegrityBlocked>().size)
+        }
+
+    @Test
+    fun `a simulated fix on an ordinary exam is reported like any other position`() =
+        harness.runnerTest {
+            harness.locationAnswer = { ExamLocation(-0.5, 117.1, isMock = true) }
+            val vm = harness.started()
+            settle()
+
+            assertFalse(vm.uiState.value.isMockLocationBlocked)
+            assertEquals(listOf(-0.5 to 117.1), repository.locationReportCalls)
+        }
+
+    @Test
+    fun `no fix at all simply skips the tick`() = harness.runnerTest {
+        harness.locationAnswer = { null }
+        harness.started()
+        settle()
+        settleAfter(300_000)
+
+        assertTrue(repository.locationReportCalls.isEmpty())
+    }
+
+    @Test
+    fun `a live position is re-reported every five minutes`() = harness.runnerTest {
+        harness.locationAnswer = { ExamLocation(-0.5, 117.1) }
+        harness.started()
+        settle()
+
+        assertEquals(1, repository.locationReportCalls.size)
+
+        settleAfter(300_000)
+        assertEquals(2, repository.locationReportCalls.size)
+
+        settleAfter(300_000)
+        assertEquals(3, repository.locationReportCalls.size)
+    }
+
+    /** An IN_PROGRESS attempt with a fix to report, already loaded. */
+    private fun TestScope.loadedRunner(): ExamRunnerViewModel {
+        harness.locationAnswer = { ExamLocation(latitude = -0.5, longitude = 117.1) }
+        repository.attemptAnswer = {
+            Resource.Success(examAttemptDetail(questions = listOf(question(id = "q-1"))))
+        }
+        val vm = harness.started()
+        settle()
+        return vm
+    }
+}

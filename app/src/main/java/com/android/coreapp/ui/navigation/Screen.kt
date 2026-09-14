@@ -4,7 +4,6 @@ sealed class Screen(val route: String){
     // Auth
     object Splash: Screen("splash")
     object SchoolSelection: Screen("school_selection")
-    object Login: Screen("login")
 
     // Dashboard
     object Home: Screen("dashboard")

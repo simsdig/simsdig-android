@@ -97,6 +97,14 @@ class ProfileViewModel(
         performLogout()
     }
 
+    /**
+     * Signs out and returns to the picker, keeping the school this device signed into.
+     *
+     * The stored `school_base_url` is deliberately left behind (SG-4): the picker preselects the
+     * school it names, so the next person to use this phone does not have to find it in the list
+     * again. It is an address, not a credential — [SchoolProvider] is cleared here and every
+     * request is rewritten from disk only after someone signs in again.
+     */
     private fun performLogout() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoggingOut = true) }
@@ -104,13 +112,11 @@ class ProfileViewModel(
                 signOutUseCase()
 
                 sessionRepository.clearSession()
-                sessionRepository.clearBaseUrl()
                 SchoolProvider.setCurrentBaseUrl(null)
 
                 _effect.trySend(ProfileEffect.NavigateToLogin)
             } catch (e: Exception) {
                 sessionRepository.clearSession()
-                sessionRepository.clearBaseUrl()
                 SchoolProvider.setCurrentBaseUrl(null)
                 _effect.trySend(ProfileEffect.NavigateToLogin)
                 _effect.trySend(ProfileEffect.ShowToast("Logout selesai dengan peringatan: ${e.message}"))

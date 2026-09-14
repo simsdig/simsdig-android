@@ -1,0 +1,361 @@
+package com.android.feature.cbt.ui.examstart
+
+import com.android.core.common.Resource
+import com.android.feature.cbt.FakeCbtRepository
+import com.android.feature.cbt.attemptStart
+import com.android.feature.cbt.data.local.CbtDevicePreferences
+import com.android.feature.cbt.data.repository.CbtErrors
+import com.android.feature.cbt.domain.model.ExamIntegrityFinding
+import com.android.feature.cbt.domain.model.ExamIntegritySignal
+import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
+import com.android.feature.cbt.errorBody
+import com.android.feature.cbt.record
+import com.android.feature.cbt.silenceAndroidLog
+import com.android.feature.cbt.util.ExamLocation
+import com.android.feature.cbt.util.ExamStartIntegrityGate
+import com.android.feature.cbt.util.LocationService
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * The passcode screen — the other way into an attempt.
+ *
+ * It runs the same `ExamStartIntegrityGate` and the same once-only token retry as
+ * `ExamDetailViewModel`'s direct-start path, deliberately, so the two cannot drift apart. The same
+ * pairs are asserted on both sides for exactly that reason; what is unique here is the passcode
+ * field itself.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ExamStartViewModelTest {
+
+    private val repository = FakeCbtRepository()
+    private val devicePreferences = mockk<CbtDevicePreferences>()
+    private val locationService = mockk<LocationService>()
+    private val integrityGate = mockk<ExamStartIntegrityGate>()
+
+    @Before
+    fun setUp() {
+        silenceAndroidLog()
+        Dispatchers.setMain(StandardTestDispatcher())
+        coEvery { devicePreferences.getOrCreateDeviceId() } returns "device-1"
+        coEvery { locationService.getCurrentLocation(any()) } returns ExamLocation(-0.5, 117.1)
+        coEvery { integrityGate.clear(any(), any(), any()) } returns cleared()
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun cleared(token: String? = "token-1", signals: List<String> = emptyList()) =
+        ExamStartIntegrityGate.Clearance.Cleared(signals = signals, integrityToken = token)
+
+    private fun started(
+        requireLocation: Boolean = false,
+        enforceIntegrity: Boolean = false,
+    ) = ExamStartViewModel(
+        startExamAttempt = StartExamAttemptUseCase(repository),
+        devicePreferences = devicePreferences,
+        locationService = locationService,
+        integrityGate = integrityGate,
+    ).also { it.start("exam-1", requireLocation, enforceIntegrity) }
+
+    // ---- the passcode field ------------------------------------------------------------------------
+
+    /**
+     * Uppercased here rather than left to the keyboard. Server codes are always uppercase and the
+     * check is a strict string compare, but `KeyboardCapitalization.Characters` only shapes the
+     * on-screen keyboard — a paste, dictation, a hardware keyboard or an IME that ignores the hint
+     * all still deliver lowercase, and would read as "kode akses salah".
+     */
+    @Test
+    fun `a passcode is uppercased whatever way it was entered`() {
+        val vm = started()
+
+        vm.onPasscodeChange("abc123")
+
+        assertEquals("ABC123", vm.uiState.value.passcode)
+    }
+
+    @Test
+    fun `a passcode is truncated at the field's own limit`() {
+        val vm = started()
+
+        vm.onPasscodeChange("a".repeat(100))
+
+        assertEquals(64, vm.uiState.value.passcode.length)
+    }
+
+    @Test
+    fun `retyping clears the error the last attempt left`() = runTest {
+        val vm = started()
+        vm.submit()
+        advanceUntilIdle()
+        assertEquals("Masukkan kode akses ujian", vm.uiState.value.submitError)
+
+        vm.onPasscodeChange("A")
+
+        assertNull(vm.uiState.value.submitError)
+    }
+
+    @Test
+    fun `a blank passcode fails locally and never reaches the gate`() = runTest {
+        val vm = started()
+
+        vm.onPasscodeChange("   ")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals("Masukkan kode akses ujian", vm.uiState.value.submitError)
+        assertFalse(vm.uiState.value.submitting)
+        assertFalse(vm.uiState.value.integrityRecheckable)
+        coVerify(exactly = 0) { integrityGate.clear(any(), any(), any()) }
+        assertTrue(repository.startCalls.isEmpty())
+    }
+
+    // ---- submitting --------------------------------------------------------------------------------
+
+    @Test
+    fun `a passcode start carries the code, the device and the gate's evidence`() = runTest {
+        coEvery { integrityGate.clear(any(), any(), any()) } returns
+            cleared(token = "fresh-token", signals = listOf("DEBUGGING"))
+        val vm = started()
+        val effects = record(vm.effect)
+
+        vm.onPasscodeChange("abc123")
+        vm.submit()
+        advanceUntilIdle()
+
+        val call = repository.startCalls.single()
+        assertEquals("ABC123", call.passcode)
+        assertEquals("device-1", call.deviceId)
+        assertEquals("fresh-token", call.integrityToken)
+        assertEquals(listOf("DEBUGGING"), call.integritySignals)
+        assertEquals(listOf(ExamStartEffect.NavigateToRunner("exam-1", "attempt-1")), effects)
+        assertFalse(vm.uiState.value.submitting)
+    }
+
+    @Test
+    fun `two taps issue one attempt`() = runTest {
+        val vm = started()
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.startCalls.size)
+    }
+
+    @Test
+    fun `a wrong passcode is shown under the field and leaves the code in place`() = runTest {
+        repository.startAnswer = { Resource.Error(CbtErrors.WRONG_PASSCODE) }
+        val vm = started()
+        val effects = record(vm.effect)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(CbtErrors.WRONG_PASSCODE, vm.uiState.value.submitError)
+        assertEquals("ABC123", vm.uiState.value.passcode)
+        assertFalse(vm.uiState.value.submitting)
+        assertTrue(effects.isEmpty())
+    }
+
+    // ---- the location sample, which must not drift from the detail screen's ------------------------
+
+    @Test
+    fun `a location-gated exam sends the fix it happened to get`() = runTest {
+        val vm = started(requireLocation = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { locationService.getCurrentLocation(LocationService.START_TIMEOUT_MS) }
+        assertEquals(-0.5, repository.startCalls.single().latitude!!, 0.0001)
+    }
+
+    @Test
+    fun `an exam that does not ask for a location never looks one up`() = runTest {
+        val vm = started(requireLocation = false)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { locationService.getCurrentLocation(any()) }
+        assertNull(repository.startCalls.single().latitude)
+    }
+
+    @Test
+    fun `no fix is not a refusal here either`() = runTest {
+        coEvery { locationService.getCurrentLocation(any()) } returns null
+        val vm = started(requireLocation = true)
+        val effects = record(vm.effect)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertNull(repository.startCalls.single().latitude)
+        assertEquals(listOf(ExamStartEffect.NavigateToRunner("exam-1", "attempt-1")), effects)
+    }
+
+    // ---- the device-integrity gate -----------------------------------------------------------------
+
+    @Test
+    fun `the gate is told whether this exam enforces integrity, from the nav arg`() = runTest {
+        val vm = started(enforceIntegrity = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        coVerify { integrityGate.clear("exam-1", "device-1", true) }
+    }
+
+    @Test
+    fun `a blocked start never reaches the server and joins every finding`() = runTest {
+        coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
+            listOf(
+                ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING),
+                ExamIntegrityFinding(ExamIntegritySignal.ACCESSIBILITY_SERVICE),
+            ),
+        )
+        val vm = started(enforceIntegrity = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertTrue(repository.startCalls.isEmpty())
+        assertEquals(
+            ExamIntegritySignal.DEBUGGING.message + "\n\n" + ExamIntegritySignal.ACCESSIBILITY_SERVICE.message,
+            vm.uiState.value.submitError,
+        )
+        assertTrue(vm.uiState.value.integrityRecheckable)
+        assertFalse(vm.uiState.value.submitting)
+    }
+
+    @Test
+    fun `a recheck is not offered when any finding is terminal for that device`() = runTest {
+        coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
+            listOf(
+                ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING),
+                ExamIntegrityFinding(ExamIntegritySignal.EMULATOR),
+            ),
+        )
+        val vm = started(enforceIntegrity = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.integrityRecheckable)
+    }
+
+    @Test
+    fun `a recheck re-submits the passcode still in the field with a fresh check`() = runTest {
+        coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
+            listOf(ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING)),
+        )
+        val vm = started(enforceIntegrity = true)
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        coEvery { integrityGate.clear(any(), any(), any()) } returns cleared()
+        vm.recheckIntegrity()
+        advanceUntilIdle()
+
+        assertEquals("ABC123", repository.startCalls.single().passcode)
+        assertNull(vm.uiState.value.submitError)
+        assertFalse(vm.uiState.value.integrityRecheckable)
+    }
+
+    // ---- the Play Integrity token retry --------------------------------------------------------------
+
+    @Test
+    fun `a rejected token is retried once with a freshly minted one`() = runTest {
+        coEvery { integrityGate.clear(any(), any(), any()) } returnsMany
+            listOf(cleared(token = "stale-token"), cleared(token = "fresh-token"))
+        repository.startAnswer = { call ->
+            if (call == 1) Resource.Error(CbtErrors.INTEGRITY_TOKEN_INVALID) else Resource.Success(attemptStart())
+        }
+        val vm = started(enforceIntegrity = true)
+        val effects = record(vm.effect)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(listOf("stale-token", "fresh-token"), repository.startCalls.map { it.integrityToken })
+        assertEquals(listOf("ABC123", "ABC123"), repository.startCalls.map { it.passcode })
+        assertEquals(listOf(ExamStartEffect.NavigateToRunner("exam-1", "attempt-1")), effects)
+    }
+
+    @Test
+    fun `the retry is once only here too`() = runTest {
+        repository.startAnswer = { Resource.Error(CbtErrors.INTEGRITY_TOKEN_INVALID) }
+        val vm = started(enforceIntegrity = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(2, repository.startCalls.size)
+        assertEquals(CbtErrors.INTEGRITY_TOKEN_INVALID, vm.uiState.value.submitError)
+        assertFalse(vm.uiState.value.submitting)
+    }
+
+    /**
+     * The same gap `ExamDetailViewModelTest` documents, at `ExamStartViewModel:160`: the retry is
+     * gated on `==` against a constant the mapper never returns bare, because `attemptStartMessage`
+     * stamps the registry code onto every branch. What is pinned here is the student-visible
+     * outcome, which reads the same whether or not the retry fires — so it stays true once the
+     * comparison is fixed to a head match. See that file's KDoc for the whole reasoning.
+     */
+    @Test
+    fun `a stamped token refusal is shown under the field with its code`() = runTest {
+        val real = CbtErrors.attemptStartMessage(400, errorBody(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE))
+        repository.startAnswer = { Resource.Error(real) }
+        val vm = started(enforceIntegrity = true)
+        val effects = record(vm.effect)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(real, vm.uiState.value.submitError)
+        assertFalse(vm.uiState.value.submitting)
+        assertTrue("no attempt was entered", effects.isEmpty())
+    }
+
+    @Test
+    fun `a device already bound elsewhere is reported as it arrived`() = runTest {
+        repository.startAnswer = { Resource.Error(CbtErrors.DEVICE_CONFLICT) }
+        val vm = started()
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.startCalls.size)
+        assertEquals(CbtErrors.DEVICE_CONFLICT, vm.uiState.value.submitError)
+    }
+}

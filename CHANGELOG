@@ -2,6 +2,124 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 187
+Version Name : 2.1.2
+
+Release 2.1.2 — carrying versionCodes 172 to 186.
+
+- SG-4 Sign in through the system browser instead of the in-app WebView: one Masuk button covers password, Google, Apple and passkey sign-in, the school list comes from the central host so a new school needs no app update, the session renews itself instead of ending mid-task, and the school you picked survives signing out
+- AND-103 Surat: your own name fills in first under "Nama dalam Surat" and cannot be removed; a Surat Tugas or Surat Kustom may name only you, the other letter types ask for at least one more person
+- AND-105 Prestasi: filing or editing an achievement sends only each file's own key for the photo and the certificate, following the same change on the server; nothing changes on screen
+- AND-146..AND-155 Unit tests for Presensi, notifications, Pembelajaran, Ujian, Peminjaman Ruangan, Surat, Ekstrakurikuler, Beranda, Prestasi and the shared core (nothing changes in the app)
+- SG-19, SG-27 Docs and CI: the contributing guide follows the SG standard and every build is announced on Discord (nothing changes in the app)
+
+========================================================
+
+Version Code : 186
+Version Name : 2.1.2
+
+- SG-27 Build and CI: every develop and main build, and every pull request that breaks or recovers, is announced on Discord with its result, branch, duration, the stage that failed and what reached Play (nothing changes in the app)
+
+========================================================
+
+Version Code : 185
+Version Name : 2.1.2
+
+- SG-4 Sign in through the system browser instead of the in-app WebView: the school list now comes from the central host so a new school needs no app update, one Masuk button covers password, Google, Apple and passkey sign-in, the session renews itself instead of ending mid-task, the school you picked survives signing out, and changing your own password moved to the route that accepts an app session; development builds now receive push notifications too
+
+========================================================
+
+Version Code : 184
+Version Name : 2.1.2
+
+- SG-19 Docs: the release and coverage guides moved to the SIMSDIG knowledge base, CONTRIBUTING.md was trimmed to what only this repository knows and now follows the SG issue, commit and PR standard, the PR template was dropped, and the pre-push hook points at the SG project
+
+========================================================
+
+Version Code : 183
+Version Name : 2.1.2
+
+- AND-105 Prestasi: filing or editing an achievement now sends only each file's own key for the photo and the certificate, following the same change on the server; the photo and certificate still show exactly as before
+
+========================================================
+
+Version Code : 182
+Version Name : 2.1.2
+
+- AND-103 Surat: your own name now fills in first under "Nama dalam Surat" and cannot be removed, a Surat Tugas or Surat Kustom may name only you, and the other letter types ask for at least one more person before they can be sent
+
+========================================================
+
+Version Code : 181
+Version Name : 2.1.2
+
+- AND-155 Unit tests for the shared core: what signing out clears and what it deliberately keeps, which profile fields a save can blank and which it leaves untouched, and the messages shown when a password change or an upload is refused (nothing changes in the app)
+
+========================================================
+
+Version Code : 180
+Version Name : 2.1.2
+
+- AND-154 Unit tests for Prestasi: who may edit an achievement and when that permission arrives, how a refused submission is explained field by field, and the retry rules that keep a slow network from filing the same achievement twice (nothing changes in the app)
+
+========================================================
+
+Version Code : 179
+Version Name : 2.1.2
+
+- AND-153 Unit tests for Beranda and the notification inbox: what the app does when a session ends while it is open, the release note shown once after an update, and the inbox's read and delete taps that apply at once and roll back when the server refuses (nothing changes in the app)
+
+========================================================
+
+Version Code : 178
+Version Name : 2.1.2
+
+- AND-152 Unit tests for Ekstrakurikuler: what a pembina's edits send and what they deliberately leave alone, joining a club and what the device remembers of the outcome, and the limits an image must pass before it is uploaded (nothing changes in the app)
+
+========================================================
+
+Version Code : 177
+Version Name : 2.1.2
+
+- AND-151 Unit tests for Surat: what the create and revise forms each demand before they will submit, what a revision keeps from the original letter, and the dates and times shown on a letter and its status history (nothing changes in the app)
+
+========================================================
+
+Version Code : 176
+Version Name : 2.1.2
+
+- AND-150 Unit tests for Peminjaman Ruangan: what the booking form refuses and why, how a clash with an existing booking is explained day by day, and the times a slot is actually sent with (nothing changes in the app)
+
+========================================================
+
+Version Code : 175
+Version Name : 2.1.2
+
+- AND-149 Unit tests for Ujian: telling a reset attempt apart from a dropped connection so a student is never shown the wrong ending, the answer autosave and the submit guards, and the exam status and date mapping (nothing changes in the app)
+
+========================================================
+
+Version Code : 174
+Version Name : 2.1.2
+
+- AND-148 Unit tests for Pembelajaran: resuming a kuis exactly where it was left off, the tugas answer autosave and what it must never overwrite, and the course, materi and kuis data mapping (nothing changes in the app)
+
+========================================================
+
+Version Code : 173
+Version Name : 2.1.2
+
+- AND-147 Unit tests for notifications: push payload parsing and its Intent round-trip, the device token lifecycle across sign-in and sign-out, and the inbox's unread count, error copy and delete rules (nothing changes in the app)
+
+========================================================
+
+Version Code : 172
+Version Name : 2.1.2
+
+- AND-146 Unit tests for Presensi: the two punch gates and their asymmetry, the offline punch queue, slot selection, the photo sweep and the month's history paging (nothing changes in the app)
+
+========================================================
+
 Version Code : 171
 Version Name : 2.1.1
 

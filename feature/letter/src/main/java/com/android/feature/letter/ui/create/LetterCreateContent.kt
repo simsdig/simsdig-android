@@ -38,6 +38,7 @@ import com.android.feature.letter.ui.components.ButtonCustom
 import com.android.feature.letter.ui.components.DatePickerField
 import com.android.feature.letter.ui.components.DropdownField
 import com.android.feature.letter.ui.components.LoadingOverlay
+import com.android.feature.letter.ui.components.DropdownOption
 import com.android.feature.letter.ui.components.MultiPickerField
 import com.android.feature.letter.ui.components.SectionCard
 import com.android.feature.letter.ui.components.TextInputField
@@ -225,16 +226,18 @@ fun LetterCreateContent(
                     }
                 }
 
-                // Section 3: Penerima Surat
-                SectionCard(title = "Penerima Surat") {
+                // Section 3: the names the letter carries — the applicant among them, locked in
+                // front, since they are one of them now (CR-741).
+                SectionCard(title = "Nama dalam Surat") {
                     MultiPickerField(
-                        label = "Ditujukan",
+                        label = "Nama dalam Surat",
                         selectedValues = uiState.formState.ccList,
                         options = uiState.studentOptions,
                         onValuesChanged = { actions.onUpdateCcList(it) },
                         placeholder = "Cari nama siswa...",
                         isError = uiState.formErrors.cc != null,
-                        errorMessage = uiState.formErrors.cc
+                        errorMessage = uiState.formErrors.cc,
+                        lockedOption = uiState.applicant?.let { DropdownOption(it.id, it.name) }
                     )
                 }
 

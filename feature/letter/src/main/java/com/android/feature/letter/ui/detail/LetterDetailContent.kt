@@ -49,8 +49,6 @@ import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.letter.domain.model.LetterDetail
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -260,7 +258,10 @@ private fun LetterDetailView(
         )
 
         if (!letter.recipients.isNullOrEmpty()) {
-            LetterRecipientsCard(recipients = letter.recipients!!)
+            LetterRecipientsCard(
+                recipients = letter.recipients!!,
+                applicantId = letter.applicant?.id
+            )
         }
 
         if (!letter.history.isNullOrEmpty()) {
@@ -316,104 +317,4 @@ private fun ErrorView(error: String) {
             textAlign = TextAlign.Center
         )
     }
-}
-
-private fun mapStatus(status: String?): LetterStatus {
-    return when (status?.uppercase()) {
-        "PENDING" -> LetterStatus.PENDING
-        "PROCESS" -> LetterStatus.PROCESS
-        "APPROVED" -> LetterStatus.APPROVED
-        "REJECTED" -> LetterStatus.REJECTED
-        "REVISION" -> LetterStatus.REVISION
-        "CANCELLED" -> LetterStatus.CANCELLED
-        else -> LetterStatus.PENDING
-    }
-}
-
-private fun mapLetterType(type: String?): LetterType = LetterType.fromApiKey(type)
-
-private val INDONESIA_LOCALE = Locale.forLanguageTag("id-ID")
-
-private fun formatDate(dateString: String?): String {
-    if (dateString.isNullOrBlank()) return "-"
-
-    val inputFormats = listOf(
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd", INDONESIA_LOCALE),
-        SimpleDateFormat("dd/MM/yyyy", INDONESIA_LOCALE),
-        SimpleDateFormat("dd-MM-yyyy", INDONESIA_LOCALE)
-    )
-
-    val outputFormat = SimpleDateFormat("d MMM yyyy", INDONESIA_LOCALE)
-
-    for (format in inputFormats) {
-        try {
-            format.isLenient = false
-            val date = format.parse(dateString)
-            if (date != null) {
-                return outputFormat.format(date)
-            }
-        } catch (_: Exception) {
-            continue
-        }
-    }
-
-    return dateString
-}
-
-private fun formatTimestamp(timestamp: String?): String {
-    if (timestamp.isNullOrBlank()) return ""
-
-    val inputFormats = listOf(
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", INDONESIA_LOCALE)
-    )
-
-    val outputFormat = SimpleDateFormat("d MMM, HH:mm", INDONESIA_LOCALE)
-
-    for (format in inputFormats) {
-        try {
-            format.isLenient = false
-            val date = format.parse(timestamp)
-            if (date != null) {
-                return outputFormat.format(date)
-            }
-        } catch (_: Exception) {
-            continue
-        }
-    }
-
-    return timestamp
-}
-
-private fun formatTime(dateString: String?): String {
-    if (dateString.isNullOrBlank()) return "-"
-
-    val inputFormats = listOf(
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", INDONESIA_LOCALE)
-    )
-
-    val outputFormat = SimpleDateFormat("HH:mm", INDONESIA_LOCALE)
-
-    for (format in inputFormats) {
-        try {
-            format.isLenient = false
-            val date = format.parse(dateString)
-            if (date != null) {
-                return outputFormat.format(date)
-            }
-        } catch (_: Exception) {
-            continue
-        }
-    }
-
-    return "-"
 }

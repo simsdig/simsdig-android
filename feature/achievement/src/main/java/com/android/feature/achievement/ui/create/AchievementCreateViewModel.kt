@@ -418,8 +418,9 @@ class AchievementCreateViewModel(
                     }
                     is Resource.Success -> {
                         val uploadUrl = resource.data?.uploadUrl
-                        // Staged/authenticated route (CR-485), not a durable CDN URL — passed straight
-                        // through to the create request alongside key so the server can promote it.
+                        // Staged/authenticated route (CR-485), not a durable CDN URL. It stays on the
+                        // form as what the upload slot previews; only the key travels to the server,
+                        // which derives the stored file's own url from it (CR-745).
                         val previewUrl = resource.data?.previewUrl
                         val key = resource.data?.key
                         if (uploadUrl != null) {
@@ -623,9 +624,7 @@ class AchievementCreateViewModel(
                 // parse, so the elvis is unreachable rather than a "blank becomes 0" fallback.
                 rank = AchievementRank.parse(form.rank) ?: AchievementRank.NONE,
                 photoKey = form.photoKey,
-                photoUrl = form.photoUrl,
-                attachmentKey = form.attachmentKey,
-                attachmentUrl = form.attachmentUrl
+                attachmentKey = form.attachmentKey
             )
 
             createAchievementUseCase(req).collect { result ->

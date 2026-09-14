@@ -1,7 +1,6 @@
 package com.android.core.common.session
 
 import com.android.core.common.Resource
-import com.android.core.common.error.ApiError
 import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.common.session.remote.ChangePasswordApiService
 import com.android.core.common.session.remote.dto.request.ChangePasswordRequest
@@ -9,9 +8,9 @@ import retrofit2.HttpException
 import java.io.IOException
 
 /**
- * Mirrors [SocialAuthRepositoryImpl]: a synchronous `Resource` result with HTTP-status-aware error
- * mapping. Error strings are inlined (Indonesian) to keep :core:common free of a :data dependency,
- * consistent with the other session repositories.
+ * Mirrors the other session repositories: a synchronous `Resource` with the server's own message,
+ * code and all. Error strings are inlined (Indonesian) to keep :core:common free of a :data
+ * dependency.
  */
 class ChangePasswordRepositoryImpl(
     private val apiService: ChangePasswordApiService
@@ -19,34 +18,30 @@ class ChangePasswordRepositoryImpl(
 
     override suspend fun changePassword(
         currentPassword: String,
-        newPassword: String,
-        revokeOtherSessions: Boolean
-    ): Resource<String?> {
+        newPassword: String
+    ): Resource<Unit> {
         return try {
             val response = apiService.changePassword(
                 ChangePasswordRequest(
                     currentPassword = currentPassword,
-                    newPassword = newPassword,
-                    revokeOtherSessions = revokeOtherSessions
+                    newPassword = newPassword
                 )
             )
 
             if (!response.isSuccessful) {
                 val body = response.errorBody()?.string()
-                // TEMP DEBUG: surface the raw Better Auth error body so the 401 cause is unambiguous.
-                android.util.Log.w("ChangePwdDebug", "HTTP ${response.code()} body=$body")
-                val serverMessage = parseErrorMessage(body)
-                // 401 di /api/auth/* adalah error domain (bukan session expiry). Tampilkan pesan asli
-                // server bila ada — bisa "invalid password", "no credential", dll — jatuh ke pesan
-                // default "kata sandi lama salah" hanya bila body kosong/tak terparse.
-                if (response.code() == HTTP_UNAUTHORIZED) {
-                    return Resource.Error(serverMessage ?: WRONG_CURRENT_PASSWORD)
-                }
-                return Resource.Error(serverMessage ?: httpFallback(response.code()))
+                // A 400 here is "kata sandi lama salah" (E-200005) or "akun ini tidak punya kata
+                // sandi" (E-200006), both of which the envelope already words for the reader. A 401
+                // is a genuine session expiry on this route — Core's own, not Better Auth's — and
+                // is left to the authenticator rather than being re-worded as a wrong password.
+                return Resource.Error(ApiErrorEnvelope.messageFor(response.code(), body))
             }
 
-            // Sukses: token bisa berotasi (mis. revokeOtherSessions=true) atau null bila tidak.
-            Resource.Success(response.body()?.token)
+            if (response.body()?.success == false) {
+                return Resource.Error(CHANGE_FAILED)
+            }
+
+            Resource.Success(Unit)
         } catch (e: IOException) {
             Resource.Error(CONNECTION_ERROR)
         } catch (e: HttpException) {
@@ -57,23 +52,9 @@ class ChangePasswordRepositoryImpl(
     }
 
     private companion object {
-        const val HTTP_UNAUTHORIZED = 401
-        const val WRONG_CURRENT_PASSWORD = "Kata sandi lama salah"
+        const val CHANGE_FAILED = "Gagal mengganti kata sandi"
         const val SERVER_ERROR = "Terjadi kesalahan server"
         const val CONNECTION_ERROR = "Masalah koneksi internet"
         const val UNEXPECTED_ERROR = "Terjadi kesalahan tidak terduga"
     }
 }
-
-/**
- * Extracts a user-friendly message from the Better Auth error envelope
- * `{ success:false, message, errors:[{field,message}] }`. Prefers the first field error, falling
- * back to `message`; returns null when the body cannot be parsed.
- */
-private fun parseErrorMessage(body: String?): String? {
-    val envelope = ApiErrorEnvelope.parse(body)
-    envelope.errors.firstOrNull()?.display()?.let { return it }
-    return ApiError.withCode(envelope.message, envelope.code)
-}
-
-private fun httpFallback(code: Int): String = ApiErrorEnvelope.httpError(code)

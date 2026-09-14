@@ -2,8 +2,12 @@ package com.android.feature.attendance.data.mapper
 
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigDto
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigResponse
+import com.android.feature.attendance.data.remote.dto.AttendanceHolidayDto
 import com.android.feature.attendance.data.remote.dto.AttendanceReasonDto
+import com.android.feature.attendance.data.remote.dto.AttendanceRecapDto
+import com.android.feature.attendance.data.remote.dto.AttendanceRecapResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordDto
+import com.android.feature.attendance.data.remote.dto.AttendanceRecordListResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceSlotDto
 import com.android.feature.attendance.data.remote.dto.AttendanceSlotWindowDto
@@ -11,6 +15,7 @@ import com.android.feature.attendance.data.remote.dto.AttendanceZoneDto
 import com.android.feature.attendance.data.remote.dto.AttendanceZonePointDto
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
+import com.android.feature.attendance.domain.model.HolidayKind
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotState
 import android.util.Log
@@ -39,6 +44,7 @@ class AttendanceMapperTest {
     @Before
     fun silenceAndroidLog() {
         mockkStatic(Log::class)
+        every { Log.i(any<String>(), any<String>()) } returns 0
         every { Log.w(any<String>(), any<String>()) } returns 0
         every { Log.e(any<String>(), any<String>(), any()) } returns 0
     }
@@ -283,5 +289,181 @@ class AttendanceMapperTest {
         )
 
         assertEquals("2026-07-31", AttendanceMapper.toDomain(response)!!.date)
+    }
+
+    @Test
+    fun `a history row with no id is dropped rather than given one`() {
+        val response = AttendanceRecordListResponse(
+            success = true,
+            result = listOf(
+                AttendanceRecordDto(id = "record-1", date = "2026-07-31", slotId = "slot-1", outcome = "PRESENT"),
+                AttendanceRecordDto(id = null, date = "2026-07-30", slotId = "slot-1", outcome = "PRESENT")
+            )
+        )
+
+        assertEquals(listOf("record-1"), AttendanceMapper.toDomainList(response).map { it.id })
+    }
+
+    @Test
+    fun `a history payload with no result at all is an empty list, not a failure`() {
+        assertTrue(AttendanceMapper.toDomainList(AttendanceRecordListResponse(success = true, result = null)).isEmpty())
+    }
+
+    // ---- the recap ----
+
+    /** Without a range there is nothing for the summary card to be a summary *of*. */
+    @Test
+    fun `a recap missing either end of its range is nothing to show`() {
+        assertNull(
+            AttendanceMapper.toRecapDomain(
+                AttendanceRecapResponse(success = true, result = AttendanceRecapDto(from = null, to = "2026-07-31"))
+            )
+        )
+        assertNull(
+            AttendanceMapper.toRecapDomain(
+                AttendanceRecapResponse(success = true, result = AttendanceRecapDto(from = "2026-07-01", to = null))
+            )
+        )
+        assertNull(AttendanceMapper.toRecapDomain(AttendanceRecapResponse(success = true, result = null)))
+    }
+
+    /**
+     * The service spreads its `{ PENDING, PRESENT, PERMIT, ABSENT }` tally straight into the result,
+     * so a verdict nobody scored is simply absent from the payload — and has to read as zero rather
+     * than as a gap.
+     */
+    @Test
+    fun `a count the recap left out reads as zero`() {
+        val response = AttendanceRecapResponse(
+            success = true,
+            result = AttendanceRecapDto(from = "2026-07-01", to = "2026-07-31", present = 18, late = 3)
+        )
+
+        val recap = AttendanceMapper.toRecapDomain(response)!!
+
+        assertEquals("2026-07-01", recap.from)
+        assertEquals("2026-07-31", recap.to)
+        assertEquals(18, recap.present)
+        assertEquals(3, recap.late)
+        assertEquals(0, recap.pending)
+        assertEquals(0, recap.permit)
+        assertEquals(0, recap.absent)
+        assertEquals(0, recap.total)
+    }
+
+    // ---- the school calendar ----
+
+    /**
+     * The object's presence is the signal: a holiday with a field missing still closed the day, so
+     * this never returns null. Without it an empty `slots` reads as "no schedule assigned to you" —
+     * the same words a genuinely missing slot gets.
+     */
+    @Test
+    fun `a holiday with nothing but a date still closes the day, and names itself by kind`() {
+        val config = AttendanceMapper.toDomain(
+            AttendanceConfigResponse(
+                success = true,
+                result = AttendanceConfigDto(
+                    serverTime = "2026-08-17T00:00:00Z",
+                    holiday = AttendanceHolidayDto(date = "2026-08-17", type = null, title = "   "),
+                    slots = emptyList()
+                )
+            )
+        )!!
+
+        assertNotNull(config.holiday)
+        assertEquals("2026-08-17", config.holiday!!.date)
+        assertEquals(HolidayKind.UNKNOWN, config.holiday!!.kind)
+        assertEquals("Hari libur", config.holiday!!.title)
+        assertTrue(config.slots.isEmpty())
+    }
+
+    @Test
+    fun `a holiday kind this build has no name for keeps the holiday's own title`() {
+        val config = AttendanceMapper.toDomain(
+            AttendanceConfigResponse(
+                success = true,
+                result = AttendanceConfigDto(
+                    serverTime = "2026-08-17T00:00:00Z",
+                    holiday = AttendanceHolidayDto(date = "2026-08-17", type = "REGIONAL_HOLIDAY", title = "Hari Jadi Kota")
+                )
+            )
+        )!!
+
+        assertEquals(HolidayKind.UNKNOWN, config.holiday!!.kind)
+        assertEquals("Hari Jadi Kota", config.holiday!!.title)
+    }
+
+    @Test
+    fun `a national holiday arrives as itself`() {
+        val config = AttendanceMapper.toDomain(
+            AttendanceConfigResponse(
+                success = true,
+                result = AttendanceConfigDto(
+                    serverTime = "2026-08-17T00:00:00Z",
+                    holiday = AttendanceHolidayDto(
+                        date = "2026-08-17",
+                        type = "NATIONAL_HOLIDAY",
+                        title = "Hari Kemerdekaan RI"
+                    )
+                )
+            )
+        )!!
+
+        assertEquals(HolidayKind.NATIONAL_HOLIDAY, config.holiday!!.kind)
+        assertEquals("Hari Kemerdekaan RI", config.holiday!!.title)
+        assertEquals("Libur nasional", config.holiday!!.kind.label)
+    }
+
+    @Test
+    fun `an ordinary day carries no holiday at all`() {
+        val config = AttendanceMapper.toDomain(
+            AttendanceConfigResponse(
+                success = true,
+                result = AttendanceConfigDto(serverTime = "2026-07-31T00:00:00Z", holiday = null)
+            )
+        )!!
+
+        assertNull(config.holiday)
+    }
+
+    // ---- the geofence ----
+
+    /**
+     * A zone with no id cannot be matched against anything, so it goes; a point missing a coordinate
+     * takes only itself with it, and the rest of the polygon still fences what it fenced.
+     */
+    @Test
+    fun `a zone with no id is dropped, and a broken point does not take the polygon with it`() {
+        val config = AttendanceMapper.toDomain(
+            AttendanceConfigResponse(
+                success = true,
+                result = AttendanceConfigDto(
+                    serverTime = "2026-07-31T00:00:00Z",
+                    zones = listOf(
+                        AttendanceZoneDto(
+                            id = null,
+                            name = "Tanpa id",
+                            points = listOf(AttendanceZonePointDto(lat = -0.5, lng = 117.15))
+                        ),
+                        AttendanceZoneDto(
+                            id = "zone-1",
+                            name = null,
+                            points = listOf(
+                                AttendanceZonePointDto(lat = -0.4990, lng = 117.1490),
+                                AttendanceZonePointDto(lat = null, lng = 117.1510),
+                                AttendanceZonePointDto(lat = -0.5010, lng = null),
+                                AttendanceZonePointDto(lat = -0.5010, lng = 117.1510)
+                            )
+                        )
+                    )
+                )
+            )
+        )!!
+
+        val zone = config.zones.single()
+        assertEquals("zone-1", zone.id)
+        assertEquals("", zone.name)
+        assertEquals(2, zone.points.size)
     }
 }

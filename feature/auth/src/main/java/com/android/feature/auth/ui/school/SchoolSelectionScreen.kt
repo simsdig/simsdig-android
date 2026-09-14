@@ -12,12 +12,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.android.feature.auth.navigation.AuthRoutes
 import com.android.core.designsystem.components.toast.CustomToast
 import com.android.core.designsystem.components.toast.ToastType
-import com.android.feature.auth.ui.login.google.rememberGoogleSignInAction
+import com.android.feature.auth.oauth.CustomTabsLauncher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -30,6 +31,7 @@ fun SchoolSelectionScreen(
     message: String? = null
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     var toastMessage by remember { mutableStateOf(message) }
 
     LaunchedEffect(key1 = true) {
@@ -39,6 +41,14 @@ fun SchoolSelectionScreen(
                     navController.navigate(AuthRoutes.HOME) {
                         popUpTo(AuthRoutes.SCHOOL_SELECTION) { inclusive = true }
                         launchSingleTop = true
+                    }
+                }
+                // The browser takes over from here. Failing to open one is the only outcome worth
+                // saying anything about: a device without a Custom Tabs provider still gets its
+                // default browser, and one that closes the tab simply comes back to this screen.
+                is SchoolSelectionEffect.OpenSignInPage -> {
+                    if (!CustomTabsLauncher.open(context, effect.url)) {
+                        viewModel.showError("Tidak ada browser untuk membuka halaman masuk")
                     }
                 }
                 is SchoolSelectionEffect.ShowError -> {
@@ -64,24 +74,12 @@ fun SchoolSelectionScreen(
         }
     }
 
-    // Surface ViewModel errors (Google account not linked, no school picked, etc.) as a toast.
+    // Surface ViewModel errors (no school picked, a refused sign-in, a callback that failed) as a
+    // toast.
     LaunchedEffect(uiState.errorMessage) {
         uiState.errorMessage?.let {
             toastMessage = it
             viewModel.clearError()
-        }
-    }
-
-    val googleSignIn = rememberGoogleSignInAction(
-        onIdToken = viewModel::onGoogleIdTokenReceived,
-        onError = viewModel::showError
-    )
-    // Keep the button tappable and guide the user instead of showing a dead, disabled button.
-    val onGoogleSignInClick: () -> Unit = {
-        if (uiState.selectedSchool == null) {
-            viewModel.showError("Pilih sekolah dulu untuk masuk dengan Google")
-        } else {
-            googleSignIn()
         }
     }
 
@@ -92,10 +90,8 @@ fun SchoolSelectionScreen(
             onCloseSchoolList = viewModel::closeSchoolList,
             onSchoolSelected = viewModel::selectSchool,
             onSearchQueryChanged = viewModel::updateSearchQuery,
-            onContinueClicked = viewModel::onContinueClicked,
-            onLoginDismissed = viewModel::dismissLogin,
-            onTokenReceived = viewModel::onTokenReceived,
-            onGoogleSignInClick = onGoogleSignInClick,
+            onSignInClick = viewModel::signIn,
+            onRetryLoadSchools = viewModel::retryLoadSchools,
             modifier = Modifier.fillMaxSize()
         )
 

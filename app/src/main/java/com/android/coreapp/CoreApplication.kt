@@ -6,7 +6,9 @@ import com.android.coreapp.di.viewModelModule
 import com.android.feature.attendance.worker.AttendanceWorkerFactory
 import com.android.core.common.di.dataStoreModule
 import com.android.core.common.files.di.filesModule
+import com.android.core.common.oauth.di.oauthModule
 import com.android.core.common.session.di.sessionModule
+import com.android.core.common.schools.di.schoolsModule
 import com.android.core.common.settings.di.settingsModule
 import com.android.core.common.upload.di.uploadModule
 import com.android.core.common.user.di.userModule
@@ -60,6 +62,8 @@ class CoreApplication : Application(), Configuration.Provider {
                     locationModule,
                     sessionModule,
                     settingsModule,
+                    schoolsModule,
+                    oauthModule,
                     networkModule,
                     notificationModule,
                     viewModelModule,

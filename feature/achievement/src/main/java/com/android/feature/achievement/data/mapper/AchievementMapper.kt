@@ -16,7 +16,10 @@ import com.android.feature.achievement.domain.model.UpdateAchievement
 
 object AchievementMapper {
 
-    // Domain to DTO (Request)
+    /**
+     * The submission form's body. Only the file keys travel — `photoUrl` and `attachmentUrl` left
+     * the write schema in CR-745, and the response derives both from the stored key.
+     */
     fun toRequest(create: CreateAchievement): AchievementRequest {
         return AchievementRequest(
             participantType = create.participantType,
@@ -28,9 +31,7 @@ object AchievementMapper {
             organizer = create.organizer,
             rank = create.rank,
             photoKey = create.photoKey,
-            photoUrl = create.photoUrl,
-            attachmentKey = create.attachmentKey,
-            attachmentUrl = create.attachmentUrl
+            attachmentKey = create.attachmentKey
         )
     }
 
