@@ -2,6 +2,19 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 187
+Version Name : 2.1.2
+
+Release 2.1.2 — carrying versionCodes 172 to 186.
+
+- SG-4 Sign in through the system browser instead of the in-app WebView: one Masuk button covers password, Google, Apple and passkey sign-in, the school list comes from the central host so a new school needs no app update, the session renews itself instead of ending mid-task, and the school you picked survives signing out
+- AND-103 Surat: your own name fills in first under "Nama dalam Surat" and cannot be removed; a Surat Tugas or Surat Kustom may name only you, the other letter types ask for at least one more person
+- AND-105 Prestasi: filing or editing an achievement sends only each file's own key for the photo and the certificate, following the same change on the server; nothing changes on screen
+- AND-146..AND-155 Unit tests for Presensi, notifications, Pembelajaran, Ujian, Peminjaman Ruangan, Surat, Ekstrakurikuler, Beranda, Prestasi and the shared core (nothing changes in the app)
+- SG-19, SG-27 Docs and CI: the contributing guide follows the SG standard and every build is announced on Discord (nothing changes in the app)
+
+========================================================
+
 Version Code : 186
 Version Name : 2.1.2
 

@@ -46,6 +46,19 @@ object WhatsNewContent {
                 "Prestasi bisa disunting dari halaman detailnya.",
                 "Tampilan menu di Beranda dirapikan, dan mode gelap jadi lebih enak dibaca."
             )
+        ),
+        // The versionCode of the 2.1.2 cut, added in the cut commit itself so it is this build's
+        // own. It still moves if anything else lands on develop before the cut merges - see 171.
+        WhatsNewRelease(
+            versionCode = 187,
+            versionName = "2.1.2",
+            title = "Ada yang baru di SIMSDIG",
+            highlights = listOf(
+                "Masuk kini lewat browser HP: satu tombol Masuk untuk kata sandi, Google, Apple, dan passkey.",
+                "Sesi diperbarui otomatis, jadi tidak lagi terputus di tengah pekerjaan.",
+                "Sekolah yang dipilih tetap diingat setelah keluar dari akun.",
+                "Surat: nama Anda otomatis terisi pertama pada \"Nama dalam Surat\"."
+            )
         )
     ).associateBy { it.versionCode }
 
