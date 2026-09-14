@@ -318,8 +318,8 @@ class FakePendingAuthorizations(private val journal: Journal) : PendingAuthoriza
 /**
  * A miniature of `FcmPushTokenLifecycle.onSignedIn`, down to the branch that matters here: with no
  * FCM token it returns without sending anything, and from this module that is indistinguishable
- * from a completed registration. Set [hasFcmToken] to false to get the development flavor, where
- * Firebase is off on purpose and `currentFcmToken()` is always null.
+ * from a completed registration. Set [hasFcmToken] to false for a handset without Play Services,
+ * where `currentFcmToken()` answers null.
  */
 class FakePushTokenLifecycle(private val journal: Journal) : PushTokenLifecycle {
 

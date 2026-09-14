@@ -221,8 +221,8 @@ class SplashViewModelTest {
 
     @Test
     fun `no fcm token to register still lets the launch reach Home`() = runTest {
-        // The development flavor: Firebase is off there because only com.simsdig.app is registered,
-        // so currentFcmToken() is null and the lifecycle returns without a request.
+        // A handset without Play Services, or a registration call the network refused:
+        // currentFcmToken() is null and the lifecycle returns without a request.
         push.hasFcmToken = false
         session.storedToken = "saved-token"
         session.storedBaseUrl = restoredBaseUrl
