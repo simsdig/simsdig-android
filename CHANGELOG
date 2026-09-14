@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 185
+Version Name : 2.1.2
+
+- SG-97 Build and CI: every develop and main build, and every pull request that breaks or recovers, is announced on Discord with its result, branch, duration and commit (nothing changes in the app)
+
+========================================================
+
 Version Code : 184
 Version Name : 2.1.2
 
