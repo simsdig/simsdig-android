@@ -111,6 +111,8 @@ pipeline {
                     }
                 }
             }
+
+            post { failure { noteFailedStage() } }
         }
 
         stage('Pipeline') {
@@ -132,6 +134,8 @@ pipeline {
                     steps {
                         sh './gradlew :koverXmlReportCoverage'
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // Kover measures developmentDebug, so the auth tests that branch on IS_DEVELOPMENT
@@ -143,6 +147,8 @@ pipeline {
                     steps {
                         sh './gradlew testProductionDebugUnitTest'
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // Both tasks, deliberately. `lint<Flavor>Debug` exists ONLY in the three modules
@@ -156,6 +162,8 @@ pipeline {
                     steps {
                         sh "./gradlew lint lint${env.FLAVOR_TASK}Debug"
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // Root-level, not :app-only, so the two flavored libraries are assembled as well.
@@ -165,6 +173,8 @@ pipeline {
                     steps {
                         sh "./gradlew assemble${env.FLAVOR_TASK}Debug"
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // The variant that actually ships, compiled on every push and pull request rather
@@ -179,6 +189,8 @@ pipeline {
                     steps {
                         sh "./gradlew assemble${env.FLAVOR_TASK}Release"
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // Both gates below run on pull requests only, to develop and to main alike.
@@ -230,6 +242,8 @@ fi
 '''
                                 }
                             }
+
+                            post { failure { noteFailedStage() } }
                         }
 
                         // printChangelogSection fails hard when there is no block for this
@@ -241,6 +255,8 @@ fi
                             steps {
                                 sh './gradlew -q printChangelogSection'
                             }
+
+                            post { failure { noteFailedStage() } }
                         }
                     }
                 }
@@ -290,7 +306,10 @@ export PLAY_TRACK=alpha
 ./gradlew publishProductionReleaseBundle
 '''
                         }
+                        notePublished('Play alpha ')
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 stage('Promote the alpha artifact to production') {
@@ -348,7 +367,10 @@ export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
   --release-status completed
 '''
                         }
+                        notePublished('Play production, tag v')
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // The build history is always written on develop, including for builds that came
@@ -421,6 +443,8 @@ git push "$REMOTE" HEAD:develop || {
 '''
                         }
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // Re-running a build is normal. An overwritten tag would make the release history
@@ -502,6 +526,8 @@ fi
 '''
                         }
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
             }
         }
@@ -568,6 +594,19 @@ fi
                     artifacts: '**/build/reports/lint-results-*.html',
                     allowEmptyArchive: true,
                 )
+
+                // The release feed for this app. A red develop or main is something
+                // someone has to pick up now, and a green main is what tells the team the
+                // Play upload actually happened — neither is visible from Jenkins unless
+                // somebody thinks to open it. Last in the block because everything above
+                // is a report the message links to, and each of them is allowed to fail
+                // on its own before this runs.
+                //
+                // No CI_SKIP guard needed: the early return at the top of this block
+                // already covers the build-history commit, and cleanup{} deletes that
+                // build record — announcing a build about to stop existing would leave a
+                // message pointing at a 404.
+                notifyDiscord('discord-webhook-core-android')
             }
         }
 
@@ -600,4 +639,143 @@ fi
             }
         }
     }
+}
+
+// =============================================================================
+// Discord
+//
+// A webhook POST rather than a plugin: this controller has no Discord plugin, and
+// neither http_request nor pipeline-utility-steps is installed, so the JSON is built
+// here and handed to curl. The webhook URL is a bearer token that happens to be shaped
+// like a URL, which is why it lives in a Secret text credential and never in this file.
+// =============================================================================
+
+def notifyDiscord(String credentialsId) {
+    try {
+        def result = currentBuild.currentResult
+        def previous = currentBuild.previousBuild?.result
+
+        // Twenty-odd pull-request branches are open at any time and every push to one of
+        // them builds. Announcing all of them is how a channel gets muted, and a muted
+        // channel cannot report the failure it exists to report. A branch build always
+        // sends — develop and main are what the team watches — while a pull request sends
+        // only when it breaks, or when it stops being broken.
+        if (env.IS_PR == 'true' && result == 'SUCCESS' && previous == 'SUCCESS') {
+            echo "[discord] ${env.BRANCH_NAME} was already green; no message sent."
+            return
+        }
+
+        def colour = [SUCCESS: 3066993, FAILURE: 15158332, UNSTABLE: 15844367,
+                      ABORTED: 9807270, NOT_BUILT: 9807270][result] ?: 9807270
+        def mark = [SUCCESS: 'OK', FAILURE: 'FAILED', UNSTABLE: 'UNSTABLE',
+                    ABORTED: 'ABORTED', NOT_BUILT: 'SKIPPED'][result] ?: result
+
+        // durationString is written for a page that refreshes, so a build still running
+        // reads "3 min 43 sec and counting". post{} is not that page.
+        def took = discordSafe(currentBuild.durationString?.replace(' and counting', ''))
+
+        // The workspace is still here: cleanWs() runs in cleanup{}, the block after this
+        // one. One git call rather than three; %s is the subject line only, so a newline
+        // is a separator none of the three values can contain. Guarded on its own so a
+        // build that failed before the checkout loses its commit line, not the message.
+        def sha = null
+        def subject = null
+        def author = null
+        try {
+            def parts = sh(returnStdout: true,
+                           script: 'git log -1 --pretty=format:%h%n%s%n%an').trim().readLines()
+            sha = parts.size() > 0 ? parts[0] : null
+            subject = parts.size() > 1 ? parts[1] : null
+            author = parts.size() > 2 ? parts[2] : null
+        } catch (err) {
+            echo "[discord] no commit metadata in this workspace: ${err}"
+        }
+
+        // BRANCH_NAME on a pull request is "PR-123", which says nothing about where the
+        // change is going. TARGET_BRANCH is what the Context stage resolved it to.
+        def where = env.IS_PR == 'true' ?
+            "PR #${env.CHANGE_ID} -> ${discordSafe(env.TARGET_BRANCH)}" :
+            discordSafe(env.BRANCH_NAME)
+
+        def fields = []
+        fields << '{"name":"Branch","value":' + jsonString(where) + ',"inline":true}'
+        fields << '{"name":"Flavor","value":' + jsonString(discordSafe(env.FLAVOR)) + ',"inline":true}'
+        fields << '{"name":"Took","value":' + jsonString(took) + ',"inline":true}'
+        if (env.FAILED_STAGE) {
+            fields << '{"name":"Failed stage","value":' + jsonString(env.FAILED_STAGE) + ',"inline":true}'
+        }
+        if (env.PUBLISHED) {
+            fields << '{"name":"Published","value":' + jsonString(env.PUBLISHED) + ',"inline":true}'
+        }
+        fields << '{"name":"Commit","value":' + jsonString(discordSafe(sha) + ' - ' + clip(discordSafe(subject), 200)) + ',"inline":false}'
+        fields << '{"name":"Author","value":' + jsonString(discordSafe(author)) + ',"inline":true}'
+        if (env.CHANGE_URL) {
+            fields << '{"name":"Pull request","value":' + jsonString('[' + clip(env.CHANGE_TITLE ?: 'open on GitHub', 120) + '](' + env.CHANGE_URL + ')') + ',"inline":false}'
+        }
+
+        def payload = '{"username":"Jenkins","embeds":[{' +
+            '"title":' + jsonString(clip("${mark} - ${env.JOB_NAME} #${env.BUILD_NUMBER}", 250)) +
+            ',"url":' + jsonString(env.BUILD_URL ?: '') +
+            ',"color":' + colour +
+            ',"fields":[' + fields.join(',') + ']' +
+            ',"footer":{"text":' + jsonString('Jenkins - ' + (env.NODE_NAME ?: 'built-in')) + '}' +
+            '}]}'
+
+        withCredentials([string(credentialsId: credentialsId, variable: 'DISCORD_WEBHOOK')]) {
+            writeFile file: '.discord-payload.json', text: payload, encoding: 'UTF-8'
+
+            // Single quotes on purpose: the secret must be expanded by the shell, not
+            // interpolated into the command string by Groovy — the latter is what puts a
+            // webhook URL in the build log and trips the "insecure interpolation" warning.
+            // `set +x` for the same reason, since Jenkins runs sh with -xe and would
+            // otherwise echo the expanded command.
+            sh 'set +x; curl -sS -f -X POST -H "Content-Type: application/json" --data-binary @.discord-payload.json "$DISCORD_WEBHOOK" >/dev/null'
+            echo "[discord] ${result} announced."
+        }
+    } catch (err) {
+        // Reporting only, never a gate — the same rule the rest of post{} follows. A
+        // Discord outage or a mistyped credential ID must not colour the build.
+        echo "WARNING: could not send the Discord notification: ${err}"
+    }
+}
+
+// Declarative Pipeline keeps no record of which stage failed, so every leaf stage reports
+// itself from its own post { failure }. A parent stage's post runs after its children's, so
+// the leaf writes first and the parents find the answer already taken.
+def noteFailedStage() {
+    if (!env.FAILED_STAGE) {
+        env.FAILED_STAGE = env.STAGE_NAME
+    }
+}
+
+// What a develop or main build put on Play, read from the tree that was just uploaded or
+// promoted: "Play alpha 2.1.2 (185)", or "Play production, tag v2.1.2 (185)". Called only
+// after the Gradle task succeeded, so a failed upload never claims a version.
+def notePublished(String where) {
+    def version = sh(returnStdout: true, script: './gradlew -q printAppVersion | tail -n 1').trim()
+    def parts = version.split(' ')
+    env.PUBLISHED = parts.size() >= 2 ? "${where}${parts[0]} (${parts[1]})" : "${where}${version}"
+}
+
+// Discord rejects an embed field whose value is the empty string, so everything that
+// reaches one passes through here first.
+def discordSafe(value) {
+    def text = value?.toString()?.trim()
+    return (text == null || text.isEmpty()) ? '-' : text
+}
+
+def clip(value, int limit) {
+    def text = value?.toString() ?: ''
+    return text.length() > limit ? text.take(limit - 1) + '...' : text
+}
+
+// Groovy escapes inside single quotes too, so a lone backslash is written '\\' and the
+// two-character JSON escape "\n" is '\\n' — the pair that trips a reader used to Bash.
+def jsonString(value) {
+    return '"' + (value == null ? '' : value.toString())
+        .replace('\\', '\\\\')
+        .replace('"', '\\"')
+        .replace('\r', '')
+        .replace('\n', '\\n')
+        .replace('\t', ' ') + '"'
 }
