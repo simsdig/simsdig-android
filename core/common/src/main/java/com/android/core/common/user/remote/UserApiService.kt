@@ -2,6 +2,7 @@ package com.android.core.common.user.remote
 
 import com.android.core.common.user.remote.dto.request.CurrentUserRequest
 import com.android.core.common.user.remote.dto.response.GetCurrentUserResponse
+import com.android.core.common.user.remote.dto.response.GetSessionAccessResponse
 import com.android.core.common.user.remote.dto.response.ProfileImageResponse
 import okhttp3.MultipartBody
 import retrofit2.http.Body
@@ -15,6 +16,10 @@ interface UserApiService {
 
     @GET("api/users/me")
     suspend fun getCurrentUser(): GetCurrentUserResponse
+
+    /** The caller's roles and permissions; no ability gate, so it answers for every account. */
+    @GET("api/users/me/session")
+    suspend fun getSessionAccess(): GetSessionAccessResponse
 
     @PATCH("api/users/me")
     suspend fun updateCurrentUser(@Body request: CurrentUserRequest): GetCurrentUserResponse

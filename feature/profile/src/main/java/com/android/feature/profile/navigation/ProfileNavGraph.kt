@@ -1,7 +1,6 @@
 package com.android.feature.profile.navigation
 
 import com.android.core.designsystem.components.toast.ToastManager
-import android.webkit.CookieManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,7 +20,6 @@ import com.android.feature.profile.ui.settings.SettingsScreen
 import com.android.feature.profile.ui.settings.SettingsViewModel
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
-import kotlin.coroutines.resume
 
 /**
  * Bottom-tab root for the "Profil" tab. Hosted by :app inside the nested tab NavHost and handed the
@@ -61,7 +59,6 @@ fun ProfileTabRoute(
                     navController.navigate(ProfileRoutes.EXTERNAL_LETTER_LIST) { launchSingleTop = true }
 
                 is ProfileEffect.NavigateToLogin -> {
-                    clearSessionCookies()
                     navController.navigate(ProfileRoutes.EXTERNAL_SCHOOL_SELECTION) {
                         popUpTo(0) { inclusive = true }
                     }
@@ -134,23 +131,5 @@ fun NavGraphBuilder.profileNavGraph(navController: NavController) {
             onThemeSelected = settingsViewModel::setThemeMode,
             onBackClick = { navController.popBackStack() }
         )
-    }
-}
-
-/**
- * Clears WebView session cookies on logout. Inlined here (mirrors :app's LoginWebView helper) so the
- * feature carries no dependency on :app; the login flow's own copy is untouched.
- */
-private suspend fun clearSessionCookies() {
-    kotlinx.coroutines.withTimeoutOrNull(3000) {
-        kotlinx.coroutines.suspendCancellableCoroutine { continuation ->
-            val cookieManager = CookieManager.getInstance()
-            cookieManager.removeAllCookies {
-                cookieManager.flush()
-                if (continuation.isActive) {
-                    continuation.resume(Unit)
-                }
-            }
-        }
     }
 }

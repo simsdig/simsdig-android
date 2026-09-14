@@ -1,6 +1,5 @@
 package com.android.feature.auth.ui.school.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,8 +18,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -31,8 +32,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.android.feature.auth.R
 import com.android.feature.auth.ui.school.SchoolUiModel
 import com.android.core.designsystem.components.CoreSearchBar
@@ -48,8 +51,11 @@ fun SchoolListBottomSheet(
     schools: List<SchoolUiModel>,
     searchQuery: String,
     selectedSchool: SchoolUiModel?,
+    isLoading: Boolean,
+    errorMessage: String?,
     onSchoolSelected: (SchoolUiModel) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
+    onRetry: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -95,7 +101,7 @@ fun SchoolListBottomSheet(
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(vertical = 8.dp)
             ) {
-                items(filteredSchools, key = { it.domain }) { school ->
+                items(filteredSchools, key = { it.npsn }) { school ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -103,13 +109,16 @@ fun SchoolListBottomSheet(
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Image(
-                            painter = painterResource(id = school.logoResId),
+                        AsyncImage(
+                            model = school.logoUrl?.takeIf { it.isNotEmpty() },
                             contentDescription = null,
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(RoundedCornerShape(8.dp)),
-                            contentScale = ContentScale.Fit
+                            contentScale = ContentScale.Fit,
+                            fallback = painterResource(R.drawable.simsdig_logo),
+                            error = painterResource(R.drawable.simsdig_logo),
+                            placeholder = painterResource(R.drawable.simsdig_logo)
                         )
 
                         Spacer(modifier = Modifier.width(16.dp))
@@ -133,18 +142,51 @@ fun SchoolListBottomSheet(
                     }
                 }
 
+                // Three different empty sheets: the list is still on its way, it could not be
+                // loaded at all, or it simply holds nothing the query matches. Only the middle one
+                // is the user's to act on, and without the retry a dropped connection would leave
+                // the picker empty until the app is killed.
                 if (filteredSchools.isEmpty()) {
                     item {
-                        Text(
-                            text = "Sekolah tidak ditemukan",
-                            fontSize = 14.sp,
-                            fontFamily = CustomFontFamily,
-                            color = TextSecondaryLight,
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(32.dp),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            when {
+                                isLoading -> CircularProgressIndicator(
+                                    modifier = Modifier.size(28.dp),
+                                    strokeWidth = 2.dp
+                                )
+
+                                errorMessage != null -> {
+                                    Text(
+                                        text = errorMessage,
+                                        fontSize = 14.sp,
+                                        fontFamily = CustomFontFamily,
+                                        color = TextSecondaryLight,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    TextButton(onClick = onRetry) {
+                                        Text(
+                                            text = "Coba lagi",
+                                            fontSize = 14.sp,
+                                            fontFamily = CustomFontFamily,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+
+                                else -> Text(
+                                    text = "Sekolah tidak ditemukan",
+                                    fontSize = 14.sp,
+                                    fontFamily = CustomFontFamily,
+                                    color = TextSecondaryLight,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
                     }
                 }
             }

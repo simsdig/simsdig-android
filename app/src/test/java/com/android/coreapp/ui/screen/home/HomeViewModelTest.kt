@@ -7,10 +7,8 @@ import com.android.coreapp.HomeViewModelHarness
 import com.android.coreapp.homeTest
 import com.android.coreapp.currentUser
 import com.android.coreapp.resetProcessWideState
-import com.android.coreapp.sessionResp
 import com.android.coreapp.silenceAndroidLog
 import com.android.coreapp.startHome
-import com.android.coreapp.userAuth
 import io.mockk.coVerify
 import io.mockk.coEvery
 import io.mockk.unmockkAll
@@ -31,13 +29,15 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * What `GET /api/auth/get-session` is allowed to decide.
+ * What the session read on entering Beranda is allowed to decide.
  *
- * The trap the whole file circles is that **`validateSession()` returns `true` on a failed
- * refresh** whenever a token is still stored — so the screen carries on, the user type is
- * re-fetched and the release note is spent — and only an error with *no* token is a session
- * expiry. The thrown arm repeats the same token test, so a use case that blows up is
- * indistinguishable from one that answers `Resource.Error`.
+ * It reads `GET api/users/me` through `SyncSessionUseCase` since SG-4 — `/api/auth/get-session`
+ * answers 401 to an OAuth access token — but the decision it feeds is unchanged, and so is the trap
+ * the whole file circles: **`validateSession()` returns `true` on a failed refresh** whenever a
+ * credential is still stored, so the screen carries on, the user type is re-fetched and the release
+ * note is spent, and only an error with *nothing* stored is a session expiry. The thrown arm
+ * repeats the same test, so a use case that blows up is indistinguishable from one that answers
+ * `Resource.Error`.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
@@ -62,21 +62,13 @@ class HomeViewModelTest {
 
     // ---- Resource.Success with a user ----
 
+    /**
+     * Writing the identity and the permission list is `SyncSessionUseCase`'s job, and is pinned
+     * where it lives. What Beranda owes is the header and the verdict.
+     */
     @Test
-    fun `a valid session is written back to the store and into the header`() = harness.homeTest {
+    fun `a valid session reaches the header and counts as valid`() = harness.homeTest {
         val vm = startHome(harness)
-
-        coVerify {
-            harness.sessionRepository.saveSession(
-                token = "session-token",
-                userId = "user-1",
-                userName = "Fauzan",
-                userEmail = "fauzan@sman1samarinda.sch.id",
-                userProfile = "avatar/user-1.png",
-            )
-        }
-        coVerify { harness.sessionRepository.savePermissions(listOf("submit:attendance")) }
-        coVerify { harness.sessionRepository.saveRoles(listOf("student")) }
 
         val state = vm.uiState.value
         assertFalse(state.isLoading)
@@ -84,77 +76,6 @@ class HomeViewModelTest {
         assertEquals("Fauzan", state.userName)
         assertEquals("fauzan@sman1samarinda.sch.id", state.userEmail)
         assertTrue(logins().isEmpty())
-    }
-
-    /**
-     * `token = sessionRepository.getToken() ?: ""`. A device that lost its token has an empty
-     * string written over it rather than the value being left alone — pinned because it is a
-     * silent overwrite, not because it is right.
-     */
-    @Test
-    fun `a session with no stored token writes an empty string back over it`() = harness.homeTest {
-        coEvery { harness.sessionRepository.getToken() } returns null
-
-        startHome(harness)
-
-        // Named-argument note: every parameter is given, because an omitted one is a `null`
-        // matcher in a verify block rather than a wildcard.
-        coVerify {
-            harness.sessionRepository.saveSession(
-                token = "",
-                sessionData = any(),
-                userId = "user-1",
-                userName = any(),
-                userEmail = any(),
-                userProfile = any(),
-                userType = any(),
-            )
-        }
-    }
-
-    /** `permissions`/`roles` are `List<String?>?`; the nulls are filtered before they are stored. */
-    @Test
-    fun `null entries in the permission and role lists are dropped, not stored`() = harness.homeTest {
-        harness.sessionAnswer = {
-            Resource.Success(
-                sessionResp(
-                    userAuth(
-                        permissions = listOf("submit:attendance", null, "read:attendance"),
-                        roles = listOf(null, "student"),
-                    ),
-                ),
-            )
-        }
-
-        startHome(harness)
-
-        coVerify {
-            harness.sessionRepository.savePermissions(listOf("submit:attendance", "read:attendance"))
-        }
-        coVerify { harness.sessionRepository.saveRoles(listOf("student")) }
-    }
-
-    // ---- Resource.Success with no user ----
-
-    /**
-     * `result.data?.user?.let { … }` simply does not run, so nothing at all is written — including
-     * `isLoading`, which was raised on the way in and is never lowered. The call still answers
-     * `true`, so the rest of the sync proceeds over a spinner that never stops.
-     */
-    @Test
-    fun `a success carrying no user changes nothing and leaves the spinner up`() = harness.homeTest {
-        harness.sessionAnswer = { Resource.Success(sessionResp(user = null)) }
-
-        val vm = startHome(harness)
-
-        coVerify(exactly = 0) {
-            harness.sessionRepository.saveSession(any(), any(), any(), any(), any(), any(), any())
-        }
-        assertTrue(vm.uiState.value.isLoading)
-        assertTrue(logins().isEmpty())
-        // …and it still counts as valid: both of the sync's follow-ups ran.
-        verify { harness.getCurrentUserUseCase(any()) }
-        coVerify { harness.authPreferences.getWhatsNewSeenVersion() }
     }
 
     // ---- Resource.Error ----

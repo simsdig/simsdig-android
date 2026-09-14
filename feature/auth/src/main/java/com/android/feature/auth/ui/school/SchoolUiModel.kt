@@ -1,10 +1,15 @@
 package com.android.feature.auth.ui.school
 
-import androidx.annotation.DrawableRes
-
+/**
+ * One row of the school picker.
+ *
+ * [logoUrl] is an address on the central host rather than a bundled drawable since SG-4: a school
+ * added there has to appear in the picker without an app release, and its logo comes with it. It is
+ * null for the development flavor's own entries, which name servers that are not in that list.
+ */
 data class SchoolUiModel(
-    val id: String,
+    val npsn: String,
     val name: String,
-    val domain: String,
-    @DrawableRes val logoResId: Int
+    val baseUrl: String,
+    val logoUrl: String?
 )

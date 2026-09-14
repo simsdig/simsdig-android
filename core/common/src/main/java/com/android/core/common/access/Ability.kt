@@ -2,7 +2,8 @@ package com.android.core.common.access
 
 /**
  * The current user's resolved permissions, built from the flat `action:subject` list
- * `GET /api/auth/get-session` returns in `user.permissions`.
+ * `GET api/users/me/session` returns in `permissions` (SG-65; the same list Better Auth's
+ * `/api/auth/get-session` puts on `user` for a cookie session).
  *
  * Replicates the CASL `MongoAbility` matching used on the web (`configs/acl.ts`) and mirrored by
  * iOS's `Ability`: a `manage` action is a wildcard over every action on a subject, and the `all`

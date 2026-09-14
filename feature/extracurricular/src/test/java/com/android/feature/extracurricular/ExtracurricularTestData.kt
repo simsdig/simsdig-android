@@ -11,6 +11,7 @@ import com.android.core.common.upload.Presigned
 import com.android.core.common.upload.UploadRepository
 import com.android.core.common.user.UserRepository
 import com.android.core.common.user.model.CurrentUser
+import com.android.core.common.user.model.SessionAccess
 import com.android.core.common.user.model.UpdateCurrentUserRequest
 import com.android.core.common.user.model.UploadImage
 import com.android.core.common.user.model.UserInfo
@@ -597,6 +598,9 @@ class FakeUserRepository : UserRepository {
         calls += forceRefresh
         return answer()
     }
+
+    override suspend fun getSessionAccess(): Resource<SessionAccess> =
+        throw UnsupportedOperationException("the club screens never re-read the permission list")
 
     override suspend fun getUserType(): UserType = UserType.STUDENT
 

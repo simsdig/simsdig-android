@@ -4,11 +4,9 @@ import com.android.core.network.ApiErrorInterceptor
 import com.android.core.network.AuthInterceptor
 import com.android.core.network.BuildConfig
 import com.android.core.network.DynamicBaseUrlInterceptor
-import com.android.core.network.OriginHeaderInterceptor
 import com.android.core.network.ResultDeserializer
 import com.android.core.network.TokenAuthenticator
 import com.android.core.network.UserAgentInterceptor
-import com.android.core.network.WebViewCookieJar
 import com.android.core.common.AppUserAgent
 import com.android.core.common.user.remote.dto.response.Result
 import com.android.core.common.user.remote.serializer.PatchableTypeAdapterFactory
@@ -46,8 +44,10 @@ val networkModule = module {
             }
         }
 
+        // No CookieJar since SG-4. The credential is the OAuth bearer AuthInterceptor attaches;
+        // the WebView cookie it used to carry alongside belonged to a login screen that no longer
+        // exists, and sending both is what the backend's origin check kept refusing.
         OkHttpClient.Builder()
-            .cookieJar(WebViewCookieJar())
             .addInterceptor(get<UserAgentInterceptor>())
             .addInterceptor(get<DynamicBaseUrlInterceptor>())
             .addInterceptor(get<AuthInterceptor>())
@@ -85,68 +85,6 @@ val networkModule = module {
             .build()
     }
 
-    // Cookieless OkHttp client for the native Google sign-in exchange (POST /api/auth/sign-in/social).
-    // Better Auth's origin-check rejects the auth request with 403 MISSING_OR_NULL_ORIGIN when a
-    // cookie is present (this exact bug hit the iOS app), so this client installs NO CookieJar
-    // (defaults to CookieJar.NO_COOKIES) and additionally strips any Cookie header. It keeps
-    // DynamicBaseUrlInterceptor (per-school host rewrite in production) and AuthInterceptor (adds the
-    // Bearer for the follow-up get-session; a no-op during the tokenless sign-in call). No
-    // TokenAuthenticator: a 401 here is a domain error (invalid ID token / Google account not linked)
-    // handled by the repository, not a session expiry.
-    single(named("authNoCookieOkHttpClient")) {
-        val loggingInterceptor = HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BODY
-            } else {
-                HttpLoggingInterceptor.Level.NONE
-            }
-        }
-
-        OkHttpClient.Builder()
-            .addInterceptor(get<UserAgentInterceptor>())
-            .addInterceptor(get<DynamicBaseUrlInterceptor>())
-            .addInterceptor(get<AuthInterceptor>())
-            .addNetworkInterceptor { chain ->
-                chain.proceed(
-                    chain.request().newBuilder().removeHeader("Cookie").build()
-                )
-            }
-            .addInterceptor(loggingInterceptor)
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .build()
-    }
-
-    // Cookie-authenticated OkHttp client for authenticated Better Auth mutations (e.g. POST
-    // /api/auth/change-password). Unlike authNoCookieOkHttpClient, this KEEPS the session cookie
-    // (via WebViewCookieJar) — the credential that actually authenticates every request in the app —
-    // and instead satisfies Better Auth's origin-check by adding an Origin header (OriginHeaderInterceptor)
-    // so the cookie-bearing request is not rejected with 403 MISSING_OR_NULL_ORIGIN. AuthInterceptor
-    // still attaches the Bearer (harmless). No TokenAuthenticator: a 401 here is a domain error
-    // (wrong current password), not a session expiry, so it must not trigger a token refresh.
-    single(named("authCookieOriginOkHttpClient")) {
-        val loggingInterceptor = HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BODY
-            } else {
-                HttpLoggingInterceptor.Level.NONE
-            }
-        }
-
-        OkHttpClient.Builder()
-            .cookieJar(WebViewCookieJar())
-            .addInterceptor(get<UserAgentInterceptor>())
-            .addInterceptor(get<DynamicBaseUrlInterceptor>())
-            .addInterceptor(OriginHeaderInterceptor())
-            .addInterceptor(get<AuthInterceptor>())
-            .addInterceptor(loggingInterceptor)
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .build()
-    }
-
     // Client for the authenticated private-file route (GET api/files/<key>), which serves letters,
     // assignment submissions, alumni diplomas and staged temp/ uploads — objects written with a
     // private ACL whose CDN URL answers 403.
@@ -154,15 +92,13 @@ val networkModule = module {
     // Deliberately does NOT follow the 307: the whole point of the call is the presigned URL in
     // `Location`, which carries its own SigV4 signature and is rejected by the storage host if a
     // request also presents an Authorization header. Not following it also means the session never
-    // leaves this school's host. OriginHeaderInterceptor is added on top of the shared client's
-    // interceptors (user-agent + host rewrite + Bearer + logging) because this request carries the
-    // session cookie, and a cookie-bearing request with no Origin is what the backend answers with 403
-    // MISSING_OR_NULL_ORIGIN — the same trap the iOS asset session sidesteps.
+    // leaves this school's host. It no longer adds an Origin header: that was there for the session
+    // cookie this client used to send, and the origin check the backend answered with 403 only ever
+    // applied to a cookie-bearing request.
     single(named("privateFileOkHttpClient")) {
         get<OkHttpClient>().newBuilder()
             .followRedirects(false)
             .followSslRedirects(false)
-            .addInterceptor(OriginHeaderInterceptor())
             .build()
     }
 
@@ -174,7 +110,80 @@ val networkModule = module {
             .build()
     }
 
-    single { AuthInterceptor(authPreferences = get()) }
+    // Client for the central host that lists the schools (SG-4), the one address in the app that is
+    // not a school server. It carries the app's User-Agent and nothing else: no
+    // DynamicBaseUrlInterceptor, because this host is fixed and must not be rewritten to whichever
+    // school is selected; no AuthInterceptor and no CookieJar, because the list is read before
+    // anyone has signed in and a school's session must never travel to a third host; no
+    // ApiErrorInterceptor and no TokenAuthenticator, because the error codes and the 401 those two
+    // act on are Core's, and a failure here is a list that could not be loaded, not a dead session.
+    single(named("schoolDirectoryOkHttpClient")) {
+        val loggingInterceptor = HttpLoggingInterceptor().apply {
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BODY
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
+        }
+
+        OkHttpClient.Builder()
+            .addInterceptor(get<UserAgentInterceptor>())
+            .addInterceptor(loggingInterceptor)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
+    // Bound to the central host itself rather than to BuildConfig.BASE_URL: this is the one Retrofit
+    // whose baseUrl is the address that is actually called.
+    single(named("schoolDirectoryRetrofit")) {
+        Retrofit.Builder()
+            .baseUrl(BuildConfig.SCHOOL_DIRECTORY_URL)
+            .client(get(named("schoolDirectoryOkHttpClient")))
+            .addConverterFactory(GsonConverterFactory.create(get<Gson>()))
+            .build()
+    }
+
+    // Client for a school's own OAuth2 endpoints (SG-4): discovery, the code exchange, the token
+    // refresh and the revocation a sign-out sends. It carries the app's User-Agent — which is what
+    // names the device in the account security menu, because the server reads the session row's
+    // device name off it — and nothing else. No AuthInterceptor and no CookieJar: these are the
+    // calls that CREATE the session, so handing them the previous one would send one school's
+    // credential to another. No TokenAuthenticator either, or a refused refresh would answer its
+    // own 401 by refreshing again.
+    single(named("oauthOkHttpClient")) {
+        val loggingInterceptor = HttpLoggingInterceptor().apply {
+            // BASIC rather than BODY, unlike every other client here: the body of a token response
+            // is a refresh token good for 30 days, and a debug build must not write one into
+            // logcat.
+            level = if (BuildConfig.DEBUG) {
+                HttpLoggingInterceptor.Level.BASIC
+            } else {
+                HttpLoggingInterceptor.Level.NONE
+            }
+        }
+
+        OkHttpClient.Builder()
+            .addInterceptor(get<UserAgentInterceptor>())
+            .addInterceptor(loggingInterceptor)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .build()
+    }
+
+    // The base URL is a formality: every call on OAuthApiService carries a full @Url, taken from
+    // the school's own discovery document. Retrofit still requires one to be set.
+    single(named("oauthRetrofit")) {
+        Retrofit.Builder()
+            .baseUrl(BuildConfig.BASE_URL)
+            .client(get(named("oauthOkHttpClient")))
+            .addConverterFactory(GsonConverterFactory.create(get<Gson>()))
+            .build()
+    }
+
+    single { AuthInterceptor(session = get()) }
 
     // Added to every client built above (privateFileOkHttpClient inherits it from the default one),
     // so no request leaves the device introducing itself as okhttp. The app token is built in
@@ -186,9 +195,9 @@ val networkModule = module {
     // empty (process death), so one restore serves all of them.
     single { DynamicBaseUrlInterceptor(authPreferences = get()) }
 
-    single { ApiErrorInterceptor(authPreferences = get()) }
+    single { ApiErrorInterceptor(authPreferences = get(), tokenStore = get()) }
 
-    single { TokenAuthenticator(get()) }
+    single { TokenAuthenticator(get(), get()) }
 
     single<Gson> {
         GsonBuilder()
@@ -201,27 +210,6 @@ val networkModule = module {
         Retrofit.Builder()
             .baseUrl(BuildConfig.BASE_URL)
             .client(get())
-            .addConverterFactory(GsonConverterFactory.create(get<Gson>()))
-            .build()
-    }
-
-    // Retrofit bound to the cookieless client above, for the native Google sign-in exchange.
-    // Same baseUrl as the default (localhost placeholder in production, rewritten at request time by
-    // DynamicBaseUrlInterceptor to the school selected in SchoolProvider).
-    single(named("authNoCookieRetrofit")) {
-        Retrofit.Builder()
-            .baseUrl(BuildConfig.BASE_URL)
-            .client(get(named("authNoCookieOkHttpClient")))
-            .addConverterFactory(GsonConverterFactory.create(get<Gson>()))
-            .build()
-    }
-
-    // Retrofit bound to the cookie + Origin client above, for authenticated Better Auth mutations
-    // (change-password). Same baseUrl/host-rewrite semantics as the default client.
-    single(named("authCookieOriginRetrofit")) {
-        Retrofit.Builder()
-            .baseUrl(BuildConfig.BASE_URL)
-            .client(get(named("authCookieOriginOkHttpClient")))
             .addConverterFactory(GsonConverterFactory.create(get<Gson>()))
             .build()
     }

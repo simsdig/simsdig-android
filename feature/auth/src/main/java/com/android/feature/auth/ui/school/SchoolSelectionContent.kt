@@ -1,6 +1,5 @@
 package com.android.feature.auth.ui.school
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -34,11 +33,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
 import com.android.feature.auth.R
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.components.LoadingAnimation
-import com.android.feature.auth.ui.components.GoogleSignInButton
-import com.android.feature.auth.ui.school.components.LoginBottomSheet
 import com.android.feature.auth.ui.school.components.LoginBackdrop
 import com.android.feature.auth.ui.school.components.MascotPairView
 import com.android.feature.auth.ui.school.components.SchoolListBottomSheet
@@ -61,10 +59,8 @@ fun SchoolSelectionContent(
     onCloseSchoolList: () -> Unit,
     onSchoolSelected: (SchoolUiModel) -> Unit,
     onSearchQueryChanged: (String) -> Unit,
-    onContinueClicked: () -> Unit,
-    onLoginDismissed: () -> Unit,
-    onTokenReceived: (String) -> Unit,
-    onGoogleSignInClick: () -> Unit,
+    onSignInClick: () -> Unit,
+    onRetryLoadSchools: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Box(modifier = modifier.fillMaxSize()) {
@@ -87,8 +83,7 @@ fun SchoolSelectionContent(
             LoginCard(
                 uiState = uiState,
                 onOpenSchoolList = onOpenSchoolList,
-                onContinueClicked = onContinueClicked,
-                onGoogleSignInClick = onGoogleSignInClick,
+                onSignInClick = onSignInClick,
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
@@ -118,6 +113,9 @@ fun SchoolSelectionContent(
                 schools = uiState.schools,
                 searchQuery = uiState.searchQuery,
                 selectedSchool = uiState.selectedSchool,
+                isLoading = uiState.isLoadingSchools,
+                errorMessage = uiState.schoolsError,
+                onRetry = onRetryLoadSchools,
                 onSchoolSelected = { school ->
                     onSchoolSelected(school)
                 },
@@ -127,21 +125,6 @@ fun SchoolSelectionContent(
                 onDismiss = { onCloseSchoolList() }
             )
         }
-
-        // Login Bottom Sheet (WebView) — Android keeps its own embedded WebView flow instead of
-        // iOS's system browser sheet; presented with minimal chrome to match the "just log in"
-        // feel of ASWebAuthenticationSession.
-        if (uiState.showLoginSheet && uiState.selectedSchool != null) {
-            val loginUrl = "${uiState.selectedSchool.domain}login?isMobile=true"
-
-            LoginBottomSheet(
-                loginUrl = loginUrl,
-                onDismiss = { onLoginDismissed() },
-                onTokenReceived = { token ->
-                    onTokenReceived(token)
-                }
-            )
-        }
     }
 }
 
@@ -149,8 +132,7 @@ fun SchoolSelectionContent(
 private fun LoginCard(
     uiState: SchoolSelectionUiState,
     onOpenSchoolList: () -> Unit,
-    onContinueClicked: () -> Unit,
-    onGoogleSignInClick: () -> Unit,
+    onSignInClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -188,31 +170,24 @@ private fun LoginCard(
             )
         }
 
-        // Two tiers: pick the school first, then the sign-in methods below it.
+        // Two tiers: pick the school, then the one button. Password, Google, Apple and passkey are
+        // all offered by the school's own login page inside the browser tab (SG-4), so the app has
+        // no second method to show and never sees a credential.
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             SchoolSelectField(
                 selectedSchool = uiState.selectedSchool,
+                isLoadingSchools = uiState.isLoadingSchools,
                 onClick = onOpenSchoolList
             )
 
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                LoginButton(
-                    enabled = uiState.selectedSchool != null && !uiState.isLoading,
-                    isLoading = uiState.isLoading,
-                    onClick = onContinueClicked
-                )
-
-                GoogleSignInButton(
-                    onClick = onGoogleSignInClick,
-                    enabled = !uiState.isLoading
-                )
-            }
+            LoginButton(
+                enabled = uiState.selectedSchool != null && !uiState.isLoading,
+                isLoading = uiState.isLoading,
+                onClick = onSignInClick
+            )
         }
     }
 }
@@ -220,6 +195,7 @@ private fun LoginCard(
 @Composable
 private fun SchoolSelectField(
     selectedSchool: SchoolUiModel?,
+    isLoadingSchools: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -235,13 +211,16 @@ private fun SchoolSelectField(
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (selectedSchool != null) {
-            Image(
-                painter = painterResource(id = selectedSchool.logoResId),
+            AsyncImage(
+                model = selectedSchool.logoUrl?.takeIf { it.isNotEmpty() },
                 contentDescription = null,
                 modifier = Modifier
                     .size(SchoolLogoSize)
                     .clip(RoundedCornerShape(8.dp)),
-                contentScale = ContentScale.Fit
+                contentScale = ContentScale.Fit,
+                fallback = painterResource(R.drawable.simsdig_logo),
+                error = painterResource(R.drawable.simsdig_logo),
+                placeholder = painterResource(R.drawable.simsdig_logo)
             )
         } else {
             Icon(
@@ -255,7 +234,7 @@ private fun SchoolSelectField(
         Spacer(modifier = Modifier.size(12.dp))
 
         Text(
-            text = selectedSchool?.name ?: "Pilih Sekolah",
+            text = selectedSchool?.name ?: if (isLoadingSchools) "Memuat sekolah..." else "Pilih Sekolah",
             fontFamily = CustomFontFamily,
             fontSize = 16.sp,
             color = if (selectedSchool == null) TextSecondaryLight else TextPrimaryLight,
@@ -301,7 +280,7 @@ private fun LoginButton(
             )
         } else {
             Text(
-                text = "Masuk dengan Kata Sandi",
+                text = "Masuk",
                 fontFamily = CustomFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 16.sp

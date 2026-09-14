@@ -1,13 +1,9 @@
 package com.android.feature.profile.ui.changepassword
 
-import com.android.core.common.AuthTokenProvider
 import com.android.core.common.Resource
 import com.android.core.common.session.ChangePasswordUseCase
-import com.android.core.common.session.SessionRepository
 import com.android.feature.profile.FakeChangePasswordRepository
 import com.android.feature.profile.record
-import io.mockk.coVerify
-import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -28,19 +24,14 @@ class ChangePasswordViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeChangePasswordRepository()
-    private val session = mockk<SessionRepository>(relaxed = true)
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
 
     @After
-    fun tearDown() {
-        Dispatchers.resetMain()
-        // The provider is process-wide; leaving a token behind would leak into the next test.
-        AuthTokenProvider.setToken(null)
-    }
+    fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = ChangePasswordViewModel(ChangePasswordUseCase(repository), session)
+    private fun viewModel() = ChangePasswordViewModel(ChangePasswordUseCase(repository))
 
     // ---- validation as the user types ----
 
@@ -128,8 +119,13 @@ class ChangePasswordViewModelTest {
 
     // ---- the request ----
 
+    /**
+     * Nothing is stored on success. Core's route keeps the session that made the call and ends the
+     * others, so the access token in hand is still the right one — the rotation the old Better Auth
+     * endpoint answered with is gone with it (SG-4).
+     */
     @Test
-    fun `an accepted change persists the rotated token and reports success`() = runTest {
+    fun `an accepted change sends both passwords and reports success`() = runTest {
         val vm = viewModel()
         val effects = record(vm.effect)
         fillValidForm(vm)
@@ -138,32 +134,11 @@ class ChangePasswordViewModelTest {
         advanceUntilIdle()
 
         assertEquals(
-            FakeChangePasswordRepository.Call("lama", "rahasia123", false),
+            FakeChangePasswordRepository.Call("lama", "rahasia123"),
             repository.calls.single(),
-        )
-        coVerify(exactly = 1) { session.saveToken("rotated-token") }
-        assertEquals(
-            "AuthInterceptor reads the in-memory copy, so a revoke would sign this device out too",
-            "rotated-token",
-            AuthTokenProvider.getToken(),
         )
         assertEquals(listOf(ChangePasswordEffect.Success), effects)
         assertFalse(vm.uiState.value.isSubmitting)
-    }
-
-    @Test
-    fun `a backend that does not rotate the token leaves the stored one alone`() = runTest {
-        repository.answer = { Resource.Success(null) }
-        val vm = viewModel()
-        val effects = record(vm.effect)
-        fillValidForm(vm)
-
-        vm.onSubmit()
-        advanceUntilIdle()
-
-        coVerify(exactly = 0) { session.saveToken(any()) }
-        assertNull(AuthTokenProvider.getToken())
-        assertEquals(listOf(ChangePasswordEffect.Success), effects)
     }
 
     @Test
@@ -181,21 +156,6 @@ class ChangePasswordViewModelTest {
             effects.single(),
         )
         assertFalse("the form has to be usable again", vm.uiState.value.isSubmitting)
-        coVerify(exactly = 0) { session.saveToken(any()) }
-    }
-
-    @Test
-    fun `the keluar-dari-perangkat-lain switch reaches the request`() = runTest {
-        val vm = viewModel()
-        fillValidForm(vm)
-
-        vm.onToggleRevokeOtherSessions(true)
-        assertTrue(vm.uiState.value.revokeOtherSessions)
-
-        vm.onSubmit()
-        advanceUntilIdle()
-
-        assertTrue(repository.calls.single().revokeOtherSessions)
     }
 
     @Test

@@ -25,10 +25,11 @@ import org.junit.Test
  * which is what keeps a signed-out process from registering a token to nobody.
  *
  * On the JVM test classpath `FirebaseMessaging.getInstance()` has no initialised `FirebaseApp` and
- * throws, so `currentFcmToken()` answers null and registration is skipped. That is not an artefact
- * of the test: it is exactly the `development` flavor's situation, which ships no
- * `google-services.json` — and from the caller's side a skipped registration is indistinguishable
- * from a completed one.
+ * throws, so `currentFcmToken()` answers null and registration is skipped. That is not only an
+ * artefact of the test: it is what a handset without Play Services, or one whose registration call
+ * the network refused, looks like — and from the caller's side a skipped registration is
+ * indistinguishable from a completed one. (Until SG-4 it was also every `development` build, which
+ * had no Firebase client; both flavors are registered now.)
  */
 class FcmPushTokenLifecycleTest {
 
@@ -75,9 +76,9 @@ class FcmPushTokenLifecycleTest {
     }
 
     /**
-     * A live session gets past the guard and asks Firebase, which on this classpath — and on the
-     * `development` flavor — has nothing to give. `currentFcmToken()` returns null, registration is
-     * skipped, and nothing throws: null is a normal answer here, not an error.
+     * A live session gets past the guard and asks Firebase, which on this classpath — as on a
+     * handset without Play Services — has nothing to give. `currentFcmToken()` returns null,
+     * registration is skipped, and nothing throws: null is a normal answer here, not an error.
      */
     @Test
     fun `a live session with no Firebase registers nothing and does not throw`() = runTest {

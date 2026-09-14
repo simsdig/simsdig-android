@@ -38,6 +38,12 @@ data class ApiErrorEnvelope(
      * Deliberately narrow — see [SESSION_DEAD_CODES]. Most of what looks auth-shaped (a wrong
      * current password, an email already taken, a device already signed out) is an ordinary form
      * refusal, and logging someone out over it would destroy the session they still have.
+     *
+     * `E-100003` was here until SG-4 and is not any more. It is what an expired OAuth access token
+     * comes back as, and an expired access token is now something the app renews without the reader
+     * noticing — see [com.android.core.network.TokenAuthenticator]. Treating it as a dead session
+     * here would sign the user out an hour into every day, before the refresh it triggers has even
+     * been tried.
      */
     val forcesReLogin: Boolean
         get() = errors.any { error -> SESSION_DEAD_CODES.any { ApiErrorCode.matches(error.code, it) } }
@@ -70,7 +76,12 @@ data class ApiErrorEnvelope(
         /** `E-100013` — the account was deactivated; a valid session no longer buys anything. */
         const val ACCOUNT_DEACTIVATED = "E-100013"
 
-        private val SESSION_DEAD_CODES = listOf(UNAUTHENTICATED, ACCOUNT_DEACTIVATED)
+        /**
+         * Only the deactivated account. An unauthenticated response is answered by refreshing the
+         * token, not by ending the session; [UNAUTHENTICATED] is kept as a constant because the
+         * error mappers still name it.
+         */
+        private val SESSION_DEAD_CODES = listOf(ACCOUNT_DEACTIVATED)
 
         /** The last-resort copy when the server said nothing usable at all. */
         fun httpError(httpCode: Int): String = "Terjadi kesalahan: $httpCode"

@@ -4,6 +4,7 @@ import android.util.Log
 import com.android.core.common.AuthTokenProvider
 import com.android.core.common.SessionExpiredEvent
 import com.android.core.common.error.ApiErrorEnvelope
+import com.android.core.common.oauth.TokenStore
 import com.android.core.common.session.AuthPreferences
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
@@ -16,16 +17,22 @@ import okhttp3.Response
  * becomes one searchable line. Doing it here rather than in each repository means a surface that
  * forgot to log — or that never had its own error mapper — is covered anyway.
  *
- * **Session death.** `E-100003` (unauthenticated) and `E-100013` (account deactivated) mean there
- * is nothing to retry and nothing the reader can do on the screen they are on, so the session is
- * dropped and the app returns to login. [TokenAuthenticator] already does this for a 401, but it
- * can only ever see a 401: Core states the status is transport metadata that may be normalised
- * later, so the reaction is pinned to the code as the issue requires, not to the status.
+ * **Session death.** `E-100013` (account deactivated) means there is nothing to retry and nothing
+ * the reader can do on the screen they are on, so the session is dropped and the app returns to
+ * login. The reaction is pinned to the code rather than to the status because Core states the
+ * status is transport metadata that may be normalised later.
+ *
+ * `E-100003` (unauthenticated) was handled here the same way until SG-4, and that is exactly what
+ * made a token refresh impossible: an access token reaching its hour comes back as `E-100003`, and
+ * dropping the session on sight meant the refresh [TokenAuthenticator] now runs could never
+ * happen. It belongs to the authenticator, which sees the 401 first and only ends the session when
+ * the refresh itself is refused.
  *
  * The body is only peeked, so the repository downstream still reads it in full.
  */
 class ApiErrorInterceptor(
     private val authPreferences: AuthPreferences,
+    private val tokenStore: TokenStore,
 ) : Interceptor {
 
     override fun intercept(chain: Interceptor.Chain): Response {
@@ -48,6 +55,9 @@ class ApiErrorInterceptor(
         if (envelope.forcesReLogin && !path.contains("/api/auth/")) {
             Log.w(TAG, "session-dead code ${envelope.code} on $path — clearing session")
             runBlocking {
+                // The tokens go too: a deactivated account's refresh token would otherwise sit on
+                // the device until it expired, minting access tokens every route then refuses.
+                tokenStore.clear()
                 AuthTokenProvider.setToken(null)
                 authPreferences.clear()
             }

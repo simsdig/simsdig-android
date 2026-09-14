@@ -1,19 +1,22 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ (API 31+) backup and transfer rules. The pre-31 equivalent is backup_rules.xml, and
+  the two must be kept in step.
+
+  cloud-backup    covers Auto Backup to the user's Google account.
+  device-transfer covers a direct phone-to-phone migration. It is listed separately and does NOT
+                  inherit the cloud-backup rules, so the same exclusions are repeated: a transfer
+                  is still a copy of the session onto a second device.
+
+  See backup_rules.xml for why each path is excluded (SG-4).
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="auth/" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="auth/" />
     </device-transfer>
-    -->
 </data-extraction-rules>

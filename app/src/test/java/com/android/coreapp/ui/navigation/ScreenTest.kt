@@ -112,7 +112,7 @@ class ScreenTest {
     @Test
     fun `no two destinations answer to the same route`() {
         val routes = listOf(
-            Screen.Splash, Screen.SchoolSelection, Screen.Login, Screen.Home, Screen.Kelas,
+            Screen.Splash, Screen.SchoolSelection, Screen.Home, Screen.Kelas,
             Screen.Profile, Screen.EditProfile, Screen.PrivacyPolicy, Screen.TermsConditions,
             Screen.LetterList, Screen.LetterDetail, Screen.LetterCreate, Screen.LetterRevise,
             Screen.AnnouncementList, Screen.AnnouncementDetail,

@@ -2,11 +2,9 @@ package com.android.feature.letter
 
 import android.util.Log
 import com.android.core.common.Resource
-import com.android.core.common.session.model.Session
-import com.android.core.common.session.model.SessionResp
-import com.android.core.common.session.model.UserAuth
 import com.android.core.common.user.UserRepository
 import com.android.core.common.user.model.CurrentUser
+import com.android.core.common.user.model.SessionAccess
 import com.android.core.common.user.model.UpdateCurrentUserRequest
 import com.android.core.common.user.model.UploadImage
 import com.android.core.common.user.model.UserProfile
@@ -276,29 +274,6 @@ fun letterDetail(
 fun listRecipients(id: String? = "user-2", name: String? = "Budi Santoso") =
     ListRecipients(id = id, name = name, email = "budi@sekolah.id", image = null)
 
-/** A `get-session` reply carrying [permissions], for the list screen's permission resync. */
-fun sessionResp(permissions: List<String?>? = listOf("submit:letter")) = SessionResp(
-    session = Session(
-        ipAddress = null,
-        userAgent = null,
-        id = "session-1",
-        userId = "user-1",
-        expiresAt = null,
-        token = "token-1",
-    ),
-    user = UserAuth(
-        emailVerified = true,
-        image = null,
-        secondaryEmail = null,
-        permissions = permissions,
-        roles = listOf("student"),
-        name = "Fauzan",
-        active = true,
-        id = "user-1",
-        email = "fauzan@sekolah.id",
-    ),
-)
-
 /**
  * Records every read and answers from a settable lambda, following `FakeJadwalRepository`.
  *
@@ -392,6 +367,9 @@ class FakeUserRepository : UserRepository {
     var answer: () -> Resource<CurrentUser> = { Resource.Success(currentUser()) }
 
     override suspend fun getCurrentUser(forceRefresh: Boolean): Resource<CurrentUser> = answer()
+
+    override suspend fun getSessionAccess(): Resource<SessionAccess> =
+        throw UnsupportedOperationException("only the inbox re-reads the permission list, through a mock")
 
     override suspend fun getUserType(): UserType = UserType.STUDENT
 

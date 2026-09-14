@@ -204,7 +204,7 @@ class HomeEventTest {
     // ---- sign-out, which must land whatever the network did ----
 
     @Test
-    fun `signing out clears the session, the base URL and the process-wide school`() = harness.homeTest {
+    fun `signing out clears the session and the process-wide school, keeping the picked one`() = harness.homeTest {
         SchoolProvider.setCurrentBaseUrl("https://sekolah.example/")
         val vm = startHome(harness)
         val mark = harness.effects.size
@@ -212,9 +212,10 @@ class HomeEventTest {
         vm.onEvent(HomeEvent.OnLogoutClick)
         advanceUntilIdle()
 
-        coVerify { harness.signOutUseCase(true) }
+        coVerify { harness.signOutUseCase() }
         coVerify { harness.sessionRepository.clearSession() }
-        coVerify { harness.sessionRepository.clearBaseUrl() }
+        // Kept on disk (SG-4) so the picker opens on the same school after signing out.
+        coVerify(exactly = 0) { harness.sessionRepository.clearBaseUrl() }
         assertNull(SchoolProvider.getCurrentBaseUrl())
         assertFalse(vm.uiState.value.isLoading)
         assertEquals(
@@ -231,7 +232,7 @@ class HomeEventTest {
     @Test
     fun `a sign-out that throws still clears everything, silently`() = harness.homeTest {
         SchoolProvider.setCurrentBaseUrl("https://sekolah.example/")
-        coEvery { harness.signOutUseCase(any()) } throws IllegalStateException("no network")
+        coEvery { harness.signOutUseCase() } throws IllegalStateException("no network")
         val vm = startHome(harness)
         val mark = harness.effects.size
 
@@ -239,7 +240,7 @@ class HomeEventTest {
         advanceUntilIdle()
 
         coVerify { harness.sessionRepository.clearSession() }
-        coVerify { harness.sessionRepository.clearBaseUrl() }
+        coVerify(exactly = 0) { harness.sessionRepository.clearBaseUrl() }
         assertNull(SchoolProvider.getCurrentBaseUrl())
         assertFalse(vm.uiState.value.isLoading)
         assertEquals(listOf(HomeEffect.NavigateToLogin()), effectsAfter(mark))

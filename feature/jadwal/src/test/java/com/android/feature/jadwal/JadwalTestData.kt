@@ -3,6 +3,7 @@ package com.android.feature.jadwal
 import com.android.core.common.Resource
 import com.android.core.common.user.UserRepository
 import com.android.core.common.user.model.CurrentUser
+import com.android.core.common.user.model.SessionAccess
 import com.android.core.common.user.model.UpdateCurrentUserRequest
 import com.android.core.common.user.model.UploadImage
 import com.android.core.common.user.model.UserInfo
@@ -224,6 +225,9 @@ class FakeUserRepository : UserRepository {
         currentUserCalls += forceRefresh
         return currentUserAnswer()
     }
+
+    override suspend fun getSessionAccess(): Resource<SessionAccess> =
+        throw UnsupportedOperationException("the timetable never re-reads the permission list")
 
     override suspend fun getUserType(): UserType = UserType.STUDENT
 

@@ -1,6 +1,5 @@
 package com.android.feature.auth.ui.school.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +20,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import com.android.feature.auth.R
 import com.android.feature.auth.ui.school.SchoolUiModel
 
 @Composable
@@ -44,12 +45,15 @@ fun SchoolItem(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = school.logoResId),
+            AsyncImage(
+                model = school.logoUrl?.takeIf { it.isNotEmpty() },
                 contentDescription = school.name,
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(8.dp)),
+                fallback = painterResource(R.drawable.simsdig_logo),
+                error = painterResource(R.drawable.simsdig_logo),
+                placeholder = painterResource(R.drawable.simsdig_logo)
             )
 
             Spacer(modifier = Modifier.width(16.dp))
@@ -63,7 +67,7 @@ fun SchoolItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = school.domain.removePrefix("https://").removeSuffix("/"),
+                    text = school.baseUrl.removePrefix("https://").removeSuffix("/"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

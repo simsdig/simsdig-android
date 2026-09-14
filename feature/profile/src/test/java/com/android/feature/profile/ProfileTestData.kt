@@ -2,12 +2,11 @@ package com.android.feature.profile
 
 import com.android.core.common.Resource
 import com.android.core.common.push.PushTokenLifecycle
-import com.android.core.common.session.AuthRepository
 import com.android.core.common.session.ChangePasswordRepository
-import com.android.core.common.session.model.SessionResp
 import com.android.core.common.user.UserRepository
 import com.android.core.common.user.location.LocationRepository
 import com.android.core.common.user.model.CurrentUser
+import com.android.core.common.user.model.SessionAccess
 import com.android.core.common.user.model.GuardianInfo
 import com.android.core.common.user.model.LocationItem
 import com.android.core.common.user.model.ParentInfo
@@ -241,6 +240,9 @@ class FakeUserRepository : UserRepository {
         return currentUserAnswer()
     }
 
+    override suspend fun getSessionAccess(): Resource<SessionAccess> =
+        throw UnsupportedOperationException("the profile screens never re-read the permission list")
+
     override suspend fun getUserType(): UserType = UserType.STUDENT
 
     override suspend fun updateCurrentUser(request: UpdateCurrentUserRequest): Resource<CurrentUser> {
@@ -286,33 +288,18 @@ class FakeLocationRepository : LocationRepository {
 
 class FakeChangePasswordRepository : ChangePasswordRepository {
 
-    var answer: () -> Resource<String?> = { Resource.Success("rotated-token") }
+    var answer: () -> Resource<Unit> = { Resource.Success(Unit) }
 
-    data class Call(val currentPassword: String, val newPassword: String, val revokeOtherSessions: Boolean)
+    data class Call(val currentPassword: String, val newPassword: String)
 
     val calls = mutableListOf<Call>()
 
     override suspend fun changePassword(
         currentPassword: String,
-        newPassword: String,
-        revokeOtherSessions: Boolean
-    ): Resource<String?> {
-        calls += Call(currentPassword, newPassword, revokeOtherSessions)
+        newPassword: String
+    ): Resource<Unit> {
+        calls += Call(currentPassword, newPassword)
         return answer()
-    }
-}
-
-class FakeAuthRepository : AuthRepository {
-
-    var signOutCalls = 0
-        private set
-
-    override suspend fun getSession(): Resource<SessionResp> =
-        throw UnsupportedOperationException("the profile tab never reads the session")
-
-    override suspend fun signOut(success: Boolean): Resource<Boolean> {
-        signOutCalls++
-        return Resource.Success(true)
     }
 }
 

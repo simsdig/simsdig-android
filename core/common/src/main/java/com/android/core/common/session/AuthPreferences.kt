@@ -4,6 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -13,6 +14,12 @@ class AuthPreferences(
     private val dataStore: DataStore<Preferences>
 ) {
     companion object {
+        /**
+         * Only ever removed now. It held the plaintext session token until SG-4; the credential is
+         * an OAuth pair in the encrypted store since, and nothing writes this key any more — [clear]
+         * keeps naming it so the first launch after the update drops what an older build left on
+         * disk.
+         */
         private val TOKEN_KEY = stringPreferencesKey("session_token")
         private val SESSION_DATA_KEY = stringPreferencesKey("session_data")
         private val USER_ID_KEY = stringPreferencesKey("user_id")
@@ -25,6 +32,13 @@ class AuthPreferences(
         private val SCHOOL_BASE_URL_KEY = stringPreferencesKey("school_base_url")
         private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         private val WHATS_NEW_SEEN_VERSION_KEY = intPreferencesKey("whats_new_seen_version")
+
+        // The sign-in request the browser is currently holding the other half of (SG-4). See
+        // com.android.core.common.oauth.PendingAuthorization for why a verifier may live here.
+        private val OAUTH_STATE_KEY = stringPreferencesKey("oauth_state")
+        private val OAUTH_CODE_VERIFIER_KEY = stringPreferencesKey("oauth_code_verifier")
+        private val OAUTH_BASE_URL_KEY = stringPreferencesKey("oauth_base_url")
+        private val OAUTH_STARTED_AT_KEY = longPreferencesKey("oauth_started_at")
     }
 
     // Theme preference operations (persisted independently of session)
@@ -55,24 +69,6 @@ class AuthPreferences(
     suspend fun saveWhatsNewSeenVersion(versionCode: Int) {
         dataStore.edit { prefs ->
             prefs[WHATS_NEW_SEEN_VERSION_KEY] = versionCode
-        }
-    }
-
-    // Token operations
-    suspend fun saveToken(token: String) {
-        dataStore.edit { prefs ->
-            prefs[TOKEN_KEY] = token
-        }
-    }
-
-    suspend fun getToken(): String? {
-        val prefs = dataStore.data.first()
-        return prefs[TOKEN_KEY]
-    }
-
-    fun getTokenFlow(): Flow<String?> {
-        return dataStore.data.map { prefs ->
-            prefs[TOKEN_KEY]
         }
     }
 
@@ -202,9 +198,14 @@ class AuthPreferences(
         }
     }
 
-    suspend fun saveSession(
-        token: String,
-        sessionData: String? = null,
+    /**
+     * Who is signed in, without a session token next to it (SG-4).
+     *
+     * `saveSession` used to write both in one edit, because the token was the session. The
+     * credential is an OAuth pair in the encrypted store now, and this file must never hold a copy
+     * of it — so the token half of that method is gone, and identity is written on its own.
+     */
+    suspend fun saveIdentity(
         userId: String? = null,
         userName: String? = null,
         userEmail: String? = null,
@@ -212,19 +213,12 @@ class AuthPreferences(
         userType: String? = null
     ) {
         dataStore.edit { prefs ->
-            prefs[TOKEN_KEY] = token
-            sessionData?.let { prefs[SESSION_DATA_KEY] = it }
             userId?.let { prefs[USER_ID_KEY] = it }
             userName?.let { prefs[USER_NAME_KEY] = it }
             userEmail?.let { prefs[USER_EMAIL_KEY] = it }
             userProfile?.let { prefs[USER_PROFILE_KEY] = it }
             userType?.let { prefs[USER_TYPE_KEY] = it }
         }
-    }
-
-    // Check if user is logged in
-    suspend fun isLoggedIn(): Boolean {
-        return getToken()?.isNotEmpty() == true
     }
 
     // Base URL operations
@@ -239,6 +233,46 @@ class AuthPreferences(
         return prefs[SCHOOL_BASE_URL_KEY]
     }
 
+    // Pending OAuth authorization (SG-4)
+    suspend fun savePendingAuthorization(
+        state: String,
+        codeVerifier: String,
+        baseUrl: String,
+        startedAtMillis: Long
+    ) {
+        dataStore.edit { prefs ->
+            prefs[OAUTH_STATE_KEY] = state
+            prefs[OAUTH_CODE_VERIFIER_KEY] = codeVerifier
+            prefs[OAUTH_BASE_URL_KEY] = baseUrl
+            prefs[OAUTH_STARTED_AT_KEY] = startedAtMillis
+        }
+    }
+
+    suspend fun getPendingAuthorizationState(): String? {
+        return dataStore.data.first()[OAUTH_STATE_KEY]
+    }
+
+    suspend fun getPendingAuthorizationVerifier(): String? {
+        return dataStore.data.first()[OAUTH_CODE_VERIFIER_KEY]
+    }
+
+    suspend fun getPendingAuthorizationBaseUrl(): String? {
+        return dataStore.data.first()[OAUTH_BASE_URL_KEY]
+    }
+
+    suspend fun getPendingAuthorizationStartedAt(): Long? {
+        return dataStore.data.first()[OAUTH_STARTED_AT_KEY]
+    }
+
+    suspend fun clearPendingAuthorization() {
+        dataStore.edit { prefs ->
+            prefs.remove(OAUTH_STATE_KEY)
+            prefs.remove(OAUTH_CODE_VERIFIER_KEY)
+            prefs.remove(OAUTH_BASE_URL_KEY)
+            prefs.remove(OAUTH_STARTED_AT_KEY)
+        }
+    }
+
     // Clear session data but preserve school BASE_URL
     suspend fun clear() {
         dataStore.edit { prefs ->
@@ -251,6 +285,13 @@ class AuthPreferences(
             prefs.remove(USER_TYPE_KEY)
             prefs.remove(USER_PERMISSIONS_KEY)
             prefs.remove(USER_ROLES_KEY)
+            // A sign-in still in flight is deliberately NOT cleared here. The splash calls this
+            // whenever it finds no session — which is exactly the state the app is in while the
+            // user is signing in inside the browser. If the process is killed meanwhile, the App
+            // Link cold-starts the app through the splash, and clearing the verifier there would
+            // throw away a sign-in that succeeded. The record cannot be misused by whoever signs
+            // in next: the callback has to carry its `state`, a new sign-in overwrites it, and it
+            // expires on its own. See `clearPendingAuthorization` for the one explicit eraser.
         }
     }
 

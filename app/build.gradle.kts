@@ -91,22 +91,6 @@ android {
     }
 }
 
-// The Firebase project has exactly one Android app registered, `com.simsdig.app` — the production
-// flavor. `development` appends `.dev`, which the Google Services plugin refuses outright ("No
-// matching client found for package name"), so its task is switched off rather than fed a
-// fabricated client id.
-//
-// The consequence is deliberate and visible: a development build finds no default FirebaseApp
-// options, logs that once at startup, and `currentFcmToken()` answers null — so push is a
-// production-only surface until `com.simsdig.app.dev` is registered in the Firebase console and
-// google-services.json is regenerated with both clients. Nothing else in the app is affected; the
-// token calls are best-effort by design (AND-97).
-tasks.configureEach {
-    if (name.startsWith("processDevelopment") && name.endsWith("GoogleServices")) {
-        enabled = false
-    }
-}
-
 // Google Play publishing (Gradle Play Publisher). Reads the service account key from the
 // ANDROID_PUBLISHER_CREDENTIALS env var (set by CI) — nothing to configure for local builds,
 // and `./gradlew publishProductionReleaseBundle` simply isn't runnable without it.
