@@ -51,6 +51,17 @@ data class AppColors(
     val bodyGradientTop: Color,
     val bodyGradientBottom: Color,
     val surface: Color,
+    // M3 tonal surface tiers, lowest -> highest. Mirrored onto the ColorScheme in Theme.kt so every
+    // M3 component that defaults to one of them (AlertDialog, DropdownMenu, ModalBottomSheet, the
+    // pull-to-refresh bubble, ...) lands on this neutral ramp instead of M3's purple-tinted baseline.
+    val surfaceContainerLowest: Color,
+    val surfaceContainerLow: Color,
+    val surfaceContainer: Color,
+    val surfaceContainerHigh: Color,
+    val surfaceContainerHighest: Color,
+    // Translucent tint laid over a blurred backdrop (the onboarding card): [surface] at 70 % in
+    // light, black at 50 % in dark.
+    val glassTint: Color,
     val chatBg: Color,
     val greyBg: Color,
     val tableHeader: Color,
@@ -110,6 +121,12 @@ val LightAppColors = AppColors(
     bodyGradientTop = LightBodyBg,
     bodyGradientBottom = LightBodyBg,
     surface = LightPaperBg,
+    surfaceContainerLowest = White,
+    surfaceContainerLow = LightGreyLight,
+    surfaceContainer = LightActionHover,
+    surfaceContainerHigh = LightActionFocus,
+    surfaceContainerHighest = LightDivider,
+    glassTint = LightPaperBg.copy(alpha = 0.70f),
     chatBg = LightChatBg,
     greyBg = LightGreyLight,
     tableHeader = LightTableHeader,
@@ -165,6 +182,12 @@ val DarkAppColors = AppColors(
     bodyGradientTop = DarkGradientBgTop,
     bodyGradientBottom = DarkGradientBgBottom,
     surface = DarkPaperBg,
+    surfaceContainerLowest = DarkBodyBg,
+    surfaceContainerLow = DarkPaperBg,
+    surfaceContainer = DarkTableHeader,
+    surfaceContainerHigh = DarkActionHover,
+    surfaceContainerHighest = DarkActionSelected,
+    glassTint = BlackNeutral.copy(alpha = 0.50f),
     chatBg = DarkChatBg,
     greyBg = DarkGreyLight,
     tableHeader = DarkTableHeader,

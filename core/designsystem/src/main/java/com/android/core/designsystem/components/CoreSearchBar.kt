@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -49,6 +51,7 @@ import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.SurfaceContainerHigh
 import com.android.core.designsystem.theme.TextDisabledLight
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
@@ -58,7 +61,17 @@ object CoreSearchBarDefaults {
     /** Tuned so a fast typist triggers one query per pause, not one per keystroke. */
     const val DEBOUNCE_MILLIS = 300L
     val Height = 48.dp
+    /** Height of the [CoreSearchBarStyle.Filled] pill, the M3 filled search bar. */
+    val FilledHeight = 56.dp
 }
+
+/**
+ * How the pill is drawn. [Outlined] is the historical rendering and the default: 48 dp, a hairline
+ * stroke that turns [Primary] on focus, 14 sp. [Filled] is the M3 filled search bar: 56 dp, no stroke
+ * in any state, [SurfaceContainerHigh] container, 16 sp, 24 dp leading icon, hint in
+ * `onSurfaceVariant`.
+ */
+enum class CoreSearchBarStyle { Outlined, Filled }
 
 /**
  * Pill-shaped search field shared across list screens and picker sheets.
@@ -70,6 +83,9 @@ object CoreSearchBarDefaults {
  * keystroke and the list reacts instantly. For a search that hits the network, pass
  * [CoreSearchBarDefaults.DEBOUNCE_MILLIS] so one pause costs one request instead of one
  * per character — the field still renders keystrokes immediately either way.
+ *
+ * [containerColor] left [Color.Unspecified] follows [style]: [BackgroundPaperLight] for
+ * [CoreSearchBarStyle.Outlined], [SurfaceContainerHigh] for [CoreSearchBarStyle.Filled].
  */
 @Composable
 fun CoreSearchBar(
@@ -79,7 +95,8 @@ fun CoreSearchBar(
     placeholder: String = "Cari...",
     enabled: Boolean = true,
     debounceMillis: Long = 0L,
-    containerColor: Color = BackgroundPaperLight,
+    style: CoreSearchBarStyle = CoreSearchBarStyle.Outlined,
+    containerColor: Color = Color.Unspecified,
     onSearch: (() -> Unit)? = null,
 ) {
     // Deliberately remember, not rememberSaveable: [query] is hoisted state the caller
@@ -117,16 +134,28 @@ fun CoreSearchBar(
         label = "searchBarIcon",
     )
 
+    val filled = style == CoreSearchBarStyle.Filled
+    val height = if (filled) CoreSearchBarDefaults.FilledHeight else CoreSearchBarDefaults.Height
+    val textSize = if (filled) 16.sp else 14.sp
+    val iconSize = if (filled) 24.dp else 20.dp
+    val hintColor = if (filled) MaterialTheme.colorScheme.onSurfaceVariant else TextSecondaryLight.copy(alpha = 0.6f)
+    val fill = containerColor.takeOrElse { if (filled) SurfaceContainerHigh else BackgroundPaperLight }
+    // Filled follows the M3 search bar grid: 16 dp to the icon, 16 dp to the text, the clear button
+    // centred in a 48 dp trailing zone. Outlined keeps its tighter historical spacing.
+    val startPadding = if (filled) 16.dp else 14.dp
+    val endPadding = if (filled) 12.dp else 6.dp
+    val gap = if (filled) 16.dp else 10.dp
+
     BasicTextField(
         value = text,
         onValueChange = { text = it },
         modifier = modifier
             .fillMaxWidth()
-            .height(CoreSearchBarDefaults.Height),
+            .height(height),
         enabled = enabled,
         singleLine = true,
         textStyle = TextStyle(
-            fontSize = 14.sp,
+            fontSize = textSize,
             fontFamily = CustomFontFamily,
             color = if (enabled) TextPrimaryLight else TextDisabledLight,
         ),
@@ -143,27 +172,27 @@ fun CoreSearchBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(CoreSearchBarDefaults.Height)
+                    .height(height)
                     .clip(shape)
-                    .background(containerColor)
-                    .border(borderWidth, borderColor, shape)
-                    .padding(start = 14.dp, end = 6.dp),
+                    .background(fill)
+                    .then(if (filled) Modifier else Modifier.border(borderWidth, borderColor, shape))
+                    .padding(start = startPadding, end = endPadding),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(gap),
             ) {
                 Icon(
                     imageVector = Icons.Filled.Search,
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(iconSize),
                 )
                 Box(modifier = Modifier.weight(1f)) {
                     if (text.isEmpty()) {
                         Text(
                             text = placeholder,
-                            fontSize = 14.sp,
+                            fontSize = textSize,
                             fontFamily = CustomFontFamily,
-                            color = TextSecondaryLight.copy(alpha = 0.6f),
+                            color = hintColor,
                         )
                     }
                     innerTextField()

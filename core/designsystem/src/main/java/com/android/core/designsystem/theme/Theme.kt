@@ -13,7 +13,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
-private val LightColorScheme = lightColorScheme(
+// Internal, not private, so the theme unit tests can read the schemes back.
+internal val LightColorScheme = lightColorScheme(
     primary = Primary500,
     onPrimary = White,
     primaryContainer = Primary100,
@@ -39,13 +40,21 @@ private val LightColorScheme = lightColorScheme(
     onSurface = LightTextPrimary,
     surfaceVariant = LightActionSelected,
     onSurfaceVariant = LightTextSecondary,
+    // Tonal tiers from the neutral ramp; kept identical to LightAppColors.surfaceContainer*. Left
+    // unset, M3 components that default to a tier (dialogs, menus, sheets) fall back to the
+    // purple-tinted baseline.
+    surfaceContainerLowest = White,
+    surfaceContainerLow = LightGreyLight,
+    surfaceContainer = LightActionHover,
+    surfaceContainerHigh = LightActionFocus,
+    surfaceContainerHighest = LightDivider,
 
     outline = LightOutlineBorder,
     outlineVariant = LightDivider,
     scrim = LightBackdrop,
 )
 
-private val DarkColorScheme = darkColorScheme(
+internal val DarkColorScheme = darkColorScheme(
     primary = Primary400,
     onPrimary = Primary900,
     primaryContainer = Primary800,
@@ -73,6 +82,12 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = DarkTextPrimary,
     surfaceVariant = DarkActionSelected,
     onSurfaceVariant = DarkTextSecondary,
+    // Kept identical to DarkAppColors.surfaceContainer*.
+    surfaceContainerLowest = DarkBodyBg,
+    surfaceContainerLow = DarkPaperBg,
+    surfaceContainer = DarkTableHeader,
+    surfaceContainerHigh = DarkActionHover,
+    surfaceContainerHighest = DarkActionSelected,
 
     outline = DarkOutlineBorder,
     outlineVariant = DarkDivider,

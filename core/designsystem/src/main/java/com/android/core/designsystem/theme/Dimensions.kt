@@ -11,10 +11,13 @@ import androidx.compose.ui.unit.dp
  */
 object BorderRadius {
     val none = 0.dp
+    val xs = 4.dp       // M3 extra small — list thumbnails
     val sm = 8.dp
     val md = 12.dp      // Default
     val lg = 16.dp
+    val lgPlus = 20.dp  // M3 large increased — select fields
     val xl = 24.dp
+    val xlPlus = 28.dp  // M3 extra large — cards, sheets
     val xxl = 32.dp
     val full = 9999.dp
 }

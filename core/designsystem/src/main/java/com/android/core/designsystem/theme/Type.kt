@@ -155,6 +155,24 @@ object CustomTypography {
         letterSpacing = 0.5.sp
     )
 
+    // Subtitle under a headline (onboarding copy) — sits between bodySmall and bodyMedium
+    val subtitle = TextStyle(
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+        letterSpacing = 0.sp
+    )
+
+    // Select value / list row title — a step above titleMedium, same tracking
+    val rowTitle = TextStyle(
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.Medium,
+        fontSize = 17.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.15.sp
+    )
+
     // Untuk caption dengan emphasis
     val captionBold = TextStyle(
         fontFamily = CustomFontFamily,
