@@ -77,9 +77,6 @@ dependencies {
     // Chrome Custom Tabs — the system browser hosts the OAuth2 sign-in page (SG-4)
     implementation(libs.androidx.browser)
 
-    // Lottie — animated login scenery (mascots, sky, stars/leaf)
-    implementation(libs.lottie.compose)
-
     // Koin
     implementation(libs.bundles.koin)
 

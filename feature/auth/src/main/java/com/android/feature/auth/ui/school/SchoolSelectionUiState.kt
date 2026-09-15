@@ -8,7 +8,11 @@ package com.android.feature.auth.ui.school
  * The list itself is loaded over the network (SG-4), so it has its own two fields:
  * [isLoadingSchools] and [schoolsError] belong to the picker, while [isLoading] and [errorMessage]
  * belong to the sign-in that follows. A failed list is not a failed sign-in, and the user is
- * offered a retry rather than a toast that scrolls away.
+ * offered a retry inside the sheet.
+ *
+ * [errorMessage] is the one line under the button (SG-95). Everything the screen has to say lands
+ * there - a refused sign-in, a device with no browser, the reason a session redirect gave - and it
+ * stays until the next attempt replaces or clears it. There is no toast and no effect for it.
  */
 data class SchoolSelectionUiState(
     val schools: List<SchoolUiModel> = emptyList(),
@@ -31,6 +35,4 @@ sealed interface SchoolSelectionEffect {
      * the App Link coming back clears it off the top.
      */
     data class OpenSignInPage(val url: String) : SchoolSelectionEffect
-
-    data class ShowError(val message: String) : SchoolSelectionEffect
 }

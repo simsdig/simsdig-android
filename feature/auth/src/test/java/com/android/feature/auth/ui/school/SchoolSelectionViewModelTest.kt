@@ -450,6 +450,92 @@ class SchoolSelectionViewModelTest {
         assertFalse(vm.uiState.value.isLoading)
     }
 
+    // ---- the line under the button ----
+    //
+    // Since SG-95 there is no toast: everything this screen has to say is `errorMessage`, drawn on
+    // one line inside the card, and it stays until the next attempt replaces or clears it.
+
+    @Test
+    fun `a device with no browser is told on the same line as everything else`() = runTest {
+        val vm = startedViewModel()
+        vm.selectSchool(theSchool(vm))
+        vm.signIn()
+        advanceUntilIdle()
+
+        vm.showError("Tidak ada browser untuk membuka halaman masuk")
+
+        assertEquals("Tidak ada browser untuk membuka halaman masuk", vm.uiState.value.errorMessage)
+        assertFalse("nothing is in flight once the browser could not be opened", vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `the message this screen was sent with lands on that line`() = runTest {
+        val vm = startedViewModel()
+
+        vm.showArrivalMessage("Sesi telah berakhir, silakan login kembali")
+
+        assertEquals("Sesi telah berakhir, silakan login kembali", vm.uiState.value.errorMessage)
+    }
+
+    /**
+     * The screen hands the navigation argument over on every recomposition of its arguments, a
+     * rotation included. Shown twice, the session-expiry line would come back after the user had
+     * already tried again and been told something else.
+     */
+    @Test
+    fun `the message this screen was sent with is shown once, not again after a rotation`() = runTest {
+        val vm = startedViewModel()
+        vm.showArrivalMessage("Sesi telah berakhir, silakan login kembali")
+        vm.selectSchool(theSchool(vm))
+        vm.signIn()
+        advanceUntilIdle()
+        assertNull("the attempt cleared it", vm.uiState.value.errorMessage)
+
+        vm.showArrivalMessage("Sesi telah berakhir, silakan login kembali")
+
+        assertNull(vm.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `the next attempt clears whatever the last one left on the line`() = runTest {
+        val vm = startedViewModel()
+        vm.showError("Tidak ada browser untuk membuka halaman masuk")
+        vm.selectSchool(theSchool(vm))
+
+        vm.signIn()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `a refused sign-in's message is gone once the browser is opened again`() = runTest {
+        val vm = startedViewModel()
+        record(vm.effect, journal)
+        vm.selectSchool(theSchool(vm))
+        vm.signIn()
+        advanceUntilIdle()
+        callbacks.emit("${OAuthAuthorization.REDIRECT_URI}?error=access_denied&state=${pending.stored!!.state}")
+        advanceUntilIdle()
+        assertEquals("Proses masuk dibatalkan", vm.uiState.value.errorMessage)
+
+        vm.signIn()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `a later message replaces the earlier one instead of stacking`() = runTest {
+        val vm = startedViewModel()
+        vm.showArrivalMessage("Sesi telah berakhir, silakan login kembali")
+
+        vm.signIn()
+        advanceUntilIdle()
+
+        assertEquals("Pilih sekolah dulu untuk masuk", vm.uiState.value.errorMessage)
+    }
+
     // ---- coming back from the browser ----
 
     @Test

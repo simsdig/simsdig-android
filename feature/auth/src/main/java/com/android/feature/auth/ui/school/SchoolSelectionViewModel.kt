@@ -223,9 +223,19 @@ class SchoolSelectionViewModel(
         _uiState.update { it.copy(isLoading = false, errorMessage = message) }
     }
 
-    fun clearError() {
-        _uiState.update { it.copy(errorMessage = null) }
+    /**
+     * The message this screen was navigated to with — the session-expiry redirect's "Sesi telah
+     * berakhir, silakan login kembali". It takes the same line as any other error, but only once:
+     * the screen hands it over again after every recomposition of its arguments, and a message
+     * the user has already acted past must not come back on a rotation.
+     */
+    fun showArrivalMessage(message: String) {
+        if (arrivalMessageShown) return
+        arrivalMessageShown = true
+        showError(message)
     }
+
+    private var arrivalMessageShown = false
 
     /**
      * Waits for the browser to come back.
