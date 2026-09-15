@@ -271,6 +271,17 @@ val BackgroundGreyDark: Color     @Composable @ReadOnlyComposable get() = appCol
 val TableHeaderDark: Color        @Composable @ReadOnlyComposable get() = appColors.tableHeader
 val TrackDark: Color              @Composable @ReadOnlyComposable get() = appColors.track
 
+// ---------- M3 surface container tiers ----------
+// Same values MaterialTheme.colorScheme.surfaceContainer* resolve to; named here so a screen can
+// reach a tier without going through the ColorScheme.
+val SurfaceContainerLowest: Color  @Composable @ReadOnlyComposable get() = appColors.surfaceContainerLowest
+val SurfaceContainerLow: Color     @Composable @ReadOnlyComposable get() = appColors.surfaceContainerLow
+val SurfaceContainer: Color        @Composable @ReadOnlyComposable get() = appColors.surfaceContainer
+val SurfaceContainerHigh: Color    @Composable @ReadOnlyComposable get() = appColors.surfaceContainerHigh
+val SurfaceContainerHighest: Color @Composable @ReadOnlyComposable get() = appColors.surfaceContainerHighest
+/** Translucent tint over a blurred backdrop — [AppColors.glassTint]. */
+val GlassTint: Color               @Composable @ReadOnlyComposable get() = appColors.glassTint
+
 // ---------- Action ----------
 val ActionActiveLight: Color      @Composable @ReadOnlyComposable get() = appColors.actionActive
 val ActionHoverLight: Color       @Composable @ReadOnlyComposable get() = appColors.actionHover
