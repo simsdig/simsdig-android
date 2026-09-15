@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 189
+Version Name : 2.1.2
+
+- SG-95 The sign-in screen follows the new onboarding design: blue shapes behind a frosted card, a school picker with the school's logo, a pill-shaped Masuk button that is greyed out until a school is chosen and shows a spinner in place of its label while signing in, and every message on one line under the button instead of a toast; the school list sheet puts the search under its title, and the browser tab's toolbar takes the app's own surface colour
+
+========================================================
+
 Version Code : 188
 Version Name : 2.1.2
 
