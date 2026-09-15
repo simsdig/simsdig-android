@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 190
+Version Name : 2.1.2
+
+- SG-60 The unread-count badge on the Beranda bell and beside the Notifikasi title is a small marker again: a single digit is a 14dp circle on the corner of the 22dp bell instead of a 26dp disc that hid it, two or more digits widen into a slimmer pill of the same height, and both stay in proportion when the system font is enlarged
+
+========================================================
+
 Version Code : 189
 Version Name : 2.1.2
 

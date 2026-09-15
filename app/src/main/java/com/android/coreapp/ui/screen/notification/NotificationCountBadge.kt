@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -39,6 +40,13 @@ import com.android.core.designsystem.theme.Error
  * "99+" widen into a pill whose height is still that diameter, which is what a count badge should
  * do — the round ends stay round.
  *
+ * That rule is only as honest as the label's height, so the label carries a [TextStyle] of its own
+ * instead of a few overrides on the ambient one. Setting only `fontSize` left `lineHeight` to come
+ * from [androidx.compose.material3.LocalTextStyle] — 26sp under CoreAppTheme, from `bodyLarge` on
+ * the header and `titleLarge` inside a top app bar — and the line height, not the font, decided how
+ * tall the text measured: the badge that read as 16dp in the code was 26dp on the screen, 52dp with
+ * the system font at 2×, and covered the bell it was meant to mark (SG-60).
+ *
  * Nothing is drawn for a count of zero: a dot that is always lit stops meaning anything.
  *
  * Deliberately free of anything about where it sits — the white separating ring the bell needs
@@ -48,8 +56,8 @@ import com.android.core.designsystem.theme.Error
 fun NotificationCountBadge(
     count: Int,
     modifier: Modifier = Modifier,
-    minSize: Dp = 16.dp,
-    fontSize: TextUnit = 10.sp,
+    minSize: Dp = 14.dp,
+    fontSize: TextUnit = 9.sp,
     containerColor: Color = Error,
     contentColor: Color = Color.White,
 ) {
@@ -84,13 +92,18 @@ fun NotificationCountBadge(
         Text(
             // Stops at 99+ so a busy inbox cannot push the header around.
             text = if (count > 99) "99+" else count.toString(),
-            fontSize = fontSize,
-            fontWeight = FontWeight.Bold,
-            fontFamily = CustomFontFamily,
-            color = contentColor,
+            // No lineHeight, on purpose: the text is then exactly as tall as its glyphs, and the
+            // diameter above grows with the font scale rather than with whatever line height the
+            // surrounding text style happens to carry.
+            style = TextStyle(
+                fontSize = fontSize,
+                fontWeight = FontWeight.Bold,
+                fontFamily = CustomFontFamily,
+                color = contentColor,
+            ),
             maxLines = 1,
             // Keeps the two-character labels off the curve of the circle.
-            modifier = Modifier.padding(horizontal = 4.dp),
+            modifier = Modifier.padding(horizontal = 3.dp),
         )
     }
 }
@@ -111,8 +124,9 @@ private fun BadgeRow() {
         NotificationCountBadge(count = 3)
         NotificationCountBadge(count = 12)
         NotificationCountBadge(count = 128)
-        NotificationCountBadge(count = 3, minSize = 18.dp, fontSize = 11.sp)
-        NotificationCountBadge(count = 128, minSize = 18.dp, fontSize = 11.sp)
+        // The list-header size, one step up from the bell's default.
+        NotificationCountBadge(count = 3, minSize = 16.dp, fontSize = 10.sp)
+        NotificationCountBadge(count = 128, minSize = 16.dp, fontSize = 10.sp)
     }
 }
 

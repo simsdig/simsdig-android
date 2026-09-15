@@ -123,8 +123,8 @@ fun NotificationContent(
                             // Sized a shade larger than the bell's badge to sit beside an 18sp title.
                             NotificationCountBadge(
                                 count = uiState.unreadCount,
-                                minSize = 18.dp,
-                                fontSize = 11.sp,
+                                minSize = 16.dp,
+                                fontSize = 10.sp,
                             )
                         }
                     }
