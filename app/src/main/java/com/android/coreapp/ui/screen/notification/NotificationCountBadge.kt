@@ -13,11 +13,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -78,24 +84,7 @@ fun NotificationCountBadge(
             // rather than the bare size of the text inside it.
             .clip(CircleShape)
             .background(containerColor)
-            .layout { measurable, constraints ->
-                // Measure the label unbounded from below: a minimum handed down by the parent must
-                // not be mistaken for the size of the text.
-                val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-
-                // The height is the diameter — never smaller than the floor, and it grows with the
-                // font scale up to maxFontScale. The width starts at that diameter, so one digit is square, and only
-                // widens when the label genuinely needs more room.
-                val diameter = maxOf(minSize.roundToPx(), placeable.height)
-                val width = maxOf(diameter, placeable.width)
-
-                layout(width, diameter) {
-                    placeable.place(
-                        x = (width - placeable.width) / 2,
-                        y = (diameter - placeable.height) / 2,
-                    )
-                }
-            },
+            .then(CircleBadgeLayout(minSize)),
         contentAlignment = Alignment.Center,
     ) {
         val density = LocalDensity.current
@@ -120,6 +109,49 @@ fun NotificationCountBadge(
             )
         }
     }
+}
+
+/**
+ * Sizes the badge from its label: the height is the diameter — never smaller than [minSize], and it
+ * grows with the (capped) font scale — and the width starts at that diameter, so one digit is
+ * square and the badge only widens when the label genuinely needs more room.
+ *
+ * A class rather than `Modifier.layout { }` for the intrinsics. An intrinsic-width query runs a
+ * `layout { }` block against a placeholder child as tall as the height it was asked at, so the
+ * badge took that height as its diameter and reported itself as wide as the whole screen (SG-102):
+ * the Notifikasi top bar, which asks its title for its intrinsic width, then decided the actions
+ * never fit beside it. The intrinsics below come from the label's own natural height instead.
+ */
+private data class CircleBadgeLayout(private val minSize: Dp) : LayoutModifier {
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        // Measure the label unbounded from below: a minimum handed down by the parent must not be
+        // mistaken for the size of the text.
+        val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val diameter = maxOf(minSize.roundToPx(), placeable.height)
+        val width = maxOf(diameter, placeable.width)
+        return layout(width, diameter) {
+            placeable.place(
+                x = (width - placeable.width) / 2,
+                y = (diameter - placeable.height) / 2,
+            )
+        }
+    }
+
+    private fun IntrinsicMeasureScope.diameter(measurable: IntrinsicMeasurable): Int =
+        maxOf(minSize.roundToPx(), measurable.maxIntrinsicHeight(Constraints.Infinity))
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
+        maxOf(diameter(measurable), measurable.minIntrinsicWidth(Constraints.Infinity))
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
+        maxOf(diameter(measurable), measurable.maxIntrinsicWidth(Constraints.Infinity))
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
+        diameter(measurable)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
+        diameter(measurable)
 }
 
 // ============================================================================
