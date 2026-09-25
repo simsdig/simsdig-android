@@ -8,14 +8,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -47,6 +50,11 @@ import com.android.core.designsystem.theme.Error
  * tall the text measured: the badge that read as 16dp in the code was 26dp on the screen, 52dp with
  * the system font at 2×, and covered the bell it was meant to mark (SG-60).
  *
+ * The label follows the system font size only up to [maxFontScale]. The bell it sits on is a fixed
+ * 22dp icon, so a label that kept growing reached the icon's own size at the largest font (22.5dp at
+ * 2×) and covered it again. Past the cap the digit is still bold, white on red and larger than at
+ * the default scale, which is as much as a one- or two-character marker needs.
+ *
  * Nothing is drawn for a count of zero: a dot that is always lit stops meaning anything.
  *
  * Deliberately free of anything about where it sits — the white separating ring the bell needs
@@ -58,6 +66,7 @@ fun NotificationCountBadge(
     modifier: Modifier = Modifier,
     minSize: Dp = 14.dp,
     fontSize: TextUnit = 9.sp,
+    maxFontScale: Float = 1.3f,
     containerColor: Color = Error,
     contentColor: Color = Color.White,
 ) {
@@ -75,7 +84,7 @@ fun NotificationCountBadge(
                 val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
 
                 // The height is the diameter — never smaller than the floor, and it grows with the
-                // font scale. The width starts at that diameter, so one digit is square, and only
+                // font scale up to maxFontScale. The width starts at that diameter, so one digit is square, and only
                 // widens when the label genuinely needs more room.
                 val diameter = maxOf(minSize.roundToPx(), placeable.height)
                 val width = maxOf(diameter, placeable.width)
@@ -89,22 +98,27 @@ fun NotificationCountBadge(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            // Stops at 99+ so a busy inbox cannot push the header around.
-            text = if (count > 99) "99+" else count.toString(),
-            // No lineHeight, on purpose: the text is then exactly as tall as its glyphs, and the
-            // diameter above grows with the font scale rather than with whatever line height the
-            // surrounding text style happens to carry.
-            style = TextStyle(
-                fontSize = fontSize,
-                fontWeight = FontWeight.Bold,
-                fontFamily = CustomFontFamily,
-                color = contentColor,
-            ),
-            maxLines = 1,
-            // Keeps the two-character labels off the curve of the circle.
-            modifier = Modifier.padding(horizontal = 3.dp),
-        )
+        val density = LocalDensity.current
+        // Only the font scale is capped; the dp padding and the floor above stay as they are.
+        val labelDensity = Density(density.density, minOf(density.fontScale, maxFontScale))
+        CompositionLocalProvider(LocalDensity provides labelDensity) {
+            Text(
+                // Stops at 99+ so a busy inbox cannot push the header around.
+                text = if (count > 99) "99+" else count.toString(),
+                // No lineHeight, on purpose: the text is then exactly as tall as its glyphs, and the
+                // diameter above grows with the font scale rather than with whatever line height the
+                // surrounding text style happens to carry.
+                style = TextStyle(
+                    fontSize = fontSize,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = CustomFontFamily,
+                    color = contentColor,
+                ),
+                maxLines = 1,
+                // Keeps the two-character labels off the curve of the circle.
+                modifier = Modifier.padding(horizontal = 3.dp),
+            )
+        }
     }
 }
 
