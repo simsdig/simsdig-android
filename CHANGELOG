@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 191
+Version Name : 2.1.2
+
+- SG-102 The Notifikasi top bar keeps its normal height and its title at the largest system font; the Tandai semua and Kosongkan actions move behind a three-dot menu when they no longer fit beside the title
+
+========================================================
+
 Version Code : 190
 Version Name : 2.1.2
 

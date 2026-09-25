@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -39,11 +40,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.components.LoadingAnimation
@@ -58,6 +61,7 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.notification.domain.model.AppNotification
 import com.android.core.notification.domain.model.PushNotificationType
 import com.android.coreapp.R
+import com.android.coreapp.ui.components.CoreDropdownMenuItem
 
 /**
  * The stateless half of the Notifikasi screen.
@@ -109,25 +113,61 @@ fun NotificationContent(
         containerColor = BackgroundDefaultLight,
         topBar = {
             TopAppBar(
+                // The actions share the title slot instead of taking the `actions` one. TopAppBar
+                // measures its actions first and hands the title whatever width is left; at the
+                // largest system font the two text actions took all of it, the title wrapped one
+                // letter per line, and — since Material3 1.4 sizes the bar to its title — the bar
+                // grew to a third of the screen (SG-102). TitleWithActions decides the split
+                // itself, so the title keeps its line and the actions fold into a menu instead.
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Notifikasi",
-                            fontFamily = CustomFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 18.sp,
-                            color = TextPrimaryLight,
-                        )
-                        if (uiState.unreadCount > 0) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            // Sized a shade larger than the bell's badge to sit beside an 18sp title.
-                            NotificationCountBadge(
-                                count = uiState.unreadCount,
-                                minSize = 16.dp,
-                                fontSize = 10.sp,
+                    TitleWithActions(
+                        title = {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Notifikasi",
+                                    fontFamily = CustomFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 18.sp,
+                                    color = TextPrimaryLight,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    // Weighted so the badge is measured first: when the two do
+                                    // not both fit, it is the title that loses letters, not the
+                                    // count.
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (uiState.unreadCount > 0) {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    // Sized a shade larger than the bell's badge to sit beside an
+                                    // 18sp title.
+                                    NotificationCountBadge(
+                                        count = uiState.unreadCount,
+                                        minSize = 16.dp,
+                                        fontSize = 10.sp,
+                                    )
+                                }
+                            }
+                        },
+                        actions = {
+                            NotificationActions(
+                                // Offered only when it would do something — a "tandai semua" on
+                                // an inbox with nothing unread is a control that reports success
+                                // for having changed nothing.
+                                canMarkAllRead = uiState.unreadCount > 0,
+                                canClear = uiState.notifications.isNotEmpty(),
+                                onMarkAllRead = onMarkAllRead,
+                                onClear = { confirmingClear = true },
                             )
-                        }
-                    }
+                        },
+                        overflow = {
+                            NotificationActionsMenu(
+                                canMarkAllRead = uiState.unreadCount > 0,
+                                canClear = uiState.notifications.isNotEmpty(),
+                                onMarkAllRead = onMarkAllRead,
+                                onClear = { confirmingClear = true },
+                            )
+                        },
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -136,48 +176,6 @@ fun NotificationContent(
                             contentDescription = "Kembali",
                             tint = TextPrimaryLight,
                             modifier = Modifier.size(20.dp),
-                        )
-                    }
-                },
-                actions = {
-                    // Offered only when it would do something — a "tandai semua" on an inbox with
-                    // nothing unread is a control that reports success for having changed nothing.
-                    if (uiState.unreadCount > 0) {
-                        Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { onMarkAllRead() }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_check_24),
-                                contentDescription = null,
-                                tint = Primary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "Tandai semua",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = CustomFontFamily,
-                                color = Primary,
-                            )
-                        }
-                    }
-
-                    if (uiState.notifications.isNotEmpty()) {
-                        Text(
-                            text = "Kosongkan",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = CustomFontFamily,
-                            color = Error,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable { confirmingClear = true }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
                         )
                     }
                 },
@@ -301,6 +299,157 @@ fun NotificationContent(
             },
             containerColor = BackgroundPaperLight,
         )
+    }
+}
+
+/**
+ * A top bar title with its actions beside it, laid out title first. [actions] is placed whenever
+ * the title and it both fit at the widths they ask for; otherwise [overflow] — the ⋮ button —
+ * stands in for it and the title is measured into what remains, so the button never disappears
+ * and it is the title that ellipsizes rather than the actions that vanish.
+ *
+ * Hand-rolled instead of Material3's `AppBarRow`, which lists its menu items by index counted at
+ * measure time and throws when an item disappears while the menu is still closing — which is
+ * exactly what `Tandai semua` does to itself, being offered only while something is unread.
+ */
+@Composable
+private fun TitleWithActions(
+    title: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
+    overflow: @Composable () -> Unit,
+) {
+    Layout(
+        contents = listOf(title, actions, overflow),
+    ) { (titleMeasurables, actionMeasurables, overflowMeasurables), constraints ->
+        val titleMeasurable = titleMeasurables.single()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        // Judged by the widths the two ask for, not the widths they could be squeezed into:
+        // measured against a narrow maximum the labels would wrap onto two lines and "fit".
+        val fitsInline = !constraints.hasBoundedWidth ||
+            titleMeasurable.maxIntrinsicWidth(constraints.maxHeight) +
+            actionMeasurables.single().maxIntrinsicWidth(constraints.maxHeight) <= constraints.maxWidth
+        val trailing = (if (fitsInline) actionMeasurables else overflowMeasurables).single().measure(loose)
+        val leading = titleMeasurable.measure(
+            if (constraints.hasBoundedWidth) {
+                loose.copy(maxWidth = (constraints.maxWidth - trailing.width).coerceAtLeast(0))
+            } else {
+                loose
+            },
+        )
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else leading.width + trailing.width
+        val height = constraints.constrainHeight(maxOf(leading.height, trailing.height))
+        layout(width, height) {
+            leading.placeRelative(x = 0, y = (height - leading.height) / 2)
+            trailing.placeRelative(x = width - trailing.width, y = (height - trailing.height) / 2)
+        }
+    }
+}
+
+/** The top bar's `Tandai semua` and `Kosongkan` as text actions, for when they fit beside the title. */
+@Composable
+private fun NotificationActions(
+    canMarkAllRead: Boolean,
+    canClear: Boolean,
+    onMarkAllRead: () -> Unit,
+    onClear: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (canMarkAllRead) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onMarkAllRead() }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_check_24),
+                    contentDescription = null,
+                    tint = Primary,
+                    modifier = Modifier.size(14.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Tandai semua",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = CustomFontFamily,
+                    color = Primary,
+                )
+            }
+        }
+
+        if (canClear) {
+            Text(
+                text = "Kosongkan",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = CustomFontFamily,
+                color = Error,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { onClear() }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The same two actions behind a ⋮ button, for when they do not fit: each is listed with the same
+ * label and does the same thing.
+ */
+@Composable
+private fun NotificationActionsMenu(
+    canMarkAllRead: Boolean,
+    canClear: Boolean,
+    onMarkAllRead: () -> Unit,
+    onClear: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+
+    // A push arriving while the menu is open can change what it offers — an inbox read elsewhere
+    // takes `Tandai semua` away — and can hand the room back to the text actions, leaving the menu
+    // anchored to a button that is no longer placed. Close it instead of showing a stale list.
+    LaunchedEffect(canMarkAllRead, canClear) { expanded = false }
+
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_dots_three_vertical_24),
+                contentDescription = "Aksi lainnya",
+                tint = TextPrimaryLight,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            shape = RoundedCornerShape(16.dp),
+            containerColor = BackgroundPaperLight,
+        ) {
+            if (canMarkAllRead) {
+                CoreDropdownMenuItem(
+                    icon = painterResource(id = R.drawable.ic_check_24),
+                    title = "Tandai semua",
+                    onClick = {
+                        expanded = false
+                        onMarkAllRead()
+                    },
+                )
+            }
+            if (canClear) {
+                CoreDropdownMenuItem(
+                    icon = painterResource(id = R.drawable.ic_trash_24),
+                    title = "Kosongkan",
+                    onClick = {
+                        expanded = false
+                        onClear()
+                    },
+                    isDestructive = true,
+                )
+            }
+        }
     }
 }
 
