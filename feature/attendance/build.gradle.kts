@@ -50,6 +50,13 @@ dependencies {
     // GPS — FusedLocationProviderClient used by LocationService
     implementation(libs.play.services.location)
 
+    // The map card under the punch (SG-127): OpenStreetMap tiles, no API key.
+    implementation(libs.osmdroid.android)
+
+    // The in-sheet camera for a schedule that requires a photo (SG-127): a live front-camera
+    // viewfinder with a face guide, which the stock camera app cannot draw.
+    implementation(libs.bundles.camerax)
+
     // Offline punch queue — replays a check-in/out made while offline once connectivity returns
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.datastore.preferences)

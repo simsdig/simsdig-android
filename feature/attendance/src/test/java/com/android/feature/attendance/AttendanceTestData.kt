@@ -6,6 +6,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.common.files.AssetUrlResolver
+import com.android.core.common.files.ResolveAssetUrlUseCase
+import com.android.feature.attendance.domain.usecase.CancelAttendanceSubmissionUseCase
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
@@ -608,7 +611,11 @@ class AttendanceViewModelHarness {
         offlineScheduler = offlineScheduler,
         periodicTapUseCase = PeriodicTapUseCase(repository),
         deviceClock = deviceClock,
-        periodicReminderScheduler = periodicReminderScheduler
+        periodicReminderScheduler = periodicReminderScheduler,
+        cancelAttendanceSubmissionUseCase = CancelAttendanceSubmissionUseCase(repository),
+        resolveAssetUrl = ResolveAssetUrlUseCase(object : AssetUrlResolver {
+            override suspend fun resolve(reference: String): Resource<String> = Resource.Success("https://files.test/$reference")
+        })
     ).also { built += it }
 
     private fun httpResponse(request: Request, code: Int): Response = Response.Builder()

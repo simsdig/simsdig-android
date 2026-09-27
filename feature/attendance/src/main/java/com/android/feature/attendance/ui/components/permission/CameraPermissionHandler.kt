@@ -12,71 +12,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
-fun CameraPermissionHandler(
-    onPermissionGranted: () -> Unit,
-    onPermissionDenied: () -> Unit = {},
-    onPermanentlyDenied: () -> Unit = {}
-) {
-    val context = LocalContext.current
-    val activity = context as? Activity
-
-    var showRationale by remember { mutableStateOf(false) }
-    var showSettingsDialog by remember { mutableStateOf(false) }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            onPermissionGranted()
-        } else {
-            val permanentlyDenied = activity?.let {
-                it.getPermissionState(Manifest.permission.CAMERA) == PermissionState.PERMANENTLY_DENIED
-            } ?: false
-
-            if (permanentlyDenied) {
-                showSettingsDialog = true
-                onPermanentlyDenied()
-            } else {
-                showRationale = true
-                onPermissionDenied()
-            }
-        }
-    }
-
-    if (showRationale) {
-        PermissionRationaleDialog(
-            title = "Izin Kamera Diperlukan",
-            message = "Aplikasi membutuhkan akses kamera untuk mengambil foto selfie saat presensi. Anda tetap bisa melakukan presensi tanpa foto jika menolak izin ini.",
-            confirmText = "Izinkan",
-            onConfirm = {
-                showRationale = false
-                permissionLauncher.launch(Manifest.permission.CAMERA)
-            },
-            onDismiss = {
-                showRationale = false
-                onPermissionDenied()
-            }
-        )
-    }
-
-    if (showSettingsDialog) {
-        PermissionRationaleDialog(
-            title = "Izin Kamera Diblokir",
-            message = "Izin kamera telah diblokir secara permanen. Anda tetap bisa melakukan presensi tanpa foto. Untuk mengaktifkan kamera, buka Pengaturan.",
-            confirmText = "Buka Pengaturan",
-            onConfirm = {
-                showSettingsDialog = false
-                context.openAppSettings()
-            },
-            onDismiss = {
-                showSettingsDialog = false
-                onPermanentlyDenied()
-            }
-        )
-    }
-}
-
-@Composable
 fun rememberCameraPermissionRequester(
     onPermissionGranted: () -> Unit,
     onPermissionDenied: () -> Unit = {},
@@ -110,8 +45,8 @@ fun rememberCameraPermissionRequester(
 
     if (showRationale) {
         PermissionRationaleDialog(
-            title = "Izin Kamera Diperlukan",
-            message = "Aplikasi membutuhkan akses kamera untuk mengambil foto selfie saat Presensi. Anda tetap bisa melakukan presensi tanpa foto jika menolak izin ini.",
+            title = "Izinkan akses kamera",
+            message = "Kamera dipakai untuk mengambil foto saat presensi.",
             confirmText = "Izinkan",
             onConfirm = {
                 showRationale = false
@@ -126,9 +61,9 @@ fun rememberCameraPermissionRequester(
 
     if (showSettingsDialog) {
         PermissionRationaleDialog(
-            title = "Izin Kamera Diblokir",
-            message = "Izin kamera telah diblokir secara permanen. Anda tetap bisa melakukan presensi tanpa foto. Untuk mengaktifkan kamera, buka Pengaturan.",
-            confirmText = "Buka Pengaturan",
+            title = "Izinkan akses kamera",
+            message = "Izin kamera diblokir. Buka pengaturan, lalu izinkan kamera untuk mengambil foto presensi.",
+            confirmText = "Buka pengaturan",
             onConfirm = {
                 showSettingsDialog = false
                 context.openAppSettings()

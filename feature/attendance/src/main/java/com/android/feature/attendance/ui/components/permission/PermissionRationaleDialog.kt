@@ -1,12 +1,10 @@
 package com.android.feature.attendance.ui.components.permission
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.font.FontWeight
-import com.android.core.designsystem.theme.WhiteNeutral
+import com.android.feature.attendance.ui.components.AttendanceDialog
+import com.android.feature.attendance.ui.components.DialogAction
 
+/** A permission explained in the design's alert dialog, "Nanti" on the left of the action. */
 @Composable
 fun PermissionRationaleDialog(
     title: String,
@@ -16,20 +14,10 @@ fun PermissionRationaleDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = title, fontWeight = FontWeight.Bold) },
-        text = { Text(text = message) },
-        containerColor = WhiteNeutral,
-        confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(text = confirmText)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = dismissText)
-            }
-        }
+    AttendanceDialog(
+        title = title,
+        body = message,
+        actions = listOf(DialogAction(dismissText, onDismiss), DialogAction(confirmText, onConfirm)),
+        onDismiss = onDismiss
     )
 }

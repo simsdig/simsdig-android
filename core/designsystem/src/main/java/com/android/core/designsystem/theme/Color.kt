@@ -238,6 +238,14 @@ val SuccessDark: Color        @Composable @ReadOnlyComposable get() = appColors.
 val Success8: Color           @Composable @ReadOnlyComposable get() = appColors.success.copy(alpha = 0.08f)
 val Success16: Color          @Composable @ReadOnlyComposable get() = appColors.success.copy(alpha = 0.16f)
 
+// Status badge text, for use on the matching *16 tint. See AppColors.successText.
+val SuccessText: Color        @Composable @ReadOnlyComposable get() = appColors.successText
+val WarningText: Color        @Composable @ReadOnlyComposable get() = appColors.warningText
+val ErrorText: Color          @Composable @ReadOnlyComposable get() = appColors.errorText
+val InfoText: Color           @Composable @ReadOnlyComposable get() = appColors.infoText
+// The neutral badge ("Belum Presensi"): secondary text on its own 16 % tint.
+val Neutral16: Color          @Composable @ReadOnlyComposable get() = appColors.textSecondary.copy(alpha = 0.16f)
+
 // ---------- Accent ----------
 val Accent: Color             @Composable @ReadOnlyComposable get() = appColors.accent
 val AccentLight: Color        @Composable @ReadOnlyComposable get() = appColors.accentLight

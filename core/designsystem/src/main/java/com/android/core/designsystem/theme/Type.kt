@@ -173,6 +173,35 @@ object CustomTypography {
         letterSpacing = 0.15.sp
     )
 
+    // Figma "Body/Medium": list-row text in Plus Jakarta Sans. The M3 body slots above are Inter at
+    // 16sp and would change the look of every screen already using them, so the Jakarta body text
+    // the newer designs draw lives here instead.
+    val rowBody = TextStyle(
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        letterSpacing = 0.25.sp
+    )
+
+    // Figma "Body/Small" and "Component/Helper Text": the secondary line under a row, helper text
+    val rowCaption = TextStyle(
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.4.sp
+    )
+
+    // Figma "Number/Base": a time or count at the end of a row
+    val numberBase = TextStyle(
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 16.sp,
+        lineHeight = 24.sp,
+        letterSpacing = 0.sp
+    )
+
     // Untuk caption dengan emphasis
     val captionBold = TextStyle(
         fontFamily = CustomFontFamily,

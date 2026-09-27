@@ -61,6 +61,8 @@ class StorageReferenceTest {
         assertTrue(StorageReference.isPrivate("core/submissions/1712-ab12/tugas.pdf"))
         assertTrue(StorageReference.isPrivate("core/alumni/ijazah/1712-ab12/ijazah.pdf"))
         assertTrue(StorageReference.isPrivate("temp/1712-ab12/staged.pdf"))
+        // A punch selfie or an Izin photo: minors' faces, private on the server (SG-127).
+        assertTrue(StorageReference.isPrivate("core/staging/attendance/1712-ab12/bukti.jpg"))
     }
 
     @Test

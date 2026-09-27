@@ -36,6 +36,7 @@ object Elevation {
  * Spacing values from Design System
  */
 object Spacing {
+    val xxxs = 2.dp     // between a row's title and its caption
     val xxs = 4.dp
     val xs = 8.dp
     val sm = 12.dp
