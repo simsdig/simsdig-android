@@ -9,4 +9,17 @@
     <!-- The offline replay worker posts a tray notification when a queued punch is refused. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <application>
+        <!-- Flags a punch queued offline as suspicious when the phone clock is set while it waits
+             (KB SG-A-12 rule 86). TIME_SET is on the implicit-broadcast exemption list, and a
+             non-exported receiver still gets broadcasts the system sends. -->
+        <receiver
+            android:name=".worker.AttendanceClockChangeReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
+    </application>
+
 </manifest>

@@ -12,17 +12,21 @@ import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
-import com.android.feature.attendance.domain.model.AttendanceReason
 import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.LocationData
+import com.android.feature.attendance.domain.model.PeriodicTapRequest
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.usecase.ClockInUseCase
+import com.android.feature.attendance.domain.usecase.ClockIntegrity
 import com.android.feature.attendance.domain.usecase.ClockOutUseCase
+import com.android.feature.attendance.domain.usecase.ClockReading
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
 import com.android.feature.attendance.domain.usecase.LateTolerance
+import com.android.feature.attendance.domain.usecase.PeriodicTapSchedule
+import com.android.feature.attendance.domain.usecase.PeriodicTapUseCase
 import com.android.feature.attendance.domain.usecase.ZoneDetector
 import com.android.feature.attendance.data.local.AttendanceEvidenceStore
 import com.android.feature.attendance.data.local.AttendanceFailedPunchStore
@@ -31,9 +35,13 @@ import com.android.feature.attendance.data.local.AttendancePendingPunch
 import com.android.feature.attendance.data.local.AttendancePunchEvidence
 import com.android.feature.attendance.util.AttendancePhoto
 import com.android.feature.attendance.util.AttendancePhotoFileStore
+import com.android.feature.attendance.util.AttendancePhotoStamp
+import com.android.feature.attendance.util.DeviceClock
 import com.android.feature.attendance.util.LocationService
 import com.android.feature.attendance.worker.AttendanceOfflineScheduler
+import com.android.feature.attendance.worker.AttendancePeriodicReminderScheduler
 import com.android.feature.attendance.worker.AttendancePunchNotifier
+import com.android.feature.attendance.worker.PeriodicReminderPlan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -61,9 +69,10 @@ import java.util.UUID
 /**
  * MVVM (blueprint §3): one-off signals stay on the [AttendanceEffect] Channel, [AttendanceScreen]
  * wires the public functions into an [AttendanceActions] holder for the stateless
- * [AttendanceContent]. Rebuilt for the Core attendance rework (AND-60): every rule the app used to
- * compute client-side (time windows, lateness, zone type) is now decided server-side and handed
- * back as [AttendanceSlot.state] — this class only reads that state and renders it.
+ * [AttendanceContent]. Rebuilt for the Core attendance rework (AND-60) and again for the v2
+ * contract (SG-108): every rule the app used to compute client-side (time windows, lateness, zone
+ * type) is decided server-side and handed back as [AttendanceSlot.state] — this class only reads
+ * that state and renders it.
  */
 class AttendanceViewModel(
     private val locationService: LocationService,
@@ -79,7 +88,10 @@ class AttendanceViewModel(
     private val evidenceStore: AttendanceEvidenceStore,
     private val failedPunchStore: AttendanceFailedPunchStore,
     private val punchNotifier: AttendancePunchNotifier,
-    private val offlineScheduler: AttendanceOfflineScheduler
+    private val offlineScheduler: AttendanceOfflineScheduler,
+    private val periodicTapUseCase: PeriodicTapUseCase,
+    private val deviceClock: DeviceClock,
+    private val periodicReminderScheduler: AttendancePeriodicReminderScheduler
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AttendanceUiState())
@@ -111,6 +123,14 @@ class AttendanceViewModel(
     // Server-time trust: an offset captured once per config fetch, applied on top of the
     // device's monotonic clock for the live per-second ticker — never the raw device wall clock.
     private var serverTimeOffsetMillis: Long = 0L
+
+    /**
+     * Both phone clocks, and the server's, at the moment `/me/config` last answered — what a tap made
+     * offline is judged against to tell whether the phone clock was set by hand (KB SG-A-12 rule 86).
+     * See [ClockIntegrity.isSuspiciousAt].
+     */
+    private var clockAnchor: ClockReading? = null
+    private var serverMillisAtAnchor: Long? = null
 
     /**
      * The school's own timezone, from the config. Every displayed time on this screen is resolved
@@ -225,6 +245,8 @@ class AttendanceViewModel(
                     else -> {}
                 }
             }
+        // The record decides whether today still owes a periodic tap.
+        syncPeriodicReminders()
     }
 
     /**
@@ -335,9 +357,7 @@ class AttendanceViewModel(
         _uiState.update { it.copy(memo = memo) }
     }
 
-    fun onReasonNoteChanged(note: String) {
-        _uiState.update { it.copy(reasonNote = note) }
-    }
+    fun periodicTap() = performPeriodicTap()
 
     fun onPhotoCaptured(uri: Uri?) {
         _uiState.update { it.copy(capturedPhotoUri = uri) }
@@ -367,19 +387,6 @@ class AttendanceViewModel(
 
     fun dismissMockLocationDialog() {
         _uiState.update { it.copy(showMockLocationDialog = false) }
-    }
-
-    fun onReasonSelected(reason: AttendanceReason) {
-        _uiState.update { it.copy(selectedReason = reason) }
-        updateButtonStates()
-    }
-
-    fun openReasonPicker() {
-        _uiState.update { it.copy(isReasonSheetVisible = true) }
-    }
-
-    fun dismissReasonPicker() {
-        _uiState.update { it.copy(isReasonSheetVisible = false) }
     }
 
     fun refresh() = performRefresh()
@@ -484,9 +491,12 @@ class AttendanceViewModel(
     }
 
     private fun applyConfig(config: AttendanceConfig) {
-        serverTimeOffsetMillis = runCatching {
-            Instant.parse(config.serverTime).toEpochMilli() - System.currentTimeMillis()
-        }.getOrDefault(0L)
+        val serverMillis = runCatching { Instant.parse(config.serverTime).toEpochMilli() }.getOrNull()
+        serverTimeOffsetMillis = serverMillis?.let { it - System.currentTimeMillis() } ?: 0L
+        // Taken alongside, for the clock-change check only; the offset above stays on the same clock
+        // the ticker adds it to.
+        clockAnchor = deviceClock.read()
+        serverMillisAtAnchor = serverMillis
 
         // Set before any stamp below is formatted — extractTime() reads it.
         displayZoneId = safeZoneId(config.timeZone)
@@ -523,10 +533,16 @@ class AttendanceViewModel(
         }
         val slot = mergeConfirmedPunch(justPunched ?: actionable)
 
+        val today = nowInSchoolZone().toLocalDate().toString()
         _uiState.update {
             it.copy(
                 config = config,
                 activeSlot = slot,
+                // A new day starts the periodic taps over.
+                periodicTapMinutes = if (it.periodicTapDate == today) it.periodicTapMinutes else emptyList(),
+                periodicMet = if (it.periodicTapDate == today) it.periodicMet else null,
+                periodicRequired = if (it.periodicTapDate == today) it.periodicRequired else null,
+                periodicTapDate = today,
                 hasClockedIn = slot?.checkInAt != null,
                 hasClockedOut = slot?.checkOutAt != null,
                 clockInTime = slot?.checkInAt?.extractTime(),
@@ -537,6 +553,8 @@ class AttendanceViewModel(
             )
         }
 
+        syncPeriodicReminders()
+
         val state = _uiState.value
         val lat = state.latitude
         val lng = state.longitude
@@ -544,6 +562,46 @@ class AttendanceViewModel(
             updateZoneStatus(lat, lng)
         } else {
             updateButtonStates()
+        }
+    }
+
+    /**
+     * Hands today's periodic tap to [AttendancePeriodicReminderScheduler], so the reminder for each
+     * period arrives with the app closed (KB SG-A-12 rule 17), or clears it when today asks for none:
+     * no interval, a declared day ([AttendanceUiState.currentPeriod] asks nothing then either), or a
+     * day already checked out of.
+     *
+     * The plan names the account it was made for, so a reminder that outlives a sign-out stays silent
+     * for whoever signs in next.
+     */
+    private fun syncPeriodicReminders() {
+        val state = _uiState.value
+        val slot = state.activeSlot
+        val schedule = PeriodicTapSchedule.from(slot?.window)
+        val owesTaps = slot != null && schedule != null && !state.hasClockedOut &&
+            state.todayRecord?.outcome?.isDeclared != true
+        val date = nowInSchoolZone().toLocalDate()
+        val zoneId = displayZoneId
+        val offset = serverTimeOffsetMillis
+
+        viewModelScope.launch {
+            runCatching {
+                val userId = sessionRepository.getCachedUserId()?.takeIf { it.isNotBlank() }
+                if (!owesTaps || slot == null || schedule == null || userId == null) {
+                    periodicReminderScheduler.cancel()
+                } else {
+                    periodicReminderScheduler.schedule(
+                        PeriodicReminderPlan(
+                            date = date,
+                            zoneId = zoneId,
+                            schedule = schedule,
+                            groupId = slot.groupId,
+                            userId = userId,
+                            serverOffsetMillis = offset
+                        )
+                    )
+                }
+            }.onFailure { e -> Log.w(TAG, "Could not plan the periodic tap reminder", e) }
         }
     }
 
@@ -664,13 +722,7 @@ class AttendanceViewModel(
         val isInsideZone = !ZoneDetector.isGeofenceEnforced(slot, config.zones) ||
             ZoneDetector.isInsideAnyZone(latitude, longitude, config.zones)
 
-        _uiState.update {
-            it.copy(
-                isUserInsideZone = isInsideZone,
-                selectedReason = if (isInsideZone) null else it.selectedReason,
-                reasonNote = if (isInsideZone) "" else it.reasonNote
-            )
-        }
+        _uiState.update { it.copy(isUserInsideZone = isInsideZone) }
 
         updateButtonStates()
     }
@@ -680,19 +732,14 @@ class AttendanceViewModel(
         val slot = state.activeSlot
         val hasValidLocation = state.locationState == LocationFetchState.Success && !state.isMockLocationDetected
 
+        // One rule for both gates (KB SG-A-12 rule 34): from inside a zone. The reason that used to
+        // let an arrival through from outside is gone with SG-104 — a punch carries no status — so
+        // the two gates are symmetric again. An unenforced geofence reads as inside the zone at the
+        // one place that decides it ([updateZoneStatus]).
         val isClockInEnabled = hasValidLocation &&
             slot?.state == SlotState.CHECK_IN &&
-            (state.isUserInsideZone || state.selectedReason != null)
+            state.isUserInsideZone
 
-        // Deliberately NOT symmetric with check-in any more (CR-611): a departure cannot carry a
-        // reason at all, so the zone is the only thing that can make one legitimate. This used to
-        // accept `state.selectedReason != null` as an alternative — which is what the server now
-        // refuses with E-170034, and enabling the button on it would only produce a 422 the reader
-        // can do nothing about.
-        //
-        // The `requiresGeofence == false` escape this used to carry is gone for a different reason:
-        // an unenforced geofence now reads as inside the zone at the one place that decides it
-        // ([updateZoneStatus]), so repeating the exception here only invited the two to disagree.
         val isClockOutEnabled = hasValidLocation &&
             slot?.state == SlotState.CHECK_OUT &&
             state.isUserInsideZone
@@ -802,12 +849,14 @@ class AttendanceViewModel(
 
     private fun performClockIn() {
         val state = _uiState.value
+        // One request at a time: a periodic tap in flight shares this punch's photo and note.
+        if (state.isSubmitting || state.isPeriodicSubmitting) return
         val slot = state.activeSlot
         val hasValidLocation = state.locationState == LocationFetchState.Success && !state.isMockLocationDetected
 
         // Deliberately NOT the same gate as `isClockInEnabled`: that flag also requires being
-        // inside the zone (or a reason already picked), which would make the outside-zone
-        // reason/note validation below unreachable on the very first tap that needs it.
+        // inside the zone, which would make the message below — the one that names the actual
+        // problem — unreachable on the tap that needs it.
         val isEligibleToClockIn = hasValidLocation && slot?.state == SlotState.CHECK_IN
 
         if (slot == null || !isEligibleToClockIn) {
@@ -820,11 +869,8 @@ class AttendanceViewModel(
             return
         }
 
-        // Outside zone: a reason is mandatory, and some reasons additionally require a
-        // written note — chosen inline on the card itself, validated here at submit time
-        // (same pattern as the photo-required check below) rather than blocking the button.
-        if (!state.isUserInsideZone && state.selectedReason == null) {
-            _effect.trySend(AttendanceEffect.ShowToast("Pilih status presensi terlebih dahulu", ToastType.WARNING))
+        if (!state.isUserInsideZone) {
+            _effect.trySend(AttendanceEffect.ShowToast(outsideZoneMessage(state, isCheckIn = true), ToastType.WARNING))
             return
         }
 
@@ -840,6 +886,7 @@ class AttendanceViewModel(
 
     private fun performClockOut() {
         val state = _uiState.value
+        if (state.isSubmitting || state.isPeriodicSubmitting) return
         val slot = state.activeSlot
         val hasValidLocation = state.locationState == LocationFetchState.Success && !state.isMockLocationDetected
 
@@ -858,11 +905,10 @@ class AttendanceViewModel(
             return
         }
 
-        // A departure has one rule and no bypass (CR-611): it comes from inside a zone, or it does
-        // not happen. There is nothing to offer here, so this says where the punch has to be made
-        // from rather than asking for a reason the server would refuse.
+        // A punch has one rule and no bypass: it comes from inside a zone, or it does not happen.
+        // There is nothing to offer here, so this says where the punch has to be made from.
         if (!state.isUserInsideZone) {
-            _effect.trySend(AttendanceEffect.ShowToast(outsideZoneOnCheckOutMessage(state), ToastType.WARNING))
+            _effect.trySend(AttendanceEffect.ShowToast(outsideZoneMessage(state, isCheckIn = false), ToastType.WARNING))
             return
         }
 
@@ -876,12 +922,12 @@ class AttendanceViewModel(
 
     private fun submitPunch(slot: AttendanceSlot, isCheckIn: Boolean) {
         viewModelScope.launch {
-            // What the reader actually typed, captured before the fresh fix below can erase it:
-            // `updateZoneStatus` blanks `reasonNote` the moment a fix lands inside the zone, and the
-            // general `memo` field is hidden while the reason row is showing — so the fallback the
-            // request used to take was a field that is always empty in this flow. A note that took
-            // effort to write was disappearing between the tap and the payload.
-            val intendedNote = _uiState.value.reasonNote.ifBlank { _uiState.value.memo }
+            // The moment of the tap, on both phone clocks. A punch that ends up queued is reported at
+            // this time (KB SG-A-12 rule 86), not at the moment the request finally gave up — and it
+            // is what a later clock change is measured against.
+            val tapReading = deviceClock.read()
+            val isClockSuspicious = ClockIntegrity.isSuspiciousAt(serverMillisAtAnchor, clockAnchor, tapReading)
+            val intendedNote = _uiState.value.memo
 
             _uiState.update { it.copy(isSubmitting = true, locationState = LocationFetchState.Fetching) }
 
@@ -922,23 +968,17 @@ class AttendanceViewModel(
             // The gates in performClockIn/Out ran against the fix the screen was already holding.
             // This is the fix actually being submitted, and `updateZoneStatus` has just re-judged the
             // zone from it — so the outside-zone rule has to be re-checked here or a punch validated
-            // inside the fence gets sent from outside it, to be refused by the server with a message
-            // that explains nothing. ZoneDetector tolerates GPS accuracy, so two consecutive fixes
-            // near the boundary genuinely can disagree.
-            //
-            // The two gates part company here: an arrival has the reason as its bypass, a departure
-            // has nothing at all (CR-611), so a fix that drifted outside ends it.
-            val outsideZoneRefusal = when {
-                _uiState.value.isUserInsideZone -> null
-                !isCheckIn -> "Lokasi terbaru ada di luar area sekolah. " +
-                    "Presensi ${_uiState.value.role.checkOutNoun} harus dilakukan dari dalam area."
-                _uiState.value.selectedReason == null ->
-                    "Lokasi terbaru ada di luar zona. Pilih status terlebih dahulu."
-                else -> null
-            }
-            if (outsideZoneRefusal != null) {
+            // inside the fence gets sent from outside it, to be refused by the server. Two
+            // consecutive fixes near the boundary genuinely can disagree.
+            if (!_uiState.value.isUserInsideZone) {
+                val noun = if (isCheckIn) "masuk" else _uiState.value.role.checkOutNoun
                 _uiState.update { it.copy(isSubmitting = false) }
-                _effect.trySend(AttendanceEffect.ShowToast(outsideZoneRefusal, ToastType.WARNING))
+                _effect.trySend(
+                    AttendanceEffect.ShowToast(
+                        "Lokasi terbaru ada di luar area sekolah. Presensi $noun harus dilakukan dari dalam area.",
+                        ToastType.WARNING
+                    )
+                )
                 return@launch
             }
 
@@ -970,19 +1010,12 @@ class AttendanceViewModel(
             }
 
             val state = _uiState.value
-            // The reason belongs to the arrival alone (CR-611). `/me/check-out` rejects `reasonCode`
-            // outright, so it is dropped here rather than merely hidden from the picker — this is the
-            // one place the payload is built, and a stale selection surviving into a departure would
-            // turn a punch the reader can make into an E-170034 they cannot explain. The note is
-            // unaffected: a departure may carry one, and it decides nothing server-side.
-            val declaredReason = state.selectedReason?.takeIf { isCheckIn }
             val request = AttendancePunchRequest(
                 slotId = slot.slotId,
                 latitude = freshLocation.latitude,
                 longitude = freshLocation.longitude,
                 accuracyMeters = freshLocation.accuracy,
                 photoKey = state.uploadedPhotoKey,
-                reasonCode = declaredReason?.code,
                 note = intendedNote.ifBlank { null },
                 clientRequestId = UUID.randomUUID().toString()
             )
@@ -1010,8 +1043,6 @@ class AttendanceViewModel(
                                     isCheckIn = isCheckIn,
                                     photoFilePath = state.localPhotoFilePath,
                                     note = request.note,
-                                    reasonCode = declaredReason?.code,
-                                    reasonLabel = declaredReason?.label,
                                     recordedAtEpochMillis = System.currentTimeMillis()
                                 )
                             )
@@ -1027,17 +1058,13 @@ class AttendanceViewModel(
                                 capturedPhotoUri = null,
                                 uploadedPhotoKey = null,
                                 localPhotoFilePath = null,
-                                memo = "",
-                                selectedReason = null,
-                                reasonNote = ""
+                                memo = ""
                             )
                         }
                         // The server accepted the punch and returned the day *without* the stamp this
-                        // punch was supposed to write. Both known causes are server-side and neither
-                        // is visible from here (a day record flagged `isManualOverride`, which makes
-                        // the recompute bail before saving; or the idempotency replay matching a
-                        // `clientRequestId` it never scoped to this user/slot/type). What matters is
-                        // that nothing was recorded — so this must not be announced as a success,
+                        // punch was supposed to write. The known cause is server-side and not visible
+                        // from here: a day an admin set (`statusSource` ADMIN), which the recompute
+                        // leaves alone. What matters is that nothing was recorded — so this must not be announced as a success,
                         // and the response goes in the log where it can be recognised.
                         val stamp = if (isCheckIn) record?.checkInAt else record?.checkOutAt
                         val acceptedButUnrecorded = record != null && !record.alreadyPresent && stamp == null
@@ -1091,10 +1118,13 @@ class AttendanceViewModel(
                                     latitude = request.latitude,
                                     longitude = request.longitude,
                                     accuracyMeters = request.accuracyMeters,
-                                    reasonCode = request.reasonCode,
                                     note = request.note,
                                     localPhotoFilePath = state.localPhotoFilePath,
-                                    queuedAtEpochMillis = System.currentTimeMillis()
+                                    queuedAtEpochMillis = System.currentTimeMillis(),
+                                    tapWallMillis = tapReading.wallMillis,
+                                    tapElapsedMillis = tapReading.elapsedMillis,
+                                    tapBootCount = tapReading.bootCount,
+                                    isClockChanged = isClockSuspicious
                                 )
                             )
                             offlineScheduler.scheduleReplay()
@@ -1103,14 +1133,12 @@ class AttendanceViewModel(
                                     capturedPhotoUri = null,
                                     uploadedPhotoKey = null,
                                     localPhotoFilePath = null,
-                                    memo = "",
-                                    selectedReason = null,
-                                    reasonNote = ""
+                                    memo = ""
                                 )
                             }
-                            // Deliberately not a flat promise that it will be recorded. The server
-                            // stamps the punch when it *arrives* and re-checks the window then, so a
-                            // long outage can still get it refused — the wording says what actually
+                            // Deliberately not a flat promise that it will be recorded. The punch is
+                            // sent with the time it was tapped, but the server refuses one that
+                            // arrives after its day has ended — the wording says what actually
                             // happens next, and the failure banner/notification says how it ended.
                             _effect.trySend(
                                 AttendanceEffect.ShowToast(
@@ -1132,17 +1160,161 @@ class AttendanceViewModel(
     }
 
     /**
+     * A periodic tap (KB SG-A-12 rules 17, 18 and 90), held to the rules of the schedule's punches:
+     * from inside a zone, with a photo when the schedule asks for one, never with a faked location.
+     *
+     * Never queued offline. The server judges a periodic tap by its own clock and its schema takes
+     * no offline time, so a tap delivered after the network returned would count for whatever period
+     * it arrived in — the reader is told to try again instead.
+     */
+    private fun performPeriodicTap() {
+        val state = _uiState.value
+        val slot = state.activeSlot
+        if (state.isPeriodicSubmitting || state.isSubmitting) return
+
+        val refusal = when {
+            slot == null || state.currentPeriod == null -> "Tidak ada tap berkala yang diminta saat ini."
+            state.isMockLocationDetected -> null
+            state.locationState != LocationFetchState.Success ->
+                state.locationErrorMessage ?: "Lokasi belum tersedia"
+            !state.isUserInsideZone -> "Tap berkala harus dilakukan dari dalam area sekolah."
+            state.isPhotoRequired && state.capturedPhotoUri == null -> "Foto wajib diambil untuk tap berkala ini"
+            else -> null
+        }
+        if (state.isMockLocationDetected) {
+            handleMockLocationBlocked(state.locationErrorMessage)
+            return
+        }
+        if (refusal != null || slot == null) {
+            _effect.trySend(AttendanceEffect.ShowToast(refusal ?: "", ToastType.WARNING))
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isPeriodicSubmitting = true) }
+
+            // The fix actually sent, re-judged against the zone, exactly as a punch does.
+            val fix = when (val result = locationService.getCurrentLocation()) {
+                is Resource.Success -> result.data?.also { loc ->
+                    _uiState.update {
+                        it.copy(
+                            locationState = LocationFetchState.Success,
+                            latitude = loc.latitude,
+                            longitude = loc.longitude,
+                            accuracy = loc.accuracy,
+                            isMockLocationDetected = false,
+                            showMockLocationDialog = false,
+                            locationErrorMessage = null
+                        )
+                    }
+                    updateZoneStatus(loc.latitude, loc.longitude)
+                }
+                is Resource.Error -> {
+                    handleLocationErrorBeforeSubmit(result)
+                    _effect.trySend(
+                        AttendanceEffect.ShowToast(result.message ?: "Gagal mengambil lokasi", ToastType.ERROR)
+                    )
+                    null
+                }
+                else -> null
+            }
+            if (fix == null) {
+                _uiState.update { it.copy(isPeriodicSubmitting = false) }
+                return@launch
+            }
+            if (!_uiState.value.isUserInsideZone) {
+                _uiState.update { it.copy(isPeriodicSubmitting = false) }
+                _effect.trySend(
+                    AttendanceEffect.ShowToast(
+                        "Lokasi terbaru ada di luar area sekolah. Tap berkala harus dilakukan dari dalam area.",
+                        ToastType.WARNING
+                    )
+                )
+                return@launch
+            }
+
+            val localPhotoPath = _uiState.value.localPhotoFilePath
+            val photoRefusal = if (_uiState.value.uploadedPhotoKey == null && localPhotoPath != null) {
+                retryPendingPhotoUpload(localPhotoPath)
+            } else {
+                null
+            }
+            if (_uiState.value.isPhotoRequired && _uiState.value.uploadedPhotoKey == null) {
+                _uiState.update { it.copy(isPeriodicSubmitting = false) }
+                _effect.trySend(
+                    AttendanceEffect.ShowToast(
+                        photoRefusal?.let { "Foto tap berkala gagal diunggah: $it" }
+                            ?: "Foto belum terunggah. Periksa koneksi, lalu coba lagi.",
+                        ToastType.ERROR
+                    )
+                )
+                return@launch
+            }
+
+            val request = PeriodicTapRequest(
+                slotId = slot.slotId,
+                latitude = fix.latitude,
+                longitude = fix.longitude,
+                accuracyMeters = fix.accuracy,
+                photoKey = _uiState.value.uploadedPhotoKey,
+                note = _uiState.value.memo.ifBlank { null },
+                clientRequestId = UUID.randomUUID().toString()
+            )
+
+            periodicTapUseCase(request).collect { resource ->
+                when (resource) {
+                    is Resource.Success -> {
+                        val result = resource.data
+                        val tappedAt = result?.occurredAt?.let { stamp ->
+                            runCatching { Instant.parse(stamp).atZone(displayZoneId) }.getOrNull()
+                        } ?: nowInSchoolZone()
+                        val minute = tappedAt.toLocalTime().toSecondOfDay() / 60
+                        _uiState.update {
+                            it.copy(
+                                isPeriodicSubmitting = false,
+                                periodicTapMinutes = it.periodicTapMinutes + minute,
+                                periodicTapDate = tappedAt.toLocalDate().toString(),
+                                periodicMet = result?.metPeriods ?: it.periodicMet,
+                                periodicRequired = result?.requiredPeriods ?: it.periodicRequired,
+                                capturedPhotoUri = null,
+                                uploadedPhotoKey = null,
+                                localPhotoFilePath = null,
+                                memo = ""
+                            )
+                        }
+                        val coverage = result?.takeIf { it.requiredPeriods > 0 }
+                            ?.let { " (${it.metPeriods} dari ${it.requiredPeriods} periode)" }
+                            .orEmpty()
+                        _effect.trySend(
+                            AttendanceEffect.ShowToast(
+                                "Tap berkala pukul ${tappedAt.format(HOUR_MINUTE)} tercatat$coverage",
+                                ToastType.SUCCESS
+                            )
+                        )
+                    }
+                    is Resource.Error -> {
+                        _uiState.update { it.copy(isPeriodicSubmitting = false) }
+                        val message = if (resource.isOffline) {
+                            "Tidak ada koneksi. Tap berkala tidak bisa disimpan untuk dikirim nanti — coba lagi saat online."
+                        } else {
+                            resource.message ?: "Gagal mengirim tap berkala"
+                        }
+                        _effect.trySend(AttendanceEffect.ShowToast(message, ToastType.ERROR))
+                    }
+                    else -> {}
+                }
+            }
+        }
+    }
+
+    /**
      * What the punch actually became, not merely that it was accepted.
      *
-     * Every punch used to be announced as "Berhasil presensi masuk", so a day the server recorded as
-     * Izin — exactly what declaring Sakit produces, since a reason's `effect` maps it to
-     * [AttendanceOutcome.PERMIT] — was reported as an ordinary present. That mapping lives
-     * server-side and `effect` isn't in the mobile config at all, so the verdict is read from the
-     * record the punch returns rather than guessed from the reason that was chosen.
-     *
-     * Only a surprising verdict is named. A check-in leaves the day [AttendanceOutcome.PENDING] by
-     * definition — the day isn't over — and saying so on every ordinary morning would report a
-     * problem that isn't one.
+     * Only a surprising verdict is named. A check-in leaves the day `PENDING` or `PRESENT` — the day
+     * isn't over — and saying so on every ordinary morning would report a problem that isn't one.
+     * What is surprising is a day the punch did not move: a status a letter or an admin set stands
+     * whatever the phone says (KB SG-A-12 rules 79 and 87), so the reader is told the day still reads
+     * Dinas Luar, say, rather than a plain "Berhasil".
      *
      * A second check-in is answered first and in its own words: the server accepts it, writes
      * nothing, and returns the day as it already stands ([AttendanceRecord.alreadyPresent]). What it
@@ -1159,9 +1331,11 @@ class AttendanceViewModel(
             return "Kamu sudah tercatat hadir hari ini$whenText"
         }
 
-        return when (record?.outcome) {
-            AttendanceOutcome.PERMIT, AttendanceOutcome.ABSENT ->
-                "Presensi $verb$whenText tercatat sebagai ${record.outcome.label}"
+        val outcome = record?.outcome
+        return when {
+            outcome == null -> "Berhasil presensi $verb$whenText"
+            outcome.isDeclared -> "Presensi $verb$whenText tercatat. Status hari ini tetap ${outcome.label}"
+            outcome == AttendanceOutcome.ABSENT -> "Presensi $verb$whenText tercatat sebagai ${outcome.label}"
             else -> "Berhasil presensi $verb$whenText"
         }
     }
@@ -1198,7 +1372,7 @@ class AttendanceViewModel(
             state.hasClockedIn -> "Anda sudah presensi masuk hari ini"
             state.activeSlot?.state == SlotState.CLOSED -> "Presensi masuk sudah ditutup"
             state.activeSlot?.state == SlotState.NOT_OPEN -> "Presensi masuk belum dibuka"
-            !state.isUserInsideZone && state.selectedReason == null -> "Anda di luar zona. Pilih alasan terlebih dahulu"
+            !state.isUserInsideZone -> outsideZoneMessage(state, isCheckIn = true)
             else -> "Presensi masuk tidak dapat dilakukan saat ini"
         }
     }
@@ -1210,23 +1384,28 @@ class AttendanceViewModel(
             state.hasClockedOut -> "Anda sudah presensi keluar hari ini"
             state.activeSlot?.state == SlotState.CLOSED -> "Presensi keluar sudah ditutup"
             state.activeSlot?.state == SlotState.NOT_OPEN -> "Belum waktunya presensi keluar"
-            !state.isUserInsideZone -> outsideZoneOnCheckOutMessage(state)
+            !state.isUserInsideZone -> outsideZoneMessage(state, isCheckIn = false)
             else -> "Presensi keluar tidak dapat dilakukan saat ini"
         }
     }
 
     /**
-     * The one thing a departure from outside the fence can be told (CR-611).
+     * The one thing a punch from outside the fence can be told (KB SG-A-12 rule 34).
      *
-     * There is no reason to pick and no note that helps: `/me/check-out` takes the zone as its only
-     * rule. What the reader most needs to know next is that the day is not lost — a morning punch
-     * already settled it as Hadir, and the missing departure is a flag on the report rather than an
-     * absence — so that is said whenever there is a check-in to say it about, and left unsaid when
-     * there isn't (nothing has been recorded at all then, and reassurance would be a lie).
+     * There is no reason to pick and no note that helps: both gates take the zone as their only rule.
+     * What the reader most needs to know next depends on the gate. At the departure, that the day is
+     * not lost — a morning punch already settled it as Hadir, and the missing departure is a flag on
+     * the report. At the arrival, that someone who cannot come in files Izin, Sakit, Dinas Luar or
+     * Cuti instead — said only when this reader may file one.
      */
-    private fun outsideZoneOnCheckOutMessage(state: AttendanceUiState): String {
-        val base = "Presensi ${state.role.checkOutNoun} harus dilakukan dari dalam area sekolah"
-        return if (state.hasClockedIn) "$base. Kehadiran hari ini tetap tercatat." else "$base."
+    private fun outsideZoneMessage(state: AttendanceUiState, isCheckIn: Boolean): String {
+        val noun = if (isCheckIn) "masuk" else state.role.checkOutNoun
+        val base = "Presensi $noun harus dilakukan dari dalam area sekolah"
+        return when {
+            !isCheckIn && state.hasClockedIn -> "$base. Kehadiran hari ini tetap tercatat."
+            isCheckIn && state.canReportAbsence -> "$base. Tidak bisa hadir? Ajukan izin lewat tombol di bawah."
+            else -> "$base."
+        }
     }
 
     private fun updateInitialLoadingState() {
@@ -1271,10 +1450,12 @@ class AttendanceViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isUploadingPhoto = true) }
 
-            // Downscale before anything else touches these bytes, including the durable copy below:
-            // the capture intent hands back a full-resolution frame that /presigned refuses outright,
-            // and the queued file has to be the same one that will eventually upload.
-            val photo = withContext(Dispatchers.IO) { AttendancePhoto.prepareForUpload(bytes) }
+            // Stamped with the date, the time and the coordinates before anything else touches these
+            // bytes (KB SG-A-12 rule 35), including the durable copy below: the queued file has to
+            // be the same one that will eventually upload. Downscaled in the same pass — the capture
+            // intent hands back a full-resolution frame that /presigned refuses outright.
+            val stamp = photoStamp()
+            val photo = withContext(Dispatchers.IO) { AttendancePhoto.prepareForUpload(bytes, stamp) }
 
             // Persist a durable copy first, regardless of connectivity — this is the source of truth
             // for the offline queue (a presigned key stages for only ~24h, the file doesn't expire).
@@ -1339,6 +1520,26 @@ class AttendanceViewModel(
                 }
             }
         }
+    }
+
+    /**
+     * The stamp for a photo taken now: the school's time and the freshest fix the screen holds.
+     *
+     * A photo taken before the first fix landed waits for one, because a stamp without coordinates
+     * is half the evidence the rule asks for. Only when no fix can be had at all is it stamped with
+     * the time alone — the punch itself cannot be sent without a location anyway.
+     */
+    private suspend fun photoStamp(): String {
+        val state = _uiState.value
+        var latitude = state.latitude
+        var longitude = state.longitude
+        if (latitude == null || longitude == null) {
+            (locationService.getCurrentLocation() as? Resource.Success)?.data?.let { fix ->
+                latitude = fix.latitude
+                longitude = fix.longitude
+            }
+        }
+        return AttendancePhotoStamp.text(nowInSchoolZone(), latitude, longitude)
     }
 
     /**

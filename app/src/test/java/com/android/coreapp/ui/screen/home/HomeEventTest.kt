@@ -90,17 +90,23 @@ class HomeEventTest {
         assertEquals(listOf(HomeEffect.NavigateTo(Screen.Attendance.route)), effectsAfter(mark))
     }
 
-    /** `manage:attendance` is a CASL wildcard action, so it satisfies `submit:attendance` too. */
+    /**
+     * `manage:attendance` is a CASL wildcard, but KB SG-A-12 keeps it out of the Presensi menu on
+     * purpose: only the literal `submit:attendance` owes attendance.
+     */
     @Test
-    fun `a manage grant reaches the attendance widget as well`() = harness.homeTest {
-        coEvery { harness.sessionRepository.getPermissions() } returns listOf("manage:attendance")
+    fun `a manage grant alone is refused at the attendance widget`() = harness.homeTest {
+        coEvery { harness.sessionRepository.getPermissions() } returns listOf("manage:attendance", "manage:all")
         val vm = startHome(harness)
         val mark = harness.effects.size
 
         vm.onEvent(HomeEvent.OnMenuClick(Screen.Attendance.route))
         advanceUntilIdle()
 
-        assertEquals(listOf(HomeEffect.NavigateTo(Screen.Attendance.route)), effectsAfter(mark))
+        assertEquals(
+            listOf(HomeEffect.ShowToast("Anda tidak memiliki akses ke fitur Presensi", ToastType.WARNING)),
+            effectsAfter(mark)
+        )
     }
 
     /**

@@ -4,9 +4,9 @@ package com.android.feature.attendance.data.local
  * What the reader actually sent with one punch, kept on the device so the screen can show it back.
  *
  * The punch endpoints accept `photoKey` and `note`, but **no self-service attendance payload returns
- * the photo**: `attendance-me-record` (the punch response and `/me/history`) carries `note` and
- * `reasonId` and nothing else about the evidence, and `attendance-me-slot` (`/me/config`) carries
- * neither. So the note has a server-side source and the photo has none — this store is the only
+ * the punch photo**: `attendance-me-record` (the punch response and `/me/history`) carries `note`
+ * and, for a self-submitted status only, an `evidenceKey`; `attendance-me-slot` (`/me/config`)
+ * carries neither. So the note has a server-side source and the photo has none — this store is the only
  * thing that can answer "show me the photo I just sent".
  *
  * Device-local by construction: a reinstall, a cleared app or a second phone has no entries, and the
@@ -23,7 +23,5 @@ data class AttendancePunchEvidence(
     val isCheckIn: Boolean,
     val photoFilePath: String?,
     val note: String?,
-    val reasonCode: String?,
-    val reasonLabel: String?,
     val recordedAtEpochMillis: Long
 )

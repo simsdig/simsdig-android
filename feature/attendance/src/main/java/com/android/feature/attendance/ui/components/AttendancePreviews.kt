@@ -13,14 +13,16 @@ import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendanceHoliday
-import com.android.feature.attendance.domain.model.AttendanceReason
+import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceRecap
+import com.android.feature.attendance.domain.model.AttendanceSchedule
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.HolidayKind
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SlotWindow
+import com.android.feature.attendance.domain.model.SubmittableStatus
 import com.android.feature.attendance.ui.AttendanceRole
 import com.android.feature.attendance.ui.AttendanceUiState
 import com.android.feature.attendance.ui.LocationFetchState
@@ -31,13 +33,11 @@ import com.android.feature.attendance.ui.LocationFetchState
 // hero's shape is here — the states are the design.
 // ============================================================================
 
-// The catalogue as the server's own seed spells it, minus what `/me/config` filters out before the
-// app ever sees it: Cuti never reaches a self-punch (`allowSelfSubmit = false`), and Dispensasi and
-// Dinas Luar are role-scoped, so no single reader is offered both.
-private val previewReasons = listOf(
-    AttendanceReason(id = "1", code = "PERMIT", label = "Izin", requiresEvidence = false),
-    AttendanceReason(id = "2", code = "SICK", label = "Sakit", requiresEvidence = true),
-    AttendanceReason(id = "3", code = "OFFICIAL_DUTY", label = "Dinas Luar", requiresEvidence = true)
+// What `/me/config` offers a student to file: Izin and Sakit only — Dinas Luar and Cuti are for
+// teachers and staff, and the server leaves them out before the app ever sees the list.
+private val previewStatuses = listOf(
+    SubmittableStatus(AttendanceOutcome.EXCUSED, "Izin", requiresEvidence = true, allowsRange = false),
+    SubmittableStatus(AttendanceOutcome.SICK, "Sakit", requiresEvidence = true, allowsRange = true)
 )
 
 private fun previewWindow(
@@ -46,20 +46,23 @@ private fun previewWindow(
     checkInCloseAt: String? = "07:30",
     checkOutOpenAt: String? = "15:00",
     endAt: String? = "15:00",
-    checkOutCloseAt: String? = "16:30"
+    checkOutCloseAt: String? = "16:30",
+    periodicTapIntervalMinutes: Int? = null
 ) = SlotWindow(
     checkInOpenAt = checkInOpenAt,
     startAt = startAt,
     checkInCloseAt = checkInCloseAt,
     checkOutOpenAt = checkOutOpenAt,
     endAt = endAt,
-    checkOutCloseAt = checkOutCloseAt
+    checkOutCloseAt = checkOutCloseAt,
+    periodicTapIntervalMinutes = periodicTapIntervalMinutes
 )
 
 private fun previewSlot(
     state: SlotState = SlotState.CHECK_IN,
     photoPolicy: PhotoPolicy = PhotoPolicy.OPTIONAL,
-    window: SlotWindow = previewWindow()
+    window: SlotWindow = previewWindow(),
+    schedules: List<AttendanceSchedule> = emptyList()
 ) = AttendanceSlot(
     slotId = "slot-1",
     code = "DAILY",
@@ -72,7 +75,9 @@ private fun previewSlot(
     state = state,
     outcome = null,
     checkInAt = null,
-    checkOutAt = null
+    checkOutAt = null,
+    scheduleId = schedules.firstOrNull()?.scheduleId.orEmpty(),
+    schedules = schedules
 )
 
 private fun previewState(
@@ -86,8 +91,6 @@ private fun previewState(
     locationState: LocationFetchState = LocationFetchState.Success,
     accuracy: Float? = 12f,
     mockLocation: Boolean = false,
-    selectedReason: AttendanceReason? = null,
-    reasonNote: String = "",
     memo: String = "",
     cameraAvailable: Boolean = true,
     holiday: AttendanceHoliday? = null
@@ -102,7 +105,7 @@ private fun previewState(
             holiday = holiday,
             zones = emptyList(),
             slots = listOfNotNull(slot),
-            reasons = previewReasons
+            submittableStatuses = previewStatuses
         ),
         activeSlot = slot,
         role = role,
@@ -118,17 +121,15 @@ private fun previewState(
         hasEnteredClockOutPeriod = slot?.state == SlotState.CHECK_OUT,
         isWithinClockInWindow = slot?.state == SlotState.CHECK_IN,
         isWithinClockOutWindow = slot?.state == SlotState.CHECK_OUT,
-        selectedReason = selectedReason,
-        reasonNote = reasonNote,
         memo = memo,
         isCameraAvailable = cameraAvailable
     )
 }
 
 /**
- * The check-out gate, from outside the fence — the one state on this screen with no way through.
+ * The check-out gate, from outside the fence — a state with no way through.
  *
- * A departure takes no reason (CR-611), so the fence is the whole rule and nothing here unlocks it.
+ * Neither gate takes a reason any more, so the fence is the whole rule and nothing here unlocks it.
  * The design job is to say so and to say the day still counts, not to offer a step.
  */
 private fun leavingFromOutside(role: AttendanceRole = AttendanceRole.TEACHER) = previewState(
@@ -249,67 +250,32 @@ private fun DayArcCardEdgeCasesPreview() {
     }
 }
 
-@Preview(name = "Syarat presensi", showBackground = true, widthDp = 380, heightDp = 900)
+@Preview(name = "Syarat presensi", showBackground = true, widthDp = 380, heightDp = 700)
 @Composable
 private fun RequirementChecklistPreview() {
     PreviewCanvas {
-        // Inside the zone, photo optional: just the two quiet rows.
+        // Photo optional: just the quiet link and the note.
         RequirementChecklist(
             uiState = previewState(),
             onCapturePhoto = {},
             onRemovePhoto = {},
-            onOpenReasonPicker = {},
             onMemoChanged = {}
         )
 
-        // Photo mandated by the slot's own policy.
+        // Photo mandated by the schedule's own policy.
         RequirementChecklist(
             uiState = previewState(slot = previewSlot(photoPolicy = PhotoPolicy.REQUIRED)),
             onCapturePhoto = {},
             onRemovePhoto = {},
-            onOpenReasonPicker = {},
             onMemoChanged = {}
         )
 
-        // Outside the zone, nothing chosen yet.
-        RequirementChecklist(
-            uiState = previewState(insideZone = false),
-            onCapturePhoto = {},
-            onRemovePhoto = {},
-            onOpenReasonPicker = {},
-            onMemoChanged = {}
-        )
-
-        // A reason that demands evidence, keterangan still empty.
-        RequirementChecklist(
-            uiState = previewState(insideZone = false, selectedReason = previewReasons[1]),
-            onCapturePhoto = {},
-            onRemovePhoto = {},
-            onOpenReasonPicker = {},
-            onMemoChanged = {}
-        )
-
-        // At the check-out gate from outside the fence: no reason row at all — a departure cannot
-        // declare one, so the group falls back to the ordinary photo and catatan rows.
+        // At the check-out gate from outside the fence: the same rows — the zone is the action bar's
+        // to report, not a requirement to fill in.
         RequirementChecklist(
             uiState = leavingFromOutside(),
             onCapturePhoto = {},
             onRemovePhoto = {},
-            onOpenReasonPicker = {},
-            onMemoChanged = {}
-        )
-
-        // Satisfied, as a teacher — the group is titled for dinas luar.
-        RequirementChecklist(
-            uiState = previewState(
-                insideZone = false,
-                role = AttendanceRole.TEACHER,
-                selectedReason = previewReasons[1],
-                reasonNote = "Rapat dinas di Dinas Pendidikan Kota."
-            ),
-            onCapturePhoto = {},
-            onRemovePhoto = {},
-            onOpenReasonPicker = {},
             onMemoChanged = {}
         )
     }
@@ -324,21 +290,21 @@ private fun AttendanceActionBarPreview() {
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // Ready: the label is the action and nothing else.
-            AttendanceActionBar(previewState(), {}, {}, {}, {})
+            AttendanceActionBar(previewState(), {}, {}, {})
 
-            // Not open yet: greyed out, and the note says when.
+            // Not open yet: "Belum waktunya", and the note says when.
             AttendanceActionBar(
                 previewState(at = "05:40", slot = previewSlot(state = SlotState.NOT_OPEN)),
-                {}, {}, {}, {}
+                {}, {}, {}
             )
 
-            // Outside the zone: live, because tapping does exactly what the label says.
-            AttendanceActionBar(previewState(insideZone = false), {}, {}, {}, {})
+            // Outside the zone at check-in: greyed out, pointing at "Tidak bisa hadir?".
+            AttendanceActionBar(previewState(insideZone = false), {}, {}, {})
 
             // Photo mandated: the button becomes the camera.
             AttendanceActionBar(
                 previewState(slot = previewSlot(photoPolicy = PhotoPolicy.REQUIRED)),
-                {}, {}, {}, {}
+                {}, {}, {}
             )
 
             // Check-out.
@@ -348,17 +314,17 @@ private fun AttendanceActionBarPreview() {
                     slot = previewSlot(state = SlotState.CHECK_OUT),
                     clockInTime = "06:53"
                 ),
-                {}, {}, {}, {}
+                {}, {}, {}
             )
 
             // Check-out from outside the fence: greyed out, because no tap here helps — and the note
             // carries the reassurance, since the morning already made the day count.
-            AttendanceActionBar(leavingFromOutside(), {}, {}, {}, {})
+            AttendanceActionBar(leavingFromOutside(), {}, {}, {})
 
             // The same block for a student. The CTA now reads "Presensi pulang" for every role; what
             // still differs here is the note, which names the reader ("Kamu di luar area sekolah")
             // instead of the place, because leaving the fence is off-script for a student.
-            AttendanceActionBar(leavingFromOutside(role = AttendanceRole.STUDENT), {}, {}, {}, {})
+            AttendanceActionBar(leavingFromOutside(role = AttendanceRole.STUDENT), {}, {}, {})
 
             // Photo mandated but the camera is unavailable: blocked, with the actual cause.
             AttendanceActionBar(
@@ -366,10 +332,16 @@ private fun AttendanceActionBarPreview() {
                     slot = previewSlot(photoPolicy = PhotoPolicy.REQUIRED),
                     cameraAvailable = false
                 ),
-                {}, {}, {}, {}
+                {}, {}, {}
             )
 
-            // Finished: a confirmation where the button was.
+            // Missed: "Sudah lewat".
+            AttendanceActionBar(
+                previewState(at = "17:40", slot = previewSlot(state = SlotState.CLOSED)),
+                {}, {}, {}
+            )
+
+            // Finished: "Sudah presensi" where the button was.
             AttendanceActionBar(
                 previewState(
                     at = "15:34",
@@ -377,7 +349,7 @@ private fun AttendanceActionBarPreview() {
                     clockInTime = "06:53",
                     clockOutTime = "15:12"
                 ),
-                {}, {}, {}, {}
+                {}, {}, {}
             )
         }
     }
@@ -406,8 +378,8 @@ private fun HolidayPreview() {
             dateLabel = "Selasa, 18 Agustus 2026"
         )
 
-        // A holiday an attendance-calendar override punched through: the punch flow stays and this
-        // sits above it.
+        // A holiday the reader's group works through (a guard): the punch flow stays and this sits
+        // above it.
         HolidayBanner(
             holiday = AttendanceHoliday(
                 date = "2026-08-17",
@@ -454,10 +426,14 @@ private fun MonthRecapCardPreview() {
             recap = AttendanceRecap(
                 from = "2026-07-01",
                 to = "2026-07-31",
-                pending = 1,
-                present = 18,
-                permit = 2,
-                absent = 1,
+                counts = mapOf(
+                    AttendanceOutcome.PENDING to 1,
+                    AttendanceOutcome.PRESENT to 16,
+                    AttendanceOutcome.OFFICIAL_DUTY to 1,
+                    AttendanceOutcome.EXCUSED to 1,
+                    AttendanceOutcome.SICK to 2,
+                    AttendanceOutcome.ABSENT to 1
+                ),
                 late = 3,
                 total = 22
             ),
@@ -469,7 +445,7 @@ private fun MonthRecapCardPreview() {
             recap = AttendanceRecap(
                 from = "2026-06-01",
                 to = "2026-06-30",
-                present = 21,
+                counts = mapOf(AttendanceOutcome.PRESENT to 21),
                 total = 21
             ),
             monthLabel = "Juni 2026"
@@ -477,5 +453,49 @@ private fun MonthRecapCardPreview() {
 
         // Nothing recorded yet, or the endpoint failed.
         MonthRecapCard(recap = null, monthLabel = "Agustus 2026")
+    }
+}
+
+@Preview(name = "Hari v2", showBackground = true, widthDp = 380, heightDp = 1200)
+@Composable
+private fun DayExtrasPreview() {
+    PreviewCanvas {
+        // A day the reader's group has no schedule on: no arc, no button.
+        NoScheduleCard(dateLabel = "Minggu, 27 September 2026")
+
+        // Two shifts in one day; the evening one is in force.
+        TodaySchedulesCard(
+            schedules = listOf(
+                AttendanceSchedule("pagi", previewWindow()),
+                AttendanceSchedule(
+                    "malam",
+                    previewWindow(
+                        checkInOpenAt = "18:30",
+                        startAt = "19:00",
+                        checkInCloseAt = "19:30",
+                        checkOutOpenAt = "23:00",
+                        endAt = "23:00",
+                        checkOutCloseAt = "23:45"
+                    )
+                )
+            ),
+            activeScheduleId = "malam"
+        )
+
+        // A schedule asking for a tap every 30 minutes, mid-morning.
+        PeriodicTapCard(
+            uiState = previewState(
+                at = "09:40",
+                slot = previewSlot(
+                    state = SlotState.NOT_OPEN,
+                    window = previewWindow(periodicTapIntervalMinutes = 30)
+                ),
+                clockInTime = "06:53"
+            ),
+            onTap = {},
+            onCapturePhoto = {}
+        )
+
+        ReportAbsenceLink(onClick = {})
     }
 }

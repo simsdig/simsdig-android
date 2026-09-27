@@ -2,6 +2,7 @@ package com.android.feature.profile.ui.main
 
 import com.android.core.common.Resource
 import com.android.core.common.SchoolProvider
+import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.oauth.OAuthSessionManager
 import com.android.core.common.session.SignOutUseCase
@@ -51,11 +52,13 @@ class ProfileViewModelTest {
     private val push = FakePushTokenLifecycle()
     private val session = mockk<SessionRepository>(relaxed = true)
     private val storedProfileImage = MutableStateFlow<String?>(null)
+    private val ability = MutableStateFlow(Ability.EMPTY)
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         every { session.getUserProfileFlow() } returns storedProfileImage
+        every { session.getAbilityFlow() } returns ability
         coEvery { session.getCachedUserName() } returns "Budi Santoso"
         coEvery { session.getCachedUserEmail() } returns "budi@sman1samarinda.sch.id"
     }
@@ -275,6 +278,31 @@ class ProfileViewModelTest {
             effects.any { it is ProfileEffect.ShowToast && it.message.contains("DataStore write failed") },
         )
         assertFalse(vm.uiState.value.isLoggingOut)
+    }
+
+    // ---- the attendance row (SG-108) ----
+
+    @Test
+    fun `the attendance history row follows the literal submit attendance grant`() = runTest {
+        val vm = loaded()
+        assertFalse(vm.uiState.value.canSubmitAttendance)
+
+        ability.value = Ability.from(listOf("submit:attendance"))
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.canSubmitAttendance)
+
+        // Revoked on the web: the row goes with it, without a re-login.
+        ability.value = Ability.EMPTY
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.canSubmitAttendance)
+    }
+
+    @Test
+    fun `a manage grant alone does not show the attendance history row`() = runTest {
+        // KB SG-A-12, Pelaku: manage:all and manage:attendance administer attendance, they do not owe it.
+        ability.value = Ability.from(listOf("manage:all", "manage:attendance"))
+
+        assertFalse(loaded().uiState.value.canSubmitAttendance)
     }
 
     // ---- helpers ----

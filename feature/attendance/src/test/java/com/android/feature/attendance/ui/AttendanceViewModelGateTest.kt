@@ -14,7 +14,6 @@ import com.android.feature.attendance.outsideZone
 import com.android.feature.attendance.record
 import com.android.feature.attendance.settle
 import com.android.feature.attendance.silenceAndroidLog
-import com.android.feature.attendance.studentReasons
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotState
@@ -29,17 +28,15 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
 /**
- * The two punch gates, which are deliberately not symmetric.
+ * The two punch gates, which have one zone rule between them (KB SG-A-12 rule 34).
  *
- * A reason justifies an *arrival* made from outside the zone and nothing at all justifies a
- * departure made from outside it (CR-611), so `isClockInEnabled` accepts
- * `isUserInsideZone || selectedReason != null` while `isClockOutEnabled` accepts only the zone.
+ * An arrival from outside the zone used to be let through with a declared reason. SG-104 took the
+ * status off the punch, so both `isClockInEnabled` and `isClockOutEnabled` now accept only the zone.
  * Everything here goes through `clockIn()` / `clockOut()` rather than through the two booleans:
  * `performClockIn` deliberately does not gate on them, and a test that asserted on the flags alone
  * would pin the half that isn't doing the refusing.
@@ -87,29 +84,19 @@ class AttendanceViewModelGateTest {
     }
 
     @Test
-    fun `an arrival from outside the zone is enabled by a declared status`() = harness.attendanceTest {
+    fun `an arrival from outside the zone is enabled by nothing at all`() = harness.attendanceTest {
         harness.locationAnswer = { outsideZone() }
         val vm = started()
 
         assertFalse(vm.uiState.value.isUserInsideZone)
         assertFalse(vm.uiState.value.isClockInEnabled)
-
-        vm.onReasonSelected(studentReasons().first())
-
-        assertTrue(vm.uiState.value.isClockInEnabled)
     }
 
-    /**
-     * `/me/check-out` rejects `reasonCode` outright (E-170034), so enabling the button on a reason
-     * would only produce a 422 the reader can do nothing about.
-     */
     @Test
     fun `a departure from outside the zone is enabled by nothing at all`() = harness.attendanceTest {
         withSlot(attendanceSlot(state = SlotState.CHECK_OUT, checkInAt = CHECK_IN_AT))
         harness.locationAnswer = { outsideZone() }
         val vm = started()
-
-        vm.onReasonSelected(studentReasons().first())
 
         assertFalse(vm.uiState.value.isClockOutEnabled)
     }
@@ -124,23 +111,17 @@ class AttendanceViewModelGateTest {
         assertFalse(state.isClockInEnabled)
     }
 
-    /**
-     * A fix that lands back inside the fence takes the declaration with it: there is nothing left to
-     * justify, and a stale reason would otherwise ride along into the payload.
-     */
     @Test
-    fun `a fix that comes back inside the zone drops the reason and its note`() = harness.attendanceTest {
+    fun `a fix that comes back inside the zone opens the gate again`() = harness.attendanceTest {
         harness.locationAnswer = { call -> if (call == 1) outsideZone() else insideZone() }
         val vm = started()
-        vm.onReasonSelected(studentReasons().first())
-        vm.onReasonNoteChanged("rapat di dinas")
+        assertFalse(vm.uiState.value.isClockInEnabled)
 
         vm.retryLocation()
         settle()
 
         assertTrue(vm.uiState.value.isUserInsideZone)
-        assertNull(vm.uiState.value.selectedReason)
-        assertEquals("", vm.uiState.value.reasonNote)
+        assertTrue(vm.uiState.value.isClockInEnabled)
     }
 
     // ---- the ordered refusal catalogue ----
@@ -238,8 +219,12 @@ class AttendanceViewModelGateTest {
 
     // ---- the outside-zone refusals, per gate ----
 
+    /**
+     * No status to pick any more (SG-104): the arrival is refused, and the reader who cannot come in
+     * is pointed at the way to file Izin or Sakit instead.
+     */
     @Test
-    fun `an arrival from outside the zone asks for a status rather than refusing outright`() = harness.attendanceTest {
+    fun `an arrival from outside the zone is refused and points at filing an absence`() = harness.attendanceTest {
         harness.locationAnswer = { outsideZone() }
         val vm = started()
         val effects = record(vm.effect)
@@ -248,15 +233,35 @@ class AttendanceViewModelGateTest {
         settle()
 
         val toast = effects.toasts().last()
-        assertEquals("Pilih status presensi terlebih dahulu", toast.message)
+        assertEquals(
+            "Presensi masuk harus dilakukan dari dalam area sekolah. " +
+                "Tidak bisa hadir? Ajukan izin lewat tombol di bawah.",
+            toast.message
+        )
         assertEquals(ToastType.WARNING, toast.type)
         assertTrue(harness.repository.checkInRequests.isEmpty())
     }
 
+    @Test
+    fun `an arrival from outside the zone by a reader who may file nothing is told only where to punch from`() =
+        harness.attendanceTest {
+            harness.repository.configAnswer = { Resource.Success(attendanceConfig(submittableStatuses = emptyList())) }
+            harness.locationAnswer = { outsideZone() }
+            val vm = started()
+            val effects = record(vm.effect)
+
+            vm.clockIn()
+            settle()
+
+            assertEquals(
+                "Presensi masuk harus dilakukan dari dalam area sekolah.",
+                effects.toasts().last().message
+            )
+        }
+
     /**
-     * A departure has one rule and no bypass, so this says where the punch has to be made from
-     * rather than pointing at a picker whose result would come back 422. The day is not lost, and
-     * that is said whenever there is a morning punch to say it about.
+     * A departure has one rule and no bypass, so this says where the punch has to be made from. The
+     * day is not lost, and that is said whenever there is a morning punch to say it about.
      */
     @Test
     fun `a departure from outside the zone reassures the reader their day is still recorded`() = harness.attendanceTest {
@@ -294,7 +299,7 @@ class AttendanceViewModelGateTest {
         )
     }
 
-    // ---- the photo the slot, or the declaration, demands ----
+    // ---- the photo the schedule demands ----
 
     @Test
     fun `a slot whose policy requires a photo refuses a punch without one`() = harness.attendanceTest {
@@ -308,29 +313,6 @@ class AttendanceViewModelGateTest {
         val toast = effects.toasts().last()
         assertEquals("Foto wajib diambil untuk presensi ini", toast.message)
         assertEquals(ToastType.ERROR, toast.type)
-        assertTrue(harness.repository.checkInRequests.isEmpty())
-    }
-
-    /**
-     * The one place the app is deliberately stricter than the contract: Izin leaves
-     * `requiresEvidence` false, and the school still wants a photo behind every claim to be
-     * elsewhere. Being stricter is safe in this direction only — a punch this blocks would have been
-     * accepted, never the reverse.
-     */
-    @Test
-    fun `declaring a status demands a photo even when the catalogue row does not`() = harness.attendanceTest {
-        harness.locationAnswer = { outsideZone() }
-        val vm = started()
-        val izin = studentReasons().single { it.code == "PERMIT" }
-        assertFalse(izin.requiresEvidence)
-        vm.onReasonSelected(izin)
-        val effects = record(vm.effect)
-
-        vm.clockIn()
-        settle()
-
-        assertTrue(vm.uiState.value.isPhotoRequired)
-        assertEquals("Foto wajib diambil untuk presensi ini", effects.toasts().last().message)
         assertTrue(harness.repository.checkInRequests.isEmpty())
     }
 
@@ -388,25 +370,17 @@ class AttendanceViewModelGateTest {
         assertEquals("Tidak dapat mengambil lokasi. Pastikan GPS aktif dan coba lagi.", effects.toasts().last().message)
     }
 
-    // ---- the reason sheet ----
+    // ---- what the reader may file instead ----
 
-    /**
-     * The sheet writes straight through to state, so opening or dismissing it never discards a
-     * half-finished note. The catalogue it renders is the server's own, verbatim.
-     */
+    /** Exactly the server's list, which it already narrowed by role. */
     @Test
-    fun `the picker is a view over state, and dismissing it keeps what was typed`() = harness.attendanceTest {
-        harness.locationAnswer = { outsideZone() }
+    fun `the statuses on offer are the config's own`() = harness.attendanceTest {
         val vm = started()
 
-        vm.openReasonPicker()
-        assertTrue(vm.uiState.value.isReasonSheetVisible)
-        assertEquals(studentReasons(), vm.uiState.value.selectableReasons)
-
-        vm.onReasonNoteChanged("mengantar ke rumah sakit")
-        vm.dismissReasonPicker()
-
-        assertFalse(vm.uiState.value.isReasonSheetVisible)
-        assertEquals("mengantar ke rumah sakit", vm.uiState.value.reasonNote)
+        assertEquals(
+            listOf("EXCUSED", "SICK"),
+            vm.uiState.value.submittableStatuses.map { it.status.name }
+        )
+        assertTrue(vm.uiState.value.canReportAbsence)
     }
 }

@@ -10,4 +10,10 @@ package com.android.feature.attendance.navigation
 object AttendanceRoutes {
     const val MAIN = "attendance"
     const val HISTORY = "attendance/history"
+
+    /** Filing Izin, Sakit, Dinas Luar or Cuti, and cancelling an own filing (SG-108). */
+    const val SUBMISSION = "attendance/submission"
+
+    /** Set on the Presensi entry's saved state by a screen whose change it has to re-read. */
+    internal const val REFRESH_KEY = "refresh"
 }

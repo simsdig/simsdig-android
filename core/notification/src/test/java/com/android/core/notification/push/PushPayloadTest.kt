@@ -80,6 +80,14 @@ class PushPayloadTest {
         assertEquals("Pengajuan surat \"Izin\" telah disetujui.", message.body)
     }
 
+    /** SG-107 added the punch reminder to Core's catalogue; `entityId` is the person's group id. */
+    @Test
+    fun `the attendance punch reminder parses as itself`() {
+        val message = PushPayload.fromData(payload(type = "ATTENDANCE_PUNCH_REMINDER"))!!
+
+        assertEquals(PushNotificationType.ATTENDANCE_PUNCH_REMINDER, message.type)
+    }
+
     @Test
     fun `a type this build does not know still parses, so the tap degrades instead of crashing`() {
         val message = PushPayload.fromData(payload(type = "POST_PUBLISHED"))!!

@@ -9,6 +9,9 @@ import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceRecord
+import com.android.feature.attendance.domain.model.AttendanceSubmissionRequest
+import com.android.feature.attendance.domain.model.PeriodicTapRequest
+import com.android.feature.attendance.domain.model.PeriodicTapResult
 import com.android.feature.attendance.domain.repository.AttendanceRepository
 import retrofit2.HttpException
 import retrofit2.Response
@@ -110,6 +113,88 @@ class AttendanceRepositoryImpl(
             Resource.Error(ErrorMessages.TIMEOUT_ERROR)
         } catch (e: IOException) {
             Resource.Error(ErrorMessages.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
+    }
+
+    /**
+     * Not retried: a submission writes rows, and unlike a punch it carries no idempotency key, so a
+     * second attempt after a response that was lost on the way back would be refused (or write the
+     * days again) rather than answered as itself. The reader resubmits by hand instead.
+     */
+    override suspend fun submit(request: AttendanceSubmissionRequest): Resource<List<AttendanceRecord>> {
+        return try {
+            val response = apiService.submit(AttendanceMapper.toRequestDto(request))
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
+            }
+            val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
+            if (body.success != true) {
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
+            }
+            Resource.Success(AttendanceMapper.toDomainList(body))
+        } catch (e: SocketTimeoutException) {
+            Resource.Error(ErrorMessages.TIMEOUT_ERROR)
+        } catch (e: IOException) {
+            Resource.Error(ErrorMessages.CONNECTION_ERROR, isOffline = true)
+        } catch (e: HttpException) {
+            Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
+    }
+
+    /**
+     * 204 on success, so there is no body to read — a successful status is the whole answer.
+     *
+     * Not retried: a DELETE that landed but lost its answer would be retried into E-170056 ("no
+     * submission on this date") and reported as a failure of the cancel that just worked.
+     */
+    override suspend fun cancelSubmission(date: String): Resource<Unit> {
+        return try {
+            val response = apiService.cancelSubmission(date)
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
+            }
+            Resource.Success(Unit)
+        } catch (e: SocketTimeoutException) {
+            Resource.Error(ErrorMessages.TIMEOUT_ERROR)
+        } catch (e: IOException) {
+            Resource.Error(ErrorMessages.CONNECTION_ERROR, isOffline = true)
+        } catch (e: HttpException) {
+            Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
+    }
+
+    /**
+     * Retried like a punch — the tap carries an idempotency key, so an attempt that already landed
+     * answers `alreadyRecorded` instead of writing a second event. Never queued offline, though: the
+     * server judges a periodic tap by its own clock, so a late delivery would count for the wrong
+     * period, and the schema has no offline fields to say otherwise.
+     */
+    override suspend fun periodicTap(request: PeriodicTapRequest): Resource<PeriodicTapResult> {
+        return try {
+            val response = retryWithBackoff { apiService.periodicTap(AttendanceMapper.toRequestDto(request)) }
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
+            }
+            val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
+            if (body.success != true) {
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
+            }
+            val result = AttendanceMapper.toDomain(body)
+                ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
+            Resource.Success(result)
+        } catch (e: IOException) {
+            Resource.Error(ErrorMessages.CONNECTION_ERROR, isOffline = true)
         } catch (e: HttpException) {
             Resource.Error(ErrorMessages.SERVER_ERROR)
         } catch (e: Exception) {

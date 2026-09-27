@@ -51,9 +51,12 @@ import com.android.feature.attendance.ui.components.DayArcCard
 import com.android.feature.attendance.ui.components.FailedPunchCard
 import com.android.feature.attendance.ui.components.HolidayBanner
 import com.android.feature.attendance.ui.components.HolidayCard
+import com.android.feature.attendance.ui.components.NoScheduleCard
+import com.android.feature.attendance.ui.components.PeriodicTapCard
 import com.android.feature.attendance.ui.components.PunchEvidenceCard
-import com.android.feature.attendance.ui.components.ReasonPickerSheet
+import com.android.feature.attendance.ui.components.ReportAbsenceLink
 import com.android.feature.attendance.ui.components.RequirementChecklist
+import com.android.feature.attendance.ui.components.TodaySchedulesCard
 import com.android.feature.attendance.ui.components.TopBarGeneral
 import com.android.feature.attendance.ui.components.permission.rememberCameraPermissionRequester
 import java.io.File
@@ -65,6 +68,7 @@ fun AttendanceContent(
     actions: AttendanceActions,
     onNavigateBack: () -> Unit,
     onNavigateToHistory: () -> Unit,
+    onNavigateToSubmission: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -103,16 +107,16 @@ fun AttendanceContent(
     Scaffold(
         topBar = { TopBarGeneral(title = "Presensi", onBackClick = onNavigateBack) },
         bottomBar = {
-            // Nothing to punch on a holiday the calendar closed outright, and nothing to punch with
-            // when the config never arrived, so the bar goes with the rest of the flow rather than
-            // staying to explain itself — the card above already names the reason, and a disabled
-            // button under it would only invite a tap.
-            if (!uiState.isHolidayWithoutObligation && !uiState.isConfigUnavailable) {
+            // Nothing to punch on a day that owes nothing — a holiday the calendar closed, or a day
+            // with no schedule (KB SG-A-12 rule 12) — and nothing to punch with when the config never
+            // arrived, so the bar goes with the rest of the flow rather than staying to explain
+            // itself: the card above already names the reason, and a disabled button under it would
+            // only invite a tap.
+            if (!uiState.hasNoObligationToday && !uiState.isConfigUnavailable) {
                 AttendanceActionBar(
                     uiState = uiState,
                     onClockIn = { actions.onClockIn() },
                     onClockOut = { actions.onClockOut() },
-                    onOpenReasonPicker = { actions.onOpenReasonPicker() },
                     onCapturePhoto = { requestCameraPermission() }
                 )
             }
@@ -157,9 +161,13 @@ fun AttendanceContent(
                     // checklist of requirements for a punch nobody can make, and an evidence card
                     // for a day that files nothing all describe an obligation that doesn't exist.
                     HolidayCard(holiday = holiday, dateLabel = uiState.currentDate)
+                } else if (uiState.hasNoObligationToday) {
+                    // Same reasoning, for a day the reader's group simply has no schedule on.
+                    NoScheduleCard(dateLabel = uiState.currentDate)
                 } else {
-                    // A holiday an override punched through: the flow stays, the banner says why the
-                    // day is unusual. Above the arc, since it changes how everything under it reads.
+                    // A holiday the reader's group still works through (a guard, say): the flow stays,
+                    // the banner says why the day is unusual. Above the arc, since it changes how
+                    // everything under it reads.
                     if (holiday != null) {
                         HolidayBanner(holiday = holiday)
                     }
@@ -167,6 +175,11 @@ fun AttendanceContent(
                     DayArcCard(
                         uiState = uiState,
                         onRetryLocation = { actions.onRetryLocation() }
+                    )
+
+                    TodaySchedulesCard(
+                        schedules = uiState.todaySchedules,
+                        activeScheduleId = uiState.activeSlot?.scheduleId.orEmpty()
                     )
 
                     // The server's own verdict on a punch that already landed. The arc warns about
@@ -179,13 +192,25 @@ fun AttendanceContent(
                         uiState = uiState,
                         onCapturePhoto = { requestCameraPermission() },
                         onRemovePhoto = { actions.onRemovePhoto() },
-                        onOpenReasonPicker = { actions.onOpenReasonPicker() },
                         onMemoChanged = { actions.onMemoChanged(it) }
+                    )
+
+                    // Hides itself outside the school hours and on a schedule that asks for none.
+                    PeriodicTapCard(
+                        uiState = uiState,
+                        onTap = { actions.onPeriodicTap() },
+                        onCapturePhoto = { requestCameraPermission() }
                     )
 
                     // Directly under the checklist: what today still needs, then what was already sent.
                     // The card hides itself when no punch has landed yet.
                     PunchEvidenceCard(uiState = uiState)
+                }
+
+                // Outside the day's own branch on purpose: a reader with nothing owed today can still
+                // file Sakit for tomorrow, and one whose config failed has nothing to file against.
+                if (uiState.canReportAbsence) {
+                    ReportAbsenceLink(onClick = onNavigateToSubmission)
                 }
 
                 // The month's recap used to sit here. It belongs to the history screen, which is
@@ -194,18 +219,6 @@ fun AttendanceContent(
                 HistoryLink(onClick = onNavigateToHistory)
             }
         }
-    }
-
-    if (uiState.isReasonSheetVisible) {
-        ReasonPickerSheet(
-            reasons = uiState.selectableReasons,
-            selectedReason = uiState.selectedReason,
-            note = uiState.reasonNote,
-            role = uiState.role,
-            onReasonSelected = { actions.onReasonSelected(it) },
-            onNoteChanged = { actions.onReasonNoteChanged(it) },
-            onDismiss = { actions.onDismissReasonPicker() }
-        )
     }
 }
 

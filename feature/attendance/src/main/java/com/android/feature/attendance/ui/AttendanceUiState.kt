@@ -6,11 +6,14 @@ import com.android.feature.attendance.data.local.AttendanceFailedPunch
 import com.android.feature.attendance.data.local.AttendancePunchEvidence
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendanceHoliday
-import com.android.feature.attendance.domain.model.AttendanceReason
 import com.android.feature.attendance.domain.model.AttendanceRecord
+import com.android.feature.attendance.domain.model.AttendanceSchedule
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotState
+import com.android.feature.attendance.domain.model.SubmittableStatus
+import com.android.feature.attendance.domain.usecase.PeriodicPeriod
+import com.android.feature.attendance.domain.usecase.PeriodicTapSchedule
 
 data class AttendanceUiState(
     val isInitialLoading: Boolean = true,
@@ -37,8 +40,8 @@ data class AttendanceUiState(
      * as a toast that vanished, leaving a dead button and no way to know why.
      */
     val configError: String? = null,
-    // Today only ever surfaces one DAILY slot; picking the first keeps this a single-button
-    // screen while staying forward-compatible with a future PRAYER slot without a redesign.
+    // The caller's group today — `/me/config` sends at most one. Its `window` is the schedule in
+    // force, and its `schedules` every shift of the day.
     val activeSlot: AttendanceSlot? = null,
 
     // Derived from activeSlot.state/checkInAt/checkOutAt — kept as booleans/strings so the
@@ -97,19 +100,19 @@ data class AttendanceUiState(
     // its own. This screen answers what to do now, and carrying a monthly tally meant one more
     // request on every open and every pull-to-refresh for something nobody came here to read.
 
-    // Reason selection (outside-zone bypass), rendered entirely from config.reasons.
-    // Chosen inline on the card itself now — no separate draft/confirm step.
-    val selectedReason: AttendanceReason? = null,
-    // Justification text for that reason — a DISTINCT field from [memo] below. They used to
-    // share one field, but zone status can flip while the user is mid-fill (especially near a
-    // geofence edge, now that ZoneDetector tolerates GPS accuracy), which silently swapped one
-    // field's text into the other. Keeping them separate means a flip just hides/shows a section
-    // without mutating what's in it.
-    val reasonNote: String = "",
-    // The reason + keterangan now live in a bottom sheet rather than a DropdownMenu wedged into the
-    // card. Both fields still write straight through to the state above, so opening or dismissing
-    // the sheet never discards a half-finished note.
-    val isReasonSheetVisible: Boolean = false,
+    // The outside-zone reason picker is gone (SG-104): a punch carries no status any more, and both
+    // gates are refused from outside every zone. Izin, Sakit, Dinas Luar and Cuti are filed on their
+    // own screen instead — see AttendanceSubmissionScreen.
+
+    // Periodic taps recorded from this screen today, as minutes of the school day, so the period
+    // that already has one stops asking. Server-side coverage is the truth; this only keeps the
+    // card from asking twice in one period. [periodicTapDate] scopes them to their day.
+    val periodicTapMinutes: List<Int> = emptyList(),
+    val periodicTapDate: String? = null,
+    /** Periods met and owed today, as the last periodic tap's response counted them. */
+    val periodicMet: Int? = null,
+    val periodicRequired: Int? = null,
+    val isPeriodicSubmitting: Boolean = false,
 
     // Button states
     val isClockInEnabled: Boolean = false,
@@ -117,8 +120,7 @@ data class AttendanceUiState(
 
     // Photo & Memo
     val capturedPhotoUri: Uri? = null,
-    // General optional note — the "Catatan (opsional)" field, hidden while [reasonNote]'s
-    // section is showing instead of edited alongside it.
+    // The optional "Catatan (opsional)" note sent with the punch.
     val memo: String = "",
     val isCameraAvailable: Boolean = true,
     val isUploadingPhoto: Boolean = false,
@@ -155,6 +157,14 @@ data class AttendanceUiState(
         get() = holiday != null && activeSlot == null
 
     /**
+     * The config arrived and owes nothing today — no schedule for the reader's group (KB SG-A-12
+     * rule 12), a holiday it follows, or no group at all. The server sends no slot then, rather
+     * than one reported closed, so there is no button to show.
+     */
+    val hasNoObligationToday: Boolean
+        get() = config != null && activeSlot == null
+
+    /**
      * Nothing to drive the punch flow: no window, no slot, no requirements to check off.
      *
      * Read by the content and by the action bar, so the bar cannot offer a button over a screen
@@ -178,35 +188,32 @@ data class AttendanceUiState(
     )
 
     /**
-     * The slot's policy is the floor; declaring a status raises it.
-     *
-     * Every declared status needs a photo, not only the ones carrying `requiresEvidence` — `SICK`,
-     * `OFFICIAL_DUTY` and `DISPENSATION` set that flag but `PERMIT` ("Izin") leaves it at its
-     * default of false, so the server would take an Izin with no evidence at all. The school wants a
-     * photo behind every claim of being elsewhere, and iOS asks for one on all of them.
-     *
-     * Being stricter than the server is safe in this direction only: a punch this blocks would have
-     * been accepted, never the reverse, so no request is ever refused because of it.
+     * The schedule's own photo policy — the server's rule (`photoPolicy` `REQUIRED`), judged from the
+     * schedule in force and never raised here: a punch no longer declares a status, so there is
+     * nothing left to raise it for.
      */
     val isPhotoRequired: Boolean
-        get() = activeSlot?.photoPolicy == PhotoPolicy.REQUIRED || selectedReason != null
+        get() = activeSlot?.photoPolicy == PhotoPolicy.REQUIRED
 
     /**
-     * The statuses this reader may actually declare about themselves — the server's catalogue,
-     * verbatim.
-     *
-     * Nothing is filtered here. `/me/config` returns `reasons` already narrowed to what this caller
-     * may submit: `allowSelfSubmit` drops Cuti, and `appliesToRoles` keeps Dinas Luar to GTK and
-     * Dispensasi to students. Re-implementing either rule client-side could only disagree with the
-     * server about it.
-     *
-     * One code used to be dropped here: `UNEXCUSED` ("Tanpa Keterangan"), a verdict rather than a
-     * declaration, which the catalogue published anyway because that row left `allowSelfSubmit` at
-     * its default. CR-613 retired the row itself, along with `FORCE_MAJEURE`, so the exception has
-     * nothing left to catch.
+     * What this reader may file for themselves — Izin, Sakit and, for a teacher or staff member,
+     * Dinas Luar and Cuti — exactly as `/me/config` offers it. Nothing is filtered here: the server
+     * already narrowed the list to the reader's roles (a student never gets Dinas Luar or Cuti), and
+     * re-implementing that rule client-side could only disagree with it.
      */
-    val selectableReasons: List<AttendanceReason>
-        get() = config?.reasons.orEmpty()
+    val submittableStatuses: List<SubmittableStatus>
+        get() = config?.submittableStatuses.orEmpty()
+
+    /** Whether to offer "Tidak bisa hadir?" at all. */
+    val canReportAbsence: Boolean
+        get() = submittableStatuses.isNotEmpty()
+
+    /**
+     * Every schedule of the day, earliest first. Shown only when there is more than one — a single
+     * shift is already the arc's own window.
+     */
+    val todaySchedules: List<AttendanceSchedule>
+        get() = activeSlot?.schedules.orEmpty()
 
     /**
      * Whether the screen is working the check-out gate rather than the check-in one.
@@ -226,33 +233,18 @@ data class AttendanceUiState(
         get() = hasClockedOut || activeSlot?.state == SlotState.DONE
 
     /**
-     * A reason justifies an *arrival* made from outside the zone. Only an arrival — CR-611.
+     * A gate is open, the reader is outside every zone, and there is nothing on this screen that
+     * changes either fact.
      *
-     * `/me/check-out` now rejects `reasonCode` outright (E-170034): a reason resolves the day's
-     * verdict regardless of punches, so one accepted on the way out would let a departure overwrite
-     * what the morning already settled. The two gates used to share one request schema, and this
-     * predicate covered both because of it; offering the picker at the check-out gate now would only
-     * collect a value the server refuses.
-     *
-     * The zone rule that remains is [isCheckOutBlockedByZone] — a departure has to come from inside
-     * the fence, and no reason substitutes for that.
+     * Both punches have one rule (KB SG-A-12 rule 34): from inside a zone, unless the schedule asks
+     * for no location. The reason that used to let an arrival through from outside is gone — a punch
+     * carries no status any more — so this is not a requirement to satisfy but a state to report:
+     * the action bar greys out and says where the punch has to be made from, and someone who cannot
+     * come files Izin, Sakit, Dinas Luar or Cuti instead.
      */
-    val requiresReason: Boolean
-        get() = !isUserInsideZone && !isDayComplete && activeSlot?.state == SlotState.CHECK_IN
-
-    /**
-     * The check-out gate is open, the reader is outside the fence, and there is nothing on this
-     * screen that changes either fact.
-     *
-     * A departure has exactly one rule — come from inside a zone — and since CR-611 there is no
-     * reason that can stand in for it. So this is not a requirement to satisfy but a state to
-     * report: the action bar greys out and says where the punch has to be made from, rather than
-     * pointing at a picker whose result would come back 422. A forgotten check-out therefore stays
-     * forgotten by design; the day still resolves to Hadir off the morning's punch, with
-     * `missingCheckOut` flagged for whoever reads the report.
-     */
-    val isCheckOutBlockedByZone: Boolean
-        get() = !isUserInsideZone && !isDayComplete && activeSlot?.state == SlotState.CHECK_OUT
+    val isBlockedByZone: Boolean
+        get() = !isUserInsideZone && !isDayComplete &&
+            (activeSlot?.state == SlotState.CHECK_IN || activeSlot?.state == SlotState.CHECK_OUT)
 
     /**
      * A required photo counts the moment it's captured, not when it finishes uploading — a photo
@@ -262,25 +254,11 @@ data class AttendanceUiState(
         get() = !isPhotoRequired || capturedPhotoUri != null
 
     /**
-     * A declared status satisfies the outside-zone requirement the moment one is chosen.
-     *
-     * A written keterangan used to be mandatory alongside it whenever the reason carried
-     * `requiresEvidence` — a rule this client invented. The contract defines `requiresEvidence` as
-     * "forces a photo, overriding the slot policy upward", and says nothing about text; the iOS
-     * client asks only for the photo and labels the text "Catatan (opsional)". So the note is
-     * optional here too, and [isPhotoSatisfied] carries what the reason actually demands.
+     * Today's status when somebody declared it — a letter's Dinas Luar or Dispensasi, which a punch
+     * does not move, or an admin's correction — or null on an ordinary punched day.
      */
-    val isReasonSatisfied: Boolean
-        get() = !requiresReason || selectedReason != null
-
-    /**
-     * The status the server actually filed today under, resolved through the catalogue that named it.
-     *
-     * The record carries a `reasonId` and no label — the names live in `config.reasons`, which is the
-     * same list the picker is built from, so a school renaming a reason renames it here too.
-     */
-    val todayReasonLabel: String?
-        get() = todayRecord?.reasonId?.let { id -> config?.reasons?.firstOrNull { it.id == id }?.label }
+    val todayStatusLabel: String?
+        get() = todayRecord?.outcome?.takeIf { it.isDeclared }?.label
 
     /**
      * The day's note as the server holds it — one per record, not per gate.
@@ -294,7 +272,33 @@ data class AttendanceUiState(
     /** Whether there is anything to show at all — no punch today means no evidence card. */
     val hasPunchEvidence: Boolean
         get() = (hasClockedIn || hasClockedOut) &&
-            (checkInEvidence != null || checkOutEvidence != null || todayNote != null || todayReasonLabel != null)
+            (checkInEvidence != null || checkOutEvidence != null || todayNote != null || todayStatusLabel != null)
+
+    /** The periodic tap today's schedule asks for, or null. See [PeriodicTapSchedule]. */
+    val periodicSchedule: PeriodicTapSchedule?
+        get() = PeriodicTapSchedule.from(activeSlot?.window)
+
+    /**
+     * The period the school day is in right now, while the schedule asks for periodic taps and the
+     * day is one the reader is at school for. A declared day (Sakit, Dinas Luar, a letter) owes no
+     * tap on the premises, so it asks for none, and neither does a day already checked out of: the
+     * reader has left, and a tap from outside the zone is refused anyway. Checked out, not
+     * [isDayComplete]: a schedule that needs no departure is DONE from the arrival on, with the
+     * school day still running.
+     */
+    val currentPeriod: PeriodicPeriod?
+        get() {
+            if (nowSecondOfDay < 0 || activeSlot == null || hasClockedOut) return null
+            if (todayRecord?.outcome?.isDeclared == true) return null
+            return periodicSchedule?.periodAt(nowSecondOfDay / 60)
+        }
+
+    /** A tap from this screen already landed in the current period. */
+    val isCurrentPeriodTapped: Boolean
+        get() {
+            val period = currentPeriod ?: return false
+            return periodicTapMinutes.any(period::contains)
+        }
 }
 
 enum class LocationFetchState {

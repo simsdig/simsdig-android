@@ -136,7 +136,7 @@ class AttendanceRepositoryFailureTest {
                         timeZone = "Asia/Makassar",
                         zones = emptyList(),
                         slots = emptyList(),
-                        reasons = emptyList()
+                        submittableStatuses = emptyList()
                     )
                 )
             )

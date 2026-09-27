@@ -39,6 +39,19 @@ fun AttendanceScreen(
     var toastType by remember { mutableStateOf(ToastType.INFO) }
     var lateWarningMinutes by remember { mutableStateOf<Int?>(null) }
 
+    // The submission screen flags a filed or cancelled status, which changes today's record.
+    val refreshNeeded by navController.currentBackStackEntry
+        ?.savedStateHandle
+        ?.getStateFlow(AttendanceRoutes.REFRESH_KEY, false)
+        ?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
+
+    LaunchedEffect(refreshNeeded) {
+        if (refreshNeeded) {
+            viewModel.refresh()
+            navController.currentBackStackEntry?.savedStateHandle?.set(AttendanceRoutes.REFRESH_KEY, false)
+        }
+    }
+
     LaunchedEffect(key1 = true) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {
@@ -81,6 +94,11 @@ fun AttendanceScreen(
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToHistory = {
                         navController.navigate(AttendanceRoutes.HISTORY) {
+                            launchSingleTop = true
+                        }
+                    },
+                    onNavigateToSubmission = {
+                        navController.navigate(AttendanceRoutes.SUBMISSION) {
                             launchSingleTop = true
                         }
                     },

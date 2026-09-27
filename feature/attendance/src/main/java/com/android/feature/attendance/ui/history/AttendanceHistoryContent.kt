@@ -46,6 +46,7 @@ import com.android.core.designsystem.theme.WarningDark
 import com.android.feature.attendance.R
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceRecord
+import com.android.feature.attendance.domain.model.StatusSource
 import com.android.feature.attendance.ui.components.MonthRecapCard
 import com.android.feature.attendance.ui.components.MonthYearPicker
 import com.android.feature.attendance.ui.components.TopBarGeneral
@@ -225,6 +226,17 @@ private fun AttendanceHistoryRow(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                     color = WarningDark,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
+            }
+
+            record.sourceLine()?.let { source ->
+                Text(
+                    text = source,
+                    fontFamily = CustomFontFamily,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = TextSecondaryLight,
                     modifier = Modifier.padding(top = 3.dp)
                 )
             }
@@ -459,17 +471,40 @@ private fun HistoryErrorCard(message: String, onRetry: () -> Unit) {
 
 private data class OutcomePresentation(val label: String, val color: Color)
 
-/** Colour is this screen's business; the wording is [AttendanceOutcome.label]'s, so a verdict can't be named one thing here and another in a toast. */
+/**
+ * Colour is this screen's business; the wording is [AttendanceOutcome.label]'s, so a status can't be
+ * named one thing here and another in a toast. The tones follow the server's own chip colours
+ * (`ATTENDANCE_STATUS_COLORS`), so a day reads the same here as on the web.
+ */
 @Composable
 private fun AttendanceOutcome.presentation(): OutcomePresentation = OutcomePresentation(
     label = label,
-    color = when (this) {
-        AttendanceOutcome.PRESENT -> Success
-        AttendanceOutcome.PERMIT -> Info
-        AttendanceOutcome.ABSENT -> Error
-        AttendanceOutcome.PENDING -> WarningDark
-    }
+    color = outcomeColor()
 )
+
+/** Shared with [com.android.feature.attendance.ui.components.MonthRecapCard]'s legend. */
+@Composable
+internal fun AttendanceOutcome.outcomeColor(): Color = when (this) {
+    AttendanceOutcome.PRESENT -> Success
+    AttendanceOutcome.OFFICIAL_DUTY -> Primary
+    AttendanceOutcome.DISPENSATION -> Primary.copy(alpha = 0.6f)
+    AttendanceOutcome.LEAVE -> Info.copy(alpha = 0.6f)
+    AttendanceOutcome.EXCUSED -> Info
+    AttendanceOutcome.SICK -> WarningDark
+    AttendanceOutcome.ABSENT -> Error
+    AttendanceOutcome.PENDING -> TextSecondaryLight
+}
+
+/**
+ * Who set a declared day, when it wasn't the punches: the reader's own filing, a letter (named by
+ * its number, rule 53), or an admin. A tapped day says nothing — its times already tell its story.
+ */
+private fun AttendanceRecord.sourceLine(): String? = when (statusSource) {
+    StatusSource.SELF -> "Pengajuan sendiri"
+    StatusSource.LETTER -> letterNumber?.let { "Dari surat $it" } ?: "Dari surat"
+    StatusSource.ADMIN -> "Diatur admin"
+    StatusSource.TAP, StatusSource.UNKNOWN -> null
+}
 
 /**
  * Only the exceptions, joined into one line. A day where nothing went sideways says nothing here,

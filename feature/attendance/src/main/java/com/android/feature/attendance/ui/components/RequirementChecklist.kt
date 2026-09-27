@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,14 +54,12 @@ import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Error
-import com.android.core.designsystem.theme.Info
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextDisabledLight
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.TrackLight
-import com.android.core.designsystem.theme.WarningDark
 import com.android.feature.attendance.R
 import com.android.feature.attendance.ui.AttendanceUiState
 
@@ -81,19 +78,15 @@ import com.android.feature.attendance.ui.AttendanceUiState
 //      must never wear a green check for having done nothing. A check here means
 //      satisfied, so an untouched optional photo shows no check at all.
 //
-// A tier only exists when the server's config or the current zone status calls
-// for it. Nothing here is a client-invented rule.
+// A tier only exists when the server's config calls for it. Nothing here is a
+// client-invented rule.
 // ============================================================================
-
-/** Which requirement, if any, is currently the one blocking the punch. */
-private enum class HeroKind { REASON, PHOTO }
 
 @Composable
 fun RequirementChecklist(
     uiState: AttendanceUiState,
     onCapturePhoto: () -> Unit,
     onRemovePhoto: () -> Unit,
-    onOpenReasonPicker: () -> Unit,
     onMemoChanged: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -102,88 +95,63 @@ fun RequirementChecklist(
     // reporting a finished day while these rows still ask for things.
     if (uiState.isDayComplete) return
 
-    val showReason = uiState.requiresReason
     val photoRequired = uiState.isPhotoRequired
     val captured = uiState.capturedPhotoUri
     val cameraAvailable = uiState.isCameraAvailable
-
-    val reasonSatisfied = uiState.selectedReason != null
     val photoSatisfied = captured != null
 
     // The counter speaks for *obligations only*. Counting the optional note in it would report the
-    // reader as incomplete for declining something nobody asked for.
+    // reader as incomplete for declining something nobody asked for. The photo is the only one left
+    // since a punch stopped carrying a status (SG-104).
     val requiredStates = buildList {
-        if (showReason) add(reasonSatisfied)
         if (photoRequired) add(photoSatisfied)
     }
 
-    // Exactly one hero at a time: the first obligation still outstanding, in the order they gate the
-    // punch. A second outstanding one drops to a row rather than competing for the same attention.
-    val hero = when {
-        showReason && !reasonSatisfied -> HeroKind.REASON
-        photoRequired && !photoSatisfied -> HeroKind.PHOTO
-        else -> null
-    }
-
-    val showReasonRow = showReason && hero != HeroKind.REASON
-    val showPhotoRow = photoSatisfied || (photoRequired && hero != HeroKind.PHOTO)
+    // The outstanding obligation gets the hero; once met it drops to a row that shows what was taken.
+    val showPhotoHero = photoRequired && !photoSatisfied
+    val showPhotoRow = photoSatisfied
     // A camera the device doesn't have is not an invitation — the required case still has to be
     // explained (the punch cannot be made), but there is nothing to offer when it is optional.
     val showPhotoLink = !photoRequired && !photoSatisfied && cameraAvailable
-    // The note lives in the reason sheet while a status is being declared, so it is not offered
-    // twice — see AttendanceUiState.reasonNote for why the two fields stay distinct.
-    val showMemo = !showReason
 
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         ChecklistHeader(
-            title = uiState.role.requirementsTitle(isOutsideZone = showReason),
+            title = "Syarat presensi",
             satisfied = requiredStates.count { it },
             total = requiredStates.size
         )
 
-        when (hero) {
-            HeroKind.REASON -> ReasonHero(uiState = uiState, onClick = onOpenReasonPicker)
-            HeroKind.PHOTO -> PhotoHero(available = cameraAvailable, onClick = onCapturePhoto)
-            null -> Unit
+        if (showPhotoHero) {
+            PhotoHero(available = cameraAvailable, onClick = onCapturePhoto)
         }
 
-        if (showReasonRow || showPhotoRow) {
+        if (showPhotoRow) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
                     .background(BackgroundPaperLight)
             ) {
-                if (showReasonRow) {
-                    ReasonRow(uiState = uiState, onClick = onOpenReasonPicker)
-                }
-                if (showPhotoRow) {
-                    if (showReasonRow) RowDivider()
-                    PhotoRow(
-                        uiState = uiState,
-                        onCapture = onCapturePhoto,
-                        onRemove = onRemovePhoto
-                    )
-                }
+                PhotoRow(
+                    uiState = uiState,
+                    onCapture = onCapturePhoto,
+                    onRemove = onRemovePhoto
+                )
             }
         }
 
-        if (showPhotoLink || showMemo) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (showPhotoLink) {
-                    OptionalLink(
-                        icon = R.drawable.ic_camera_24,
-                        text = "Tambah foto (opsional)",
-                        onClick = onCapturePhoto
-                    )
-                }
-                if (showMemo) {
-                    MemoSection(value = uiState.memo, onValueChange = onMemoChanged)
-                }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (showPhotoLink) {
+                OptionalLink(
+                    icon = R.drawable.ic_camera_24,
+                    text = "Tambah foto (opsional)",
+                    onClick = onCapturePhoto
+                )
             }
+            MemoSection(value = uiState.memo, onValueChange = onMemoChanged)
         }
     }
 }
@@ -333,46 +301,7 @@ private fun PhotoHero(available: Boolean, onClick: () -> Unit) {
     )
 }
 
-@Composable
-private fun ReasonHero(uiState: AttendanceUiState, onClick: () -> Unit) {
-    val routine = uiState.role.outsideZoneIsRoutine
-    RequirementHero(
-        icon = R.drawable.ic_location_24,
-        tone = if (routine) Info else WarningDark,
-        title = if (routine) "Pilih status dinas luar" else "Pilih status di luar area",
-        subtitle = if (routine) {
-            "Kamu berada di luar area sekolah. Pilih status yang sesuai supaya presensi ini bisa dikirim."
-        } else {
-            "Kamu berada di luar area sekolah. Presensi masuk dari luar area harus punya status."
-        },
-        onClick = onClick,
-        isMandatory = true
-    )
-}
-
 // ---- rows -------------------------------------------------------------------
-
-@Composable
-private fun ReasonRow(uiState: AttendanceUiState, onClick: () -> Unit) {
-    val reason = uiState.selectedReason
-    val tone = if (uiState.role.outsideZoneIsRoutine) Info else WarningDark
-
-    RequirementRow(
-        onClick = onClick,
-        leading = { RowIcon(R.drawable.ic_location_24, tone) },
-        label = if (uiState.role.outsideZoneIsRoutine) "Status dinas luar" else "Status di luar area",
-        // The keterangan is optional, so it's shown when written and never reported as missing —
-        // this row used to say "keterangan belum diisi" about a field nothing required.
-        value = when {
-            reason == null -> "Pilih status"
-            uiState.reasonNote.isNotBlank() -> "${reason.label} · ${uiState.reasonNote}"
-            else -> reason.label
-        },
-        valueColor = if (reason == null) tone else TextSecondaryLight,
-        isSatisfied = reason != null,
-        isMandatory = true
-    )
-}
 
 @Composable
 private fun PhotoRow(
@@ -683,17 +612,6 @@ private fun RowIcon(resId: Int, tint: Color) {
             modifier = Modifier.size(18.dp)
         )
     }
-}
-
-@Composable
-private fun RowDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 66.dp)
-            .height(1.dp)
-            .background(DividerLight)
-    )
 }
 
 /**

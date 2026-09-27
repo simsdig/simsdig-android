@@ -47,6 +47,13 @@ enum class PushNotificationType {
      */
     ACHIEVEMENT_SUBMITTED,
 
+    /**
+     * The punch reminder (KB SG-A-12 rule 92, SG-107): one push a few minutes before the check-in or
+     * check-out range closes, only to somebody who still owes that punch. `entityId` is the person's
+     * attendance group id, which nothing needs — the tap always opens the attendance screen.
+     */
+    ATTENDANCE_PUNCH_REMINDER,
+
     UNKNOWN;
 
     companion object {

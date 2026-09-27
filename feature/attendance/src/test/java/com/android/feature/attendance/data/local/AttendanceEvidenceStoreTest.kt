@@ -63,8 +63,6 @@ class AttendanceEvidenceStoreTest {
         isCheckIn = true,
         photoFilePath = photoFilePath,
         note = null,
-        reasonCode = null,
-        reasonLabel = null,
         recordedAtEpochMillis = 0L
     )
 

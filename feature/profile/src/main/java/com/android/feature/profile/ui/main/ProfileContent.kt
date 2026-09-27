@@ -220,13 +220,15 @@ fun ProfileContent(
                                         Spacer(modifier = Modifier.height(ProfileScreenConstants.HEADER_SPACING))
 
                                         ProfileMenuGroup(title = "Layanan") {
-                                            ProfileMenuRow(
-                                                icon = R.drawable.ic_calendar_24,
-                                                label = "Riwayat Presensi",
-                                                onClick = onAttendanceHistoryClick
-                                            )
+                                            if (uiState.canSubmitAttendance) {
+                                                ProfileMenuRow(
+                                                    icon = R.drawable.ic_calendar_24,
+                                                    label = "Riwayat Presensi",
+                                                    onClick = onAttendanceHistoryClick
+                                                )
 
-                                            ProfileMenuDivider()
+                                                ProfileMenuDivider()
+                                            }
 
                                             ProfileMenuRow(
                                                 icon = R.drawable.ic_folder,
