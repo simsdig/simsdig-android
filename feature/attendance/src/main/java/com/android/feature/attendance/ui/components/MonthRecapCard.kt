@@ -25,14 +25,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
-import com.android.core.designsystem.theme.Error
-import com.android.core.designsystem.theme.Info
-import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.TrackLight
 import com.android.core.designsystem.theme.WarningDark
+import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceRecap
+import com.android.feature.attendance.ui.history.outcomeColor
 
 // ============================================================================
 // REKAP BULAN — the question the screen never used to answer.
@@ -100,14 +99,16 @@ fun MonthRecapCard(
                 return@Column
             }
 
-            val segments = listOf(
-                RecapSegment("Hadir", recap.present, Success),
-                RecapSegment("Izin", recap.permit, Info),
-                RecapSegment("Menunggu", recap.pending, TextSecondaryLight.copy(alpha = 0.45f)),
-                RecapSegment("Alpa", recap.absent, Error)
-            ).filter { it.count > 0 }
+            // One segment per status (KB SG-A-12 rules 24 and 70) — Izin, Sakit, Cuti, Dinas Luar and
+            // Dispensasi used to share a single "Izin" slice, which could not tell a sick day from a
+            // day on duty. Belum Presensi goes last: it is the part of the month still running.
+            val segments = RECAP_ORDER
+                .map { outcome -> RecapSegment(outcome.label, recap.count(outcome), outcome.outcomeColor()) }
+                .filter { it.count > 0 }
 
-            HeroFigure(present = recap.present, total = recap.total)
+            // Hadir alone, as the monthly recap defines attendance (rule 91): Dinas Luar is its own
+            // segment beside it, not a share of this number.
+            HeroFigure(present = recap.count(AttendanceOutcome.PRESENT), total = recap.total)
 
             Spacer(Modifier.height(14.dp))
             StackedMeter(segments = segments, total = recap.total)
@@ -124,6 +125,17 @@ fun MonthRecapCard(
 }
 
 private data class RecapSegment(val label: String, val count: Int, val color: Color)
+
+private val RECAP_ORDER = listOf(
+    AttendanceOutcome.PRESENT,
+    AttendanceOutcome.OFFICIAL_DUTY,
+    AttendanceOutcome.DISPENSATION,
+    AttendanceOutcome.LEAVE,
+    AttendanceOutcome.EXCUSED,
+    AttendanceOutcome.SICK,
+    AttendanceOutcome.ABSENT,
+    AttendanceOutcome.PENDING
+)
 
 /**
  * The headline. One figure, big, with its denominator spelled out beside it rather than left implicit

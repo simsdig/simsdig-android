@@ -44,17 +44,17 @@ import com.android.feature.attendance.ui.LocationFetchState
 //
 // Two rules the old button broke:
 //
-//  1. The label says what tapping does, and nothing else. It used to become
-//     "Di Luar Jam Masuk" — a status message impersonating a button, restating
-//     what the card above already said. Status now lives in the card; the reason
-//     the action can't run lives in one line directly above the button.
+//  1. A live button says what tapping does. A dead one says why, in the words the
+//     KB gives the phone (SG-A-12, Alur step 2): "Belum waktunya" before the range
+//     opens, "Sudah lewat" after it closed, "Sudah presensi" once the day is done.
+//     Anything longer lives in one line directly above the button.
 //
 //  2. Grey means "not you, not now". When something IS missing but the reader can
-//     fix it right here — a reason, a photo — the button stays live and becomes
-//     that next step, because that is genuinely what tapping it will do. It only
-//     greys out when no tap on this screen would help: the window isn't open, it
-//     already closed, the location can't be trusted, or the reader is outside the
-//     fence at the check-out gate, which no reason substitutes for any more.
+//     fix it right here — a photo — the button stays live and becomes that next
+//     step, because that is genuinely what tapping it will do. It only greys out
+//     when no tap on this screen would help: the range isn't open, it already
+//     closed, the location can't be trusted, or the reader is outside every zone,
+//     which nothing on this screen substitutes for.
 //
 // It also used to sit at the bottom of a scrolling column, below a 100dp note
 // field and a 200dp photo box, so the main action of the screen was off-screen
@@ -62,7 +62,7 @@ import com.android.feature.attendance.ui.LocationFetchState
 // ============================================================================
 
 /** Where a tap goes. Keeps the decision table below free of lambdas. */
-private enum class ActionTarget { CHECK_IN, CHECK_OUT, REASON, CAMERA, NONE }
+private enum class ActionTarget { CHECK_IN, CHECK_OUT, CAMERA, NONE }
 
 private data class ActionPlan(
     val label: String,
@@ -80,7 +80,6 @@ fun AttendanceActionBar(
     uiState: AttendanceUiState,
     onClockIn: () -> Unit,
     onClockOut: () -> Unit,
-    onOpenReasonPicker: () -> Unit,
     onCapturePhoto: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -121,7 +120,6 @@ fun AttendanceActionBar(
                     when (plan.target) {
                         ActionTarget.CHECK_IN -> onClockIn()
                         ActionTarget.CHECK_OUT -> onClockOut()
-                        ActionTarget.REASON -> onOpenReasonPicker()
                         ActionTarget.CAMERA -> onCapturePhoto()
                         ActionTarget.NONE -> Unit
                     }
@@ -167,8 +165,8 @@ private fun actionPlan(uiState: AttendanceUiState): ActionPlan {
     val infoInk = Info
     val mutedInk = TextSecondaryLight
 
-    fun blocked(note: String, tone: Color = warningInk) = ActionPlan(
-        label = eventualLabel,
+    fun blocked(note: String, tone: Color = warningInk, label: String = eventualLabel) = ActionPlan(
+        label = label,
         note = note,
         noteTone = tone,
         enabled = false,
@@ -187,6 +185,9 @@ private fun actionPlan(uiState: AttendanceUiState): ActionPlan {
             isBusy = true
         )
 
+        // The tap shares this punch's photo and note, so the punch waits for it.
+        uiState.isPeriodicSubmitting -> blocked("Menunggu tap berkala selesai terkirim…", mutedInk)
+
         uiState.isMockLocationDetected ->
             blocked("Matikan aplikasi lokasi palsu, lalu muat ulang lokasi.", errorInk)
 
@@ -202,51 +203,43 @@ private fun actionPlan(uiState: AttendanceUiState): ActionPlan {
         slot.state == SlotState.NOT_OPEN -> {
             val opensAt = if (isCheckOut) slot.window.checkOutOpenAt else slot.window.checkInOpenAt
             val what = if (isCheckOut) "Presensi ${role.checkOutNoun}" else "Presensi masuk"
-            blocked(if (opensAt != null) "$what dibuka pukul $opensAt." else "$what belum dibuka.")
+            blocked(
+                note = if (opensAt != null) "$what dibuka pukul $opensAt." else "$what belum dibuka.",
+                label = "Belum waktunya"
+            )
         }
 
         slot.state == SlotState.CLOSED -> {
             val what = if (isCheckOut) "presensi ${role.checkOutNoun}" else "presensi masuk"
-            blocked("Waktu $what hari ini sudah ditutup.", errorInk)
+            blocked(
+                note = "Waktu $what hari ini sudah ditutup. Server menolak presensi di luar rentangnya.",
+                tone = errorInk,
+                label = "Sudah lewat"
+            )
         }
 
         // Neither gate is actually on offer — typically a punch that landed while the server still
         // reports the old slot state. This has to outrank the requirement rows below it: those ask
-        // for a reason or a photo to unlock a button that no branch would hand a target anyway, so
+        // for a photo to unlock a button that no branch would hand a target anyway, so
         // the reader would fill them in and *then* meet a dead button. The `!hasClockedIn` guard on
         // the check-in branch further down only holds if nothing jumps the queue ahead of it.
         !(isCheckOut && slot.state == SlotState.CHECK_OUT) &&
             !(!isCheckOut && slot.state == SlotState.CHECK_IN) ->
             blocked("Presensi belum bisa dilakukan sekarang.", mutedInk)
 
-        // A departure from outside the fence is a dead end, not a step (CR-611): a check-out takes no
-        // reason at all, so nothing on this screen unlocks it. It has to outrank the photo row below
-        // — a selfie would be collected for a punch that still cannot be sent. The button greys out
-        // and the note says where the punch has to happen, plus the part that matters most: the
-        // morning already made the day count, and the missing departure is a flag on the report.
-        uiState.isCheckOutBlockedByZone -> blocked(
+        // Outside every zone is a dead end at either gate, not a step (KB SG-A-12 rule 34): nothing
+        // on this screen unlocks it. It has to outrank the photo row below — a selfie would be
+        // collected for a punch that still cannot be sent. The note says where the punch has to
+        // happen, and at the departure the part that matters most: the morning already made the day
+        // count, and the missing departure is a flag on the report.
+        uiState.isBlockedByZone -> blocked(
             buildString {
-                append("Presensi ${role.checkOutNoun} harus dilakukan dari dalam area sekolah.")
-                if (uiState.hasClockedIn) append(" Kehadiran hari ini tetap tercatat.")
+                val noun = if (isCheckOut) role.checkOutNoun else "masuk"
+                append("Presensi $noun harus dilakukan dari dalam area sekolah.")
+                if (isCheckOut && uiState.hasClockedIn) append(" Kehadiran hari ini tetap tercatat.")
+                if (!isCheckOut && uiState.canReportAbsence) append(" Tidak bisa hadir? Ajukan izin di bawah.")
             },
             if (role.outsideZoneIsRoutine) infoInk else warningInk
-        )
-
-        // A declared status is the first thing an *arrival* from outside the zone needs, and the
-        // button becomes the step that provides it rather than greying out and waiting for a toast to
-        // explain. Only one thing can be missing now that the keterangan is optional, so the label
-        // no longer has to choose between two.
-        !uiState.isReasonSatisfied -> ActionPlan(
-            label = "Pilih status",
-            note = if (role.outsideZoneIsRoutine) {
-                "Presensi dari luar area perlu alasan agar bisa diverifikasi."
-            } else {
-                "Kamu di luar area sekolah. Presensi perlu alasan dulu."
-            },
-            noteTone = if (role.outsideZoneIsRoutine) infoInk else warningInk,
-            enabled = true,
-            target = ActionTarget.REASON,
-            background = Primary
         )
 
         // A photo this device can't take is not a step the reader can complete, so it reads as a
@@ -317,7 +310,10 @@ private fun NoteLine(text: String, tone: Color) {
     }
 }
 
-/** Today is complete. A confirmation where the button was, so the last place tapped answers back. */
+/**
+ * Today is complete. A confirmation where the button was, so the last place tapped answers back — in
+ * the KB's own words for this state ("Sudah presensi", SG-A-12 Alur step 2).
+ */
 @Composable
 private fun FinishedStrip() {
     Row(
@@ -335,7 +331,7 @@ private fun FinishedStrip() {
         )
         Spacer(Modifier.width(8.dp))
         Text(
-            text = "Presensi hari ini sudah lengkap",
+            text = "Sudah presensi",
             fontFamily = CustomFontFamily,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,

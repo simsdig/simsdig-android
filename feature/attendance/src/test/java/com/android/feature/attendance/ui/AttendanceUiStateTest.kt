@@ -3,16 +3,19 @@ package com.android.feature.attendance.ui
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceOutcome
-import com.android.feature.attendance.domain.model.AttendanceReason
 import com.android.feature.attendance.domain.model.AttendanceRecord
+import com.android.feature.attendance.domain.model.AttendanceSchedule
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.HolidayKind
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SlotWindow
+import com.android.feature.attendance.domain.model.StatusSource
+import com.android.feature.attendance.domain.model.SubmittableStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -20,40 +23,43 @@ import org.junit.Test
  * The screen's derived predicates. These are the properties every widget on the screen branches on,
  * so a wrong one doesn't show up as a wrong pixel — it shows up as an action the user can't complete.
  *
- * The check-out cases are where the rule has moved twice, and both directions were bugs worth pinning.
- * The bypass was first written for the check-in gate alone, which left anyone on dinas luar able to
- * check in from outside the zone and then never check out. It was widened to both gates — and then
- * CR-611 made `/me/check-out` reject `reasonCode` outright, so a departure has exactly one rule again:
- * come from inside a zone. The predicate that used to unlock it now only reports it.
+ * The zone rule is where this has moved the most. An arrival from outside the fence used to be let
+ * through with a declared reason; SG-104 took the status off the punch altogether, so both gates now
+ * have exactly one rule (KB SG-A-12 rule 34): come from inside a zone. The predicate that used to
+ * unlock an arrival now only reports the block, at either gate.
  */
 class AttendanceUiStateTest {
 
-    private val sick = AttendanceReason(id = "1", code = "SICK", label = "Sakit", requiresEvidence = true)
-    private val dinas = AttendanceReason(id = "2", code = "OFFICIAL_DUTY", label = "Dinas Luar", requiresEvidence = true)
+    private fun window(periodicTapIntervalMinutes: Int? = null) = SlotWindow(
+        checkInOpenAt = "06:30",
+        startAt = "07:00",
+        checkInCloseAt = "07:30",
+        checkOutOpenAt = "15:00",
+        endAt = "15:00",
+        checkOutCloseAt = "16:30",
+        periodicTapIntervalMinutes = periodicTapIntervalMinutes
+    )
 
     private fun slot(
         state: SlotState = SlotState.CHECK_IN,
-        photoPolicy: PhotoPolicy = PhotoPolicy.OPTIONAL
+        photoPolicy: PhotoPolicy = PhotoPolicy.OPTIONAL,
+        window: SlotWindow = window(),
+        schedules: List<AttendanceSchedule> = emptyList()
     ) = AttendanceSlot(
-        slotId = "slot-1",
-        code = "DAILY",
-        label = "Presensi Harian",
+        slotId = "group-1",
+        code = "group-1",
+        label = "Siswa",
         kind = SlotKind.DAILY,
         requiresCheckOut = true,
         requiresGeofence = true,
         photoPolicy = photoPolicy,
-        window = SlotWindow(
-            checkInOpenAt = "06:30",
-            startAt = "07:00",
-            checkInCloseAt = "07:30",
-            checkOutOpenAt = "15:00",
-            endAt = "15:00",
-            checkOutCloseAt = "16:30"
-        ),
+        window = window,
         state = state,
         outcome = null,
         checkInAt = null,
-        checkOutAt = null
+        checkOutAt = null,
+        scheduleId = "schedule-1",
+        schedules = schedules
     )
 
     private fun state(
@@ -61,117 +67,77 @@ class AttendanceUiStateTest {
         insideZone: Boolean = true,
         clockedIn: Boolean = false,
         clockedOut: Boolean = false,
-        reason: AttendanceReason? = null,
-        reasonNote: String = "",
         photoPolicy: PhotoPolicy = PhotoPolicy.OPTIONAL
     ) = AttendanceUiState(
         activeSlot = slot(state = slotState, photoPolicy = photoPolicy),
         isUserInsideZone = insideZone,
         hasClockedIn = clockedIn,
         hasClockedOut = clockedOut,
-        hasEnteredClockOutPeriod = slotState == SlotState.CHECK_OUT,
-        selectedReason = reason,
-        reasonNote = reasonNote
+        hasEnteredClockOutPeriod = slotState == SlotState.CHECK_OUT
     )
 
-    // ---- the outside-zone bypass, at the arrival gate only ------------------
+    private fun config(
+        slots: List<AttendanceSlot> = emptyList(),
+        holiday: AttendanceHoliday? = null,
+        statuses: List<SubmittableStatus> = emptyList()
+    ) = AttendanceConfig(
+        serverTime = "2026-07-30T07:00:00+08:00",
+        timeZone = "Asia/Makassar",
+        holiday = holiday,
+        zones = emptyList(),
+        slots = slots,
+        submittableStatuses = statuses
+    )
+
+    // ---- one zone rule, at both gates ----------------------------------------
 
     @Test
-    fun `checking in from outside the zone needs a reason`() {
-        assertTrue(state(insideZone = false).requiresReason)
+    fun `checking in from outside the zone is blocked, with nothing to declare`() {
+        // SG-104: a punch carries no status, so there is no reason to collect out here. Izin and
+        // Sakit are filed on their own screen instead.
+        val arriving = state(insideZone = false)
+
+        assertFalse(arriving.isCheckOutMode)
+        assertTrue(arriving.isBlockedByZone)
     }
 
     @Test
-    fun `checking out from outside the zone is blocked, never asked to declare a reason`() {
-        // CR-611: `/me/check-out` refuses `reasonCode` (E-170034), so there is nothing to collect out
-        // here. Asking anyway would gather a value the server rejects and leave the reader believing
-        // the punch was one tap away.
+    fun `checking out from outside the zone is blocked the same way`() {
         val leaving = state(slotState = SlotState.CHECK_OUT, insideZone = false, clockedIn = true)
 
         assertTrue(leaving.isCheckOutMode)
-        assertFalse(leaving.requiresReason)
-        assertTrue(leaving.isCheckOutBlockedByZone)
-        // Satisfied — because nothing is being asked for. The action bar reads the block instead, so
-        // it greys out rather than pointing at the sheet.
-        assertTrue(leaving.isReasonSatisfied)
+        assertTrue(leaving.isBlockedByZone)
     }
 
     @Test
-    fun `a reason cannot unblock a check-out from outside the zone`() {
-        // A selection left over from an earlier arrival attempt changes nothing: the fence is the
-        // whole rule, and submitPunch drops the code before it reaches the wire.
-        val leaving = state(
-            slotState = SlotState.CHECK_OUT,
-            insideZone = false,
-            clockedIn = true,
-            reason = dinas
-        )
-
-        assertTrue(leaving.isCheckOutBlockedByZone)
+    fun `inside the zone neither gate is blocked`() {
+        assertFalse(state(insideZone = true).isBlockedByZone)
+        assertFalse(state(slotState = SlotState.CHECK_OUT, insideZone = true, clockedIn = true).isBlockedByZone)
     }
 
     @Test
-    fun `inside the zone no reason is ever asked for and no check-out is blocked`() {
-        assertFalse(state(insideZone = true).requiresReason)
-        assertFalse(state(slotState = SlotState.CHECK_OUT, insideZone = true, clockedIn = true).requiresReason)
-        assertFalse(state(slotState = SlotState.CHECK_OUT, insideZone = true, clockedIn = true).isCheckOutBlockedByZone)
-        assertTrue(state(insideZone = true).isReasonSatisfied)
-    }
-
-    @Test
-    fun `no reason is asked for at a gate the server is not accepting`() {
-        assertFalse(state(slotState = SlotState.NOT_OPEN, insideZone = false).requiresReason)
-        assertFalse(state(slotState = SlotState.CLOSED, insideZone = false).requiresReason)
-    }
-
-    @Test
-    fun `a gate the server is not accepting is not reported as a zone block either`() {
-        // Nothing is on offer at all then, so the action bar's own "belum bisa dilakukan" branch owns
-        // the message — a zone note under a closed window would name the wrong obstacle.
-        assertFalse(state(slotState = SlotState.NOT_OPEN, insideZone = false).isCheckOutBlockedByZone)
-        assertFalse(state(slotState = SlotState.CLOSED, insideZone = false).isCheckOutBlockedByZone)
+    fun `a gate the server is not accepting is not reported as a zone block`() {
+        // Nothing is on offer at all then, so "Belum waktunya" or "Sudah lewat" owns the message — a
+        // zone note under a closed range would name the wrong obstacle.
+        assertFalse(state(slotState = SlotState.NOT_OPEN, insideZone = false).isBlockedByZone)
+        assertFalse(state(slotState = SlotState.CLOSED, insideZone = false).isBlockedByZone)
     }
 
     @Test
     fun `a finished day is never reported as blocked by the zone`() {
         assertFalse(
             state(slotState = SlotState.DONE, insideZone = false, clockedIn = true, clockedOut = true)
-                .isCheckOutBlockedByZone
+                .isBlockedByZone
         )
-    }
-
-    @Test
-    fun `a reason that demands evidence asks for the photo, not for a written note`() {
-        // `requiresEvidence` is defined as "forces a photo, overriding the slot policy upward" — it
-        // says nothing about text, and iOS labels the text "Catatan (opsional)". Demanding a note
-        // here was this client's own rule, and it blocked the punch on a field nobody required.
-        val blank = state(insideZone = false, reason = sick)
-
-        assertTrue(blank.isReasonSatisfied)
-        assertTrue(blank.isPhotoRequired)
-        assertFalse(blank.isPhotoSatisfied)
-    }
-
-    @Test
-    fun `outside the zone a status still has to be chosen`() {
-        assertFalse(state(insideZone = false).isReasonSatisfied)
     }
 
     // ---- day completion -----------------------------------------------------
 
     @Test
     fun `a slot the server marked done is complete even without a check-out stamp`() {
-        // Check-in-only slots finish this way, and the action bar and the checklist must agree about
-        // it — otherwise one reports a finished day while the other still asks for a photo.
-        val done = state(slotState = SlotState.DONE, clockedIn = true)
-
-        assertTrue(done.isDayComplete)
-        assertFalse(done.requiresReason)
-    }
-
-    @Test
-    fun `a completed day stops asking for a reason even from outside the zone`() {
-        assertFalse(state(slotState = SlotState.DONE, insideZone = false, clockedOut = true).requiresReason)
+        // Check-in-only schedules finish this way, and the action bar and the checklist must agree
+        // about it — otherwise one reports a finished day while the other still asks for a photo.
+        assertTrue(state(slotState = SlotState.DONE, clockedIn = true).isDayComplete)
     }
 
     // ---- photo --------------------------------------------------------------
@@ -183,48 +149,34 @@ class AttendanceUiStateTest {
     }
 
     @Test
-    fun `any declared status makes the photo mandatory, flag or no flag`() {
-        // `dinas` carries requiresEvidence = false, and so does PERMIT ("Izin") in the server's own
-        // seed — the server would take either with no evidence at all. A claim to be elsewhere is
-        // exactly the claim that needs a photo, so the app asks on all of them, as iOS does. Stricter
-        // than the server in the safe direction: it can only block a punch that would have been
-        // accepted, never cause one to be refused.
-        assertTrue(state(insideZone = false, reason = sick).isPhotoRequired)
-        assertTrue(state(insideZone = false, reason = dinas).isPhotoRequired)
-        // Inside the zone nothing is declared, so the slot's own policy is all that speaks.
-        assertFalse(state(insideZone = true).isPhotoRequired)
+    fun `the photo requirement is the schedule's own, and being outside the zone does not raise it`() {
+        // It used to be raised by a declared reason. With no status on a punch, the server's
+        // `photoPolicy` is the whole rule (KB SG-A-12 rule 35).
+        assertFalse(state(insideZone = false).isPhotoRequired)
+        assertTrue(state(insideZone = true, photoPolicy = PhotoPolicy.REQUIRED).isPhotoRequired)
     }
 
-    // ---- the status catalogue ------------------------------------------------
+    // ---- what the reader may file -------------------------------------------
 
     @Test
-    fun `the catalogue is the server's, offered exactly as it arrived`() {
-        // `/me/config` already narrows `reasons` by `allowSelfSubmit` and by role, so anything that
-        // reaches the app is submittable by definition. One code used to be filtered out here —
-        // UNEXCUSED, a verdict rather than a declaration, which the catalogue published because that
-        // row left allowSelfSubmit at its default. CR-613 retired the row itself along with
-        // FORCE_MAJEURE, and re-implementing server scoping is how the two end up disagreeing.
-        val permit = AttendanceReason(id = "3", code = "PERMIT", label = "Izin", requiresEvidence = false)
-        val withConfig = state(insideZone = false).copy(
-            config = AttendanceConfig(
-                serverTime = "2026-07-30T07:00:00+08:00",
-                timeZone = "Asia/Makassar",
-                holiday = null,
-                zones = emptyList(),
-                slots = emptyList(),
-                reasons = listOf(permit, sick, dinas)
-            )
-        )
+    fun `the statuses on offer are the server's, exactly as they arrived`() {
+        // `/me/config` narrows the list by role before the app sees it — a student never gets Dinas
+        // Luar or Cuti — and re-implementing that rule here is how the two would come to disagree.
+        val izin = SubmittableStatus(AttendanceOutcome.EXCUSED, "Izin", requiresEvidence = true, allowsRange = false)
+        val sakit = SubmittableStatus(AttendanceOutcome.SICK, "Sakit", requiresEvidence = true, allowsRange = true)
+        val withConfig = state().copy(config = config(statuses = listOf(izin, sakit)))
 
-        assertEquals(listOf(permit, sick, dinas), withConfig.selectableReasons)
+        assertEquals(listOf(izin, sakit), withConfig.submittableStatuses)
+        assertTrue(withConfig.canReportAbsence)
     }
 
     @Test
-    fun `a school with no catalogue offers nothing rather than a hardcoded fallback`() {
-        assertEquals(emptyList<AttendanceReason>(), state(insideZone = false).selectableReasons)
+    fun `a reader who may file nothing is not offered the way out`() {
+        assertFalse(state().copy(config = config()).canReportAbsence)
+        assertFalse(AttendanceUiState().canReportAbsence)
     }
 
-    // ---- holidays ------------------------------------------------------------
+    // ---- days that owe nothing ----------------------------------------------
 
     private val independenceDay = AttendanceHoliday(
         date = "2026-08-17",
@@ -232,56 +184,68 @@ class AttendanceUiStateTest {
         title = "Hari Kemerdekaan Republik Indonesia"
     )
 
-    private fun holidayState(holiday: AttendanceHoliday?, slot: AttendanceSlot?) = AttendanceUiState(
+    private fun dayState(holiday: AttendanceHoliday?, slot: AttendanceSlot?) = AttendanceUiState(
         activeSlot = slot,
-        config = AttendanceConfig(
-            serverTime = "2026-08-17T07:00:00+08:00",
-            timeZone = "Asia/Makassar",
-            holiday = holiday,
-            zones = emptyList(),
-            slots = listOfNotNull(slot),
-            reasons = emptyList()
-        )
+        config = config(slots = listOfNotNull(slot), holiday = holiday)
     )
 
     @Test
     fun `a holiday that removed the obligation replaces the punch flow`() {
-        // The server drops every slot on a holiday, which the screen used to report as "Tidak ada
-        // jadwal presensi untuk hari ini" — a broken assignment, not a day off.
-        val closed = holidayState(independenceDay, slot = null)
+        val closed = dayState(independenceDay, slot = null)
 
         assertEquals(independenceDay, closed.holiday)
         assertTrue(closed.isHolidayWithoutObligation)
+        assertTrue(closed.hasNoObligationToday)
     }
 
     @Test
-    fun `an override that kept a slot running keeps the punch flow`() {
-        // "slots is empty unless an explicit attendance calendar override kept one running" — that
-        // day has a real button to press, so the holiday only explains it.
-        val overridden = holidayState(independenceDay, slot = slot())
+    fun `a group that works through the holiday keeps the punch flow`() {
+        // KB SG-A-12 rule 14: a group that does not follow the calendar (a guard) keeps its schedule,
+        // so that day has a real button to press and the holiday only explains it.
+        val guard = dayState(independenceDay, slot = slot())
 
-        assertEquals(independenceDay, overridden.holiday)
-        assertFalse(overridden.isHolidayWithoutObligation)
+        assertEquals(independenceDay, guard.holiday)
+        assertFalse(guard.isHolidayWithoutObligation)
+        assertFalse(guard.hasNoObligationToday)
     }
 
     @Test
-    fun `an ordinary day with no slot is not a holiday`() {
-        // The distinction the whole fix rests on: a missing slot with no holiday behind it really is
-        // an assignment problem, and must keep saying so.
-        val unassigned = holidayState(holiday = null, slot = null)
+    fun `a day with no schedule owes nothing and shows no button`() {
+        // KB SG-A-12 rule 12: the server sends no slot for a day with no schedule, rather than one
+        // reported closed. It is not a holiday, and it is not an error.
+        val sunday = dayState(holiday = null, slot = null)
 
-        assertEquals(null, unassigned.holiday)
-        assertFalse(unassigned.isHolidayWithoutObligation)
+        assertNull(sunday.holiday)
+        assertFalse(sunday.isHolidayWithoutObligation)
+        assertTrue(sunday.hasNoObligationToday)
+    }
+
+    @Test
+    fun `a config that has not arrived is not a day without obligation`() {
+        assertFalse(AttendanceUiState().hasNoObligationToday)
+    }
+
+    @Test
+    fun `every schedule of the day is on offer`() {
+        val evening = AttendanceSchedule("schedule-2", window())
+        val twoShifts = AttendanceUiState(
+            activeSlot = slot(schedules = listOf(AttendanceSchedule("schedule-1", window()), evening))
+        )
+
+        assertEquals(listOf("schedule-1", "schedule-2"), twoShifts.todaySchedules.map { it.scheduleId })
     }
 
     // ---- the evidence card ---------------------------------------------------
 
-    private fun record(note: String? = null, reasonId: String? = null) = AttendanceRecord(
+    private fun record(
+        note: String? = null,
+        outcome: AttendanceOutcome = AttendanceOutcome.PRESENT,
+        statusSource: StatusSource = StatusSource.TAP
+    ) = AttendanceRecord(
         id = "rec-1",
         date = "2026-07-30",
-        slotId = "slot-1",
-        outcome = AttendanceOutcome.PRESENT,
-        reasonId = reasonId,
+        slotId = "group-1",
+        outcome = outcome,
         checkInAt = "2026-07-30T07:05:00+08:00",
         checkOutAt = null,
         isLate = false,
@@ -291,35 +255,37 @@ class AttendanceUiStateTest {
         missingCheckIn = false,
         missingCheckOut = true,
         workMinutes = null,
-        note = note
-    )
-
-    private fun withCatalogue(state: AttendanceUiState) = state.copy(
-        config = AttendanceConfig(
-            serverTime = "2026-07-30T07:00:00+08:00",
-            timeZone = "Asia/Makassar",
-            holiday = null,
-            zones = emptyList(),
-            slots = emptyList(),
-            reasons = listOf(sick, dinas)
-        )
+        note = note,
+        statusSource = statusSource
     )
 
     @Test
-    fun `the day's status is named through the catalogue that named it`() {
-        // The record carries a reasonId and no label — the names live in config.reasons.
-        val declared = withCatalogue(state(clockedIn = true)).copy(todayRecord = record(reasonId = "1"))
-        assertEquals("Sakit", declared.todayReasonLabel)
+    fun `a declared day names its status, and an ordinary punched day names none`() {
+        // A letter's Dinas Luar stands whatever the phone says (KB SG-A-12 rule 79), so the card says
+        // so; a plain Hadir needs no label beside its times.
+        val onDuty = state(clockedIn = true).copy(
+            todayRecord = record(outcome = AttendanceOutcome.OFFICIAL_DUTY, statusSource = StatusSource.LETTER)
+        )
+        assertEquals("Dinas Luar", onDuty.todayStatusLabel)
+        assertTrue(onDuty.hasPunchEvidence)
 
-        // A reason the catalogue no longer publishes must not become an id on screen.
-        val stale = withCatalogue(state(clockedIn = true)).copy(todayRecord = record(reasonId = "99"))
-        assertEquals(null, stale.todayReasonLabel)
+        assertNull(state(clockedIn = true).copy(todayRecord = record()).todayStatusLabel)
     }
 
     @Test
     fun `a blank note is not a note`() {
-        assertEquals(null, state(clockedIn = true).copy(todayRecord = record(note = "   ")).todayNote)
+        assertNull(state(clockedIn = true).copy(todayRecord = record(note = "   ")).todayNote)
         assertEquals("Sakit demam", state(clockedIn = true).copy(todayRecord = record(note = "Sakit demam")).todayNote)
+    }
+
+    @Test
+    fun `the evidence card stays away until a punch has actually landed`() {
+        // Nothing punched yet: a note left over from an earlier state is not evidence of anything.
+        assertFalse(state().copy(todayRecord = record(note = "catatan")).hasPunchEvidence)
+        // Punched, but nothing was sent with it and the device kept nothing — no card either.
+        assertFalse(state(clockedIn = true).hasPunchEvidence)
+        // Punched with a note the server holds: enough to show, even on a phone that sent nothing.
+        assertTrue(state(clockedIn = true).copy(todayRecord = record(note = "catatan")).hasPunchEvidence)
     }
 
     // ---- a config that never arrived ---------------------------------------
@@ -338,20 +304,66 @@ class AttendanceUiStateTest {
     fun `a failed refresh over a config already on screen leaves it alone`() {
         // Every window and slot on screen is still what the server last said, and the reader can
         // still punch — so this stays a toast rather than replacing a usable screen with an error.
-        val failed = withCatalogue(state()).onConfigFailure("Masalah koneksi internet")
+        val failed = state().copy(config = config()).onConfigFailure("Masalah koneksi internet")
 
-        assertEquals(null, failed.configError)
+        assertNull(failed.configError)
         assertFalse(failed.isConfigUnavailable)
         assertEquals(SlotState.CHECK_IN, failed.activeSlot?.state)
     }
 
+    // ---- the periodic tap ----------------------------------------------------
+
+    private fun periodicState(
+        at: String,
+        interval: Int? = 30,
+        taps: List<Int> = emptyList(),
+        todayRecord: AttendanceRecord? = null
+    ): AttendanceUiState {
+        val (h, m) = at.split(':').map { it.toInt() }
+        return AttendanceUiState(
+            activeSlot = slot(state = SlotState.NOT_OPEN, window = window(periodicTapIntervalMinutes = interval)),
+            nowSecondOfDay = h * 3600 + m * 60,
+            periodicTapMinutes = taps,
+            todayRecord = todayRecord
+        )
+    }
+
     @Test
-    fun `the evidence card stays away until a punch has actually landed`() {
-        // Nothing punched yet: a note left over from an earlier state is not evidence of anything.
-        assertFalse(state().copy(todayRecord = record(note = "catatan")).hasPunchEvidence)
-        // Punched, but nothing was sent with it and the device kept nothing — no card either.
-        assertFalse(state(clockedIn = true).hasPunchEvidence)
-        // Punched with a note the server holds: enough to show, even on a phone that sent nothing.
-        assertTrue(state(clockedIn = true).copy(todayRecord = record(note = "catatan")).hasPunchEvidence)
+    fun `a schedule with an interval asks for a tap in the period the day is in`() {
+        val state = periodicState(at = "09:40")
+
+        val period = state.currentPeriod!!
+        assertEquals(5, period.index)
+        assertEquals(9 * 60 + 30, period.startMinute)
+        assertEquals(10 * 60, period.endMinute)
+        assertEquals(16, period.count)
+        assertFalse(state.isCurrentPeriodTapped)
+    }
+
+    @Test
+    fun `a period that already has a tap stops asking, and the next one asks again`() {
+        val tapped = periodicState(at = "09:40", taps = listOf(9 * 60 + 35))
+        assertTrue(tapped.isCurrentPeriodTapped)
+
+        val nextPeriod = periodicState(at = "10:05", taps = listOf(9 * 60 + 35))
+        assertFalse(nextPeriod.isCurrentPeriodTapped)
+    }
+
+    @Test
+    fun `no periodic tap is asked for outside the school hours or on a schedule without an interval`() {
+        assertNull(periodicState(at = "06:40").currentPeriod)
+        assertNull(periodicState(at = "15:30").currentPeriod)
+        assertNull(periodicState(at = "09:40", interval = null).currentPeriod)
+    }
+
+    @Test
+    fun `a declared day asks for no periodic tap`() {
+        // Sakit or Dinas Luar means the reader is not on the premises to tap.
+        val sick = periodicState(
+            at = "09:40",
+            todayRecord = record(outcome = AttendanceOutcome.SICK, statusSource = StatusSource.SELF)
+        )
+
+        assertNull(sick.currentPeriod)
     }
 }

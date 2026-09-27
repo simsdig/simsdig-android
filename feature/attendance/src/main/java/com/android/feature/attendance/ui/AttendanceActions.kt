@@ -1,7 +1,6 @@
 package com.android.feature.attendance.ui
 
 import android.net.Uri
-import com.android.feature.attendance.domain.model.AttendanceReason
 
 /**
  * Lambda holder that funnels the stateless [AttendanceContent]'s callbacks into the
@@ -18,10 +17,7 @@ data class AttendanceActions(
     val onRetryLocation: () -> Unit = {},
     val onClockIn: () -> Unit = {},
     val onClockOut: () -> Unit = {},
-    val onReasonSelected: (AttendanceReason) -> Unit = {},
-    val onReasonNoteChanged: (String) -> Unit = {},
-    val onOpenReasonPicker: () -> Unit = {},
-    val onDismissReasonPicker: () -> Unit = {},
+    val onPeriodicTap: () -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onDismissFailedPunch: (String) -> Unit = {}
 ) {
@@ -36,10 +32,7 @@ data class AttendanceActions(
             onRetryLocation = viewModel::retryLocation,
             onClockIn = viewModel::clockIn,
             onClockOut = viewModel::clockOut,
-            onReasonSelected = viewModel::onReasonSelected,
-            onReasonNoteChanged = viewModel::onReasonNoteChanged,
-            onOpenReasonPicker = viewModel::openReasonPicker,
-            onDismissReasonPicker = viewModel::dismissReasonPicker,
+            onPeriodicTap = viewModel::periodicTap,
             onRefresh = viewModel::refresh,
             onDismissFailedPunch = viewModel::onDismissFailedPunch
         )

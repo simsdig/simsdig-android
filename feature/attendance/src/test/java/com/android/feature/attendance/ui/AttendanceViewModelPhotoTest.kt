@@ -18,7 +18,6 @@ import com.android.feature.attendance.record
 import com.android.feature.attendance.settle
 import com.android.feature.attendance.settleUntil
 import com.android.feature.attendance.silenceAndroidLog
-import com.android.feature.attendance.studentReasons
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import io.mockk.mockk
 import io.mockk.unmockkAll
@@ -263,12 +262,13 @@ class AttendanceViewModelPhotoTest {
         assertNull(vm.uiState.value.localPhotoFilePath)
     }
 
-    /** A declared status demands a photo, so removing it puts the requirement back. */
+    /** A schedule that demands a photo is short of it again once the photo is removed. */
     @Test
-    fun `a declared status is short of its photo again once the photo is removed`() = harness.attendanceTest {
-        harness.locationAnswer = { outsideZone() }
+    fun `a required photo is short again once the photo is removed`() = harness.attendanceTest {
+        harness.repository.configAnswer = {
+            Resource.Success(attendanceConfig(slots = listOf(attendanceSlot(photoPolicy = PhotoPolicy.REQUIRED))))
+        }
         val vm = started()
-        vm.onReasonSelected(studentReasons().first())
         capture(vm)
         assertTrue(vm.uiState.value.isPhotoSatisfied)
 

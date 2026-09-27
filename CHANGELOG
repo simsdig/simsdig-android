@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 192
+Version Name : 2.1.2
+
+- SG-108 Presensi follows the new attendance rules: the button reads Masuk, Pulang, Belum waktunya, Sudah lewat or Sudah presensi from the server's range, a day with no schedule shows no button, a day with two shifts lists both, and a punch is refused from outside the school zone at either gate; the punch photo carries the date, the time and the coordinates in its bottom corner; Izin for one day and Sakit, Dinas Luar or Cuti over a range are filed from a new Tidak Bisa Hadir screen with an evidence photo when the school asks for one, and a filing can be cancelled until its date arrives; a punch made offline is sent later with its own time, marked offline and marked suspicious when the phone clock was changed; the periodic tap is asked for and sent once the server provides its interval; the punch reminder opens the Presensi screen; history and the monthly recap show Hadir, Dinas Luar, Dispensasi, Cuti, Izin, Sakit and Alfa separately; Presensi is shown only to accounts holding submit:attendance
+
+========================================================
+
 Version Code : 191
 Version Name : 2.1.2
 

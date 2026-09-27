@@ -163,7 +163,7 @@ fun attendanceConfig(
     holiday = null,
     zones = emptyList(),
     slots = slots,
-    reasons = emptyList(),
+    submittableStatuses = emptyList(),
 )
 
 fun whatsNewRelease(

@@ -10,16 +10,23 @@ import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.remote.AttendanceApiService
 import com.android.feature.attendance.data.repository.AttendanceRepositoryImpl
 import com.android.feature.attendance.domain.repository.AttendanceRepository
+import com.android.feature.attendance.domain.usecase.CancelAttendanceSubmissionUseCase
 import com.android.feature.attendance.domain.usecase.ClockInUseCase
 import com.android.feature.attendance.domain.usecase.ClockOutUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecapUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
+import com.android.feature.attendance.domain.usecase.PeriodicTapUseCase
+import com.android.feature.attendance.domain.usecase.SubmitAttendanceStatusUseCase
 import com.android.feature.attendance.ui.AttendanceViewModel
 import com.android.feature.attendance.ui.history.AttendanceHistoryViewModel
+import com.android.feature.attendance.ui.submission.AttendanceSubmissionViewModel
+import com.android.feature.attendance.util.AttendanceEvidenceUploader
 import com.android.feature.attendance.util.AttendancePhotoFileStore
+import com.android.feature.attendance.util.DeviceClock
 import com.android.feature.attendance.util.LocationService
 import com.android.feature.attendance.worker.AttendanceOfflineScheduler
+import com.android.feature.attendance.worker.AttendancePeriodicReminderScheduler
 import com.android.feature.attendance.worker.AttendancePunchNotifier
 import com.android.feature.attendance.worker.AttendanceWorkerFactory
 import com.android.core.common.session.SessionRepository
@@ -124,13 +131,19 @@ val attendanceModule = module {
     }
     single { AttendancePunchNotifier(androidContext()) }
     single { AttendanceOfflineScheduler(androidContext()) }
+    single { AttendancePeriodicReminderScheduler(androidContext()) }
     single { AttendanceWorkerFactory() }
+    single { DeviceClock(androidContext()) }
+    single { AttendanceEvidenceUploader(get(), get(named("uploadOkHttpClient"))) }
 
     factory { ClockInUseCase(get()) }
     factory { ClockOutUseCase(get()) }
     factory { GetAttendanceRecordsUseCase(get()) }
     factory { GetAttendanceRecapUseCase(get()) }
     factory { GetAttendanceConfigUseCase(get()) }
+    factory { PeriodicTapUseCase(get()) }
+    factory { SubmitAttendanceStatusUseCase(get()) }
+    factory { CancelAttendanceSubmissionUseCase(get()) }
 
     viewModel<AttendanceViewModel> {
         AttendanceViewModel(
@@ -147,9 +160,22 @@ val attendanceModule = module {
             evidenceStore = get(),
             failedPunchStore = get(),
             punchNotifier = get(),
-            offlineScheduler = get()
+            offlineScheduler = get(),
+            periodicTapUseCase = get(),
+            deviceClock = get(),
+            periodicReminderScheduler = get()
         )
     }
 
     viewModel { AttendanceHistoryViewModel(get(), get(), get()) }
+
+    viewModel {
+        AttendanceSubmissionViewModel(
+            getAttendanceConfigUseCase = get(),
+            getAttendanceRecordsUseCase = get(),
+            submitAttendanceStatusUseCase = get(),
+            cancelAttendanceSubmissionUseCase = get(),
+            evidenceUploader = get()
+        )
+    }
 }

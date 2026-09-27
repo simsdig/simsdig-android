@@ -1,0 +1,174 @@
+package com.android.feature.attendance.worker
+
+import android.content.Context
+import androidx.work.ListenableWorker
+import androidx.work.WorkerParameters
+import com.android.core.common.Resource
+import com.android.core.common.upload.CreatePresignedUrlUseCase
+import com.android.feature.attendance.FakeAttendanceRepository
+import com.android.feature.attendance.FakeUploadRepository
+import com.android.feature.attendance.InMemoryPreferences
+import com.android.feature.attendance.USER_ID
+import com.android.feature.attendance.attendanceRecord
+import com.android.feature.attendance.data.local.AttendanceEvidenceStore
+import com.android.feature.attendance.data.local.AttendanceFailedPunchStore
+import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
+import com.android.feature.attendance.domain.usecase.ClockReading
+import com.android.feature.attendance.pendingPunch
+import com.android.feature.attendance.silenceAndroidLog
+import com.android.feature.attendance.util.AttendancePhotoFileStore
+import com.android.feature.attendance.util.DeviceClock
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.unmockkAll
+import io.mockk.verify
+import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * The replay of a punch queued offline (KB SG-A-12 rule 86): sent as an offline punch with the time
+ * it was tapped, marked suspicious when the phone clock moved while it waited, and — when the server
+ * still refuses it — handed to the failure store and the tray exactly as before.
+ */
+class AttendancePunchWorkerTest {
+
+    private val preferences = InMemoryPreferences()
+    private val repository = FakeAttendanceRepository()
+    private val photoFileStore = mockk<AttendancePhotoFileStore>(relaxed = true)
+    private val queue = AttendanceOfflineQueueStore(preferences) { USER_ID }
+    private val evidence = AttendanceEvidenceStore(preferences, photoFileStore) { USER_ID }
+    private val failures = AttendanceFailedPunchStore(preferences, photoFileStore) { USER_ID }
+    private val notifier = mockk<AttendancePunchNotifier>(relaxed = true)
+    private val deviceClock = mockk<DeviceClock>()
+
+    /** The moment of the tap: 07:55 WITA on 31 July. */
+    private val tap = ClockReading(wallMillis = 1_785_455_700_000L, elapsedMillis = 40_000_000L, bootCount = 7)
+
+    @Before
+    fun setUp() = silenceAndroidLog()
+
+    @After
+    fun tearDown() = unmockkAll()
+
+    private fun worker() = AttendancePunchWorker(
+        context = mockk<Context>(relaxed = true),
+        params = mockk<WorkerParameters>(relaxed = true),
+        queueStore = queue,
+        attendanceRepository = repository,
+        createPresignedUrlUseCase = CreatePresignedUrlUseCase(FakeUploadRepository()),
+        photoFileStore = photoFileStore,
+        evidenceStore = evidence,
+        failedPunchStore = failures,
+        notifier = notifier,
+        uploadOkHttpClient = mockk<OkHttpClient>(),
+        deviceClock = deviceClock
+    )
+
+    /** The clock twenty minutes on, with both clocks having moved together. */
+    private fun honestLater() = ClockReading(
+        wallMillis = tap.wallMillis + 20 * 60_000L,
+        elapsedMillis = tap.elapsedMillis + 20 * 60_000L,
+        bootCount = 7
+    )
+
+    @Test
+    fun `a queued punch replays as an offline punch at the time it was tapped`() = runTest {
+        every { deviceClock.read() } returns honestLater()
+        queue.add(pendingPunch("queued-1", queuedAtEpochMillis = tap.wallMillis + 30_000L, tap = tap))
+
+        val result = worker().doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        val request = repository.checkInRequests.single()
+        assertEquals("queued-1", request.clientRequestId)
+        assertTrue(request.isOffline)
+        assertEquals("2026-07-30T23:55:00Z", request.occurredAt)
+        assertFalse(request.isClockChanged)
+        assertTrue(queue.getAll().isEmpty())
+    }
+
+    @Test
+    fun `a punch whose phone clock moved while it waited replays as suspicious`() = runTest {
+        // Tapped with the clock set back, then put right before the network returned.
+        every { deviceClock.read() } returns ClockReading(
+            wallMillis = tap.wallMillis + 70 * 60_000L,
+            elapsedMillis = tap.elapsedMillis + 10 * 60_000L,
+            bootCount = 7
+        )
+        queue.add(pendingPunch("queued-1", tap = tap))
+
+        worker().doWork()
+
+        assertTrue(repository.checkInRequests.single().isClockChanged)
+    }
+
+    @Test
+    fun `a punch flagged while it waited stays suspicious even after the clock was put back`() = runTest {
+        every { deviceClock.read() } returns honestLater()
+        queue.add(pendingPunch("queued-1", tap = tap, isClockChanged = true))
+
+        worker().doWork()
+
+        assertTrue(repository.checkInRequests.single().isClockChanged)
+    }
+
+    @Test
+    fun `a departure replays through the check-out route with the same markers`() = runTest {
+        every { deviceClock.read() } returns honestLater()
+        queue.add(pendingPunch("queued-out", isCheckIn = false, tap = tap))
+
+        worker().doWork()
+
+        assertTrue(repository.checkInRequests.isEmpty())
+        assertTrue(repository.checkOutRequests.single().isOffline)
+    }
+
+    @Test
+    fun `a replay the server refuses still reaches the failure store and the tray`() = runTest {
+        every { deviceClock.read() } returns honestLater()
+        repository.checkInAnswer = {
+            Resource.Error("Hari presensi sudah berakhir. (E-170080)")
+        }
+        queue.add(pendingPunch("queued-1", tap = tap))
+
+        val result = worker().doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertTrue(queue.getAll().isEmpty())
+        val failure = failures.getAll().single()
+        assertEquals("queued-1", failure.clientRequestId)
+        assertEquals("Hari presensi sudah berakhir. (E-170080)", failure.message)
+        verify { notifier.notifyFailure(failure) }
+    }
+
+    @Test
+    fun `a replay that still finds no network stays queued for the next attempt`() = runTest {
+        every { deviceClock.read() } returns honestLater()
+        repository.checkInAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        queue.add(pendingPunch("queued-1", tap = tap))
+
+        val result = worker().doWork()
+
+        assertEquals(ListenableWorker.Result.retry(), result)
+        assertEquals(listOf("queued-1"), queue.getAll().map { it.clientRequestId })
+    }
+
+    @Test
+    fun `a delivered punch files its evidence under the day the server named`() = runTest {
+        every { deviceClock.read() } returns honestLater()
+        repository.checkInAnswer = { Resource.Success(attendanceRecord(date = "2026-07-31")) }
+        queue.add(pendingPunch("queued-1", tap = tap))
+
+        worker().doWork()
+
+        val filed = evidence.getForDate("2026-07-31").single()
+        assertTrue(filed.isCheckIn)
+        assertEquals(tap.wallMillis, filed.recordedAtEpochMillis)
+    }
+}

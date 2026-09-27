@@ -212,13 +212,26 @@ class HomeViewModelTest {
         assertFalse(vm.uiState.value.canSubmitAttendance)
     }
 
+    /**
+     * KB SG-A-12, Pelaku: the Presensi menu follows the literal `submit:attendance`, and
+     * `manage:attendance` and `manage:all` deliberately do not cover it — an admin runs attendance
+     * on the web without owing any themselves.
+     */
     @Test
-    fun `the manage-all wildcard opens the attendance widget too`() = harness.homeTest {
+    fun `the manage wildcards do not open the attendance widget`() = harness.homeTest {
         val vm = startHome(harness)
 
         harness.abilityFlow.value = Ability.from(listOf("manage:all"))
         advanceUntilIdle()
+        assertFalse(vm.uiState.value.canSubmitAttendance)
 
+        harness.abilityFlow.value = Ability.from(listOf("manage:attendance"))
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.canSubmitAttendance)
+
+        // An admin who also has to do attendance holds the literal grant beside the wildcard.
+        harness.abilityFlow.value = Ability.from(listOf("manage:all", "submit:attendance"))
+        advanceUntilIdle()
         assertTrue(vm.uiState.value.canSubmitAttendance)
     }
 

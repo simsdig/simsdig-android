@@ -59,6 +59,28 @@ class AttendanceOfflineQueueStore(
         }
     }
 
+    /**
+     * Flags every queued punch, across every account, that [isMoved] says the clock moved under.
+     *
+     * Every account rather than the signed-in one: this runs when the system announces a time
+     * change, which has nothing to do with who is signed in, and a punch waiting for its own account
+     * to come back was made on this same clock. The flag is sticky, so an entry already flagged is
+     * left as it is.
+     */
+    suspend fun markClockChanged(isMoved: (AttendancePendingPunch) -> Boolean) {
+        dataStore.edit { prefs ->
+            queueKey.allKeys(prefs).forEach { key ->
+                val entries = prefs[key]?.let(::decode) ?: return@forEach
+                if (entries.none { !it.isClockChanged && isMoved(it) }) return@forEach
+                prefs[key] = gson.toJson(
+                    entries.map { entry ->
+                        if (!entry.isClockChanged && isMoved(entry)) entry.copy(isClockChanged = true) else entry
+                    }
+                )
+            }
+        }
+    }
+
     private fun decode(raw: String): List<AttendancePendingPunch> {
         return runCatching { gson.fromJson<List<AttendancePendingPunch>>(raw, LIST_TYPE) }.getOrDefault(emptyList())
     }

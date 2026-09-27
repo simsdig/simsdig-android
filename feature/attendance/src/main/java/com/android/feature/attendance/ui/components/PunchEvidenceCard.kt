@@ -92,9 +92,10 @@ fun PunchEvidenceCard(
                     label = "Masuk",
                     time = uiState.clockInTime,
                     evidence = uiState.checkInEvidence,
-                    // Only the check-in row falls back to the day's status: it is the punch that
-                    // declares one, and repeating it under Pulang would invent a second declaration.
-                    fallbackStatus = uiState.todayReasonLabel,
+                    // The first row carries the day's declared status (a letter's Dinas Luar or
+                    // Dispensasi stands even over a punch); repeating it under Pulang would read as
+                    // a second declaration.
+                    fallbackStatus = uiState.todayStatusLabel,
                     onPhotoClick = { previewPhotoPath = it }
                 )
                 isFirst = false
@@ -106,7 +107,8 @@ fun PunchEvidenceCard(
                     label = "Pulang",
                     time = uiState.clockOutTime,
                     evidence = uiState.checkOutEvidence,
-                    fallbackStatus = null,
+                    // A day with a departure and no arrival has no Masuk row to carry the status.
+                    fallbackStatus = uiState.todayStatusLabel.takeIf { !uiState.hasClockedIn },
                     onPhotoClick = { previewPhotoPath = it }
                 )
                 isFirst = false
@@ -135,7 +137,7 @@ private fun EvidenceRow(
     // A path whose file is gone (cleared storage, an app reinstall) is treated as no photo rather
     // than rendered as a broken tile.
     val photoPath = evidence?.photoFilePath?.takeIf { File(it).exists() }
-    val status = evidence?.reasonLabel ?: fallbackStatus
+    val status = fallbackStatus
     val note = evidence?.note?.takeIf { it.isNotBlank() }
 
     Row(

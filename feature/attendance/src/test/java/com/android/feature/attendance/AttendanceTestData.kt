@@ -21,27 +21,36 @@ import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
-import com.android.feature.attendance.domain.model.AttendanceReason
 import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceRecord
+import com.android.feature.attendance.domain.model.AttendanceSchedule
 import com.android.feature.attendance.domain.model.AttendanceSlot
+import com.android.feature.attendance.domain.model.AttendanceSubmissionRequest
 import com.android.feature.attendance.domain.model.AttendanceZone
 import com.android.feature.attendance.domain.model.GeofencePoint
 import com.android.feature.attendance.domain.model.HolidayKind
 import com.android.feature.attendance.domain.model.LocationData
+import com.android.feature.attendance.domain.model.PeriodicTapRequest
+import com.android.feature.attendance.domain.model.PeriodicTapResult
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SlotWindow
+import com.android.feature.attendance.domain.model.StatusSource
+import com.android.feature.attendance.domain.model.SubmittableStatus
 import com.android.feature.attendance.domain.repository.AttendanceRepository
 import com.android.feature.attendance.domain.usecase.ClockInUseCase
 import com.android.feature.attendance.domain.usecase.ClockOutUseCase
+import com.android.feature.attendance.domain.usecase.ClockReading
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
+import com.android.feature.attendance.domain.usecase.PeriodicTapUseCase
 import com.android.feature.attendance.ui.AttendanceViewModel
 import com.android.feature.attendance.util.AttendancePhotoFileStore
+import com.android.feature.attendance.util.DeviceClock
 import com.android.feature.attendance.util.LocationService
 import com.android.feature.attendance.worker.AttendanceOfflineScheduler
+import com.android.feature.attendance.worker.AttendancePeriodicReminderScheduler
 import com.android.feature.attendance.worker.AttendancePunchNotifier
 import io.mockk.coEvery
 import io.mockk.every
@@ -67,7 +76,7 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 
 /**
  * Everything the `:feature:attendance` tests build their world out of — fixtures, fakes, and the one
- * harness that assembles [AttendanceViewModel] and its fourteen collaborators. Mirrors
+ * harness that assembles [AttendanceViewModel] and its seventeen collaborators. Mirrors
  * `feature/jadwal`'s `JadwalTestData.kt`; nothing in here is a test.
  */
 
@@ -115,7 +124,8 @@ fun slotWindow(
     endAt: String? = "16:00",
     checkOutCloseAt: String? = "18:00",
     lateToleranceMinutes: Int = 5,
-    earlyLeaveToleranceMinutes: Int = 5
+    earlyLeaveToleranceMinutes: Int = 5,
+    periodicTapIntervalMinutes: Int? = null
 ) = SlotWindow(
     checkInOpenAt = checkInOpenAt,
     startAt = startAt,
@@ -124,7 +134,8 @@ fun slotWindow(
     endAt = endAt,
     checkOutCloseAt = checkOutCloseAt,
     lateToleranceMinutes = lateToleranceMinutes,
-    earlyLeaveToleranceMinutes = earlyLeaveToleranceMinutes
+    earlyLeaveToleranceMinutes = earlyLeaveToleranceMinutes,
+    periodicTapIntervalMinutes = periodicTapIntervalMinutes
 )
 
 /**
@@ -143,7 +154,9 @@ fun attendanceSlot(
     state: SlotState = SlotState.CHECK_IN,
     outcome: AttendanceOutcome? = null,
     checkInAt: String? = null,
-    checkOutAt: String? = null
+    checkOutAt: String? = null,
+    scheduleId: String = "schedule-1",
+    schedules: List<AttendanceSchedule> = emptyList()
 ) = AttendanceSlot(
     slotId = slotId,
     code = code,
@@ -156,7 +169,10 @@ fun attendanceSlot(
     state = state,
     outcome = outcome,
     checkInAt = checkInAt,
-    checkOutAt = checkOutAt
+    checkOutAt = checkOutAt,
+    groupId = slotId,
+    scheduleId = scheduleId,
+    schedules = schedules
 )
 
 /** A small square around ([INSIDE_LAT], [INSIDE_LNG]). */
@@ -171,34 +187,27 @@ fun attendanceZone(
     )
 ) = AttendanceZone(id = id, name = name, points = points)
 
-fun attendanceReason(
-    id: String = "reason-sick",
-    code: String = "SICK",
-    label: String = "Sakit",
-    requiresEvidence: Boolean = true
-) = AttendanceReason(id = id, code = code, label = label, requiresEvidence = requiresEvidence)
+fun submittableStatus(
+    status: AttendanceOutcome = AttendanceOutcome.SICK,
+    label: String = status.label,
+    requiresEvidence: Boolean = true,
+    allowsRange: Boolean = status != AttendanceOutcome.EXCUSED
+) = SubmittableStatus(status = status, label = label, requiresEvidence = requiresEvidence, allowsRange = allowsRange)
 
 /**
- * The catalogue as a *student* actually receives it.
- *
- * `/me/config` narrows `reasons` before the app ever sees it — `allowSelfSubmit` drops Cuti, and
- * `appliesToRoles` keeps Dinas Luar to GTK and Dispensasi to students — so no single reader is
- * offered both Dispensasi and Dinas Luar, and handing the ViewModel the unfiltered seed would be
- * testing a payload the app cannot receive.
+ * What `/me/config` offers a *student* to file (KB SG-A-12 rules 26 and 27): Izin and Sakit. Dinas
+ * Luar and Cuti belong to teachers and staff, and the server leaves them out before the app ever
+ * sees the list.
  */
-fun studentReasons() = listOf(
-    attendanceReason(id = "reason-sick", code = "SICK", label = "Sakit", requiresEvidence = true),
-    // requiresEvidence false on purpose: Izin is where the app is deliberately stricter than the
-    // contract, and isPhotoRequired has to hold for it too.
-    attendanceReason(id = "reason-permit", code = "PERMIT", label = "Izin", requiresEvidence = false),
-    attendanceReason(id = "reason-disp", code = "DISPENSATION", label = "Dispensasi", requiresEvidence = true)
+fun studentStatuses() = listOf(
+    submittableStatus(AttendanceOutcome.EXCUSED, requiresEvidence = true, allowsRange = false),
+    submittableStatus(AttendanceOutcome.SICK, requiresEvidence = true, allowsRange = true)
 )
 
-/** The same catalogue for a teacher: Dinas Luar in place of Dispensasi. */
-fun teacherReasons() = listOf(
-    attendanceReason(id = "reason-sick", code = "SICK", label = "Sakit", requiresEvidence = true),
-    attendanceReason(id = "reason-permit", code = "PERMIT", label = "Izin", requiresEvidence = false),
-    attendanceReason(id = "reason-duty", code = "OFFICIAL_DUTY", label = "Dinas Luar", requiresEvidence = true)
+/** The same list for a teacher: Dinas Luar and Cuti on top, Cuti with no photo by default (rule 89). */
+fun teacherStatuses() = studentStatuses() + listOf(
+    submittableStatus(AttendanceOutcome.OFFICIAL_DUTY, requiresEvidence = true, allowsRange = true),
+    submittableStatus(AttendanceOutcome.LEAVE, requiresEvidence = false, allowsRange = true)
 )
 
 fun attendanceHoliday(
@@ -213,14 +222,16 @@ fun attendanceConfig(
     holiday: AttendanceHoliday? = null,
     zones: List<AttendanceZone> = listOf(attendanceZone()),
     slots: List<AttendanceSlot> = listOf(attendanceSlot()),
-    reasons: List<AttendanceReason> = studentReasons()
+    submittableStatuses: List<SubmittableStatus> = studentStatuses(),
+    allowCheckOutWithoutCheckIn: Boolean = false
 ) = AttendanceConfig(
     serverTime = serverTime,
     timeZone = timeZone,
     holiday = holiday,
     zones = zones,
     slots = slots,
-    reasons = reasons
+    submittableStatuses = submittableStatuses,
+    allowCheckOutWithoutCheckIn = allowCheckOutWithoutCheckIn
 )
 
 fun attendanceRecord(
@@ -228,7 +239,6 @@ fun attendanceRecord(
     date: String = TODAY,
     slotId: String = "slot-1",
     outcome: AttendanceOutcome = AttendanceOutcome.PRESENT,
-    reasonId: String? = null,
     checkInAt: String? = CHECK_IN_AT,
     checkOutAt: String? = null,
     isLate: Boolean = false,
@@ -239,13 +249,14 @@ fun attendanceRecord(
     missingCheckOut: Boolean = false,
     workMinutes: Int? = null,
     note: String? = null,
-    alreadyPresent: Boolean = false
+    alreadyPresent: Boolean = false,
+    statusSource: StatusSource = StatusSource.TAP,
+    letterNumber: String? = null
 ) = AttendanceRecord(
     id = id,
     date = date,
     slotId = slotId,
     outcome = outcome,
-    reasonId = reasonId,
     checkInAt = checkInAt,
     checkOutAt = checkOutAt,
     isLate = isLate,
@@ -256,28 +267,22 @@ fun attendanceRecord(
     missingCheckOut = missingCheckOut,
     workMinutes = workMinutes,
     note = note,
-    alreadyPresent = alreadyPresent
+    alreadyPresent = alreadyPresent,
+    statusSource = statusSource,
+    letterNumber = letterNumber
 )
 
 fun attendanceRecap(
     from: String = "2026-07-01",
     to: String = "2026-07-31",
-    pending: Int = 1,
-    present: Int = 18,
-    permit: Int = 2,
-    absent: Int = 0,
+    counts: Map<AttendanceOutcome, Int> = mapOf(
+        AttendanceOutcome.PENDING to 1,
+        AttendanceOutcome.PRESENT to 18,
+        AttendanceOutcome.SICK to 2
+    ),
     late: Int = 3,
     total: Int = 21
-) = AttendanceRecap(
-    from = from,
-    to = to,
-    pending = pending,
-    present = present,
-    permit = permit,
-    absent = absent,
-    late = late,
-    total = total
-)
+) = AttendanceRecap(from = from, to = to, counts = counts, late = late, total = total)
 
 fun locationData(
     latitude: Double = INSIDE_LAT,
@@ -310,7 +315,10 @@ fun pendingPunch(
     clientRequestId: String = "queued-1",
     slotId: String = "slot-1",
     isCheckIn: Boolean = true,
-    localPhotoFilePath: String? = null
+    localPhotoFilePath: String? = null,
+    queuedAtEpochMillis: Long = 0L,
+    tap: ClockReading? = null,
+    isClockChanged: Boolean = false
 ) = AttendancePendingPunch(
     clientRequestId = clientRequestId,
     slotId = slotId,
@@ -318,10 +326,13 @@ fun pendingPunch(
     latitude = INSIDE_LAT,
     longitude = INSIDE_LNG,
     accuracyMeters = 10f,
-    reasonCode = null,
     note = null,
     localPhotoFilePath = localPhotoFilePath,
-    queuedAtEpochMillis = 0L
+    queuedAtEpochMillis = queuedAtEpochMillis,
+    tapWallMillis = tap?.wallMillis ?: 0L,
+    tapElapsedMillis = tap?.elapsedMillis ?: 0L,
+    tapBootCount = tap?.bootCount,
+    isClockChanged = isClockChanged
 )
 
 fun failedPunch(
@@ -334,7 +345,6 @@ fun failedPunch(
     clientRequestId = clientRequestId,
     slotId = slotId,
     isCheckIn = isCheckIn,
-    reasonCode = null,
     note = null,
     photoFilePath = photoFilePath,
     message = message,
@@ -347,17 +357,13 @@ fun punchEvidence(
     slotId: String = "slot-1",
     isCheckIn: Boolean = true,
     photoFilePath: String? = null,
-    note: String? = null,
-    reasonCode: String? = null,
-    reasonLabel: String? = null
+    note: String? = null
 ) = AttendancePunchEvidence(
     date = date,
     slotId = slotId,
     isCheckIn = isCheckIn,
     photoFilePath = photoFilePath,
     note = note,
-    reasonCode = reasonCode,
-    reasonLabel = reasonLabel,
     recordedAtEpochMillis = 0L
 )
 
@@ -404,6 +410,30 @@ class FakeAttendanceRepository : AttendanceRepository {
         { from, to -> Resource.Success(attendanceRecap(from = from, to = to)) }
     val recapRanges = mutableListOf<Pair<String, String>>()
 
+    var periodicTapAnswer: (PeriodicTapRequest) -> Resource<PeriodicTapResult> = {
+        Resource.Success(
+            PeriodicTapResult(occurredAt = SERVER_TIME, alreadyRecorded = false, requiredPeriods = 16, metPeriods = 1)
+        )
+    }
+    val periodicTapRequests = mutableListOf<PeriodicTapRequest>()
+
+    var submitAnswer: (AttendanceSubmissionRequest) -> Resource<List<AttendanceRecord>> = { request ->
+        Resource.Success(
+            listOf(
+                attendanceRecord(
+                    date = request.from,
+                    outcome = request.status,
+                    checkInAt = null,
+                    statusSource = StatusSource.SELF
+                )
+            )
+        )
+    }
+    val submitRequests = mutableListOf<AttendanceSubmissionRequest>()
+
+    var cancelAnswer: (String) -> Resource<Unit> = { Resource.Success(Unit) }
+    val cancelledDates = mutableListOf<String>()
+
     override suspend fun getConfig(): Resource<AttendanceConfig> {
         val call = ++configCalls
         configGates[call]?.await()
@@ -435,6 +465,21 @@ class FakeAttendanceRepository : AttendanceRepository {
     override suspend fun getRecap(from: String, to: String): Resource<AttendanceRecap> {
         recapRanges += from to to
         return recapAnswer(from, to)
+    }
+
+    override suspend fun periodicTap(request: PeriodicTapRequest): Resource<PeriodicTapResult> {
+        periodicTapRequests += request
+        return periodicTapAnswer(request)
+    }
+
+    override suspend fun submit(request: AttendanceSubmissionRequest): Resource<List<AttendanceRecord>> {
+        submitRequests += request
+        return submitAnswer(request)
+    }
+
+    override suspend fun cancelSubmission(date: String): Resource<Unit> {
+        cancelledDates += date
+        return cancelAnswer(date)
     }
 }
 
@@ -490,7 +535,19 @@ class AttendanceViewModelHarness {
     val failedPunchStore = AttendanceFailedPunchStore(preferences, photoFileStore) { USER_ID }
     val punchNotifier = mockk<AttendancePunchNotifier>(relaxed = true)
     val offlineScheduler = mockk<AttendanceOfflineScheduler>(relaxed = true)
+    val periodicReminderScheduler = mockk<AttendancePeriodicReminderScheduler>(relaxed = true)
     val sessionRepository = mockk<SessionRepository>(relaxed = true)
+
+    /**
+     * What the phone's clocks read, call by call. The default moves both clocks together, a second
+     * apart — an honest phone. A test sets the clock by hand by making the wall clock jump alone.
+     */
+    var clockAnswer: (Int) -> ClockReading = { call ->
+        ClockReading(wallMillis = 1_785_459_600_000L + call * 1_000L, elapsedMillis = 50_000_000L + call * 1_000L, bootCount = 7)
+    }
+    var clockCalls = 0
+        private set
+    private val deviceClock = mockk<DeviceClock>()
 
     private val locationService = mockk<LocationService>()
     private val okHttpClient = mockk<OkHttpClient>()
@@ -525,6 +582,7 @@ class AttendanceViewModelHarness {
         coEvery { sessionRepository.getCachedUserName() } answers { userName }
         coEvery { sessionRepository.getCachedUserId() } returns USER_ID
         coEvery { locationService.getCurrentLocation() } answers { locationAnswer(++locationCalls) }
+        every { deviceClock.read() } answers { clockAnswer(++clockCalls) }
         every { photoFileStore.save(any()) } answers { savedPhotoPath }
         every { okHttpClient.newCall(any()) } answers {
             val request = firstArg<Request>()
@@ -547,7 +605,10 @@ class AttendanceViewModelHarness {
         evidenceStore = evidenceStore,
         failedPunchStore = failedPunchStore,
         punchNotifier = punchNotifier,
-        offlineScheduler = offlineScheduler
+        offlineScheduler = offlineScheduler,
+        periodicTapUseCase = PeriodicTapUseCase(repository),
+        deviceClock = deviceClock,
+        periodicReminderScheduler = periodicReminderScheduler
     ).also { built += it }
 
     private fun httpResponse(request: Request, code: Int): Response = Response.Builder()

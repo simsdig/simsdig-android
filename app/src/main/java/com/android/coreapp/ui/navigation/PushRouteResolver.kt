@@ -5,6 +5,7 @@ import com.android.core.common.Resource
 import com.android.core.notification.domain.model.PushMessage
 import com.android.core.notification.domain.model.PushNotificationType
 import com.android.feature.achievement.navigation.AchievementRoutes
+import com.android.feature.attendance.navigation.AttendanceRoutes
 import com.android.feature.cbt.domain.model.Exam
 import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
 import com.android.feature.cbt.navigation.CbtRoutes
@@ -61,6 +62,10 @@ class PushRouteResolver(
             // would be the wrong landing: it is `/me`, scoped to the reader's own participations,
             // and the recipient here is a verifier who is precisely not a participant.
             PushNotificationType.ACHIEVEMENT_SUBMITTED -> AchievementRoutes.detail(entityId)
+
+            // The reminder names the person's group, but the punch screen resolves the group from
+            // the session itself — there is only ever one screen to open, today's.
+            PushNotificationType.ATTENDANCE_PUNCH_REMINDER -> AttendanceRoutes.MAIN
 
             // A type added to the backend enum after this build shipped. The notification was still
             // shown; there is simply no screen here that can hold it.

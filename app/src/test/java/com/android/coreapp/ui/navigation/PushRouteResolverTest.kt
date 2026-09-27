@@ -150,6 +150,12 @@ class PushRouteResolverTest {
         )
     }
 
+    /** The reminder names the person's group, which the punch screen does not need to open today's day. */
+    @Test
+    fun `a punch reminder opens the attendance screen`() = runTest {
+        assertEquals("attendance", resolver.resolve(message(PushNotificationType.ATTENDANCE_PUNCH_REMINDER, "group-1")))
+    }
+
     @Test
     fun `a type this build does not know has nowhere to go, and says so instead of guessing`() = runTest {
         assertNull(resolver.resolve(message(PushNotificationType.UNKNOWN, "post-1")))

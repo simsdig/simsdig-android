@@ -5,10 +5,10 @@ package com.android.feature.attendance.ui
  *
  * The attendance API is identical for all three roles — same slot, same windows, same server-owned
  * [com.android.feature.attendance.domain.model.SlotState] — so this NEVER gates behaviour or
- * changes what's submitted. It only decides wording and how prominent the outside-zone path is:
- * a student outside the school zone is an exception worth flagging, while a teacher or staff member
- * outside it is usually just dinas luar, so the same control is offered plainly instead of as a
- * warning.
+ * changes what's submitted. Which statuses a reader may file is the server's call too
+ * (`submittableStatuses`). This only decides wording and tone: a student outside the school zone
+ * is an exception worth flagging, while a teacher or staff member outside it is usually just dinas
+ * luar, so the same note reads plainly instead of as a warning.
  *
  * Deliberately not carrying class/rombel or subject: neither is in the cached session
  * ([com.android.core.common.session.SessionRepository] holds name, type, profile and roles only),
@@ -46,18 +46,11 @@ enum class AttendanceRole {
     /**
      * Whether being outside the school zone is routine rather than exceptional. Teachers and staff
      * do dinas luar, pelatihan and rapat off site as a normal part of the job, so for them the
-     * reason picker reads as a plain choice (Info tone, "Presensi dinas luar"); for students the
-     * same picker keeps a warning tone because it means something went off-script.
+     * outside-zone note reads in an Info tone; for students it keeps a warning tone because it means
+     * something went off-script.
      */
     val outsideZoneIsRoutine: Boolean
         get() = this == TEACHER || this == STAFF
-
-    /** Heading for the requirement checklist — reframed for the roles that use the bypass routinely. */
-    fun requirementsTitle(isOutsideZone: Boolean): String = when {
-        isOutsideZone && outsideZoneIsRoutine -> "Presensi dinas luar"
-        isOutsideZone -> "Presensi di luar area"
-        else -> "Syarat presensi"
-    }
 
     companion object {
         /** Maps the cached `userType` string. Anything unrecognised falls back to [OTHER]'s neutral copy. */

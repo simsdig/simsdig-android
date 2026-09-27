@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.Constant
 import com.android.core.common.Resource
 import com.android.core.common.SchoolProvider
+import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.SignOutUseCase
 import com.android.core.common.user.GetCurrentUserUseCase
@@ -31,7 +32,17 @@ class ProfileViewModel(
 
     init {
         observeUserProfile()
+        observeAbility()
         loadCurrentUser()
+    }
+
+    /** Follows the permission list, so a grant revoked on the web takes the row with it. */
+    private fun observeAbility() {
+        viewModelScope.launch {
+            sessionRepository.getAbilityFlow().collect { ability ->
+                _uiState.update { it.copy(canSubmitAttendance = ability.canExactly(AccessCatalog.submitAttendance)) }
+            }
+        }
     }
 
     /**

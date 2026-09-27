@@ -124,7 +124,6 @@ class AttendanceStoreUserScopeTest {
         latitude = 0.0,
         longitude = 0.0,
         accuracyMeters = null,
-        reasonCode = null,
         note = null,
         localPhotoFilePath = null,
         queuedAtEpochMillis = 0L
@@ -134,7 +133,6 @@ class AttendanceStoreUserScopeTest {
         clientRequestId = clientRequestId,
         slotId = "slot-1",
         isCheckIn = true,
-        reasonCode = null,
         note = null,
         photoFilePath = null,
         message = "Di luar jam presensi",
@@ -148,8 +146,6 @@ class AttendanceStoreUserScopeTest {
         isCheckIn = true,
         photoFilePath = null,
         note = null,
-        reasonCode = null,
-        reasonLabel = null,
         recordedAtEpochMillis = 0L
     )
 

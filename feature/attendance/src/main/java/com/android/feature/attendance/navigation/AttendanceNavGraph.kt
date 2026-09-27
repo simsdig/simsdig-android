@@ -5,10 +5,11 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.android.feature.attendance.ui.AttendanceScreen
 import com.android.feature.attendance.ui.history.AttendanceHistoryScreen
+import com.android.feature.attendance.ui.submission.AttendanceSubmissionScreen
 
 /**
  * Registers the attendance full-screen destinations on :app's OUTER NavHost: the daily GPS
- * clock-in screen and its history. Attendance is NOT a bottom tab — both live on the outer graph.
+ * clock-in screen, its history, and the screen for filing Izin, Sakit, Dinas Luar or Cuti. Attendance is NOT a bottom tab — both live on the outer graph.
  * The Home "Presensi" tile pushes [AttendanceRoutes.MAIN] (also reachable from the profile menu's
  * "Riwayat presensi" -> [AttendanceRoutes.HISTORY]).
  *
@@ -24,5 +25,9 @@ fun NavGraphBuilder.attendanceNavGraph(navController: NavController) {
 
     composable(route = AttendanceRoutes.HISTORY) {
         AttendanceHistoryScreen(navController = navController)
+    }
+
+    composable(route = AttendanceRoutes.SUBMISSION) {
+        AttendanceSubmissionScreen(navController = navController)
     }
 }

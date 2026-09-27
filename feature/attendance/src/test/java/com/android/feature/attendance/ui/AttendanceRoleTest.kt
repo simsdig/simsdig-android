@@ -10,8 +10,8 @@ import org.junit.Test
  *
  * The attendance API is identical for all four roles — same slot, same windows, same server-owned
  * state — so nothing here may gate behaviour. What it decides is how the screen talks: the line
- * under the greeting, the heading over the checklist, and how prominent the outside-zone path is
- * for someone whose job routinely takes them out of the fence.
+ * under the greeting, and the tone of the outside-zone note for someone whose job routinely takes
+ * them out of the fence.
  */
 class AttendanceRoleTest {
 
@@ -39,9 +39,9 @@ class AttendanceRoleTest {
     }
 
     /**
-     * Dinas luar, pelatihan and rapat are an ordinary part of the job for GTK, so the reason picker
-     * reads as a plain choice for them; for a student the same picker means something went
-     * off-script and keeps its warning tone.
+     * Dinas luar, pelatihan and rapat are an ordinary part of the job for GTK, so the outside-zone
+     * note reads in a plain tone for them; for a student it means something went off-script and
+     * keeps its warning tone.
      */
     @Test
     fun `being outside the zone is routine for GTK and exceptional for everyone else`() {
@@ -49,15 +49,6 @@ class AttendanceRoleTest {
         assertTrue(AttendanceRole.STAFF.outsideZoneIsRoutine)
         assertFalse(AttendanceRole.STUDENT.outsideZoneIsRoutine)
         assertFalse(AttendanceRole.OTHER.outsideZoneIsRoutine)
-    }
-
-    @Test
-    fun `the checklist heading has three forms, and the role picks between two of them`() {
-        assertEquals("Syarat presensi", AttendanceRole.STUDENT.requirementsTitle(isOutsideZone = false))
-        assertEquals("Syarat presensi", AttendanceRole.TEACHER.requirementsTitle(isOutsideZone = false))
-        assertEquals("Presensi di luar area", AttendanceRole.STUDENT.requirementsTitle(isOutsideZone = true))
-        assertEquals("Presensi dinas luar", AttendanceRole.TEACHER.requirementsTitle(isOutsideZone = true))
-        assertEquals("Presensi dinas luar", AttendanceRole.STAFF.requirementsTitle(isOutsideZone = true))
     }
 
     /**

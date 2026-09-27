@@ -130,7 +130,10 @@ fun MenuGridSection(
                 route = Screen.Calendar.route
             )
         )
-        // Attendance (presensi): gated on submit:attendance (self clock-in/out).
+        // Attendance (presensi): gated on the literal submit:attendance (self clock-in/out). KB
+        // SG-A-12's Pelaku table keeps manage:attendance and manage:all out of it on purpose — an
+        // admin runs attendance on the web without owing any themselves — so the wildcard that
+        // Ability.can honours must not open this tile.
         add(
             MenuItem(
                 // Fingerprint, not the QR glyph: QR stopped being the only way to check in,
@@ -139,7 +142,8 @@ fun MenuGridSection(
                 title = "Presensi",
                 iconTint = ServiceBlue,
                 route = Screen.Attendance.route,
-                requiredAccess = AccessCatalog.submitAttendance
+                requiredAccess = AccessCatalog.submitAttendance,
+                exactAccess = true
             )
         )
         // Achievements (Prestasi): gated on the derived access:achievement — the backend admits

@@ -64,6 +64,10 @@ fun notificationDisplay(type: PushNotificationType): NotificationDisplay = when 
     PushNotificationType.ACHIEVEMENT_SUBMITTED ->
         NotificationDisplay(R.drawable.ic_trophy_fill_24, Warning)
 
+    // The Presensi tile's own fingerprint, in warning: a punch the recipient still owes.
+    PushNotificationType.ATTENDANCE_PUNCH_REMINDER ->
+        NotificationDisplay(R.drawable.ic_fingerprint_fill_24, Warning)
+
     // A type this build has never heard of. It still gets a row — the text the server wrote is
     // readable and true — in the neutral bell icon, and tapping it goes nowhere by design.
     PushNotificationType.UNKNOWN ->

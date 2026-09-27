@@ -96,8 +96,11 @@ class HomeViewModel(
         }
     }
 
-    /** A permission a home widget's destination needs, and the feature name to name in the toast. */
-    private data class WidgetGate(val access: Access, val label: String)
+    /**
+     * A permission a home widget's destination needs, and the feature name to name in the toast.
+     * [exact] ignores the manage wildcard, for a destination only the literal grant may open.
+     */
+    private data class WidgetGate(val access: Access, val label: String, val exact: Boolean = false)
 
     companion object {
         private const val TAG = "HomeViewModel"
@@ -106,7 +109,7 @@ class HomeViewModel(
         // Jadwal is deliberately absent: GET /api/schedules has no ability gate, so any signed-in
         // user may open it.
         private val WIDGET_GATES = mapOf(
-            Screen.Attendance.route to WidgetGate(AccessCatalog.submitAttendance, "Presensi")
+            Screen.Attendance.route to WidgetGate(AccessCatalog.submitAttendance, "Presensi", exact = true)
         )
     }
 
@@ -137,7 +140,9 @@ class HomeViewModel(
         viewModelScope.launch {
             sessionRepository.getAbilityFlow().collect { ability ->
                 _uiState.update {
-                    it.copy(canSubmitAttendance = ability.can(AccessCatalog.submitAttendance))
+                    // Literal, like the tile: manage:attendance and manage:all do not owe
+                    // attendance (KB SG-A-12, Pelaku).
+                    it.copy(canSubmitAttendance = ability.canExactly(AccessCatalog.submitAttendance))
                 }
             }
         }
@@ -246,7 +251,8 @@ class HomeViewModel(
                     // permission gets a toast instead of a screen the API will 403.
                     WIDGET_GATES[event.route]?.let { gate ->
                         val ability = Ability.from(sessionRepository.getPermissions())
-                        if (!ability.can(gate.access)) {
+                        val allowed = if (gate.exact) ability.canExactly(gate.access) else ability.can(gate.access)
+                        if (!allowed) {
                             _effect.trySend(
                                 HomeEffect.ShowToast(
                                     "Anda tidak memiliki akses ke fitur ${gate.label}",

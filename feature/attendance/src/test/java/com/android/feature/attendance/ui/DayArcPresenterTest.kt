@@ -320,8 +320,8 @@ class DayArcPresenterTest {
     @Test
     fun `off site at the check-out gate is a warning even for the roles that go off site routinely`() {
         // Dinas luar makes an *arrival* from outside the fence routine, and that one keeps its neutral
-        // Info tone. A departure is not the same thing since CR-611: a check-out takes no reason, so
-        // being out here is a dead end rather than a normal path, and Info would understate it.
+        // Info tone. A departure is not the same thing: a check-out has no way through from outside,
+        // so being out here is a dead end rather than a normal path, and Info would understate it.
         val arc = DayArcPresenter.derive(
             state(
                 at = "15:20",
