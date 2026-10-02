@@ -351,6 +351,7 @@ private fun ReportSheetHost(
         onToDateChanged = viewModel::onToDateChanged,
         onNoteChanged = viewModel::onNoteChanged,
         onEvidenceSelected = viewModel::onEvidenceSelected,
+        onRemoveEvidence = viewModel::removeEvidence,
         onSubmit = {
             onMessage(null)
             viewModel.submit()

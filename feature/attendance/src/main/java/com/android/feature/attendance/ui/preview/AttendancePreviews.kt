@@ -1,6 +1,7 @@
 package com.android.feature.attendance.ui.preview
 
 import android.content.res.Configuration
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -339,6 +340,7 @@ private fun ReportPreview(state: AttendanceSubmissionUiState, message: String? =
                 onToDateChanged = {},
                 onNoteChanged = {},
                 onPickAttachment = {},
+                onRemoveAttachment = {},
                 onSubmit = {},
                 onRetry = {},
                 onCancel = {}
@@ -356,6 +358,9 @@ private fun ReportSheetPreview() = ReportPreview(reportForm)
 
 @StatePreviews @Composable
 private fun ReportSheetPhotoSourcePreview() = ReportPreview(reportForm, withSource = true)
+
+@StatePreviews @Composable
+private fun ReportSheetAttachmentPreview() = ReportPreview(reportForm.copy(evidenceUri = Uri.EMPTY))
 
 @StatePreviews @Composable
 private fun ReportSheetValidationPreview() = ReportPreview(

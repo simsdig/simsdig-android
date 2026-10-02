@@ -5,17 +5,21 @@ import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +45,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -50,7 +56,9 @@ import com.android.core.designsystem.components.DatePickerField
 import com.android.core.designsystem.components.DropdownField
 import com.android.core.designsystem.components.DropdownOption
 import com.android.core.designsystem.components.TextInputField
+import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.BlackNeutral
 import com.android.core.designsystem.theme.BorderRadius
 import com.android.core.designsystem.theme.CustomTypography
 import com.android.core.designsystem.theme.Error
@@ -58,6 +66,7 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Spacing
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.core.designsystem.theme.WhiteNeutral
 import com.android.feature.attendance.R
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.ui.components.SheetDragHandle
@@ -88,6 +97,7 @@ internal fun ReportSheet(
     onToDateChanged: (String) -> Unit,
     onNoteChanged: (String) -> Unit,
     onEvidenceSelected: (Uri, ByteArray) -> Unit,
+    onRemoveEvidence: () -> Unit,
     onSubmit: () -> Unit,
     onRetry: () -> Unit,
     onDismiss: () -> Unit
@@ -145,6 +155,7 @@ internal fun ReportSheet(
             onToDateChanged = onToDateChanged,
             onNoteChanged = onNoteChanged,
             onPickAttachment = { showSource = true },
+            onRemoveAttachment = onRemoveEvidence,
             onSubmit = onSubmit,
             onRetry = onRetry,
             onCancel = onDismiss
@@ -187,6 +198,7 @@ internal fun ReportSheetContent(
     onToDateChanged: (String) -> Unit,
     onNoteChanged: (String) -> Unit,
     onPickAttachment: () -> Unit,
+    onRemoveAttachment: () -> Unit,
     onSubmit: () -> Unit,
     onRetry: () -> Unit,
     onCancel: () -> Unit
@@ -220,6 +232,7 @@ internal fun ReportSheetContent(
                 onToDateChanged = onToDateChanged,
                 onNoteChanged = onNoteChanged,
                 onPickAttachment = onPickAttachment,
+                onRemoveAttachment = onRemoveAttachment,
                 onSubmit = onSubmit,
                 onCancel = onCancel
             )
@@ -236,6 +249,7 @@ private fun ReportForm(
     onToDateChanged: (String) -> Unit,
     onNoteChanged: (String) -> Unit,
     onPickAttachment: () -> Unit,
+    onRemoveAttachment: () -> Unit,
     onSubmit: () -> Unit,
     onCancel: () -> Unit
 ) {
@@ -283,12 +297,21 @@ private fun ReportForm(
             ?.takeIf { it.requiresEvidence && !uiState.hasEvidence && uiState.fromDate.isNotBlank() }
             ?.let { "Lampiran wajib untuk ${it.label}." }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
-        Dropzone(
-            photo = uiState.evidenceUri,
-            isError = evidenceMessage != null,
-            isBusy = uiState.isPreparingEvidence,
-            onClick = onPickAttachment
-        )
+        val photo = uiState.evidenceUri
+        if (photo != null) {
+            AttachmentPreview(
+                photo = photo,
+                isBusy = uiState.isPreparingEvidence,
+                onReplace = onPickAttachment,
+                onRemove = onRemoveAttachment
+            )
+        } else {
+            Dropzone(
+                isError = evidenceMessage != null,
+                isBusy = uiState.isPreparingEvidence,
+                onClick = onPickAttachment
+            )
+        }
         evidenceMessage?.let { ErrorHelper(it) }
     }
     message?.let { ErrorHelper(it) }
@@ -322,7 +345,7 @@ private fun ErrorHelper(text: String) {
 
 /** Figma "Dropzone": a dashed, tappable box — red when the attachment is required and missing. */
 @Composable
-private fun Dropzone(photo: Uri?, isError: Boolean, isBusy: Boolean, onClick: () -> Unit) {
+private fun Dropzone(isError: Boolean, isBusy: Boolean, onClick: () -> Unit) {
     val stroke = if (isError) Error else Primary
     Column(
         modifier = Modifier
@@ -344,41 +367,79 @@ private fun Dropzone(photo: Uri?, isError: Boolean, isBusy: Boolean, onClick: ()
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
-        if (photo != null) {
-            AsyncImage(
-                model = photo,
-                contentDescription = "Lampiran terpilih",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(THUMBNAIL_SIZE)
-                    .clip(RoundedCornerShape(BorderRadius.sm))
-            )
-        } else {
-            Icon(
-                painter = painterResource(R.drawable.ic_ph_image_square),
-                contentDescription = null,
-                tint = Primary,
-                modifier = Modifier.size(THUMBNAIL_SIZE)
-            )
-        }
+        Icon(
+            painter = painterResource(R.drawable.ic_ph_image_square),
+            contentDescription = null,
+            tint = Primary,
+            modifier = Modifier.size(THUMBNAIL_SIZE)
+        )
         Text(
-            text = if (photo != null) "Lampiran dipilih" else "Pilih Lampiran",
+            text = "Pilih Lampiran",
             style = MaterialTheme.typography.titleSmall,
             color = TextPrimaryLight,
             textAlign = TextAlign.Center
         )
         Text(
-            text = when {
-                isBusy -> "Menyiapkan lampiran…"
-                photo != null -> "Ketuk untuk mengganti lampiran"
-                else -> "Ketuk untuk memilih gambar atau dokumen"
-            },
+            text = if (isBusy) "Menyiapkan lampiran…" else "Ketuk untuk memilih gambar atau dokumen",
             style = CustomTypography.rowCaption,
             color = TextSecondaryLight,
             textAlign = TextAlign.Center
         )
     }
 }
+
+/**
+ * Figma "Attachment preview": the chosen photo in the dropzone's place, at the dropzone's height so
+ * the sheet does not jump, with a trash button over its corner. Tapping the photo picks another.
+ */
+@Composable
+private fun AttachmentPreview(photo: Uri, isBusy: Boolean, onReplace: () -> Unit, onRemove: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(ATTACHMENT_PREVIEW_HEIGHT)
+            .clip(RoundedCornerShape(BorderRadius.lg))
+            .background(BackgroundBodySolid)
+    ) {
+        AsyncImage(
+            model = photo,
+            contentDescription = "Lampiran terpilih",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(enabled = !isBusy, onClickLabel = "Ganti lampiran", role = Role.Button, onClick = onReplace)
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(Spacing.xxs)
+                .size(Spacing.xxxxl)
+                .clip(CircleShape)
+                .clickable(enabled = !isBusy, role = Role.Button, onClick = onRemove)
+                .semantics { contentDescription = "Hapus lampiran" },
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(REMOVE_DISC_SIZE)
+                    .clip(CircleShape)
+                    .background(BlackNeutral.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_ph_trash),
+                    contentDescription = null,
+                    tint = WhiteNeutral,
+                    modifier = Modifier.size(REMOVE_ICON_SIZE)
+                )
+            }
+        }
+    }
+}
+
+private val ATTACHMENT_PREVIEW_HEIGHT = 159.dp
+private val REMOVE_DISC_SIZE = 36.dp
+private val REMOVE_ICON_SIZE = 20.dp
 
 /** Figma "Report sheet (photo source)". */
 @Composable
