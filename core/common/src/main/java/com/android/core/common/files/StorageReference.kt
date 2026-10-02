@@ -24,7 +24,7 @@ object StorageReference {
      * prefix can be multi-segment (`core/dev`), so the folder is matched as a path segment rather
      * than by position.
      */
-    private val PRIVATE_FOLDERS = listOf("letters", "submissions", "alumni/ijazah", "temp")
+    private val PRIVATE_FOLDERS = listOf("letters", "submissions", "alumni/ijazah", "attendance", "temp")
 
     /** Same-origin authenticated download route the backend serves private objects from. */
     const val DOWNLOAD_ROUTE_PREFIX = "api/files/"

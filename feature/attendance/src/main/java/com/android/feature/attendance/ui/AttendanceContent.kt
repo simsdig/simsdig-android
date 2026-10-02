@@ -1,288 +1,368 @@
 package com.android.feature.attendance.ui
 
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import coil3.compose.AsyncImage
+import com.android.core.designsystem.components.ButtonCustom
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundDefaultLight
-import com.android.core.designsystem.theme.CustomFontFamily
-import com.android.core.designsystem.theme.MainColor
+import com.android.core.designsystem.theme.BorderRadius
+import com.android.core.designsystem.theme.CustomTypography
+import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.ServiceOrange
+import com.android.core.designsystem.theme.Spacing
+import com.android.core.designsystem.theme.SurfaceContainerHigh
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.core.designsystem.theme.WarningDark
 import com.android.feature.attendance.R
-import com.android.feature.attendance.ui.components.AttendanceActionBar
-import com.android.feature.attendance.ui.components.ConfigErrorCard
-import com.android.feature.attendance.ui.components.DayArcCard
-import com.android.feature.attendance.ui.components.FailedPunchCard
-import com.android.feature.attendance.ui.components.HolidayBanner
-import com.android.feature.attendance.ui.components.HolidayCard
-import com.android.feature.attendance.ui.components.NoScheduleCard
-import com.android.feature.attendance.ui.components.PeriodicTapCard
-import com.android.feature.attendance.ui.components.PunchEvidenceCard
-import com.android.feature.attendance.ui.components.ReportAbsenceLink
-import com.android.feature.attendance.ui.components.RequirementChecklist
-import com.android.feature.attendance.ui.components.TodaySchedulesCard
-import com.android.feature.attendance.ui.components.TopBarGeneral
-import com.android.feature.attendance.ui.components.permission.rememberCameraPermissionRequester
-import java.io.File
+import com.android.feature.attendance.ui.components.AttendanceCard
+import com.android.feature.attendance.ui.components.AttendanceMapCard
+import com.android.feature.attendance.ui.components.AttendanceTopBar
+import com.android.feature.attendance.ui.components.DisclosureCaret
+import com.android.feature.attendance.ui.components.InsetDivider
+import com.android.feature.attendance.ui.components.ListRow
+import com.android.feature.attendance.ui.components.MAP_HEIGHT
+import com.android.feature.attendance.ui.components.MarkerStyle
+import com.android.feature.attendance.ui.components.SkeletonBlock
+import com.android.feature.attendance.ui.components.StackedRow
+import com.android.feature.attendance.ui.components.THUMBNAIL_SIZE
+import com.android.feature.attendance.ui.components.TIMELINE_TEXT_INSET
+import com.android.feature.attendance.ui.components.TimelineCard
+import com.android.feature.attendance.ui.components.TimelineMarker
+import com.android.feature.attendance.ui.components.TopBarIconAction
+import com.android.feature.attendance.ui.components.TopBarTextAction
+import com.android.feature.attendance.ui.components.ValueRow
 
+/**
+ * The Presensi screen, stateless: everything it draws is in [model], and every tap goes out through
+ * a lambda. [AttendanceScreen] owns the ViewModel, the sheets and the dialogs on top of it.
+ *
+ * @param memo the note being typed into the "Catatan" card, sent with the next punch.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AttendanceContent(
-    uiState: AttendanceUiState,
-    actions: AttendanceActions,
-    onNavigateBack: () -> Unit,
-    onNavigateToHistory: () -> Unit,
-    onNavigateToSubmission: () -> Unit,
+    model: AttendanceScreenModel,
+    memo: String,
+    isRefreshing: Boolean,
+    isDark: Boolean,
+    onBack: () -> Unit,
+    onOpenSchedule: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onMemoChanged: (String) -> Unit,
+    onAction: (ActionIntent) -> Unit,
+    onCancelLeave: () -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    var photoUri by remember { mutableStateOf<Uri?>(null) }
-
-    val cameraLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.TakePicture()
-    ) { success ->
-        if (success && photoUri != null) {
-            actions.onPhotoCaptured(photoUri)
-            try {
-                context.contentResolver.openInputStream(photoUri!!)?.use { inputStream ->
-                    val bytes = inputStream.readBytes()
-                    val fileName = "attendance_${System.currentTimeMillis()}.jpg"
-                    actions.onPhotoReadyForUpload(bytes, fileName)
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-        }
-    }
-
-    val requestCameraPermission = rememberCameraPermissionRequester(
-        onPermissionGranted = {
-            val photoFile = File.createTempFile("attendance_", ".jpg", context.cacheDir)
-            photoUri = FileProvider.getUriForFile(
-                context,
-                "${context.packageName}.fileprovider",
-                photoFile
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(BackgroundDefaultLight)
+    ) {
+        AttendanceTopBar(title = "Presensi", onBack = onBack) {
+            TopBarTextAction(label = "Jadwal", onClick = onOpenSchedule)
+            TopBarIconAction(
+                icon = R.drawable.ic_ph_clock_counter_clockwise,
+                contentDescription = "Riwayat presensi",
+                onClick = onOpenHistory
             )
-            cameraLauncher.launch(photoUri!!)
-        },
-        onPermanentlyDenied = { actions.onCameraUnavailable() }
-    )
-
-    Scaffold(
-        topBar = { TopBarGeneral(title = "Presensi", onBackClick = onNavigateBack) },
-        bottomBar = {
-            // Nothing to punch on a day that owes nothing — a holiday the calendar closed, or a day
-            // with no schedule (KB SG-A-12 rule 12) — and nothing to punch with when the config never
-            // arrived, so the bar goes with the rest of the flow rather than staying to explain
-            // itself: the card above already names the reason, and a disabled button under it would
-            // only invite a tap.
-            if (!uiState.hasNoObligationToday && !uiState.isConfigUnavailable) {
-                AttendanceActionBar(
-                    uiState = uiState,
-                    onClockIn = { actions.onClockIn() },
-                    onClockOut = { actions.onClockOut() },
-                    onCapturePhoto = { requestCameraPermission() }
-                )
-            }
-        },
-        containerColor = BackgroundDefaultLight
-    ) { paddingValues ->
+        }
         PullToRefreshBox(
-            isRefreshing = uiState.isRefreshing,
-            onRefresh = { actions.onRefresh() },
-            modifier = Modifier.fillMaxSize().padding(paddingValues)
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxSize()
         ) {
             Column(
-                modifier = modifier
+                modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 12.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                    .navigationBarsPadding()
+                    .padding(start = Spacing.md, end = Spacing.md, top = Spacing.xs, bottom = Spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
-                // Above everything, including the arc: an offline punch the server refused is the
-                // one thing on this screen that contradicts what the reader already believes
-                // happened, and the arc below will happily show the day as empty without saying why.
-                FailedPunchCard(
-                    uiState = uiState,
-                    onDismiss = { actions.onDismissFailedPunch(it) }
-                )
-
-                val configError = uiState.configError
-                val holiday = uiState.holiday
-                if (configError != null) {
-                    // Before any of it: with no config there is no window, no slot and no
-                    // requirement to render, so the flow below would be an empty shell around a
-                    // dead button. The recap and history link stay — they answer a different
-                    // question and do not depend on today's config.
-                    ConfigErrorCard(
-                        message = configError,
-                        onRetry = { actions.onRefresh() },
-                        isRetrying = uiState.isRefreshing
-                    )
-                } else if (uiState.isHolidayWithoutObligation && holiday != null) {
-                    // The whole punch flow steps aside: an arc over a day with no window, a
-                    // checklist of requirements for a punch nobody can make, and an evidence card
-                    // for a day that files nothing all describe an obligation that doesn't exist.
-                    HolidayCard(holiday = holiday, dateLabel = uiState.currentDate)
-                } else if (uiState.hasNoObligationToday) {
-                    // Same reasoning, for a day the reader's group simply has no schedule on.
-                    NoScheduleCard(dateLabel = uiState.currentDate)
-                } else {
-                    // A holiday the reader's group still works through (a guard, say): the flow stays,
-                    // the banner says why the day is unusual. Above the arc, since it changes how
-                    // everything under it reads.
-                    if (holiday != null) {
-                        HolidayBanner(holiday = holiday)
+                when (val body = model.body) {
+                    AttendanceBody.Loading -> LoadingBody()
+                    is AttendanceBody.Punch -> {
+                        AttendanceMapCard(position = model.position, fallbackCentre = model.mapFallback, isDark = isDark)
+                        DateCard(model.dateLabel)
+                        TimelineCard(rows = body.timeline)
+                        body.periodic?.let { PeriodicCard(it) }
+                        if (body.showNote) NoteCard(memo = memo, onMemoChanged = onMemoChanged)
+                        ActionBlock(action = body.action, onAction = onAction)
                     }
-
-                    DayArcCard(
-                        uiState = uiState,
-                        onRetryLocation = { actions.onRetryLocation() }
-                    )
-
-                    TodaySchedulesCard(
-                        schedules = uiState.todaySchedules,
-                        activeScheduleId = uiState.activeSlot?.scheduleId.orEmpty()
-                    )
-
-                    // The server's own verdict on a punch that already landed. The arc warns about
-                    // lateness before the fact; this reports it after, and only when the record says so.
-                    if (uiState.lateMinutes > 0 && uiState.lateMessage.isNotBlank()) {
-                        NoticeCard(message = uiState.lateMessage)
+                    is AttendanceBody.DayOff -> {
+                        AttendanceMapCard(position = model.position, fallbackCentre = model.mapFallback, isDark = isDark)
+                        DateCard(model.dateLabel)
+                        AttendanceCard {
+                            StackedCaption(title = body.title, caption = body.subtitle)
+                        }
                     }
-
-                    RequirementChecklist(
-                        uiState = uiState,
-                        onCapturePhoto = { requestCameraPermission() },
-                        onRemovePhoto = { actions.onRemovePhoto() },
-                        onMemoChanged = { actions.onMemoChanged(it) }
-                    )
-
-                    // Hides itself outside the school hours and on a schedule that asks for none.
-                    PeriodicTapCard(
-                        uiState = uiState,
-                        onTap = { actions.onPeriodicTap() },
-                        onCapturePhoto = { requestCameraPermission() }
-                    )
-
-                    // Directly under the checklist: what today still needs, then what was already sent.
-                    // The card hides itself when no punch has landed yet.
-                    PunchEvidenceCard(uiState = uiState)
+                    is AttendanceBody.Leave -> {
+                        AttendanceMapCard(position = model.position, fallbackCentre = model.mapFallback, isDark = isDark)
+                        DateCard(model.dateLabel)
+                        LeaveCard(body.leave)
+                        if (body.leave.canCancel) {
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                ButtonCustom(
+                                    text = "Batalkan laporan",
+                                    onClick = onCancelLeave,
+                                    enabled = !body.leave.isCancelling,
+                                    isFullWidth = true,
+                                    backgroundColor = Color.Transparent,
+                                    textColor = Error,
+                                    borderColor = Error
+                                )
+                                Helper("Membatalkan hari ini dan tanggal berikutnya.")
+                            }
+                        }
+                    }
                 }
-
-                // Outside the day's own branch on purpose: a reader with nothing owed today can still
-                // file Sakit for tomorrow, and one whose config failed has nothing to file against.
-                if (uiState.canReportAbsence) {
-                    ReportAbsenceLink(onClick = onNavigateToSubmission)
-                }
-
-                // The month's recap used to sit here. It belongs to the history screen, which is
-                // where it still is: this screen answers "what do I do now", and a monthly tally
-                // answers a question nobody opened it to ask.
-                HistoryLink(onClick = onNavigateToHistory)
             }
         }
     }
 }
 
-/** Indonesian day parts, off the same server-corrected clock the arc runs on. */
-private fun greetingFor(secondOfDay: Int): String = when {
-    secondOfDay < 0 -> "Selamat datang"
-    secondOfDay < 11 * 3600 -> "Selamat pagi"
-    secondOfDay < 15 * 3600 -> "Selamat siang"
-    secondOfDay < 18 * 3600 + 1800 -> "Selamat sore"
-    else -> "Selamat malam"
+/** Figma "Card / Date": today, in Title/Medium. */
+@Composable
+private fun DateCard(label: String) {
+    AttendanceCard {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Dimens.FIELD_VERTICAL_PADDING),
+            style = MaterialTheme.typography.titleMedium,
+            color = TextPrimaryLight
+        )
+    }
+}
+
+/**
+ * Figma "Card / Note": the note sent with the next punch. The card is the field — no box inside a
+ * box — with "Catatan" as its placeholder.
+ */
+@Composable
+private fun NoteCard(memo: String, onMemoChanged: (String) -> Unit) {
+    AttendanceCard {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_ph_note),
+                contentDescription = null,
+                tint = TextSecondaryLight
+            )
+            BasicTextField(
+                value = memo,
+                onValueChange = onMemoChanged,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = "Catatan" },
+                textStyle = CustomTypography.rowBody.copy(color = TextPrimaryLight),
+                cursorBrush = SolidColor(Primary),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Done
+                ),
+                decorationBox = { field ->
+                    if (memo.isEmpty()) {
+                        Text(text = "Catatan", style = CustomTypography.rowBody, color = TextSecondaryLight)
+                    }
+                    field()
+                }
+            )
+        }
+    }
+}
+
+/** Figma "Card / Periodic". Not a link yet: the periodic history has no server source to read. */
+@Composable
+private fun PeriodicCard(card: PeriodicCardUi) {
+    AttendanceCard {
+        Row(
+            modifier = Modifier.padding(
+                start = Dimens.CONTENT_HORIZONTAL_PADDING,
+                end = Spacing.md,
+                top = Dimens.FIELD_VERTICAL_PADDING,
+                bottom = Dimens.FIELD_VERTICAL_PADDING
+            ),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxxs)) {
+                Text(text = "Kehadiran berkala", style = CustomTypography.rowBody, color = TextPrimaryLight)
+                Text(text = card.subtitle, style = CustomTypography.rowCaption, color = TextSecondaryLight)
+            }
+            DisclosureCaret()
+        }
+    }
+}
+
+/** The main button, and the line under it that says why it is off (Figma "Not open yet"). */
+@Composable
+internal fun ActionBlock(action: ActionUi, onAction: (ActionIntent) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+        ButtonCustom(
+            text = action.label,
+            onClick = { onAction(action.intent) },
+            enabled = action.enabled,
+            isFullWidth = true,
+            backgroundColor = if (action.isReport) ServiceOrange else Primary
+        )
+        action.helper?.let { Helper(it) }
+    }
 }
 
 @Composable
-private fun NoticeCard(message: String) {
-    Row(
+private fun Helper(text: String) {
+    Text(text = text, style = CustomTypography.rowCaption, color = TextSecondaryLight)
+}
+
+/** A title over a caption in one card: Figma "Row / Libur". */
+@Composable
+private fun StackedCaption(title: String, caption: String) {
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(WarningDark.copy(alpha = 0.10f))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .padding(
+                start = Dimens.CONTENT_HORIZONTAL_PADDING,
+                end = Spacing.md,
+                top = Dimens.FIELD_VERTICAL_PADDING,
+                bottom = Dimens.FIELD_VERTICAL_PADDING
+            ),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xxxs)
     ) {
-        Icon(
-            painter = painterResource(R.drawable.ic_warning_24),
-            contentDescription = null,
-            tint = WarningDark,
-            modifier = Modifier.size(16.dp)
+        Text(text = title, style = CustomTypography.rowBody, color = TextPrimaryLight)
+        Text(text = caption, style = CustomTypography.rowCaption, color = TextSecondaryLight)
+    }
+}
+
+/** Figma "Card / Leave": the declared status, its dates, and what was filed with it. */
+@Composable
+private fun LeaveCard(leave: LeaveUi) {
+    AttendanceCard {
+        ValueRow(label = "Status", value = leave.status)
+        InsetDivider()
+        ValueRow(label = "Tanggal", value = leave.dateRange)
+        leave.photo?.let { photo ->
+            InsetDivider()
+            ListRow(label = "Foto", verticalPadding = Spacing.xs) {
+                AsyncImage(
+                    model = photo,
+                    contentDescription = "Foto bukti",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(THUMBNAIL_SIZE)
+                        .clip(RoundedCornerShape(BorderRadius.sm))
+                        .background(SurfaceContainerHigh)
+                )
+            }
+        }
+        leave.note?.let { note ->
+            InsetDivider()
+            StackedRow(label = "Keterangan", value = note)
+        }
+        leave.letterNumber?.let { number ->
+            InsetDivider()
+            ValueRow(label = "Surat", value = number)
+        }
+    }
+}
+
+/** Figma "Loading": the cards' shapes in grey, no shimmer. */
+@Composable
+private fun LoadingBody() {
+    Column(
+        modifier = Modifier.semantics { contentDescription = "Memuat presensi" },
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
+    ) {
+        SkeletonBlock(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(MAP_HEIGHT),
+            radius = BorderRadius.lg,
+            strong = false
         )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            text = message,
-            fontFamily = CustomFontFamily,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Medium,
-            // The message needs a proper ink tone to stay readable; the icon carries the semantics.
-            color = TextPrimaryLight,
-            lineHeight = 17.sp
+        AttendanceCard {
+            SkeletonBlock(
+                modifier = Modifier
+                    .padding(horizontal = Spacing.md, vertical = Spacing.lg)
+                    .size(width = SKELETON_DATE_WIDTH, height = Spacing.sm)
+            )
+        }
+        AttendanceCard {
+            SkeletonTimelineRow(MarkerStyle.DONE)
+            InsetDivider(start = TIMELINE_TEXT_INSET)
+            SkeletonTimelineRow(MarkerStyle.PENDING)
+        }
+        AttendanceCard {
+            Row(
+                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SkeletonBlock(modifier = Modifier.size(Spacing.xl), strong = false)
+                SkeletonBlock(modifier = Modifier.size(width = SKELETON_NOTE_WIDTH, height = Spacing.sm))
+            }
+        }
+        SkeletonBlock(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = Spacing.xxxxl),
+            radius = BorderRadius.md,
+            strong = false
         )
     }
 }
 
 @Composable
-private fun HistoryLink(onClick: () -> Unit) {
+private fun SkeletonTimelineRow(marker: MarkerStyle) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable { onClick() }
-            .padding(vertical = 12.dp, horizontal = 4.dp),
+            .padding(start = Dimens.CONTENT_HORIZONTAL_PADDING, end = Spacing.md, top = Spacing.md, bottom = Spacing.md),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "Lihat riwayat presensi",
-            modifier = Modifier.weight(1f),
-            fontFamily = CustomFontFamily,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Primary
-        )
-        Icon(
-            painter = painterResource(R.drawable.ic_arrow_forward_24),
-            contentDescription = null,
-            tint = Primary,
-            modifier = Modifier.size(16.dp)
-        )
+        TimelineMarker(marker)
+        SkeletonBlock(modifier = Modifier.size(width = Spacing.xxxxl, height = Spacing.sm))
+        Row(modifier = Modifier.weight(1f)) {}
+        SkeletonBlock(modifier = Modifier.size(width = Spacing.xxxl, height = Spacing.sm))
     }
 }
+
+private val SKELETON_DATE_WIDTH = MAP_HEIGHT - Spacing.lg
+private val SKELETON_NOTE_WIDTH = Spacing.xxxxl + Spacing.sm

@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -46,7 +46,9 @@ fun ButtonCustom(
         enabled = enabled,
         modifier = modifier
             .then(if (isFullWidth) Modifier.fillMaxWidth() else Modifier)
-            .height(48.dp),
+            // A floor, not a fixed height: at the largest font the label grows past 48dp and would
+            // otherwise be clipped.
+            .heightIn(min = 48.dp),
         shape = RoundedCornerShape(10.dp),
         border = borderColor?.let {
             BorderStroke(1.dp, if (enabled) it else it.copy(alpha = 0.5f))

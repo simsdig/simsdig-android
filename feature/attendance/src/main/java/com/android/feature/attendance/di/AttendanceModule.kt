@@ -19,6 +19,7 @@ import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
 import com.android.feature.attendance.domain.usecase.PeriodicTapUseCase
 import com.android.feature.attendance.domain.usecase.SubmitAttendanceStatusUseCase
 import com.android.feature.attendance.ui.AttendanceViewModel
+import com.android.feature.attendance.ui.history.AttendanceHistoryDetailViewModel
 import com.android.feature.attendance.ui.history.AttendanceHistoryViewModel
 import com.android.feature.attendance.ui.submission.AttendanceSubmissionViewModel
 import com.android.feature.attendance.util.AttendanceEvidenceUploader
@@ -163,11 +164,23 @@ val attendanceModule = module {
             offlineScheduler = get(),
             periodicTapUseCase = get(),
             deviceClock = get(),
-            periodicReminderScheduler = get()
+            periodicReminderScheduler = get(),
+            cancelAttendanceSubmissionUseCase = get(),
+            resolveAssetUrl = get()
         )
     }
 
-    viewModel { AttendanceHistoryViewModel(get(), get(), get()) }
+    viewModel { AttendanceHistoryViewModel(get(), get()) }
+
+    viewModel {
+        val evidenceStore = get<AttendanceEvidenceStore>()
+        AttendanceHistoryDetailViewModel(
+            savedStateHandle = get(),
+            getAttendanceRecordsUseCase = get(),
+            getAttendanceConfigUseCase = get(),
+            evidenceForDate = { date -> evidenceStore.getForDate(date) }
+        )
+    }
 
     viewModel {
         AttendanceSubmissionViewModel(

@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 193
+Version Name : 2.1.2
+
+- SG-127 Presensi and its history follow the new design: a map with your position, the date, a Masuk and Pulang timeline with the note and photo sent, and one button that says what to do next or why it is off; a schedule that requires a photo takes it in an in-app camera with a retake; location, a denied permission and precise location off are asked for over the screen; outside the school zone the button becomes Tidak bisa hadir, which opens the report as a sheet; a declared Izin, Sakit, Dinas Luar or Cuti shows its dates and the photo filed with it, and can be cancelled from the screen; a punch made offline shows greyed until it is sent; a refused punch is explained in a dialog; history lists a month at a time with a month picker and a status filter, and each day opens its own detail page; every screen follows dark mode
+
+========================================================
+
 Version Code : 192
 Version Name : 2.1.2
 

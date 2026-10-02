@@ -1,0 +1,249 @@
+package com.android.feature.attendance.ui
+
+import com.android.feature.attendance.domain.model.AttendanceOutcome
+import com.android.feature.attendance.domain.model.SlotState
+import com.android.feature.attendance.ui.components.MarkerStyle
+import com.android.feature.attendance.ui.components.StatusTone
+import com.android.feature.attendance.ui.components.TimeTone
+import com.android.feature.attendance.ui.preview.AttendancePreviewData
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Which Figma state the Presensi screen is in, for each day the app can be handed. Each test names
+ * the frame it pins; the preview of that frame is built from the same [AttendancePreviewData].
+ */
+class AttendancePresenterTest {
+
+    private fun punch(state: AttendanceUiState): AttendanceBody.Punch =
+        AttendancePresenter.present(state).body as AttendanceBody.Punch
+
+    @Test
+    fun `Default - the arrival is next and the button checks in`() {
+        val body = punch(AttendancePreviewData.default)
+
+        assertEquals(MarkerStyle.ACTIVE, body.timeline[0].marker)
+        assertEquals(MarkerStyle.PENDING, body.timeline[1].marker)
+        assertEquals(TimeTone.EMPTY, body.timeline[0].timeTone)
+        assertEquals(ActionUi("Masuk", ActionIntent.CHECK_IN, enabled = true), body.action)
+        assertTrue(body.showNote)
+    }
+
+    @Test
+    fun `Checked in - the arrival greys with its time, note and photo, the departure is next`() {
+        val body = punch(AttendancePreviewData.checkedIn)
+
+        val masuk = body.timeline[0]
+        assertEquals(MarkerStyle.DONE, masuk.marker)
+        assertEquals("07.14", masuk.time)
+        assertEquals(TimeTone.RECORDED, masuk.timeTone)
+        assertEquals("Macet di Jl. M.T. Haryono", masuk.note)
+        assertEquals("preview.jpg", masuk.photo)
+        assertEquals(MarkerStyle.ACTIVE, body.timeline[1].marker)
+        assertEquals(ActionUi("Pulang", ActionIntent.CHECK_OUT, enabled = true), body.action)
+    }
+
+    @Test
+    fun `Done - both gates grey, no note, Selesai is off`() {
+        val body = punch(AttendancePreviewData.done)
+
+        assertTrue(body.timeline.all { it.marker == MarkerStyle.DONE })
+        assertFalse(body.showNote)
+        assertEquals("Selesai", body.action.label)
+        assertFalse(body.action.enabled)
+    }
+
+    @Test
+    fun `Done (late) - an early departure is flagged on its row and its time`() {
+        val pulang = punch(AttendancePreviewData.doneEarly).timeline[1]
+
+        assertEquals("Pulang cepat 1 jam 51 menit", pulang.flag)
+        assertEquals(TimeTone.FLAGGED, pulang.timeTone)
+        assertEquals("13.39", pulang.time)
+    }
+
+    @Test
+    fun `Periodic tap - the card says when the next one is due and the button confirms presence`() {
+        val body = punch(AttendancePreviewData.periodic)
+
+        assertEquals("berikutnya 09.00", body.periodic?.subtitle)
+        assertEquals(ActionIntent.PERIODIC_TAP, body.action.intent)
+        assertEquals("Konfirmasi hadir", body.action.label)
+    }
+
+    @Test
+    fun `no periodic card on a schedule that asks for none`() {
+        assertNull(punch(AttendancePreviewData.checkedIn).periodic)
+    }
+
+    @Test
+    fun `Loading - the skeleton until the config and a location have landed`() {
+        assertEquals(AttendanceBody.Loading, AttendancePresenter.present(AttendancePreviewData.loading).body)
+        assertEquals(AttendanceBody.Loading, AttendancePresenter.present(AttendancePreviewData.loadFailed).body)
+    }
+
+    @Test
+    fun `Not open yet - the button is off and says when check-in opens`() {
+        val action = punch(AttendancePreviewData.notOpenYet).action
+
+        assertFalse(action.enabled)
+        assertEquals("Masuk", action.label)
+        assertEquals("Presensi masuk dibuka pukul 06.00.", action.helper)
+    }
+
+    @Test
+    fun `Between windows - arrived, and the departure has not opened`() {
+        val body = punch(AttendancePreviewData.betweenWindows)
+
+        assertEquals(MarkerStyle.DONE, body.timeline[0].marker)
+        assertEquals(MarkerStyle.ACTIVE, body.timeline[1].marker)
+        assertFalse(body.action.enabled)
+        assertEquals("Pulang", body.action.label)
+        assertEquals("Presensi pulang dibuka pukul 14.00.", body.action.helper)
+    }
+
+    @Test
+    fun `Missed check-in - the arrival greys empty and the departure can still be punched`() {
+        val body = punch(AttendancePreviewData.missedCheckIn)
+
+        assertEquals(MarkerStyle.DONE, body.timeline[0].marker)
+        assertEquals(TimeTone.EMPTY, body.timeline[0].timeTone)
+        assertEquals(ActionUi("Pulang", ActionIntent.CHECK_OUT, enabled = true), body.action)
+    }
+
+    @Test
+    fun `Outside zone - someone who has not arrived is offered Tidak bisa hadir`() {
+        val action = punch(AttendancePreviewData.outsideZone).action
+
+        assertEquals(ActionUi("Tidak bisa hadir", ActionIntent.REPORT_ABSENCE, enabled = true, isReport = true), action)
+    }
+
+    @Test
+    fun `outside the zone after arriving, the departure is off and says where to punch from`() {
+        val state = AttendancePreviewData.checkedIn.copy(isUserInsideZone = false)
+
+        val action = punch(state).action
+
+        assertEquals(ActionIntent.CHECK_OUT, action.intent)
+        assertFalse(action.enabled)
+        assertEquals("Presensi pulang harus dilakukan dari dalam area sekolah.", action.helper)
+    }
+
+    @Test
+    fun `a reader who may file nothing is not offered Tidak bisa hadir`() {
+        val state = AttendancePreviewData.outsideZone.let {
+            it.copy(config = it.config?.copy(submittableStatuses = emptyList()))
+        }
+
+        val action = punch(state).action
+
+        assertEquals("Masuk", action.label)
+        assertFalse(action.enabled)
+    }
+
+    @Test
+    fun `a missing location permission asks for it from the button`() {
+        val action = punch(AttendancePreviewData.locationMissing).action
+
+        assertEquals(ActionIntent.REQUEST_LOCATION, action.intent)
+        assertTrue(action.enabled)
+    }
+
+    @Test
+    fun `a location that failed to load offers to load it again`() {
+        val state = AttendancePreviewData.default.copy(
+            locationState = LocationFetchState.Error,
+            locationErrorMessage = "Tidak dapat mengambil lokasi."
+        )
+
+        val action = punch(state).action
+
+        assertEquals(ActionIntent.RETRY_LOCATION, action.intent)
+        assertEquals("Tidak dapat mengambil lokasi.", action.helper)
+    }
+
+    @Test
+    fun `a punch in flight holds the button`() {
+        assertFalse(punch(AttendancePreviewData.default.copy(isSubmitting = true)).action.enabled)
+    }
+
+    @Test
+    fun `Offline (queued) - the queued arrival shows greyed with its time and the departure is next`() {
+        val body = punch(AttendancePreviewData.offline)
+
+        val masuk = body.timeline[0]
+        assertEquals(TimeTone.QUEUED, masuk.timeTone)
+        assertEquals("07.14", masuk.time)
+        assertEquals(MarkerStyle.DONE, masuk.marker)
+        assertEquals(MarkerStyle.ACTIVE, body.timeline[1].marker)
+        assertEquals("Pulang", body.action.label)
+    }
+
+    @Test
+    fun `Holiday - the day off is named, with no punch flow`() {
+        val body = AttendancePresenter.present(AttendancePreviewData.holiday).body
+
+        assertEquals(AttendanceBody.DayOff("Libur", "Hari Kemerdekaan RI"), body)
+    }
+
+    @Test
+    fun `a day with no schedule says so rather than showing a dead button`() {
+        val state = AttendancePreviewData.state(slot = null)
+
+        assertEquals("Tidak ada jadwal", (AttendancePresenter.present(state).body as AttendanceBody.DayOff).title)
+    }
+
+    @Test
+    fun `Leave - a declared day shows its card instead of the punch flow`() {
+        val body = AttendancePresenter.present(AttendancePreviewData.leave).body as AttendanceBody.Leave
+
+        assertEquals("Izin", body.leave.status)
+        assertTrue(body.leave.canCancel)
+    }
+
+    @Test
+    fun `Leave (from letter) - a letter's day names the letter and cannot be cancelled`() {
+        val body = AttendancePresenter.present(AttendancePreviewData.leaveFromLetter).body as AttendanceBody.Leave
+
+        assertEquals("ST/041/IX/2026", body.leave.letterNumber)
+        assertFalse(body.leave.canCancel)
+    }
+
+    @Test
+    fun `a schedule with no departure has one gate`() {
+        val slot = AttendancePreviewData.slot(SlotState.CHECK_IN).copy(requiresCheckOut = false)
+
+        assertEquals(1, punch(AttendancePreviewData.state(slot)).timeline.size)
+    }
+
+    @Test
+    fun `a late arrival is flagged on its row`() {
+        val state = AttendancePreviewData.checkedIn.copy(todayRecord = AttendancePreviewData.record(lateMinutes = 32))
+
+        assertEquals("Terlambat 32 menit", punch(state).timeline[0].flag)
+    }
+
+    @Test
+    fun `durations read in hours and minutes`() {
+        assertEquals("32 menit", AttendancePresenter.durationLabel(32))
+        assertEquals("2 jam", AttendancePresenter.durationLabel(120))
+        assertEquals("1 jam 51 menit", AttendancePresenter.durationLabel(111))
+    }
+
+    @Test
+    fun `every status has the badge tone the design gives it`() {
+        assertEquals(StatusTone.SUCCESS, AttendanceOutcome.PRESENT.badge().tone)
+        assertEquals(StatusTone.WARNING, AttendanceOutcome.SICK.badge().tone)
+        assertEquals(StatusTone.ERROR, AttendanceOutcome.ABSENT.badge().tone)
+        assertEquals(StatusTone.NEUTRAL, AttendanceOutcome.PENDING.badge().tone)
+        listOf(
+            AttendanceOutcome.EXCUSED,
+            AttendanceOutcome.OFFICIAL_DUTY,
+            AttendanceOutcome.LEAVE,
+            AttendanceOutcome.DISPENSATION
+        ).forEach { assertEquals(StatusTone.INFO, it.badge().tone) }
+    }
+}

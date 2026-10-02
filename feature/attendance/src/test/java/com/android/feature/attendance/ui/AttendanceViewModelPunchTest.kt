@@ -550,9 +550,9 @@ class AttendanceViewModelPunchTest {
 
         assertTrue(harness.offlineQueueStore.getAll().isEmpty())
         verify(exactly = 0) { harness.offlineScheduler.scheduleReplay() }
-        val toast = effects.toasts().last()
-        assertEquals("Foto wajib untuk alasan ini. (E-170012)", toast.message)
-        assertEquals(ToastType.ERROR, toast.type)
+        // Said in the "Presensi ditolak" dialog, which stays until read, rather than a toast.
+        val rejected = effects.filterIsInstance<AttendanceEffect.ShowRejected>().single()
+        assertEquals("Foto wajib untuk alasan ini. (E-170012)", rejected.message)
     }
 
     // ---- a departure on top of an arrival ----

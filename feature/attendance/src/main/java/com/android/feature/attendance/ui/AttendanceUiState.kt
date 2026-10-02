@@ -71,6 +71,22 @@ data class AttendanceUiState(
      */
     val failedPunches: List<AttendanceFailedPunch> = emptyList(),
 
+    /**
+     * Today's punches tapped offline and still in the queue — the timeline shows them greyed with
+     * the cloud-slash icon (Figma "Offline (queued)") instead of as never having happened.
+     */
+    val queuedCheckIn: QueuedPunchUi? = null,
+    val queuedCheckOut: QueuedPunchUi? = null,
+
+    /**
+     * Today's declared status, when there is one: what Figma "Card / Leave" lists. Null on an
+     * ordinary day. The range and the photo are loaded alongside [todayRecord].
+     */
+    val leave: LeaveUi? = null,
+
+    /** The location permission is not granted (or only the approximate one is). */
+    val isLocationPermissionMissing: Boolean = false,
+
     // Location
     val locationState: LocationFetchState = LocationFetchState.Idle,
     val latitude: Double? = null,
@@ -312,4 +328,7 @@ sealed interface AttendanceEffect {
         val type: ToastType = ToastType.INFO
     ) : AttendanceEffect
     data class ShowLateWarningDialog(val lateMinutes: Int) : AttendanceEffect
+
+    /** The server refused a punch: Figma "Rejected", a dialog with the server's reason. */
+    data class ShowRejected(val message: String) : AttendanceEffect
 }

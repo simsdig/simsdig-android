@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.common.files.ResolveAssetUrlUseCase
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
@@ -18,6 +19,8 @@ import com.android.feature.attendance.domain.model.LocationData
 import com.android.feature.attendance.domain.model.PeriodicTapRequest
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
+import com.android.feature.attendance.domain.model.StatusSource
+import com.android.feature.attendance.domain.usecase.CancelAttendanceSubmissionUseCase
 import com.android.feature.attendance.domain.usecase.ClockInUseCase
 import com.android.feature.attendance.domain.usecase.ClockIntegrity
 import com.android.feature.attendance.domain.usecase.ClockOutUseCase
@@ -58,6 +61,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.time.Instant
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -91,7 +95,9 @@ class AttendanceViewModel(
     private val offlineScheduler: AttendanceOfflineScheduler,
     private val periodicTapUseCase: PeriodicTapUseCase,
     private val deviceClock: DeviceClock,
-    private val periodicReminderScheduler: AttendancePeriodicReminderScheduler
+    private val periodicReminderScheduler: AttendancePeriodicReminderScheduler,
+    private val cancelAttendanceSubmissionUseCase: CancelAttendanceSubmissionUseCase,
+    private val resolveAssetUrl: ResolveAssetUrlUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AttendanceUiState())
@@ -111,6 +117,44 @@ class AttendanceViewModel(
         private const val TAG = "AttendanceViewModel"
         private val DEFAULT_TIMEZONE = TimeZone.getDefault().id
         private val HOUR_MINUTE = DateTimeFormatter.ofPattern("HH:mm", Locale("id", "ID"))
+        private val DISPLAY_TIME = DateTimeFormatter.ofPattern("HH.mm", Locale("id", "ID"))
+        private val DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("id", "ID"))
+        private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMMM", Locale("id", "ID"))
+        private val DAY = DateTimeFormatter.ofPattern("d", Locale("id", "ID"))
+
+        /** A filing reaches at most 92 days ahead; `/me/history` refuses a page over 100. */
+        private const val LEAVE_WINDOW_DAYS = 93L
+        private const val LEAVE_PAGE_SIZE = 100
+
+        /**
+         * The dates of one filing as the Leave card writes them: "20 September 2026",
+         * "20 – 22 September 2026", "30 September – 2 Oktober 2026".
+         */
+        internal fun leaveRangeLabel(from: LocalDate, to: LocalDate): String = when {
+            from == to -> from.format(DAY_MONTH_YEAR)
+            from.year == to.year && from.month == to.month -> "${from.format(DAY)} – ${to.format(DAY_MONTH_YEAR)}"
+            from.year == to.year -> "${from.format(DAY_MONTH)} – ${to.format(DAY_MONTH_YEAR)}"
+            else -> "${from.format(DAY_MONTH_YEAR)} – ${to.format(DAY_MONTH_YEAR)}"
+        }
+
+        /**
+         * The reader's own filing that covers [today]: its run of consecutive days with the same
+         * status, from today on. The route cancels one date at a time, so the Leave card cancels
+         * this whole run — "hari ini dan tanggal berikutnya".
+         */
+        internal fun ownRunFrom(today: String, records: List<AttendanceRecord>): List<String> {
+            val own = records.filter { it.statusSource == StatusSource.SELF }.associateBy { it.date }
+            val first = own[today] ?: return emptyList()
+            val run = mutableListOf<String>()
+            var day = runCatching { LocalDate.parse(today) }.getOrNull() ?: return emptyList()
+            while (true) {
+                val record = own[day.toString()] ?: break
+                if (record.outcome != first.outcome) break
+                run += day.toString()
+                day = day.plusDays(1)
+            }
+            return run
+        }
 
         /**
          * How many of today's rows to ask history for. One per slot, so a single day can only ever
@@ -212,6 +256,7 @@ class AttendanceViewModel(
 
         // Before the sweep below, which needs to know these photos still have an owner.
         refreshFailedPunches()
+        refreshQueuedPunches(today, slotId)
 
         runCatching {
             evidenceStore.pruneOtherDates(today)
@@ -238,6 +283,7 @@ class AttendanceViewModel(
                         val records = resource.data.orEmpty()
                         val record = records.firstOrNull { it.slotId == slotId } ?: records.firstOrNull()
                         _uiState.update { it.copy(todayRecord = record) }
+                        refreshLeave(today, record)
                     }
                     // Best-effort, exactly like the recap: the card falls back to what the device
                     // kept rather than raising a second error toast for a summary nobody asked for.
@@ -281,6 +327,116 @@ class AttendanceViewModel(
                     punchNotifier.cancel(entry.clientRequestId)
                 }
         }.onFailure { e -> Log.w(TAG, "Could not clear superseded failures", e) }
+    }
+
+    /**
+     * Today's punches still waiting in the offline queue, for the timeline to show greyed rather than
+     * missing. A punch tapped on another day and still queued is not today's, so it stays out.
+     */
+    private suspend fun refreshQueuedPunches(today: String, slotId: String?) {
+        runCatching { offlineQueueStore.getAll() }
+            .onSuccess { pending ->
+                val todays = pending.filter { entry ->
+                    (slotId == null || entry.slotId == slotId) &&
+                        Instant.ofEpochMilli(entry.occurredAtEpochMillis).atZone(displayZoneId).toLocalDate().toString() == today
+                }
+                _uiState.update {
+                    it.copy(
+                        queuedCheckIn = todays.lastOrNull { entry -> entry.isCheckIn }?.toQueuedUi(),
+                        queuedCheckOut = todays.lastOrNull { entry -> !entry.isCheckIn }?.toQueuedUi()
+                    )
+                }
+            }
+            .onFailure { e -> Log.w(TAG, "Offline punch queue unavailable", e) }
+    }
+
+    private fun AttendancePendingPunch.toQueuedUi() = QueuedPunchUi(
+        time = Instant.ofEpochMilli(occurredAtEpochMillis).atZone(displayZoneId).format(DISPLAY_TIME),
+        note = note,
+        photoPath = localPhotoFilePath
+    )
+
+    /** The dates the Leave card's "Batalkan laporan" withdraws. See [ownRunFrom]. */
+    private var leaveRun: List<String> = emptyList()
+
+    /**
+     * What the Leave card lists for a declared day: the status, its dates, the photo and note a
+     * self-filed status carries, and the letter behind one the school approved.
+     *
+     * The range is read from the reader's own filings ahead, since a record is one day: a Sakit
+     * filed for three days is three rows. A letter's or an admin's day is shown as the day itself —
+     * this screen does not know how far the letter runs, and one day is still true.
+     */
+    private suspend fun refreshLeave(today: String, record: AttendanceRecord?) {
+        if (record == null || !record.outcome.isDeclared) {
+            leaveRun = emptyList()
+            _uiState.update { it.copy(leave = null) }
+            return
+        }
+        val isOwn = record.statusSource == StatusSource.SELF
+        val run = if (isOwn) {
+            val until = runCatching { LocalDate.parse(today).plusDays(LEAVE_WINDOW_DAYS).toString() }.getOrNull()
+            var rows: List<AttendanceRecord> = emptyList()
+            if (until != null) {
+                getAttendanceRecordsUseCase(page = 1, limit = LEAVE_PAGE_SIZE, from = today, to = until)
+                    .collect { resource -> if (resource is Resource.Success) rows = resource.data.orEmpty() }
+            }
+            ownRunFrom(today, rows + record).ifEmpty { listOf(today) }
+        } else {
+            listOf(today)
+        }
+        leaveRun = if (isOwn) run else emptyList()
+
+        val photoUrl = record.evidenceKey?.let { key -> (resolveAssetUrl(key) as? Resource.Success)?.data }
+        val from = runCatching { LocalDate.parse(run.first()) }.getOrNull()
+        val to = runCatching { LocalDate.parse(run.last()) }.getOrNull()
+        _uiState.update {
+            it.copy(
+                leave = LeaveUi(
+                    status = record.outcome.label,
+                    dateRange = if (from != null && to != null) leaveRangeLabel(from, to) else today,
+                    photo = photoUrl,
+                    note = record.note?.takeIf { note -> note.isNotBlank() },
+                    letterNumber = record.letterNumber
+                        ?.takeIf { number -> number.isNotBlank() && record.statusSource == StatusSource.LETTER },
+                    canCancel = isOwn,
+                    isCancelling = false
+                )
+            )
+        }
+    }
+
+    /**
+     * "Batalkan laporan": withdraws the reader's own filing from today on (KB SG-A-12 rule 80).
+     * The route takes one date, so the run is cancelled day by day and stops at the first refusal —
+     * the screen is then re-read, and says what is still on record.
+     */
+    fun cancelLeave() {
+        val dates = leaveRun
+        val leave = _uiState.value.leave ?: return
+        if (dates.isEmpty() || leave.isCancelling) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(leave = it.leave?.copy(isCancelling = true)) }
+            var failure: String? = null
+            for (date in dates) {
+                cancelAttendanceSubmissionUseCase(date).collect { resource ->
+                    if (resource is Resource.Error) {
+                        failure = if (resource.isOffline) {
+                            "Tidak ada koneksi. Laporan belum dibatalkan — coba lagi saat online."
+                        } else {
+                            resource.message ?: "Laporan gagal dibatalkan"
+                        }
+                    }
+                }
+                if (failure != null) break
+            }
+            _effect.trySend(
+                failure?.let { AttendanceEffect.ShowToast(it, ToastType.ERROR) }
+                    ?: AttendanceEffect.ShowToast("Laporan ${leave.status} dibatalkan.", ToastType.SUCCESS)
+            )
+            loadConfig(suppressFailureToast = true)
+            refreshTodayEvidence()
+        }
     }
 
     fun onDismissFailedPunch(clientRequestId: String) {
@@ -336,6 +492,7 @@ class AttendanceViewModel(
      * when the first attempt left nothing on screen — the case this call was really covering.
      */
     fun onLocationPermissionGranted() {
+        _uiState.update { it.copy(isLocationPermissionMissing = false) }
         fetchLocation()
 
         val state = _uiState.value
@@ -378,6 +535,7 @@ class AttendanceViewModel(
         _uiState.update {
             it.copy(
                 hasLoadedLocation = true,
+                isLocationPermissionMissing = true,
                 locationState = LocationFetchState.Error,
                 locationErrorMessage = "Izin lokasi diperlukan untuk presensi"
             )
@@ -1148,8 +1306,10 @@ class AttendanceViewModel(
                                 )
                             )
                         } else {
+                            // The server refused the punch itself (Figma "Rejected"): said in a dialog
+                            // that stays until read, not a toast that may be gone before it is.
                             _effect.trySend(
-                                AttendanceEffect.ShowToast(resource.message ?: "Gagal melakukan presensi", ToastType.ERROR)
+                                AttendanceEffect.ShowRejected(resource.message ?: "Gagal melakukan presensi")
                             )
                         }
                     }
