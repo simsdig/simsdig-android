@@ -118,10 +118,10 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.submitLetter
             )
         )
-        // School calendar (holidays + events): the only ungated tile, and not by choice —
-        // GET api/school-calendar enforces no route-level permission ("Returns school calendar
-        // data for authenticated users"), so there is nothing to gate on. Give it a permission
-        // server-side and this becomes a requiredAccess like every other tile.
+        // School calendar (Libur + Kegiatan): the only ungated tile, by design — everybody signed in
+        // reads the whole calendar (KB SG-A-17 rule 10), so GET api/calendar/entries checks no
+        // permission. Only adding, changing and deleting need manage:school-calendar, which the
+        // calendar screen gates itself.
         add(
             MenuItem(
                 icon = R.drawable.ic_calendar_blank_fill_24,

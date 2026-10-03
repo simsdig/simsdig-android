@@ -10,16 +10,13 @@ import java.io.IOException
  */
 internal object CalendarErrors {
     const val EMPTY_RESPONSE = "Data tidak ditemukan"
-    const val SERVER_ERROR = "Terjadi kesalahan server"
     const val CONNECTION_ERROR = "Masalah koneksi internet"
     const val UNEXPECTED_ERROR = "Terjadi kesalahan tidak terduga"
-    const val SESSION_EXPIRED = "Sesi telah berakhir, silakan login kembali"
-
-    fun httpError(code: Int): String = ApiErrorEnvelope.httpError(code)
 
     /**
-     * The server's own copy with its registry code appended (AND-95) — `Data tidak ditemukan
-     * (E-100005)` — so a screenshot names one specific refusal instead of a shape of refusal.
+     * The server's own copy with its registry code appended (AND-95) — `Libur yang sudah dimulai
+     * tidak bisa dibatalkan (E-420009)` — so a screenshot names one specific refusal instead of a
+     * shape of refusal.
      */
     fun httpErrorWithDetail(code: Int, detail: String?): String =
         ApiErrorEnvelope.messageFor(code, detail)

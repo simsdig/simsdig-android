@@ -3,92 +3,85 @@ package com.android.feature.calendar.ui.calendar
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundDefaultLight
-import com.android.core.designsystem.theme.BackgroundPaperLight
-import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.BorderRadius
+import com.android.core.designsystem.theme.CustomTypography
+import com.android.core.designsystem.theme.Elevation
 import com.android.core.designsystem.theme.Primary
-import com.android.core.designsystem.theme.TextPrimaryLight
+import com.android.core.designsystem.theme.Spacing
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.feature.calendar.domain.model.CalendarEntry
-import com.android.feature.calendar.ui.components.AgendaRow
-import com.android.feature.calendar.ui.components.CalendarEntryBottomSheet
-import com.android.feature.calendar.ui.components.CalendarLegend
-import com.android.feature.calendar.ui.components.MonthCalendarGrid
-import com.android.feature.calendar.ui.util.CalendarDateUtils
+import com.android.feature.calendar.R
+import com.android.feature.calendar.ui.components.CalendarCard
+import com.android.feature.calendar.ui.components.CalendarTopBar
+import com.android.feature.calendar.ui.components.DeleteConfirmDialog
+import com.android.feature.calendar.ui.components.EntryDetailSheet
+import com.android.feature.calendar.ui.components.EntryRow
+import com.android.feature.calendar.ui.components.InsetDivider
+import com.android.feature.calendar.ui.components.MonthCalendarCard
+import com.android.feature.calendar.ui.components.SectionHeader
+import com.android.feature.calendar.ui.components.TextAction
+import com.android.feature.calendar.ui.util.CalendarFormat
 import java.time.LocalDate
 
+/**
+ * Figma `Calendar / Android` (`Default`, `Date selected`, `Detail`, `Delete confirm`) and its
+ * `View only` twin: the same screen, with the FAB, pencil and trash only for a manager.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarContent(
     uiState: CalendarUiState,
+    onBack: () -> Unit,
+    onSelectDate: (LocalDate) -> Unit,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
+    onToday: () -> Unit,
     onRefresh: () -> Unit,
-    onBack: () -> Unit,
-    onDayClick: (LocalDate) -> Unit,
-    onEntryClick: (CalendarEntry) -> Unit,
-    onSheetDismiss: () -> Unit,
-    onRetry: () -> Unit,
+    onOpenEntry: (String) -> Unit,
+    onCloseEntry: () -> Unit,
+    onAddEntry: () -> Unit,
+    onEditEntry: () -> Unit,
+    onDeleteEntry: () -> Unit,
+    onCancelDelete: () -> Unit,
+    onConfirmDelete: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val today = remember { LocalDate.now() }
-    val entriesByDate = remember(uiState.entries) { uiState.entries.groupBy { it.date } }
-
     Scaffold(
         modifier = modifier,
         containerColor = BackgroundDefaultLight,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Kalender Sekolah",
-                        fontFamily = CustomFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 18.sp,
-                        color = TextPrimaryLight,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali",
-                            tint = TextPrimaryLight,
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight),
+            CalendarTopBar(
+                title = stringResource(R.string.calendar_title),
+                navigationIcon = R.drawable.ic_ph_arrow_left,
+                navigationLabel = stringResource(R.string.calendar_back),
+                onNavigate = onBack,
             )
+        },
+        floatingActionButton = {
+            if (uiState.canManage) AddFab(onClick = onAddEntry)
         },
     ) { innerPadding ->
         PullToRefreshBox(
@@ -102,149 +95,108 @@ fun CalendarContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp),
+                    .padding(start = Spacing.md, end = Spacing.md, top = Spacing.xs, bottom = FAB_CLEARANCE),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                MonthHeader(
-                    title = CalendarDateUtils.monthTitle(uiState.currentMonth),
-                    onPrevious = onPreviousMonth,
-                    onNext = onNextMonth,
+                MonthCalendarCard(
+                    month = uiState.month,
+                    today = uiState.today,
+                    selectedDate = uiState.selectedDate,
+                    kindsByDate = uiState.kindsByDate,
+                    onDateClick = onSelectDate,
+                    onToday = onToday,
+                    onPreviousMonth = onPreviousMonth,
+                    onNextMonth = onNextMonth,
                 )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                MonthCalendarGrid(
-                    month = uiState.currentMonth,
-                    entriesByDate = entriesByDate,
-                    today = today,
-                    onDayClick = onDayClick,
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                CalendarLegend()
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                Text(
-                    text = "Agenda Bulan Ini",
-                    fontFamily = CustomFontFamily,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextPrimaryLight,
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                AgendaSection(
-                    uiState = uiState,
-                    onEntryClick = onEntryClick,
-                    onRetry = onRetry,
-                )
-
-                Spacer(modifier = Modifier.height(80.dp))
+                SelectedDateSection(uiState = uiState, onOpenEntry = onOpenEntry, onRetry = onRefresh)
             }
         }
     }
 
-    if (uiState.showSheet) {
-        CalendarEntryBottomSheet(
-            date = uiState.sheetDate,
-            entries = uiState.sheetEntries,
-            onDismiss = onSheetDismiss,
+    uiState.openEntry?.let { entry ->
+        EntryDetailSheet(
+            entry = entry,
+            canEdit = uiState.canManage,
+            canDelete = uiState.canDelete(entry),
+            onEdit = onEditEntry,
+            onDelete = onDeleteEntry,
+            onDismiss = onCloseEntry,
+        )
+    }
+
+    uiState.deletion?.let { deletion ->
+        DeleteConfirmDialog(
+            entry = deletion.entry,
+            impact = deletion.impact,
+            onCancel = onCancelDelete,
+            onConfirm = onConfirmDelete,
         )
     }
 }
 
+/** Figma "Section / Selected date": the date as a section header over its entries. */
 @Composable
-private fun MonthHeader(
-    title: String,
-    onPrevious: () -> Unit,
-    onNext: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+private fun SelectedDateSection(uiState: CalendarUiState, onOpenEntry: (String) -> Unit, onRetry: () -> Unit) {
+    Column {
+        val date = CalendarFormat.dayWithWeekday(uiState.selectedDate)
+        SectionHeader(
+            text = if (uiState.isSelectedToday) stringResource(R.string.calendar_selected_date_today, date) else date,
+        )
+        CalendarCard {
+            when {
+                uiState.isLoading -> Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = LIST_PLACEHOLDER_HEIGHT),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = Primary)
+                }
+
+                uiState.showError -> Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Spacing.md),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    ListNote(uiState.error ?: stringResource(R.string.calendar_load_failed))
+                    TextAction(label = stringResource(R.string.calendar_retry), onClick = onRetry)
+                }
+
+                uiState.selectedEntries.isEmpty() -> ListNote(
+                    text = stringResource(R.string.calendar_date_empty),
+                    modifier = Modifier.padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Spacing.md),
+                )
+
+                else -> uiState.selectedEntries.forEachIndexed { index, entry ->
+                    if (index > 0) InsetDivider()
+                    EntryRow(entry = entry, onClick = { onOpenEntry(entry.id) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListNote(text: String, modifier: Modifier = Modifier) {
+    Text(text = text, modifier = modifier.fillMaxWidth(), style = CustomTypography.rowBody, color = TextSecondaryLight)
+}
+
+/** Figma "FAB / Add": 56dp, radius 16, primaryContainer with a brand plus and the md shadow. */
+@Composable
+private fun AddFab(onClick: () -> Unit) {
+    FloatingActionButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(BorderRadius.lg),
+        containerColor = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = Primary,
+        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = Elevation.md),
     ) {
-        IconButton(onClick = onPrevious) {
-            Icon(
-                imageVector = Icons.Filled.ChevronLeft,
-                contentDescription = "Bulan sebelumnya",
-                tint = Primary,
-            )
-        }
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            fontFamily = CustomFontFamily,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextPrimaryLight,
-            textAlign = TextAlign.Center,
-        )
-        IconButton(onClick = onNext) {
-            Icon(
-                imageVector = Icons.Filled.ChevronRight,
-                contentDescription = "Bulan berikutnya",
-                tint = Primary,
-            )
-        }
+        Icon(painter = painterResource(R.drawable.ic_ph_plus), contentDescription = stringResource(R.string.calendar_add))
     }
 }
 
-@Composable
-private fun AgendaSection(
-    uiState: CalendarUiState,
-    onEntryClick: (CalendarEntry) -> Unit,
-    onRetry: () -> Unit,
-) {
-    when {
-        uiState.isLoading -> Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(120.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            CircularProgressIndicator(color = Primary)
-        }
-
-        uiState.showError -> Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Text(
-                text = uiState.error ?: "Terjadi kesalahan",
-                fontFamily = CustomFontFamily,
-                fontSize = 14.sp,
-                color = TextSecondaryLight,
-                textAlign = TextAlign.Center,
-                lineHeight = 20.sp,
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            TextButton(onClick = onRetry) {
-                Text(text = "Coba lagi", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
-            }
-        }
-
-        uiState.isEmpty -> Text(
-            text = "Tidak ada libur atau acara pada bulan ini.",
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 24.dp),
-            fontFamily = CustomFontFamily,
-            fontSize = 14.sp,
-            color = TextSecondaryLight,
-            textAlign = TextAlign.Center,
-        )
-
-        else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            uiState.agenda.forEach { entry ->
-                AgendaRow(entry = entry, onClick = { onEntryClick(entry) })
-            }
-        }
-    }
-}
+/** Room under the last row so the FAB never covers it. */
+private val FAB_CLEARANCE = 88.dp
+private val LIST_PLACEHOLDER_HEIGHT = 120.dp
