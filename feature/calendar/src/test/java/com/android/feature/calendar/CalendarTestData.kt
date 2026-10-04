@@ -13,6 +13,7 @@ import com.android.feature.calendar.domain.model.StatusCount
 import com.android.feature.calendar.domain.model.TargetGroup
 import com.android.feature.calendar.domain.model.WriteOutcome
 import com.android.feature.calendar.domain.repository.CalendarRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -37,20 +38,18 @@ fun entry(
     title: String = "Libur",
     start: LocalDate = TODAY,
     end: LocalDate = start,
-    description: String? = null,
     target: EntryTarget? = if (kind == EntryKind.HOLIDAY) EntryTarget(allGroups = true, groups = emptyList()) else null,
     hasStarted: Boolean = false,
-) = CalendarEntry(id, kind, title, description, start, end, target, hasStarted)
+) = CalendarEntry(id, kind, title, start, end, target, hasStarted)
 
 fun draft(
     kind: EntryKind = EntryKind.HOLIDAY,
     title: String = "Libur",
-    description: String = "",
     start: LocalDate = TODAY,
     end: LocalDate = start,
     allGroups: Boolean = true,
     groupIds: Set<String> = emptySet(),
-) = EntryDraft(kind, title, description, start, end, allGroups, groupIds)
+) = EntryDraft(kind, title, start, end, allGroups, groupIds)
 
 fun impact(
     held: List<StatusCount> = emptyList(),
@@ -80,6 +79,9 @@ fun <T> TestScope.record(flow: Flow<T>): List<T> {
 /** A repository whose answers each test sets, recording every call it is asked. */
 class FakeCalendarRepository : CalendarRepository {
     var entries: (LocalDate, LocalDate) -> Resource<List<CalendarEntry>> = { _, _ -> Resource.Success(emptyList()) }
+
+    /** Holds a month's answer until completed, to let a test page away while it is out. */
+    val entriesGates = mutableMapOf<LocalDate, CompletableDeferred<Unit>>()
     var entry: (String) -> Resource<CalendarEntry> = { Resource.Error("not set") }
     var groups: Resource<List<TargetGroup>> = Resource.Success(listOf(SISWA, GURU))
     var impactAnswer: (ImpactAction) -> Resource<CalendarImpact> = { Resource.Success(impact()) }
@@ -92,10 +94,12 @@ class FakeCalendarRepository : CalendarRepository {
     val updates = mutableListOf<Triple<String, EntryChanges, Boolean>>()
     val deletes = mutableListOf<Pair<String, Boolean>>()
 
-    override fun getEntries(from: LocalDate, to: LocalDate, forceRefresh: Boolean) = answer {
+    override fun getEntries(from: LocalDate, to: LocalDate, forceRefresh: Boolean): Flow<Resource<List<CalendarEntry>>> = flow {
         entryReads += from to to
         forcedReads += forceRefresh
-        entries(from, to)
+        emit(Resource.Loading())
+        entriesGates[from]?.await()
+        emit(entries(from, to))
     }
 
     override fun getEntry(entryId: String) = answer { entry(entryId) }

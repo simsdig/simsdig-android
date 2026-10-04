@@ -20,7 +20,6 @@ class EntryDraftTest {
 
     private val stored = entry(
         title = "Libur Semester Ganjil",
-        description = "Libur akhir semester.",
         start = TODAY,
         end = TODAY.plusDays(3),
         target = EntryTarget(allGroups = false, groups = listOf(SISWA, GURU)),
@@ -28,7 +27,6 @@ class EntryDraftTest {
 
     private fun same() = draft(
         title = stored.title,
-        description = stored.description.orEmpty(),
         start = stored.startDate,
         end = stored.endDate,
         allGroups = false,
@@ -49,10 +47,8 @@ class EntryDraftTest {
     }
 
     @Test
-    fun `a cleared description travels as an empty string, which the server stores as none`() {
-        val changes = same().copy(description = "  ").changesFrom(stored)
-
-        assertEquals("", changes.description)
+    fun `a title with only spaces around it changed is no change`() {
+        assertTrue(same().copy(title = "  Libur Semester Ganjil ").changesFrom(stored).isEmpty)
     }
 
     @Test

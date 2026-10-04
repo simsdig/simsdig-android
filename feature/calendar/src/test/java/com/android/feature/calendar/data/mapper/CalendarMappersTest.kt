@@ -35,7 +35,6 @@ class CalendarMappersTest {
         id = id,
         kind = kind,
         title = " Libur Semester Ganjil ",
-        description = "",
         startDate = startDate,
         endDate = endDate,
         target = target,
@@ -43,12 +42,11 @@ class CalendarMappersTest {
     )
 
     @Test
-    fun `a Libur arrives with its inclusive range, its target and a blank description as none`() {
+    fun `a Libur arrives with its trimmed title, its inclusive range and its target`() {
         val entry = dto().toDomainOrNull()!!
 
         assertEquals(EntryKind.HOLIDAY, entry.kind)
         assertEquals("Libur Semester Ganjil", entry.title)
-        assertNull(entry.description)
         assertEquals(LocalDate.of(2026, 12, 21), entry.startDate)
         assertEquals(LocalDate.of(2027, 1, 2), entry.endDate)
         assertTrue(entry.target!!.allGroups)
@@ -118,13 +116,17 @@ class CalendarMappersTest {
     }
 
     @Test
-    fun `released people and the Alfa among them are read from the counts`() {
+    fun `released people and the Alfa among them are read from the counts, in the server's order`() {
         val impact = CalendarImpactDto(
-            released = StatusTallyDto(total = 212, byStatus = mapOf("PRESENT" to 180, "ABSENT" to 32), absent = 32),
+            released = StatusTallyDto(total = 212, byStatus = mapOf("ABSENT" to 32, "PRESENT" to 180), absent = 32),
         ).toDomain()
 
         assertEquals(212, impact.releasedTotal)
         assertEquals(32, impact.releasedAbsent)
+        assertEquals(
+            listOf(StatusCount(AttendanceStatus.PRESENT, 180), StatusCount(AttendanceStatus.ABSENT, 32)),
+            impact.released,
+        )
     }
 
     @Test
@@ -138,11 +140,8 @@ class CalendarMappersTest {
     }
 
     @Test
-    fun `a blank description is not sent on create, and the title is trimmed`() {
-        val request = draft(title = "  Libur Banjir ", description = "   ").toCreateRequest()
-
-        assertEquals("Libur Banjir", request.title)
-        assertNull(request.description)
+    fun `the title is trimmed on create`() {
+        assertEquals("Libur Banjir", draft(title = "  Libur Banjir ").toCreateRequest().title)
     }
 
     @Test

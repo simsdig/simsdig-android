@@ -7,11 +7,11 @@ import com.android.feature.calendar.FakeCalendarRepository
 import com.android.feature.calendar.GURU
 import com.android.feature.calendar.R
 import com.android.feature.calendar.SISWA
-import com.android.feature.calendar.TODAY
 import com.android.feature.calendar.domain.model.EntryChanges
 import com.android.feature.calendar.domain.model.EntryKind
 import com.android.feature.calendar.domain.model.EntryTarget
 import com.android.feature.calendar.domain.model.ImpactAction
+import com.android.feature.calendar.domain.model.TargetChange
 import com.android.feature.calendar.domain.model.TargetGroup
 import com.android.feature.calendar.domain.model.WriteOutcome
 import com.android.feature.calendar.domain.usecase.GetEntryUseCase
@@ -98,7 +98,7 @@ class EntryFormViewModelTest {
     }
 
     @Test
-    fun `a Kegiatan moves nobody, so it is saved with no preview`() = runTest {
+    fun `a Kegiatan moves nobody, so it is saved with no preview and the form stays busy while it closes`() = runTest {
         val vm = started()
         val effects = record(vm.effect)
         vm.setKind(EntryKind.EVENT)
@@ -111,10 +111,25 @@ class EntryFormViewModelTest {
         assertEquals(EntryKind.EVENT, repository.creates.single().first.kind)
         assertFalse(repository.creates.single().second)
         assertEquals(EntryFormEffect.Saved(LocalDate.of(2026, 12, 20)), effects.single())
+        assertTrue(vm.uiState.value.isSaving)
     }
 
     @Test
-    fun `a Libur with no effect is previewed, then saved without asking`() = runTest {
+    fun `the saved date is the one the server stored`() = runTest {
+        repository.writeAnswer = Resource.Success(WriteOutcome.Done(entry(start = LocalDate.of(2026, 12, 22))))
+        val vm = started()
+        val effects = record(vm.effect)
+        vm.setKind(EntryKind.EVENT)
+        vm.setTitle("Class Meeting")
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(EntryFormEffect.Saved(LocalDate.of(2026, 12, 22)), effects.single())
+    }
+
+    @Test
+    fun `a Libur with no effect is previewed, then saved without the manager's confirmation`() = runTest {
         val vm = started()
         vm.setTitle("Libur Banjir")
 
@@ -123,7 +138,7 @@ class EntryFormViewModelTest {
 
         assertTrue(repository.previews.single() is ImpactAction.Create)
         assertNull(vm.uiState.value.confirmation)
-        assertEquals(1, repository.creates.size)
+        assertFalse(repository.creates.single().second)
     }
 
     @Test
@@ -132,23 +147,23 @@ class EntryFormViewModelTest {
         repository.impactAnswer = { Resource.Success(held) }
         val vm = started()
         vm.setTitle("Libur Banjir")
-        vm.setDescription("Banjir")
+        vm.setGroup(SISWA.id, true)
 
         vm.save()
         advanceUntilIdle()
-        assertEquals(held, vm.uiState.value.confirmation)
+        assertEquals(held, vm.uiState.value.confirmation?.impact)
         assertTrue(repository.creates.isEmpty())
 
         vm.cancelConfirmation()
 
         assertNull(vm.uiState.value.confirmation)
         assertEquals("Libur Banjir", vm.uiState.value.title)
-        assertEquals("Banjir", vm.uiState.value.description)
+        assertEquals(setOf(SISWA.id), vm.uiState.value.groupIds)
         assertTrue(repository.creates.isEmpty())
     }
 
     @Test
-    fun `Simpan in the question saves with the manager's confirmation`() = runTest {
+    fun `Simpan in the question saves with the manager's confirmation, once however often it is tapped`() = runTest {
         repository.impactAnswer = { Resource.Success(impact(held = listOf(present(3)))) }
         val vm = started()
         vm.setTitle("Libur Banjir")
@@ -156,13 +171,40 @@ class EntryFormViewModelTest {
         advanceUntilIdle()
 
         vm.confirmSave()
+        vm.confirmSave()
         advanceUntilIdle()
 
         assertTrue(repository.creates.single().second)
     }
 
     @Test
-    fun `attendance that moved after the preview asks again with the server's numbers`() = runTest {
+    fun `what is confirmed is what was previewed, even if the fields are touched meanwhile`() = runTest {
+        repository.impactAnswer = { Resource.Success(impact(held = listOf(present(3)))) }
+        val vm = started()
+        vm.setTitle("Libur Banjir")
+
+        vm.save()
+        // Edits while the preview is out, and while the question is shown, take no effect.
+        vm.setEndDate(LocalDate.of(2026, 12, 31))
+        advanceUntilIdle()
+        vm.setTitle("Libur Lain")
+        vm.setAllGroups(false)
+        assertEquals("Libur Banjir", vm.uiState.value.title)
+        assertEquals(LocalDate.of(2026, 12, 20), vm.uiState.value.endDate)
+        assertTrue(vm.uiState.value.allGroups)
+        vm.confirmSave()
+        advanceUntilIdle()
+
+        val (written, confirm) = repository.creates.single()
+        assertTrue(confirm)
+        assertEquals("Libur Banjir", written.title)
+        assertEquals(LocalDate.of(2026, 12, 20), written.endDate)
+        assertTrue(written.allGroups)
+        assertEquals(written, (repository.previews.single() as ImpactAction.Create).draft)
+    }
+
+    @Test
+    fun `attendance that moved after the preview asks again, and the answer sends the same draft`() = runTest {
         val late = impact(held = listOf(present(5)))
         repository.writeAnswer = Resource.Success(WriteOutcome.NeedsConfirmation(late))
         val vm = started()
@@ -170,8 +212,15 @@ class EntryFormViewModelTest {
 
         vm.save()
         advanceUntilIdle()
+        assertEquals(late, vm.uiState.value.confirmation?.impact)
+        assertFalse(vm.uiState.value.isSaving)
 
-        assertEquals(late, vm.uiState.value.confirmation)
+        repository.writeAnswer = Resource.Success(WriteOutcome.Done(null))
+        vm.confirmSave()
+        advanceUntilIdle()
+
+        assertEquals(listOf(false, true), repository.creates.map { it.second })
+        assertEquals(repository.creates[0].first, repository.creates[1].first)
     }
 
     @Test
@@ -185,7 +234,38 @@ class EntryFormViewModelTest {
         advanceUntilIdle()
 
         assertTrue(repository.creates.isEmpty())
+        assertFalse(vm.uiState.value.isSaving)
         assertEquals(EntryFormEffect.ShowMessage(CalendarMessage.Resource(R.string.calendar_holiday_started)), effects.single())
+    }
+
+    @Test
+    fun `a failed preview frees the form and says why`() = runTest {
+        repository.impactAnswer = { Resource.Error("Masalah koneksi internet") }
+        val vm = started()
+        val effects = record(vm.effect)
+        vm.setTitle("Libur Banjir")
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isSaving)
+        assertTrue(vm.uiState.value.isEditable)
+        assertEquals(EntryFormEffect.ShowMessage(CalendarMessage.Text("Masalah koneksi internet")), effects.single())
+    }
+
+    @Test
+    fun `a failed save with no explanation falls back to our own words`() = runTest {
+        repository.writeAnswer = Resource.Error("")
+        val vm = started()
+        val effects = record(vm.effect)
+        vm.setKind(EntryKind.EVENT)
+        vm.setTitle("Class Meeting")
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isSaving)
+        assertEquals(EntryFormEffect.ShowMessage(CalendarMessage.Resource(R.string.calendar_form_load_failed)), effects.single())
     }
 
     // ---- the fields ----
@@ -212,6 +292,20 @@ class EntryFormViewModelTest {
 
         vm.setEndDate(LocalDate.of(2026, 12, 1))
         assertEquals(LocalDate.of(2026, 12, 24), vm.uiState.value.endDate)
+    }
+
+    @Test
+    fun `failed groups are said, and only they are read again`() = runTest {
+        repository.groups = Resource.Error("Masalah koneksi internet")
+        val vm = started()
+        assertEquals("Masalah koneksi internet", vm.uiState.value.groupsError)
+
+        repository.groups = Resource.Success(listOf(SISWA))
+        vm.retryGroups()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.groupsError)
+        assertEquals(listOf(SISWA), vm.uiState.value.groups)
     }
 
     // ---- editing ----
@@ -274,35 +368,44 @@ class EntryFormViewModelTest {
     }
 
     @Test
-    fun `a started holiday lets the title change but not its kind, dates or target`() = runTest {
-        repository.entry = { Resource.Success(semesterBreak.copy(startDate = TODAY, hasStarted = true)) }
+    fun `turning a Kegiatan into a Libur is previewed, with the target it now needs`() = runTest {
+        repository.entry = { Resource.Success(entry(id = "meeting", kind = EntryKind.EVENT, title = "Class Meeting")) }
+        val vm = started(entryId = "meeting")
+        vm.setKind(EntryKind.HOLIDAY)
+
+        vm.save()
+        advanceUntilIdle()
+
+        val changes = (repository.previews.single() as ImpactAction.Update).changes
+        assertEquals(EntryKind.HOLIDAY, changes.kind)
+        assertEquals(TargetChange(allGroups = true, groupIds = emptySet()), changes.target)
+    }
+
+    @Test
+    fun `turning a Libur into a Kegiatan is previewed too, since it lifts the holiday`() = runTest {
+        repository.entry = { Resource.Success(semesterBreak) }
         val vm = started(entryId = "break")
-
         vm.setKind(EntryKind.EVENT)
-        vm.setStartDate(TODAY.plusDays(3))
-        vm.setEndDate(TODAY.plusDays(9))
-        vm.setAllGroups(true)
-        vm.setGroup(GURU.id, true)
-        vm.setTitle("Libur Banjir Susulan")
 
-        val state = vm.uiState.value
-        assertTrue(state.isLocked)
-        assertEquals(EntryKind.HOLIDAY, state.kind)
-        assertEquals(TODAY, state.startDate)
-        assertFalse(state.allGroups)
-        assertEquals("Libur Banjir Susulan", state.title)
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(ImpactAction.Update("break", EntryChanges(kind = EntryKind.EVENT)), repository.previews.single())
     }
 
     @Test
     fun `an entry that cannot be read leaves the form unsavable with the reason`() = runTest {
         repository.entry = { Resource.Error("Data kalender tidak ditemukan (E-420003)") }
         val vm = started(entryId = "gone")
+        vm.setTitle("Judul")
 
         vm.save()
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.isReady)
         assertEquals("Data kalender tidak ditemukan (E-420003)", vm.uiState.value.loadError)
+        assertTrue(repository.previews.isEmpty())
+        assertTrue(repository.creates.isEmpty())
         assertTrue(repository.updates.isEmpty())
     }
 }

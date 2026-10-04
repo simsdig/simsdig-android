@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +25,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.theme.CustomTypography
@@ -180,7 +181,7 @@ private fun DayCell(
     ) {
         Box(
             modifier = Modifier
-                .sizeIn(minWidth = DAY_CIRCLE_SIZE, minHeight = DAY_CIRCLE_SIZE)
+                .squareAtLeast(DAY_CIRCLE_SIZE)
                 .clip(CircleShape)
                 .then(if (isSelected) Modifier.background(Primary) else Modifier),
             contentAlignment = Alignment.Center,
@@ -236,3 +237,15 @@ private val LEGEND_DOT_GAP = 6.dp
 
 /** How far a weekday label may shrink to stay on one line; scaled by the font size like any sp. */
 private val WEEKDAY_MIN_FONT_SIZE = 8.sp
+
+/**
+ * A square at least [min] on a side and as large as its content, so the circle drawn on it stays a
+ * circle when a large font makes the number taller than 40dp.
+ */
+private fun Modifier.squareAtLeast(min: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+    val side = maxOf(min.roundToPx(), placeable.width, placeable.height)
+    layout(side, side) {
+        placeable.place((side - placeable.width) / 2, (side - placeable.height) / 2)
+    }
+}

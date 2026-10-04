@@ -81,8 +81,7 @@ class CalendarApiServiceRequestTest {
 
         val body = sentBody()
         assertEquals("EVENT", body.getString("kind"))
-        assertFalse(body.has("target"))
-        assertFalse(body.has("description"))
+        assertEquals(setOf("kind", "title", "startDate", "endDate", "confirm"), body.keys().asSequence().toSet())
         assertEquals(TODAY.toString(), body.getString("startDate"))
     }
 

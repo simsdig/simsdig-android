@@ -143,7 +143,7 @@ class CalendarRepositoryImpl(
             map(response.body())
         } else {
             val raw = response.errorBody()?.string()
-            confirmationRequired(response.code(), raw)
+            confirmationRequired(raw)
                 ?.let { Resource.Success(WriteOutcome.NeedsConfirmation(it)) }
                 ?: Resource.Error(errorMessage(response.code(), raw))
         }
@@ -153,8 +153,8 @@ class CalendarRepositoryImpl(
         Resource.Error(e.message ?: CalendarErrors.UNEXPECTED_ERROR)
     }
 
-    private fun confirmationRequired(httpCode: Int, raw: String?): CalendarImpact? {
-        if (httpCode != HTTP_CONFLICT) return null
+    /** Recognised by its registry code alone: the status is transport metadata Core may normalise. */
+    private fun confirmationRequired(raw: String?): CalendarImpact? {
         val envelope = ApiErrorEnvelope.parse(raw)
         if (envelope.errors.none { ApiErrorCode.matches(it.code, CONFIRMATION_REQUIRED_CODE) }) return null
         return runCatching { gson.fromJson(raw, ConfirmationRequiredBody::class.java) }
@@ -175,7 +175,6 @@ class CalendarRepositoryImpl(
 
     private companion object {
         const val CACHE_TTL_MS = 2 * 60 * 1000L
-        const val HTTP_CONFLICT = 409
         const val CONFIRMATION_REQUIRED_CODE = "E-420010"
     }
 }

@@ -10,11 +10,11 @@ import com.android.feature.calendar.R
 import com.android.feature.calendar.domain.model.AttendanceStatus
 import com.android.feature.calendar.domain.model.CalendarEntry
 import com.android.feature.calendar.domain.model.EntryKind
-import com.android.feature.calendar.ui.util.CalendarFormat
+import com.android.feature.calendar.domain.model.StatusCount
 
 /*
- * How an entry and a status are named and coloured, in one place, so the dot in the grid, the badge
- * in the list and the badge in the sheet can never disagree.
+ * How an entry and a status are named and coloured, in one place, so the dot in the grid and the
+ * badge in the modal can never disagree.
  */
 
 @get:StringRes
@@ -24,7 +24,7 @@ internal val EntryKind.labelRes: Int
         EntryKind.EVENT -> R.string.calendar_kind_event
     }
 
-/** Figma "Calendar / Entry row": Libur in the Error tone, Kegiatan in the Primary tone. */
+/** Figma "Status badge": Libur in the Error tone, Kegiatan in the Primary tone. */
 internal val EntryKind.badgeTone: BadgeTone
     get() = when (this) {
         EntryKind.HOLIDAY -> BadgeTone.ERROR
@@ -53,19 +53,6 @@ internal val AttendanceStatus.labelRes: Int
         AttendanceStatus.ABSENT -> R.string.calendar_status_absent
     }
 
-/** Figma "Status badge" mapping: Hadir Success, Sakit Warning, Alfa Error, the declared ones Info. */
-internal val AttendanceStatus.badgeTone: BadgeTone
-    get() = when (this) {
-        AttendanceStatus.PRESENT -> BadgeTone.SUCCESS
-        AttendanceStatus.SICK -> BadgeTone.WARNING
-        AttendanceStatus.ABSENT -> BadgeTone.ERROR
-        AttendanceStatus.OFFICIAL_DUTY,
-        AttendanceStatus.DISPENSATION,
-        AttendanceStatus.LEAVE,
-        AttendanceStatus.EXCUSED,
-        -> BadgeTone.INFO
-    }
-
 /** "Semua", the group names joined, or a dash for a Libur that reaches nobody. Null on a Kegiatan. */
 @Composable
 internal fun CalendarEntry.targetText(): String? {
@@ -77,10 +64,14 @@ internal fun CalendarEntry.targetText(): String? {
     }
 }
 
-/** The entry row's second line: the range, plus " · target" for a Libur. */
+/** "Hadir 214, Dinas Luar 2, Izin 6, dan Sakit 9", as the design writes the counts in a sentence. */
 @Composable
-internal fun CalendarEntry.rangeWithTarget(): String {
-    val range = CalendarFormat.range(startDate, endDate)
-    val targetText = targetText() ?: return range
-    return stringResource(R.string.calendar_entry_with_target, range, targetText)
+internal fun countsText(counts: List<StatusCount>): String {
+    val items = counts.map { (status, count) -> stringResource(R.string.calendar_status_count, stringResource(status.labelRes), count) }
+    return when (items.size) {
+        0 -> ""
+        1 -> items.single()
+        2 -> stringResource(R.string.calendar_list_two, items[0], items[1])
+        else -> stringResource(R.string.calendar_list_last, items.dropLast(1).joinToString(", "), items.last())
+    }
 }

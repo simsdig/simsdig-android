@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundDefaultLight
@@ -36,19 +37,15 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.calendar.R
 import com.android.feature.calendar.ui.components.CalendarCard
 import com.android.feature.calendar.ui.components.CalendarTopBar
+import com.android.feature.calendar.ui.components.DateDialog
 import com.android.feature.calendar.ui.components.DeleteConfirmDialog
-import com.android.feature.calendar.ui.components.EntryDetailSheet
-import com.android.feature.calendar.ui.components.EntryRow
-import com.android.feature.calendar.ui.components.InsetDivider
 import com.android.feature.calendar.ui.components.MonthCalendarCard
-import com.android.feature.calendar.ui.components.SectionHeader
 import com.android.feature.calendar.ui.components.TextAction
-import com.android.feature.calendar.ui.util.CalendarFormat
 import java.time.LocalDate
 
 /**
- * Figma `Calendar / Android` (`Default`, `Date selected`, `Detail`, `Delete confirm`) and its
- * `View only` twin: the same screen, with the FAB, pencil and trash only for a manager.
+ * Figma `Calendar / Android` and its `View only` twin: the month, and the date modal a tap on a
+ * date with entries opens. The FAB, and the pencil and trash in the modal, are a manager's only.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,11 +57,10 @@ fun CalendarContent(
     onNextMonth: () -> Unit,
     onToday: () -> Unit,
     onRefresh: () -> Unit,
-    onOpenEntry: (String) -> Unit,
-    onCloseEntry: () -> Unit,
+    onCloseDialog: () -> Unit,
     onAddEntry: () -> Unit,
-    onEditEntry: () -> Unit,
-    onDeleteEntry: () -> Unit,
+    onEditEntry: (String) -> Unit,
+    onDeleteEntry: (String) -> Unit,
     onCancelDelete: () -> Unit,
     onConfirmDelete: () -> Unit,
     modifier: Modifier = Modifier,
@@ -108,79 +104,68 @@ fun CalendarContent(
                     onPreviousMonth = onPreviousMonth,
                     onNextMonth = onNextMonth,
                 )
-                SelectedDateSection(uiState = uiState, onOpenEntry = onOpenEntry, onRetry = onRefresh)
+                LoadState(uiState = uiState, onRetry = onRefresh)
             }
         }
     }
 
-    uiState.openEntry?.let { entry ->
-        EntryDetailSheet(
-            entry = entry,
-            canEdit = uiState.canManage,
-            canDelete = uiState.canDelete(entry),
-            onEdit = onEditEntry,
-            onDelete = onDeleteEntry,
-            onDismiss = onCloseEntry,
-        )
-    }
-
-    uiState.deletion?.let { deletion ->
-        DeleteConfirmDialog(
+    // The delete question replaces the date modal while it is asked; Batal brings the modal back.
+    val deletion = uiState.deletion
+    val dialogDate = uiState.dialogDate
+    when {
+        deletion != null -> DeleteConfirmDialog(
             entry = deletion.entry,
             impact = deletion.impact,
+            isDeleting = uiState.isDeleting,
             onCancel = onCancelDelete,
             onConfirm = onConfirmDelete,
         )
+        dialogDate != null -> DateDialog(
+            date = dialogDate,
+            entries = uiState.dialogEntries,
+            canChange = uiState::canChange,
+            onEdit = onEditEntry,
+            onDelete = onDeleteEntry,
+            onDismiss = onCloseDialog,
+        )
     }
 }
 
-/** Figma "Section / Selected date": the date as a section header over its entries. */
+/**
+ * The month's own status, under it: a spinner while the first read is out, and the failure with a
+ * retry when there is nothing to show. A month that loaded needs nothing here.
+ */
 @Composable
-private fun SelectedDateSection(uiState: CalendarUiState, onOpenEntry: (String) -> Unit, onRetry: () -> Unit) {
-    Column {
-        val date = CalendarFormat.dayWithWeekday(uiState.selectedDate)
-        SectionHeader(
-            text = if (uiState.isSelectedToday) stringResource(R.string.calendar_selected_date_today, date) else date,
-        )
-        CalendarCard {
-            when {
-                uiState.isLoading -> Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = LIST_PLACEHOLDER_HEIGHT),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = Primary)
-                }
+private fun LoadState(uiState: CalendarUiState, onRetry: () -> Unit) {
+    when {
+        uiState.isLoading -> Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = LOAD_STATE_HEIGHT),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator(color = Primary)
+        }
 
-                uiState.showError -> Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Spacing.md),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    ListNote(uiState.error ?: stringResource(R.string.calendar_load_failed))
-                    TextAction(label = stringResource(R.string.calendar_retry), onClick = onRetry)
-                }
-
-                uiState.selectedEntries.isEmpty() -> ListNote(
-                    text = stringResource(R.string.calendar_date_empty),
-                    modifier = Modifier.padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Spacing.md),
+        uiState.showError -> CalendarCard {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Spacing.md),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            ) {
+                Text(
+                    text = uiState.error ?: stringResource(R.string.calendar_load_failed),
+                    modifier = Modifier.fillMaxWidth(),
+                    style = CustomTypography.rowBody,
+                    color = TextSecondaryLight,
+                    textAlign = TextAlign.Center,
                 )
-
-                else -> uiState.selectedEntries.forEachIndexed { index, entry ->
-                    if (index > 0) InsetDivider()
-                    EntryRow(entry = entry, onClick = { onOpenEntry(entry.id) })
-                }
+                TextAction(label = stringResource(R.string.calendar_retry), onClick = onRetry)
             }
         }
     }
-}
-
-@Composable
-private fun ListNote(text: String, modifier: Modifier = Modifier) {
-    Text(text = text, modifier = modifier.fillMaxWidth(), style = CustomTypography.rowBody, color = TextSecondaryLight)
 }
 
 /** Figma "FAB / Add": 56dp, radius 16, primaryContainer with a brand plus and the md shadow. */
@@ -197,6 +182,6 @@ private fun AddFab(onClick: () -> Unit) {
     }
 }
 
-/** Room under the last row so the FAB never covers it. */
+/** Room under the month so the FAB never covers it. */
 private val FAB_CLEARANCE = 88.dp
-private val LIST_PLACEHOLDER_HEIGHT = 120.dp
+private val LOAD_STATE_HEIGHT = 120.dp

@@ -55,8 +55,8 @@ import java.time.LocalDate
 
 /**
  * Figma `Form` and `Edit`: a full screen on bg/surface with a close button and "Simpan" in the top
- * bar, then the kind, the title, the dates, the description and, for a Libur, "Berlaku untuk".
- * The `Confirm` dialog rides on top when the save needs the manager's yes.
+ * bar, then the kind, the title, the dates and, for a Libur, "Berlaku untuk". The `Confirm` dialog
+ * rides on top when the save needs the manager's yes.
  */
 @Composable
 fun EntryFormContent(
@@ -65,7 +65,6 @@ fun EntryFormContent(
     onSave: () -> Unit,
     onKindChange: (EntryKind) -> Unit,
     onTitleChange: (String) -> Unit,
-    onDescriptionChange: (String) -> Unit,
     onStartDateChange: (LocalDate) -> Unit,
     onEndDateChange: (LocalDate) -> Unit,
     onAllGroupsChange: (Boolean) -> Unit,
@@ -89,7 +88,7 @@ fun EntryFormContent(
         ) {
             if (uiState.isSaving) {
                 Box(modifier = Modifier.size(SAVE_SLOT_SIZE), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(modifier = Modifier.size(PROGRESS_SIZE), color = Primary, strokeWidth = 2.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(PROGRESS_SIZE), color = Primary, strokeWidth = PROGRESS_STROKE)
                 }
             } else {
                 TextAction(label = stringResource(R.string.calendar_save), onClick = onSave, enabled = uiState.isReady)
@@ -104,7 +103,6 @@ fun EntryFormContent(
                 uiState = uiState,
                 onKindChange = onKindChange,
                 onTitleChange = onTitleChange,
-                onDescriptionChange = onDescriptionChange,
                 onStartDateChange = onStartDateChange,
                 onEndDateChange = onEndDateChange,
                 onAllGroupsChange = onAllGroupsChange,
@@ -114,8 +112,8 @@ fun EntryFormContent(
         }
     }
 
-    uiState.confirmation?.let { impact ->
-        SaveConfirmDialog(impact = impact, onCancel = onCancelConfirmation, onConfirm = onConfirmSave)
+    uiState.confirmation?.let { pending ->
+        SaveConfirmDialog(impact = pending.impact, onCancel = onCancelConfirmation, onConfirm = onConfirmSave)
     }
 }
 
@@ -124,14 +122,13 @@ private fun FormFields(
     uiState: EntryFormUiState,
     onKindChange: (EntryKind) -> Unit,
     onTitleChange: (String) -> Unit,
-    onDescriptionChange: (String) -> Unit,
     onStartDateChange: (LocalDate) -> Unit,
     onEndDateChange: (LocalDate) -> Unit,
     onAllGroupsChange: (Boolean) -> Unit,
     onGroupChange: (String, Boolean) -> Unit,
     onRetryGroups: () -> Unit,
 ) {
-    val locked = uiState.isLocked
+    val editable = uiState.isEditable
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -141,45 +138,30 @@ private fun FormFields(
             .padding(start = Spacing.md, end = Spacing.md, top = Spacing.xs, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        if (locked) {
-            Text(
-                text = stringResource(R.string.calendar_form_started_hint),
-                style = CustomTypography.rowBody,
-                color = TextSecondaryLight,
-            )
-        }
-        KindSelector(selected = uiState.kind, enabled = !locked, onSelect = onKindChange)
+        KindSelector(selected = uiState.kind, enabled = editable, onSelect = onKindChange)
         TextInputField(
             value = uiState.title,
             onValueChange = onTitleChange,
             label = stringResource(R.string.calendar_form_title_label),
             isError = uiState.showTitleError,
             errorMessage = stringResource(R.string.calendar_form_title_required).takeIf { uiState.showTitleError },
+            enabled = editable,
         )
         DateField(
             label = stringResource(R.string.calendar_form_start_label),
             date = uiState.startDate,
-            enabled = !locked,
             onDateChange = onStartDateChange,
         )
         DateField(
             label = stringResource(R.string.calendar_form_end_label),
             date = uiState.endDate,
-            enabled = !locked,
             minDate = uiState.startDate,
             onDateChange = onEndDateChange,
-        )
-        TextInputField(
-            value = uiState.description,
-            onValueChange = onDescriptionChange,
-            label = stringResource(R.string.calendar_form_description_label),
-            singleLine = false,
-            minLines = DESCRIPTION_MIN_LINES,
         )
         if (uiState.showTarget) {
             TargetSection(
                 uiState = uiState,
-                enabled = !locked,
+                enabled = editable,
                 onAllGroupsChange = onAllGroupsChange,
                 onGroupChange = onGroupChange,
                 onRetryGroups = onRetryGroups,
@@ -206,9 +188,6 @@ private fun KindSelector(selected: EntryKind, enabled: Boolean, onSelect: (Entry
                     inactiveContainerColor = BackgroundPaperLight,
                     inactiveContentColor = TextPrimaryLight,
                     inactiveBorderColor = InputBorderLight,
-                    disabledActiveContainerColor = Primary16,
-                    disabledActiveContentColor = Primary,
-                    disabledActiveBorderColor = InputBorderLight,
                 ),
                 icon = {
                     if (kind == selected) {
@@ -227,38 +206,28 @@ private fun KindSelector(selected: EntryKind, enabled: Boolean, onSelect: (Entry
 }
 
 /**
- * Figma "Date field": the shared [DatePickerField], showing "Rabu, 16 Desember 2026". A locked one
- * is a disabled field with the same look, since the picker field cannot be disabled.
+ * Figma "Date field": the shared [DatePickerField], showing "Rabu, 16 Desember 2026". The picker
+ * answers in the device locale's digits, which [parsePickedDate] reads back.
  */
 @Composable
-private fun DateField(
-    label: String,
-    date: LocalDate,
-    enabled: Boolean,
-    onDateChange: (LocalDate) -> Unit,
-    minDate: LocalDate? = null,
-) {
-    val shown = CalendarFormat.dayWithWeekday(date)
-    if (enabled) {
-        DatePickerField(
-            label = label,
-            value = shown,
-            onDateSelected = { picked -> LocalDate.parse(picked).let(onDateChange) },
-            initialDate = date.toString(),
-            minDate = minDate?.toString(),
-        )
-    } else {
-        TextInputField(
-            value = shown,
-            onValueChange = {},
-            label = label,
-            enabled = false,
-            readOnly = true,
-            trailingIcon = {
-                Icon(painter = painterResource(R.drawable.ic_ph_calendar_blank), contentDescription = null)
-            },
-        )
-    }
+private fun DateField(label: String, date: LocalDate, onDateChange: (LocalDate) -> Unit, minDate: LocalDate? = null) {
+    DatePickerField(
+        label = label,
+        value = CalendarFormat.dayWithWeekday(date),
+        onDateSelected = { picked -> parsePickedDate(picked)?.let(onDateChange) },
+        initialDate = date.toString(),
+        minDate = minDate?.toString(),
+    )
+}
+
+/**
+ * `yyyy-MM-dd` from [DatePickerField], which formats with the device locale: an Arabic or Persian
+ * locale writes its own digits there, so each digit is read by its value before parsing.
+ */
+internal fun parsePickedDate(picked: String): LocalDate? {
+    val ascii = picked.map { char -> if (Character.isDigit(char)) Character.forDigit(Character.digit(char, 10), 10) else char }
+        .joinToString("")
+    return runCatching { LocalDate.parse(ascii) }.getOrNull()
 }
 
 /** Figma "Chip group / Berlaku untuk": Semua, then every targetable group, then the hint. */
@@ -298,7 +267,7 @@ private fun TargetSection(
                         .heightIn(min = OPTION_HEIGHT),
                     contentAlignment = Alignment.Center,
                 ) {
-                    CircularProgressIndicator(modifier = Modifier.size(PROGRESS_SIZE), color = Primary, strokeWidth = 2.dp)
+                    CircularProgressIndicator(modifier = Modifier.size(PROGRESS_SIZE), color = Primary, strokeWidth = PROGRESS_STROKE)
                 }
                 uiState.groupsError != null -> Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -379,7 +348,7 @@ private fun formTitle(uiState: EntryFormUiState): Int = when {
     else -> R.string.calendar_form_edit_holiday_title
 }
 
-private const val DESCRIPTION_MIN_LINES = 5
 private val OPTION_HEIGHT = 48.dp
 private val PROGRESS_SIZE = 24.dp
+private val PROGRESS_STROKE = 2.dp
 private val SAVE_SLOT_SIZE = 48.dp

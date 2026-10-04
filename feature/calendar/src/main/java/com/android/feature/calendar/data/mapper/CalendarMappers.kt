@@ -34,7 +34,6 @@ object CalendarMappers {
             id = entryId,
             kind = entryKind,
             title = title?.trim().orEmpty(),
-            description = description?.trim()?.takeIf { it.isNotEmpty() },
             startDate = start,
             endDate = end,
             target = if (entryKind == EntryKind.HOLIDAY) target.toDomain() else null,
@@ -68,7 +67,6 @@ object CalendarMappers {
     fun EntryDraft.toCreateRequest(confirm: Boolean? = null): CreateEntryRequest = CreateEntryRequest(
         kind = kind.name,
         title = title.trim(),
-        description = description.trim().takeIf { it.isNotEmpty() },
         startDate = startDate.format(ISO_DATE),
         endDate = endDate.format(ISO_DATE),
         target = if (kind == EntryKind.HOLIDAY) {
@@ -82,7 +80,6 @@ object CalendarMappers {
     fun EntryChanges.toUpdateRequest(confirm: Boolean? = null): UpdateEntryRequest = UpdateEntryRequest(
         kind = kind?.name,
         title = title,
-        description = description,
         startDate = startDate?.format(ISO_DATE),
         endDate = endDate?.format(ISO_DATE),
         target = target?.let { CalendarTargetRequest(allGroups = it.allGroups, groupIds = it.groupIds.sorted()) },

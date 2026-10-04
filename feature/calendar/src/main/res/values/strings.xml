@@ -8,37 +8,31 @@
     <string name="calendar_next_month">Bulan berikutnya</string>
     <string name="calendar_kind_holiday">Libur</string>
     <string name="calendar_kind_event">Kegiatan</string>
-    <string name="calendar_selected_date_today">%1$s · Hari ini</string>
-    <string name="calendar_date_empty">Tidak ada libur atau kegiatan di tanggal ini.</string>
     <string name="calendar_load_failed">Gagal memuat kalender</string>
     <string name="calendar_retry">Coba lagi</string>
     <string name="calendar_add">Tambah ke kalender</string>
-    <string name="calendar_entry_with_target">%1$s · %2$s</string>
-    <string name="calendar_target_all">Semua</string>
-    <string name="calendar_target_none">-</string>
     <string name="calendar_saved">Tersimpan di kalender</string>
     <string name="calendar_deleted">Dihapus dari kalender</string>
 
-    <!-- Detail sheet -->
-    <string name="calendar_detail_date">Tanggal</string>
-    <string name="calendar_detail_applies_to">Berlaku untuk</string>
+    <!-- Date modal -->
+    <string name="calendar_close">Tutup</string>
+    <string name="calendar_applies_to">Berlaku untuk: %1$s</string>
+    <string name="calendar_target_all">Semua</string>
+    <string name="calendar_target_none">-</string>
     <string name="calendar_edit">Ubah</string>
     <string name="calendar_delete">Hapus</string>
 
     <!-- Dialogs -->
     <string name="calendar_cancel">Batal</string>
     <string name="calendar_save">Simpan</string>
-    <string name="calendar_delete_holiday_title">Hapus libur?</string>
-    <string name="calendar_delete_event_title">Hapus kegiatan?</string>
-    <string name="calendar_delete_holiday_all">Semua kelompok kembali wajib presensi di tanggal itu.</string>
-    <string name="calendar_delete_holiday_all_range">Semua kelompok kembali wajib presensi di tanggal-tanggal itu.</string>
-    <string name="calendar_delete_holiday_groups">%1$s kembali wajib presensi di tanggal itu.</string>
-    <string name="calendar_delete_holiday_groups_range">%1$s kembali wajib presensi di tanggal-tanggal itu.</string>
+    <string name="calendar_delete_holiday_title">Hapus libur ini?</string>
+    <string name="calendar_delete_event_title">Hapus kegiatan ini?</string>
+    <string name="calendar_delete_body">%1$s, %2$s, akan dihapus dari kalender.</string>
     <string name="calendar_confirm_title_today">Simpan libur hari ini?</string>
     <string name="calendar_confirm_title">Simpan perubahan libur?</string>
-    <string name="calendar_confirm_held_today">Status presensi berikut akan dihapus karena hari ini jadi libur.</string>
-    <string name="calendar_confirm_held">Status presensi berikut akan dihapus karena tanggalnya jadi libur.</string>
-    <string name="calendar_confirm_starts_today">Libur untuk hari ini tidak bisa dibatalkan setelah disimpan.</string>
+    <string name="calendar_confirm_held_today">Status presensi hari ini akan dihapus: %1$s orang.</string>
+    <string name="calendar_confirm_held">Status presensi di tanggal itu akan dihapus: %1$s orang.</string>
+    <string name="calendar_confirm_starts_today">Libur ini tidak bisa dibatalkan setelah disimpan.</string>
     <!-- Indonesian has a single plural form; plurals keep the count next to its noun for lint and translators. -->
     <plurals name="calendar_impact_released">
         <item quantity="other">%1$d orang dihitung ulang presensinya, %2$d di antaranya jadi Alfa.</item>
@@ -46,9 +40,11 @@
     <plurals name="calendar_impact_released_no_absent">
         <item quantity="other">%1$d orang dihitung ulang presensinya.</item>
     </plurals>
-    <plurals name="calendar_impact_people">
-        <item quantity="other">%1$d orang</item>
-    </plurals>
+    <!-- One status and its count inside a list, "Hadir 214". -->
+    <string name="calendar_status_count">%1$s %2$d</string>
+    <!-- Joining a list the Indonesian way: "A dan B", "A, B, dan C". -->
+    <string name="calendar_list_two">%1$s dan %2$s</string>
+    <string name="calendar_list_last">%1$s, dan %2$s</string>
     <!-- The server's own wording for E-420009, shown when a preview already says the save would be refused. -->
     <string name="calendar_holiday_started">Libur yang sudah dimulai tidak bisa dibatalkan</string>
 
@@ -60,10 +56,8 @@
     <string name="calendar_form_title_label">Judul</string>
     <string name="calendar_form_start_label">Tanggal mulai</string>
     <string name="calendar_form_end_label">Tanggal selesai</string>
-    <string name="calendar_form_description_label">Keterangan (opsional)</string>
     <string name="calendar_form_applies_label">Berlaku untuk</string>
     <string name="calendar_form_applies_hint">Diambil dari kelompok presensi yang ikut hari libur kalender sekolah. Bisa pilih lebih dari satu.</string>
-    <string name="calendar_form_started_hint">Libur ini sudah dimulai, jadi hanya judul dan keterangan yang bisa diubah.</string>
     <string name="calendar_form_title_required">Judul wajib diisi</string>
     <string name="calendar_form_target_required">Pilih Semua atau minimal satu kelompok</string>
     <string name="calendar_form_groups_failed">Gagal memuat kelompok presensi</string>

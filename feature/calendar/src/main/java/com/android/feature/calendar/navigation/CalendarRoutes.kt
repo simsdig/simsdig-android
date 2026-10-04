@@ -17,9 +17,6 @@ object CalendarRoutes {
     /** Set on the calendar's back stack entry by the form after a save: the saved entry's first date. */
     const val SAVED_DATE_KEY = "calendar_saved_date"
 
-    fun calendar(date: LocalDate? = null): String =
-        if (date == null) CALENDAR_BASE else "$CALENDAR_BASE?$DATE_ARG=$date"
-
     fun entryForm(entryId: String?, date: LocalDate): String =
         "$CALENDAR_BASE/form?$DATE_ARG=$date" + if (entryId != null) "&$ENTRY_ID_ARG=$entryId" else ""
 

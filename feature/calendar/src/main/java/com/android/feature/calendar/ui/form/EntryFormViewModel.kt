@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.feature.calendar.R
 import com.android.feature.calendar.domain.model.CalendarEntry
+import com.android.feature.calendar.domain.model.EntryDraft
 import com.android.feature.calendar.domain.model.EntryKind
 import com.android.feature.calendar.domain.model.ImpactAction
 import com.android.feature.calendar.domain.model.TargetGroup
@@ -50,48 +51,27 @@ class EntryFormViewModel(
         loadGroups()
     }
 
-    fun setKind(kind: EntryKind) {
-        if (_uiState.value.isLocked) return
-        _uiState.update { it.copy(kind = kind, showTargetError = false) }
-    }
+    fun setKind(kind: EntryKind) = edit { it.copy(kind = kind, showTargetError = false) }
 
-    fun setTitle(title: String) {
-        _uiState.update { it.copy(title = title.take(TITLE_MAX_LENGTH), showTitleError = false) }
-    }
-
-    fun setDescription(description: String) {
-        _uiState.update { it.copy(description = description.take(DESCRIPTION_MAX_LENGTH)) }
-    }
+    fun setTitle(title: String) = edit { it.copy(title = title.take(TITLE_MAX_LENGTH), showTitleError = false) }
 
     /** A start after the end pulls the end along, so the range is never backwards. */
-    fun setStartDate(date: LocalDate) {
-        if (_uiState.value.isLocked) return
-        _uiState.update { it.copy(startDate = date, endDate = maxOf(date, it.endDate)) }
-    }
+    fun setStartDate(date: LocalDate) = edit { it.copy(startDate = date, endDate = maxOf(date, it.endDate)) }
 
-    fun setEndDate(date: LocalDate) {
-        if (_uiState.value.isLocked) return
-        _uiState.update { it.copy(endDate = maxOf(date, it.startDate)) }
-    }
+    fun setEndDate(date: LocalDate) = edit { it.copy(endDate = maxOf(date, it.startDate)) }
 
     /** Semua and the groups exclude each other: ticking Semua clears the groups. */
-    fun setAllGroups(checked: Boolean) {
-        if (_uiState.value.isLocked) return
-        _uiState.update {
-            it.copy(allGroups = checked, groupIds = if (checked) emptySet() else it.groupIds, showTargetError = false)
-        }
+    fun setAllGroups(checked: Boolean) = edit {
+        it.copy(allGroups = checked, groupIds = if (checked) emptySet() else it.groupIds, showTargetError = false)
     }
 
     /** Ticking a group leaves Semua. */
-    fun setGroup(groupId: String, checked: Boolean) {
-        if (_uiState.value.isLocked) return
-        _uiState.update {
-            it.copy(
-                allGroups = false,
-                groupIds = if (checked) it.groupIds + groupId else it.groupIds - groupId,
-                showTargetError = false,
-            )
-        }
+    fun setGroup(groupId: String, checked: Boolean) = edit {
+        it.copy(
+            allGroups = false,
+            groupIds = if (checked) it.groupIds + groupId else it.groupIds - groupId,
+            showTargetError = false,
+        )
     }
 
     fun retryLoad() {
@@ -104,48 +84,54 @@ class EntryFormViewModel(
     /**
      * "Simpan". A change that can move somebody's holiday is previewed first: the confirmation is
      * shown only when the preview asks for it, and a save the server would refuse is explained
-     * instead of sent. Anything else is saved straight away.
+     * instead of sent. Anything else is saved straight away. The draft is taken once, here, and is
+     * what gets previewed, confirmed and written.
      */
     fun save() {
         val state = _uiState.value
-        if (state.isSaving || !state.isReady) return
+        if (!state.isEditable) return
         val titleMissing = state.title.isBlank()
         val targetMissing = state.kind == EntryKind.HOLIDAY && !state.draft.hasTarget
         if (titleMissing || targetMissing) {
             _uiState.update { it.copy(showTitleError = titleMissing, showTargetError = targetMissing) }
             return
         }
+        val draft = state.draft
         val original = state.original
-        val changes = original?.let { state.draft.changesFrom(it) }
+        val changes = original?.let { draft.changesFrom(it) }
         if (changes != null && changes.isEmpty) {
             _effect.trySend(EntryFormEffect.Close)
             return
         }
         val action = when {
-            original == null -> ImpactAction.Create(state.draft).takeIf { state.kind == EntryKind.HOLIDAY }
-            changes != null && changes.movesDates && (state.kind == EntryKind.HOLIDAY || original.kind == EntryKind.HOLIDAY) ->
+            original == null -> ImpactAction.Create(draft).takeIf { draft.kind == EntryKind.HOLIDAY }
+            changes != null && changes.movesDates && (draft.kind == EntryKind.HOLIDAY || original.kind == EntryKind.HOLIDAY) ->
                 ImpactAction.Update(original.id, changes)
             else -> null
         }
-        if (action == null) write(confirm = false) else preview(action)
+        _uiState.update { it.copy(isSaving = true) }
+        if (action == null) write(draft, confirm = false) else preview(action, draft)
     }
 
-    /** "Simpan" in the confirmation: the manager accepted the impact. */
+    /** "Simpan" in the confirmation: the manager accepted the impact of the draft they were shown. */
     fun confirmSave() {
-        _uiState.update { it.copy(confirmation = null) }
-        write(confirm = true)
+        val state = _uiState.value
+        val pending = state.confirmation ?: return
+        if (state.isSaving) return
+        _uiState.update { it.copy(confirmation = null, isSaving = true) }
+        write(pending.draft, confirm = true)
     }
 
     /** "Batal" in the confirmation: back to the form, everything as it was filled. */
     fun cancelConfirmation() {
+        if (_uiState.value.isSaving) return
         _uiState.update { it.copy(confirmation = null) }
     }
 
-    private fun preview(action: ImpactAction) {
+    private fun preview(action: ImpactAction, draft: EntryDraft) {
         viewModelScope.launch {
             previewImpact(action).collect { result ->
                 when (result) {
-                    is Resource.Loading -> _uiState.update { it.copy(isSaving = true) }
                     is Resource.Success -> {
                         val impact = result.data ?: return@collect
                         when {
@@ -153,8 +139,10 @@ class EntryFormViewModel(
                                 _uiState.update { it.copy(isSaving = false) }
                                 showMessage(CalendarMessage.Resource(R.string.calendar_holiday_started))
                             }
-                            impact.requiresConfirmation -> _uiState.update { it.copy(isSaving = false, confirmation = impact) }
-                            else -> write(confirm = false)
+                            impact.requiresConfirmation -> _uiState.update {
+                                it.copy(isSaving = false, confirmation = PendingSave(impact, draft))
+                            }
+                            else -> write(draft, confirm = false)
                         }
                     }
                     is Resource.Error -> {
@@ -167,22 +155,19 @@ class EntryFormViewModel(
         }
     }
 
-    private fun write(confirm: Boolean) {
-        val state = _uiState.value
+    private fun write(draft: EntryDraft, confirm: Boolean) {
+        val original = _uiState.value.original
         viewModelScope.launch {
-            saveEntry(state.original, state.draft, confirm).collect { result ->
+            saveEntry(original, draft, confirm).collect { result ->
                 when (result) {
-                    is Resource.Loading -> _uiState.update { it.copy(isSaving = true) }
                     is Resource.Success -> when (val outcome = result.data) {
                         // Attendance moved between the preview and the save: ask again, with the
-                        // numbers the server just measured.
+                        // numbers the server just measured, about the same draft.
                         is WriteOutcome.NeedsConfirmation -> _uiState.update {
-                            it.copy(isSaving = false, confirmation = outcome.impact)
+                            it.copy(isSaving = false, confirmation = PendingSave(outcome.impact, draft))
                         }
-                        is WriteOutcome.Done -> {
-                            _uiState.update { it.copy(isSaving = false) }
-                            _effect.trySend(EntryFormEffect.Saved(outcome.entry?.startDate ?: state.startDate))
-                        }
+                        // isSaving stays up: the form is closing, and must not take another tap.
+                        is WriteOutcome.Done -> _effect.trySend(EntryFormEffect.Saved(outcome.entry?.startDate ?: draft.startDate))
                         null -> _uiState.update { it.copy(isSaving = false) }
                     }
                     is Resource.Error -> {
@@ -193,6 +178,11 @@ class EntryFormViewModel(
                 }
             }
         }
+    }
+
+    private fun edit(transform: (EntryFormUiState) -> EntryFormUiState) {
+        if (!_uiState.value.isEditable) return
+        _uiState.update(transform)
     }
 
     private fun loadEntry() {
@@ -232,7 +222,6 @@ class EntryFormViewModel(
             loadError = null,
             kind = entry.kind,
             title = entry.title,
-            description = entry.description.orEmpty(),
             startDate = entry.startDate,
             endDate = entry.endDate,
             // A Kegiatan has no target; should it become a Libur, it starts from Semua as a new one does.
@@ -246,10 +235,8 @@ class EntryFormViewModel(
      * A group the entry targets stays allowed after it stops following the school calendar, but it
      * no longer comes back from target-groups. It is kept in the list so it can still be unticked.
      */
-    private fun withOriginalGroups(
-        groups: List<TargetGroup>,
-        original: CalendarEntry?,
-    ) = groups + original?.target?.groups.orEmpty().filter { kept -> groups.none { it.id == kept.id } }
+    private fun withOriginalGroups(groups: List<TargetGroup>, original: CalendarEntry?) =
+        groups + original?.target?.groups.orEmpty().filter { kept -> groups.none { it.id == kept.id } }
 
     private fun showMessage(message: CalendarMessage) {
         _effect.trySend(EntryFormEffect.ShowMessage(message))
@@ -263,8 +250,7 @@ class EntryFormViewModel(
     }
 
     private companion object {
-        // The server's limits (`calendarTitle`, `calendarDescription`); typing past them is stopped here.
+        /** Core's `calendarTitle` limit; typing past it is stopped here. */
         const val TITLE_MAX_LENGTH = 255
-        const val DESCRIPTION_MAX_LENGTH = 1000
     }
 }

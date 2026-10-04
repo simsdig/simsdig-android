@@ -6,8 +6,6 @@ import java.time.LocalDate
 data class EntryDraft(
     val kind: EntryKind,
     val title: String,
-    /** Blank means none. */
-    val description: String,
     val startDate: LocalDate,
     val endDate: LocalDate,
     /** Semua. Ignored on a Kegiatan. */
@@ -19,8 +17,8 @@ data class EntryDraft(
 
     /**
      * What a PATCH has to send to turn [original] into this draft: only the fields that differ,
-     * since the server merges the request over what it stores. A cleared description travels as an
-     * empty string — a null would not reach the server at all.
+     * since the server merges the request over what it stores and decides from them whether
+     * anybody's holiday moves.
      */
     fun changesFrom(original: CalendarEntry): EntryChanges {
         val kindChanged = kind != original.kind
@@ -34,7 +32,6 @@ data class EntryDraft(
         return EntryChanges(
             kind = kind.takeIf { kindChanged },
             title = title.trim().takeIf { it != original.title },
-            description = description.trim().takeIf { it != original.description.orEmpty() },
             startDate = startDate.takeIf { it != original.startDate },
             endDate = endDate.takeIf { it != original.endDate },
             target = if (targetChanged) TargetChange(allGroups, if (allGroups) emptySet() else groupIds) else null,
@@ -48,18 +45,16 @@ data class TargetChange(val allGroups: Boolean, val groupIds: Set<String>)
 data class EntryChanges(
     val kind: EntryKind? = null,
     val title: String? = null,
-    val description: String? = null,
     val startDate: LocalDate? = null,
     val endDate: LocalDate? = null,
     val target: TargetChange? = null,
 ) {
     val isEmpty: Boolean
-        get() = kind == null && title == null && description == null &&
-            startDate == null && endDate == null && target == null
+        get() = kind == null && title == null && startDate == null && endDate == null && target == null
 
     /**
-     * Whether the change can move anybody's holiday. A title or description edit cannot, which is
-     * why the server moves nobody for it (rule 25) and the app asks no preview first.
+     * Whether the change can move anybody's holiday. A title edit cannot, which is why the server
+     * moves nobody for it (rule 25) and the app asks no preview first.
      */
     val movesDates: Boolean
         get() = kind != null || startDate != null || endDate != null || target != null

@@ -22,14 +22,13 @@ data class CalendarEntry(
     val id: String,
     val kind: EntryKind,
     val title: String,
-    val description: String?,
     val startDate: LocalDate,
     val endDate: LocalDate,
     /** Null on a Kegiatan, which has no target. */
     val target: EntryTarget?,
     /**
-     * Whether the Libur has already started for anybody (rules 20 to 22). Its dates, target and
-     * kind can then no longer change, and it can no longer be deleted. Always false on a Kegiatan.
+     * Whether the Libur has already started for anybody (rules 20 to 22). The design then offers
+     * neither a change nor a delete for it. Always false on a Kegiatan.
      */
     val hasStarted: Boolean,
 ) {

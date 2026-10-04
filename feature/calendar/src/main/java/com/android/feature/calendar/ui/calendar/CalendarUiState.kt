@@ -18,26 +18,28 @@ data class CalendarUiState(
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val error: String? = null,
-    /** Holds `manage:school-calendar`: the FAB, the pencil and the trash. */
+    /** Holds `manage:school-calendar`: the FAB, and the pencil and trash in the date modal. */
     val canManage: Boolean = false,
-    /** The entry whose detail sheet is open. */
-    val openEntry: CalendarEntry? = null,
-    /** The delete waiting for the manager's answer. */
+    /** The date whose modal is open, listing its entries. */
+    val dialogDate: LocalDate? = null,
+    /** The delete waiting for the manager's answer. The date modal hides behind it. */
     val deletion: PendingDeletion? = null,
     /** A delete preview or the delete itself is in flight. */
     val isDeleting: Boolean = false,
 ) {
-    val kindsByDate: Map<LocalDate, Set<EntryKind>> get() = kindsByDate(entries, month)
+    val kindsByDate: Map<LocalDate, Set<EntryKind>> by lazy { kindsByDate(entries, month) }
 
-    val selectedEntries: List<CalendarEntry> get() = entriesOn(entries, selectedDate)
+    /** The entries the open modal lists, followed live so a delete or a refresh shows at once. */
+    val dialogEntries: List<CalendarEntry> by lazy { dialogDate?.let { entriesOn(entries, it) }.orEmpty() }
 
-    val isSelectedToday: Boolean get() = selectedDate == today
-
-    /** Nothing to show and the load failed: the list area says so and offers a retry. */
+    /** Nothing to show and the load failed: the area under the month says so and offers a retry. */
     val showError: Boolean get() = !isLoading && error != null && entries.isEmpty()
 
-    /** A Libur that has started can no longer be deleted (rules 20 to 22), so it has no trash. */
-    fun canDelete(entry: CalendarEntry): Boolean = canManage && !entry.hasStarted
+    /**
+     * A Libur that has started can no longer be changed or deleted from the app (the design draws it
+     * like the view-only modal), and a Kegiatan or a Libur still ahead can.
+     */
+    fun canChange(entry: CalendarEntry): Boolean = canManage && !entry.hasStarted
 }
 
 /** The confirmation of a delete. [impact] is null for a Kegiatan, which moves nobody. */

@@ -4,36 +4,30 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
 import com.android.core.designsystem.theme.BackgroundBodySolid
-import com.android.core.designsystem.theme.BorderRadius
 import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.Spacing
-import com.android.feature.calendar.domain.model.CalendarImpact
 import com.android.feature.calendar.ui.calendar.CalendarContent
 import com.android.feature.calendar.ui.calendar.CalendarUiState
+import com.android.feature.calendar.ui.calendar.PendingDeletion
+import com.android.feature.calendar.ui.components.DateDialogCard
 import com.android.feature.calendar.ui.components.DeleteConfirmCard
-import com.android.feature.calendar.ui.components.EntryDetailContent
 import com.android.feature.calendar.ui.components.SaveConfirmCard
-import com.android.feature.calendar.ui.components.SheetDragHandle
 import com.android.feature.calendar.ui.form.EntryFormContent
 import com.android.feature.calendar.ui.form.EntryFormUiState
 
 /*
  * One preview per Figma frame of `Calendar / Android` and `Calendar / Android / View only`, plus the
- * states the design leaves to the code, each in light and dark. Sheets and dialogs live in windows of
- * their own, which a preview does not draw, so they are laid over the screen in place: the same
- * content composables, over the same 32 % scrim.
+ * states the design leaves to the code, each in light and dark. Dialogs live in windows of their
+ * own, which a preview does not draw, so they are laid over the screen in place: the same card
+ * composables, over the same 32 % scrim.
  */
 
 @Preview(name = "Light", widthDp = 412, heightDp = 915, showBackground = true)
@@ -59,40 +53,66 @@ private fun PreviewFrame(content: @Composable BoxScope.() -> Unit) {
     }
 }
 
+/** The screen with its date modal or delete question drawn in place, as the state asks. */
 @Composable
-private fun CalendarPreview(state: CalendarUiState, overlay: (@Composable BoxScope.() -> Unit)? = null) {
+private fun CalendarPreview(state: CalendarUiState) {
     PreviewFrame {
-        // The sheet and the dialog are drawn by the overlay, not by their windows.
         CalendarContent(
-            uiState = state.copy(openEntry = null, deletion = null),
+            uiState = state.copy(dialogDate = null, deletion = null),
             onBack = {},
             onSelectDate = {},
             onPreviousMonth = {},
             onNextMonth = {},
             onToday = {},
             onRefresh = {},
-            onOpenEntry = {},
-            onCloseEntry = {},
+            onCloseDialog = {},
             onAddEntry = {},
             onEditEntry = {},
             onDeleteEntry = {},
             onCancelDelete = {},
             onConfirmDelete = {},
         )
-        overlay?.let { Scrim(it) }
+        val deletion = state.deletion
+        val dialogDate = state.dialogDate
+        when {
+            deletion != null -> Scrim {
+                DeleteConfirmCard(
+                    entry = deletion.entry,
+                    impact = deletion.impact,
+                    isDeleting = state.isDeleting,
+                    onCancel = {},
+                    onConfirm = {},
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = Spacing.xxxxl),
+                )
+            }
+            dialogDate != null -> Scrim {
+                DateDialogCard(
+                    date = dialogDate,
+                    entries = state.dialogEntries,
+                    canChange = state::canChange,
+                    onEdit = {},
+                    onDelete = {},
+                    onClose = {},
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = Spacing.xl),
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun FormPreview(state: EntryFormUiState, confirmation: CalendarImpact? = null) {
+private fun FormPreview(state: EntryFormUiState) {
     PreviewFrame {
         EntryFormContent(
-            uiState = state,
+            uiState = state.copy(confirmation = null),
             onClose = {},
             onSave = {},
             onKindChange = {},
             onTitleChange = {},
-            onDescriptionChange = {},
             onStartDateChange = {},
             onEndDateChange = {},
             onAllGroupsChange = {},
@@ -102,10 +122,10 @@ private fun FormPreview(state: EntryFormUiState, confirmation: CalendarImpact? =
             onConfirmSave = {},
             onCancelConfirmation = {},
         )
-        confirmation?.let { impact ->
+        state.confirmation?.let { pending ->
             Scrim {
                 SaveConfirmCard(
-                    impact = impact,
+                    impact = pending.impact,
                     onCancel = {},
                     onConfirm = {},
                     modifier = Modifier
@@ -127,38 +147,16 @@ private fun Scrim(content: @Composable BoxScope.() -> Unit) {
     )
 }
 
-/** The detail sheet drawn in place: top radius 32, the drag handle, then the content. */
-@Composable
-private fun BoxScope.DetailSheet(state: CalendarUiState) {
-    val entry = state.openEntry ?: return
-    Column(
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = BorderRadius.xxl, topEnd = BorderRadius.xxl))
-            .background(BackgroundBodySolid),
-    ) {
-        SheetDragHandle()
-        EntryDetailContent(
-            entry = entry,
-            canEdit = state.canManage,
-            canDelete = state.canDelete(entry),
-            onEdit = {},
-            onDelete = {},
-        )
-    }
-}
-
 // ---- Calendar / Android ------------------------------------------------------------------------
 
 @StatePreviews @Composable
 private fun DefaultPreview() = CalendarPreview(CalendarPreviewData.default)
 
 @StatePreviews @Composable
-private fun DateSelectedPreview() = CalendarPreview(CalendarPreviewData.dateSelected)
+private fun DateDialogPreview() = CalendarPreview(CalendarPreviewData.dateDialog)
 
 @StatePreviews @Composable
-private fun DetailPreview() = CalendarPreview(CalendarPreviewData.detail) { DetailSheet(CalendarPreviewData.detail) }
+private fun DateDialogStartedPreview() = CalendarPreview(CalendarPreviewData.dateDialogStarted)
 
 @StatePreviews @Composable
 private fun FormPreview() = FormPreview(CalendarPreviewData.form)
@@ -167,26 +165,10 @@ private fun FormPreview() = FormPreview(CalendarPreviewData.form)
 private fun EditPreview() = FormPreview(CalendarPreviewData.edit)
 
 @StatePreviews @Composable
-private fun ConfirmPreview() = FormPreview(CalendarPreviewData.form, confirmation = CalendarPreviewData.heldToday)
+private fun ConfirmPreview() = FormPreview(CalendarPreviewData.confirming(CalendarPreviewData.heldToday))
 
 @StatePreviews @Composable
-private fun DeleteConfirmPreview() {
-    val state = CalendarPreviewData.deleteConfirm
-    CalendarPreview(state) {
-        DetailSheet(state)
-        Scrim {
-            DeleteConfirmCard(
-                entry = CalendarPreviewData.christmas,
-                impact = null,
-                onCancel = {},
-                onConfirm = {},
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = Spacing.xxxxl),
-            )
-        }
-    }
-}
+private fun DeleteConfirmPreview() = CalendarPreview(CalendarPreviewData.deleteConfirm)
 
 // ---- Calendar / Android / View only ------------------------------------------------------------
 
@@ -194,11 +176,10 @@ private fun DeleteConfirmPreview() {
 private fun ViewDefaultPreview() = CalendarPreview(CalendarPreviewData.viewDefault)
 
 @StatePreviews @Composable
-private fun ViewDateSelectedPreview() = CalendarPreview(CalendarPreviewData.viewDateSelected)
+private fun ViewDateDialogPreview() = CalendarPreview(CalendarPreviewData.viewDateDialog)
 
 @StatePreviews @Composable
-private fun ViewDetailPreview() =
-    CalendarPreview(CalendarPreviewData.viewDetail) { DetailSheet(CalendarPreviewData.viewDetail) }
+private fun ViewDateDialogStartedPreview() = CalendarPreview(CalendarPreviewData.viewDateDialogStarted)
 
 // ---- States the design leaves to the code ------------------------------------------------------
 
@@ -209,7 +190,10 @@ private fun LoadingPreview() = CalendarPreview(CalendarPreviewData.loading)
 private fun FailedPreview() = CalendarPreview(CalendarPreviewData.failed)
 
 @StatePreviews @Composable
-private fun EmptyDatePreview() = CalendarPreview(CalendarPreviewData.emptyDate)
+private fun DeleteEventPreview() = CalendarPreview(CalendarPreviewData.deleteEvent)
+
+@StatePreviews @Composable
+private fun DeletingPreview() = CalendarPreview(CalendarPreviewData.deleteConfirm.copy(isDeleting = true))
 
 @StatePreviews @Composable
 private fun FormEventPreview() = FormPreview(CalendarPreviewData.formEvent)
@@ -218,25 +202,29 @@ private fun FormEventPreview() = FormPreview(CalendarPreviewData.formEvent)
 private fun FormMissingPreview() = FormPreview(CalendarPreviewData.formMissing)
 
 @StatePreviews @Composable
-private fun EditStartedPreview() = FormPreview(CalendarPreviewData.editStarted)
+private fun FormSavingPreview() = FormPreview(CalendarPreviewData.formSaving)
 
 @StatePreviews @Composable
-private fun ConfirmReleasedPreview() = FormPreview(CalendarPreviewData.edit, confirmation = CalendarPreviewData.released)
+private fun FormGroupsFailedPreview() = FormPreview(CalendarPreviewData.formGroupsFailed)
 
 @StatePreviews @Composable
-private fun DeleteReleasedPreview() {
-    val state = CalendarPreviewData.detail.copy(openEntry = CalendarPreviewData.semesterBreak)
-    CalendarPreview(state) {
-        Scrim {
-            DeleteConfirmCard(
-                entry = CalendarPreviewData.semesterBreak,
-                impact = CalendarPreviewData.released,
-                onCancel = {},
-                onConfirm = {},
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .padding(horizontal = Spacing.xxxxl),
-            )
-        }
-    }
-}
+private fun FormLoadingEntryPreview() = FormPreview(CalendarPreviewData.formLoadingEntry)
+
+@StatePreviews @Composable
+private fun FormLoadFailedPreview() = FormPreview(CalendarPreviewData.formLoadFailed)
+
+@StatePreviews @Composable
+private fun ConfirmPastPreview() = FormPreview(CalendarPreviewData.confirming(CalendarPreviewData.heldPast))
+
+@StatePreviews @Composable
+private fun ConfirmReleasedPreview() = FormPreview(CalendarPreviewData.confirming(CalendarPreviewData.released))
+
+@StatePreviews @Composable
+private fun DeleteReleasedPreview() = CalendarPreview(
+    CalendarPreviewData.default.copy(
+        deletion = PendingDeletion(
+            CalendarPreviewData.semesterBreak,
+            CalendarPreviewData.released,
+        ),
+    ),
+)

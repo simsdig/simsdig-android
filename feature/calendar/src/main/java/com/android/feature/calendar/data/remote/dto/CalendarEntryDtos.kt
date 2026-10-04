@@ -42,15 +42,18 @@ data class ConfirmationRequiredMeta(
     @field:SerializedName("impact") val impact: CalendarImpactDto? = null,
 )
 
-/** One Libur (`HOLIDAY`) or Kegiatan (`EVENT`) over an inclusive date range (SG-141). */
+/**
+ * One Libur (`HOLIDAY`) or Kegiatan (`EVENT`) over an inclusive date range (SG-141). An entry has
+ * no description: the KB defines it by kind, title, dates and target alone.
+ */
 data class CalendarEntryDto(
     @field:SerializedName("id") val id: String? = null,
     @field:SerializedName("kind") val kind: String? = null,
     @field:SerializedName("title") val title: String? = null,
-    @field:SerializedName("description") val description: String? = null,
     @field:SerializedName("startDate") val startDate: String? = null,
     @field:SerializedName("endDate") val endDate: String? = null,
     @field:SerializedName("target") val target: CalendarTargetDto? = null,
+    /** Absent only from the answer to a save whose check could not be read after it committed. */
     @field:SerializedName("hasStarted") val hasStarted: Boolean? = null,
 )
 
@@ -95,7 +98,6 @@ data class CalendarTargetRequest(
 data class CreateEntryRequest(
     @field:SerializedName("kind") val kind: String,
     @field:SerializedName("title") val title: String,
-    @field:SerializedName("description") val description: String?,
     @field:SerializedName("startDate") val startDate: String,
     @field:SerializedName("endDate") val endDate: String,
     @field:SerializedName("target") val target: CalendarTargetRequest?,
@@ -106,7 +108,6 @@ data class CreateEntryRequest(
 data class UpdateEntryRequest(
     @field:SerializedName("kind") val kind: String? = null,
     @field:SerializedName("title") val title: String? = null,
-    @field:SerializedName("description") val description: String? = null,
     @field:SerializedName("startDate") val startDate: String? = null,
     @field:SerializedName("endDate") val endDate: String? = null,
     @field:SerializedName("target") val target: CalendarTargetRequest? = null,

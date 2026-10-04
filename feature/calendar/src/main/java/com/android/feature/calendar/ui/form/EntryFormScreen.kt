@@ -44,7 +44,8 @@ fun EntryFormScreen(
         }
     }
 
-    // Leaving while a save is in flight would drop its answer; the close button waits the same way.
+    // A save in flight, or one already done and closing, keeps the form: leaving would drop its
+    // answer, or pop twice. The close button waits the same way.
     BackHandler(enabled = uiState.isSaving) {}
 
     EntryFormContent(
@@ -53,7 +54,6 @@ fun EntryFormScreen(
         onSave = viewModel::save,
         onKindChange = viewModel::setKind,
         onTitleChange = viewModel::setTitle,
-        onDescriptionChange = viewModel::setDescription,
         onStartDateChange = viewModel::setStartDate,
         onEndDateChange = viewModel::setEndDate,
         onAllGroupsChange = viewModel::setAllGroups,

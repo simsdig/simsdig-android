@@ -30,18 +30,9 @@ fun CalendarScreen(
                         is CalendarMessage.Resource -> resources.getString(message.id)
                     },
                 )
-                is CalendarEffect.OpenForm -> navController.navigate(CalendarRoutes.entryForm(effect.entryId, effect.date))
-            }
-        }
-    }
-
-    // The form leaves the saved entry's first date here when it closes after a save.
-    val savedStateHandle = navController.currentBackStackEntry?.savedStateHandle
-    LaunchedEffect(savedStateHandle) {
-        savedStateHandle?.getStateFlow<String?>(CalendarRoutes.SAVED_DATE_KEY, null)?.collect { raw ->
-            CalendarRoutes.parseDate(raw)?.let { date ->
-                savedStateHandle[CalendarRoutes.SAVED_DATE_KEY] = null
-                viewModel.onEntrySaved(date)
+                is CalendarEffect.OpenForm -> navController.navigate(CalendarRoutes.entryForm(effect.entryId, effect.date)) {
+                    launchSingleTop = true
+                }
             }
         }
     }
@@ -54,8 +45,7 @@ fun CalendarScreen(
         onNextMonth = viewModel::nextMonth,
         onToday = viewModel::goToToday,
         onRefresh = viewModel::refresh,
-        onOpenEntry = viewModel::openEntry,
-        onCloseEntry = viewModel::closeEntry,
+        onCloseDialog = viewModel::closeDialog,
         onAddEntry = viewModel::addEntry,
         onEditEntry = viewModel::editEntry,
         onDeleteEntry = viewModel::requestDelete,
