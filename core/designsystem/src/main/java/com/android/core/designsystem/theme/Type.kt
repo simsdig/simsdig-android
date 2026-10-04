@@ -184,6 +184,16 @@ object CustomTypography {
         letterSpacing = 0.25.sp
     )
 
+    // Figma "Body/Large" in Plus Jakarta Sans, for the same reason as rowBody: the day numbers of
+    // the calendar's month grid
+    val rowBodyLarge = TextStyle(
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.Normal,
+        fontSize = 16.sp,
+        lineHeight = 26.sp,
+        letterSpacing = 0.5.sp
+    )
+
     // Figma "Body/Small" and "Component/Helper Text": the secondary line under a row, helper text
     val rowCaption = TextStyle(
         fontFamily = PlusJakartaSans,

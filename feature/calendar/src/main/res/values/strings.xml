@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Calendar screen -->
+    <string name="calendar_title">Kalender</string>
+    <string name="calendar_back">Kembali</string>
+    <string name="calendar_today">Hari ini</string>
+    <string name="calendar_previous_month">Bulan sebelumnya</string>
+    <string name="calendar_next_month">Bulan berikutnya</string>
+    <string name="calendar_kind_holiday">Libur</string>
+    <string name="calendar_kind_event">Kegiatan</string>
+    <string name="calendar_load_failed">Gagal memuat kalender</string>
+    <string name="calendar_retry">Coba lagi</string>
+    <string name="calendar_add">Tambah ke kalender</string>
+    <string name="calendar_saved">Tersimpan di kalender</string>
+    <string name="calendar_deleted">Dihapus dari kalender</string>
+
+    <!-- Date modal -->
+    <string name="calendar_close">Tutup</string>
+    <string name="calendar_applies_to">Berlaku untuk: %1$s</string>
+    <string name="calendar_target_all">Semua</string>
+    <string name="calendar_target_none">-</string>
+    <string name="calendar_edit">Ubah</string>
+    <string name="calendar_delete">Hapus</string>
+
+    <!-- Dialogs -->
+    <string name="calendar_cancel">Batal</string>
+    <string name="calendar_save">Simpan</string>
+    <string name="calendar_delete_holiday_title">Hapus libur ini?</string>
+    <string name="calendar_delete_event_title">Hapus kegiatan ini?</string>
+    <string name="calendar_delete_body">%1$s, %2$s, akan dihapus dari kalender.</string>
+    <string name="calendar_confirm_title_today">Simpan libur hari ini?</string>
+    <string name="calendar_confirm_title">Simpan perubahan libur?</string>
+    <string name="calendar_confirm_held_today">Status presensi hari ini akan dihapus: %1$s orang.</string>
+    <string name="calendar_confirm_held">Status presensi di tanggal itu akan dihapus: %1$s orang.</string>
+    <string name="calendar_confirm_starts_today">Libur ini tidak bisa dibatalkan setelah disimpan.</string>
+    <!-- Indonesian has a single plural form; plurals keep the count next to its noun for lint and translators. -->
+    <plurals name="calendar_impact_released">
+        <item quantity="other">%1$d orang dihitung ulang presensinya, %2$d di antaranya jadi Alfa.</item>
+    </plurals>
+    <plurals name="calendar_impact_released_no_absent">
+        <item quantity="other">%1$d orang dihitung ulang presensinya.</item>
+    </plurals>
+    <!-- One status and its count inside a list, "Hadir 214". -->
+    <string name="calendar_status_count">%1$s %2$d</string>
+    <!-- Joining a list the Indonesian way: "A dan B", "A, B, dan C". -->
+    <string name="calendar_list_two">%1$s dan %2$s</string>
+    <string name="calendar_list_last">%1$s, dan %2$s</string>
+    <!-- The server's own wording for E-420009, shown when a preview already says the save would be refused. -->
+    <string name="calendar_holiday_started">Libur yang sudah dimulai tidak bisa dibatalkan</string>
+
+    <!-- Form -->
+    <string name="calendar_form_add_title">Tambah ke kalender</string>
+    <string name="calendar_form_edit_holiday_title">Ubah libur</string>
+    <string name="calendar_form_edit_event_title">Ubah kegiatan</string>
+    <string name="calendar_form_close">Tutup</string>
+    <string name="calendar_form_title_label">Judul</string>
+    <string name="calendar_form_start_label">Tanggal mulai</string>
+    <string name="calendar_form_end_label">Tanggal selesai</string>
+    <string name="calendar_form_applies_label">Berlaku untuk</string>
+    <string name="calendar_form_applies_hint">Diambil dari kelompok presensi yang ikut hari libur kalender sekolah. Bisa pilih lebih dari satu.</string>
+    <string name="calendar_form_title_required">Judul wajib diisi</string>
+    <string name="calendar_form_target_required">Pilih Semua atau minimal satu kelompok</string>
+    <string name="calendar_form_groups_failed">Gagal memuat kelompok presensi</string>
+    <string name="calendar_form_load_failed">Gagal memuat data kalender</string>
+
+    <!-- Attendance statuses, in the server's words (ATTENDANCE_STATUS_LABELS in Core) -->
+    <string name="calendar_status_present">Hadir</string>
+    <string name="calendar_status_official_duty">Dinas Luar</string>
+    <string name="calendar_status_dispensation">Dispensasi</string>
+    <string name="calendar_status_leave">Cuti</string>
+    <string name="calendar_status_excused">Izin</string>
+    <string name="calendar_status_sick">Sakit</string>
+    <string name="calendar_status_absent">Alfa</string>
+</resources>
