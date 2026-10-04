@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Development flavor only (SG-167): the production icon with a DEV band, so this build is not
+  mistaken for the Play app. @mipmap/ic_launcher_foreground resolves to this source set's copy: the
+  production logo raised 8dp, a #F5CC00 band from 70dp down, and DEV in Plus Jakarta Sans ExtraBold
+  #1F1B00; logo and text stay inside the 66dp safe zone. The legacy mipmap-*/ic_launcher*.webp carry
+  the same mark.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background"/>
+    <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+</adaptive-icon>
