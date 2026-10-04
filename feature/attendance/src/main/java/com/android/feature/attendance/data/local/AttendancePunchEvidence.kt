@@ -1,5 +1,7 @@
 package com.android.feature.attendance.data.local
 
+import com.google.gson.annotations.SerializedName
+
 /**
  * What the reader actually sent with one punch, kept on the device so the screen can show it back.
  *
@@ -16,12 +18,15 @@ package com.android.feature.attendance.data.local
  *
  * [date] is the record's own `date` (`yyyy-MM-dd` in the school's timezone), never a device-derived
  * one — a phone in WIB punching at a WITA school can otherwise file the evidence under yesterday.
+ *
+ * Saved as JSON, so every field names its own key: a minified build renames fields, and a key that
+ * moves with each build cannot be read back once the app is updated.
  */
 data class AttendancePunchEvidence(
-    val date: String,
-    val slotId: String,
-    val isCheckIn: Boolean,
-    val photoFilePath: String?,
-    val note: String?,
-    val recordedAtEpochMillis: Long
+    @field:SerializedName("date") val date: String,
+    @field:SerializedName("slotId") val slotId: String,
+    @field:SerializedName("isCheckIn") val isCheckIn: Boolean,
+    @field:SerializedName("photoFilePath") val photoFilePath: String?,
+    @field:SerializedName("note") val note: String?,
+    @field:SerializedName("recordedAtEpochMillis") val recordedAtEpochMillis: Long
 )

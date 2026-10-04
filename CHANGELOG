@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 195
+Version Name : 2.1.2
+
+- SG-163 Offline Presensi check-ins waiting to be sent, refused check-ins and the photo and note kept for each check-in are kept from one app update to the next instead of being lost; what earlier builds saved cannot be read back
+
+========================================================
+
 Version Code : 194
 Version Name : 2.1.2
 
