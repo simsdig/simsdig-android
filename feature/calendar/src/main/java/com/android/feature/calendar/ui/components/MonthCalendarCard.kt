@@ -180,10 +180,11 @@ private fun DayCell(
         verticalArrangement = Arrangement.spacedBy(Spacing.xxxs),
     ) {
         Box(
+            // The clip and the fill sit outside the square, so they draw on all of it.
             modifier = Modifier
-                .squareAtLeast(DAY_CIRCLE_SIZE)
                 .clip(CircleShape)
-                .then(if (isSelected) Modifier.background(Primary) else Modifier),
+                .then(if (isSelected) Modifier.background(Primary) else Modifier)
+                .squareAtLeast(DAY_CIRCLE_SIZE),
             contentAlignment = Alignment.Center,
         ) {
             Text(text = date.dayOfMonth.toString(), style = CustomTypography.rowBodyLarge, color = numberColor)
