@@ -59,6 +59,18 @@ object WhatsNewContent {
                 "Sekolah yang dipilih tetap diingat setelah keluar dari akun.",
                 "Surat: nama Anda otomatis terisi pertama pada \"Nama dalam Surat\"."
             )
+        ),
+        // The versionCode of the 2.2.0 cut, added in the cut commit itself - see 187.
+        WhatsNewRelease(
+            versionCode = 196,
+            versionName = "2.2.0",
+            title = "Ada yang baru di SIMSDIG",
+            highlights = listOf(
+                "Presensi tampil baru: peta lokasi Anda, foto langsung dari kamera aplikasi, dan riwayat per bulan.",
+                "Tidak bisa hadir? Ajukan Izin atau Sakit langsung dari halaman Presensi.",
+                "Kalender sekolah menampilkan libur dan kegiatan yang berlangsung beberapa hari; ketuk tanggal untuk melihat detailnya.",
+                "Halaman masuk tampil baru, dan tanda notifikasi di lonceng lebih rapi."
+            )
         )
     ).associateBy { it.versionCode }
 
