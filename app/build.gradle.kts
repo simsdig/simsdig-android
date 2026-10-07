@@ -162,9 +162,6 @@ dependencies {
     // Coil
     implementation(libs.bundles.coil)
 
-    // Lottie
-    implementation(libs.lottie.compose)
-
     // Location
     implementation(libs.play.services.location)
 
