@@ -10,17 +10,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.android.core.common.user.model.UserType
 import com.android.core.designsystem.theme.AppBackgroundBrush
 import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.coreapp.ui.screen.home.components.homeServices
 import com.android.feature.announcement.domain.model.Announcement
 import com.android.feature.announcement.domain.model.PostCategory
+import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceSlot
+import com.android.feature.attendance.domain.model.HolidayKind
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SlotWindow
+import com.android.feature.calendar.domain.model.CalendarEntry
+import com.android.feature.calendar.domain.model.EntryKind
 import com.android.feature.jadwal.domain.model.ScheduleEntry
 import java.time.LocalDate
 
@@ -106,10 +111,44 @@ private fun state(slot: AttendanceSlot, schedule: List<ScheduleEntry> = emptyLis
     userName = "Developer Account",
     todayAttendance = slot,
     attendanceTimeZone = "Asia/Makassar",
+    // A teacher, whose own periods Beranda lists (any other account has no lessons of its own).
+    userType = UserType.TEACHER,
     todaySchedule = schedule,
     canSubmitAttendance = true,
     announcements = Announcements
 )
+
+private val Kegiatan = CalendarEntry(
+    id = "kegiatan-1",
+    kind = EntryKind.EVENT,
+    title = "Class Meeting",
+    startDate = FrameNow.first,
+    endDate = FrameNow.first,
+    target = null,
+    hasStarted = false
+)
+
+/** A holiday for the reader's group: no slot today, the holiday and the Kegiatan in the agenda. */
+@BerandaPreviews
+@Composable
+private fun BerandaLiburPreview() {
+    BerandaPreview(
+        HomeUiState(
+            userName = "Developer Account",
+            userType = UserType.TEACHER,
+            attendanceTimeZone = "Asia/Makassar",
+            todayHoliday = AttendanceHoliday(
+                date = FrameNow.first.toString(),
+                kind = HolidayKind.SCHOOL_HOLIDAY,
+                title = "Libur Semester Ganjil"
+            ),
+            todaySchedule = listOf(Meeting),
+            todayEvents = listOf(Kegiatan),
+            canSubmitAttendance = true,
+            announcements = Announcements
+        )
+    )
+}
 
 @Composable
 private fun BerandaPreview(state: HomeUiState, scrolledBy: Int = 0) {

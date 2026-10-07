@@ -85,14 +85,19 @@ import com.android.feature.attendance.R as AttendanceR
  * old pair of square Presensi and Jadwal widgets.
  *
  * Top to bottom: today's date with the day's status chip; the Masuk and Pulang stamps ("—" until
- * stamped); a full-width "Presensi masuk" / "Presensi pulang" button that opens the Presensi screen,
- * with the window it opens in underneath; a divider; and the "Agenda hari ini" row, which opens
- * Jadwal and names the period that is on now or next from today's timetable.
+ * stamped); a full-width button that opens the Presensi screen, naming the gate on offer or, after a
+ * Masuk, the departure still to open ("Presensi masuk" / "Presensi pulang"), else the neutral
+ * "Presensi", with the window it opens in underneath;
+ * a divider; and the "Agenda hari ini" row, which opens Jadwal and says what today holds: the period
+ * on now or next, or today's holiday in place of the lessons, and today's Kegiatan (see [todayAgenda]).
  *
  * The attendance part reads today's active [AttendanceSlot] from GET /attendance/me/config — the
  * same bootstrap the Presensi screen uses, so the card never re-derives the attendance rules — and
  * shows only while [showAttendance] (the user owes attendance: the literal submit:attendance). The
  * agenda row is ungated, as GET /api/schedules is.
+ *
+ * [queuedCheckIn] and [queuedCheckOut] say a punch for today is waiting in the offline queue, so the
+ * button moves past it as the Presensi screen does, rather than offering the same punch again.
  *
  * [timeZone] is the school's own zone, also from the config. The window times are wall-clock, so
  * the date, the stamps and the late check are all read in that zone, never the phone's.
@@ -106,16 +111,17 @@ fun TodayAttendanceCard(
     timeZone: String?,
     isAttendanceLoading: Boolean,
     showAttendance: Boolean,
-    schedule: List<ScheduleEntry>,
-    isScheduleLoading: Boolean,
+    agenda: AgendaDetail,
     onAttendanceClick: () -> Unit,
     onAgendaClick: () -> Unit,
     modifier: Modifier = Modifier,
+    queuedCheckIn: Boolean = false,
+    queuedCheckOut: Boolean = false,
     /** The school zone's date and minute of day; a fixed one in previews. */
     now: Pair<LocalDate, Int>? = null
 ) {
     val zoneId = remember(timeZone) { schoolZone(timeZone) }
-    val (today, nowMinutes) = now ?: rememberSchoolNow(zoneId)
+    val today = (now ?: rememberSchoolNow(zoneId)).first
     val cardShape = RoundedCornerShape(BorderRadius.xl)
 
     Column(
@@ -136,15 +142,14 @@ fun TodayAttendanceCard(
                 zoneId = zoneId,
                 isLoading = isAttendanceLoading && attendance == null
             )
-            AttendanceAction(action = todayAction(attendance), onClick = onAttendanceClick)
+            AttendanceAction(
+                action = todayAction(attendance, queuedCheckIn, queuedCheckOut),
+                onClick = onAttendanceClick
+            )
             HorizontalDivider(thickness = 1.dp, color = DividerLight)
         }
 
-        AgendaRow(
-            detail = agendaLine(schedule, nowMinutes),
-            isLoading = isScheduleLoading && schedule.isEmpty(),
-            onClick = onAgendaClick
-        )
+        AgendaRow(agenda = agenda, onClick = onAgendaClick)
     }
 }
 
@@ -325,9 +330,12 @@ private fun AttendanceAction(action: TodayAction, onClick: () -> Unit) {
     }
 }
 
-/** Figma "Row / Agenda": the brand-tinted calendar plate, the title over the detail, a caret. */
+/**
+ * Figma "Row / Agenda": the brand-tinted calendar plate, the title over the detail, a caret. The
+ * detail is one or two lines: the holiday or the lesson, then today's Kegiatan.
+ */
 @Composable
-private fun AgendaRow(detail: String?, isLoading: Boolean, onClick: () -> Unit) {
+private fun AgendaRow(agenda: AgendaDetail, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -357,7 +365,13 @@ private fun AgendaRow(detail: String?, isLoading: Boolean, onClick: () -> Unit) 
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            if (isLoading) {
+            val lines = when (agenda) {
+                AgendaDetail.Loading -> null
+                AgendaDetail.Failed -> listOf(AGENDA_FAILED)
+                AgendaDetail.Empty -> listOf(AGENDA_EMPTY)
+                is AgendaDetail.Lines -> agenda.lines
+            }
+            if (lines == null) {
                 Box(
                     modifier = Modifier
                         .padding(vertical = Spacing.xxs)
@@ -367,13 +381,17 @@ private fun AgendaRow(detail: String?, isLoading: Boolean, onClick: () -> Unit) 
                         .shimmerEffect()
                 )
             } else {
-                Text(
-                    text = detail ?: "Tidak ada agenda",
-                    style = CustomTypography.rowBody,
-                    color = TextSecondaryLight,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                // A lone line may wrap to two; two lines keep one each, so the Kegiatan is never
+                // pushed out of sight by a long lesson or holiday name.
+                lines.forEach { line ->
+                    Text(
+                        text = line,
+                        style = CustomTypography.rowBody,
+                        color = TextSecondaryLight,
+                        maxLines = if (lines.size == 1) 2 else 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
         Icon(
@@ -456,8 +474,9 @@ internal fun dayStatus(slot: AttendanceSlot?, zoneId: ZoneId): StatusBadgeUi? {
 }
 
 /**
- * The card's button: [label], the gate it is for ([arrival], null once the day is done), whether it
- * can be pressed, and the [helper] line under it.
+ * The card's button: [label], the gate it names ([arrival], which picks the icon; null when it names
+ * none — the day is done, the gates have closed, the arrival gate is not open yet, or there is no
+ * slot), whether it can be pressed, and the [helper] line under it.
  */
 internal data class TodayAction(
     val label: String,
@@ -466,47 +485,60 @@ internal data class TodayAction(
     val helper: String?
 )
 
+/** The button's label while no gate is on offer (iOS `TodayAttendanceCard.ctaLabel`). */
+internal const val NEUTRAL_ACTION = "Presensi"
+
 /**
  * Which gate the button offers and whether it is open, from the server's [AttendanceSlot.state] —
- * the same reading the Presensi screen makes of it, never a clock check of its own.
+ * the same reading the Presensi screen makes of it, never a clock check of its own — and from the
+ * offline queue, which knows a punch the server has not seen yet.
  *
- *  - The arrival gate until a check-in is stamped (or the server already offers check-out); the
- *    departure gate after.
- *  - Open while the server's state is that gate's: "Dibuka 06.00 – 10.00", plus "Foto wajib" when
- *    the schedule requires a photo.
- *  - Not open yet: pressed it would only bounce, so it is disabled and says when it opens —
- *    "Presensi pulang dibuka 15.00 – 17.00".
- *  - Closed: disabled, "… sudah ditutup".
+ *  - The arrival gate until a check-in is stamped or queued ([queuedCheckIn]), or the server
+ *    already offers check-out; the departure gate after.
+ *  - Open while the server's state is that gate's: "Presensi masuk" / "Presensi pulang", with
+ *    "Dibuka 06.00 – 10.00", plus "Foto wajib" when the schedule requires a photo.
+ *  - Not open yet, disabled (pressed it would only bounce) and saying when the gate opens. Once a
+ *    Masuk is stamped or queued, the departure is what comes next, so the button already names it:
+ *    "Presensi pulang" with "Presensi pulang dibuka 15.00 – 17.00" (Figma 270:4120 "Sudah presensi
+ *    masuk"). Before the arrival gate opens, with nothing stamped or queued, it reads the neutral
+ *    "Presensi" with "Presensi masuk dibuka 06.00 – 08.00".
+ *  - Closed: the neutral "Presensi", disabled, "… sudah ditutup": nothing is left to offer.
  *  - Day done: "Presensi selesai", disabled. Done is the server's DONE, a check-out already stamped
- *    (whatever the state says while the departure window is still open), or a check-in on a
- *    schedule that needs no departure: the same reading as the Presensi screen's
- *    `AttendanceUiState.isDayComplete`, whose server state goes DONE on such an arrival.
+ *    or queued ([queuedCheckOut]) — whatever the state says while the departure window is still
+ *    open — or a check-in stamped or queued on a schedule that needs no departure: the same reading
+ *    as the Presensi screen's `AttendanceUiState.isDayComplete`, whose server state goes DONE on
+ *    such an arrival.
  *
- * With no slot at all (the config is still loading, failed, or sets no schedule today) the button
- * keeps opening the Presensi screen, which explains the day — as the old widget's button did.
+ * With no slot at all (the config is still loading, failed, or sets no schedule today, as on a
+ * holiday) the button reads the neutral "Presensi" and keeps opening the Presensi screen, which
+ * explains the day. A label naming a gate appears only when that gate is the action on offer or,
+ * after a Masuk, the departure that comes next.
  */
-internal fun todayAction(slot: AttendanceSlot?): TodayAction {
-    slot ?: return TodayAction("Presensi masuk", arrival = true, enabled = true, helper = null)
-    val dayDone = slot.state == SlotState.DONE ||
-        slot.checkOutAt != null ||
-        (!slot.requiresCheckOut && slot.checkInAt != null)
+internal fun todayAction(
+    slot: AttendanceSlot?,
+    queuedCheckIn: Boolean = false,
+    queuedCheckOut: Boolean = false
+): TodayAction {
+    slot ?: return TodayAction(NEUTRAL_ACTION, arrival = null, enabled = true, helper = null)
+    val checkedIn = slot.checkInAt != null || queuedCheckIn
+    val checkedOut = slot.checkOutAt != null || queuedCheckOut
+    val dayDone = slot.state == SlotState.DONE || checkedOut || (!slot.requiresCheckOut && checkedIn)
     if (dayDone) {
         return TodayAction("Presensi selesai", arrival = null, enabled = false, helper = null)
     }
 
-    val arrival = slot.checkInAt == null && slot.state != SlotState.CHECK_OUT
+    val arrival = !checkedIn && slot.state != SlotState.CHECK_OUT
     val gate = if (arrival) "masuk" else "pulang"
     val window = slot.window
     val range = timeRange(
         if (arrival) window.checkInOpenAt else window.checkOutOpenAt,
         if (arrival) window.checkInCloseAt else window.checkOutCloseAt
     )
-    val label = "Presensi $gate"
     val open = slot.state == if (arrival) SlotState.CHECK_IN else SlotState.CHECK_OUT
 
     return when {
         open -> TodayAction(
-            label,
+            "Presensi $gate",
             arrival,
             enabled = true,
             helper = listOfNotNull(
@@ -514,8 +546,16 @@ internal fun todayAction(slot: AttendanceSlot?): TodayAction {
                 "Foto wajib".takeIf { slot.photoPolicy == PhotoPolicy.REQUIRED }
             ).joinToString(" · ").ifEmpty { null }
         )
-        slot.state == SlotState.CLOSED -> TodayAction(label, arrival, enabled = false, helper = "Presensi $gate sudah ditutup")
-        else -> TodayAction(label, arrival, enabled = false, helper = range?.let { "Presensi $gate dibuka $it" })
+        slot.state == SlotState.CLOSED ->
+            TodayAction(NEUTRAL_ACTION, arrival = null, enabled = false, helper = "Presensi $gate sudah ditutup")
+        else -> TodayAction(
+            // After a Masuk the departure is the next step, so it is named while it waits; before
+            // any arrival the button stays neutral until the check-in gate opens.
+            if (arrival) NEUTRAL_ACTION else "Presensi $gate",
+            arrival = if (arrival) null else false,
+            enabled = false,
+            helper = range?.let { "Presensi $gate dibuka $it" }
+        )
     }
 }
 
@@ -527,8 +567,8 @@ private fun timeRange(from: String?, to: String?): String? =
 private fun String.dotted(): String = trim().replace(':', '.')
 
 /**
- * The "Agenda hari ini" detail: the period on now, else the next one, else the day's last —
- * "13.00 – 14.30 · Matematika" — or null on a day with nothing scheduled ("Tidak ada agenda").
+ * The lesson line of "Agenda hari ini": the period on now, else the next one, else the day's last —
+ * "13.00 – 14.30 · Matematika" — or null on a day with no lessons.
  * [entries] is today's timetable, already in period order; [nowMinutes] is minutes past midnight.
  */
 internal fun agendaLine(entries: List<ScheduleEntry>, nowMinutes: Int): String? {

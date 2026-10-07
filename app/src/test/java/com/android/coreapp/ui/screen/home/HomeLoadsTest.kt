@@ -32,14 +32,15 @@ import org.junit.Before
 import org.junit.Test
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.ZoneId
 
 /**
- * The four loads `init` fires, which fail independently — and only one of which has anywhere to put
- * its failure.
+ * The loads `init` fires, which fail independently — and only some of which have anywhere to put
+ * their failure.
  *
- * `collectTodayAttendance()` writes `attendanceError`. The schedule, announcement and school-setting
- * reads each only `Log.e` and drop their loading flag, so a failed timetable read is
- * indistinguishable in `HomeUiState` from a day with no periods. `refreshAll()` compounds it: the
+ * `collectTodayAttendance()` writes `attendanceError`, and the timetable read `isScheduleFailed`
+ * (SG-206, for the agenda's failure line). The announcement and school-setting reads each only
+ * `Log.e` and drop their loading flag. `refreshAll()` adds to it: the
  * pull-to-refresh spinner is lowered the moment attendance answers, while everything else is still
  * in flight.
  */
@@ -71,6 +72,8 @@ class HomeLoadsTest {
     private fun pinToday(date: LocalDate) {
         mockkStatic(LocalDate::class)
         every { LocalDate.now() } returns date
+        // Beranda asks for the school zone's day once the config names it.
+        every { LocalDate.now(any<ZoneId>()) } returns date
     }
 
     // ---- the 30-second attendance window ----
@@ -249,13 +252,14 @@ class HomeLoadsTest {
     // ---- failures with nowhere to go ----
 
     @Test
-    fun `a failed timetable read only lowers its flag — the state cannot tell it from an empty day`() =
+    fun `a failed timetable read lowers its flag and says it failed, apart from an empty day`() =
         harness.homeTest {
             harness.scheduleAnswer = { flowOf(Resource.Loading(), Resource.Error("500")) }
 
             val vm = startHome(harness)
 
             assertFalse(vm.uiState.value.isScheduleLoading)
+            assertTrue(vm.uiState.value.isScheduleFailed)
             assertTrue(vm.uiState.value.todaySchedule.isEmpty())
             assertNull(vm.uiState.value.attendanceError)
         }

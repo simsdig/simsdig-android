@@ -2,7 +2,9 @@ package com.android.coreapp.ui.screen.home
 
 import androidx.compose.ui.graphics.Color
 import com.android.core.designsystem.components.toast.ToastType
+import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceSlot
+import com.android.feature.calendar.domain.model.CalendarEntry
 import com.android.feature.announcement.domain.model.Announcement
 import com.android.feature.jadwal.domain.model.ScheduleEntry
 import com.android.core.common.access.Access
@@ -27,8 +29,29 @@ data class HomeUiState(
     val attendanceTimeZone: String? = null,
     val isAttendanceLoading: Boolean = false,
     val attendanceError: String? = null,
+    /**
+     * The holiday from the same config, as sent. The card checks its date against today before
+     * letting it replace the lessons, so one kept from an earlier day's config never does. Null on
+     * an ordinary day.
+     */
+    val todayHoliday: AttendanceHoliday? = null,
+    /**
+     * Whether today's arrival / departure for [todayAttendance]'s slot was tapped offline and is
+     * either still in the offline queue or replayed but not yet shown by a config read, so the
+     * server's slot may not show it yet and the card must not offer it again.
+     */
+    val queuedCheckIn: Boolean = false,
+    val queuedCheckOut: Boolean = false,
+    /** Today's lessons, in lesson order. Kept after a failed read only when they are today's. */
     val todaySchedule: List<ScheduleEntry> = emptyList(),
     val isScheduleLoading: Boolean = false,
+    /** The last lessons read failed. */
+    val isScheduleFailed: Boolean = false,
+    /** Today's Kegiatan from the school calendar. Kept after a failed read only when today's. */
+    val todayEvents: List<CalendarEntry> = emptyList(),
+    val isEventsLoading: Boolean = false,
+    /** The last calendar read failed. */
+    val isEventsFailed: Boolean = false,
     /**
      * Permission gate for the attendance widget, which sits outside `MenuGridSection`'s tile
      * filter and so must be gated on the same permission its destination is. The schedule widget

@@ -18,8 +18,16 @@ import com.android.core.common.session.AuthPreferences
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.SyncSessionUseCase
 import com.android.core.common.session.SignOutUseCase
+import com.android.coreapp.ui.screen.home.components.schoolZone
+import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
+import com.android.feature.attendance.data.local.AttendancePendingPunch
+import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.announcement.domain.usecase.GetAnnouncementsUseCase
+import com.android.feature.calendar.domain.model.CalendarEntry
+import com.android.feature.calendar.domain.model.EntryKind
+import com.android.feature.calendar.domain.model.entriesOn
+import com.android.feature.calendar.domain.usecase.GetMonthEntriesUseCase
 import com.android.feature.jadwal.domain.model.ScheduleEntry
 import com.android.feature.jadwal.domain.usecase.GetSchedulesUseCase
 import com.android.feature.jadwal.ui.util.DayOfWeekLabels
@@ -31,7 +39,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 
 class HomeViewModel(
     private val syncSessionUseCase: SyncSessionUseCase,
@@ -42,7 +52,9 @@ class HomeViewModel(
     private val getSchoolSettingsUseCase: GetSchoolSettingsUseCase,
     private val getAnnouncementsUseCase: GetAnnouncementsUseCase,
     private val getSchedulesUseCase: GetSchedulesUseCase,
-    private val authPreferences: AuthPreferences
+    private val authPreferences: AuthPreferences,
+    private val getMonthEntriesUseCase: GetMonthEntriesUseCase,
+    private val offlineQueueStore: AttendanceOfflineQueueStore
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -52,6 +64,22 @@ class HomeViewModel(
     val effect = _effect.receiveAsFlow()
 
     private var lastAttendanceFetchTime: Long = 0L
+
+    /** The day the agenda was last asked for, so a Beranda resumed on a later day asks again. */
+    private var agendaAskedFor: LocalDate? = null
+
+    /** The day [HomeUiState.todaySchedule] belongs to; null until a lessons read has answered. */
+    private var scheduleDate: LocalDate? = null
+
+    /** The day [HomeUiState.todayEvents] belongs to; null until a calendar read has answered. */
+    private var eventsDate: LocalDate? = null
+
+    /**
+     * The punches the card follows, before they are narrowed to today's slot: this account's
+     * offline queue as last read, plus any punch that has left it but that no config read has shown
+     * yet (see [refreshQueuedPunches] and [followQueueAfterConfig]).
+     */
+    private var pendingPunches: List<AttendancePendingPunch> = emptyList()
 
 
     /**
@@ -119,17 +147,29 @@ class HomeViewModel(
         loadUserData()
         syncSession()
         loadTodayAttendance()
-        loadTodaySchedule()
+        refreshQueuedPunches()
+        loadTodayAgenda()
         loadSchoolSettings()
         loadAnnouncements()
     }
 
     fun onResume() {
         val now = System.currentTimeMillis()
-        if (now - lastAttendanceFetchTime > ATTENDANCE_CACHE_DURATION_MS) {
-            loadTodayAttendance()
-        }
+        // Coming back from the Presensi screen is when a punch tapped offline has just been
+        // queued; the config read cannot know it (and may not even run inside the window). The
+        // queue is read first: a punch that has left it forces a config read of its own, which
+        // then stands in for the one an expired window would start, so a resume reads it once.
+        refreshQueuedPunches(readExpiredConfig = now - lastAttendanceFetchTime > ATTENDANCE_CACHE_DURATION_MS)
+        // A Beranda left open overnight would otherwise keep listing yesterday's agenda.
+        if (agendaAskedFor != schoolToday()) loadTodayAgenda()
     }
+
+    /**
+     * Today in the school's zone (the config's, else the phone's until the config has answered) —
+     * the day the card's date, the holiday check and the queue filter all read, so the agenda's
+     * lessons and Kegiatan are asked for that same day rather than the phone's.
+     */
+    private fun schoolToday(): LocalDate = LocalDate.now(schoolZone(_uiState.value.attendanceTimeZone))
 
     /**
      * Keeps the attendance widget in step with the permission list, which `syncSession` refreshes
@@ -351,6 +391,9 @@ class HomeViewModel(
     }
 
     private suspend fun collectTodayAttendance() {
+        // The queue as it stood when this read was sent: a punch that leaves it before the answer
+        // may have been replayed after the server wrote that answer (see [followQueueAfterConfig]).
+        val queuedAtRequest = readQueue()
         getAttendanceConfigUseCase().collect { resource ->
             when (resource) {
                 is Resource.Loading -> {
@@ -363,9 +406,16 @@ class HomeViewModel(
                             isAttendanceLoading = false,
                             todayAttendance = resource.data?.slots?.firstOrNull(),
                             attendanceTimeZone = resource.data?.timeZone,
+                            todayHoliday = resource.data?.holiday,
                             attendanceError = null
                         )
                     }
+                    // The slot and the zone the queue is narrowed by may both have just changed,
+                    // and a replay may have emptied the queue since it was last read.
+                    followQueueAfterConfig(queuedAtRequest)
+                    // The school's zone may put today on another date than the phone's zone the
+                    // agenda was first asked in; ask again for the school's day.
+                    if (agendaAskedFor != schoolToday()) loadTodayAgenda()
                 }
                 is Resource.Error -> {
                     Log.e(TAG, "Failed to load today attendance: ${resource.message}")
@@ -386,32 +436,214 @@ class HomeViewModel(
         // permission immediately instead of only at next login.
         viewModelScope.launch { validateSession() }
         loadUserData()
-        loadTodaySchedule(forceRefresh = true)
+        loadTodayAgenda(forceRefresh = true)
         loadAnnouncements()
     }
 
-    private fun loadTodaySchedule(forceRefresh: Boolean = false) {
+    /**
+     * The "Agenda hari ini" row's two reads: today's lessons and today's Kegiatan from the school
+     * calendar. Each runs in a coroutine of its own, so they run together and one failing never
+     * holds back or wipes the other (iOS `HomeScheduleModel`). Today's holiday is not read here: it
+     * comes with the attendance config ([HomeUiState.todayHoliday]).
+     *
+     * The day is the school's ([schoolToday]). A read still running for a day the agenda has since
+     * moved past drops whatever it answers, so it can never overwrite the new day's.
+     */
+    private fun loadTodayAgenda(forceRefresh: Boolean = false) {
+        val today = schoolToday()
+        agendaAskedFor = today
+        loadTodaySchedule(today, forceRefresh)
+        loadTodayEvents(today, forceRefresh)
+    }
+
+    /**
+     * Today's lessons. A failed read keeps the lessons on screen only when they are [today]'s; a
+     * previous day's are dropped rather than passed off as today's.
+     */
+    private fun loadTodaySchedule(today: LocalDate, forceRefresh: Boolean) {
         viewModelScope.launch {
             getSchedulesUseCase(forceRefresh = forceRefresh).collect { resource ->
+                if (today != agendaAskedFor) return@collect
                 when (resource) {
                     is Resource.Loading -> {
-                        _uiState.update { it.copy(isScheduleLoading = true) }
+                        _uiState.update {
+                            it.copy(
+                                isScheduleLoading = true,
+                                todaySchedule = if (scheduleDate == today) it.todaySchedule else emptyList()
+                            )
+                        }
                     }
                     is Resource.Success -> {
+                        scheduleDate = today
                         _uiState.update {
                             it.copy(
                                 isScheduleLoading = false,
-                                todaySchedule = resource.data.orEmpty().todayOnly()
+                                isScheduleFailed = false,
+                                todaySchedule = resource.data.orEmpty().todayOnly(today)
                             )
                         }
                     }
                     is Resource.Error -> {
                         Log.e(TAG, "Failed to load today schedule: ${resource.message}")
-                        _uiState.update { it.copy(isScheduleLoading = false) }
+                        _uiState.update {
+                            it.copy(
+                                isScheduleLoading = false,
+                                isScheduleFailed = true,
+                                todaySchedule = if (scheduleDate == today) it.todaySchedule else emptyList()
+                            )
+                        }
                     }
                     else -> {}
                 }
             }
+        }
+    }
+
+    /**
+     * Today's Kegiatan from the school calendar (KB SG-A-17; GET api/calendar/entries needs no
+     * grant). Only Kegiatan: a Libur in the calendar may be another group's, so the agenda takes
+     * today's holiday from the attendance config, which names the reader's own. The same-day rule
+     * of [loadTodaySchedule] applies on a failure.
+     */
+    private fun loadTodayEvents(today: LocalDate, forceRefresh: Boolean) {
+        viewModelScope.launch {
+            getMonthEntriesUseCase(YearMonth.from(today), forceRefresh = forceRefresh).collect { resource ->
+                if (today != agendaAskedFor) return@collect
+                when (resource) {
+                    is Resource.Loading -> {
+                        _uiState.update {
+                            it.copy(
+                                isEventsLoading = true,
+                                todayEvents = if (eventsDate == today) it.todayEvents else emptyList()
+                            )
+                        }
+                    }
+                    is Resource.Success -> {
+                        eventsDate = today
+                        _uiState.update {
+                            it.copy(
+                                isEventsLoading = false,
+                                isEventsFailed = false,
+                                todayEvents = resource.data.orEmpty().eventsOn(today)
+                            )
+                        }
+                    }
+                    is Resource.Error -> {
+                        Log.e(TAG, "Failed to load today events: ${resource.message}")
+                        _uiState.update {
+                            it.copy(
+                                isEventsLoading = false,
+                                isEventsFailed = true,
+                                todayEvents = if (eventsDate == today) it.todayEvents else emptyList()
+                            )
+                        }
+                    }
+                    else -> {}
+                }
+            }
+        }
+    }
+
+    /** The Kegiatan covering [date], in the order the server sent them. */
+    private fun List<CalendarEntry>.eventsOn(date: LocalDate): List<CalendarEntry> =
+        entriesOn(this, date).filter { it.kind == EntryKind.EVENT }
+
+    /**
+     * Reads this account's offline punch queue, so the card follows a punch tapped offline instead
+     * of offering it again — as the Presensi screen does (`AttendanceViewModel.refreshQueuedPunches`).
+     *
+     * A punch that has left the queue since the last read was replayed (or refused) by the server,
+     * which the config held here — up to [ATTENDANCE_CACHE_DURATION_MS] old — does not show yet.
+     * Dropping its flag against that config would offer the same punch again, so it is still
+     * followed, next to whatever the queue holds now, and the config is read afresh; that read's
+     * answer ([followQueueAfterConfig]) is what lets it go. Until then it stays in [pendingPunches],
+     * so a failed read asks again on the next resume.
+     *
+     * [readExpiredConfig] is a resume's own config read, past its window: started here once the
+     * queue is known, so it is skipped when the read forced above already covers it.
+     */
+    private fun refreshQueuedPunches(readExpiredConfig: Boolean = false) {
+        viewModelScope.launch {
+            val pending = readQueue()
+            val left = pending?.let { now -> pendingPunches.filter { it.clientRequestId !in now.ids() } }.orEmpty()
+            val leftQueue = left.isNotEmpty()
+            if (pending != null) followQueue(pending + left)
+            when {
+                leftQueue -> loadTodayAttendance(forceRefresh = true)
+                readExpiredConfig -> loadTodayAttendance()
+            }
+        }
+    }
+
+    /**
+     * Follows the queue once a config read has answered, [queuedAtRequest] being the queue as it
+     * stood when that read was sent (null when it could not be read).
+     *
+     * A punch already gone from the queue then was replayed before the server wrote this answer,
+     * so the answer shows it and the flags follow the queue as it is now. A punch that left the
+     * queue *while* the read was in flight may have been replayed after the server answered: unless
+     * the answer's slot already shows it, it is still followed — whether or not its flag was up
+     * already, as on a cold start whose queue read came after the replay — and the config is read
+     * once more; that read is sent with the punch already gone, so it settles the card.
+     */
+    private fun followQueueAfterConfig(queuedAtRequest: List<AttendancePendingPunch>?) {
+        viewModelScope.launch {
+            val pending = readQueue() ?: return@launch
+            val slot = _uiState.value.todayAttendance
+            val unconfirmed = queuedAtRequest.orEmpty().filter { punch ->
+                punch.clientRequestId !in pending.ids() && !slot.shows(punch)
+            }
+            followQueue(pending + unconfirmed)
+            if (unconfirmed.isNotEmpty()) loadTodayAttendance(forceRefresh = true)
+        }
+    }
+
+    /**
+     * Makes [punches] — the queue plus any punch replayed but not yet shown by a config — what the
+     * card follows, raising and lowering both flags from that one list. Both callers run on the
+     * main thread and decide with no suspension before this call, so neither drops what the other
+     * just kept: [refreshQueuedPunches] carries over every punch [pendingPunches] still follows, and
+     * [followQueueAfterConfig] keeps every punch its config answer may not show yet.
+     */
+    private fun followQueue(punches: List<AttendancePendingPunch>) {
+        pendingPunches = punches
+        publishQueuedPunches(punches)
+    }
+
+    /** This account's offline punch queue, or null when it cannot be read. */
+    private suspend fun readQueue(): List<AttendancePendingPunch>? =
+        runCatching { offlineQueueStore.getAll() }
+            .onFailure { e -> Log.w(TAG, "Offline punch queue unavailable", e) }
+            .getOrNull()
+
+    /**
+     * Matched by [AttendancePendingPunch.clientRequestId], not by value: the app rewrites an entry
+     * in place (its sticky `isClockChanged`), which is still the same punch in the queue.
+     */
+    private fun List<AttendancePendingPunch>.ids(): Set<String> = mapTo(HashSet()) { it.clientRequestId }
+
+    /** Whether this slot, as the server answered it, already records [punch]. */
+    private fun AttendanceSlot?.shows(punch: AttendancePendingPunch): Boolean =
+        this != null && slotId == punch.slotId &&
+            (if (punch.isCheckIn) checkInAt != null else checkOutAt != null)
+
+    /**
+     * Narrows [queue] to today's punches for the card's slot: a punch tapped on another day and
+     * still queued is not today's, and one queued against another slot is not this card's.
+     */
+    private fun publishQueuedPunches(queue: List<AttendancePendingPunch>) {
+        _uiState.update { state ->
+            val zone = schoolZone(state.attendanceTimeZone)
+            val today = LocalDate.now(zone)
+            val slotId = state.todayAttendance?.slotId
+            val todays = queue.filter { punch ->
+                (slotId == null || punch.slotId == slotId) &&
+                    Instant.ofEpochMilli(punch.occurredAtEpochMillis).atZone(zone).toLocalDate() == today
+            }
+            state.copy(
+                queuedCheckIn = todays.any { it.isCheckIn },
+                queuedCheckOut = todays.any { !it.isCheckIn }
+            )
         }
     }
 
@@ -421,8 +653,8 @@ class HomeViewModel(
      * [ScheduleEntry.dayOfWeek] Minggu-first (0..6), java.time numbers it Senin-first (1..7), so
      * both sides go through [DayOfWeekLabels.orderIndex] which normalizes the two.
      */
-    private fun List<ScheduleEntry>.todayOnly(): List<ScheduleEntry> {
-        val todayIso = LocalDate.now().dayOfWeek.value // 1=Senin..7=Minggu (ISO)
+    private fun List<ScheduleEntry>.todayOnly(today: LocalDate): List<ScheduleEntry> {
+        val todayIso = today.dayOfWeek.value // 1=Senin..7=Minggu (ISO)
         val todayIndex = DayOfWeekLabels.orderIndex(todayIso)
         return filter { DayOfWeekLabels.orderIndex(it.dayOfWeek) == todayIndex }
             .sortedBy { it.order }

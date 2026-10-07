@@ -233,8 +233,9 @@ class TodayAttendanceCardTest {
     // ---- Button and helper ----------------------------------------------------------------
 
     @Test
-    fun `with no slot the button still opens the Presensi screen`() {
-        assertEquals(TodayAction("Presensi masuk", arrival = true, enabled = true, helper = null), todayAction(null))
+    fun `with no slot the button reads the neutral Presensi and still opens the Presensi screen`() {
+        // Until the config resolves, when it failed, and on a day with no slot (a holiday).
+        assertEquals(TodayAction("Presensi", arrival = null, enabled = true, helper = null), todayAction(null))
     }
 
     @Test
@@ -252,7 +253,8 @@ class TodayAttendanceCardTest {
     }
 
     @Test
-    fun `after check-in, before the departure window, Presensi pulang waits and says when it opens`() {
+    fun `after check-in, before the departure window, Presensi pulang waits disabled and says when it opens`() {
+        // Figma 270:4120 "Sudah presensi masuk": the departure is named, not the neutral "Presensi".
         val action = todayAction(slot(state = SlotState.CHECK_IN, checkInAt = "2026-08-01T22:52:00.000Z"))
         assertEquals(
             TodayAction("Presensi pulang", arrival = false, enabled = false, helper = "Presensi pulang dibuka 14.00 – 17.00"),
@@ -276,19 +278,103 @@ class TodayAttendanceCardTest {
     }
 
     @Test
-    fun `a check-in that has not opened yet is disabled and says when it opens`() {
+    fun `a check-in that has not opened yet reads the neutral Presensi, disabled, and says when it opens`() {
         val action = todayAction(slot(state = SlotState.NOT_OPEN, outcome = AttendanceOutcome.PENDING))
         assertEquals(
-            TodayAction("Presensi masuk", arrival = true, enabled = false, helper = "Presensi masuk dibuka 06.00 – 08.00"),
+            TodayAction("Presensi", arrival = null, enabled = false, helper = "Presensi masuk dibuka 06.00 – 08.00"),
             action
         )
     }
 
     @Test
-    fun `a closed gate is disabled`() {
+    fun `a closed gate reads the neutral Presensi and is disabled`() {
         val action = todayAction(slot(state = SlotState.CLOSED, outcome = AttendanceOutcome.PENDING))
+        assertEquals(TodayAction("Presensi", arrival = null, enabled = false, helper = "Presensi masuk sudah ditutup"), action)
+    }
+
+    // ---- Following the offline queue --------------------------------------------------------
+
+    @Test
+    fun `a queued Masuk offers Pulang once its window is open, never Masuk again`() {
+        val action = todayAction(
+            slot(state = SlotState.CHECK_OUT, outcome = AttendanceOutcome.PENDING),
+            queuedCheckIn = true
+        )
+        assertEquals(TodayAction("Presensi pulang", arrival = false, enabled = true, helper = "Dibuka 14.00 – 17.00"), action)
+    }
+
+    @Test
+    fun `a queued Masuk before check-out opens shows Presensi pulang disabled with when it opens`() {
+        // The server has not seen the punch, so it still says CHECK_IN: the arrival is not offered
+        // again, and the departure is named, disabled, with its opening time (AC3, QA step 3).
+        val action = todayAction(
+            slot(state = SlotState.CHECK_IN, outcome = AttendanceOutcome.PENDING),
+            queuedCheckIn = true
+        )
+        assertEquals(
+            TodayAction("Presensi pulang", arrival = false, enabled = false, helper = "Presensi pulang dibuka 14.00 – 17.00"),
+            action
+        )
+        // Once the server says the check-in window has passed (NOT_OPEN between the two), the same.
+        assertEquals(
+            action,
+            todayAction(slot(state = SlotState.NOT_OPEN, outcome = AttendanceOutcome.PENDING), queuedCheckIn = true)
+        )
+    }
+
+    @Test
+    fun `a queued Masuk never leaves the neutral label nor Masuk on the button`() {
+        listOf(SlotState.CHECK_IN, SlotState.NOT_OPEN, SlotState.CHECK_OUT).forEach { state ->
+            val action = todayAction(slot(state = state, outcome = AttendanceOutcome.PENDING), queuedCheckIn = true)
+            assertEquals("$state", "Presensi pulang", action.label)
+            assertEquals("$state", false, action.arrival)
+        }
+    }
+
+    @Test
+    fun `a queued Masuk with check-out not open and no window times still names Pulang`() {
+        val noTimes = window().copy(checkOutOpenAt = null, checkOutCloseAt = null)
+        val action = todayAction(
+            slot(window = noTimes, state = SlotState.CHECK_IN, outcome = AttendanceOutcome.PENDING),
+            queuedCheckIn = true
+        )
+        assertEquals(TodayAction("Presensi pulang", arrival = false, enabled = false, helper = null), action)
+    }
+
+    @Test
+    fun `after the windows closed with a Masuk but no Pulang the button reads the neutral Presensi`() {
+        val action = todayAction(slot(state = SlotState.CLOSED, checkInAt = "2026-08-01T22:52:00.000Z"))
+        assertEquals(TodayAction("Presensi", arrival = null, enabled = false, helper = "Presensi pulang sudah ditutup"), action)
+        assertEquals(
+            action,
+            todayAction(slot(state = SlotState.CLOSED, outcome = AttendanceOutcome.PENDING), queuedCheckIn = true)
+        )
+    }
+
+    @Test
+    fun `a queued Pulang reads Selesai while the server still offers the departure`() {
+        val action = todayAction(
+            slot(state = SlotState.CHECK_OUT, checkInAt = "2026-08-01T22:52:00.000Z"),
+            queuedCheckOut = true
+        )
+        assertEquals(TodayAction("Presensi selesai", arrival = null, enabled = false, helper = null), action)
+    }
+
+    @Test
+    fun `a queued Masuk on a schedule with no departure finishes the day`() {
+        val action = todayAction(
+            slot(state = SlotState.CHECK_IN, outcome = AttendanceOutcome.PENDING, requiresCheckOut = false),
+            queuedCheckIn = true
+        )
+        assertEquals("Presensi selesai", action.label)
         assertFalse(action.enabled)
-        assertEquals("Presensi masuk sudah ditutup", action.helper)
+    }
+
+    @Test
+    fun `an empty queue leaves the server's gate as it is`() {
+        val open = slot(state = SlotState.CHECK_IN, outcome = AttendanceOutcome.PENDING)
+        assertEquals(todayAction(open), todayAction(open, queuedCheckIn = false, queuedCheckOut = false))
+        assertEquals("Presensi masuk", todayAction(open).label)
     }
 
     @Test
