@@ -145,11 +145,6 @@ val DarkGreyLight   = Color(0xFF21262D)
 val DarkGradientBgTop    = Color(0xFF161B22)
 val DarkGradientBgBottom = Color(0xFF0D1117)
 
-// Home sky backdrop (decorative clouds/stars/leaf scene behind the header). Dark reuses
-// DarkGradientBgTop/Bottom above — same night-sky value as the app-root gradient.
-val SkyGradientTopLight    = Color(0xFFFCFCFD)
-val SkyGradientBottomLight = Color(0xFFE0E3E9)
-
 val White = Color(0xFFFFFFFF)
 
 // ---------- STATIC NEUTRALS & BRAND (theme-independent) ----------
@@ -178,12 +173,6 @@ val ServiceCyan = Color(0xFF0EA5C9)
 val ServiceGreen = Color(0xFF2FA84F)
 val ServiceIndigo = Color(0xFF4C5FD7)
 val ServicePink = Color(0xFFE0518F)
-
-// Menu tile card. Light leans on a shadow against the paper background; dark cannot - a #1C2128
-// card on the #161B22 -> #0D1117 body gradient is nearly invisible, and a shadow adds nothing on
-// a dark ground - so it gets a lighter surface and a hairline stroke instead.
-val MenuTileSurfaceDark = Color(0xFF262C34)
-val MenuTileStrokeDark = Color(0xFF39414B)
 
 // ---------------------------------------------------------------------------
 // 2. THEME-AWARE SHIMS
@@ -321,10 +310,6 @@ val TooltipBgDark: Color      @Composable @ReadOnlyComposable get() = appColors.
 // ---------- Gradient (TopBar/Header) ----------
 val GradientStart: Color      @Composable @ReadOnlyComposable get() = appColors.gradientStart
 val GradientEnd: Color        @Composable @ReadOnlyComposable get() = appColors.gradientEnd
-
-// ---------- Home sky backdrop ----------
-val SkyGradientTop: Color     @Composable @ReadOnlyComposable get() = appColors.skyGradientTop
-val SkyGradientBottom: Color  @Composable @ReadOnlyComposable get() = appColors.skyGradientBottom
 
 // ---------- App root background ----------
 /**

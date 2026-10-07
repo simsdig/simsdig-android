@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 202
+Version Name : 2.2.0
+
+- SG-207 Beranda follows the new Home design: a header that shrinks as you scroll, one Hari ini card with the date, status, Masuk and Pulang times, the Presensi button and today's agenda, eight main services with Lihat semua opening every service you can use, and a single Pengumuman card, in light and dark mode
+
+========================================================
+
 Version Code : 201
 Version Name : 2.2.0
 

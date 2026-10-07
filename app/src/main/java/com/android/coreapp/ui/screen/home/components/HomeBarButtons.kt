@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -26,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -37,19 +37,27 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.CoreDropdownMenuItem
-import com.android.coreapp.ui.components.ProfileAvatar
 import com.android.coreapp.ui.screen.notification.NotificationCountBadge
+import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.Primary16
+import com.android.core.designsystem.theme.Spacing
 import com.android.core.designsystem.theme.TextPrimaryLight
 
+/** Figma "Avatar" and "Icon button" on the Beranda header: both 40dp. */
+internal val HeaderButtonSize = 40.dp
+
+/** Figma "Badge" with a count: a 16dp pill. */
+private val BadgeSize = 16.dp
+
 /**
- * Avatar bulat pada header Beranda. Tap membuka dropdown "Akun Saya" + keluar aplikasi.
- * Dipakai ulang oleh header penuh [TopBarHome] dan [StickyBarHome] agar logika avatar &
- * dropdown tidak terduplikasi. Foreground dirancang untuk latar gradient (putih).
+ * The avatar on the Beranda header (Figma "Avatar", Light · Circle): the photo when there is one,
+ * otherwise the initials in brand on a 16 % brand tint. Tap opens the "Akun Saya" dropdown with the
+ * sign-out. It stays on the left whether the header is expanded or collapsed.
  */
 @Composable
 fun HomeProfileButton(
@@ -57,7 +65,7 @@ fun HomeProfileButton(
     userProfile: String?,
     onLogoutClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 48.dp
+    size: Dp = HeaderButtonSize
 ) {
     var showMenu by remember { mutableStateOf(false) }
 
@@ -65,7 +73,7 @@ fun HomeProfileButton(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.2f))
+            .background(Primary16)
             .clickable { showMenu = true },
         contentAlignment = Alignment.Center
     ) {
@@ -79,10 +87,11 @@ fun HomeProfileButton(
                 contentScale = ContentScale.Crop
             )
         } else {
-            ProfileAvatar(
-                name = userName,
-                photoUrl = null,
-                modifier = Modifier.fillMaxSize()
+            Text(
+                text = initialsOf(userName),
+                style = MaterialTheme.typography.labelLarge,
+                color = Primary,
+                maxLines = 1
             )
         }
 
@@ -131,10 +140,22 @@ fun HomeProfileButton(
 }
 
 /**
- * Lonceng pada header Beranda. Sekarang hanya sebuah tombol: tap membuka layar Notifikasi
- * (`Screen.NotificationList`) di atas bottom bar, bukan lagi dropdown yang menempel di ikonnya.
- * Daftar notifikasi butuh gulir, tarik-untuk-muat-ulang, dan dialog konfirmasi — tiga hal yang
- * tidak bisa hidup di dalam popup (AND-137).
+ * Up to two initials for the avatar: the first letter of the first two words ("Developer Account"
+ * reads "DA"), or "?" when there is no name yet.
+ */
+internal fun initialsOf(name: String): String =
+    name.trim()
+        .split(Regex("\\s+"))
+        .filter { it.isNotEmpty() }
+        .take(2)
+        .joinToString("") { it.first().uppercase() }
+        .ifEmpty { "?" }
+
+/**
+ * Lonceng pada header Beranda (Figma "Btn / Notifikasi"): tombol ikon standar 40dp, lonceng
+ * Phosphor 24dp berwarna text/primary tanpa wadah, sehingga terbaca sama baiknya di atas bg/body
+ * maupun surface. Tap membuka layar Notifikasi (`Screen.NotificationList`) di atas bottom bar
+ * (AND-137).
  *
  * [unreadCount] datang dari `meta.unreadCount` milik server — bukan dari baris yang termuat, karena
  * yang belum dibaca bisa saja ada di halaman berikutnya. Nol berarti tidak ada lencana sama sekali:
@@ -144,19 +165,14 @@ fun HomeProfileButton(
 fun HomeNotificationButton(
     unreadCount: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    size: Dp = 44.dp,
-    iconTint: Color = Color.White,
-    containerColor: Color = Color.White.copy(alpha = 0.15f)
+    modifier: Modifier = Modifier
 ) {
-    // Lencana diletakkan di luar kotak yang di-clip bundar: di dalamnya, cincinnya ikut terpotong
-    // tepi tombol di sudut kanan atas. Tombolnya sendiri tetap bundar, termasuk ripple-nya.
-    Box(modifier = modifier.size(size)) {
+    // The badge sits outside the clipped circle, so the circle's edge cannot cut it off.
+    Box(modifier = modifier.size(HeaderButtonSize)) {
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .clip(CircleShape)
-                .background(containerColor)
                 .clickable { onClick() },
             contentAlignment = Alignment.Center
         ) {
@@ -167,56 +183,41 @@ fun HomeNotificationButton(
                 } else {
                     "Notifikasi"
                 },
-                tint = iconTint,
-                modifier = Modifier.size(22.dp)
+                tint = TextPrimaryLight,
+                modifier = Modifier.size(24.dp)
             )
         }
 
-        if (unreadCount > 0) {
-            // Cincin sewarna ikon memisahkan lencana dari lonceng di belakangnya. Bentuk dan
-            // angkanya diurus NotificationCountBadge; cincin ini milik lonceng, bukan lencana.
-            // Cincin 1,5dp: satu digit jadi ±17dp termasuk cincin, di samping ikon 22dp (SG-60).
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-2).dp, y = 4.dp)
-                    .clip(CircleShape)
-                    .background(iconTint)
-                    .padding(1.5.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                NotificationCountBadge(count = unreadCount)
-            }
-        }
+        // Figma "Badge": 16dp, error red, white Label/Small, 2dp in from the top-right corner.
+        // NotificationCountBadge keeps a single digit round at any font scale (SG-60).
+        NotificationCountBadge(
+            count = unreadCount,
+            minSize = BadgeSize,
+            fontSize = 11.sp,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = (-2).dp, y = 2.dp)
+        )
     }
 }
 
 // ============================================================================
-// Previews for the bell, in the two shapes the header uses it: the 44dp paper button of the full
-// header and the 40dp translucent one of the sticky bar. What to look at is the badge against the
-// icon — a small marker on the corner, its ring clear of the bell's stroke — at the default font
-// scale and with the system font enlarged.
+// Previews for the bell and the avatar: the badge must read as a small marker on the bell's
+// corner, at the default font scale and with the system font enlarged.
 // ============================================================================
 
 @Composable
 private fun BellRow() {
     Row(
         modifier = Modifier
-            .background(Primary)
-            .padding(20.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+            .background(BackgroundBodySolid)
+            .padding(Spacing.lg),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        HomeProfileButton(userName = "Developer Account", userProfile = null, onLogoutClick = {})
         for (count in listOf(0, 1, 12, 128)) {
-            HomeNotificationButton(
-                unreadCount = count,
-                onClick = {},
-                iconTint = TextPrimaryLight,
-                containerColor = BackgroundPaperLight,
-            )
-        }
-        for (count in listOf(1, 128)) {
-            HomeNotificationButton(unreadCount = count, onClick = {}, size = 40.dp)
+            HomeNotificationButton(unreadCount = count, onClick = {})
         }
     }
 }
