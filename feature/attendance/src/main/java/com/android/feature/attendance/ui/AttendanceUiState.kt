@@ -9,6 +9,7 @@ import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSchedule
 import com.android.feature.attendance.domain.model.AttendanceSlot
+import com.android.feature.attendance.domain.model.AttendanceWeek
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SubmittableStatus
@@ -43,6 +44,11 @@ data class AttendanceUiState(
     // The caller's group today — `/me/config` sends at most one. Its `window` is the schedule in
     // force, and its `schedules` every shift of the day.
     val activeSlot: AttendanceSlot? = null,
+    /**
+     * The weekly schedule and the holidays (SG-200), fresh or saved — what the schedule sheet lists.
+     * Null until one has been read: the sheet then shows today's schedules from [activeSlot].
+     */
+    val week: AttendanceWeek? = null,
 
     // Derived from activeSlot.state/checkInAt/checkOutAt — kept as booleans/strings so the
     // existing ClockActionButton/PresenceCard widgets don't need to change shape.

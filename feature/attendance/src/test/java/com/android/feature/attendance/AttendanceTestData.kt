@@ -53,6 +53,7 @@ import com.android.feature.attendance.domain.usecase.ClockOutUseCase
 import com.android.feature.attendance.domain.usecase.ClockReading
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
+import com.android.feature.attendance.domain.usecase.GetAttendanceWeekUseCase
 import com.android.feature.attendance.domain.usecase.PeriodicTapUseCase
 import com.android.feature.attendance.ui.AttendanceViewModel
 import com.android.feature.attendance.util.AttendancePhotoFileStore
@@ -674,6 +675,7 @@ class AttendanceViewModelHarness {
         clockInUseCase = ClockInUseCase(repository),
         clockOutUseCase = ClockOutUseCase(repository),
         getAttendanceConfigUseCase = GetAttendanceConfigUseCase(repository),
+        getAttendanceWeekUseCase = GetAttendanceWeekUseCase(repository),
         getAttendanceRecordsUseCase = GetAttendanceRecordsUseCase(repository),
         createPresignedUrlUseCase = CreatePresignedUrlUseCase(uploadRepository),
         uploadOkHttpClient = okHttpClient,

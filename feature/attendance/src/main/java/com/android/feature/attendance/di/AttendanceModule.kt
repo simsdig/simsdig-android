@@ -17,6 +17,7 @@ import com.android.feature.attendance.domain.usecase.ClockOutUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecapUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
+import com.android.feature.attendance.domain.usecase.GetAttendanceWeekUseCase
 import com.android.feature.attendance.domain.usecase.PeriodicTapUseCase
 import com.android.feature.attendance.domain.usecase.SubmitAttendanceStatusUseCase
 import com.android.feature.attendance.ui.AttendanceViewModel
@@ -167,6 +168,7 @@ val attendanceModule = module {
     factory { GetAttendanceRecordsUseCase(get()) }
     factory { GetAttendanceRecapUseCase(get()) }
     factory { GetAttendanceConfigUseCase(get()) }
+    factory { GetAttendanceWeekUseCase(get()) }
     factory { PeriodicTapUseCase(get()) }
     factory { SubmitAttendanceStatusUseCase(get()) }
     factory { CancelAttendanceSubmissionUseCase(get()) }
@@ -177,6 +179,7 @@ val attendanceModule = module {
             clockInUseCase = get(),
             clockOutUseCase = get(),
             getAttendanceConfigUseCase = get(),
+            getAttendanceWeekUseCase = get(),
             getAttendanceRecordsUseCase = get(),
             createPresignedUrlUseCase = get(),
             uploadOkHttpClient = get(named("uploadOkHttpClient")),
