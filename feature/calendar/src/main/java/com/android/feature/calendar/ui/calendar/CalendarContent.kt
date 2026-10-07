@@ -123,7 +123,8 @@ fun CalendarContent(
         dialogDate != null -> DateDialog(
             date = dialogDate,
             entries = uiState.dialogEntries,
-            canChange = uiState::canChange,
+            canEdit = uiState::canEdit,
+            canDelete = uiState::canDelete,
             onEdit = onEditEntry,
             onDelete = onDeleteEntry,
             onDismiss = onCloseDialog,

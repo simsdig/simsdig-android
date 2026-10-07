@@ -94,7 +94,7 @@ class CalendarViewModel(
     fun editEntry(entryId: String) {
         val state = _uiState.value
         val entry = state.dialogEntries.firstOrNull { it.id == entryId } ?: return
-        if (!state.canChange(entry)) return
+        if (!state.canEdit(entry)) return
         _uiState.update { it.copy(dialogDate = null) }
         _effect.trySend(CalendarEffect.OpenForm(entryId = entry.id, date = entry.startDate))
     }
@@ -107,7 +107,7 @@ class CalendarViewModel(
     fun requestDelete(entryId: String) {
         val state = _uiState.value
         val entry = state.dialogEntries.firstOrNull { it.id == entryId } ?: return
-        if (!state.canChange(entry) || state.isDeleting) return
+        if (!state.canDelete(entry) || state.isDeleting) return
         if (entry.kind == EntryKind.EVENT) {
             _uiState.update { it.copy(deletion = PendingDeletion(entry, impact = null)) }
             return

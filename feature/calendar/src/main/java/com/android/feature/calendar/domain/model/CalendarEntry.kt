@@ -27,8 +27,8 @@ data class CalendarEntry(
     /** Null on a Kegiatan, which has no target. */
     val target: EntryTarget?,
     /**
-     * Whether the Libur has already started for anybody (rules 20 to 22). The design then offers
-     * neither a change nor a delete for it. Always false on a Kegiatan.
+     * Whether the Libur has already started for anybody (rules 20 to 22). It can then no longer be
+     * deleted, and only its title can change (rule 25). Always false on a Kegiatan.
      */
     val hasStarted: Boolean,
 ) {

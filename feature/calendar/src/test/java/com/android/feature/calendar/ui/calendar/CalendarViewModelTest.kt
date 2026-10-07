@@ -106,7 +106,8 @@ class CalendarViewModelTest {
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.canManage)
-        assertFalse(vm.uiState.value.canChange(christmas))
+        assertFalse(vm.uiState.value.canEdit(christmas))
+        assertFalse(vm.uiState.value.canDelete(christmas))
     }
 
     @Test
@@ -140,7 +141,51 @@ class CalendarViewModelTest {
     }
 
     @Test
-    fun `a started Libur offers neither change nor delete, and asking for them does nothing`() = runTest {
+    fun `a Kegiatan and a Libur still ahead offer both the pencil and the trash`() = runTest {
+        val state = started().uiState.value
+
+        assertTrue(state.canEdit(christmas))
+        assertTrue(state.canDelete(christmas))
+        assertTrue(state.canEdit(classMeeting))
+        assertTrue(state.canDelete(classMeeting))
+    }
+
+    @Test
+    fun `a started Libur keeps the pencil but not the trash, and asking to delete it does nothing`() = runTest {
+        val started = christmas.copy(hasStarted = true)
+        repository.entries = { _, _ -> Resource.Success(listOf(started)) }
+        val vm = started()
+        val effects = record(vm.effect)
+        vm.selectDate(started.startDate)
+
+        vm.requestDelete(started.id)
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.canEdit(started))
+        assertFalse(vm.uiState.value.canDelete(started))
+        assertTrue(effects.isEmpty())
+        assertNull(vm.uiState.value.deletion)
+        assertTrue(repository.previews.isEmpty())
+        assertTrue(repository.deletes.isEmpty())
+    }
+
+    @Test
+    fun `the pencil on a started Libur opens the form on it`() = runTest {
+        val started = christmas.copy(hasStarted = true)
+        repository.entries = { _, _ -> Resource.Success(listOf(started)) }
+        val vm = started()
+        val effects = record(vm.effect)
+        vm.selectDate(started.startDate)
+
+        vm.editEntry(started.id)
+
+        assertNull(vm.uiState.value.dialogDate)
+        assertEquals(CalendarEffect.OpenForm(entryId = started.id, date = started.startDate), effects.single())
+    }
+
+    @Test
+    fun `without manage rights a started Libur shows no icons, and the pencil does nothing`() = runTest {
+        ability.value = Ability.EMPTY
         val started = christmas.copy(hasStarted = true)
         repository.entries = { _, _ -> Resource.Success(listOf(started)) }
         val vm = started()
@@ -151,9 +196,9 @@ class CalendarViewModelTest {
         vm.requestDelete(started.id)
         advanceUntilIdle()
 
-        assertFalse(vm.uiState.value.canChange(started))
+        assertFalse(vm.uiState.value.canEdit(started))
+        assertFalse(vm.uiState.value.canDelete(started))
         assertTrue(effects.isEmpty())
-        assertNull(vm.uiState.value.deletion)
         assertTrue(repository.previews.isEmpty())
     }
 

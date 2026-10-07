@@ -91,7 +91,8 @@ private fun CalendarPreview(state: CalendarUiState) {
                 DateDialogCard(
                     date = dialogDate,
                     entries = state.dialogEntries,
-                    canChange = state::canChange,
+                    canEdit = state::canEdit,
+                    canDelete = state::canDelete,
                     onEdit = {},
                     onDelete = {},
                     onClose = {},

@@ -42,10 +42,13 @@ data class CalendarUiState(
     val showError: Boolean get() = !isLoading && error != null && entries.isEmpty()
 
     /**
-     * A Libur that has started can no longer be changed or deleted from the app (the design draws it
-     * like the view-only modal), and a Kegiatan or a Libur still ahead can.
+     * The pencil: a manager can always open an entry. A Libur that has started opens locked to its
+     * title, which can always change (KB SG-A-17 rule 25).
      */
-    fun canChange(entry: CalendarEntry): Boolean = canManage && !entry.hasStarted
+    fun canEdit(entry: CalendarEntry): Boolean = canManage
+
+    /** The trash: a Libur that has started can no longer be deleted (rule 20); anything else can. */
+    fun canDelete(entry: CalendarEntry): Boolean = canManage && !entry.hasStarted
 }
 
 /** The confirmation of a delete. [impact] is null for a Kegiatan, which moves nobody. */
