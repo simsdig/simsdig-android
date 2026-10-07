@@ -32,6 +32,8 @@ import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSchedule
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.AttendanceSubmissionRequest
+import com.android.feature.attendance.domain.model.AttendanceWeek
+import com.android.feature.attendance.domain.model.AttendanceWeekDay
 import com.android.feature.attendance.domain.model.AttendanceZone
 import com.android.feature.attendance.domain.model.GeofencePoint
 import com.android.feature.attendance.domain.model.HolidayKind
@@ -51,6 +53,7 @@ import com.android.feature.attendance.domain.usecase.ClockOutUseCase
 import com.android.feature.attendance.domain.usecase.ClockReading
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
+import com.android.feature.attendance.domain.usecase.GetAttendanceWeekUseCase
 import com.android.feature.attendance.domain.usecase.PeriodicTapUseCase
 import com.android.feature.attendance.ui.AttendanceViewModel
 import com.android.feature.attendance.util.AttendancePhotoFileStore
@@ -80,6 +83,8 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.YearMonth
 
 /**
@@ -240,6 +245,38 @@ fun attendanceConfig(
     slots = slots,
     submittableStatuses = submittableStatuses,
     allowCheckOutWithoutCheckIn = allowCheckOutWithoutCheckIn
+)
+
+fun attendanceSchedule(
+    scheduleId: String = "schedule-1",
+    window: SlotWindow = slotWindow(),
+    requiresCheckOut: Boolean = true,
+    requiresGeofence: Boolean = true,
+    photoPolicy: PhotoPolicy = PhotoPolicy.OPTIONAL
+) = AttendanceSchedule(
+    scheduleId = scheduleId,
+    window = window,
+    requiresCheckOut = requiresCheckOut,
+    requiresGeofence = requiresGeofence,
+    photoPolicy = photoPolicy
+)
+
+/**
+ * A week as `/me/schedule` sends it: [schedules] on Monday to Friday unless [days] says otherwise,
+ * nothing at the weekend. The group id is [attendanceSlot]'s default slot id.
+ */
+fun attendanceWeek(
+    groupId: String? = "slot-1",
+    groupName: String? = "Siswa",
+    days: Map<DayOfWeek, List<AttendanceSchedule>> = (1..5).associate { DayOfWeek.of(it) to listOf(attendanceSchedule()) },
+    holidays: List<AttendanceHoliday> = emptyList(),
+    timeZone: String = SCHOOL_TIME_ZONE
+) = AttendanceWeek(
+    timeZone = timeZone,
+    groupId = groupId,
+    groupName = groupName,
+    days = DayOfWeek.entries.map { day -> AttendanceWeekDay(day, days[day].orEmpty()) },
+    holidays = holidays
 )
 
 fun attendanceRecord(
@@ -442,6 +479,14 @@ class FakeAttendanceRepository : AttendanceRepository {
     }
     val submitRequests = mutableListOf<AttendanceSubmissionRequest>()
 
+    /** What getWeek answers; the default is the network being unreachable with nothing saved. */
+    var weekAnswer: (LocalDate, LocalDate) -> Resource<AttendanceWeek> =
+        { _, _ -> savedWeek?.let { Resource.Success(it) } ?: Resource.Error("Masalah koneksi internet", isOffline = true) }
+    val weekRanges = mutableListOf<Pair<LocalDate, LocalDate>>()
+
+    /** What getSavedWeek answers — the copy the last successful week read left for this account. */
+    var savedWeek: AttendanceWeek? = null
+
     var cancelAnswer: (String) -> Resource<Unit> = { Resource.Success(Unit) }
     val cancelledDates = mutableListOf<String>()
 
@@ -478,6 +523,13 @@ class FakeAttendanceRepository : AttendanceRepository {
     /** The whole month, asked through [getHistory] so [historyQueries] and [historyAnswer] cover it too. */
     override suspend fun getMonthHistory(month: YearMonth): Resource<List<AttendanceRecord>> =
         getHistory(page = 1, limit = 100, from = month.atDay(1).toString(), to = month.atEndOfMonth().toString())
+
+    override suspend fun getWeek(from: LocalDate, to: LocalDate): Resource<AttendanceWeek> {
+        weekRanges += from to to
+        return weekAnswer(from, to)
+    }
+
+    override suspend fun getSavedWeek(): AttendanceWeek? = savedWeek
 
     override suspend fun getRecap(from: String, to: String): Resource<AttendanceRecap> {
         recapRanges += from to to
@@ -623,6 +675,7 @@ class AttendanceViewModelHarness {
         clockInUseCase = ClockInUseCase(repository),
         clockOutUseCase = ClockOutUseCase(repository),
         getAttendanceConfigUseCase = GetAttendanceConfigUseCase(repository),
+        getAttendanceWeekUseCase = GetAttendanceWeekUseCase(repository),
         getAttendanceRecordsUseCase = GetAttendanceRecordsUseCase(repository),
         createPresignedUrlUseCase = CreatePresignedUrlUseCase(uploadRepository),
         uploadOkHttpClient = okHttpClient,

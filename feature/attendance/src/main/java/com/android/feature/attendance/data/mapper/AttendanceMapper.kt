@@ -12,6 +12,7 @@ import com.android.feature.attendance.data.remote.dto.AttendanceScheduleDto
 import com.android.feature.attendance.data.remote.dto.AttendanceSlotDto
 import com.android.feature.attendance.data.remote.dto.AttendanceSlotWindowDto
 import com.android.feature.attendance.data.remote.dto.AttendanceSubmissionRequestDto
+import com.android.feature.attendance.data.remote.dto.AttendanceWeekResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceZoneDto
 import com.android.feature.attendance.data.remote.dto.PeriodicTapRequestDto
 import com.android.feature.attendance.data.remote.dto.PeriodicTapResponse
@@ -25,6 +26,8 @@ import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSchedule
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.AttendanceSubmissionRequest
+import com.android.feature.attendance.domain.model.AttendanceWeek
+import com.android.feature.attendance.domain.model.AttendanceWeekDay
 import com.android.feature.attendance.domain.model.AttendanceZone
 import com.android.feature.attendance.domain.model.GeofencePoint
 import com.android.feature.attendance.domain.model.HolidayKind
@@ -36,6 +39,7 @@ import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SlotWindow
 import com.android.feature.attendance.domain.model.StatusSource
 import com.android.feature.attendance.domain.model.SubmittableStatus
+import java.time.DayOfWeek
 
 object AttendanceMapper {
 
@@ -133,7 +137,7 @@ object AttendanceMapper {
     private fun AttendanceHolidayDto.toDomain(): AttendanceHoliday {
         val kind = HolidayKind.fromString(type)
         if (title.isNullOrBlank() || type.isNullOrBlank()) {
-            Log.w(TAG, "getConfig(): holiday came back incomplete (type='$type', title='$title')")
+            Log.w(TAG, "holiday came back incomplete (type='$type', title='$title')")
         }
         return AttendanceHoliday(
             date = date.orEmpty(),
@@ -176,14 +180,17 @@ object AttendanceMapper {
         if (state == null || !SlotState.entries.any { it.name.equals(state, ignoreCase = true) }) {
             Log.w(TAG, "getConfig(): slot '$code' has unrecognized state '$state', falling back to $parsedState — button will read as disabled/not-open")
         }
+        val slotRequiresCheckOut = requiresCheckOut ?: true
+        val slotRequiresGeofence = requiresGeofence ?: true
+        val slotPhotoPolicy = PhotoPolicy.fromString(photoPolicy)
         return AttendanceSlot(
             slotId = id,
             code = code ?: "",
             label = label ?: code ?: "",
             kind = SlotKind.fromString(kind),
-            requiresCheckOut = requiresCheckOut ?: true,
-            requiresGeofence = requiresGeofence ?: true,
-            photoPolicy = PhotoPolicy.fromString(photoPolicy),
+            requiresCheckOut = slotRequiresCheckOut,
+            requiresGeofence = slotRequiresGeofence,
+            photoPolicy = slotPhotoPolicy,
             window = window?.toDomain() ?: SlotWindow(),
             state = parsedState,
             outcome = parseOutcome(outcome, "getConfig(): slot '$code'"),
@@ -191,7 +198,11 @@ object AttendanceMapper {
             checkOutAt = checkOutAt,
             groupId = groupId ?: id,
             scheduleId = scheduleId.orEmpty(),
-            schedules = schedules?.mapNotNull { it.toDomain() } ?: emptyList()
+            // A server that predates the per-schedule rules leaves them out; the slot's own then
+            // stand for every schedule of the day.
+            schedules = schedules?.mapNotNull {
+                it.toDomain(slotRequiresCheckOut, slotRequiresGeofence, slotPhotoPolicy)
+            } ?: emptyList()
         )
     }
 
@@ -209,10 +220,18 @@ object AttendanceMapper {
         )
     }
 
-    private fun AttendanceScheduleDto.toDomain(): AttendanceSchedule? {
+    /** The defaults stand in for a rule the server left out, as the slot's own do on `/me/config`. */
+    private fun AttendanceScheduleDto.toDomain(
+        defaultRequiresCheckOut: Boolean = true,
+        defaultRequiresGeofence: Boolean = true,
+        defaultPhotoPolicy: PhotoPolicy = PhotoPolicy.OPTIONAL
+    ): AttendanceSchedule? {
         val id = scheduleId?.takeIf { it.isNotBlank() } ?: return null
         return AttendanceSchedule(
             scheduleId = id,
+            requiresCheckOut = requiresCheckOut ?: defaultRequiresCheckOut,
+            requiresGeofence = requiresGeofence ?: defaultRequiresGeofence,
+            photoPolicy = photoPolicy?.let(PhotoPolicy::fromString) ?: defaultPhotoPolicy,
             window = SlotWindow(
                 checkInOpenAt = checkInOpenAt,
                 startAt = startAt,
@@ -224,6 +243,33 @@ object AttendanceMapper {
                 earlyLeaveToleranceMinutes = earlyLeaveToleranceMinutes ?: 0,
                 periodicTapIntervalMinutes = periodicTapIntervalMinutes?.takeIf { it > 0 }
             )
+        )
+    }
+
+    /**
+     * The week and the holidays of `/me/schedule`, or null when the answer carries no result.
+     *
+     * A day whose `dayOfWeek` is not 1 to 7 is dropped rather than guessed; the days come back
+     * Monday first whatever order they were sent in. A holiday with no date cannot be looked up by
+     * date, so it is dropped too.
+     */
+    fun toDomain(response: AttendanceWeekResponse): AttendanceWeek? {
+        val result = response.result ?: return null
+        val days = result.week.orEmpty().mapNotNull { day ->
+            val dayOfWeek = day.dayOfWeek?.takeIf { it in 1..7 }?.let(DayOfWeek::of) ?: run {
+                Log.w(TAG, "getWeek(): dropped a day with dayOfWeek=${day.dayOfWeek}")
+                return@mapNotNull null
+            }
+            AttendanceWeekDay(dayOfWeek = dayOfWeek, schedules = day.schedules.orEmpty().mapNotNull { it.toDomain() })
+        }.sortedBy { it.dayOfWeek }
+        return AttendanceWeek(
+            timeZone = result.timeZone ?: "Asia/Jakarta",
+            groupId = result.group?.id?.takeIf { it.isNotBlank() },
+            groupName = result.group?.name,
+            days = days,
+            holidays = result.holidays.orEmpty()
+                .filter { !it.date.isNullOrBlank() }
+                .map { it.toDomain() }
         )
     }
 

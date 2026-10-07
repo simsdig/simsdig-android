@@ -29,7 +29,7 @@ import com.android.feature.attendance.ui.components.PhotoCaptureSheet
 import com.android.feature.attendance.ui.components.ScheduleSheet
 import com.android.feature.attendance.ui.components.permission.rememberCameraPermissionRequester
 import com.android.feature.attendance.ui.components.permission.rememberLocationPermission
-import com.android.feature.attendance.ui.components.scheduleDays
+import com.android.feature.attendance.ui.components.scheduleSheet
 import com.android.feature.attendance.ui.submission.AttendanceSubmissionEffect
 import com.android.feature.attendance.ui.submission.AttendanceSubmissionViewModel
 import com.android.feature.attendance.ui.submission.ReportSheet
@@ -200,9 +200,8 @@ fun AttendanceScreen(
     }
 
     if (showSchedule) {
-        val slot = uiState.activeSlot
         ScheduleSheet(
-            days = if (slot == null) emptyList() else scheduleDays(schoolDay(uiState), slot.schedules, slot.window),
+            sheet = scheduleSheet(uiState.week, schoolDay(uiState), uiState.activeSlot),
             onDismiss = { showSchedule = false }
         )
     }

@@ -9,11 +9,13 @@ import com.android.feature.attendance.data.remote.AttendanceApiService
 import com.android.feature.attendance.data.remote.dto.AttendancePunchRequestDto
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordListResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordResponse
+import com.android.feature.attendance.data.remote.dto.AttendanceWeekResponse
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSubmissionRequest
+import com.android.feature.attendance.domain.model.AttendanceWeek
 import com.android.feature.attendance.domain.model.PeriodicTapRequest
 import com.android.feature.attendance.domain.model.PeriodicTapResult
 import com.android.feature.attendance.domain.model.SavedAttendanceConfig
@@ -24,11 +26,12 @@ import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.time.LocalDate
 import java.time.YearMonth
 
 /**
- * @param offlineCache where the last config and every month of history read are kept for the
- * signed-in account, so the screens open offline (KB SG-A-12 rules 101 to 104).
+ * @param offlineCache where the last config, the last week and every month of history read are kept
+ * for the signed-in account, so the screens open offline (KB SG-A-12 rules 99 to 104).
  * @param readClock both phone clocks, taken the moment a config arrives — see [CachedAttendanceConfig].
  */
 class AttendanceRepositoryImpl(
@@ -148,6 +151,48 @@ class AttendanceRepositoryImpl(
 
         val saved = load(entry, AttendanceRecordListResponse::class.java) ?: return result
         return Resource.Success(AttendanceMapper.toDomainList(saved))
+    }
+
+    override suspend fun getWeek(from: LocalDate, to: LocalDate): Resource<AttendanceWeek> {
+        val result = readWeek(from, to)
+        if (result !is Resource.Error || !result.isOffline) return result
+
+        val saved = getSavedWeek() ?: return result
+        return Resource.Success(saved)
+    }
+
+    override suspend fun getSavedWeek(): AttendanceWeek? {
+        val saved = load(AttendanceOfflineCache.Entry.WEEK, AttendanceWeekResponse::class.java) ?: return null
+        // Mapped by the same function as a fresh answer, so a saved week is drawn exactly as it was.
+        return AttendanceMapper.toDomain(saved)
+    }
+
+    /** A transport failure is tagged `isOffline`, as [getConfig]'s is. Only an answer that maps is saved. */
+    private suspend fun readWeek(from: LocalDate, to: LocalDate): Resource<AttendanceWeek> {
+        return try {
+            val response = retryWithBackoff { apiService.getWeek(from.toString(), to.toString()) }
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
+            }
+            val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
+            if (body.success != true) {
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
+            }
+            val week = AttendanceMapper.toDomain(body) ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
+            save(AttendanceOfflineCache.Entry.WEEK, body)
+            Resource.Success(week)
+        } catch (e: SocketTimeoutException) {
+            Resource.Error(ErrorMessages.TIMEOUT_ERROR, isOffline = true)
+        } catch (e: IOException) {
+            Resource.Error(ErrorMessages.CONNECTION_ERROR, isOffline = true)
+        } catch (e: HttpException) {
+            Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
     }
 
     /**

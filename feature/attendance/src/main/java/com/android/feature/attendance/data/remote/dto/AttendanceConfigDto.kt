@@ -75,9 +75,18 @@ data class AttendanceSlotWindowDto(
     @field:SerializedName("periodicTapIntervalMinutes") val periodicTapIntervalMinutes: Int? = null
 )
 
-/** One entry of a slot's `schedules`: the window fields flattened beside the schedule's own id. */
+/**
+ * One schedule of a weekday: the window fields flattened beside the schedule's own id and rules.
+ * `/me/config` sends it in a slot's `schedules` (today) and `/me/schedule` in `week[].schedules`
+ * (every weekday), from one mapper on the server.
+ */
 data class AttendanceScheduleDto(
     @field:SerializedName("scheduleId") val scheduleId: String? = null,
+    // The schedule's own rules (SG-198). Absent from a server that predates them, when the slot's
+    // own values stand in for today's schedules.
+    @field:SerializedName("requiresCheckOut") val requiresCheckOut: Boolean? = null,
+    @field:SerializedName("requiresGeofence") val requiresGeofence: Boolean? = null,
+    @field:SerializedName("photoPolicy") val photoPolicy: String? = null,
     @field:SerializedName("checkInOpenAt") val checkInOpenAt: String? = null,
     @field:SerializedName("startAt") val startAt: String? = null,
     @field:SerializedName("checkInCloseAt") val checkInCloseAt: String? = null,

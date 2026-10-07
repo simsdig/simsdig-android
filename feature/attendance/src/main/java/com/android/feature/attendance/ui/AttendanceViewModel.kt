@@ -28,6 +28,8 @@ import com.android.feature.attendance.domain.usecase.ClockOutUseCase
 import com.android.feature.attendance.domain.usecase.ClockReading
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
+import com.android.feature.attendance.domain.usecase.GetAttendanceWeekUseCase
+import com.android.feature.attendance.domain.usecase.OfflineDay
 import com.android.feature.attendance.domain.usecase.LateTolerance
 import com.android.feature.attendance.domain.usecase.PeriodicTapSchedule
 import com.android.feature.attendance.domain.usecase.PeriodicTapUseCase
@@ -84,6 +86,8 @@ class AttendanceViewModel(
     private val clockInUseCase: ClockInUseCase,
     private val clockOutUseCase: ClockOutUseCase,
     private val getAttendanceConfigUseCase: GetAttendanceConfigUseCase,
+    /** The weekly schedule and the holidays (SG-200): the schedule sheet, and any offline day. */
+    private val getAttendanceWeekUseCase: GetAttendanceWeekUseCase,
     private val getAttendanceRecordsUseCase: GetAttendanceRecordsUseCase,
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
     private val uploadOkHttpClient: OkHttpClient,
@@ -196,6 +200,8 @@ class AttendanceViewModel(
             // school's timezone, which only the config knows, and the lookup needs the slot the
             // config picked.
             loadConfig()
+            // After the config, for the school's today; beside the evidence, which does not need it.
+            launch { loadWeek() }
             refreshTodayEvidence()
         }
         startClock()
@@ -570,7 +576,10 @@ class AttendanceViewModel(
             val configJob = launch { loadConfig() }
             val locationJob = launch { refreshLocation() }
             configJob.join()
+            // Refreshed on every online read too (KB SG-A-12 rule 102), once today is known.
+            val weekJob = launch { loadWeek() }
             locationJob.join()
+            weekJob.join()
             // Follows config: today's date is resolved in the school's timezone, and the evidence
             // lookup needs the slot config picked.
             refreshTodayEvidence()
@@ -669,15 +678,80 @@ class AttendanceViewModel(
             ?: return false
         // A newer load may have started while the copy was read; it alone writes then.
         if (requestId != configRequestId) return true
-        if (!saved.isForDateOf(deviceClock.read().wallMillis)) {
-            Log.i(TAG, "Saved config is from ${saved.config.serverTime}, not today — keeping the failure")
-            return false
+        val config = if (saved.isForDateOf(deviceClock.read().wallMillis)) {
+            saved.config
+        } else {
+            savedDayFromWeek(saved) ?: run {
+                Log.i(TAG, "Saved config is from ${saved.config.serverTime}, not today, and no week is saved — keeping the failure")
+                return false
+            }
         }
+        if (requestId != configRequestId) return true
 
-        applyConfig(saved.config, receivedAt = saved.receivedAt)
+        applyConfig(config, receivedAt = saved.receivedAt)
         _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true, configError = null) }
         updateInitialLoadingState()
         return true
+    }
+
+    /**
+     * Today drawn from the saved week when the saved config is another day's (SG-200, KB SG-A-12
+     * rules 99 and 100): the weekday's windows, or the holiday's name, or no schedule — see
+     * [OfflineDay]. Null when no week was ever saved for this account.
+     *
+     * Today is the phone's clock moved by the offset the saved answer had, read in the school's
+     * zone from that answer — the same "now" the screen ticks on once [applyConfig] takes it, so the
+     * date on screen and the day drawn under it agree. Today's punches still in the queue count as
+     * made, as the server would count them once they land.
+     */
+    private suspend fun savedDayFromWeek(saved: SavedAttendanceConfig): AttendanceConfig? {
+        val week = runCatching { getAttendanceWeekUseCase.saved() }
+            .onFailure { e -> Log.w(TAG, "Saved week unavailable", e) }
+            .getOrNull()
+            ?: return null
+        val zone = runCatching { ZoneId.of(saved.config.timeZone) }.getOrNull()
+            ?: runCatching { ZoneId.of(week.timeZone) }.getOrNull()
+            ?: return null
+        val serverMillis = runCatching { Instant.parse(saved.config.serverTime).toEpochMilli() }.getOrNull()
+        val offset = serverMillis?.let { it - saved.receivedAt.wallMillis } ?: 0L
+        // Exactly the instant nowInSchoolZone() answers once applyConfig() has taken this answer.
+        val now = Instant.ofEpochMilli(System.currentTimeMillis() + offset).atZone(zone)
+        val today = now.toLocalDate()
+
+        val queued = runCatching { offlineQueueStore.getAll() }
+            .onFailure { e -> Log.w(TAG, "Offline punch queue unavailable", e) }
+            .getOrDefault(emptyList())
+            .filter { entry ->
+                entry.slotId == week.groupId &&
+                    Instant.ofEpochMilli(entry.occurredAtEpochMillis).atZone(zone).toLocalDate() == today
+            }
+        val checkInMinute = queued.filter { it.isCheckIn }.minOfOrNull { it.occurredAtEpochMillis }
+            ?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalTime() }
+            ?.let { it.hour * 60 + it.minute }
+
+        _uiState.update { it.copy(week = week) }
+        Log.i(TAG, "Saved config is from ${saved.config.serverTime}, drawing $today from the saved week")
+        return OfflineDay.config(
+            saved = saved.config,
+            week = week,
+            now = now,
+            queuedCheckInMinute = checkInMinute,
+            hasQueuedCheckOut = queued.any { !it.isCheckIn }
+        )
+    }
+
+    /**
+     * The weekly schedule and the holidays, refreshed on every open and every refresh (KB SG-A-12
+     * rule 102). The repository saves each answer and, offline, hands back the saved one. A failure
+     * keeps whatever week is on screen: the schedule sheet falls back to today's schedules.
+     */
+    private suspend fun loadWeek() {
+        val today = nowInSchoolZone().toLocalDate()
+        when (val resource = getAttendanceWeekUseCase(today)) {
+            is Resource.Success -> resource.data?.let { week -> _uiState.update { it.copy(week = week) } }
+            is Resource.Error -> Log.w(TAG, "Weekly schedule unavailable: ${resource.message}")
+            else -> {}
+        }
     }
 
     /**

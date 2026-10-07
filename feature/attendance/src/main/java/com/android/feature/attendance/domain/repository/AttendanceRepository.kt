@@ -6,9 +6,11 @@ import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSubmissionRequest
+import com.android.feature.attendance.domain.model.AttendanceWeek
 import com.android.feature.attendance.domain.model.PeriodicTapRequest
 import com.android.feature.attendance.domain.model.PeriodicTapResult
 import com.android.feature.attendance.domain.model.SavedAttendanceConfig
+import java.time.LocalDate
 import java.time.YearMonth
 
 interface AttendanceRepository {
@@ -44,6 +46,16 @@ interface AttendanceRepository {
      * instead, and a month never read fails as usual.
      */
     suspend fun getMonthHistory(month: YearMonth): Resource<List<AttendanceRecord>>
+
+    /**
+     * The weekly schedule and the holidays from [from] to [to], both included (at most 366 days).
+     * Every answer is saved for the signed-in account, replacing the last one; when the read fails on
+     * the way there and back, the saved copy is answered instead, and with none it fails as usual.
+     */
+    suspend fun getWeek(from: LocalDate, to: LocalDate): Resource<AttendanceWeek>
+
+    /** The last week [getWeek] saved for the signed-in account, or null when there is none. */
+    suspend fun getSavedWeek(): AttendanceWeek?
 
     suspend fun getRecap(from: String, to: String): Resource<AttendanceRecap>
 
