@@ -91,7 +91,8 @@ private fun CalendarPreview(state: CalendarUiState) {
                 DateDialogCard(
                     date = dialogDate,
                     entries = state.dialogEntries,
-                    canChange = state::canChange,
+                    canEdit = state::canEdit,
+                    canDelete = state::canDelete,
                     onEdit = {},
                     onDelete = {},
                     onClose = {},
@@ -212,6 +213,9 @@ private fun FormLoadingEntryPreview() = FormPreview(CalendarPreviewData.formLoad
 
 @StatePreviews @Composable
 private fun FormLoadFailedPreview() = FormPreview(CalendarPreviewData.formLoadFailed)
+
+@StatePreviews @Composable
+private fun EditStartedPreview() = FormPreview(CalendarPreviewData.editStarted)
 
 @StatePreviews @Composable
 private fun ConfirmPastPreview() = FormPreview(CalendarPreviewData.confirming(CalendarPreviewData.heldPast))

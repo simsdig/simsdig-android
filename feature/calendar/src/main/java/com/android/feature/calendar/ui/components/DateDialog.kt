@@ -33,7 +33,8 @@ import java.time.LocalDate
 internal fun DateDialog(
     date: LocalDate,
     entries: List<CalendarEntry>,
-    canChange: (CalendarEntry) -> Boolean,
+    canEdit: (CalendarEntry) -> Boolean,
+    canDelete: (CalendarEntry) -> Boolean,
     onEdit: (String) -> Unit,
     onDelete: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -42,7 +43,8 @@ internal fun DateDialog(
         DateDialogCard(
             date = date,
             entries = entries,
-            canChange = canChange,
+            canEdit = canEdit,
+            canDelete = canDelete,
             onEdit = onEdit,
             onDelete = onDelete,
             onClose = onDismiss,
@@ -53,13 +55,15 @@ internal fun DateDialog(
 
 /**
  * The modal's card: the date as its title, every entry of the date with a divider between them,
- * and "Tutup". A manager gets the trash and the pencil on each entry that can still change.
+ * and "Tutup". A manager gets the pencil on every entry, and the trash on each that can still be
+ * deleted: a Libur that has started keeps only the pencil, which opens it locked to its title.
  */
 @Composable
 internal fun DateDialogCard(
     date: LocalDate,
     entries: List<CalendarEntry>,
-    canChange: (CalendarEntry) -> Boolean,
+    canEdit: (CalendarEntry) -> Boolean,
+    canDelete: (CalendarEntry) -> Boolean,
     onEdit: (String) -> Unit,
     onDelete: (String) -> Unit,
     onClose: () -> Unit,
@@ -76,7 +80,8 @@ internal fun DateDialogCard(
                 if (index > 0) HorizontalDivider(thickness = 1.dp, color = DividerLight)
                 EntryItem(
                     entry = entry,
-                    canChange = canChange(entry),
+                    canEdit = canEdit(entry),
+                    canDelete = canDelete(entry),
                     onEdit = { onEdit(entry.id) },
                     onDelete = { onDelete(entry.id) },
                 )
@@ -87,7 +92,13 @@ internal fun DateDialogCard(
 
 /** One entry: the title, the kind badge with the range, and "Berlaku untuk" for a Libur. */
 @Composable
-private fun EntryItem(entry: CalendarEntry, canChange: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun EntryItem(
+    entry: CalendarEntry,
+    canEdit: Boolean,
+    canDelete: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -111,12 +122,14 @@ private fun EntryItem(entry: CalendarEntry, canChange: Boolean, onEdit: () -> Un
                 )
             }
         }
-        if (canChange) {
+        if (canDelete) {
             CalendarIconButton(
                 icon = R.drawable.ic_ph_trash,
                 contentDescription = stringResource(R.string.calendar_delete),
                 onClick = onDelete,
             )
+        }
+        if (canEdit) {
             CalendarIconButton(
                 icon = R.drawable.ic_ph_pencil_simple,
                 contentDescription = stringResource(R.string.calendar_edit),

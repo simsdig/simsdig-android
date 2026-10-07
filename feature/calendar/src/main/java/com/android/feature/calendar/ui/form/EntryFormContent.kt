@@ -129,6 +129,7 @@ private fun FormFields(
     onRetryGroups: () -> Unit,
 ) {
     val editable = uiState.isEditable
+    val detailEditable = uiState.isDetailEditable
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -138,7 +139,7 @@ private fun FormFields(
             .padding(start = Spacing.md, end = Spacing.md, top = Spacing.xs, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md),
     ) {
-        KindSelector(selected = uiState.kind, enabled = editable, onSelect = onKindChange)
+        KindSelector(selected = uiState.kind, enabled = detailEditable, onSelect = onKindChange)
         TextInputField(
             value = uiState.title,
             onValueChange = onTitleChange,
@@ -150,21 +151,30 @@ private fun FormFields(
         DateField(
             label = stringResource(R.string.calendar_form_start_label),
             date = uiState.startDate,
+            enabled = detailEditable,
             onDateChange = onStartDateChange,
         )
         DateField(
             label = stringResource(R.string.calendar_form_end_label),
             date = uiState.endDate,
             minDate = uiState.startDate,
+            enabled = detailEditable,
             onDateChange = onEndDateChange,
         )
         if (uiState.showTarget) {
             TargetSection(
                 uiState = uiState,
-                enabled = editable,
+                enabled = detailEditable,
                 onAllGroupsChange = onAllGroupsChange,
                 onGroupChange = onGroupChange,
                 onRetryGroups = onRetryGroups,
+            )
+        }
+        if (uiState.isLockedToTitle) {
+            Text(
+                text = stringResource(R.string.calendar_form_started_footer),
+                style = CustomTypography.rowCaption,
+                color = TextSecondaryLight,
             )
         }
     }
@@ -207,16 +217,24 @@ private fun KindSelector(selected: EntryKind, enabled: Boolean, onSelect: (Entry
 
 /**
  * Figma "Date field": the shared [DatePickerField], showing "Rabu, 16 Desember 2026". The picker
- * answers in the device locale's digits, which [parsePickedDate] reads back.
+ * answers in the device locale's digits, which [parsePickedDate] reads back. A started Libur shows
+ * its dates without opening the picker.
  */
 @Composable
-private fun DateField(label: String, date: LocalDate, onDateChange: (LocalDate) -> Unit, minDate: LocalDate? = null) {
+private fun DateField(
+    label: String,
+    date: LocalDate,
+    enabled: Boolean,
+    onDateChange: (LocalDate) -> Unit,
+    minDate: LocalDate? = null,
+) {
     DatePickerField(
         label = label,
         value = CalendarFormat.dayWithWeekday(date),
         onDateSelected = { picked -> parsePickedDate(picked)?.let(onDateChange) },
         initialDate = date.toString(),
         minDate = minDate?.toString(),
+        enabled = enabled,
     )
 }
 

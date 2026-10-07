@@ -395,6 +395,90 @@ class EntryFormViewModelTest {
         assertEquals(ImpactAction.Update("break", EntryChanges(kind = EntryKind.EVENT)), repository.previews.single())
     }
 
+    // ---- a started Libur ----
+
+    private val startedBreak = semesterBreak.copy(startDate = LocalDate.of(2026, 12, 14), hasStarted = true)
+
+    @Test
+    fun `a started Libur opens locked to its title, and only a Kegiatan or a Libur ahead does not`() = runTest {
+        repository.entry = { Resource.Success(startedBreak) }
+        val locked = started(entryId = "break").uiState.value
+
+        assertTrue(locked.isLockedToTitle)
+        assertTrue(locked.isEditable)
+        assertFalse(locked.isDetailEditable)
+
+        repository.entry = { Resource.Success(semesterBreak) }
+        assertFalse(started(entryId = "break").uiState.value.isLockedToTitle)
+        repository.entry = { Resource.Success(entry(id = "meeting", kind = EntryKind.EVENT, title = "Class Meeting")) }
+        assertFalse(started(entryId = "meeting").uiState.value.isLockedToTitle)
+        assertFalse(started().uiState.value.isLockedToTitle)
+    }
+
+    @Test
+    fun `the kind, the dates and the groups of a started Libur take no input, and the title does`() = runTest {
+        repository.entry = { Resource.Success(startedBreak) }
+        val vm = started(entryId = "break")
+        val before = vm.uiState.value
+
+        vm.setKind(EntryKind.EVENT)
+        vm.setStartDate(LocalDate.of(2026, 12, 15))
+        vm.setEndDate(LocalDate.of(2027, 1, 9))
+        vm.setAllGroups(true)
+        vm.setGroup(GURU.id, true)
+        vm.setGroup(SISWA.id, false)
+        vm.setTitle("Libur Akhir Semester")
+
+        val after = vm.uiState.value
+        assertEquals(before.copy(title = "Libur Akhir Semester"), after)
+    }
+
+    @Test
+    fun `renaming a started Libur sends the title alone, with no preview`() = runTest {
+        repository.entry = { Resource.Success(startedBreak) }
+        val vm = started(entryId = "break")
+        val effects = record(vm.effect)
+        vm.setTitle("  Libur Akhir Semester ")
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertTrue(repository.previews.isEmpty())
+        assertEquals(Triple("break", EntryChanges(title = "Libur Akhir Semester"), false), repository.updates.single())
+        assertEquals(EntryFormEffect.Saved(startedBreak.startDate, startedBreak.endDate), effects.single())
+    }
+
+    @Test
+    fun `a started Libur saves only its title even with a target the form could not ask for`() = runTest {
+        repository.entry = { Resource.Success(startedBreak.copy(target = EntryTarget(allGroups = false, groups = emptyList()))) }
+        val vm = started(entryId = "break")
+        vm.setTitle("Libur Akhir Semester")
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.showTargetError)
+        assertTrue(repository.previews.isEmpty())
+        assertEquals(EntryChanges(title = "Libur Akhir Semester"), repository.updates.single().second)
+    }
+
+    @Test
+    fun `an untouched started Libur just closes, and a blank title is still pointed out`() = runTest {
+        repository.entry = { Resource.Success(startedBreak) }
+        val vm = started(entryId = "break")
+        val effects = record(vm.effect)
+
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(EntryFormEffect.Close, effects.single())
+
+        vm.setTitle(" ")
+        vm.save()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.showTitleError)
+        assertTrue(repository.updates.isEmpty())
+    }
+
     @Test
     fun `an entry that cannot be read leaves the form unsavable with the reason`() = runTest {
         repository.entry = { Resource.Error("Data kalender tidak ditemukan (E-420003)") }
