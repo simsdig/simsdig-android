@@ -29,6 +29,12 @@ data class CalendarUiState(
 ) {
     val kindsByDate: Map<LocalDate, Set<EntryKind>> by lazy { kindsByDate(entries, month) }
 
+    /**
+     * The selection as the grid draws it: a month move keeps [selectedDate], so it is drawn only
+     * while its own month is shown, and comes back when that month does.
+     */
+    val selectionOnGrid: LocalDate? get() = selectedDate.takeIf { YearMonth.from(it) == month }
+
     /** The entries the open modal lists, followed live so a delete or a refresh shows at once. */
     val dialogEntries: List<CalendarEntry> by lazy { dialogDate?.let { entriesOn(entries, it) }.orEmpty() }
 

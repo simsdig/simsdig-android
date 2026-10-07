@@ -48,7 +48,7 @@ import java.time.YearMonth
 internal fun MonthCalendarCard(
     month: YearMonth,
     today: LocalDate,
-    selectedDate: LocalDate,
+    selectedDate: LocalDate?,
     kindsByDate: Map<LocalDate, Set<EntryKind>>,
     onDateClick: (LocalDate) -> Unit,
     onToday: () -> Unit,
