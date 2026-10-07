@@ -19,15 +19,18 @@ import androidx.compose.ui.zIndex
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.Spacing
 import com.android.coreapp.ui.navigation.Screen
+import com.android.coreapp.ui.screen.home.components.AgendaRead
 import com.android.coreapp.ui.screen.home.components.AnnouncementSection
 import com.android.coreapp.ui.screen.home.components.HeaderCollapseRange
 import com.android.coreapp.ui.screen.home.components.HomeTopBar
 import com.android.coreapp.ui.screen.home.components.MenuGridSection
 import com.android.coreapp.ui.screen.home.components.TodayAttendanceCard
 import com.android.coreapp.ui.screen.home.components.greetings
+import com.android.coreapp.ui.screen.home.components.hasOwnLessons
 import com.android.coreapp.ui.screen.home.components.headerCollapseFraction
 import com.android.coreapp.ui.screen.home.components.rememberSchoolNow
 import com.android.coreapp.ui.screen.home.components.schoolZone
+import com.android.coreapp.ui.screen.home.components.todayAgenda
 import java.time.LocalDate
 
 /**
@@ -101,8 +104,29 @@ fun HomeContent(
                     isAttendanceLoading = uiState.isAttendanceLoading,
                     // Gated on the permission its destination needs, as the Presensi tile is.
                     showAttendance = uiState.canSubmitAttendance,
-                    schedule = uiState.todaySchedule,
-                    isScheduleLoading = uiState.isScheduleLoading,
+                    agenda = todayAgenda(
+                        // Only a student's class or a teacher's own periods are this reader's
+                        // lessons; any other account would be shown the whole school's.
+                        lessons = if (hasOwnLessons(uiState.userType)) {
+                            AgendaRead(
+                                items = uiState.todaySchedule,
+                                isLoading = uiState.isScheduleLoading,
+                                failed = uiState.isScheduleFailed
+                            )
+                        } else {
+                            AgendaRead.none()
+                        },
+                        events = AgendaRead(
+                            items = uiState.todayEvents,
+                            isLoading = uiState.isEventsLoading,
+                            failed = uiState.isEventsFailed
+                        ),
+                        holiday = uiState.todayHoliday,
+                        today = now.first,
+                        nowMinutes = now.second
+                    ),
+                    queuedCheckIn = uiState.queuedCheckIn,
+                    queuedCheckOut = uiState.queuedCheckOut,
                     onAttendanceClick = { onEvent(HomeEvent.OnMenuClick(Screen.Attendance.route)) },
                     onAgendaClick = { onEvent(HomeEvent.OnMenuClick(Screen.Jadwal.route)) },
                     now = now,
