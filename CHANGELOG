@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 197
+Version Name : 2.2.0
+
+- SG-213 A sign-in cut short by the phone closing the app can no longer leave the new school's session pointed at the school used before
+
+========================================================
+
 Version Code : 196
 Version Name : 2.2.0
 

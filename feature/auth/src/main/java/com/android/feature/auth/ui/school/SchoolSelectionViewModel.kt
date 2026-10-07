@@ -274,17 +274,15 @@ class SchoolSelectionViewModel(
     }
 
     /**
-     * The session exists from here on: the tokens are stored, so the school has to be stored with
-     * them before anything navigates. A relaunch reads that value back to know which host to talk
-     * to, and a session whose school was never written would send every request to the production
-     * placeholder.
+     * The session exists from here on: the school and the tokens are both stored, the school first
+     * (see [com.android.core.common.oauth.OAuthSessionManager.signIn]). What is left is pointing this
+     * process at it.
      *
      * The identity that follows is best effort. It fills in the name and the avatar the dashboard
      * opens with, but the sign-in is already complete, and a profile call that fails on a flaky
      * connection must not throw away a session the server has issued.
      */
     private suspend fun finishSignIn(baseUrl: String) {
-        withContext(NonCancellable) { sessionRepository.saveBaseUrl(baseUrl) }
         SchoolProvider.setCurrentBaseUrl(baseUrl)
 
         val synced = withContext(NonCancellable) { syncSessionUseCase() }
