@@ -83,6 +83,17 @@ internal object CalendarPreviewData {
         groups = groups,
     )
 
+    /** A Libur that has started: only its title takes input, and the footer says why. */
+    val editStarted = EntryFormUiState(
+        entryId = floodDay.id,
+        original = floodDay,
+        kind = EntryKind.HOLIDAY,
+        title = floodDay.title,
+        startDate = floodDay.startDate,
+        endDate = floodDay.endDate,
+        groups = groups,
+    )
+
     /** The `Confirm` frame: a holiday added for today after people checked in. */
     val heldToday = CalendarImpact(
         touchesPastOrToday = true,

@@ -46,15 +46,32 @@ data class EntryFormUiState(
      */
     val isEditable: Boolean get() = isReady && !isSaving && confirmation == null
 
+    /**
+     * The edited entry is a Libur that has started: it can no longer change its kind, dates or
+     * groups (KB SG-A-17 rule 20, locked further as on iOS), but its title can (rule 25).
+     */
+    val isLockedToTitle: Boolean
+        get() = original?.let { it.kind == EntryKind.HOLIDAY && it.hasStarted } == true
+
+    /** The kind, the dates and "Berlaku untuk" take input; on a started Libur only the title does. */
+    val isDetailEditable: Boolean get() = isEditable && !isLockedToTitle
+
+    /**
+     * What "Simpan" writes. On a started Libur everything but the title is taken from the stored
+     * entry, so its PATCH can only ever carry the title, and asks no preview.
+     */
     val draft: EntryDraft
-        get() = EntryDraft(
-            kind = kind,
-            title = title,
-            startDate = startDate,
-            endDate = endDate,
-            allGroups = allGroups,
-            groupIds = groupIds,
-        )
+        get() {
+            val locked = original?.takeIf { isLockedToTitle }
+            return EntryDraft(
+                kind = locked?.kind ?: kind,
+                title = title,
+                startDate = locked?.startDate ?: startDate,
+                endDate = locked?.endDate ?: endDate,
+                allGroups = if (locked != null) locked.target?.allGroups ?: true else allGroups,
+                groupIds = if (locked != null) locked.target?.groups?.map { it.id }?.toSet().orEmpty() else groupIds,
+            )
+        }
 }
 
 /** A save held for the manager's yes: the [impact] they are shown, and the [draft] it was measured on. */

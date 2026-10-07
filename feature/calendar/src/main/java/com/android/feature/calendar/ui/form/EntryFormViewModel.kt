@@ -51,22 +51,22 @@ class EntryFormViewModel(
         loadGroups()
     }
 
-    fun setKind(kind: EntryKind) = edit { it.copy(kind = kind, showTargetError = false) }
+    fun setKind(kind: EntryKind) = editDetails { it.copy(kind = kind, showTargetError = false) }
 
     fun setTitle(title: String) = edit { it.copy(title = title.take(TITLE_MAX_LENGTH), showTitleError = false) }
 
     /** A start after the end pulls the end along, so the range is never backwards. */
-    fun setStartDate(date: LocalDate) = edit { it.copy(startDate = date, endDate = maxOf(date, it.endDate)) }
+    fun setStartDate(date: LocalDate) = editDetails { it.copy(startDate = date, endDate = maxOf(date, it.endDate)) }
 
-    fun setEndDate(date: LocalDate) = edit { it.copy(endDate = maxOf(date, it.startDate)) }
+    fun setEndDate(date: LocalDate) = editDetails { it.copy(endDate = maxOf(date, it.startDate)) }
 
     /** Semua and the groups exclude each other: ticking Semua clears the groups. */
-    fun setAllGroups(checked: Boolean) = edit {
+    fun setAllGroups(checked: Boolean) = editDetails {
         it.copy(allGroups = checked, groupIds = if (checked) emptySet() else it.groupIds, showTargetError = false)
     }
 
     /** Ticking a group leaves Semua. */
-    fun setGroup(groupId: String, checked: Boolean) = edit {
+    fun setGroup(groupId: String, checked: Boolean) = editDetails {
         it.copy(
             allGroups = false,
             groupIds = if (checked) it.groupIds + groupId else it.groupIds - groupId,
@@ -84,14 +84,16 @@ class EntryFormViewModel(
     /**
      * "Simpan". A change that can move somebody's holiday is previewed first: the confirmation is
      * shown only when the preview asks for it, and a save the server would refuse is explained
-     * instead of sent. Anything else is saved straight away. The draft is taken once, here, and is
-     * what gets previewed, confirmed and written.
+     * instead of sent. Anything else is saved straight away, as is the title of a started Libur,
+     * the only thing it can change. The draft is taken once, here, and is what gets previewed,
+     * confirmed and written.
      */
     fun save() {
         val state = _uiState.value
         if (!state.isEditable) return
         val titleMissing = state.title.isBlank()
-        val targetMissing = state.kind == EntryKind.HOLIDAY && !state.draft.hasTarget
+        // A started Libur keeps the target it has: nothing about it can be asked of the manager.
+        val targetMissing = state.kind == EntryKind.HOLIDAY && !state.isLockedToTitle && !state.draft.hasTarget
         if (titleMissing || targetMissing) {
             _uiState.update { it.copy(showTitleError = titleMissing, showTargetError = targetMissing) }
             return
@@ -185,6 +187,12 @@ class EntryFormViewModel(
 
     private fun edit(transform: (EntryFormUiState) -> EntryFormUiState) {
         if (!_uiState.value.isEditable) return
+        _uiState.update(transform)
+    }
+
+    /** A change to the kind, the dates or the groups, which a started Libur no longer takes. */
+    private fun editDetails(transform: (EntryFormUiState) -> EntryFormUiState) {
+        if (!_uiState.value.isDetailEditable) return
         _uiState.update(transform)
     }
 

@@ -59,6 +59,7 @@
     <string name="calendar_form_applies_label">Berlaku untuk</string>
     <string name="calendar_form_applies_hint">Diambil dari kelompok presensi yang ikut hari libur kalender sekolah. Bisa pilih lebih dari satu.</string>
     <string name="calendar_form_title_required">Judul wajib diisi</string>
+    <string name="calendar_form_started_footer">Libur ini sudah dimulai, jadi hanya judulnya yang bisa diubah.</string>
     <string name="calendar_form_target_required">Pilih Semua atau minimal satu kelompok</string>
     <string name="calendar_form_groups_failed">Gagal memuat kelompok presensi</string>
     <string name="calendar_form_load_failed">Gagal memuat data kalender</string>

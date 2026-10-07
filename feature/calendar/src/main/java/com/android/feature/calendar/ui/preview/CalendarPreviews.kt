@@ -214,6 +214,9 @@ private fun FormLoadingEntryPreview() = FormPreview(CalendarPreviewData.formLoad
 private fun FormLoadFailedPreview() = FormPreview(CalendarPreviewData.formLoadFailed)
 
 @StatePreviews @Composable
+private fun EditStartedPreview() = FormPreview(CalendarPreviewData.editStarted)
+
+@StatePreviews @Composable
 private fun ConfirmPastPreview() = FormPreview(CalendarPreviewData.confirming(CalendarPreviewData.heldPast))
 
 @StatePreviews @Composable
