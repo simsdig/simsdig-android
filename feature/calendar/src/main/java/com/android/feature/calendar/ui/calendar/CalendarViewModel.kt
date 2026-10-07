@@ -71,15 +71,23 @@ class CalendarViewModel(
     /** "Hari ini": back to the current month with today selected. */
     fun goToToday() {
         val today = LocalDate.now(clock)
-        showDate(today, today = today)
+        show(YearMonth.from(today), selectedDate = today, today = today)
     }
 
     fun refresh() = load(refresh = true)
 
+    /**
+     * The FAB opens the form on a date on the grid: the selection when it is in the shown month,
+     * else today when the shown month is today's, else the month's 1st.
+     */
     fun addEntry() {
         val state = _uiState.value
         if (!state.canManage) return
-        _effect.trySend(CalendarEffect.OpenForm(entryId = null, date = state.selectedDate))
+        val today = LocalDate.now(clock)
+        val date = state.selectionOnGrid
+            ?: today.takeIf { YearMonth.from(it) == state.month }
+            ?: state.month.atDay(1)
+        _effect.trySend(CalendarEffect.OpenForm(entryId = null, date = date))
     }
 
     /** The pencil on an entry in the modal. */
@@ -177,40 +185,49 @@ class CalendarViewModel(
     }
 
     /**
-     * The form leaves the saved entry's first date on this screen's back stack entry, whose handle
-     * is this ViewModel's: show that date, read fresh, and say it was saved.
+     * The form leaves the saved entry's first and last dates on this screen's back stack entry,
+     * whose handle is this ViewModel's: bring the first date's month forward, read it fresh, and
+     * say it was saved. The selection stays when it is one of the entry's dates, and moves to the
+     * first date otherwise.
      */
     private fun observeSavedEntries() {
         viewModelScope.launch {
             savedStateHandle.getStateFlow<String?>(CalendarRoutes.SAVED_DATE_KEY, null).collect { raw ->
-                val date = CalendarRoutes.parseDate(raw) ?: return@collect
+                val start = CalendarRoutes.parseDate(raw) ?: return@collect
+                val end = CalendarRoutes.parseDate(savedStateHandle[CalendarRoutes.SAVED_END_DATE_KEY])
+                    ?.takeIf { !it.isBefore(start) } ?: start
                 savedStateHandle[CalendarRoutes.SAVED_DATE_KEY] = null
-                showDate(date, refresh = true)
+                savedStateHandle[CalendarRoutes.SAVED_END_DATE_KEY] = null
+                val selected = _uiState.value.selectedDate
+                val keep = !selected.isBefore(start) && !selected.isAfter(end)
+                show(YearMonth.from(start), selectedDate = if (keep) selected else start, refresh = true)
                 showMessage(CalendarMessage.Resource(R.string.calendar_saved))
             }
         }
     }
 
-    private fun showMonth(month: YearMonth) {
-        val today = LocalDate.now(clock)
-        val selected = if (YearMonth.from(today) == month) today else month.atDay(1)
-        showDate(selected, today = today)
-    }
+    /** Previous and next month leave the selection where it is: a date in the new month is picked only by a tap. */
+    private fun showMonth(month: YearMonth) = show(month, selectedDate = _uiState.value.selectedDate)
 
     /**
-     * Shows [date] selected in its month. Reads the month when it changes, when asked to, or when
-     * the last read failed, so a month that never loaded is never left looking empty.
+     * Shows [month] with [selectedDate] selected, which need not be in it. Reads the month when it
+     * changes, when asked to, or when the last read failed, so a month that never loaded is never
+     * left looking empty.
      */
-    private fun showDate(date: LocalDate, today: LocalDate = LocalDate.now(clock), refresh: Boolean = false) {
+    private fun show(
+        month: YearMonth,
+        selectedDate: LocalDate,
+        today: LocalDate = LocalDate.now(clock),
+        refresh: Boolean = false,
+    ) {
         val state = _uiState.value
-        val month = YearMonth.from(date)
         val monthChanged = month != state.month
         val reload = monthChanged || refresh || state.error != null
         _uiState.update {
             it.copy(
                 today = today,
                 month = month,
-                selectedDate = date,
+                selectedDate = selectedDate,
                 dialogDate = null,
                 entries = if (monthChanged) emptyList() else it.entries,
             )

@@ -172,19 +172,57 @@ class CalendarViewModelTest {
     // ---- moving around ----
 
     @Test
-    fun `the next month is read with its first day selected, and Hari ini comes back`() = runTest {
+    fun `the next month is read and selects nothing in it, and Hari ini comes back`() = runTest {
         val vm = started()
 
         vm.nextMonth()
         advanceUntilIdle()
         assertEquals(YearMonth.of(2027, 1), vm.uiState.value.month)
-        assertEquals(LocalDate.of(2027, 1, 1), vm.uiState.value.selectedDate)
+        assertEquals(TODAY, vm.uiState.value.selectedDate)
+        assertNull(vm.uiState.value.selectionOnGrid)
         assertEquals(LocalDate.of(2027, 1, 1) to LocalDate.of(2027, 1, 31), repository.entryReads.last())
 
         vm.goToToday()
         advanceUntilIdle()
         assertEquals(TODAY, vm.uiState.value.selectedDate)
+        assertEquals(TODAY, vm.uiState.value.selectionOnGrid)
         assertEquals(YearMonth.of(2026, 12), vm.uiState.value.month)
+    }
+
+    @Test
+    fun `a month move keeps the tapped date, drawn again when its month comes back`() = runTest {
+        val vm = started()
+        vm.selectDate(LocalDate.of(2026, 12, 19))
+
+        vm.nextMonth()
+        advanceUntilIdle()
+        assertEquals(LocalDate.of(2026, 12, 19), vm.uiState.value.selectedDate)
+        assertNull(vm.uiState.value.selectionOnGrid)
+
+        vm.previousMonth()
+        vm.previousMonth()
+        advanceUntilIdle()
+        assertEquals(YearMonth.of(2026, 11), vm.uiState.value.month)
+        assertNull(vm.uiState.value.selectionOnGrid)
+
+        vm.nextMonth()
+        advanceUntilIdle()
+        assertEquals(YearMonth.of(2026, 12), vm.uiState.value.month)
+        assertEquals(LocalDate.of(2026, 12, 19), vm.uiState.value.selectionOnGrid)
+    }
+
+    @Test
+    fun `Hari ini selects today even when the tapped date was elsewhere`() = runTest {
+        val vm = started()
+        vm.selectDate(LocalDate.of(2026, 12, 19))
+        vm.nextMonth()
+        advanceUntilIdle()
+
+        vm.goToToday()
+        advanceUntilIdle()
+
+        assertEquals(YearMonth.of(2026, 12), vm.uiState.value.month)
+        assertEquals(TODAY, vm.uiState.value.selectedDate)
     }
 
     @Test
@@ -231,6 +269,34 @@ class CalendarViewModelTest {
         assertEquals(CalendarEffect.OpenForm(entryId = null, date = LocalDate.of(2026, 12, 19)), effects.single())
     }
 
+    @Test
+    fun `the FAB in another month adds on its 1st, not on the selection left behind`() = runTest {
+        val vm = started()
+        val effects = record(vm.effect)
+        vm.selectDate(LocalDate.of(2026, 12, 19))
+        vm.nextMonth()
+        vm.nextMonth()
+        advanceUntilIdle()
+
+        vm.addEntry()
+
+        assertEquals(CalendarEffect.OpenForm(entryId = null, date = LocalDate.of(2027, 2, 1)), effects.single())
+    }
+
+    @Test
+    fun `the FAB in the current month with the selection elsewhere adds on today`() = runTest {
+        val vm = started(date = "2027-01-02")
+        val effects = record(vm.effect)
+        vm.previousMonth()
+        advanceUntilIdle()
+
+        vm.addEntry()
+
+        assertEquals(YearMonth.of(2026, 12), vm.uiState.value.month)
+        assertEquals(LocalDate.of(2027, 1, 2), vm.uiState.value.selectedDate)
+        assertEquals(CalendarEffect.OpenForm(entryId = null, date = TODAY), effects.single())
+    }
+
     // ---- back from the form ----
 
     @Test
@@ -240,19 +306,79 @@ class CalendarViewModelTest {
         val slowJanuary = CompletableDeferred<Unit>()
         repository.entriesGates[LocalDate.of(2027, 1, 1)] = slowJanuary
 
+        handle[CalendarRoutes.SAVED_END_DATE_KEY] = "2027-01-06"
         handle[CalendarRoutes.SAVED_DATE_KEY] = "2027-01-05"
         advanceUntilIdle()
 
+        assertEquals(YearMonth.of(2027, 1), vm.uiState.value.month)
         assertEquals(LocalDate.of(2027, 1, 5), vm.uiState.value.selectedDate)
         assertTrue(vm.uiState.value.isLoading)
         assertFalse(vm.uiState.value.isRefreshing)
         assertTrue(repository.forcedReads.last())
         assertEquals(CalendarEffect.ShowMessage(CalendarMessage.Resource(R.string.calendar_saved)), effects.single())
         assertNull(handle[CalendarRoutes.SAVED_DATE_KEY])
+        assertNull(handle[CalendarRoutes.SAVED_END_DATE_KEY])
 
         slowJanuary.complete(Unit)
         advanceUntilIdle()
         assertFalse(vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `a saved entry covering the selection keeps it`() = runTest {
+        val vm = started()
+        vm.selectDate(LocalDate.of(2026, 12, 25))
+        vm.closeDialog()
+
+        handle[CalendarRoutes.SAVED_END_DATE_KEY] = "2026-12-27"
+        handle[CalendarRoutes.SAVED_DATE_KEY] = "2026-12-24"
+        advanceUntilIdle()
+
+        assertEquals(YearMonth.of(2026, 12), vm.uiState.value.month)
+        assertEquals(LocalDate.of(2026, 12, 25), vm.uiState.value.selectedDate)
+        assertTrue(repository.forcedReads.last())
+    }
+
+    @Test
+    fun `a saved entry not covering the selection selects its first date`() = runTest {
+        val vm = started()
+        vm.selectDate(LocalDate.of(2026, 12, 19))
+
+        handle[CalendarRoutes.SAVED_END_DATE_KEY] = "2026-12-24"
+        handle[CalendarRoutes.SAVED_DATE_KEY] = "2026-12-22"
+        advanceUntilIdle()
+
+        assertEquals(LocalDate.of(2026, 12, 22), vm.uiState.value.selectedDate)
+        assertEquals(LocalDate.of(2026, 12, 22), vm.uiState.value.selectionOnGrid)
+    }
+
+    @Test
+    fun `a saved entry with no last date is taken as a single day`() = runTest {
+        val vm = started()
+        vm.selectDate(LocalDate.of(2026, 12, 19))
+
+        handle[CalendarRoutes.SAVED_DATE_KEY] = "2026-12-19"
+        advanceUntilIdle()
+        assertEquals(LocalDate.of(2026, 12, 19), vm.uiState.value.selectedDate)
+
+        handle[CalendarRoutes.SAVED_DATE_KEY] = "2026-12-18"
+        advanceUntilIdle()
+        assertEquals(LocalDate.of(2026, 12, 18), vm.uiState.value.selectedDate)
+    }
+
+    @Test
+    fun `a saved entry brings its month forward and keeps a selection it covers`() = runTest {
+        val vm = started()
+        vm.selectDate(LocalDate.of(2026, 12, 19))
+        vm.nextMonth()
+        advanceUntilIdle()
+
+        handle[CalendarRoutes.SAVED_END_DATE_KEY] = "2026-12-20"
+        handle[CalendarRoutes.SAVED_DATE_KEY] = "2026-12-18"
+        advanceUntilIdle()
+
+        assertEquals(YearMonth.of(2026, 12), vm.uiState.value.month)
+        assertEquals(LocalDate.of(2026, 12, 19), vm.uiState.value.selectionOnGrid)
     }
 
     // ---- deleting ----

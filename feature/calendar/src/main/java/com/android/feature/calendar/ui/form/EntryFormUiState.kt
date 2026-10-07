@@ -61,8 +61,8 @@ data class EntryFormUiState(
 data class PendingSave(val impact: CalendarImpact, val draft: EntryDraft)
 
 sealed interface EntryFormEffect {
-    /** Saved: back to the calendar, on the entry's first [date]. */
-    data class Saved(val date: LocalDate) : EntryFormEffect
+    /** Saved: back to the calendar, on the entry's month; [startDate]..[endDate] are its dates. */
+    data class Saved(val startDate: LocalDate, val endDate: LocalDate) : EntryFormEffect
 
     /** Nothing to save: just close. */
     data object Close : EntryFormEffect

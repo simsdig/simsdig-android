@@ -97,7 +97,7 @@ fun CalendarContent(
                 MonthCalendarCard(
                     month = uiState.month,
                     today = uiState.today,
-                    selectedDate = uiState.selectedDate,
+                    selectedDate = uiState.selectionOnGrid,
                     kindsByDate = uiState.kindsByDate,
                     onDateClick = onSelectDate,
                     onToday = onToday,

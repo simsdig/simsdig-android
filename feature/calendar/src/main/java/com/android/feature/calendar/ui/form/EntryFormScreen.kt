@@ -27,10 +27,11 @@ fun EntryFormScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is EntryFormEffect.Saved -> {
-                    navController.previousBackStackEntry?.savedStateHandle?.set(
-                        CalendarRoutes.SAVED_DATE_KEY,
-                        effect.date.toString(),
-                    )
+                    // The last date goes first: the calendar acts on the first date's arrival.
+                    navController.previousBackStackEntry?.savedStateHandle?.run {
+                        set(CalendarRoutes.SAVED_END_DATE_KEY, effect.endDate.toString())
+                        set(CalendarRoutes.SAVED_DATE_KEY, effect.startDate.toString())
+                    }
                     navController.popBackStack()
                 }
                 EntryFormEffect.Close -> navController.popBackStack()

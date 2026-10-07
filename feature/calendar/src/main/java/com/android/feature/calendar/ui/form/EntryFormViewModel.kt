@@ -167,7 +167,10 @@ class EntryFormViewModel(
                             it.copy(isSaving = false, confirmation = PendingSave(outcome.impact, draft))
                         }
                         // isSaving stays up: the form is closing, and must not take another tap.
-                        is WriteOutcome.Done -> _effect.trySend(EntryFormEffect.Saved(outcome.entry?.startDate ?: draft.startDate))
+                        is WriteOutcome.Done -> _effect.trySend(
+                            outcome.entry?.let { EntryFormEffect.Saved(it.startDate, it.endDate) }
+                                ?: EntryFormEffect.Saved(draft.startDate, draft.endDate),
+                        )
                         null -> _uiState.update { it.copy(isSaving = false) }
                     }
                     is Resource.Error -> {

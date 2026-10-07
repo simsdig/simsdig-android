@@ -110,13 +110,15 @@ class EntryFormViewModelTest {
         assertTrue(repository.previews.isEmpty())
         assertEquals(EntryKind.EVENT, repository.creates.single().first.kind)
         assertFalse(repository.creates.single().second)
-        assertEquals(EntryFormEffect.Saved(LocalDate.of(2026, 12, 20)), effects.single())
+        assertEquals(EntryFormEffect.Saved(LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 20)), effects.single())
         assertTrue(vm.uiState.value.isSaving)
     }
 
     @Test
-    fun `the saved date is the one the server stored`() = runTest {
-        repository.writeAnswer = Resource.Success(WriteOutcome.Done(entry(start = LocalDate.of(2026, 12, 22))))
+    fun `the saved dates are the ones the server stored`() = runTest {
+        repository.writeAnswer = Resource.Success(
+            WriteOutcome.Done(entry(start = LocalDate.of(2026, 12, 22), end = LocalDate.of(2026, 12, 24))),
+        )
         val vm = started()
         val effects = record(vm.effect)
         vm.setKind(EntryKind.EVENT)
@@ -125,7 +127,7 @@ class EntryFormViewModelTest {
         vm.save()
         advanceUntilIdle()
 
-        assertEquals(EntryFormEffect.Saved(LocalDate.of(2026, 12, 22)), effects.single())
+        assertEquals(EntryFormEffect.Saved(LocalDate.of(2026, 12, 22), LocalDate.of(2026, 12, 24)), effects.single())
     }
 
     @Test
