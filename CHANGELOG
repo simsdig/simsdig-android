@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 204
+Version Name : 2.2.0
+
+- SG-200 Presensi shows the whole week's attendance schedule, and offline it still shows a later day's windows from the saved week or says Libur with the holiday's name; the saved week is deleted on sign-out
+
+========================================================
+
 Version Code : 203
 Version Name : 2.2.0
 
