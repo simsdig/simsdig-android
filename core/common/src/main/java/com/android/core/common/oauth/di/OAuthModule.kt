@@ -72,6 +72,7 @@ val oauthModule = module {
             refreshCoordinator = get(),
             repository = get(),
             currentBaseUrl = { preferences.getBaseUrl() },
+            saveBaseUrl = { preferences.saveBaseUrl(it) },
         )
     }
 

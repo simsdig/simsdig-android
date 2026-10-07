@@ -23,12 +23,17 @@ class CompleteSignInUseCaseTest {
     private val tokens = RecordingTokenStore()
     private val oauth = StubOAuthRepository()
     private val pending = InMemoryPendingAuthorizations()
+    private var savedSchool: String? = null
 
     private val session = OAuthSessionManager(
         tokenStore = tokens,
         refreshCoordinator = TokenRefreshCoordinator(tokens) { RefreshOutcome.Failed() },
         repository = oauth,
-        currentBaseUrl = { school },
+        currentBaseUrl = { savedSchool },
+        saveBaseUrl = { url ->
+            assertNull("the school is written before the pair, never after", tokens.stored)
+            savedSchool = url
+        },
         now = { now },
     )
 
@@ -92,6 +97,35 @@ class CompleteSignInUseCaseTest {
         assertEquals(SignInOutcome.SignedIn(school), outcome)
         assertEquals(Triple(school, "code-1", "verifier-1"), oauth.exchanges.single())
         assertEquals("access-1", tokens.stored?.accessToken)
+        assertEquals(school, savedSchool)
+    }
+
+    /**
+     * A device last signed into another school still has that school on disk. Were the new pair
+     * stored first, a process death before the school is written would send it there on relaunch.
+     */
+    @Test
+    fun `a pair left from another school is dropped before the new school is recorded`() = runTest {
+        savedSchool = "https://another-school.example/"
+        tokens.stored = OAuthTokens("old-access", "old-refresh", Long.MAX_VALUE)
+        awaiting()
+
+        useCase(callback())
+
+        assertEquals(school, savedSchool)
+        assertEquals("access-1", tokens.stored?.accessToken)
+    }
+
+    @Test
+    fun `a failed exchange leaves the recorded school alone`() = runTest {
+        savedSchool = "https://another-school.example/"
+        oauth.answer = { Resource.Error("invalid_grant") }
+        awaiting()
+
+        useCase(callback())
+
+        assertEquals("https://another-school.example/", savedSchool)
+        assertNull(tokens.stored)
     }
 
     /**

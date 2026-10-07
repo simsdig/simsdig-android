@@ -77,6 +77,7 @@ class SchoolSelectionViewModelTest {
         refreshCoordinator = TokenRefreshCoordinator(tokens) { RefreshOutcome.Failed() },
         repository = oauth,
         currentBaseUrl = { session.storedBaseUrl },
+        saveBaseUrl = { session.saveBaseUrl(it) },
     )
 
     @Before
@@ -559,8 +560,11 @@ class SchoolSelectionViewModelTest {
         assertEquals(expectedDomain, session.storedBaseUrl)
         assertTrue(vm.uiState.value.isLoggedIn)
         assertTrue(effects.contains(SchoolSelectionEffect.NavigateToHome))
-        assertHappensBefore(journal, "saveTokens", "saveBaseUrl")
-        assertHappensBefore(journal, "saveBaseUrl", "effect:${SchoolSelectionEffect.NavigateToHome}")
+        // A process killed between the two writes must not leave this school's tokens filed under
+        // the school signed into before it.
+        assertHappensBefore(journal, "clearTokens", "saveBaseUrl")
+        assertHappensBefore(journal, "saveBaseUrl", "saveTokens")
+        assertHappensBefore(journal, "saveTokens", "effect:${SchoolSelectionEffect.NavigateToHome}")
     }
 
     /**
