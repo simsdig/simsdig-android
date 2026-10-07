@@ -445,7 +445,7 @@ class EntryFormViewModelTest {
 
         assertTrue(repository.previews.isEmpty())
         assertEquals(Triple("break", EntryChanges(title = "Libur Akhir Semester"), false), repository.updates.single())
-        assertEquals(EntryFormEffect.Saved(startedBreak.startDate), effects.single())
+        assertEquals(EntryFormEffect.Saved(startedBreak.startDate, startedBreak.endDate), effects.single())
     }
 
     @Test
