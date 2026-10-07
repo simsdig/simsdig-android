@@ -23,13 +23,19 @@ object PushPayload {
     /**
      * Null when this is not a Core push. Both [KEY_TYPE] and [KEY_ENTITY_ID] are required: the
      * tap has nowhere to go without them, and every message Core sends carries both.
+     *
+     * The one exception is a holiday type ([PushNotificationType.isHoliday]): its `entityId` is a
+     * date, and a tap without one still opens Kalender on today, so a missing date is read as an
+     * empty one rather than dropping the notification (SG-205).
      */
     fun fromData(data: Map<String, String>): PushMessage? {
-        val entityId = data[KEY_ENTITY_ID]?.takeIf { it.isNotBlank() } ?: return null
-        val type = data[KEY_TYPE]?.takeIf { it.isNotBlank() } ?: return null
+        val type = data[KEY_TYPE]?.takeIf { it.isNotBlank() }?.let(PushNotificationType::from)
+            ?: return null
+        val entityId = data[KEY_ENTITY_ID]?.takeIf { it.isNotBlank() }
+            ?: if (type.isHoliday) "" else return null
         return PushMessage(
             notificationId = data[KEY_NOTIFICATION_ID].orEmpty(),
-            type = PushNotificationType.from(type),
+            type = type,
             entityId = entityId,
             title = data[KEY_TITLE].orEmpty(),
             body = data[KEY_BODY].orEmpty(),
