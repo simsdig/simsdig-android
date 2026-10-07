@@ -212,6 +212,25 @@ object CustomTypography {
         letterSpacing = 0.sp
     )
 
+    // Figma "Number/Medium": the Masuk and Pulang clock times on the Beranda "Card / Hari ini"
+    val numberMedium = TextStyle(
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.25).sp
+    )
+
+    // Figma "Label/Small" in Plus Jakarta Sans: the category and date under a Beranda announcement.
+    // The M3 labelSmall slot is Inter at 12sp, so the Jakarta one lives here, as rowBody does.
+    val rowMeta = TextStyle(
+        fontFamily = PlusJakartaSans,
+        fontWeight = FontWeight.Medium,
+        fontSize = 11.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.5.sp
+    )
+
     // Untuk caption dengan emphasis
     val captionBold = TextStyle(
         fontFamily = CustomFontFamily,
