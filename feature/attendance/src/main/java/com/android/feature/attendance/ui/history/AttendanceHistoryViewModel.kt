@@ -28,8 +28,6 @@ class AttendanceHistoryViewModel(
 ) : ViewModel() {
 
     companion object {
-        /** `/me/history` refuses a larger page; a month is at most 31 rows. */
-        internal const val MONTH_PAGE_SIZE = 100
         private const val TAG = "AttendanceHistoryVM"
     }
 
@@ -76,12 +74,9 @@ class AttendanceHistoryViewModel(
         // A newer month supersedes the one still loading, so a slow answer cannot land on top of it.
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            getAttendanceRecordsUseCase(
-                page = 1,
-                limit = MONTH_PAGE_SIZE,
-                from = month.atDay(1).toString(),
-                to = month.atEndOfMonth().toString()
-            ).collect { resource ->
+            // Offline, a month read before comes back from its saved copy; one never read fails
+            // here as usual, with the retry (KB SG-A-12 rules 101 and 103).
+            getAttendanceRecordsUseCase.forMonth(month).collect { resource ->
                 when (resource) {
                     is Resource.Loading -> _uiState.update { it.copy(isLoading = true) }
                     is Resource.Success -> _uiState.update {

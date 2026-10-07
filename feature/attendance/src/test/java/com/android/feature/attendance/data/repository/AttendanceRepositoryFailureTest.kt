@@ -2,6 +2,7 @@ package com.android.feature.attendance.data.repository
 
 import android.util.Log
 import com.android.core.common.Resource
+import com.android.feature.attendance.attendanceRepository
 import com.android.feature.attendance.data.remote.AttendanceApiService
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigDto
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigResponse
@@ -34,7 +35,7 @@ import java.net.SocketTimeoutException
 class AttendanceRepositoryFailureTest {
 
     private val apiService = mockk<AttendanceApiService>()
-    private val repository = AttendanceRepositoryImpl(apiService)
+    private val repository = attendanceRepository(apiService)
 
     /**
      * `AttendanceMapper` logs what it saw when a payload is unusual, and `android.util.Log` is a

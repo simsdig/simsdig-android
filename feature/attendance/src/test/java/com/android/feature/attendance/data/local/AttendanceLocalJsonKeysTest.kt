@@ -1,5 +1,7 @@
 package com.android.feature.attendance.data.local
 
+import com.android.feature.attendance.data.remote.dto.AttendanceConfigDto
+import com.android.feature.attendance.data.remote.dto.AttendanceConfigResponse
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
@@ -114,6 +116,26 @@ class AttendanceLocalJsonKeysTest {
             keysOf(json)
         )
         assertEquals(evidence, gson.fromJson(json, AttendancePunchEvidence::class.java))
+    }
+
+    @Test
+    fun `a saved config is kept under its own names and reads back whole`() {
+        val saved = CachedAttendanceConfig(
+            response = AttendanceConfigResponse(
+                success = true,
+                result = AttendanceConfigDto(serverTime = "2026-10-07T01:00:00Z", timeZone = "Asia/Makassar")
+            ),
+            receivedWallMillis = 1_000L,
+            receivedElapsedMillis = 50L,
+            receivedBootCount = 3
+        )
+        val json = gson.toJson(saved)
+
+        assertEquals(
+            setOf("response", "receivedWallMillis", "receivedElapsedMillis", "receivedBootCount"),
+            keysOf(json)
+        )
+        assertEquals(saved, gson.fromJson(json, CachedAttendanceConfig::class.java))
     }
 
     private fun keysOf(json: String): Set<String> = JsonParser.parseString(json).asJsonObject.keySet()

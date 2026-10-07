@@ -17,9 +17,12 @@ import com.android.core.common.upload.UploadRepository
 import com.android.feature.attendance.data.local.AttendanceEvidenceStore
 import com.android.feature.attendance.data.local.AttendanceFailedPunch
 import com.android.feature.attendance.data.local.AttendanceFailedPunchStore
+import com.android.feature.attendance.data.local.AttendanceOfflineCache
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.local.AttendancePendingPunch
 import com.android.feature.attendance.data.local.AttendancePunchEvidence
+import com.android.feature.attendance.data.remote.AttendanceApiService
+import com.android.feature.attendance.data.repository.AttendanceRepositoryImpl
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceOutcome
@@ -36,6 +39,7 @@ import com.android.feature.attendance.domain.model.LocationData
 import com.android.feature.attendance.domain.model.PeriodicTapRequest
 import com.android.feature.attendance.domain.model.PeriodicTapResult
 import com.android.feature.attendance.domain.model.PhotoPolicy
+import com.android.feature.attendance.domain.model.SavedAttendanceConfig
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SlotWindow
@@ -76,6 +80,7 @@ import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import java.time.YearMonth
 
 /**
  * Everything the `:feature:attendance` tests build their world out of — fixtures, fakes, and the one
@@ -395,6 +400,9 @@ class FakeAttendanceRepository : AttendanceRepository {
     var configCalls = 0
         private set
 
+    /** What getSavedConfig answers — the copy the last successful config read left for this account. */
+    var savedConfig: SavedAttendanceConfig? = null
+
     var checkInAnswer: (AttendancePunchRequest) -> Resource<AttendanceRecord> =
         { Resource.Success(attendanceRecord()) }
     var checkOutAnswer: (AttendancePunchRequest) -> Resource<AttendanceRecord> =
@@ -465,6 +473,12 @@ class FakeAttendanceRepository : AttendanceRepository {
         return historyAnswer(query)
     }
 
+    override suspend fun getSavedConfig(): SavedAttendanceConfig? = savedConfig
+
+    /** The whole month, asked through [getHistory] so [historyQueries] and [historyAnswer] cover it too. */
+    override suspend fun getMonthHistory(month: YearMonth): Resource<List<AttendanceRecord>> =
+        getHistory(page = 1, limit = 100, from = month.atDay(1).toString(), to = month.atEndOfMonth().toString())
+
     override suspend fun getRecap(from: String, to: String): Resource<AttendanceRecap> {
         recapRanges += from to to
         return recapAnswer(from, to)
@@ -515,6 +529,16 @@ class InMemoryPreferences : DataStore<Preferences> {
     override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
         mutex.withLock { transform(state.value).also { state.value = it } }
 }
+
+/**
+ * The real repository over [apiService], keeping its offline copies in memory for [userId] — what
+ * every repository test builds. [clock] stands in for the phone's clocks when a config arrives.
+ */
+fun attendanceRepository(
+    apiService: AttendanceApiService,
+    offlineCache: AttendanceOfflineCache = AttendanceOfflineCache(InMemoryPreferences()) { USER_ID },
+    clock: () -> ClockReading = { ClockReading(wallMillis = 0L, elapsedMillis = 0L, bootCount = null) }
+) = AttendanceRepositoryImpl(apiService = apiService, offlineCache = offlineCache, readClock = clock)
 
 // ---- the ViewModel under test ------------------------------------------------------------------
 

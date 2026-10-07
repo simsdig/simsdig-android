@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.android.feature.attendance.data.local.AttendanceEvidenceStore
 import com.android.feature.attendance.data.local.AttendanceFailedPunchStore
+import com.android.feature.attendance.data.local.AttendanceOfflineCache
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.remote.AttendanceApiService
 import com.android.feature.attendance.data.repository.AttendanceRepositoryImpl
@@ -31,10 +32,12 @@ import com.android.feature.attendance.worker.AttendancePeriodicReminderScheduler
 import com.android.feature.attendance.worker.AttendancePunchNotifier
 import com.android.feature.attendance.worker.AttendanceWorkerFactory
 import com.android.core.common.session.SessionRepository
+import com.android.core.common.session.SignOutCleanup
 import okhttp3.OkHttpClient
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
+import org.koin.dsl.bind
 import org.koin.dsl.module
 import retrofit2.Retrofit
 import java.util.concurrent.TimeUnit
@@ -48,6 +51,10 @@ private val Context.attendanceEvidenceDataStore: DataStore<Preferences> by prefe
 // Separate again, and for the opposite reason: a refused replay must not be cleared by anything that
 // clears the queue or prunes yesterday's evidence — it survives until the reader acknowledges it.
 private val Context.attendanceFailedPunchDataStore: DataStore<Preferences> by preferencesDataStore(name = "attendance_failed_punches")
+
+// Copies of what the server last answered, for opening offline (SG-199). Its own file because it is
+// emptied whole on sign-out, which nothing holding an unsent punch may be.
+private val Context.attendanceOfflineCacheDataStore: DataStore<Preferences> by preferencesDataStore(name = "attendance_offline_cache")
 
 /**
  * Koin wiring for the attendance feature. Aggregated by :app in
@@ -90,7 +97,25 @@ val attendanceModule = module {
         get<Retrofit>(qualifier = named("attendanceRetrofit")).create(AttendanceApiService::class.java)
     }
 
-    single<AttendanceRepository> { AttendanceRepositoryImpl(apiService = get()) }
+    single<AttendanceRepository> {
+        val deviceClock = get<DeviceClock>()
+        AttendanceRepositoryImpl(
+            apiService = get(),
+            offlineCache = get(),
+            readClock = { deviceClock.read() }
+        )
+    }
+
+    // The last config and every history month read, per account (SG-199). Bound as a SignOutCleanup
+    // too, so :core:common's sign-out deletes it without knowing this feature exists.
+    single(named("attendanceOfflineCacheDataStore")) { androidContext().attendanceOfflineCacheDataStore }
+    single {
+        val sessionRepository = get<SessionRepository>()
+        AttendanceOfflineCache(
+            dataStore = get(named("attendanceOfflineCacheDataStore")),
+            currentUserId = { sessionRepository.getCachedUserId() }
+        )
+    } bind SignOutCleanup::class
 
     single { LocationService(androidContext()) }
 

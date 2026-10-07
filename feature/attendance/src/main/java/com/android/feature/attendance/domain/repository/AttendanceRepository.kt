@@ -8,10 +8,22 @@ import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSubmissionRequest
 import com.android.feature.attendance.domain.model.PeriodicTapRequest
 import com.android.feature.attendance.domain.model.PeriodicTapResult
+import com.android.feature.attendance.domain.model.SavedAttendanceConfig
+import java.time.YearMonth
 
 interface AttendanceRepository {
 
+    /**
+     * Today's config from the server. An answer that decodes is also saved for the signed-in
+     * account, replacing the last one; a failure on the way there and back is tagged `isOffline`.
+     */
     suspend fun getConfig(): Resource<AttendanceConfig>
+
+    /**
+     * The last config [getConfig] saved for the signed-in account, whatever its date, or null when
+     * there is none. Whether it may still be drawn is [SavedAttendanceConfig.isForDateOf]'s call.
+     */
+    suspend fun getSavedConfig(): SavedAttendanceConfig?
 
     suspend fun checkIn(request: AttendancePunchRequest): Resource<AttendanceRecord>
 
@@ -25,6 +37,13 @@ interface AttendanceRepository {
         from: String? = null,
         to: String? = null
     ): Resource<List<AttendanceRecord>>
+
+    /**
+     * The caller's own days in [month], read whole. Every answer is saved for the signed-in account;
+     * when the read fails on the way there and back, a month saved before is answered from that copy
+     * instead, and a month never read fails as usual.
+     */
+    suspend fun getMonthHistory(month: YearMonth): Resource<List<AttendanceRecord>>
 
     suspend fun getRecap(from: String, to: String): Resource<AttendanceRecap>
 
