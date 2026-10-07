@@ -92,13 +92,17 @@ class NotificationInboxRepositoryImpl(
      * Drops a row only when it has no id or no entity to open — everything else survives, including
      * a `type` this build has never heard of, which parses to
      * [PushNotificationType.UNKNOWN] and renders as an unopenable row rather than disappearing.
+     *
+     * A holiday row survives a missing `entityId` too, as the push path does: its entity is a date,
+     * and with none the tap opens Kalender on today (SG-205).
      */
     private fun toDomain(dto: NotificationItemDto): AppNotification? {
         val id = dto.id ?: return null
-        val entityId = dto.entityId ?: return null
+        val type = PushNotificationType.from(dto.type)
+        val entityId = dto.entityId ?: if (type.isHoliday) "" else return null
         return AppNotification(
             id = id,
-            type = PushNotificationType.from(dto.type),
+            type = type,
             title = dto.title.orEmpty(),
             body = dto.body.orEmpty(),
             entityId = entityId,

@@ -156,6 +156,30 @@ class PushRouteResolverTest {
         assertEquals("attendance", resolver.resolve(message(PushNotificationType.ATTENDANCE_PUNCH_REMINDER, "group-1")))
     }
 
+    private val holidayTypes = listOf(
+        PushNotificationType.HOLIDAY_ANNOUNCED,
+        PushNotificationType.HOLIDAY_CHANGED,
+        PushNotificationType.HOLIDAY_CANCELLED,
+    )
+
+    /** SG-205: a holiday's `entityId` is the school date it touches, and Kalender opens on it. */
+    @Test
+    fun `every holiday type opens the calendar on the date it names`() = runTest {
+        holidayTypes.forEach { type ->
+            assertEquals("calendar?date=2026-12-25", resolver.resolve(message(type, "2026-12-25")))
+        }
+    }
+
+    /** No date to name is still a tap with somewhere to go: the calendar, on today. */
+    @Test
+    fun `a holiday with a missing or malformed date opens the calendar on today`() = runTest {
+        holidayTypes.forEach { type ->
+            listOf("", "   ", "2026-02-30", "25-12-2026", "holiday-1").forEach { entityId ->
+                assertEquals("calendar", resolver.resolve(message(type, entityId)))
+            }
+        }
+    }
+
     @Test
     fun `a type this build does not know has nowhere to go, and says so instead of guessing`() = runTest {
         assertNull(resolver.resolve(message(PushNotificationType.UNKNOWN, "post-1")))

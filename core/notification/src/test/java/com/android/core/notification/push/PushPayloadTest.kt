@@ -88,6 +88,48 @@ class PushPayloadTest {
         assertEquals(PushNotificationType.ATTENDANCE_PUNCH_REMINDER, message.type)
     }
 
+    /** SG-205: the three holiday types parse as themselves, and their `entityId` is a school date. */
+    @Test
+    fun `the three holiday types parse as themselves, carrying the date as entityId`() {
+        listOf(
+            "HOLIDAY_ANNOUNCED" to PushNotificationType.HOLIDAY_ANNOUNCED,
+            "HOLIDAY_CHANGED" to PushNotificationType.HOLIDAY_CHANGED,
+            "HOLIDAY_CANCELLED" to PushNotificationType.HOLIDAY_CANCELLED,
+        ).forEach { (raw, expected) ->
+            val message = PushPayload.fromData(payload(type = raw, entityId = "2026-12-25"))!!
+
+            assertEquals(expected, message.type)
+            assertEquals("2026-12-25", message.entityId)
+        }
+    }
+
+    /**
+     * A holiday tap still has somewhere to go without a date — Kalender on today — so a missing one
+     * is read as empty instead of dropping the notification the way every other type does.
+     */
+    @Test
+    fun `a holiday with no date is still shown, with an empty entityId`() {
+        listOf("HOLIDAY_ANNOUNCED", "HOLIDAY_CHANGED", "HOLIDAY_CANCELLED").forEach { raw ->
+            assertEquals("", PushPayload.fromData(payload(type = raw, entityId = ""))!!.entityId)
+            assertEquals("", PushPayload.fromData(payload(type = raw, entityId = "   "))!!.entityId)
+            assertEquals("", PushPayload.fromData(payload(type = raw) - PushPayload.KEY_ENTITY_ID)!!.entityId)
+        }
+    }
+
+    /** The banner tap reads the holiday back off the launcher Intent, date and all. */
+    @Test
+    fun `a holiday survives the Intent round-trip, with or without its date`() {
+        val dated = PushPayload.fromData(payload(type = "HOLIDAY_CHANGED", entityId = "2027-01-02"))!!
+        val datedIntent = intentWith()
+        PushPayload.writeTo(datedIntent, dated)
+        assertEquals(dated, PushPayload.fromIntent(datedIntent))
+
+        val undated = PushPayload.fromData(payload(type = "HOLIDAY_CANCELLED") - PushPayload.KEY_ENTITY_ID)!!
+        val undatedIntent = intentWith()
+        PushPayload.writeTo(undatedIntent, undated)
+        assertEquals(undated, PushPayload.fromIntent(undatedIntent))
+    }
+
     @Test
     fun `a type this build does not know still parses, so the tap degrades instead of crashing`() {
         val message = PushPayload.fromData(payload(type = "POST_PUBLISHED"))!!

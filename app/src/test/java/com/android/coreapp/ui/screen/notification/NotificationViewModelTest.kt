@@ -3,6 +3,7 @@ package com.android.coreapp.ui.screen.notification
 import com.android.core.common.Resource
 import com.android.core.notification.domain.model.AppNotification
 import com.android.core.notification.domain.model.NotificationPage
+import com.android.core.notification.domain.model.PushNotificationType
 import com.android.core.notification.push.PushInboxEvent
 import com.android.coreapp.NotificationViewModelHarness
 import com.android.coreapp.appNotification
@@ -390,6 +391,26 @@ class NotificationViewModelTest {
         assertEquals(listOf(false, true, false), vm.uiState.value.notifications.map { it.isRead })
         assertEquals(2, vm.uiState.value.unreadCount)
         coVerify(exactly = 1) { harness.markRead(row.id, true) }
+    }
+
+    /** SG-205: a holiday row is opened and marked read exactly as any other type. */
+    @Test
+    fun `opening an unread holiday row marks it read and hands it on to the calendar`() = harness.notificationTest {
+        val row = appNotification(
+            id = "holiday-1",
+            type = PushNotificationType.HOLIDAY_CHANGED,
+            entityId = "2026-12-25",
+        )
+        answering { page(listOf(row), unreadCount = 1) }
+        val (vm, _) = startInbox(harness)
+
+        vm.open(row)
+        advanceUntilIdle()
+
+        assertEquals(row.toPushMessage(), nextPushTap())
+        assertTrue(vm.uiState.value.notifications.single().isRead)
+        assertEquals(0, vm.uiState.value.unreadCount)
+        coVerify(exactly = 1) { harness.markRead("holiday-1", true) }
     }
 
     @Test

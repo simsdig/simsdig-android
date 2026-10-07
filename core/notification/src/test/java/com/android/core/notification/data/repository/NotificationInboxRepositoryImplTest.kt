@@ -237,6 +237,31 @@ class NotificationInboxRepositoryImplTest {
         assertEquals("", items[3].createdAt)
     }
 
+    /** SG-205: a holiday row's entity is a date, and with none its tap opens Kalender on today. */
+    @Test
+    fun `a holiday row with no entityId is kept, with an empty date`() = runTest {
+        coEvery { api.getNotifications(any(), any(), any()) } returns inboxResponse(
+            items = listOf(
+                notificationDto(id = "holiday-1", type = "HOLIDAY_ANNOUNCED", entityId = "2026-12-25"),
+                notificationDto(id = "holiday-2", type = "HOLIDAY_CHANGED", entityId = null),
+                notificationDto(id = "holiday-3", type = "HOLIDAY_CANCELLED", entityId = null),
+            ),
+        )
+
+        val items = read().page().items
+
+        assertEquals(listOf("holiday-1", "holiday-2", "holiday-3"), items.map { it.id })
+        assertEquals(
+            listOf(
+                PushNotificationType.HOLIDAY_ANNOUNCED,
+                PushNotificationType.HOLIDAY_CHANGED,
+                PushNotificationType.HOLIDAY_CANCELLED,
+            ),
+            items.map { it.type },
+        )
+        assertEquals(listOf("2026-12-25", "", ""), items.map { it.entityId })
+    }
+
     /**
      * An id that is present but empty is kept: only `null` drops a row. Blank ids are the server's
      * problem, and inventing a stricter rule here would hide rows the bell's own badge counted.
