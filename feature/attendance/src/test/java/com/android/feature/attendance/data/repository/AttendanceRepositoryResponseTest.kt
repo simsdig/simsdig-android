@@ -4,6 +4,7 @@ import com.android.core.common.Resource
 import com.android.feature.attendance.CHECK_IN_AT
 import com.android.feature.attendance.SERVER_TIME
 import com.android.feature.attendance.TODAY
+import com.android.feature.attendance.attendanceRepository
 import com.android.feature.attendance.data.remote.AttendanceApiService
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigDto
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigResponse
@@ -45,7 +46,7 @@ import java.io.IOException
 class AttendanceRepositoryResponseTest {
 
     private val apiService = mockk<AttendanceApiService>()
-    private val repository = AttendanceRepositoryImpl(apiService)
+    private val repository = attendanceRepository(apiService)
 
     @Before
     fun setUp() = silenceAndroidLog()

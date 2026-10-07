@@ -17,6 +17,7 @@ import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.LocationData
 import com.android.feature.attendance.domain.model.PeriodicTapRequest
+import com.android.feature.attendance.domain.model.SavedAttendanceConfig
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.StatusSource
@@ -628,6 +629,7 @@ class AttendanceViewModel(
                     _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true, configError = null) }
                 }
                 is Resource.Error -> {
+                    if (openedFromSavedConfig(resource, requestId)) return@collect
                     val message = resource.message ?: "Gagal memuat data presensi"
                     // A toast is enough while a config is already on screen — everything on it is
                     // still true and the reader can punch. With nothing to fall back on there is no
@@ -648,12 +650,55 @@ class AttendanceViewModel(
         }
     }
 
-    private fun applyConfig(config: AttendanceConfig) {
+    /**
+     * Opens the screen on today's saved answer when the read could not reach the server (KB SG-A-12
+     * rule 103) — drawn as if it had just landed, with no card and no toast. Answers whether it did.
+     *
+     * Only a transport failure (no network, timeout), and only with nothing on screen yet: a
+     * refusal is the server's own word and keeps its card, and a config already on screen is the
+     * server's latest — a saved one could only be older. Only an answer for the phone's today, too
+     * ([SavedAttendanceConfig.isForDateOf]); another day's slot would be offered as today's. The
+     * repository only ever hands back the signed-in account's own copy.
+     */
+    private suspend fun openedFromSavedConfig(failure: Resource.Error<AttendanceConfig>, requestId: Long): Boolean {
+        if (!failure.isOffline || _uiState.value.config != null) return false
+
+        val saved = runCatching { getAttendanceConfigUseCase.saved() }
+            .onFailure { e -> Log.w(TAG, "Saved config unavailable", e) }
+            .getOrNull()
+            ?: return false
+        // A newer load may have started while the copy was read; it alone writes then.
+        if (requestId != configRequestId) return true
+        if (!saved.isForDateOf(deviceClock.read().wallMillis)) {
+            Log.i(TAG, "Saved config is from ${saved.config.serverTime}, not today — keeping the failure")
+            return false
+        }
+
+        applyConfig(saved.config, receivedAt = saved.receivedAt)
+        _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true, configError = null) }
+        updateInitialLoadingState()
+        return true
+    }
+
+    /**
+     * @param receivedAt both phone clocks when [config] arrived, for a saved answer drawn later.
+     * Null for an answer that has just arrived, read against the clocks as they are now.
+     */
+    private fun applyConfig(config: AttendanceConfig, receivedAt: ClockReading? = null) {
         val serverMillis = runCatching { Instant.parse(config.serverTime).toEpochMilli() }.getOrNull()
-        serverTimeOffsetMillis = serverMillis?.let { it - System.currentTimeMillis() } ?: 0L
-        // Taken alongside, for the clock-change check only; the offset above stays on the same clock
-        // the ticker adds it to.
-        clockAnchor = deviceClock.read()
+        if (receivedAt == null) {
+            serverTimeOffsetMillis = serverMillis?.let { it - System.currentTimeMillis() } ?: 0L
+            // Taken alongside, for the clock-change check only; the offset above stays on the same
+            // clock the ticker adds it to.
+            clockAnchor = deviceClock.read()
+        } else {
+            // A saved answer's server time is hours old by now. Read against the moment it arrived,
+            // the ticker keeps the offset it had then rather than going back to that hour, and a
+            // punch queued from it is judged for a hand-set clock exactly as if the screen had
+            // stayed open since (ClockIntegrity) — instead of every one of them looking set back.
+            serverTimeOffsetMillis = serverMillis?.let { it - receivedAt.wallMillis } ?: 0L
+            clockAnchor = receivedAt
+        }
         serverMillisAtAnchor = serverMillis
 
         // Set before any stamp below is formatted — extractTime() reads it.

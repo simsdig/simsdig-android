@@ -7,3 +7,9 @@
 -keepclassmembers class com.android.feature.attendance.data.local.AttendancePendingPunch { <fields>; }
 -keepclassmembers class com.android.feature.attendance.data.local.AttendanceFailedPunch { <fields>; }
 -keepclassmembers class com.android.feature.attendance.data.local.AttendancePunchEvidence { <fields>; }
+
+# The offline copies of the config and the history (SG-199) are saved the same way and read back
+# by the next build just the same: the wrapper here, and the server's own DTOs inside it. The app's
+# rules keep every dto package already; this module says so for itself, since it is what persists them.
+-keepclassmembers class com.android.feature.attendance.data.local.CachedAttendanceConfig { <fields>; }
+-keepclassmembers class com.android.feature.attendance.data.remote.dto.** { <fields>; }

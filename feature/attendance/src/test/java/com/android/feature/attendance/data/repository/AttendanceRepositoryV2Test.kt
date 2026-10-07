@@ -1,6 +1,7 @@
 package com.android.feature.attendance.data.repository
 
 import com.android.core.common.Resource
+import com.android.feature.attendance.attendanceRepository
 import com.android.feature.attendance.data.remote.AttendanceApiService
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordDto
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordListResponse
@@ -35,7 +36,7 @@ import java.io.IOException
 class AttendanceRepositoryV2Test {
 
     private val apiService = mockk<AttendanceApiService>()
-    private val repository = AttendanceRepositoryImpl(apiService)
+    private val repository = attendanceRepository(apiService)
 
     @Before
     fun setUp() = silenceAndroidLog()
