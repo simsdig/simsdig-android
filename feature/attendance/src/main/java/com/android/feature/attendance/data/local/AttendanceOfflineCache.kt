@@ -44,6 +44,12 @@ class AttendanceOfflineCache(
          * as the server sent it ([com.android.feature.attendance.data.remote.dto.AttendanceRecordListResponse]).
          */
         fun historyMonth(month: YearMonth): String = "history_$month"
+
+        /**
+         * The last `/me/schedule` answer: the weekly schedule and the holidays (SG-200), as the
+         * server sent it ([com.android.feature.attendance.data.remote.dto.AttendanceWeekResponse]).
+         */
+        const val WEEK = "week"
     }
 
     /**

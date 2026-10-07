@@ -2,6 +2,12 @@ package com.android.feature.attendance.data.local
 
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigDto
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigResponse
+import com.android.feature.attendance.data.remote.dto.AttendanceHolidayDto
+import com.android.feature.attendance.data.remote.dto.AttendanceScheduleDto
+import com.android.feature.attendance.data.remote.dto.AttendanceWeekDayDto
+import com.android.feature.attendance.data.remote.dto.AttendanceWeekDto
+import com.android.feature.attendance.data.remote.dto.AttendanceWeekGroupDto
+import com.android.feature.attendance.data.remote.dto.AttendanceWeekResponse
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
@@ -136,6 +142,42 @@ class AttendanceLocalJsonKeysTest {
             keysOf(json)
         )
         assertEquals(saved, gson.fromJson(json, CachedAttendanceConfig::class.java))
+    }
+
+    @Test
+    fun `a saved week is kept under the server's own names and reads back whole`() {
+        val saved = AttendanceWeekResponse(
+            success = true,
+            result = AttendanceWeekDto(
+                timeZone = "Asia/Makassar",
+                group = AttendanceWeekGroupDto(id = "g", name = "Guru"),
+                week = listOf(
+                    AttendanceWeekDayDto(
+                        dayOfWeek = 1,
+                        schedules = listOf(
+                            AttendanceScheduleDto(
+                                scheduleId = "s",
+                                requiresCheckOut = false,
+                                requiresGeofence = true,
+                                photoPolicy = "REQUIRED",
+                                checkInOpenAt = "06:00",
+                                periodicTapIntervalMinutes = 30
+                            )
+                        )
+                    )
+                ),
+                holidays = listOf(AttendanceHolidayDto(date = "2026-12-25", type = "SCHOOL_HOLIDAY", title = "Hari Raya Natal"))
+            )
+        )
+        val json = gson.toJson(saved)
+        val result = JsonParser.parseString(json).asJsonObject.getAsJsonObject("result")
+
+        assertEquals(setOf("timeZone", "group", "week", "holidays"), result.keySet())
+        assertEquals(
+            setOf("scheduleId", "requiresCheckOut", "requiresGeofence", "photoPolicy", "checkInOpenAt", "periodicTapIntervalMinutes"),
+            result.getAsJsonArray("week")[0].asJsonObject.getAsJsonArray("schedules")[0].asJsonObject.keySet()
+        )
+        assertEquals(saved, gson.fromJson(json, AttendanceWeekResponse::class.java))
     }
 
     private fun keysOf(json: String): Set<String> = JsonParser.parseString(json).asJsonObject.keySet()

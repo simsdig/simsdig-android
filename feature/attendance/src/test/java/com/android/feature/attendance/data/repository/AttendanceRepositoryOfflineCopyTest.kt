@@ -12,7 +12,13 @@ import com.android.feature.attendance.data.remote.dto.AttendanceConfigDto
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordDto
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordListResponse
+import com.android.feature.attendance.data.remote.dto.AttendanceHolidayDto
+import com.android.feature.attendance.data.remote.dto.AttendanceScheduleDto
 import com.android.feature.attendance.data.remote.dto.AttendanceSlotDto
+import com.android.feature.attendance.data.remote.dto.AttendanceWeekDayDto
+import com.android.feature.attendance.data.remote.dto.AttendanceWeekDto
+import com.android.feature.attendance.data.remote.dto.AttendanceWeekGroupDto
+import com.android.feature.attendance.data.remote.dto.AttendanceWeekResponse
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.usecase.ClockReading
@@ -34,6 +40,8 @@ import org.junit.Test
 import retrofit2.Response
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.YearMonth
 
 /**
@@ -236,6 +244,129 @@ class AttendanceRepositoryOfflineCopyTest {
         coEvery { apiService.getHistory(any(), any(), any(), any()) } throws IOException("unreachable")
 
         assertTrue(repository.getMonthHistory(october) is Resource.Error)
+    }
+
+    // ---- the week and the holidays (SG-200) ----
+
+    private val from = LocalDate.of(2026, 10, 5)
+    private val to = LocalDate.of(2027, 10, 5)
+
+    private fun weekBody(checkInOpenAt: String = "06:00", holiday: String = "Hari Guru") = AttendanceWeekResponse(
+        success = true,
+        result = AttendanceWeekDto(
+            timeZone = "Asia/Makassar",
+            group = AttendanceWeekGroupDto(id = "slot-1", name = "Guru"),
+            week = (1..7).map { day ->
+                AttendanceWeekDayDto(
+                    dayOfWeek = day,
+                    schedules = if (day <= 5) {
+                        listOf(
+                            AttendanceScheduleDto(
+                                scheduleId = "s-$day",
+                                checkInOpenAt = checkInOpenAt,
+                                startAt = "07:00",
+                                checkInCloseAt = "10:00",
+                                checkOutOpenAt = "14:00",
+                                endAt = "15:00",
+                                checkOutCloseAt = "18:00",
+                                requiresCheckOut = true
+                            )
+                        )
+                    } else {
+                        emptyList()
+                    }
+                )
+            },
+            holidays = listOf(AttendanceHolidayDto(date = "2026-11-25", type = "SCHOOL_HOLIDAY", title = holiday))
+        )
+    )
+
+    @Test
+    fun `the week is read for the range asked, and saved`() = runTest {
+        coEvery { apiService.getWeek("2026-10-05", "2027-10-05") } returns Response.success(weekBody())
+
+        val read = repository.getWeek(from, to)
+
+        assertTrue(read is Resource.Success)
+        val saved = repository.getSavedWeek()
+        assertEquals("06:00", saved?.schedulesOn(DayOfWeek.MONDAY)?.single()?.window?.checkInOpenAt)
+        assertEquals("Hari Guru", saved?.holidayOn(LocalDate.of(2026, 11, 25))?.title)
+    }
+
+    @Test
+    fun `every successful read replaces the saved week`() = runTest {
+        coEvery { apiService.getWeek(any(), any()) } returnsMany listOf(
+            Response.success(weekBody(checkInOpenAt = "06:00", holiday = "Hari Guru")),
+            Response.success(weekBody(checkInOpenAt = "06:30", holiday = "Libur Semester"))
+        )
+
+        repository.getWeek(from, to)
+        repository.getWeek(from, to)
+
+        val saved = repository.getSavedWeek()
+        assertEquals("06:30", saved?.schedulesOn(DayOfWeek.FRIDAY)?.single()?.window?.checkInOpenAt)
+        assertEquals("Libur Semester", saved?.holidayOn(LocalDate.of(2026, 11, 25))?.title)
+    }
+
+    /** What was shown online for a weekday is what comes back offline for it. */
+    @Test
+    fun `offline, the week read before is answered from its copy, windows and holidays alike`() = runTest {
+        coEvery { apiService.getWeek(any(), any()) } returns Response.success(weekBody())
+        val online = repository.getWeek(from, to).data
+
+        coEvery { apiService.getWeek(any(), any()) } throws IOException("unreachable")
+        val offline = repository.getWeek(from, to)
+
+        assertTrue(offline is Resource.Success)
+        assertEquals(online, offline.data)
+    }
+
+    @Test
+    fun `offline with no week saved fails as usual`() = runTest {
+        coEvery { apiService.getWeek(any(), any()) } throws SocketTimeoutException("timeout")
+
+        val read = repository.getWeek(from, to)
+
+        assertTrue((read as Resource.Error).isOffline)
+        assertEquals(ErrorMessages.TIMEOUT_ERROR, read.message)
+    }
+
+    @Test
+    fun `a refused week read is not answered from the copy, and the copy stays`() = runTest {
+        coEvery { apiService.getWeek(any(), any()) } returnsMany listOf(
+            Response.success(weekBody()),
+            Response.error(422, errorBody())
+        )
+        repository.getWeek(from, to)
+
+        val refused = repository.getWeek(from, to)
+
+        assertFalse((refused as Resource.Error).isOffline)
+        assertEquals("06:00", repository.getSavedWeek()?.schedulesOn(DayOfWeek.MONDAY)?.single()?.window?.checkInOpenAt)
+    }
+
+    @Test
+    fun `another account never reads the saved week`() = runTest {
+        coEvery { apiService.getWeek(any(), any()) } returns Response.success(weekBody())
+        repository.getWeek(from, to)
+
+        userId = "siswa-1"
+
+        assertNull(repository.getSavedWeek())
+        coEvery { apiService.getWeek(any(), any()) } throws IOException("unreachable")
+        assertTrue(repository.getWeek(from, to) is Resource.Error)
+    }
+
+    @Test
+    fun `sign-out deletes the saved week and its holidays`() = runTest {
+        coEvery { apiService.getWeek(any(), any()) } returns Response.success(weekBody())
+        repository.getWeek(from, to)
+
+        cache.onSignedOut()
+
+        assertNull(repository.getSavedWeek())
+        coEvery { apiService.getWeek(any(), any()) } throws IOException("unreachable")
+        assertTrue(repository.getWeek(from, to) is Resource.Error)
     }
 
     /** A disk that refuses every write — what a full or corrupted preferences file looks like. */

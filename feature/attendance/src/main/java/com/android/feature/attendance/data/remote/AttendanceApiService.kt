@@ -6,6 +6,7 @@ import com.android.feature.attendance.data.remote.dto.AttendanceRecapResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordListResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceSubmissionRequestDto
+import com.android.feature.attendance.data.remote.dto.AttendanceWeekResponse
 import com.android.feature.attendance.data.remote.dto.PeriodicTapRequestDto
 import com.android.feature.attendance.data.remote.dto.PeriodicTapResponse
 import retrofit2.Response
@@ -20,6 +21,16 @@ interface AttendanceApiService {
 
     @GET("api/attendance/me/config")
     suspend fun getConfig(): Response<AttendanceConfigResponse>
+
+    /**
+     * The weekly schedule and the holidays of `from`..`to` (`yyyy-MM-dd`, both included). The range
+     * covers at most 366 days; a longer one is refused with E-170093.
+     */
+    @GET("api/attendance/me/schedule")
+    suspend fun getWeek(
+        @Query("from") from: String,
+        @Query("to") to: String
+    ): Response<AttendanceWeekResponse>
 
     @POST("api/attendance/me/check-in")
     suspend fun checkIn(@Body request: AttendancePunchRequestDto): Response<AttendanceRecordResponse>

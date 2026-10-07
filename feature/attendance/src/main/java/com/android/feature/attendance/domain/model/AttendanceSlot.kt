@@ -102,7 +102,11 @@ data class SlotWindow(
 /** One of a group's schedules for the day (a shift). A group may have several, never overlapping. */
 data class AttendanceSchedule(
     val scheduleId: String,
-    val window: SlotWindow
+    val window: SlotWindow,
+    /** False when the check-in alone settles the day: no Pulang row, no check-out. */
+    val requiresCheckOut: Boolean = true,
+    val requiresGeofence: Boolean = true,
+    val photoPolicy: PhotoPolicy = PhotoPolicy.OPTIONAL
 )
 
 /**
