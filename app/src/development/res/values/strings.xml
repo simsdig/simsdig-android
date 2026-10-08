@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Development flavor only (SG-167). com.simsdig.app.dev installs next to the Play app, so it needs a
+  name of its own on the home screen. Its white icon is in the drawable and mipmap folders here.
+-->
+<resources>
+    <string name="app_name">SIMSDIG Dev</string>
+</resources>

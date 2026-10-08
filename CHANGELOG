@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 206
+Version Name : 2.2.0
+
+- SG-167 The app icon matches the iPhone app, a white S and dot on blue; the development build shows on the home screen as SIMSDIG Dev with a white icon and a blue S, so it can be told apart from the Play app at a glance
+
+========================================================
+
 Version Code : 205
 Version Name : 2.2.0
 
