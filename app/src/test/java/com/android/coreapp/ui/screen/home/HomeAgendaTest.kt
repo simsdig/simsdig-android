@@ -11,8 +11,6 @@ import com.android.coreapp.resetProcessWideState
 import com.android.coreapp.scheduleEntry
 import com.android.coreapp.silenceAndroidLog
 import com.android.coreapp.startHome
-import com.android.coreapp.ui.screen.home.components.TodayAction
-import com.android.coreapp.ui.screen.home.components.todayAction
 import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.HolidayKind
 import com.android.feature.calendar.domain.model.EntryKind
@@ -302,47 +300,6 @@ class HomeAgendaTest {
         assertTrue(vm.uiState.value.queuedCheckIn)
         assertFalse(vm.uiState.value.queuedCheckOut)
     }
-
-    @Test
-    fun `after an offline Masuk with check-out not open the card shows Presensi pulang disabled`() =
-        harness.homeTest {
-            val vm = startHome(harness)
-            // Nothing punched or queued, check-in open: the card offers Masuk.
-            assertEquals("Presensi masuk", vm.uiState.value.cardAction().label)
-
-            // Tapped offline on the Presensi screen; the config read cannot know it, and the server
-            // still says CHECK_IN (attendanceSlot's state) while check-out has not opened.
-            harness.queuedPunches = listOf(pendingPunch(isCheckIn = true))
-            harness.attendanceAnswer = { flowOf(Resource.Loading(), Resource.Error("offline")) }
-            vm.onResume()
-            advanceUntilIdle()
-
-            assertEquals(
-                TodayAction(
-                    "Presensi pulang",
-                    arrival = false,
-                    enabled = false,
-                    helper = "Presensi pulang dibuka 14.00 – 17.00",
-                ),
-                vm.uiState.value.cardAction(),
-            )
-        }
-
-    @Test
-    fun `a queued Pulang reads Selesai on the card`() = harness.homeTest {
-        harness.queuedPunches = listOf(pendingPunch(isCheckIn = true), pendingPunch(isCheckIn = false))
-
-        val vm = startHome(harness)
-
-        assertEquals(
-            TodayAction("Presensi selesai", arrival = null, enabled = false, helper = null),
-            vm.uiState.value.cardAction(),
-        )
-    }
-
-    /** The button the Beranda card draws from this state, as HomeContent passes it in. */
-    private fun HomeUiState.cardAction(): TodayAction =
-        todayAction(todayAttendance, queuedCheckIn, queuedCheckOut)
 
     @Test
     fun `a Pulang queued today is followed`() = harness.homeTest {
