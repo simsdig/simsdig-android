@@ -64,7 +64,7 @@ import com.android.feature.attendance.ui.components.InsetDivider
 import com.android.feature.attendance.ui.components.ListRow
 import com.android.feature.attendance.ui.components.MAP_HEIGHT
 import com.android.feature.attendance.ui.components.MarkerStyle
-import com.android.feature.attendance.ui.components.OverlayIconButton
+import com.android.feature.attendance.ui.components.TopBarIconAction
 import com.android.feature.attendance.ui.components.SkeletonBlock
 import com.android.feature.attendance.ui.components.StackedRow
 import com.android.feature.attendance.ui.components.THUMBNAIL_SIZE
@@ -164,8 +164,8 @@ fun AttendanceContent(
             }
         }
         AttendanceOverlayTopBar(title = "Presensi", onBack = onBack) {
-            OverlayIconButton(R.drawable.ic_ph_calendar_dots, "Jadwal presensi", onOpenSchedule)
-            OverlayIconButton(R.drawable.ic_ph_clock_counter_clockwise, "Riwayat presensi", onOpenHistory)
+            TopBarIconAction(R.drawable.ic_ph_calendar_dots, "Jadwal presensi", onOpenSchedule)
+            TopBarIconAction(R.drawable.ic_ph_clock_counter_clockwise, "Riwayat presensi", onOpenHistory)
         }
     }
 }

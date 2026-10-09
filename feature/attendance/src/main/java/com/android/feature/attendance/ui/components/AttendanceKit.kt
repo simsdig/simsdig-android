@@ -71,12 +71,13 @@ internal fun AttendanceTopBar(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    containerColor: Color = BackgroundPaperLight,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(BackgroundPaperLight)
+            .background(containerColor)
             .statusBarsPadding()
             .heightIn(min = TOP_BAR_HEIGHT)
             .padding(horizontal = Spacing.xxs),
@@ -103,9 +104,8 @@ internal fun AttendanceTopBar(
 }
 
 /**
- * Figma "Top app bar" over the map: no bar of its own, the map shows through behind it. The back and
- * the actions sit in round, slightly see-through buttons so the icons stay readable on any tiles;
- * the icons are the same Phosphor set, tint and 48dp targets as [AttendanceTopBar].
+ * [AttendanceTopBar] over the map: the same 64dp bar, icons and title as every other screen, with its
+ * surface a little see-through so the map shows behind it.
  */
 @Composable
 internal fun AttendanceOverlayTopBar(
@@ -114,37 +114,13 @@ internal fun AttendanceOverlayTopBar(
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .heightIn(min = TOP_BAR_HEIGHT)
-            .padding(horizontal = Spacing.xxs),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.xxs),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        OverlayIconButton(icon = R.drawable.ic_ph_arrow_left, contentDescription = "Kembali", onClick = onBack)
-        Text(
-            text = title,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() },
-            style = MaterialTheme.typography.titleLarge,
-            color = TextPrimaryLight
-        )
-        actions()
-    }
-}
-
-/** A 48dp round action in [AttendanceOverlayTopBar], on a see-through surface. */
-@Composable
-internal fun OverlayIconButton(@DrawableRes icon: Int, contentDescription: String, onClick: () -> Unit) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.background(BackgroundPaperLight.copy(alpha = OVERLAY_ALPHA), CircleShape)
-    ) {
-        Icon(painter = painterResource(icon), contentDescription = contentDescription, tint = TextPrimaryLight)
-    }
+    AttendanceTopBar(
+        title = title,
+        onBack = onBack,
+        modifier = modifier,
+        containerColor = BackgroundPaperLight.copy(alpha = OVERLAY_ALPHA),
+        actions = actions
+    )
 }
 
 /** A 48dp icon action in [AttendanceTopBar]. */
@@ -455,8 +431,8 @@ internal val CARET_SIZE = 20.dp
 internal val THUMBNAIL_SIZE = 40.dp
 internal val MAP_HEIGHT = 240.dp
 
-/** How much of the map shows through the round buttons of [AttendanceOverlayTopBar]. */
-private const val OVERLAY_ALPHA = 0.8f
+/** How opaque [AttendanceOverlayTopBar]'s surface stays; the rest lets the map through. */
+private const val OVERLAY_ALPHA = 0.85f
 private val TOP_BAR_HEIGHT = 64.dp
 private val SHEET_HANDLE_BAND = 48.dp
 private val SHEET_HANDLE_WIDTH = 32.dp
