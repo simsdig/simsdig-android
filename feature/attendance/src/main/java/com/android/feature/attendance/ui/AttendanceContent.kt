@@ -40,6 +40,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.geometry.Offset
@@ -200,23 +204,30 @@ fun AttendanceContent(
 @Composable
 private fun FullBleedMap(model: AttendanceScreenModel, isDark: Boolean, stretch: Dp) {
     val height = MAP_HEIGHT + TOP_BAR_CLEARANCE + stretch + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    Box {
-        AttendanceMapCard(
-            position = model.position,
-            fallbackCentre = model.mapFallback,
-            isDark = isDark,
-            zones = model.zones,
-            height = height,
-            shape = RectangleShape
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(MAP_FADE_HEIGHT)
-                .background(Brush.verticalGradient(colorStops = MAP_FADE_STOPS.map { (at, alpha) -> at to BackgroundDefaultLight.copy(alpha = alpha) }.toTypedArray()))
-        )
-    }
+    // The fade is a mask on the map, not a colour laid over it: in dark mode the page background is
+    // transparent (the app-root gradient shows through), so there is no colour to fade towards.
+    AttendanceMapCard(
+        position = model.position,
+        fallbackCentre = model.mapFallback,
+        isDark = isDark,
+        zones = model.zones,
+        height = height,
+        shape = RectangleShape,
+        modifier = Modifier
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val fadeStart = (1f - MAP_FADE_HEIGHT.toPx() / size.height).coerceIn(0f, 1f)
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colorStops = MAP_FADE_STOPS
+                            .map { (at, alpha) -> (fadeStart + at * (1f - fadeStart)) to Color.Black.copy(alpha = 1f - alpha) }
+                            .toTypedArray()
+                    ),
+                    blendMode = BlendMode.DstIn
+                )
+            }
+    )
 }
 
 /**
@@ -259,6 +270,7 @@ private val TOP_BAR_CLEARANCE = 64.dp
 private val MAP_FADE_HEIGHT = 120.dp
 
 /** An ease-in-out ramp, so the map melts into the page with no visible edge where the fade starts. */
+/** An ease-in-out ramp of how much of the map is hidden, so it melts into the page with no visible edge. */
 private val MAP_FADE_STOPS = listOf(0f to 0f, 0.2f to 0.08f, 0.4f to 0.3f, 0.6f to 0.6f, 0.8f to 0.88f, 1f to 1f)
 
 /** Figma "Card / Date": today, in Title/Medium. */
