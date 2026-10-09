@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 208
+Version Name : 2.2.0
+
+- SG-214 Presensi shows the map edge to edge behind a see-through top bar with the school zone outlined on it, and pulling the page down grows the map
+
+========================================================
+
 Version Code : 207
 Version Name : 2.2.0
 
