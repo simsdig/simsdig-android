@@ -12,12 +12,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -52,12 +54,13 @@ internal fun AttendanceMapCard(
     position: MapPoint?,
     fallbackCentre: MapPoint?,
     isDark: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    height: Dp = MAP_HEIGHT,
+    shape: Shape = RoundedCornerShape(BorderRadius.lg)
 ) {
-    val shape = RoundedCornerShape(BorderRadius.lg)
     val cardModifier = modifier
         .fillMaxWidth()
-        .height(MAP_HEIGHT)
+        .height(height)
         .clip(shape)
         .background(SurfaceContainerHigh)
         .semantics {
