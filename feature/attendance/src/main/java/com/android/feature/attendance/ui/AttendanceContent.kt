@@ -1,9 +1,6 @@
 package com.android.feature.attendance.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,12 +27,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,13 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -114,17 +102,9 @@ fun AttendanceContent(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val hasMap by rememberUpdatedState(model.body !is AttendanceBody.Loading)
-    val maxStretchPx = with(LocalDensity.current) { MAP_MAX_STRETCH.toPx() }
-    var stretchPx by remember { mutableFloatStateOf(0f) }
-    val stretchConnection = remember(maxStretchPx) {
-        MapStretchConnection(
-            maxPx = maxStretchPx,
-            enabled = { hasMap },
-            get = { stretchPx },
-            set = { stretchPx = it }
-        )
-    }
+    val hasMap = model.body !is AttendanceBody.Loading
+    val refreshState = rememberPullToRefreshState()
+    val topBarBottom = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TOP_BAR_CLEARANCE
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -133,17 +113,34 @@ fun AttendanceContent(
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
-            modifier = Modifier.fillMaxSize()
+            state = refreshState,
+            modifier = Modifier.fillMaxSize(),
+            // Below the see-through top bar, not under it: the indicator clips at its own top edge,
+            // so it slides out from the bar's bottom edge.
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = refreshState,
+                    isRefreshing = isRefreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = topBarBottom)
+                )
+            }
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .nestedScroll(stretchConnection)
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
             ) {
                 if (hasMap) {
-                    FullBleedMap(model = model, isDark = isDark, stretch = with(LocalDensity.current) { stretchPx.toDp() })
+                    // The map grows by exactly as far as the spinner has come down, so the cards move
+                    // with the spinner and stay held down while it spins (SG-202).
+                    FullBleedMap(
+                        model = model,
+                        isDark = isDark,
+                        stretch = PullToRefreshDefaults.PositionalThreshold * refreshState.distanceFraction
+                    )
                 } else {
                     Spacer(Modifier.statusBarsPadding().height(TOP_BAR_CLEARANCE))
                 }
@@ -230,42 +227,6 @@ private fun FullBleedMap(model: AttendanceScreenModel, isDark: Boolean, stretch:
     )
 }
 
-/**
- * Pulling the page down at its top grows the map instead of scrolling: the drag is eased (it moves
- * the map by [DRAG_RESISTANCE] of the finger), stops at [maxPx], and the map springs back on release.
- * Past the limit the leftover pull goes on to the pull-to-refresh above, so refreshing still works.
- */
-private class MapStretchConnection(
-    private val maxPx: Float,
-    private val enabled: () -> Boolean,
-    private val get: () -> Float,
-    private val set: (Float) -> Unit
-) : NestedScrollConnection {
-
-    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-        val current = get()
-        if (!enabled() || source != NestedScrollSource.UserInput || available.y >= 0f || current <= 0f) return Offset.Zero
-        val next = (current + available.y * DRAG_RESISTANCE).coerceAtLeast(0f)
-        set(next)
-        return Offset(0f, (next - current) / DRAG_RESISTANCE)
-    }
-
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        val current = get()
-        if (!enabled() || source != NestedScrollSource.UserInput || available.y <= 0f || current >= maxPx) return Offset.Zero
-        val next = (current + available.y * DRAG_RESISTANCE).coerceAtMost(maxPx)
-        set(next)
-        return Offset(0f, (next - current) / DRAG_RESISTANCE)
-    }
-
-    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
-        if (get() > 0f) animate(get(), 0f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { value, _ -> set(value) }
-        return Velocity.Zero
-    }
-}
-
-private const val DRAG_RESISTANCE = 0.6f
-private val MAP_MAX_STRETCH = 160.dp
 /** What the full-bleed map adds to [MAP_HEIGHT], so it reads as tall as Figma's 406dp frame. */
 private val MAP_EXTRA_HEIGHT = 60.dp
 private val TOP_BAR_CLEARANCE = 64.dp

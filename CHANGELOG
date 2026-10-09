@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 209
+Version Name : 2.2.0
+
+- SG-215 Pulling Presensi down refreshes it again after a normal pull, the map and cards move down with the spinner, and the spinner shows below the top bar
+
+========================================================
+
 Version Code : 208
 Version Name : 2.2.0
 
