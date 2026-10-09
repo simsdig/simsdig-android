@@ -203,7 +203,7 @@ fun AttendanceContent(
 /** Figma "Map": edge to edge from the top of the screen, fading into the page where the cards start. */
 @Composable
 private fun FullBleedMap(model: AttendanceScreenModel, isDark: Boolean, stretch: Dp) {
-    val height = MAP_HEIGHT + TOP_BAR_CLEARANCE + stretch + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val height = MAP_HEIGHT + MAP_EXTRA_HEIGHT + TOP_BAR_CLEARANCE + stretch + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // The fade is a mask on the map, not a colour laid over it: in dark mode the page background is
     // transparent (the app-root gradient shows through), so there is no colour to fade towards.
     AttendanceMapCard(
@@ -266,6 +266,8 @@ private class MapStretchConnection(
 
 private const val DRAG_RESISTANCE = 0.6f
 private val MAP_MAX_STRETCH = 160.dp
+/** What the full-bleed map adds to [MAP_HEIGHT], so it reads as tall as Figma's 406dp frame. */
+private val MAP_EXTRA_HEIGHT = 60.dp
 private val TOP_BAR_CLEARANCE = 64.dp
 private val MAP_FADE_HEIGHT = 120.dp
 
