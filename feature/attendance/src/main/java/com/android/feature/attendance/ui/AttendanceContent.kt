@@ -188,13 +188,16 @@ private fun FullBleedMap(model: AttendanceScreenModel, isDark: Boolean) {
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(MAP_FADE_HEIGHT)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, BackgroundDefaultLight)))
+                .background(Brush.verticalGradient(colorStops = MAP_FADE_STOPS.map { (at, alpha) -> at to BackgroundDefaultLight.copy(alpha = alpha) }.toTypedArray()))
         )
     }
 }
 
 private val TOP_BAR_CLEARANCE = 64.dp
-private val MAP_FADE_HEIGHT = 100.dp
+private val MAP_FADE_HEIGHT = 120.dp
+
+/** An ease-in-out ramp, so the map melts into the page with no visible edge where the fade starts. */
+private val MAP_FADE_STOPS = listOf(0f to 0f, 0.2f to 0.08f, 0.4f to 0.3f, 0.6f to 0.6f, 0.8f to 0.88f, 1f to 1f)
 
 /** Figma "Card / Date": today, in Title/Medium. */
 @Composable
