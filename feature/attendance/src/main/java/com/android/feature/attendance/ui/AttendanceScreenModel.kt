@@ -21,7 +21,9 @@ data class AttendanceScreenModel(
     /** The reader's last fix, the dot on the map. */
     val position: MapPoint?,
     /** Where the map sits before there is a fix: the school's first zone. */
-    val mapFallback: MapPoint?
+    val mapFallback: MapPoint?,
+    /** The school's zones, each outlined on the map as the area a punch has to be made in. */
+    val zones: List<List<MapPoint>> = emptyList()
 )
 
 sealed interface AttendanceBody {
@@ -85,6 +87,9 @@ data class QueuedPunchUi(
 
 internal object AttendancePresenter {
 
+    /** Fewer than three points enclose nothing, so there is no area to outline. */
+    private const val MIN_ZONE_POINTS = 3
+
     fun present(state: AttendanceUiState): AttendanceScreenModel = AttendanceScreenModel(
         dateLabel = state.currentDate,
         body = body(state),
@@ -95,7 +100,10 @@ internal object AttendancePresenter {
         },
         mapFallback = state.config?.zones?.firstOrNull()?.points?.takeIf { it.isNotEmpty() }?.let { points ->
             MapPoint(points.map { it.lat }.average(), points.map { it.lng }.average())
-        }
+        },
+        zones = state.config?.zones.orEmpty()
+            .filter { it.points.size >= MIN_ZONE_POINTS }
+            .map { zone -> zone.points.map { MapPoint(it.lat, it.lng) } }
     )
 
     private fun body(state: AttendanceUiState): AttendanceBody {

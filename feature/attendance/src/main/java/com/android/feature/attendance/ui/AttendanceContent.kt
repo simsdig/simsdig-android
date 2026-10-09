@@ -1,9 +1,16 @@
 package com.android.feature.attendance.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,6 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -22,10 +31,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -33,6 +60,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.android.core.designsystem.components.ButtonCustom
 import com.android.core.designsystem.components.Dimens
@@ -49,20 +77,19 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.attendance.R
 import com.android.feature.attendance.ui.components.AttendanceCard
 import com.android.feature.attendance.ui.components.AttendanceMapCard
-import com.android.feature.attendance.ui.components.AttendanceTopBar
+import com.android.feature.attendance.ui.components.AttendanceOverlayTopBar
 import com.android.feature.attendance.ui.components.DisclosureCaret
 import com.android.feature.attendance.ui.components.InsetDivider
 import com.android.feature.attendance.ui.components.ListRow
 import com.android.feature.attendance.ui.components.MAP_HEIGHT
 import com.android.feature.attendance.ui.components.MarkerStyle
+import com.android.feature.attendance.ui.components.TopBarIconAction
 import com.android.feature.attendance.ui.components.SkeletonBlock
 import com.android.feature.attendance.ui.components.StackedRow
 import com.android.feature.attendance.ui.components.THUMBNAIL_SIZE
 import com.android.feature.attendance.ui.components.TIMELINE_TEXT_INSET
 import com.android.feature.attendance.ui.components.TimelineCard
 import com.android.feature.attendance.ui.components.TimelineMarker
-import com.android.feature.attendance.ui.components.TopBarIconAction
-import com.android.feature.attendance.ui.components.TopBarTextAction
 import com.android.feature.attendance.ui.components.ValueRow
 
 /**
@@ -87,19 +114,22 @@ fun AttendanceContent(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
+    val hasMap by rememberUpdatedState(model.body !is AttendanceBody.Loading)
+    val maxStretchPx = with(LocalDensity.current) { MAP_MAX_STRETCH.toPx() }
+    var stretchPx by remember { mutableFloatStateOf(0f) }
+    val stretchConnection = remember(maxStretchPx) {
+        MapStretchConnection(
+            maxPx = maxStretchPx,
+            enabled = { hasMap },
+            get = { stretchPx },
+            set = { stretchPx = it }
+        )
+    }
+    Box(
         modifier = modifier
             .fillMaxSize()
             .background(BackgroundDefaultLight)
     ) {
-        AttendanceTopBar(title = "Presensi", onBack = onBack) {
-            TopBarTextAction(label = "Jadwal", onClick = onOpenSchedule)
-            TopBarIconAction(
-                icon = R.drawable.ic_ph_clock_counter_clockwise,
-                contentDescription = "Riwayat presensi",
-                onClick = onOpenHistory
-            )
-        }
         PullToRefreshBox(
             isRefreshing = isRefreshing,
             onRefresh = onRefresh,
@@ -108,52 +138,142 @@ fun AttendanceContent(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .nestedScroll(stretchConnection)
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
-                    .padding(start = Spacing.md, end = Spacing.md, top = Spacing.xs, bottom = Spacing.xl),
-                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
-                when (val body = model.body) {
-                    AttendanceBody.Loading -> LoadingBody()
-                    is AttendanceBody.Punch -> {
-                        AttendanceMapCard(position = model.position, fallbackCentre = model.mapFallback, isDark = isDark)
-                        DateCard(model.dateLabel)
-                        TimelineCard(rows = body.timeline)
-                        body.periodic?.let { PeriodicCard(it) }
-                        if (body.showNote) NoteCard(memo = memo, onMemoChanged = onMemoChanged)
-                        ActionBlock(action = body.action, onAction = onAction)
-                    }
-                    is AttendanceBody.DayOff -> {
-                        AttendanceMapCard(position = model.position, fallbackCentre = model.mapFallback, isDark = isDark)
-                        DateCard(model.dateLabel)
-                        AttendanceCard {
-                            StackedCaption(title = body.title, caption = body.subtitle)
+                if (hasMap) {
+                    FullBleedMap(model = model, isDark = isDark, stretch = with(LocalDensity.current) { stretchPx.toDp() })
+                } else {
+                    Spacer(Modifier.statusBarsPadding().height(TOP_BAR_CLEARANCE))
+                }
+                Column(
+                    modifier = Modifier.padding(
+                        start = Spacing.md,
+                        end = Spacing.md,
+                        top = if (hasMap) 0.dp else Spacing.xs,
+                        bottom = Spacing.xl
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                ) {
+                    when (val body = model.body) {
+                        AttendanceBody.Loading -> LoadingBody()
+                        is AttendanceBody.Punch -> {
+                            DateCard(model.dateLabel)
+                            TimelineCard(rows = body.timeline)
+                            body.periodic?.let { PeriodicCard(it) }
+                            if (body.showNote) NoteCard(memo = memo, onMemoChanged = onMemoChanged)
+                            ActionBlock(action = body.action, onAction = onAction)
                         }
-                    }
-                    is AttendanceBody.Leave -> {
-                        AttendanceMapCard(position = model.position, fallbackCentre = model.mapFallback, isDark = isDark)
-                        DateCard(model.dateLabel)
-                        LeaveCard(body.leave)
-                        if (body.leave.canCancel) {
-                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                ButtonCustom(
-                                    text = "Batalkan laporan",
-                                    onClick = onCancelLeave,
-                                    enabled = !body.leave.isCancelling,
-                                    isFullWidth = true,
-                                    backgroundColor = Color.Transparent,
-                                    textColor = Error,
-                                    borderColor = Error
-                                )
-                                Helper("Membatalkan hari ini dan tanggal berikutnya.")
+                        is AttendanceBody.DayOff -> {
+                            DateCard(model.dateLabel)
+                            AttendanceCard {
+                                StackedCaption(title = body.title, caption = body.subtitle)
+                            }
+                        }
+                        is AttendanceBody.Leave -> {
+                            DateCard(model.dateLabel)
+                            LeaveCard(body.leave)
+                            if (body.leave.canCancel) {
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                    ButtonCustom(
+                                        text = "Batalkan laporan",
+                                        onClick = onCancelLeave,
+                                        enabled = !body.leave.isCancelling,
+                                        isFullWidth = true,
+                                        backgroundColor = Color.Transparent,
+                                        textColor = Error,
+                                        borderColor = Error
+                                    )
+                                    Helper("Membatalkan hari ini dan tanggal berikutnya.")
+                                }
                             }
                         }
                     }
                 }
             }
         }
+        AttendanceOverlayTopBar(title = "Presensi", onBack = onBack) {
+            TopBarIconAction(R.drawable.ic_ph_calendar_dots, "Jadwal presensi", onOpenSchedule)
+            TopBarIconAction(R.drawable.ic_ph_clock_counter_clockwise, "Riwayat presensi", onOpenHistory)
+        }
     }
 }
+
+/** Figma "Map": edge to edge from the top of the screen, fading into the page where the cards start. */
+@Composable
+private fun FullBleedMap(model: AttendanceScreenModel, isDark: Boolean, stretch: Dp) {
+    val height = MAP_HEIGHT + MAP_EXTRA_HEIGHT + TOP_BAR_CLEARANCE + stretch + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // The fade is a mask on the map, not a colour laid over it: in dark mode the page background is
+    // transparent (the app-root gradient shows through), so there is no colour to fade towards.
+    AttendanceMapCard(
+        position = model.position,
+        fallbackCentre = model.mapFallback,
+        isDark = isDark,
+        zones = model.zones,
+        height = height,
+        shape = RectangleShape,
+        modifier = Modifier
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                val fadeStart = (1f - MAP_FADE_HEIGHT.toPx() / size.height).coerceIn(0f, 1f)
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colorStops = MAP_FADE_STOPS
+                            .map { (at, alpha) -> (fadeStart + at * (1f - fadeStart)) to Color.Black.copy(alpha = 1f - alpha) }
+                            .toTypedArray()
+                    ),
+                    blendMode = BlendMode.DstIn
+                )
+            }
+    )
+}
+
+/**
+ * Pulling the page down at its top grows the map instead of scrolling: the drag is eased (it moves
+ * the map by [DRAG_RESISTANCE] of the finger), stops at [maxPx], and the map springs back on release.
+ * Past the limit the leftover pull goes on to the pull-to-refresh above, so refreshing still works.
+ */
+private class MapStretchConnection(
+    private val maxPx: Float,
+    private val enabled: () -> Boolean,
+    private val get: () -> Float,
+    private val set: (Float) -> Unit
+) : NestedScrollConnection {
+
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        val current = get()
+        if (!enabled() || source != NestedScrollSource.UserInput || available.y >= 0f || current <= 0f) return Offset.Zero
+        val next = (current + available.y * DRAG_RESISTANCE).coerceAtLeast(0f)
+        set(next)
+        return Offset(0f, (next - current) / DRAG_RESISTANCE)
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        val current = get()
+        if (!enabled() || source != NestedScrollSource.UserInput || available.y <= 0f || current >= maxPx) return Offset.Zero
+        val next = (current + available.y * DRAG_RESISTANCE).coerceAtMost(maxPx)
+        set(next)
+        return Offset(0f, (next - current) / DRAG_RESISTANCE)
+    }
+
+    override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+        if (get() > 0f) animate(get(), 0f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow)) { value, _ -> set(value) }
+        return Velocity.Zero
+    }
+}
+
+private const val DRAG_RESISTANCE = 0.6f
+private val MAP_MAX_STRETCH = 160.dp
+/** What the full-bleed map adds to [MAP_HEIGHT], so it reads as tall as Figma's 406dp frame. */
+private val MAP_EXTRA_HEIGHT = 60.dp
+private val TOP_BAR_CLEARANCE = 64.dp
+private val MAP_FADE_HEIGHT = 120.dp
+
+/** An ease-in-out ramp, so the map melts into the page with no visible edge where the fade starts. */
+/** An ease-in-out ramp of how much of the map is hidden, so it melts into the page with no visible edge. */
+private val MAP_FADE_STOPS = listOf(0f to 0f, 0.2f to 0.08f, 0.4f to 0.3f, 0.6f to 0.6f, 0.8f to 0.88f, 1f to 1f)
 
 /** Figma "Card / Date": today, in Title/Medium. */
 @Composable
@@ -309,13 +429,6 @@ private fun LoadingBody() {
         modifier = Modifier.semantics { contentDescription = "Memuat presensi" },
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        SkeletonBlock(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(MAP_HEIGHT),
-            radius = BorderRadius.lg,
-            strong = false
-        )
         AttendanceCard {
             SkeletonBlock(
                 modifier = Modifier
@@ -364,5 +477,5 @@ private fun SkeletonTimelineRow(marker: MarkerStyle) {
     }
 }
 
-private val SKELETON_DATE_WIDTH = MAP_HEIGHT - Spacing.lg
+private val SKELETON_DATE_WIDTH = 240.dp - Spacing.lg
 private val SKELETON_NOTE_WIDTH = Spacing.xxxxl + Spacing.sm

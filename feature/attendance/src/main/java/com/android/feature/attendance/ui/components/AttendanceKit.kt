@@ -71,12 +71,13 @@ internal fun AttendanceTopBar(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    containerColor: Color = BackgroundPaperLight,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(BackgroundPaperLight)
+            .background(containerColor)
             .statusBarsPadding()
             .heightIn(min = TOP_BAR_HEIGHT)
             .padding(horizontal = Spacing.xxs),
@@ -100,6 +101,26 @@ internal fun AttendanceTopBar(
         )
         actions()
     }
+}
+
+/**
+ * [AttendanceTopBar] over the map: the same 64dp bar, icons and title as every other screen, with its
+ * surface a little see-through so the map shows behind it.
+ */
+@Composable
+internal fun AttendanceOverlayTopBar(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    AttendanceTopBar(
+        title = title,
+        onBack = onBack,
+        modifier = modifier,
+        containerColor = BackgroundPaperLight.copy(alpha = OVERLAY_ALPHA),
+        actions = actions
+    )
 }
 
 /** A 48dp icon action in [AttendanceTopBar]. */
@@ -409,6 +430,9 @@ internal val MARKER_SIZE = 20.dp
 internal val CARET_SIZE = 20.dp
 internal val THUMBNAIL_SIZE = 40.dp
 internal val MAP_HEIGHT = 240.dp
+
+/** How opaque [AttendanceOverlayTopBar]'s surface stays; the rest lets the map through. */
+private const val OVERLAY_ALPHA = 0.85f
 private val TOP_BAR_HEIGHT = 64.dp
 private val SHEET_HANDLE_BAND = 48.dp
 private val SHEET_HANDLE_WIDTH = 32.dp
