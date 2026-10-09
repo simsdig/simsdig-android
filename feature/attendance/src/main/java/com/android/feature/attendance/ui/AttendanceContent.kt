@@ -179,6 +179,7 @@ private fun FullBleedMap(model: AttendanceScreenModel, isDark: Boolean) {
             position = model.position,
             fallbackCentre = model.mapFallback,
             isDark = isDark,
+            zones = model.zones,
             height = height,
             shape = RectangleShape
         )

@@ -33,6 +33,7 @@ import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.TilesOverlay
 import java.io.File
 
@@ -55,6 +56,7 @@ internal fun AttendanceMapCard(
     fallbackCentre: MapPoint?,
     isDark: Boolean,
     modifier: Modifier = Modifier,
+    zones: List<List<MapPoint>> = emptyList(),
     height: Dp = MAP_HEIGHT,
     shape: Shape = RoundedCornerShape(BorderRadius.lg)
 ) {
@@ -75,6 +77,7 @@ internal fun AttendanceMapCard(
     val context = LocalContext.current
     val dotColor = Primary.toArgb()
     val ringColor = BackgroundPaperLight.toArgb()
+    val zoneColor = Primary.toArgb()
     val mapView = remember { createMapView(context) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -99,7 +102,8 @@ internal fun AttendanceMapCard(
             modifier = Modifier.matchParentSize(),
             update = { view ->
                 view.overlayManager.tilesOverlay.setColorFilter(if (isDark) TilesOverlay.INVERT_COLORS else null)
-                view.overlays.removeAll { it is Marker }
+                view.overlays.removeAll { it is Marker || it is Polygon }
+                zones.forEach { zone -> view.overlays.add(zoneOverlay(zone, zoneColor)) }
                 val centre = position ?: fallbackCentre
                 if (centre != null) {
                     val point = GeoPoint(centre.latitude, centre.longitude)
@@ -130,6 +134,15 @@ internal fun AttendanceMapCard(
     }
 }
 
+/** Figma "Zone": the allowed area, a brand-coloured outline over a faint brand fill. */
+private fun zoneOverlay(zone: List<MapPoint>, color: Int): Polygon = Polygon().apply {
+    points = zone.map { GeoPoint(it.latitude, it.longitude) }
+    fillPaint.color = (color and 0x00FFFFFF) or (ZONE_FILL_ALPHA shl 24)
+    outlinePaint.color = color
+    outlinePaint.strokeWidth = ZONE_STROKE_WIDTH
+    setOnClickListener { _, _, _ -> true }
+}
+
 private fun createMapView(context: Context): MapView {
     // OSM's tile policy asks every client to identify itself; the package name is what it wants.
     Configuration.getInstance().apply {
@@ -158,4 +171,6 @@ private fun locationDot(context: Context, fill: Int, ring: Int): GradientDrawabl
 
 private const val POSITION_ZOOM = 17.0
 private const val ZONE_ZOOM = 16.0
+private const val ZONE_FILL_ALPHA = 0x33
+private const val ZONE_STROKE_WIDTH = 4f
 private const val DOT_SIZE_DP = 12
