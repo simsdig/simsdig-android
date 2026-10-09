@@ -90,6 +90,9 @@ data class AppColors(
     // Gradient header
     val gradientStart: Color,
     val gradientEnd: Color,
+    // Home sky backdrop (decorative clouds/stars/leaf scene behind the header)
+    val skyGradientTop: Color,
+    val skyGradientBottom: Color,
 )
 
 val LightAppColors = AppColors(
@@ -153,6 +156,8 @@ val LightAppColors = AppColors(
     backdrop = LightBackdrop,
     gradientStart = Primary500,
     gradientEnd = Primary800,
+    skyGradientTop = SkyGradientTopLight,
+    skyGradientBottom = SkyGradientBottomLight,
 )
 
 val DarkAppColors = AppColors(
@@ -216,6 +221,8 @@ val DarkAppColors = AppColors(
     backdrop = DarkBackdrop,
     gradientStart = Primary700,
     gradientEnd = Primary900,
+    skyGradientTop = DarkGradientBgTop,
+    skyGradientBottom = DarkGradientBgBottom,
 )
 
 val LocalAppColors = staticCompositionLocalOf { LightAppColors }

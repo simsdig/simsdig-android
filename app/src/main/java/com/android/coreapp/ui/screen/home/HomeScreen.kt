@@ -22,7 +22,6 @@ import com.android.core.designsystem.components.toast.InfoToast
 import com.android.core.designsystem.components.toast.SuccessToast
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.coreapp.ui.navigation.Screen
-import com.android.coreapp.ui.screen.home.components.rememberHomeServices
 import com.android.coreapp.ui.screen.home.whatsnew.WhatsNewDialog
 import com.android.coreapp.ui.screen.notification.NotificationViewModel
 import kotlinx.coroutines.delay
@@ -114,7 +113,6 @@ fun HomeScreen(
             // the bottom bar.
             unreadCount = notificationState.unreadCount,
             onNotificationClick = { navController.navigate(Screen.NotificationList.route) },
-            services = rememberHomeServices(),
             modifier = Modifier
         )
 
