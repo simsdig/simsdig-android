@@ -1,16 +1,17 @@
 ---
 paths:
-  - 'app/src/**'
-  - 'core/*/src/**'
-  - 'feature/*/src/**'
+  - 'app/src/main/java/**'
+  - 'core/*/src/main/java/**'
+  - 'feature/*/src/main/java/**'
+  - 'feature/*/src/main/res/values/**'
 ---
 
 # Module layout
 
 Sources sit under `src/main/java` even though they are Kotlin, in `com.android.feature.<name>`,
-`com.android.core.<name>` and `com.android.coreapp` (`:app`). A feature depends on `:core:*` only —
-never on another feature, and not on `:core:network` — and `:app` is the only module that sees every
-feature's routes and Koin modules.
+`com.android.core.<name>` and `com.android.coreapp` (`:app`). A feature depends on `:core:*` except
+`:core:network` (the shared Retrofit arrives through Koin), and `:app` is the only module that sees
+every feature's routes and Koin modules.
 
 ## One feature, one tree
 
@@ -34,12 +35,10 @@ feature's routes and Koin modules.
   `get<Retrofit>(qualifier = named("retrofit")).create(XApiService::class.java)`. The base URL per
   school, the `Authorization` header, token refresh, the User-Agent and the error envelope are OkHttp
   interceptors in `:core:network`; a feature adds none of them.
-- **Results.** Repositories return `Flow<Resource<T>>` (`:core:common`): `Loading`, `Success`,
-  `Error(message, isUnauthorized, fieldErrors, isOffline)`. `isOffline` is set on an `IOException` so a
-  caller can queue instead of fail; the attendance punch queue depends on it.
-- **Error codes.** Compare with `ApiErrorCode.matches(code, "E-xxxxxx")`, never `==` on the string:
-  Core sends `E-`, older responses carried `CR-`, and only the digits mean anything. Parse bodies
-  through `ApiErrorEnvelope`.
+- **Results.** Repositories return `Flow<Resource<T>>` (`:core:common`). `Resource.Error` carries
+  `isUnauthorized`, `fieldErrors` and `isOffline`; `Resource.kt` says what each one is for.
+- **Error codes.** Compare with `ApiErrorCode.matches(code, "E-xxxxxx")`, never `==` on the string;
+  the KDoc on `ApiErrorCode` says why. Parse bodies through `ApiErrorEnvelope`.
 - **R8.** `app/proguard-rules.pro` keeps every `**.dto.**`. A class that is persisted on the phone as
   Gson JSON needs its own `-keepclassmembers … { <fields>; }` in the module's `consumer-rules.pro`
   (`feature/attendance/consumer-rules.pro` says why), or the next update reads it back shifted.
@@ -56,4 +55,4 @@ feature's routes and Koin modules.
 - **UI text is Indonesian**, kept the way the surrounding screen keeps it: inline in most features,
   `res/values/strings.xml` in `:feature:calendar`.
 
-A new module is registered in three build files and three `:app` files; `build-logic.md` has the list.
+Registering a new module: `build-logic.md`.

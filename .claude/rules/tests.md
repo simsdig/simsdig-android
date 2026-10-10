@@ -5,18 +5,16 @@ paths:
 
 # Unit tests
 
-JVM tests only, under `src/test`, with `testImplementation(libs.bundles.unit.test)`: JUnit 4, MockK,
-`kotlinx-coroutines-test`, Turbine and the **real `org.json`**. Without that last one the classpath
-picks up AGP's `android.jar` stub, whose `JSONObject` throws on every call, and any repository that
-parses an error body fails for a reason unrelated to the test. `:core:question` and `:core:designsystem`
-have JUnit only. Adding a test to an existing module needs no new dependency.
+JVM tests only, under `src/test`. A module's `testImplementation` line says what it has: almost all
+take `libs.bundles.unit.test` (JUnit 4, MockK, `kotlinx-coroutines-test`, Turbine and the real
+`org.json`, whose reason is the comment beside it in `gradle/libs.versions.toml`); `:core:question` and
+`:core:designsystem` have JUnit only.
 
 | Command | What it runs |
 |---|---|
 | `./gradlew :feature:<name>:testDebugUnitTest`, `./gradlew :core:<name>:testDebugUnitTest` | one flavor-less module |
 | `./gradlew :app:testDevelopmentDebugUnitTest` (likewise `:core:network`, `:feature:auth`) | one of the three modules with the `environment` dimension |
 | `./gradlew :koverXmlReportCoverage` | every module's tests plus the merged report Jenkins reads: the CI gate |
-| `./gradlew :koverHtmlReportCoverage` | the same run, browsable at `build/reports/kover/htmlCoverage/index.html` |
 
 What a PR is expected to test, per layer, with a file to copy from for each, is
 [SG-A-13](https://reebel.youtrack.cloud/articles/SG-A-13) section 4. The two that have bitten this
@@ -35,10 +33,8 @@ as logic.
   `AppTestData.kt`), not scattered per test.
 - **Effects on a `Channel` must be collected before you act**, in `backgroundScope` with
   `UnconfinedTestDispatcher(testScheduler)`; otherwise the effect list stays empty and the test passes
-  without testing anything. With a collector in `backgroundScope`, drive the scheduler with
-  `runCurrent()`, not `advanceUntilIdle()`, which deliberately leaves `backgroundScope` coroutines
-  unprocessed. `core/common/src/test/java/com/android/core/common/SessionExpiredEventTest.kt` shows both.
+  without testing anything. `core/common/src/test/java/com/android/core/common/SessionExpiredEventTest.kt`
+  shows the shape, including why `runCurrent()` rather than `advanceUntilIdle()` drives a collector
+  that lives in `backgroundScope`.
 - Coverage counts the debug variant only (`developmentDebug` where the flavor exists), so a test that
   only matters for the production flavor runs in CI only on `main` (`testProductionDebugUnitTest`).
-- A new module reports coverage only once it is in the root `build.gradle.kts` `kover(...)` list
-  (`build-logic.md`).
