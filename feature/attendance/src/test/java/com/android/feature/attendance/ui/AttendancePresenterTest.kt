@@ -114,6 +114,52 @@ class AttendancePresenterTest {
         assertEquals(ActionUi("Pulang", ActionIntent.CHECK_OUT, enabled = true), body.action)
     }
 
+    /** A school that settles a missed check-in through the departure alone (SG-217). */
+    private fun AttendanceUiState.departureWithoutArrival(): AttendanceUiState =
+        copy(config = config?.copy(allowCheckOutWithoutCheckIn = true))
+
+    @Test
+    fun `missed check-in before the departure opens - Pulang says when it opens, not Masuk`() {
+        // Core sends NOT_OPEN for the departure leg here: no arrival, check-in closed at 10.00.
+        val body = punch(
+            AttendancePreviewData.state(AttendancePreviewData.slot(SlotState.NOT_OPEN), clock = "11:57")
+                .departureWithoutArrival()
+        )
+
+        assertEquals(MarkerStyle.DONE, body.timeline[0].marker)
+        assertEquals(TimeTone.EMPTY, body.timeline[0].timeTone)
+        assertEquals(MarkerStyle.ACTIVE, body.timeline[1].marker)
+        assertEquals(
+            ActionUi("Pulang", ActionIntent.CHECK_OUT, enabled = false, helper = "Presensi pulang dibuka pukul 14.00."),
+            body.action
+        )
+    }
+
+    @Test
+    fun `before check-in opens, a school that allows a departure alone still offers Masuk`() {
+        val action = punch(AttendancePreviewData.notOpenYet.departureWithoutArrival()).action
+
+        assertEquals("Masuk", action.label)
+        assertEquals("Presensi masuk dibuka pukul 06.00.", action.helper)
+    }
+
+    @Test
+    fun `missed check-in after the departure closed - Pulang says it is closed`() {
+        val action = punch(
+            AttendancePreviewData.state(AttendancePreviewData.slot(SlotState.CLOSED), clock = "19:00")
+                .departureWithoutArrival()
+        ).action
+
+        assertEquals(ActionUi("Pulang", ActionIntent.CHECK_OUT, enabled = false, helper = "Presensi pulang sudah ditutup."), action)
+    }
+
+    @Test
+    fun `a school that needs the arrival first keeps Masuk closed once check-in has closed`() {
+        val action = punch(AttendancePreviewData.state(AttendancePreviewData.slot(SlotState.CLOSED), clock = "11:57")).action
+
+        assertEquals(ActionUi("Masuk", ActionIntent.CHECK_IN, enabled = false, helper = "Presensi masuk sudah ditutup."), action)
+    }
+
     @Test
     fun `Outside zone - someone who has not arrived is offered Tidak bisa hadir`() {
         val action = punch(AttendancePreviewData.outsideZone).action

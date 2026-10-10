@@ -63,7 +63,7 @@ object WhatsNewContent {
         // The versionCode of the 2.2.0 re-cut, added in the cut commit itself - see 187. 2.2.0 was
         // first cut as 196, which never reached production, so its note moved here with it.
         WhatsNewRelease(
-            versionCode = 210,
+            versionCode = 212,
             versionName = "2.2.0",
             title = "Ada yang baru di SIMSDIG",
             highlights = listOf(

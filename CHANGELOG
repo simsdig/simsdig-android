@@ -2,15 +2,16 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
-Version Code : 210
+Version Code : 212
 Version Name : 2.2.0
 
-Release 2.2.0 — carrying versionCodes 188 to 209. Re-cut: the 196 cut never reached production, so this block replaces it as the release record. SG-207 is left out (reverted in 207), and so is SG-206, whose Beranda changes are not shown since that revert.
+Release 2.2.0 — carrying versionCodes 188 to 211. Re-cut: the 196 cut never reached production, so this block replaces it as the release record. Left out: SG-207 (reverted in 207), SG-206, whose Beranda changes are not shown since that revert, and SG-216, which changes nothing in the app.
 
 - SG-108 Presensi follows the new attendance rules: the button says Masuk, Pulang, Belum waktunya, Sudah lewat or Sudah presensi from the server's schedule, a punch is accepted only inside the school zone, Izin, Sakit, Dinas Luar and Cuti are filed from the app with an evidence photo when the school asks for one and can be cancelled before their date, a punch made offline is sent later with its own time, and history and the recap show all seven statuses
 - SG-127 Presensi and its history follow the new design: a map with your position, a Masuk and Pulang timeline with the note and photo sent, an in-app camera with a retake when a photo is required, a month-by-month history with a status filter and a page per day, and dark mode throughout
 - SG-214 Presensi shows the map edge to edge behind a see-through top bar with the school zone outlined on it, and pulling the page down grows the map
 - SG-215 Pulling Presensi down refreshes it again after a normal pull, the map and cards move down with the spinner, and the spinner shows below the top bar
+- SG-217 At a school that allows Pulang without Masuk, someone who missed check-in sees Pulang and when it opens instead of being told Masuk opens at 06.00
 - SG-199 Presensi and the Riwayat Presensi months already opened can be opened offline from the copy saved the last time they loaded, and that copy is deleted on sign-out
 - SG-200 Presensi shows the whole week's attendance schedule, and offline it still shows a later day's windows from the saved week or says Libur with the holiday's name; the saved week is deleted on sign-out
 - SG-144 Kalender follows the new school calendar: a Libur or Kegiatan can span several days, the month starts on Senin with a red dot for Libur and a blue one for Kegiatan, and tapping a date opens its entries; holders of manage:school-calendar can add, change and delete entries and are asked to confirm when a change touches attendance on today or a past date
@@ -24,6 +25,20 @@ Release 2.2.0 — carrying versionCodes 188 to 209. Re-cut: the 196 cut never re
 - SG-94 Confirmation dialogs and dropdown menus sit on the app's own neutral grey instead of a purple-tinted default
 - SG-60 The unread-count badge on the Beranda bell and beside the Notifikasi title is a small marker again
 - SG-102 The Notifikasi top bar keeps its height and its title at the largest system font, with its actions behind a three-dot menu when they no longer fit
+
+========================================================
+
+Version Code : 211
+Version Name : 2.2.0
+
+- SG-217 At a school that allows Pulang without Masuk, someone who missed check-in sees Pulang and when it opens instead of being told Masuk opens at 06.00
+
+========================================================
+
+Version Code : 210
+Version Name : 2.2.0
+
+- SG-216 Docs: CLAUDE.md, three Claude rules and two skills point a Claude Code session at the SG knowledge base before it writes an issue, a commit or a pull request (nothing changes in the app)
 
 ========================================================
 

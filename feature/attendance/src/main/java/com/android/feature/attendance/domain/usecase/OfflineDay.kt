@@ -139,6 +139,9 @@ object OfflineDay {
         return SlotState.CHECK_IN
     }
 
+    /** [time] ("HH:mm") as minutes since midnight, or null when it is missing or does not read as a time. */
+    internal fun minutesOf(time: String?): Int? = time.minutes()
+
     /** "HH:mm" as minutes since midnight, or null when it is missing or does not read as a time. */
     private fun String?.minutes(): Int? {
         val parts = this?.split(':')?.takeIf { it.size == 2 } ?: return null
