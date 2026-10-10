@@ -249,7 +249,7 @@ nothing says why, and the manual `kover(project(":feature:<name>"))` line in the
 > guard. Check before you assume you are protected:
 >
 > ```bash
-> gh api repos/fauzangifari/core-android/rulesets
+> gh api repos/akhmadqasim/core-android/rulesets
 > ```
 
 | Setting | `develop` | `main` |
@@ -270,7 +270,7 @@ it: the five Actions secrets, the Gradle cache and the 198 old workflow runs. Wh
 published is still on record in `BUILD_HISTORY.md`, in the rows whose Source reads `CI #<n>`.
 
 ```bash
-gh api repos/fauzangifari/core-android/actions/permissions   # expect "enabled": false
+gh api repos/akhmadqasim/core-android/actions/permissions   # expect "enabled": false
 ```
 
 > **Do not lock CI out.** Whatever is set above must still let the account behind the Jenkins

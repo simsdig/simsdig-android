@@ -53,7 +53,9 @@ pipeline {
         // GRADLE_USER_HOME is deliberately left at the agent's default (~/.gradle): it is what
         // makes the Gradle cache survive between builds, and that is what took the place of
         // gradle/actions/setup-gradle together with the whole prune-caches job.
-        REPO_SLUG = 'fauzangifari/core-android'
+        // Where the repository lives now. git follows a moved repository, the REST API does not: a
+        // POST to the old path answers 307 and the Release is never created (SG-218).
+        REPO_SLUG = 'akhmadqasim/core-android'
     }
 
     stages {
@@ -499,15 +501,18 @@ git push "$REMOTE" "$TAG"
 # gh is not installed on the build node and the REST API needs no extra package, so the
 # Release is created with curl and jq.
 BODY="$(jq -Rs . < release-notes.md)"
-RELEASE_ID="$(curl -sS -X POST \\
+RESPONSE="$(curl -sS -X POST \\
   -H "Authorization: Bearer $GH_TOKEN" \\
   -H "Accept: application/vnd.github+json" \\
   "https://api.github.com/repos/${REPO_SLUG}/releases" \\
-  -d "{\\"tag_name\\":\\"$TAG\\",\\"name\\":\\"$NAME ($CODE)\\",\\"body\\":$BODY}" \\
-  | jq -r '.id')"
+  -d "{\\"tag_name\\":\\"$TAG\\",\\"name\\":\\"$NAME ($CODE)\\",\\"body\\":$BODY}")"
+RELEASE_ID="$(jq -r '.id // empty' <<< "$RESPONSE")"
 
-if [ -z "$RELEASE_ID" ] || [ "$RELEASE_ID" = "null" ]; then
+if [ -z "$RELEASE_ID" ]; then
   echo "ERROR: the GitHub Release was not created. The tag $TAG is already pushed, so create the Release by hand."
+  # The answer says why (a moved repository, a missing permission, a duplicate tag); without it
+  # the log only says that it failed.
+  echo "GitHub answered: $RESPONSE"
   exit 1
 fi
 

@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 213
+Version Name : 2.2.0
+
+- SG-218 A release merged into main creates its GitHub Release again now that the repository has moved, and the build log says what GitHub answered when it refuses one (nothing changes in the app)
+
+========================================================
+
 Version Code : 212
 Version Name : 2.2.0
 
