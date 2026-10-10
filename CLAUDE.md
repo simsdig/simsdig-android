@@ -16,14 +16,17 @@ startup), `:core:*` and `:feature:*`, all built by the convention plugins in `bu
 This file is an index. The process lives in the YouTrack knowledge base and is read live; what is true
 only of this repository lives in `CONTRIBUTING.md` and in `.claude/rules/*.md`, which load when you
 touch a matching path. **Fetch, never recall.** Where `CONTRIBUTING.md` and a KB article disagree, the
-article wins.
+article wins on the process and `CONTRIBUTING.md` on this repository's files, tasks and pipeline — the
+split the KB itself makes (SG-A-13 overview, SG-A-14 section 5).
 
 ## Hard rules
 
 - **Never push to `develop` or `main`.** Issue first, then branch `SG-xxx` from `develop`, commit, open
   a PR to `develop`, squash merge — format per [SG-A-3](https://reebel.youtrack.cloud/articles/SG-A-3),
-  stage per [SG-A-7](https://reebel.youtrack.cloud/articles/SG-A-7). Both branches take PRs only
-  (SG-A-7 section 5; `gh api repos/akhmadqasim/core-android/rulesets` shows what GitHub enforces), and
+  stage per [SG-A-7](https://reebel.youtrack.cloud/articles/SG-A-7). `develop` takes PRs only
+  (SG-A-7 section 5) and `main` takes only the release merge (SG-A-14 section 3; `CONTRIBUTING.md`,
+  "`main` never takes a direct commit"); `gh api repos/akhmadqasim/core-android/rulesets` shows what
+  GitHub enforces, and
   `git config core.hooksPath .githooks` once per clone refuses the push before it leaves the machine.
   A push to `develop` uploads the bundle to Play alpha and a push to `main` promotes it to production.
 - **No AI watermark anywhere**: no `Co-Authored-By`, no "Generated with …" — not in commits, PR
@@ -53,13 +56,14 @@ article wins.
 ## Gates
 
 The `Jenkinsfile` runs, on every PR and every push to `develop` and `main`, in this order:
-`./gradlew :koverXmlReportCoverage` (every JVM unit test; coverage is reported, never enforced,
-[SG-A-13](https://reebel.youtrack.cloud/articles/SG-A-13)), `./gradlew lint lint<Flavor>Debug`,
+`./gradlew :koverXmlReportCoverage` (the JVM unit tests of every module in the root
+`kover(project(…))` list; coverage is reported, never enforced,
+[SG-A-13](https://reebel.youtrack.cloud/articles/SG-A-13)), on a `Production` build
+`./gradlew testProductionDebugUnitTest`, `./gradlew lint lint<Flavor>Debug`,
 `./gradlew assemble<Flavor>Debug`, `./gradlew assemble<Flavor>Release`, and on a PR only the
 `appVersionCode` increase and `./gradlew -q printChangelogSection`. `<Flavor>` follows the **target**
-branch: `Development` for a PR into `develop`, `Production` for `main`, where
-`./gradlew testProductionDebugUnitTest` runs too. Red means no merge. The same, locally, before a PR
-opens:
+branch: `Development` for a PR into `develop`, `Production` for `main`. Red means no merge. The same,
+locally, before a PR opens:
 
 ```bash
 ./gradlew :koverXmlReportCoverage lint lintDevelopmentDebug assembleDevelopmentDebug assembleDevelopmentRelease

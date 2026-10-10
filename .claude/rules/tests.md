@@ -14,7 +14,7 @@ take `libs.bundles.unit.test` (JUnit 4, MockK, `kotlinx-coroutines-test`, Turbin
 |---|---|
 | `./gradlew :feature:<name>:testDebugUnitTest`, `./gradlew :core:<name>:testDebugUnitTest` | one flavor-less module |
 | `./gradlew :app:testDevelopmentDebugUnitTest` (likewise `:core:network`, `:feature:auth`) | one of the three modules with the `environment` dimension |
-| `./gradlew :koverXmlReportCoverage` | every module's tests plus the merged report Jenkins reads: the CI gate |
+| `./gradlew :koverXmlReportCoverage` | the tests of every module in the root `kover(project(…))` list plus the merged report Jenkins reads: the CI gate. A module missing from that list is silent in CI (`build-logic.md`, step 3) |
 
 What a PR is expected to test, per layer, with a file to copy from for each, is
 [SG-A-13](https://reebel.youtrack.cloud/articles/SG-A-13) section 4. The two that have bitten this
@@ -37,4 +37,5 @@ as logic.
   shows the shape, including why `runCurrent()` rather than `advanceUntilIdle()` drives a collector
   that lives in `backgroundScope`.
 - Coverage counts the debug variant only (`developmentDebug` where the flavor exists), so a test that
-  only matters for the production flavor runs in CI only on `main` (`testProductionDebugUnitTest`).
+  only matters for the production flavor runs in CI only when the target branch is `main`
+  (`testProductionDebugUnitTest`).

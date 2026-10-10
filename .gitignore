@@ -20,6 +20,7 @@ local.properties
 # AI / Agent Context. CLAUDE.md and .claude/ are committed; only the per-machine settings stay out.
 GEMINI.md
 .claude/settings.local.json
+.claude/worktrees/
 .context/
 .gemini/
 .github/copilot-instructions.md

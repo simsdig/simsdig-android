@@ -3,6 +3,8 @@ paths:
   - 'app/src/main/java/**'
   - 'core/*/src/main/java/**'
   - 'feature/*/src/main/java/**'
+  - 'app/src/main/res/values/**'
+  - 'core/*/src/main/res/values/**'
   - 'feature/*/src/main/res/values/**'
 ---
 
@@ -47,7 +49,8 @@ every feature's routes and Koin modules.
   shows messages through `ToastManager.showToast`. `XContent` is stateless — `uiState` in, lambdas
   out — and is what the previews render. The ViewModel holds `MutableStateFlow<XUiState>` and
   `Channel<XEffect>().receiveAsFlow()`; intents are plain public functions (`fun onRefresh()`), not a
-  sealed Event class. Derived state is a `val … get()` on the `UiState`, not computed in the composable.
+  sealed Event class (`HomeContract.kt` in `:app` is the one legacy exception). Derived state is a
+  `val … get()` on the `UiState`, not computed in the composable.
 - **Design tokens.** Colours from `MaterialTheme.colorScheme` or `LocalAppColors.current`, type from
   `MaterialTheme.typography` (Plus Jakarta Sans), radius from `BorderRadius`, spacing from `Dimens`,
   all in `:core:designsystem` and wrapped by `CoreAppTheme`. The frame to match is the Figma link in

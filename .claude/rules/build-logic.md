@@ -49,8 +49,9 @@ Three build files, then the `:app` touch points, which the last added feature mo
 1. `settings.gradle.kts`: `include(":feature:<name>")`.
 2. `app/build.gradle.kts`: `implementation(project(":feature:<name>"))`.
 3. Root `build.gradle.kts`: `kover(project(":feature:<name>"))`. Forgotten, nothing fails and nothing
-   warns; the module is just absent from the coverage report. Check: every `include(` in
-   `settings.gradle.kts` has a `kover(project(` line.
+   warns; the module is just absent from the coverage report and its unit tests stop running in CI.
+   Check: every `include(` in `settings.gradle.kts` has a `kover(project(` line. The last added
+   module, `:feature:studentcard`, skipped this step and still lacks the line (SG-A-13 section 8).
 4. The Koin module, the nav graph, the `Screen` route and the Beranda tile in `:app`, as the last
    added module did them:
    `git show --stat $(git log --diff-filter=A --format=%h -1 -- 'feature/*/build.gradle.kts')`.
