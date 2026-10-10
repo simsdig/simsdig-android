@@ -46,6 +46,7 @@ playPublisher = "3.13.0"
 
 # Location
 playServicesLocation = "21.3.0"
+osmdroid = "6.1.20"
 
 # Play Integrity (CBT exam device attestation, AND-66)
 playIntegrity = "1.4.0"
@@ -161,6 +162,7 @@ firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics
 # Location
 # ===============================
 play-services-location = { module = "com.google.android.gms:play-services-location", version.ref = "playServicesLocation" }
+osmdroid-android = { module = "org.osmdroid:osmdroid-android", version.ref = "osmdroid" }
 
 # ===============================
 # Play Integrity (exam device attestation)

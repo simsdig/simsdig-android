@@ -260,3 +260,7 @@ private fun String.clockSecondOfDay(): Int? {
     if (hour !in 0..23 || minute !in 0..59) return null
     return hour * 3600 + minute * 60
 }
+
+/** The school's zone, or the phone's when the config has not named one (or named a bad one). */
+internal fun schoolZone(timeZone: String?): ZoneId =
+    runCatching { ZoneId.of(timeZone.orEmpty()) }.getOrElse { ZoneId.systemDefault() }

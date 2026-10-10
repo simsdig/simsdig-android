@@ -4,6 +4,7 @@ import com.android.core.common.Resource
 import com.android.feature.attendance.CHECK_IN_AT
 import com.android.feature.attendance.SERVER_TIME
 import com.android.feature.attendance.TODAY
+import com.android.feature.attendance.attendanceRepository
 import com.android.feature.attendance.data.remote.AttendanceApiService
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigDto
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigResponse
@@ -45,7 +46,7 @@ import java.io.IOException
 class AttendanceRepositoryResponseTest {
 
     private val apiService = mockk<AttendanceApiService>()
-    private val repository = AttendanceRepositoryImpl(apiService)
+    private val repository = attendanceRepository(apiService)
 
     @Before
     fun setUp() = silenceAndroidLog()
@@ -243,17 +244,27 @@ class AttendanceRepositoryResponseTest {
         coEvery { apiService.getRecap(any(), any()) } returns Response.success(
             AttendanceRecapResponse(
                 success = true,
-                result = AttendanceRecapDto(from = "2026-07-01", to = "2026-07-31", present = 18, permit = 2, late = 3)
+                result = AttendanceRecapDto(
+                    from = "2026-07-01",
+                    to = "2026-07-31",
+                    present = 18,
+                    sick = 2,
+                    excused = 1,
+                    late = 3,
+                    total = 21
+                )
             )
         )
 
         val result = repository.getRecap("2026-07-01", "2026-07-31")
 
         assertTrue(result is Resource.Success)
-        assertEquals(18, result.data?.present)
-        assertEquals(2, result.data?.permit)
+        assertEquals(18, result.data?.count(AttendanceOutcome.PRESENT))
+        // Sakit and Izin are two statuses now (SG-104), not one PERMIT bucket.
+        assertEquals(2, result.data?.count(AttendanceOutcome.SICK))
+        assertEquals(1, result.data?.count(AttendanceOutcome.EXCUSED))
         // Absent from the payload rather than zero on the wire, and it has to read as zero either way.
-        assertEquals(0, result.data?.absent)
+        assertEquals(0, result.data?.count(AttendanceOutcome.ABSENT))
     }
 
     // ---- how hard it tries ----

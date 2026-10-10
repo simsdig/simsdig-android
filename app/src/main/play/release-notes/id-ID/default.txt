@@ -1,9 +1,10 @@
-Pembaruan v2.1.2
+Pembaruan v2.2.0
 
-• Masuk kini lewat browser HP: satu tombol Masuk untuk kata sandi, Google, Apple, dan passkey
-• Daftar sekolah diambil dari server, sekolah baru tidak perlu pembaruan aplikasi
-• Sesi diperbarui otomatis, tidak lagi terputus di tengah pekerjaan
-• Sekolah yang dipilih tetap diingat setelah keluar dari akun
-• Surat: nama Anda otomatis terisi pertama pada "Nama dalam Surat"
+• Presensi tampil baru: peta sekolah, kamera di dalam aplikasi, dan riwayat per bulan
+• Izin, Sakit, Dinas Luar, dan Cuti bisa diajukan langsung dari Presensi
+• Presensi bisa dibuka saat offline, dan presensi offline dikirim otomatis dengan jam aslinya
+• Jadwal presensi seminggu dan hari libur tampil di Presensi
+• Kalender sekolah baru: libur dan kegiatan beberapa hari, ketuk tanggal untuk detailnya
+• Ikon aplikasi dan halaman masuk baru
 
 Terima kasih sudah memakai SIMSDIG!

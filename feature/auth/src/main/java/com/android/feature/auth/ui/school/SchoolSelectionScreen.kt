@@ -1,25 +1,17 @@
 package com.android.feature.auth.ui.school
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
+import com.android.core.designsystem.theme.SurfaceContainerLow
 import com.android.feature.auth.navigation.AuthRoutes
-import com.android.core.designsystem.components.toast.CustomToast
-import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.auth.oauth.CustomTabsLauncher
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
@@ -32,7 +24,16 @@ fun SchoolSelectionScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    var toastMessage by remember { mutableStateOf(message) }
+    // Resolved here, in the theme, because the Custom Tab's toolbar is painted by the browser from
+    // an ARGB int: it has no theme of its own to read the token from.
+    val browserToolbarColor = SurfaceContainerLow.toArgb()
+
+    // The message this screen was sent with - "Sesi telah berakhir..." from the session redirect.
+    // It takes the same line under the button as every other message, and the ViewModel shows it
+    // once, so a rotation does not bring it back after the user has moved on.
+    LaunchedEffect(message) {
+        message?.let(viewModel::showArrivalMessage)
+    }
 
     LaunchedEffect(key1 = true) {
         viewModel.effect.collectLatest { effect ->
@@ -47,21 +48,11 @@ fun SchoolSelectionScreen(
                 // saying anything about: a device without a Custom Tabs provider still gets its
                 // default browser, and one that closes the tab simply comes back to this screen.
                 is SchoolSelectionEffect.OpenSignInPage -> {
-                    if (!CustomTabsLauncher.open(context, effect.url)) {
+                    if (!CustomTabsLauncher.open(context, effect.url, browserToolbarColor)) {
                         viewModel.showError("Tidak ada browser untuk membuka halaman masuk")
                     }
                 }
-                is SchoolSelectionEffect.ShowError -> {
-                    toastMessage = effect.message
-                }
             }
-        }
-    }
-
-    LaunchedEffect(toastMessage) {
-        if (toastMessage != null) {
-            delay(3000)
-            toastMessage = null
         }
     }
 
@@ -74,34 +65,14 @@ fun SchoolSelectionScreen(
         }
     }
 
-    // Surface ViewModel errors (no school picked, a refused sign-in, a callback that failed) as a
-    // toast.
-    LaunchedEffect(uiState.errorMessage) {
-        uiState.errorMessage?.let {
-            toastMessage = it
-            viewModel.clearError()
-        }
-    }
-
-    Box(modifier = modifier.fillMaxSize()) {
-        SchoolSelectionContent(
-            uiState = uiState,
-            onOpenSchoolList = viewModel::openSchoolList,
-            onCloseSchoolList = viewModel::closeSchoolList,
-            onSchoolSelected = viewModel::selectSchool,
-            onSearchQueryChanged = viewModel::updateSearchQuery,
-            onSignInClick = viewModel::signIn,
-            onRetryLoadSchools = viewModel::retryLoadSchools,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        CustomToast(
-            visible = toastMessage != null,
-            message = toastMessage ?: "",
-            type = ToastType.WARNING,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 80.dp)
-        )
-    }
+    SchoolSelectionContent(
+        uiState = uiState,
+        onOpenSchoolList = viewModel::openSchoolList,
+        onCloseSchoolList = viewModel::closeSchoolList,
+        onSchoolSelected = viewModel::selectSchool,
+        onSearchQueryChanged = viewModel::updateSearchQuery,
+        onSignInClick = viewModel::signIn,
+        onRetryLoadSchools = viewModel::retryLoadSchools,
+        modifier = modifier.fillMaxSize()
+    )
 }

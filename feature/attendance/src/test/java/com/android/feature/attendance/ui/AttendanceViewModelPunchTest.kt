@@ -1,6 +1,5 @@
 package com.android.feature.attendance.ui
 
-import android.net.Uri
 import com.android.core.common.Resource
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.attendance.AttendanceViewModelHarness
@@ -17,11 +16,11 @@ import com.android.feature.attendance.outsideZone
 import com.android.feature.attendance.record
 import com.android.feature.attendance.settle
 import com.android.feature.attendance.silenceAndroidLog
-import com.android.feature.attendance.studentReasons
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.SlotState
-import io.mockk.mockk
+import com.android.feature.attendance.domain.model.StatusSource
+import com.android.feature.attendance.domain.usecase.ClockReading
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
@@ -91,15 +90,18 @@ class AttendanceViewModelPunchTest {
         settle()
 
         val toast = effects.toasts().last()
-        assertEquals("Lokasi terbaru ada di luar zona. Pilih status terlebih dahulu.", toast.message)
+        assertEquals(
+            "Lokasi terbaru ada di luar area sekolah. Presensi masuk harus dilakukan dari dalam area.",
+            toast.message
+        )
         assertEquals(ToastType.WARNING, toast.type)
         assertTrue(harness.repository.checkInRequests.isEmpty())
         assertFalse(vm.uiState.value.isSubmitting)
     }
 
-    /** The two gates part company here: an arrival has the reason as its bypass, a departure has nothing. */
+    /** The same rule at the other gate, in its own noun. */
     @Test
-    fun `a departure whose fresh fix drifted outside the zone is refused in different words`() = harness.attendanceTest {
+    fun `a departure whose fresh fix drifted outside the zone is refused the same way`() = harness.attendanceTest {
         withSlot(attendanceSlot(state = SlotState.CHECK_OUT, checkInAt = CHECK_IN_AT))
         harness.locationAnswer = { call -> if (call == 1) insideZone() else outsideZone() }
         val vm = started()
@@ -115,49 +117,42 @@ class AttendanceViewModelPunchTest {
         assertTrue(harness.repository.checkOutRequests.isEmpty())
     }
 
-    /** A declared arrival that is still outside the fence at submit time goes through, reason and all. */
+    /** A live punch is judged by the server's clock, so nothing in it may say otherwise. */
     @Test
-    fun `an arrival declared from outside the zone carries its reason and note`() = harness.attendanceTest {
-        harness.locationAnswer = { outsideZone() }
+    fun `a punch sent live carries no offline marker`() = harness.attendanceTest {
         val vm = started()
-        vm.onReasonSelected(studentReasons().single { it.code == "SICK" })
-        vm.onReasonNoteChanged("demam sejak semalam")
-        // Declaring a status makes a photo mandatory, whatever the slot policy says.
-        vm.onPhotoCaptured(mockk<Uri>())
 
         vm.clockIn()
         settle()
 
         val request = harness.repository.checkInRequests.single()
-        assertEquals("SICK", request.reasonCode)
-        assertEquals("demam sejak semalam", request.note)
+        assertFalse(request.isOffline)
+        assertNull(request.occurredAt)
+        assertFalse(request.isClockChanged)
     }
 
     /**
-     * `updateZoneStatus` blanks `reasonNote` the moment a fix lands inside the fence, so the note is
-     * captured on the first line of `submitPunch` rather than read after the refetch. A note that
-     * took effort to write was disappearing between the tap and the payload.
+     * The note is read on the first line of `submitPunch`, before the fresh fix and its zone verdict
+     * land, so nothing that happens between the tap and the payload can lose it.
      */
     @Test
     fun `the note the reader typed survives a fresh fix that lands back inside the zone`() = harness.attendanceTest {
         harness.locationAnswer = { call -> if (call == 1) outsideZone() else insideZone() }
         val vm = started()
-        vm.onReasonSelected(studentReasons().single { it.code == "SICK" })
-        vm.onReasonNoteChanged("izin ke dokter, sudah kembali")
-        vm.onPhotoCaptured(mockk<Uri>())
+        vm.onMemoChanged("izin ke dokter, sudah kembali")
+        // The screen still thinks the reader is outside, so the gate refuses the tap itself; a
+        // fresh fix that lands inside lets the next one through.
+        vm.retryLocation()
+        settle()
 
         vm.clockIn()
         settle()
 
-        val request = harness.repository.checkInRequests.single()
-        assertEquals("izin ke dokter, sudah kembali", request.note)
-        // The declaration itself is gone with the zone that required it, and that is the point.
-        assertNull(request.reasonCode)
+        assertEquals("izin ke dokter, sudah kembali", harness.repository.checkInRequests.single().note)
     }
 
-    /** The general "Catatan (opsional)" field is the fallback when there is no reason note. */
     @Test
-    fun `a punch with no reason note falls back to the memo`() = harness.attendanceTest {
+    fun `a punch carries the memo as its note`() = harness.attendanceTest {
         val vm = started()
         vm.onMemoChanged("titip absen ke wali kelas")
 
@@ -177,26 +172,17 @@ class AttendanceViewModelPunchTest {
         assertNull(harness.repository.checkInRequests.single().note)
     }
 
-    /**
-     * `/me/check-out` rejects `reasonCode` outright (E-170034), so the payload builder drops it
-     * rather than merely hiding the picker: a stale selection surviving into a departure would turn
-     * a punch the reader can make into an error they cannot explain.
-     */
+    /** A departure may carry a note too; it decides nothing server-side. */
     @Test
-    fun `a reason picked at the arrival gate never reaches a check-out payload`() = harness.attendanceTest {
+    fun `a departure carries its note`() = harness.attendanceTest {
         withSlot(attendanceSlot(state = SlotState.CHECK_OUT, checkInAt = CHECK_IN_AT))
         val vm = started()
-        vm.onReasonSelected(studentReasons().single { it.code == "SICK" })
-        vm.onReasonNoteChanged("pulang lebih awal")
-        vm.onPhotoCaptured(mockk<Uri>())
+        vm.onMemoChanged("pulang lebih awal")
 
         vm.clockOut()
         settle()
 
-        val request = harness.repository.checkOutRequests.single()
-        assertNull(request.reasonCode)
-        // The note is unaffected: a departure may carry one, and it decides nothing server-side.
-        assertEquals("pulang lebih awal", request.note)
+        assertEquals("pulang lebih awal", harness.repository.checkOutRequests.single().note)
     }
 
     // ---- what the punch response writes ----
@@ -257,24 +243,31 @@ class AttendanceViewModelPunchTest {
     }
 
     /**
-     * A day the server recorded as Izin — exactly what declaring Sakit produces — used to be reported
-     * as an ordinary present. The verdict is read off the record the punch returns, never guessed
-     * from the reason that was chosen.
+     * A status a letter set stands whatever the phone says (KB SG-A-12 rule 79): the punch is
+     * recorded, and the day still reads Dinas Luar. Announcing a plain "Berhasil" would leave the
+     * reader believing the day turned into Hadir.
      */
     @Test
-    fun `a punch the server settled as Izin is named for what it became`() = harness.attendanceTest {
-        harness.repository.checkInAnswer = { Resource.Success(attendanceRecord(outcome = AttendanceOutcome.PERMIT)) }
+    fun `a punch on a day a letter declared says the status stands`() = harness.attendanceTest {
+        harness.repository.checkInAnswer = {
+            Resource.Success(
+                attendanceRecord(outcome = AttendanceOutcome.OFFICIAL_DUTY, statusSource = StatusSource.LETTER)
+            )
+        }
         val vm = started()
         val effects = record(vm.effect)
 
         vm.clockIn()
         settle()
 
-        assertEquals("Presensi masuk pada 09:05 tercatat sebagai Izin", effects.toasts().first().message)
+        assertEquals(
+            "Presensi masuk pada 09:05 tercatat. Status hari ini tetap Dinas Luar",
+            effects.toasts().first().message
+        )
     }
 
     @Test
-    fun `a punch the server settled as Alpa is named for that too`() = harness.attendanceTest {
+    fun `a punch the server settled as Alfa is named for that`() = harness.attendanceTest {
         harness.repository.checkInAnswer = { Resource.Success(attendanceRecord(outcome = AttendanceOutcome.ABSENT)) }
         val vm = started()
         val effects = record(vm.effect)
@@ -282,7 +275,7 @@ class AttendanceViewModelPunchTest {
         vm.clockIn()
         settle()
 
-        assertEquals("Presensi masuk pada 09:05 tercatat sebagai Alpa", effects.toasts().first().message)
+        assertEquals("Presensi masuk pada 09:05 tercatat sebagai Alfa", effects.toasts().first().message)
     }
 
     /**
@@ -482,6 +475,11 @@ class AttendanceViewModelPunchTest {
         assertEquals("slot-1", queued.slotId)
         assertTrue(queued.isCheckIn)
         assertEquals("hujan deras, sinyal hilang", queued.note)
+        // The tap's own moment on both clocks (KB SG-A-12 rule 86), and an honest clock is not flagged.
+        assertTrue(queued.tapWallMillis > 0L)
+        assertTrue(queued.tapElapsedMillis > 0L)
+        assertEquals(7, queued.tapBootCount)
+        assertFalse(queued.isClockChanged)
         verify { harness.offlineScheduler.scheduleReplay() }
 
         val toast = effects.toasts().last()
@@ -495,6 +493,46 @@ class AttendanceViewModelPunchTest {
         assertEquals("", vm.uiState.value.memo)
         assertNull(vm.uiState.value.capturedPhotoUri)
         assertFalse(vm.uiState.value.isSubmitting)
+    }
+
+    /**
+     * The phone clock was set back between the config answering and the tap — the wall clock moved
+     * and the monotonic one did not. The queued punch is flagged suspicious before it ever leaves.
+     */
+    @Test
+    fun `a punch queued after the phone clock was set back is flagged suspicious`() = harness.attendanceTest {
+        harness.repository.checkInAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        val honest = harness.clockAnswer
+        harness.clockAnswer = { call ->
+            val reading = honest(call)
+            // From the second reading on, the wall clock runs an hour behind where it should be.
+            if (call >= 2) reading.copy(wallMillis = reading.wallMillis - 60 * 60_000L) else reading
+        }
+        val vm = started()
+
+        vm.clockIn()
+        settle()
+
+        assertTrue(harness.offlineQueueStore.getAll().single().isClockChanged)
+    }
+
+    /** A phone whose clock already disagreed with the server when the config arrived is not trusted either. */
+    @Test
+    fun `a punch queued on a phone whose clock disagrees with the server is flagged suspicious`() = harness.attendanceTest {
+        harness.repository.checkInAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        harness.clockAnswer = { call ->
+            ClockReading(
+                wallMillis = 1_785_459_600_000L - 45 * 60_000L + call * 1_000L,
+                elapsedMillis = 50_000_000L + call * 1_000L,
+                bootCount = 7
+            )
+        }
+        val vm = started()
+
+        vm.clockIn()
+        settle()
+
+        assertTrue(harness.offlineQueueStore.getAll().single().isClockChanged)
     }
 
     /**
@@ -512,9 +550,9 @@ class AttendanceViewModelPunchTest {
 
         assertTrue(harness.offlineQueueStore.getAll().isEmpty())
         verify(exactly = 0) { harness.offlineScheduler.scheduleReplay() }
-        val toast = effects.toasts().last()
-        assertEquals("Foto wajib untuk alasan ini. (E-170012)", toast.message)
-        assertEquals(ToastType.ERROR, toast.type)
+        // Said in the "Presensi ditolak" dialog, which stays until read, rather than a toast.
+        val rejected = effects.filterIsInstance<AttendanceEffect.ShowRejected>().single()
+        assertEquals("Foto wajib untuk alasan ini. (E-170012)", rejected.message)
     }
 
     // ---- a departure on top of an arrival ----

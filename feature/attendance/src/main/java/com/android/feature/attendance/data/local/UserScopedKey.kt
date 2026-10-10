@@ -50,6 +50,12 @@ internal class UserScopedKey(
             if (key.name == name || key.name.startsWith("${name}_")) value as? String else null
         }
 
+    /** Every account's key, for a write that has to reach past the scoping the same way [readAll] reads. */
+    fun allKeys(prefs: Preferences): List<Preferences.Key<String>> =
+        prefs.asMap().keys.mapNotNull { key ->
+            if (key.name == name || key.name.startsWith("${name}_")) stringPreferencesKey(key.name) else null
+        }
+
     /** Call first inside every `edit`: moves the pre-upgrade value over, once. */
     fun adoptShared(prefs: MutablePreferences, key: Preferences.Key<String>) {
         if (key == sharedKey) return

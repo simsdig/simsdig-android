@@ -14,14 +14,17 @@ import com.android.feature.attendance.data.local.AttendancePendingPunch
 import com.android.feature.attendance.data.local.AttendancePunchEvidence
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.repository.AttendanceRepository
+import com.android.feature.attendance.domain.usecase.ClockIntegrity
 import com.android.feature.attendance.util.AttendancePhoto
 import com.android.feature.attendance.util.AttendancePhotoFileStore
+import com.android.feature.attendance.util.DeviceClock
 import kotlinx.coroutines.flow.first
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
+import java.time.Instant
 
 /**
  * Replays queued day-attendance punches once the device is back online (enqueued with a
@@ -29,11 +32,13 @@ import java.io.File
  * entry keeps its original idempotency key, so a punch that actually landed server-side during a
  * prior partial attempt just returns the same record again instead of duplicating.
  *
- * A replay carries no timestamp of its own — the payload has no field for one — so the server
- * validates the window against *its* now, and a punch queued inside the window can be refused after
- * it closes. That refusal is a real outcome for the reader, not an implementation detail, so it is
- * recorded in [AttendanceFailedPunchStore] and announced through [AttendancePunchNotifier] instead
- * of being swallowed.
+ * A replay is sent as an offline punch (KB SG-A-12 rule 86): `isOffline` with the phone's time at
+ * the tap as `occurredAt`, so the server judges the window by when the reader tapped rather than
+ * when the network came back, and `isClockChanged` when the app saw the phone clock moved. The
+ * server still refuses one that arrives after its day has ended (E-170080). That refusal is a real
+ * outcome for the reader, not an implementation detail, so it is recorded in
+ * [AttendanceFailedPunchStore] and announced through [AttendancePunchNotifier] instead of being
+ * swallowed.
  */
 class AttendancePunchWorker(
     context: Context,
@@ -45,7 +50,8 @@ class AttendancePunchWorker(
     private val evidenceStore: AttendanceEvidenceStore,
     private val failedPunchStore: AttendanceFailedPunchStore,
     private val notifier: AttendancePunchNotifier,
-    private val uploadOkHttpClient: OkHttpClient
+    private val uploadOkHttpClient: OkHttpClient,
+    private val deviceClock: DeviceClock
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -77,20 +83,21 @@ class AttendancePunchWorker(
             PhotoStaging.Refused -> null
         }
 
+        // The flag is sticky once set (at the tap, or by AttendanceClockChangeReceiver); this last
+        // look covers a change the receiver missed, such as one made while the app was force-stopped.
+        val clockMovedSinceTap = entry.tapReading?.let { tap -> ClockIntegrity.hasMoved(tap, deviceClock.read()) } ?: false
+
         val request = AttendancePunchRequest(
             slotId = entry.slotId,
             latitude = entry.latitude,
             longitude = entry.longitude,
             accuracyMeters = entry.accuracyMeters,
             photoKey = photoKey,
-            // A departure carries no reason (CR-611), and the queue outlives the build that filled
-            // it: an entry a previous version wrote with a reason on a check-out would now be refused
-            // outright with E-170034 — a punch lost to a field the reader never has to think about.
-            // Dropping it sends the punch the server will actually take; the note goes along
-            // untouched, since a check-out may carry one.
-            reasonCode = entry.reasonCode?.takeIf { entry.isCheckIn },
             note = entry.note,
-            clientRequestId = entry.clientRequestId
+            clientRequestId = entry.clientRequestId,
+            isOffline = true,
+            occurredAt = Instant.ofEpochMilli(entry.occurredAtEpochMillis).toString(),
+            isClockChanged = entry.isClockChanged || clockMovedSinceTap
         )
 
         val result = if (entry.isCheckIn) {
@@ -115,12 +122,7 @@ class AttendancePunchWorker(
                             isCheckIn = entry.isCheckIn,
                             photoFilePath = file?.absolutePath,
                             note = entry.note,
-                            // Whatever was actually sent, which for a departure is nothing.
-                            reasonCode = request.reasonCode,
-                            // No config here to turn the code into the school's own label; the card
-                            // falls back to the record's reason for the check-in row.
-                            reasonLabel = null,
-                            recordedAtEpochMillis = entry.queuedAtEpochMillis
+                            recordedAtEpochMillis = entry.occurredAtEpochMillis
                         )
                     )
                 } else {
@@ -134,12 +136,12 @@ class AttendancePunchWorker(
                 } else {
                     // Any other rejection is resolved as far as the queue is concerned — retrying
                     // blindly would reproduce it — but it is NOT resolved for the reader, who was
-                    // told this punch would be sent automatically. The commonest case is exactly the
-                    // one they can still act on: the window closed while they were offline, and a
-                    // punch made now (or an izin filed with a guru) is the difference between a
-                    // present day and an Alpa. So the entry is handed to the failure store with its
-                    // photo intact — deleting it here is what made the whole event unprovable — and
-                    // the tray is what actually reaches them, since this runs with the app closed.
+                    // told this punch would be sent automatically. The commonest case is one they
+                    // may still act on: the day ended before the network came back (E-170080), and
+                    // an Izin or Sakit filed now is the difference between a declared day and an
+                    // Alfa. So the entry is handed to the failure store with its photo intact —
+                    // deleting it here is what made the whole event unprovable — and the tray is
+                    // what actually reaches them, since this runs with the app closed.
                     recordFailure(entry, result.message)
                     true
                 }
@@ -160,7 +162,6 @@ class AttendancePunchWorker(
             clientRequestId = entry.clientRequestId,
             slotId = entry.slotId,
             isCheckIn = entry.isCheckIn,
-            reasonCode = entry.reasonCode,
             note = entry.note,
             photoFilePath = entry.localPhotoFilePath,
             message = message,

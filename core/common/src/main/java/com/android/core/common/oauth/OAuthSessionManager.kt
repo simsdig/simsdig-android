@@ -25,6 +25,8 @@ class OAuthSessionManager(
     private val repository: OAuthRepository,
     /** The school the stored tokens belong to. Read at the moment of use, never captured. */
     private val currentBaseUrl: suspend () -> String?,
+    /** Records the school a new pair belongs to. [signIn] calls it before the pair is stored. */
+    private val saveBaseUrl: suspend (String) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
 
@@ -65,11 +67,20 @@ class OAuthSessionManager(
     suspend fun refreshAfterUnauthorized(staleAccessToken: String?): RefreshOutcome =
         refresh(staleAccessToken)
 
-    /** Exchanges the code the browser returned and stores the pair it buys. */
+    /**
+     * Exchanges the code the browser returned and stores the pair it buys.
+     *
+     * The three writes are ordered so that a process killed between any two of them never leaves a
+     * pair next to a school it does not belong to: whatever pair is left is dropped, then the school
+     * is recorded, and only then the new pair. Storing the pair first would let a relaunch send this
+     * school's tokens to the one signed into before it.
+     */
     suspend fun signIn(baseUrl: String, code: String, codeVerifier: String): Resource<Unit> {
         return when (val exchanged = repository.exchangeCode(baseUrl, code, codeVerifier)) {
             is Resource.Success -> {
                 val tokens = exchanged.data ?: return Resource.Error(EXCHANGE_FAILED)
+                tokenStore.clear()
+                saveBaseUrl(baseUrl)
                 tokenStore.save(tokens)
                 AuthTokenProvider.setToken(tokens.accessToken)
                 Resource.Success(Unit)

@@ -238,6 +238,14 @@ val SuccessDark: Color        @Composable @ReadOnlyComposable get() = appColors.
 val Success8: Color           @Composable @ReadOnlyComposable get() = appColors.success.copy(alpha = 0.08f)
 val Success16: Color          @Composable @ReadOnlyComposable get() = appColors.success.copy(alpha = 0.16f)
 
+// Status badge text, for use on the matching *16 tint. See AppColors.successText.
+val SuccessText: Color        @Composable @ReadOnlyComposable get() = appColors.successText
+val WarningText: Color        @Composable @ReadOnlyComposable get() = appColors.warningText
+val ErrorText: Color          @Composable @ReadOnlyComposable get() = appColors.errorText
+val InfoText: Color           @Composable @ReadOnlyComposable get() = appColors.infoText
+// The neutral badge ("Belum Presensi"): secondary text on its own 16 % tint.
+val Neutral16: Color          @Composable @ReadOnlyComposable get() = appColors.textSecondary.copy(alpha = 0.16f)
+
 // ---------- Accent ----------
 val Accent: Color             @Composable @ReadOnlyComposable get() = appColors.accent
 val AccentLight: Color        @Composable @ReadOnlyComposable get() = appColors.accentLight
@@ -270,6 +278,17 @@ val BackgroundChatDark: Color     @Composable @ReadOnlyComposable get() = appCol
 val BackgroundGreyDark: Color     @Composable @ReadOnlyComposable get() = appColors.greyBg
 val TableHeaderDark: Color        @Composable @ReadOnlyComposable get() = appColors.tableHeader
 val TrackDark: Color              @Composable @ReadOnlyComposable get() = appColors.track
+
+// ---------- M3 surface container tiers ----------
+// Same values MaterialTheme.colorScheme.surfaceContainer* resolve to; named here so a screen can
+// reach a tier without going through the ColorScheme.
+val SurfaceContainerLowest: Color  @Composable @ReadOnlyComposable get() = appColors.surfaceContainerLowest
+val SurfaceContainerLow: Color     @Composable @ReadOnlyComposable get() = appColors.surfaceContainerLow
+val SurfaceContainer: Color        @Composable @ReadOnlyComposable get() = appColors.surfaceContainer
+val SurfaceContainerHigh: Color    @Composable @ReadOnlyComposable get() = appColors.surfaceContainerHigh
+val SurfaceContainerHighest: Color @Composable @ReadOnlyComposable get() = appColors.surfaceContainerHighest
+/** Translucent tint over a blurred backdrop — [AppColors.glassTint]. */
+val GlassTint: Color               @Composable @ReadOnlyComposable get() = appColors.glassTint
 
 // ---------- Action ----------
 val ActionActiveLight: Color      @Composable @ReadOnlyComposable get() = appColors.actionActive

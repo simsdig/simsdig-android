@@ -47,7 +47,32 @@ enum class PushNotificationType {
      */
     ACHIEVEMENT_SUBMITTED,
 
+    /**
+     * The punch reminder (KB SG-A-12 rule 92, SG-107): one push a few minutes before the check-in or
+     * check-out range closes, only to somebody who still owes that punch. `entityId` is the person's
+     * attendance group id, which nothing needs — the tap always opens the attendance screen.
+     */
+    ATTENDANCE_PUNCH_REMINDER,
+
+    /**
+     * The three holiday types (KB SG-A-17 rules 26 to 28, 32 and 33; SG-143): a holiday that changes
+     * the recipient's attendance duty was added, moved, or removed. Unlike every type above,
+     * `entityId` is not a row id but a school date, `YYYY-MM-DD` — the first day the change touches
+     * — and the tap opens Kalender on that date (SG-205).
+     */
+    HOLIDAY_ANNOUNCED,
+    HOLIDAY_CHANGED,
+    HOLIDAY_CANCELLED,
+
     UNKNOWN;
+
+    /**
+     * True for the holiday types, the only ones whose tap still has somewhere to go without an
+     * `entityId`: with no date to name, Kalender opens on today (SG-205). Every other type needs its
+     * id, so a payload without one stays dropped.
+     */
+    val isHoliday: Boolean
+        get() = this == HOLIDAY_ANNOUNCED || this == HOLIDAY_CHANGED || this == HOLIDAY_CANCELLED
 
     companion object {
         fun from(raw: String?): PushNotificationType =

@@ -21,6 +21,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -59,7 +60,11 @@ fun DatePickerField(
     isError: Boolean = false,
     errorMessage: String? = null,
     dateFormat: String = "yyyy-MM-dd",
-    initialDate: String? = null
+    initialDate: String? = null,
+    /** The earliest date the dialog lets anyone pick, in [dateFormat]; null leaves every date open. */
+    minDate: String? = null,
+    /** False shows the date but does not open the dialog. */
+    enabled: Boolean = true
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
@@ -84,11 +89,15 @@ fun DatePickerField(
                 )
             },
             trailingIcon = {
-                IconButton(onClick = { showDialog = true }) {
+                IconButton(onClick = { showDialog = true }, enabled = enabled) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_calendar_24),
                         contentDescription = "Pilih Tanggal",
-                        tint = if (isError) Error else Primary,
+                        tint = when {
+                            !enabled -> TextSecondaryLight
+                            isError -> Error
+                            else -> Primary
+                        },
                         modifier = Modifier.size(Dimens.ICON_SIZE)
                     )
                 }
@@ -96,7 +105,7 @@ fun DatePickerField(
             isError = isError,
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { showDialog = true },
+                .clickable(enabled = enabled) { showDialog = true },
             shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS),
             textStyle = TextStyle(
                 fontSize = 14.sp,
@@ -137,7 +146,7 @@ fun DatePickerField(
         }
     }
 
-    if (showDialog) {
+    if (showDialog && enabled) {
         DatePickerDialogComponent(
             initialDate = initialDate ?: value.takeIf { it.isNotEmpty() },
             onDateSelected = {
@@ -145,7 +154,8 @@ fun DatePickerField(
                 showDialog = false
             },
             onDismiss = { showDialog = false },
-            dateFormat = dateFormat
+            dateFormat = dateFormat,
+            minDate = minDate
         )
     }
 }
@@ -156,7 +166,8 @@ private fun DatePickerDialogComponent(
     initialDate: String?,
     onDateSelected: (String) -> Unit,
     onDismiss: () -> Unit,
-    dateFormat: String
+    dateFormat: String,
+    minDate: String?
 ) {
     val dateFormatter = SimpleDateFormat(dateFormat, Locale.getDefault()).apply {
         timeZone = TimeZone.getTimeZone("UTC")
@@ -168,8 +179,25 @@ private fun DatePickerDialogComponent(
         null
     }
 
+    // The picker hands back the date at 00:00 UTC, and the formatter above reads in UTC too, so the
+    // two compare as the same calendar day.
+    val minMillis = try {
+        minDate?.let { dateFormatter.parse(it)?.time }
+    } catch (e: Exception) {
+        null
+    }
+
+    val selectableDates = remember(minMillis) {
+        object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean =
+                minMillis == null || utcTimeMillis >= minMillis
+        }
+    }
+
     val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = initialMillis ?: System.currentTimeMillis()
+        initialSelectedDateMillis = (initialMillis ?: System.currentTimeMillis())
+            .let { if (minMillis != null && it < minMillis) minMillis else it },
+        selectableDates = selectableDates
     )
 
     DatePickerDialog(

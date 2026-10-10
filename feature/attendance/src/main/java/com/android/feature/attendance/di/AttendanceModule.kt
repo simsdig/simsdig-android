@@ -6,27 +6,39 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStore
 import com.android.feature.attendance.data.local.AttendanceEvidenceStore
 import com.android.feature.attendance.data.local.AttendanceFailedPunchStore
+import com.android.feature.attendance.data.local.AttendanceOfflineCache
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
 import com.android.feature.attendance.data.remote.AttendanceApiService
 import com.android.feature.attendance.data.repository.AttendanceRepositoryImpl
 import com.android.feature.attendance.domain.repository.AttendanceRepository
+import com.android.feature.attendance.domain.usecase.CancelAttendanceSubmissionUseCase
 import com.android.feature.attendance.domain.usecase.ClockInUseCase
 import com.android.feature.attendance.domain.usecase.ClockOutUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecapUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
+import com.android.feature.attendance.domain.usecase.GetAttendanceWeekUseCase
+import com.android.feature.attendance.domain.usecase.PeriodicTapUseCase
+import com.android.feature.attendance.domain.usecase.SubmitAttendanceStatusUseCase
 import com.android.feature.attendance.ui.AttendanceViewModel
+import com.android.feature.attendance.ui.history.AttendanceHistoryDetailViewModel
 import com.android.feature.attendance.ui.history.AttendanceHistoryViewModel
+import com.android.feature.attendance.ui.submission.AttendanceSubmissionViewModel
+import com.android.feature.attendance.util.AttendanceEvidenceUploader
 import com.android.feature.attendance.util.AttendancePhotoFileStore
+import com.android.feature.attendance.util.DeviceClock
 import com.android.feature.attendance.util.LocationService
 import com.android.feature.attendance.worker.AttendanceOfflineScheduler
+import com.android.feature.attendance.worker.AttendancePeriodicReminderScheduler
 import com.android.feature.attendance.worker.AttendancePunchNotifier
 import com.android.feature.attendance.worker.AttendanceWorkerFactory
 import com.android.core.common.session.SessionRepository
+import com.android.core.common.session.SignOutCleanup
 import okhttp3.OkHttpClient
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
+import org.koin.dsl.bind
 import org.koin.dsl.module
 import retrofit2.Retrofit
 import java.util.concurrent.TimeUnit
@@ -40,6 +52,10 @@ private val Context.attendanceEvidenceDataStore: DataStore<Preferences> by prefe
 // Separate again, and for the opposite reason: a refused replay must not be cleared by anything that
 // clears the queue or prunes yesterday's evidence — it survives until the reader acknowledges it.
 private val Context.attendanceFailedPunchDataStore: DataStore<Preferences> by preferencesDataStore(name = "attendance_failed_punches")
+
+// Copies of what the server last answered, for opening offline (SG-199). Its own file because it is
+// emptied whole on sign-out, which nothing holding an unsent punch may be.
+private val Context.attendanceOfflineCacheDataStore: DataStore<Preferences> by preferencesDataStore(name = "attendance_offline_cache")
 
 /**
  * Koin wiring for the attendance feature. Aggregated by :app in
@@ -82,7 +98,25 @@ val attendanceModule = module {
         get<Retrofit>(qualifier = named("attendanceRetrofit")).create(AttendanceApiService::class.java)
     }
 
-    single<AttendanceRepository> { AttendanceRepositoryImpl(apiService = get()) }
+    single<AttendanceRepository> {
+        val deviceClock = get<DeviceClock>()
+        AttendanceRepositoryImpl(
+            apiService = get(),
+            offlineCache = get(),
+            readClock = { deviceClock.read() }
+        )
+    }
+
+    // The last config and every history month read, per account (SG-199). Bound as a SignOutCleanup
+    // too, so :core:common's sign-out deletes it without knowing this feature exists.
+    single(named("attendanceOfflineCacheDataStore")) { androidContext().attendanceOfflineCacheDataStore }
+    single {
+        val sessionRepository = get<SessionRepository>()
+        AttendanceOfflineCache(
+            dataStore = get(named("attendanceOfflineCacheDataStore")),
+            currentUserId = { sessionRepository.getCachedUserId() }
+        )
+    } bind SignOutCleanup::class
 
     single { LocationService(androidContext()) }
 
@@ -124,13 +158,20 @@ val attendanceModule = module {
     }
     single { AttendancePunchNotifier(androidContext()) }
     single { AttendanceOfflineScheduler(androidContext()) }
+    single { AttendancePeriodicReminderScheduler(androidContext()) }
     single { AttendanceWorkerFactory() }
+    single { DeviceClock(androidContext()) }
+    single { AttendanceEvidenceUploader(get(), get(named("uploadOkHttpClient"))) }
 
     factory { ClockInUseCase(get()) }
     factory { ClockOutUseCase(get()) }
     factory { GetAttendanceRecordsUseCase(get()) }
     factory { GetAttendanceRecapUseCase(get()) }
     factory { GetAttendanceConfigUseCase(get()) }
+    factory { GetAttendanceWeekUseCase(get()) }
+    factory { PeriodicTapUseCase(get()) }
+    factory { SubmitAttendanceStatusUseCase(get()) }
+    factory { CancelAttendanceSubmissionUseCase(get()) }
 
     viewModel<AttendanceViewModel> {
         AttendanceViewModel(
@@ -138,6 +179,7 @@ val attendanceModule = module {
             clockInUseCase = get(),
             clockOutUseCase = get(),
             getAttendanceConfigUseCase = get(),
+            getAttendanceWeekUseCase = get(),
             getAttendanceRecordsUseCase = get(),
             createPresignedUrlUseCase = get(),
             uploadOkHttpClient = get(named("uploadOkHttpClient")),
@@ -147,9 +189,34 @@ val attendanceModule = module {
             evidenceStore = get(),
             failedPunchStore = get(),
             punchNotifier = get(),
-            offlineScheduler = get()
+            offlineScheduler = get(),
+            periodicTapUseCase = get(),
+            deviceClock = get(),
+            periodicReminderScheduler = get(),
+            cancelAttendanceSubmissionUseCase = get(),
+            resolveAssetUrl = get()
         )
     }
 
-    viewModel { AttendanceHistoryViewModel(get(), get(), get()) }
+    viewModel { AttendanceHistoryViewModel(get(), get()) }
+
+    viewModel {
+        val evidenceStore = get<AttendanceEvidenceStore>()
+        AttendanceHistoryDetailViewModel(
+            savedStateHandle = get(),
+            getAttendanceRecordsUseCase = get(),
+            getAttendanceConfigUseCase = get(),
+            evidenceForDate = { date -> evidenceStore.getForDate(date) }
+        )
+    }
+
+    viewModel {
+        AttendanceSubmissionViewModel(
+            getAttendanceConfigUseCase = get(),
+            getAttendanceRecordsUseCase = get(),
+            submitAttendanceStatusUseCase = get(),
+            cancelAttendanceSubmissionUseCase = get(),
+            evidenceUploader = get()
+        )
+    }
 }

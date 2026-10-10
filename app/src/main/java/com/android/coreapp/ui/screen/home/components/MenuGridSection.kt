@@ -118,10 +118,10 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.submitLetter
             )
         )
-        // School calendar (holidays + events): the only ungated tile, and not by choice —
-        // GET api/school-calendar enforces no route-level permission ("Returns school calendar
-        // data for authenticated users"), so there is nothing to gate on. Give it a permission
-        // server-side and this becomes a requiredAccess like every other tile.
+        // School calendar (Libur + Kegiatan): the only ungated tile, by design — everybody signed in
+        // reads the whole calendar (KB SG-A-17 rule 10), so GET api/calendar/entries checks no
+        // permission. Only adding, changing and deleting need manage:school-calendar, which the
+        // calendar screen gates itself.
         add(
             MenuItem(
                 icon = R.drawable.ic_calendar_blank_fill_24,
@@ -130,7 +130,10 @@ fun MenuGridSection(
                 route = Screen.Calendar.route
             )
         )
-        // Attendance (presensi): gated on submit:attendance (self clock-in/out).
+        // Attendance (presensi): gated on the literal submit:attendance (self clock-in/out). KB
+        // SG-A-12's Pelaku table keeps manage:attendance and manage:all out of it on purpose — an
+        // admin runs attendance on the web without owing any themselves — so the wildcard that
+        // Ability.can honours must not open this tile.
         add(
             MenuItem(
                 // Fingerprint, not the QR glyph: QR stopped being the only way to check in,
@@ -139,7 +142,8 @@ fun MenuGridSection(
                 title = "Presensi",
                 iconTint = ServiceBlue,
                 route = Screen.Attendance.route,
-                requiredAccess = AccessCatalog.submitAttendance
+                requiredAccess = AccessCatalog.submitAttendance,
+                exactAccess = true
             )
         )
         // Achievements (Prestasi): gated on the derived access:achievement — the backend admits

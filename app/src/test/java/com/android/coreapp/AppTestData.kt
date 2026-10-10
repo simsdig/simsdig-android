@@ -34,7 +34,10 @@ import com.android.coreapp.ui.screen.notification.NotificationEffect
 import com.android.coreapp.ui.screen.notification.NotificationViewModel
 import com.android.feature.announcement.domain.model.Announcement
 import com.android.feature.announcement.domain.usecase.GetAnnouncementsUseCase
+import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
+import com.android.feature.attendance.data.local.AttendancePendingPunch
 import com.android.feature.attendance.domain.model.AttendanceConfig
+import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.PhotoPolicy
@@ -42,6 +45,9 @@ import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SlotWindow
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
+import com.android.feature.calendar.domain.model.CalendarEntry
+import com.android.feature.calendar.domain.model.EntryKind
+import com.android.feature.calendar.domain.usecase.GetMonthEntriesUseCase
 import com.android.feature.jadwal.domain.model.ScheduleEntry
 import com.android.feature.jadwal.domain.usecase.GetSchedulesUseCase
 import io.mockk.coEvery
@@ -61,6 +67,9 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.TimeZone
 
 // ---- fixtures ----------------------------------------------------------------------------------
 
@@ -128,6 +137,40 @@ fun scheduleEntry(
     academicPeriodName = "Ganjil 2026/2027",
 )
 
+fun calendarEntry(
+    id: String = "entry-1",
+    kind: EntryKind = EntryKind.EVENT,
+    title: String = "Class Meeting",
+    startDate: LocalDate,
+    endDate: LocalDate = startDate,
+) = CalendarEntry(
+    id = id,
+    kind = kind,
+    title = title,
+    startDate = startDate,
+    endDate = endDate,
+    target = null,
+    hasStarted = false,
+)
+
+/** A punch waiting in the offline queue, tapped at [tappedAtMillis]. */
+fun pendingPunch(
+    isCheckIn: Boolean = true,
+    slotId: String = "slot-1",
+    tappedAtMillis: Long = System.currentTimeMillis(),
+) = AttendancePendingPunch(
+    clientRequestId = "punch-${if (isCheckIn) "in" else "out"}",
+    slotId = slotId,
+    isCheckIn = isCheckIn,
+    latitude = null,
+    longitude = null,
+    accuracyMeters = null,
+    note = null,
+    localPhotoFilePath = null,
+    queuedAtEpochMillis = tappedAtMillis,
+    tapWallMillis = tappedAtMillis,
+)
+
 fun slotWindow() = SlotWindow(
     checkInOpenAt = "06:00",
     startAt = "07:00",
@@ -157,13 +200,14 @@ fun attendanceSlot(slotId: String = "slot-1") = AttendanceSlot(
 fun attendanceConfig(
     slots: List<AttendanceSlot> = listOf(attendanceSlot()),
     timeZone: String = "Asia/Makassar",
+    holiday: AttendanceHoliday? = null,
 ) = AttendanceConfig(
     serverTime = "2026-08-27T02:00:00.000Z",
     timeZone = timeZone,
-    holiday = null,
+    holiday = holiday,
     zones = emptyList(),
     slots = slots,
-    reasons = emptyList(),
+    submittableStatuses = emptyList(),
 )
 
 fun whatsNewRelease(
@@ -262,11 +306,11 @@ fun <T> TestScope.record(flow: Flow<T>): List<T> {
 // ---- HomeViewModel harness ---------------------------------------------------------------------
 
 /**
- * The nine collaborators [HomeViewModel] takes, with answers a test can move.
+ * The eleven collaborators [HomeViewModel] takes, with answers a test can move.
  *
- * The defaults are the quiet case: a valid session, one attendance slot, no lessons, no
- * announcements, and a what's-new marker already at this build's version code — so nothing is
- * written and no modal is raised unless a test asks for it.
+ * The defaults are the quiet case: a valid session, one attendance slot, no lessons, no calendar
+ * entries, an empty offline queue, no announcements, and a what's-new marker already at this
+ * build's version code — so nothing is written and no modal is raised unless a test asks for it.
  */
 class HomeViewModelHarness {
 
@@ -279,6 +323,8 @@ class HomeViewModelHarness {
     val getAnnouncementsUseCase = mockk<GetAnnouncementsUseCase>()
     val getSchedulesUseCase = mockk<GetSchedulesUseCase>()
     val authPreferences = mockk<AuthPreferences>(relaxed = true)
+    val getMonthEntriesUseCase = mockk<GetMonthEntriesUseCase>()
+    val offlineQueueStore = mockk<AttendanceOfflineQueueStore>()
 
     /** What `observeAbility` watches; move it to change what the attendance widget is allowed. */
     val abilityFlow = MutableStateFlow(Ability.EMPTY)
@@ -297,6 +343,17 @@ class HomeViewModelHarness {
         { flowOf(Resource.Loading(), Resource.Success(emptyList())) }
     var settingsAnswer: () -> Flow<Resource<SchoolSettings>> =
         { flowOf(Resource.Loading(), Resource.Success(schoolSettings())) }
+    var calendarAnswer: () -> Flow<Resource<List<CalendarEntry>>> =
+        { flowOf(Resource.Loading(), Resource.Success(emptyList())) }
+
+    /** This account's offline punch queue, as `AttendanceOfflineQueueStore.getAll` answers it. */
+    var queuedPunches: List<AttendancePendingPunch> = emptyList()
+
+    /** How `getAll` answers; swap it to give successive reads different queues. */
+    var queueAnswer: suspend () -> List<AttendancePendingPunch> = { queuedPunches }
+
+    /** One `month to forceRefresh` per calendar read. */
+    val calendarCalls = mutableListOf<Pair<YearMonth, Boolean>>()
 
     /** One entry per config read, so "the 30 s window was honoured" is a countable fact. */
     val attendanceCalls = mutableListOf<Unit>()
@@ -337,6 +394,11 @@ class HomeViewModelHarness {
             announcementAnswer()
         }
         every { getSchoolSettingsUseCase() } answers { settingsAnswer() }
+        every { getMonthEntriesUseCase(any(), any()) } answers {
+            calendarCalls += firstArg<YearMonth>() to secondArg<Boolean>()
+            calendarAnswer()
+        }
+        coEvery { offlineQueueStore.getAll() } coAnswers { queueAnswer() }
 
         // Already at this build: `seenVersion >= currentVersion`, the one outcome that writes
         // nothing at all, so an unrelated test never trips the marker.
@@ -353,6 +415,8 @@ class HomeViewModelHarness {
         getAnnouncementsUseCase = getAnnouncementsUseCase,
         getSchedulesUseCase = getSchedulesUseCase,
         authPreferences = authPreferences,
+        getMonthEntriesUseCase = getMonthEntriesUseCase,
+        offlineQueueStore = offlineQueueStore,
     ).also { built += it }
 }
 
@@ -370,12 +434,21 @@ fun TestScope.startHome(harness: HomeViewModelHarness): HomeViewModel {
     return vm
 }
 
-/** `runTest`, plus the cleanup a process-wide singleton makes mandatory. */
+/**
+ * `runTest`, plus the cleanup a process-wide singleton makes mandatory.
+ *
+ * The JVM runs in the config's zone ([attendanceConfig]'s Asia/Makassar) for the test, so the
+ * phone's day and the school's day agree: Beranda asks for the agenda again when the config's zone
+ * puts today on another date, which on a machine in another zone would add reads at some hours.
+ */
 fun HomeViewModelHarness.homeTest(body: suspend TestScope.() -> Unit) = runTest {
+    val phoneZone = TimeZone.getDefault()
+    TimeZone.setDefault(TimeZone.getTimeZone("Asia/Makassar"))
     try {
         body()
     } finally {
         built.forEach { it.viewModelScope.cancel() }
+        TimeZone.setDefault(phoneZone)
     }
 }
 

@@ -2,12 +2,19 @@ package com.android.feature.attendance.util
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.media.ExifInterface
 import android.util.Log
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
@@ -48,40 +55,64 @@ internal object AttendancePhoto {
     private const val INITIAL_QUALITY = 85
     private const val MIN_QUALITY = 55
 
+    /** The stamp's text height against the photo's short edge. */
+    private const val STAMP_TEXT_RATIO = 0.035f
+    private const val MIN_STAMP_TEXT_PX = 18f
+
     /**
-     * A camera frame, downscaled and re-encoded to fit [MAX_UPLOAD_BYTES].
+     * A camera frame, downscaled and re-encoded to fit [MAX_UPLOAD_BYTES], with [stamp] drawn into
+     * its bottom corner when one is given (KB SG-A-12 rule 35, see [AttendancePhotoStamp]).
      *
      * The bytes arrive straight off the capture intent at full sensor resolution — routinely well
      * past the cap on a recent phone, which is the second way this upload was being refused even
      * once [PRESIGNED_TYPE] was right.
      *
-     * Returns the original bytes untouched when they already fit, or when anything about decoding
-     * fails: an upload that might still be refused beats discarding the only evidence the reader
-     * captured.
+     * Without a stamp, returns the original bytes untouched when they already fit. Either way it
+     * returns them untouched when anything about decoding fails: an upload that might still be
+     * refused, or that lacks its stamp, beats discarding the only evidence the reader captured.
      */
-    fun prepareForUpload(bytes: ByteArray): ByteArray {
-        if (bytes.size <= MAX_UPLOAD_BYTES) return bytes
+    fun prepareForUpload(bytes: ByteArray, stamp: String? = null): ByteArray {
+        if (stamp == null && bytes.size <= MAX_UPLOAD_BYTES) return bytes
 
+        return reencode(bytes, stamp) ?: bytes
+    }
+
+    /**
+     * A picked evidence photo (KB SG-A-12 rule 89) as the JPEG [MIME_TYPE] promises, or null when it
+     * cannot be decoded.
+     *
+     * Always re-encoded, unlike [prepareForUpload]: the Photo Picker hands back whatever the gallery
+     * holds — HEIC off many phones, a PNG screenshot of a doctor's note — and those bytes would be
+     * staged under a `.jpg` name and `image/jpeg`, where a browser that cannot read HEIC shows the
+     * verifier a broken image. Re-encoding also drops the original's EXIF, location included. There
+     * is no captured-only-once argument here for sending an undecodable file anyway: the reader
+     * still has the original and can pick another.
+     */
+    fun evidenceForUpload(bytes: ByteArray): ByteArray? = reencode(bytes, stamp = null)
+
+    private fun reencode(bytes: ByteArray, stamp: String?): ByteArray? {
         return runCatching {
-            val decoded = decodeDownscaled(bytes) ?: return bytes
+            val decoded = decodeDownscaled(bytes) ?: return null
             val upright = decoded.uprightFor(bytes)
+            val final = stamp?.let { upright.withStamp(it) } ?: upright
 
             var quality = INITIAL_QUALITY
-            var encoded = upright.encodeJpeg(quality)
+            var encoded = final.encodeJpeg(quality)
             while (encoded.size > MAX_UPLOAD_BYTES && quality > MIN_QUALITY) {
                 quality -= 10
-                encoded = upright.encodeJpeg(quality)
+                encoded = final.encodeJpeg(quality)
             }
             if (encoded.size > MAX_UPLOAD_BYTES) {
                 Log.w(TAG, "photo is still ${encoded.size} bytes at quality $quality — upload may be refused")
             }
 
+            if (final !== upright) final.recycle()
             if (upright !== decoded) upright.recycle()
             decoded.recycle()
             encoded
         }.getOrElse { error ->
-            Log.w(TAG, "could not re-encode the captured photo; sending it as captured", error)
-            bytes
+            Log.w(TAG, "could not re-encode the photo", error)
+            null
         }
     }
 
@@ -99,6 +130,8 @@ internal object AttendancePhoto {
             inSampleSize = 1
             while (longestEdge / (inSampleSize * 2) >= MAX_EDGE_PX) inSampleSize *= 2
         }
+        // Mutable, so the stamp can be drawn straight into it without a second full-size copy.
+        options.inMutable = true
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
 
         val decodedEdge = max(decoded.width, decoded.height)
@@ -141,6 +174,44 @@ internal object AttendancePhoto {
         return runCatching {
             Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
         }.getOrDefault(this)
+    }
+
+    /**
+     * The stamp, white on a translucent dark band in the bottom-left corner, sized off the photo so
+     * it reads the same on a 1600-pixel frame as on a small one. Drawn into the pixels rather than
+     * written to EXIF, because the verifier opens the photo in a browser that shows no metadata.
+     */
+    private fun Bitmap.withStamp(text: String): Bitmap {
+        // The decode is mutable, but a rotated or scaled copy may not be; a canvas needs one that is.
+        val target = if (isMutable) this else copy(Bitmap.Config.ARGB_8888, true) ?: return this
+        target.drawStamp(text)
+        return target
+    }
+
+    private fun Bitmap.drawStamp(text: String) {
+        val canvas = Canvas(this)
+        val shortEdge = min(width, height).toFloat()
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = (shortEdge * STAMP_TEXT_RATIO).coerceAtLeast(MIN_STAMP_TEXT_PX)
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val padding = paint.textSize * 0.5f
+        val margin = paint.textSize * 0.6f
+        val bounds = Rect()
+        paint.getTextBounds(text, 0, text.length, bounds)
+        val textWidth = paint.measureText(text).coerceAtMost(width - 2 * (margin + padding))
+
+        val bottom = height - margin
+        val top = bottom - bounds.height() - 2 * padding
+        val band = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(150, 0, 0, 0) }
+        canvas.drawRoundRect(
+            RectF(margin, top, margin + textWidth + 2 * padding, bottom),
+            padding,
+            padding,
+            band
+        )
+        canvas.drawText(text, margin + padding, bottom - padding - bounds.bottom, paint)
     }
 
     private fun Bitmap.encodeJpeg(quality: Int): ByteArray =

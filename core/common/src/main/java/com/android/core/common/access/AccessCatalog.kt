@@ -59,6 +59,12 @@ object AccessCatalog {
     // hours are reference data anyone signed in may look up. Only `manage:schedule` survives, and
     // the app has no schedule-editing surface to gate on it.
 
+    /**
+     * Adds, changes and deletes Libur and Kegiatan in the school calendar (KB SG-A-17, SG-141).
+     * Reading the calendar needs no grant, so the Kalender tile stays open to everybody.
+     */
+    val manageSchoolCalendar = Access("manage", "school-calendar")
+
     // Facility / room booking
     val createRoomBooking = Access("create", "room-booking")
 

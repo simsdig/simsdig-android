@@ -223,9 +223,19 @@ class SchoolSelectionViewModel(
         _uiState.update { it.copy(isLoading = false, errorMessage = message) }
     }
 
-    fun clearError() {
-        _uiState.update { it.copy(errorMessage = null) }
+    /**
+     * The message this screen was navigated to with — the session-expiry redirect's "Sesi telah
+     * berakhir, silakan login kembali". It takes the same line as any other error, but only once:
+     * the screen hands it over again after every recomposition of its arguments, and a message
+     * the user has already acted past must not come back on a rotation.
+     */
+    fun showArrivalMessage(message: String) {
+        if (arrivalMessageShown) return
+        arrivalMessageShown = true
+        showError(message)
     }
+
+    private var arrivalMessageShown = false
 
     /**
      * Waits for the browser to come back.
@@ -264,17 +274,15 @@ class SchoolSelectionViewModel(
     }
 
     /**
-     * The session exists from here on: the tokens are stored, so the school has to be stored with
-     * them before anything navigates. A relaunch reads that value back to know which host to talk
-     * to, and a session whose school was never written would send every request to the production
-     * placeholder.
+     * The session exists from here on: the school and the tokens are both stored, the school first
+     * (see [com.android.core.common.oauth.OAuthSessionManager.signIn]). What is left is pointing this
+     * process at it.
      *
      * The identity that follows is best effort. It fills in the name and the avatar the dashboard
      * opens with, but the sign-in is already complete, and a profile call that fails on a flaky
      * connection must not throw away a session the server has issued.
      */
     private suspend fun finishSignIn(baseUrl: String) {
-        withContext(NonCancellable) { sessionRepository.saveBaseUrl(baseUrl) }
         SchoolProvider.setCurrentBaseUrl(baseUrl)
 
         val synced = withContext(NonCancellable) { syncSessionUseCase() }

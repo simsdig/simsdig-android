@@ -8,13 +8,23 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -39,6 +49,18 @@ import com.android.core.designsystem.theme.Error
  * "99+" widen into a pill whose height is still that diameter, which is what a count badge should
  * do — the round ends stay round.
  *
+ * That rule is only as honest as the label's height, so the label carries a [TextStyle] of its own
+ * instead of a few overrides on the ambient one. Setting only `fontSize` left `lineHeight` to come
+ * from [androidx.compose.material3.LocalTextStyle] — 26sp under CoreAppTheme, from `bodyLarge` on
+ * the header and `titleLarge` inside a top app bar — and the line height, not the font, decided how
+ * tall the text measured: the badge that read as 16dp in the code was 26dp on the screen, 52dp with
+ * the system font at 2×, and covered the bell it was meant to mark (SG-60).
+ *
+ * The label follows the system font size only up to [maxFontScale]. The bell it sits on is a fixed
+ * 22dp icon, so a label that kept growing reached the icon's own size at the largest font (22.5dp at
+ * 2×) and covered it again. Past the cap the digit is still bold, white on red and larger than at
+ * the default scale, which is as much as a one- or two-character marker needs.
+ *
  * Nothing is drawn for a count of zero: a dot that is always lit stops meaning anything.
  *
  * Deliberately free of anything about where it sits — the white separating ring the bell needs
@@ -48,8 +70,9 @@ import com.android.core.designsystem.theme.Error
 fun NotificationCountBadge(
     count: Int,
     modifier: Modifier = Modifier,
-    minSize: Dp = 16.dp,
-    fontSize: TextUnit = 10.sp,
+    minSize: Dp = 14.dp,
+    fontSize: TextUnit = 9.sp,
+    maxFontScale: Float = 1.3f,
     containerColor: Color = Error,
     contentColor: Color = Color.White,
 ) {
@@ -61,38 +84,74 @@ fun NotificationCountBadge(
             // rather than the bare size of the text inside it.
             .clip(CircleShape)
             .background(containerColor)
-            .layout { measurable, constraints ->
-                // Measure the label unbounded from below: a minimum handed down by the parent must
-                // not be mistaken for the size of the text.
-                val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-
-                // The height is the diameter — never smaller than the floor, and it grows with the
-                // font scale. The width starts at that diameter, so one digit is square, and only
-                // widens when the label genuinely needs more room.
-                val diameter = maxOf(minSize.roundToPx(), placeable.height)
-                val width = maxOf(diameter, placeable.width)
-
-                layout(width, diameter) {
-                    placeable.place(
-                        x = (width - placeable.width) / 2,
-                        y = (diameter - placeable.height) / 2,
-                    )
-                }
-            },
+            .then(CircleBadgeLayout(minSize)),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            // Stops at 99+ so a busy inbox cannot push the header around.
-            text = if (count > 99) "99+" else count.toString(),
-            fontSize = fontSize,
-            fontWeight = FontWeight.Bold,
-            fontFamily = CustomFontFamily,
-            color = contentColor,
-            maxLines = 1,
-            // Keeps the two-character labels off the curve of the circle.
-            modifier = Modifier.padding(horizontal = 4.dp),
-        )
+        val density = LocalDensity.current
+        // Only the font scale is capped; the dp padding and the floor above stay as they are.
+        val labelDensity = Density(density.density, minOf(density.fontScale, maxFontScale))
+        CompositionLocalProvider(LocalDensity provides labelDensity) {
+            Text(
+                // Stops at 99+ so a busy inbox cannot push the header around.
+                text = if (count > 99) "99+" else count.toString(),
+                // No lineHeight, on purpose: the text is then exactly as tall as its glyphs, and the
+                // diameter above grows with the font scale rather than with whatever line height the
+                // surrounding text style happens to carry.
+                style = TextStyle(
+                    fontSize = fontSize,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = CustomFontFamily,
+                    color = contentColor,
+                ),
+                maxLines = 1,
+                // Keeps the two-character labels off the curve of the circle.
+                modifier = Modifier.padding(horizontal = 3.dp),
+            )
+        }
     }
+}
+
+/**
+ * Sizes the badge from its label: the height is the diameter — never smaller than [minSize], and it
+ * grows with the (capped) font scale — and the width starts at that diameter, so one digit is
+ * square and the badge only widens when the label genuinely needs more room.
+ *
+ * A class rather than `Modifier.layout { }` for the intrinsics. An intrinsic-width query runs a
+ * `layout { }` block against a placeholder child as tall as the height it was asked at, so the
+ * badge took that height as its diameter and reported itself as wide as the whole screen (SG-102):
+ * the Notifikasi top bar, which asks its title for its intrinsic width, then decided the actions
+ * never fit beside it. The intrinsics below come from the label's own natural height instead.
+ */
+private data class CircleBadgeLayout(private val minSize: Dp) : LayoutModifier {
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        // Measure the label unbounded from below: a minimum handed down by the parent must not be
+        // mistaken for the size of the text.
+        val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val diameter = maxOf(minSize.roundToPx(), placeable.height)
+        val width = maxOf(diameter, placeable.width)
+        return layout(width, diameter) {
+            placeable.place(
+                x = (width - placeable.width) / 2,
+                y = (diameter - placeable.height) / 2,
+            )
+        }
+    }
+
+    private fun IntrinsicMeasureScope.diameter(measurable: IntrinsicMeasurable): Int =
+        maxOf(minSize.roundToPx(), measurable.maxIntrinsicHeight(Constraints.Infinity))
+
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
+        maxOf(diameter(measurable), measurable.minIntrinsicWidth(Constraints.Infinity))
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
+        maxOf(diameter(measurable), measurable.maxIntrinsicWidth(Constraints.Infinity))
+
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
+        diameter(measurable)
+
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurable: IntrinsicMeasurable, width: Int): Int =
+        diameter(measurable)
 }
 
 // ============================================================================
@@ -111,8 +170,9 @@ private fun BadgeRow() {
         NotificationCountBadge(count = 3)
         NotificationCountBadge(count = 12)
         NotificationCountBadge(count = 128)
-        NotificationCountBadge(count = 3, minSize = 18.dp, fontSize = 11.sp)
-        NotificationCountBadge(count = 128, minSize = 18.dp, fontSize = 11.sp)
+        // The list-header size, one step up from the bell's default.
+        NotificationCountBadge(count = 3, minSize = 16.dp, fontSize = 10.sp)
+        NotificationCountBadge(count = 128, minSize = 16.dp, fontSize = 10.sp)
     }
 }
 

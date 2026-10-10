@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import androidx.annotation.ColorInt
+import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 
 /**
@@ -33,13 +35,24 @@ object CustomTabsLauncher {
      * the caller has to show something for. A device with no Custom Tabs provider is *not* that
      * case: [CustomTabsIntent] resolves to an ordinary `ACTION_VIEW`, so the default browser takes
      * it, and the explicit fallback below covers the rest.
+     *
+     * [toolbarColor] is the app theme's surface, resolved by the caller: the browser paints the
+     * toolbar from an ARGB int and picks its own light or dark glyphs to suit it, which is how the
+     * tab follows the theme without this object knowing which theme is on.
      */
-    fun open(context: Context, url: String): Boolean {
+    fun open(context: Context, url: String, @ColorInt toolbarColor: Int): Boolean {
         val uri = runCatching { Uri.parse(url) }.getOrNull() ?: return false
 
         val launched = runCatching {
             CustomTabsIntent.Builder()
-                .setShowTitle(true)
+                // Domain only, as the design has it: the page's own <title> would put a second
+                // line of text under the address for no gain.
+                .setShowTitle(false)
+                .setDefaultColorSchemeParams(
+                    CustomTabColorSchemeParams.Builder()
+                        .setToolbarColor(toolbarColor)
+                        .build()
+                )
                 // The user has to be able to read the school's domain to trust the page they are
                 // typing a password into, so the URL bar stays put.
                 .setUrlBarHidingEnabled(false)

@@ -2,6 +2,202 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 212
+Version Name : 2.2.0
+
+Release 2.2.0 — carrying versionCodes 188 to 211. Re-cut: the 196 cut never reached production, so this block replaces it as the release record. Left out: SG-207 (reverted in 207), SG-206, whose Beranda changes are not shown since that revert, and SG-216, which changes nothing in the app.
+
+- SG-108 Presensi follows the new attendance rules: the button says Masuk, Pulang, Belum waktunya, Sudah lewat or Sudah presensi from the server's schedule, a punch is accepted only inside the school zone, Izin, Sakit, Dinas Luar and Cuti are filed from the app with an evidence photo when the school asks for one and can be cancelled before their date, a punch made offline is sent later with its own time, and history and the recap show all seven statuses
+- SG-127 Presensi and its history follow the new design: a map with your position, a Masuk and Pulang timeline with the note and photo sent, an in-app camera with a retake when a photo is required, a month-by-month history with a status filter and a page per day, and dark mode throughout
+- SG-214 Presensi shows the map edge to edge behind a see-through top bar with the school zone outlined on it, and pulling the page down grows the map
+- SG-215 Pulling Presensi down refreshes it again after a normal pull, the map and cards move down with the spinner, and the spinner shows below the top bar
+- SG-217 At a school that allows Pulang without Masuk, someone who missed check-in sees Pulang and when it opens instead of being told Masuk opens at 06.00
+- SG-199 Presensi and the Riwayat Presensi months already opened can be opened offline from the copy saved the last time they loaded, and that copy is deleted on sign-out
+- SG-200 Presensi shows the whole week's attendance schedule, and offline it still shows a later day's windows from the saved week or says Libur with the holiday's name; the saved week is deleted on sign-out
+- SG-144 Kalender follows the new school calendar: a Libur or Kegiatan can span several days, the month starts on Senin with a red dot for Libur and a blue one for Kegiatan, and tapping a date opens its entries; holders of manage:school-calendar can add, change and delete entries and are asked to confirm when a change touches attendance on today or a past date
+- SG-203 Moving to another month in Kalender keeps the date you picked instead of selecting one for you, the "+" button opens on a date shown in the month on screen, and saving an entry keeps your selection when the entry covers it
+- SG-204 A calendar manager can rename a holiday that has already started, while its kind, dates and groups stay locked and it still cannot be deleted
+- SG-205 Tapping a holiday notification, or its row in Notifikasi, opens Kalender on the holiday's date, and the row shows a calendar icon
+- SG-163 Offline Presensi check-ins waiting to be sent, refused check-ins and the photo and note kept for each check-in are kept from one app update to the next
+- SG-213 A sign-in cut short by the phone closing the app can no longer leave the new school's session pointed at the school used before
+- SG-95 The sign-in screen follows the new onboarding design, with the school picker in a frosted card and every message shown under the Masuk button
+- SG-167 The app icon matches the iPhone app, a white S and dot on blue; the development build shows on the home screen as SIMSDIG Dev with a white icon and a blue S, so it can be told apart from the Play app at a glance
+- SG-94 Confirmation dialogs and dropdown menus sit on the app's own neutral grey instead of a purple-tinted default
+- SG-60 The unread-count badge on the Beranda bell and beside the Notifikasi title is a small marker again
+- SG-102 The Notifikasi top bar keeps its height and its title at the largest system font, with its actions behind a three-dot menu when they no longer fit
+
+========================================================
+
+Version Code : 211
+Version Name : 2.2.0
+
+- SG-217 At a school that allows Pulang without Masuk, someone who missed check-in sees Pulang and when it opens instead of being told Masuk opens at 06.00
+
+========================================================
+
+Version Code : 210
+Version Name : 2.2.0
+
+- SG-216 Docs: CLAUDE.md, three Claude rules and two skills point a Claude Code session at the SG knowledge base before it writes an issue, a commit or a pull request (nothing changes in the app)
+
+========================================================
+
+Version Code : 209
+Version Name : 2.2.0
+
+- SG-215 Pulling Presensi down refreshes it again after a normal pull, the map and cards move down with the spinner, and the spinner shows below the top bar
+
+========================================================
+
+Version Code : 208
+Version Name : 2.2.0
+
+- SG-214 Presensi shows the map edge to edge behind a see-through top bar with the school zone outlined on it, and pulling the page down grows the map
+
+========================================================
+
+Version Code : 207
+Version Name : 2.2.0
+
+- Beranda is back on the previous layout
+
+========================================================
+
+Version Code : 206
+Version Name : 2.2.0
+
+- SG-167 The app icon matches the iPhone app, a white S and dot on blue; the development build shows on the home screen as SIMSDIG Dev with a white icon and a blue S, so it can be told apart from the Play app at a glance
+
+========================================================
+
+Version Code : 205
+Version Name : 2.2.0
+
+- SG-206 Beranda's agenda names today's holiday in place of the lessons and lists the day's Kegiatan, and after a Masuk made offline the Presensi card moves on to Pulang instead of offering Masuk again
+
+========================================================
+
+Version Code : 204
+Version Name : 2.2.0
+
+- SG-200 Presensi shows the whole week's attendance schedule, and offline it still shows a later day's windows from the saved week or says Libur with the holiday's name; the saved week is deleted on sign-out
+
+========================================================
+
+Version Code : 203
+Version Name : 2.2.0
+
+- SG-199 Presensi and the Riwayat Presensi months already opened can be opened offline from the copy saved the last time they loaded, and that copy is deleted on sign-out
+
+========================================================
+
+Version Code : 202
+Version Name : 2.2.0
+
+- SG-207 Beranda follows the new Home design: a header that shrinks as you scroll, one Hari ini card with the date, status, Masuk and Pulang times, the Presensi button and today's agenda, eight main services with Lihat semua opening every service you can use, and a single Pengumuman card, in light and dark mode
+
+========================================================
+
+Version Code : 201
+Version Name : 2.2.0
+
+- SG-205 Tapping a holiday notification, or its row in Notifikasi, opens Kalender on the holiday's date, and the row shows a calendar icon
+
+========================================================
+
+Version Code : 200
+Version Name : 2.2.0
+
+- SG-204 A calendar manager can rename a holiday that has already started, while its kind, dates and groups stay locked and it still cannot be deleted
+
+========================================================
+
+Version Code : 199
+Version Name : 2.2.0
+
+- SG-203 Moving to another month in Kalender keeps the date you picked instead of selecting one for you, the "+" button opens on a date shown in the month on screen, and saving an entry keeps your selection when the entry covers it
+
+========================================================
+
+Version Code : 197
+Version Name : 2.2.0
+
+- SG-213 A sign-in cut short by the phone closing the app can no longer leave the new school's session pointed at the school used before
+
+========================================================
+
+Version Code : 196
+Version Name : 2.2.0
+
+Release 2.2.0 — carrying versionCodes 188 to 195.
+
+- SG-108 Presensi follows the new attendance rules: the button says Masuk, Pulang, Belum waktunya, Sudah lewat or Sudah presensi from the server's schedule, a punch is accepted only inside the school zone, Izin, Sakit, Dinas Luar and Cuti are filed from the app with an evidence photo when the school asks for one and can be cancelled before their date, a punch made offline is sent later with its own time, and history and the recap show all seven statuses
+- SG-127 Presensi and its history follow the new design: a map with your position, a Masuk and Pulang timeline with the note and photo sent, an in-app camera with a retake when a photo is required, a month-by-month history with a status filter and a page per day, and dark mode throughout
+- SG-144 Kalender follows the new school calendar: a Libur or Kegiatan can span several days, the month starts on Senin with a red dot for Libur and a blue one for Kegiatan, and tapping a date opens its entries; holders of manage:school-calendar can add, change and delete entries and are asked to confirm when a change touches attendance on today or a past date
+- SG-163 Offline Presensi check-ins waiting to be sent, refused check-ins and the photo and note kept for each check-in are kept from one app update to the next
+- SG-95 The sign-in screen follows the new onboarding design, with the school picker in a frosted card and every message shown under the Masuk button
+- SG-94 Confirmation dialogs and dropdown menus sit on the app's own neutral grey instead of a purple-tinted default
+- SG-60 The unread-count badge on the Beranda bell and beside the Notifikasi title is a small marker again
+- SG-102 The Notifikasi top bar keeps its height and its title at the largest system font, with its actions behind a three-dot menu when they no longer fit
+
+========================================================
+
+Version Code : 195
+Version Name : 2.1.2
+
+- SG-163 Offline Presensi check-ins waiting to be sent, refused check-ins and the photo and note kept for each check-in are kept from one app update to the next instead of being lost; what earlier builds saved cannot be read back
+
+========================================================
+
+Version Code : 194
+Version Name : 2.1.2
+
+- SG-144 Kalender follows the new school calendar: a Libur or Kegiatan can span several days and shows on every date it covers, the month starts on Senin with a red dot for Libur and a blue one for Kegiatan, Hari ini jumps back to today, and tapping a date with entries opens a window listing each one with its kind, its dates and who a Libur applies to; holders of manage:school-calendar can add, change and delete entries from the phone, aim a Libur at Semua or at chosen attendance groups, and are asked to confirm when a change deletes or recomputes attendance on today or a past date; a Libur that has already started can no longer be changed or deleted from the app
+
+========================================================
+
+Version Code : 193
+Version Name : 2.1.2
+
+- SG-127 Presensi and its history follow the new design: a map with your position, the date, a Masuk and Pulang timeline with the note and photo sent, and one button that says what to do next or why it is off; a schedule that requires a photo takes it in an in-app camera with a retake; location, a denied permission and precise location off are asked for over the screen; outside the school zone the button becomes Tidak bisa hadir, which opens the report as a sheet; a declared Izin, Sakit, Dinas Luar or Cuti shows its dates and the photo filed with it, and can be cancelled from the screen; a punch made offline shows greyed until it is sent; a refused punch is explained in a dialog; history lists a month at a time with a month picker and a status filter, and each day opens its own detail page; every screen follows dark mode
+
+========================================================
+
+Version Code : 192
+Version Name : 2.1.2
+
+- SG-108 Presensi follows the new attendance rules: the button reads Masuk, Pulang, Belum waktunya, Sudah lewat or Sudah presensi from the server's range, a day with no schedule shows no button, a day with two shifts lists both, and a punch is refused from outside the school zone at either gate; the punch photo carries the date, the time and the coordinates in its bottom corner; Izin for one day and Sakit, Dinas Luar or Cuti over a range are filed from a new Tidak Bisa Hadir screen with an evidence photo when the school asks for one, and a filing can be cancelled until its date arrives; a punch made offline is sent later with its own time, marked offline and marked suspicious when the phone clock was changed; the periodic tap is asked for and sent once the server provides its interval; the punch reminder opens the Presensi screen; history and the monthly recap show Hadir, Dinas Luar, Dispensasi, Cuti, Izin, Sakit and Alfa separately; Presensi is shown only to accounts holding submit:attendance
+
+========================================================
+
+Version Code : 191
+Version Name : 2.1.2
+
+- SG-102 The Notifikasi top bar keeps its normal height and its title at the largest system font; the Tandai semua and Kosongkan actions move behind a three-dot menu when they no longer fit beside the title
+
+========================================================
+
+Version Code : 190
+Version Name : 2.1.2
+
+- SG-60 The unread-count badge on the Beranda bell and beside the Notifikasi title is a small marker again: a single digit is a 14dp circle on the corner of the 22dp bell instead of a 26dp disc that hid it, two or more digits widen into a slimmer pill of the same height, and at the largest system font the badge grows only slightly so the bell stays visible
+
+========================================================
+
+Version Code : 189
+Version Name : 2.1.2
+
+- SG-95 The sign-in screen follows the new onboarding design: blue shapes behind a frosted card, a school picker with the school's logo, a pill-shaped Masuk button that is greyed out until a school is chosen and shows a spinner in place of its label while signing in, and every message on one line under the button instead of a toast; the school list sheet puts the search under its title, and the browser tab's toolbar takes the app's own surface colour
+
+========================================================
+
+Version Code : 188
+Version Name : 2.1.2
+
+- SG-94 Confirmation dialogs and dropdown menus sit on the app's own neutral grey instead of a purple-tinted Material default; the design system gains the tokens the new sign-in screen is built on
+
+========================================================
+
 Version Code : 187
 Version Name : 2.1.2
 

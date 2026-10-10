@@ -34,8 +34,9 @@ val sessionModule = module {
     factory { SyncSessionUseCase(get(), get()) }
 
     // The PushTokenLifecycle comes from :core:notification's `notificationModule`, which is the only
-    // module that binds it — resolved at runtime, like the Retrofit below.
-    factory { SignOutUseCase(get(), get(), get()) }
+    // module that binds it — resolved at runtime, like the Retrofit below. The cleanups are every
+    // SignOutCleanup a feature module binds (attendance's offline copies, SG-199); none is an error.
+    factory { SignOutUseCase(get(), get(), get(), getAll()) }
 
     // Self-service change password, on Core's own route (SG-11) and therefore on the ordinary
     // authenticated client — see ChangePasswordApiService.
