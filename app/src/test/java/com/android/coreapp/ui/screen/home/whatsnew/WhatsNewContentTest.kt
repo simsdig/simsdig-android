@@ -47,6 +47,20 @@ class WhatsNewContentTest {
     }
 
     /**
+     * 2.2.0 reached production as 213, which already marked itself seen on every phone, so its note
+     * has to sit on the code that carries it next (SG-220) — and not on the cut's 212 or on 213.
+     */
+    @Test
+    fun `the 2_2_0 note is keyed by the version code that reaches production`() {
+        val release = WhatsNewContent.forVersion(215)
+
+        assertEquals("2.2.0", release!!.versionName)
+        assertEquals(5, release.highlights.size)
+        assertNull(WhatsNewContent.forVersion(212))
+        assertNull(WhatsNewContent.forVersion(213))
+    }
+
+    /**
      * A release with no entry announces nothing, and says so by answering null rather than by
      * raising anything — which is what makes "only releases we explicitly mark" work without a
      * second flag to keep in sync.
