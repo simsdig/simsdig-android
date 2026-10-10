@@ -1,9 +1,10 @@
 Pembaruan v2.2.0
 
-• Presensi tampil baru: peta lokasi, kamera di dalam aplikasi, dan riwayat per bulan
+• Presensi tampil baru: peta sekolah, kamera di dalam aplikasi, dan riwayat per bulan
 • Izin, Sakit, Dinas Luar, dan Cuti bisa diajukan langsung dari Presensi
-• Presensi saat offline dikirim otomatis dengan jam aslinya
+• Presensi bisa dibuka saat offline, dan presensi offline dikirim otomatis dengan jam aslinya
+• Jadwal presensi seminggu dan hari libur tampil di Presensi
 • Kalender sekolah baru: libur dan kegiatan beberapa hari, ketuk tanggal untuk detailnya
-• Halaman masuk baru dan tanda notifikasi yang lebih rapi
+• Ikon aplikasi dan halaman masuk baru
 
 Terima kasih sudah memakai SIMSDIG!

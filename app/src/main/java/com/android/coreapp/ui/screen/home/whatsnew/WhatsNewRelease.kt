@@ -60,16 +60,18 @@ object WhatsNewContent {
                 "Surat: nama Anda otomatis terisi pertama pada \"Nama dalam Surat\"."
             )
         ),
-        // The versionCode of the 2.2.0 cut, added in the cut commit itself - see 187.
+        // The versionCode of the 2.2.0 re-cut, added in the cut commit itself - see 187. 2.2.0 was
+        // first cut as 196, which never reached production, so its note moved here with it.
         WhatsNewRelease(
-            versionCode = 196,
+            versionCode = 212,
             versionName = "2.2.0",
             title = "Ada yang baru di SIMSDIG",
             highlights = listOf(
-                "Presensi tampil baru: peta lokasi Anda, foto langsung dari kamera aplikasi, dan riwayat per bulan.",
+                "Presensi tampil baru: peta sekolah, foto langsung dari kamera aplikasi, dan riwayat per bulan.",
                 "Tidak bisa hadir? Ajukan Izin atau Sakit langsung dari halaman Presensi.",
+                "Presensi dan riwayatnya tetap bisa dibuka tanpa internet, dan presensi offline dikirim otomatis.",
                 "Kalender sekolah menampilkan libur dan kegiatan yang berlangsung beberapa hari; ketuk tanggal untuk melihat detailnya.",
-                "Halaman masuk tampil baru, dan tanda notifikasi di lonceng lebih rapi."
+                "Ikon aplikasi dan halaman masuk tampil baru."
             )
         )
     ).associateBy { it.versionCode }
