@@ -2,10 +2,17 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
-Version Code : 210
+Version Code : 211
 Version Name : 2.2.0
 
 - SG-217 At a school that allows Pulang without Masuk, someone who missed check-in sees Pulang and when it opens instead of being told Masuk opens at 06.00
+
+========================================================
+
+Version Code : 210
+Version Name : 2.2.0
+
+- SG-216 Docs: CLAUDE.md, three Claude rules and two skills point a Claude Code session at the SG knowledge base before it writes an issue, a commit or a pull request (nothing changes in the app)
 
 ========================================================
 

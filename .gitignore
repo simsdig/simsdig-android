@@ -17,9 +17,10 @@ local.properties
 .idea
 .kotlin
 
-# AI / Agent Context
+# AI / Agent Context. CLAUDE.md and .claude/ are committed; only the per-machine settings stay out.
 GEMINI.md
-CLAUDE.md
+.claude/settings.local.json
+.claude/worktrees/
 .context/
 .gemini/
 .github/copilot-instructions.md
