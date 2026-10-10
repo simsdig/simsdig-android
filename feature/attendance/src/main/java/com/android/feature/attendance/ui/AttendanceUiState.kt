@@ -13,6 +13,7 @@ import com.android.feature.attendance.domain.model.AttendanceWeek
 import com.android.feature.attendance.domain.model.PhotoPolicy
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SubmittableStatus
+import com.android.feature.attendance.domain.usecase.OfflineDay
 import com.android.feature.attendance.domain.usecase.PeriodicPeriod
 import com.android.feature.attendance.domain.usecase.PeriodicTapSchedule
 
@@ -246,6 +247,20 @@ data class AttendanceUiState(
      */
     val isCheckOutMode: Boolean
         get() = hasClockedIn || (!hasClockedOut && hasEnteredClockOutPeriod)
+
+    /**
+     * Whether the gate left before any arrival is the departure: the school settles a missed check-in
+     * through the departure alone and check-in has closed. Core's `resolveSlotState` takes the
+     * departure leg on the same condition, so a NOT_OPEN or CLOSED it sends then is the departure's,
+     * not the arrival's (SG-217).
+     */
+    val isDepartureWithoutArrival: Boolean
+        get() {
+            val slot = activeSlot ?: return false
+            if (config?.allowCheckOutWithoutCheckIn != true || !slot.requiresCheckOut || nowSecondOfDay < 0) return false
+            val checkInCloses = OfflineDay.minutesOf(slot.window.checkInCloseAt) ?: return false
+            return nowSecondOfDay / 60 > checkInCloses
+        }
 
     /**
      * Nothing left to do today. The action bar and the requirement checklist both read this, so the

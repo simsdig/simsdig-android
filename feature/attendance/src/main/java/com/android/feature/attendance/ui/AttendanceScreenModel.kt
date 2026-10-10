@@ -138,7 +138,7 @@ internal object AttendancePresenter {
         // The arrival is past once the day has moved on to the departure without one (Figma
         // "Missed check-in"): its marker greys out even though no time was recorded.
         val arrivalPast = hasArrival || slot?.state == SlotState.CHECK_OUT || slot?.state == SlotState.DONE ||
-            (slot?.state == SlotState.CLOSED && state.hasEnteredClockOutPeriod)
+            (slot?.state == SlotState.CLOSED && state.hasEnteredClockOutPeriod) || state.isDepartureWithoutArrival
 
         val masuk = TimelineRowUi(
             label = "Masuk",
@@ -201,7 +201,7 @@ internal object AttendancePresenter {
 
         val hasArrival = state.hasClockedIn || state.queuedCheckIn != null
         val busy = state.isSubmitting || state.isPeriodicSubmitting
-        val arrivalGate = !hasArrival && slot?.state != SlotState.CHECK_OUT
+        val arrivalGate = !hasArrival && slot?.state != SlotState.CHECK_OUT && !state.isDepartureWithoutArrival
         val gateLabel = if (arrivalGate) "Masuk" else "Pulang"
         val gateIntent = if (arrivalGate) ActionIntent.CHECK_IN else ActionIntent.CHECK_OUT
 
