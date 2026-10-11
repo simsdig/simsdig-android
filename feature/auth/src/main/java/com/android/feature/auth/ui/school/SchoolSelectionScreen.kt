@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.navigation.NavController
 import com.android.core.designsystem.theme.SurfaceContainerLow
 import com.android.feature.auth.navigation.AuthRoutes
-import com.android.feature.auth.oauth.CustomTabsLauncher
+import com.android.feature.auth.oauth.rememberCustomTabsLauncher
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
@@ -27,6 +27,8 @@ fun SchoolSelectionScreen(
     // Resolved here, in the theme, because the Custom Tab's toolbar is painted by the browser from
     // an ARGB int: it has no theme of its own to read the token from.
     val browserToolbarColor = SurfaceContainerLow.toArgb()
+    // Bound to the browser while this screen is shown, so the tab opens with a session (SG-222).
+    val signInBrowser = rememberCustomTabsLauncher()
 
     // The message this screen was sent with - "Sesi telah berakhir..." from the session redirect.
     // It takes the same line under the button as every other message, and the ViewModel shows it
@@ -48,7 +50,7 @@ fun SchoolSelectionScreen(
                 // saying anything about: a device without a Custom Tabs provider still gets its
                 // default browser, and one that closes the tab simply comes back to this screen.
                 is SchoolSelectionEffect.OpenSignInPage -> {
-                    if (!CustomTabsLauncher.open(context, effect.url, browserToolbarColor)) {
+                    if (!signInBrowser.open(context, effect.url, browserToolbarColor)) {
                         viewModel.showError("Tidak ada browser untuk membuka halaman masuk")
                     }
                 }
