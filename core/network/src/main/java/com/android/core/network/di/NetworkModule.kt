@@ -204,14 +204,19 @@ val networkModule = module {
 /**
  * Connect budget of [schoolDirectoryOkHttpClient] for each address of the central host (SG-223).
  *
- * The central host is behind Cloudflare, which answers its name with two IPv4 addresses. OkHttp 4
- * tries a host's addresses one after the other and gives each the whole connect timeout, so a
- * network that cannot reach the first one kept the picker on its spinner for the full 30 seconds
- * before the second, working address was tried. A connect to Cloudflare takes about 100 ms, and
- * 5 seconds still leaves a slow mobile network three SYNs, so this is what an unreachable address
- * costs now.
+ * The central host is behind Cloudflare, which answers its name with two IPv4 and two IPv6
+ * addresses. OkHttp 4 tries a host's addresses one after the other in the order DNS gave them, and
+ * gives each the whole connect timeout, so a network that could not reach the first one kept the
+ * picker on its spinner for the full 30 seconds before the next address was tried. A connect to
+ * Cloudflare takes about 100 ms, and 5 seconds still leaves a slow mobile network three SYNs, so
+ * this is what each unreachable address costs now: 5 seconds for one, 10 for a broken IPv6 path
+ * that puts both AAAA addresses first.
+ *
+ * The price is a TCP handshake slower than 5 seconds, on a very poor 2G signal, which now fails
+ * every address and shows the picker's connection error with its retry, where 30 seconds might
+ * still have got through.
  */
-internal const val SCHOOL_DIRECTORY_CONNECT_TIMEOUT_SECONDS = 5L
+private const val SCHOOL_DIRECTORY_CONNECT_TIMEOUT_SECONDS = 5L
 
 /**
  * The client for the central host that lists the schools (SG-4). Built here rather than inside the

@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Proxy
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketAddress
@@ -17,7 +18,7 @@ import javax.net.SocketFactory
 import kotlin.concurrent.thread
 
 /**
- * The central host answers its name with two Cloudflare addresses, and OkHttp 4 tries them one
+ * The central host answers its name with four Cloudflare addresses, and OkHttp 4 tries them one
  * after the other with the whole connect timeout each (SG-223). A network that cannot reach the
  * first one used to hold the school picker on its spinner for 30 seconds.
  *
@@ -45,13 +46,15 @@ class SchoolDirectoryOkHttpClientTest {
                 override fun lookup(hostname: String) = listOf(UNREACHABLE, InetAddress.getLoopbackAddress())
             })
             .socketFactory(UnreachableFirstSocketFactory())
+            // Straight to the fake addresses, whatever proxy the test JVM was started with.
+            .proxy(Proxy.NO_PROXY)
             .build()
 
-        val response = client.newCall(
+        val code = client.newCall(
             Request.Builder().url("http://$HOST:${server.localPort}/schools").build()
-        ).execute()
+        ).execute().use { it.code }
 
-        assertEquals("the list comes from the second address", 200, response.code)
+        assertEquals("the list comes from the second address", 200, code)
         assertEquals("the address that never answers is tried once", 1, connectTimeouts.size)
         assertTrue(
             "it may hold the picker for ${connectTimeouts.single()} ms, at most 5000",
@@ -65,10 +68,11 @@ class SchoolDirectoryOkHttpClientTest {
             server.accept().use { socket ->
                 val reader = socket.getInputStream().bufferedReader()
                 while (reader.readLine().orEmpty().isNotEmpty()) Unit
-                socket.getOutputStream().write(
-                    "HTTP/1.1 200 OK\r\nContent-Length: ${body.length}\r\nConnection: close\r\n\r\n$body"
-                        .toByteArray()
-                )
+                val bytes = body.toByteArray()
+                socket.getOutputStream().apply {
+                    write("HTTP/1.1 200 OK\r\nContent-Length: ${bytes.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                    write(bytes)
+                }
             }
         }
     }
