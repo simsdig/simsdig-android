@@ -60,10 +60,12 @@ object WhatsNewContent {
                 "Surat: nama Anda otomatis terisi pertama pada \"Nama dalam Surat\"."
             )
         ),
-        // The versionCode of the 2.2.0 re-cut, added in the cut commit itself - see 187. 2.2.0 was
-        // first cut as 196, which never reached production, so its note moved here with it.
+        // The versionCode that carries 2.2.0 to production, which is not the cut's. Play promotes
+        // whatever bundle is active on alpha, so production got 196 named "2.2.0 (212)" and then
+        // 213 named "2.2.0 (214)"; neither matched the cut's 212, and every user on 213 already has
+        // 213 marked seen (SG-220). Key it on the code Play Console shows under Produksi.
         WhatsNewRelease(
-            versionCode = 212,
+            versionCode = 215,
             versionName = "2.2.0",
             title = "Ada yang baru di SIMSDIG",
             highlights = listOf(
