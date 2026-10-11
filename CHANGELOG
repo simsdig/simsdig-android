@@ -2,6 +2,16 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 218
+Version Name : 2.2.1
+
+Release 2.2.1 — carrying versionCodes 216 to 217. Production had 2.2.0 (215).
+
+- SG-222 Signing in opens the school's page in Chrome whenever it is installed, even when another browser is the default, and comes back to the app after a slow sign-in instead of stopping on "Lanjutkan di aplikasi SIMSDIG"
+- SG-223 Pilih sekolah shows the school list within a few seconds on a network that cannot reach some of the central host's addresses, instead of a spinner for 30 seconds per address
+
+========================================================
+
 Version Code : 217
 Version Name : 2.2.0
 
