@@ -376,6 +376,16 @@ class FakeUserRepository(private val journal: Journal) : UserRepository {
         throw UnsupportedOperationException("the auth screens never clear the user cache")
 }
 
+/** The browser Vivo ships, which offers no Custom Tabs: what SG-222's phone signed in with. */
+const val VIVO_BROWSER = "com.vivo.browser"
+
+/** Two browsers that do offer Custom Tabs, for the sign-in browser choice. */
+const val FIREFOX = "org.mozilla.firefox"
+const val SAMSUNG_INTERNET = "com.sec.android.app.sbrowser"
+
+/** What a web link resolves to when no default browser is set: the system chooser, in `android`. */
+const val SYSTEM_CHOOSER = "android"
+
 /** One school as the central host lists it, base URL already normalised by the repository. */
 fun directorySchool(
     npsn: String = "30401066",

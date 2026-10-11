@@ -19,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.net.toUri
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -57,7 +56,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class CustomTabsLauncher(private val appContext: Context) {
 
     private var connection: SessionConnection? = null
-    private val session = MutableStateFlow<CustomTabsSession?>(null)
+    private val session = MutableStateFlow<SessionState>(SessionState.Waiting)
 
     /** Binds to the browser [open] would use, unless it is bound to it already. */
     fun connect() {
@@ -67,7 +66,7 @@ internal class CustomTabsLauncher(private val appContext: Context) {
     fun disconnect() {
         connection?.let { runCatching { appContext.unbindService(it) } }
         connection = null
-        session.value = null
+        session.value = SessionState.Waiting
     }
 
     /**
@@ -77,7 +76,8 @@ internal class CustomTabsLauncher(private val appContext: Context) {
      * covers the rest.
      *
      * Waits up to [SESSION_WAIT_MILLIS] for the session when the browser has only just been bound,
-     * and opens the tab without one after that rather than leave the user waiting on the button.
+     * and opens the tab without one after that, or at once when the binding is known to be dead,
+     * rather than leave the user waiting on the button.
      *
      * [toolbarColor] is the app theme's surface, resolved by the caller: the browser paints the
      * toolbar from an ARGB int and picks its own light or dark glyphs to suit it, which is how the
@@ -87,7 +87,9 @@ internal class CustomTabsLauncher(private val appContext: Context) {
         val uri = runCatching { url.toUri() }.getOrNull() ?: return false
         val browser = chooseBrowser()
         val tabSession = if (connectTo(browser)) {
-            withTimeoutOrNull(SESSION_WAIT_MILLIS) { session.filterNotNull().first() }
+            withTimeoutOrNull(SESSION_WAIT_MILLIS) {
+                (session.first { it != SessionState.Waiting } as? SessionState.Ready)?.session
+            }
         } else {
             null
         }
@@ -111,8 +113,8 @@ internal class CustomTabsLauncher(private val appContext: Context) {
                 .build()
                 .apply {
                     // A session already names its browser. Without one the system would pick the
-                    // default browser, so the chosen one is named here as well.
-                    if (browser != null) intent.setPackage(browser)
+                    // default browser, so the chosen one is named here instead.
+                    if (tabSession == null && browser != null) intent.setPackage(browser)
                     if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 .launchUrl(context, uri)
@@ -185,18 +187,21 @@ internal class CustomTabsLauncher(private val appContext: Context) {
             // Starts the browser's process early, so the tab opens without a cold start.
             client.warmup(0L)
             session.value = client.newSession(null)
+                ?.let(SessionState::Ready)
+                ?: SessionState.Unavailable
         }
 
         // The browser's process died. Android binds again by itself once the service restarts, and
         // that connect brings a fresh session; until then the old one is no use.
         override fun onServiceDisconnected(name: ComponentName) {
-            if (connection === this) session.value = null
+            if (connection === this) session.value = SessionState.Waiting
         }
 
-        // The browser was force-stopped, updated or disabled.
+        // The browser was force-stopped, updated or disabled. No session is coming from this
+        // binding, so a tap waiting on one is let go at once.
         override fun onBindingDied(name: ComponentName) {
             isDead = true
-            if (connection === this) session.value = null
+            if (connection === this) session.value = SessionState.Unavailable
         }
 
         // The browser declared the service but returned nothing to bind to.
@@ -205,11 +210,25 @@ internal class CustomTabsLauncher(private val appContext: Context) {
         }
     }
 
+    /** Where the session of the current binding stands. */
+    private sealed interface SessionState {
+        /** Bound, or about to be bound again after the browser's process died. */
+        data object Waiting : SessionState
+
+        class Ready(val session: CustomTabsSession) : SessionState
+
+        /** The binding is dead or the browser refused a session: none is coming. */
+        data object Unavailable : SessionState
+    }
+
     private companion object {
         const val TAG = "CustomTabsLauncher"
 
-        /** Long enough for a bind to an already-running browser, short enough not to feel stuck. */
-        const val SESSION_WAIT_MILLIS = 1_500L
+        /**
+         * Long enough for a browser that a low-memory phone has just killed to start again, which
+         * the sign-in needs the session for. The Masuk button shows its spinner meanwhile.
+         */
+        const val SESSION_WAIT_MILLIS = 3_000L
     }
 }
 

@@ -1,20 +1,20 @@
 package com.android.feature.auth.oauth
 
+import com.android.feature.auth.FIREFOX
+import com.android.feature.auth.SAMSUNG_INTERNET
+import com.android.feature.auth.SYSTEM_CHOOSER
+import com.android.feature.auth.VIVO_BROWSER
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class SignInBrowserTest {
 
-    private val vivoBrowser = "com.vivo.browser"
-    private val firefox = "org.mozilla.firefox"
-    private val samsungInternet = "com.sec.android.app.sbrowser"
-
     @Test
     fun `chrome is chosen over a default browser that also offers custom tabs`() {
         val chosen = chooseSignInBrowser(
-            customTabsProviders = listOf(firefox, CHROME_PACKAGE),
-            defaultBrowser = firefox
+            customTabsProviders = listOf(FIREFOX, CHROME_PACKAGE),
+            defaultBrowser = FIREFOX
         )
 
         assertEquals(CHROME_PACKAGE, chosen)
@@ -24,7 +24,7 @@ class SignInBrowserTest {
     fun `chrome is chosen when the default browser cannot host a custom tab`() {
         val chosen = chooseSignInBrowser(
             customTabsProviders = listOf(CHROME_PACKAGE),
-            defaultBrowser = vivoBrowser
+            defaultBrowser = VIVO_BROWSER
         )
 
         assertEquals(CHROME_PACKAGE, chosen)
@@ -33,38 +33,38 @@ class SignInBrowserTest {
     @Test
     fun `without chrome the default browser is chosen when it offers custom tabs`() {
         val chosen = chooseSignInBrowser(
-            customTabsProviders = listOf(samsungInternet, firefox),
-            defaultBrowser = firefox
+            customTabsProviders = listOf(SAMSUNG_INTERNET, FIREFOX),
+            defaultBrowser = FIREFOX
         )
 
-        assertEquals(firefox, chosen)
+        assertEquals(FIREFOX, chosen)
     }
 
     @Test
-    fun `without chrome the first provider is chosen when the default browser offers none`() {
+    fun `without chrome another provider is not picked for a default browser that offers none`() {
         val chosen = chooseSignInBrowser(
-            customTabsProviders = listOf(samsungInternet, firefox),
-            defaultBrowser = vivoBrowser
+            customTabsProviders = listOf(SAMSUNG_INTERNET, FIREFOX),
+            defaultBrowser = VIVO_BROWSER
         )
 
-        assertEquals(samsungInternet, chosen)
+        assertNull("the password page goes to the browser the user picked, as a plain link", chosen)
     }
 
     @Test
-    fun `without chrome the first provider is chosen when no default browser is set`() {
+    fun `without chrome or a default browser no provider is picked, so the system chooser asks`() {
         val chosen = chooseSignInBrowser(
-            customTabsProviders = listOf(firefox, samsungInternet),
-            defaultBrowser = null
+            customTabsProviders = listOf(FIREFOX, SAMSUNG_INTERNET),
+            defaultBrowser = SYSTEM_CHOOSER
         )
 
-        assertEquals(firefox, chosen)
+        assertNull(chosen)
     }
 
     @Test
-    fun `nothing is chosen when no browser offers custom tabs, so the page goes out as a plain link`() {
+    fun `nothing is chosen when nothing resolves a web link at all`() {
         val chosen = chooseSignInBrowser(
             customTabsProviders = emptyList(),
-            defaultBrowser = vivoBrowser
+            defaultBrowser = null
         )
 
         assertNull(chosen)

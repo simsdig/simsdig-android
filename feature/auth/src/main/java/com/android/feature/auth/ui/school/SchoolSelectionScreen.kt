@@ -50,7 +50,9 @@ fun SchoolSelectionScreen(
                 // saying anything about: a device without a Custom Tabs provider still gets its
                 // default browser, and one that closes the tab simply comes back to this screen.
                 is SchoolSelectionEffect.OpenSignInPage -> {
-                    if (!signInBrowser.open(context, effect.url, browserToolbarColor)) {
+                    if (signInBrowser.open(context, effect.url, browserToolbarColor)) {
+                        viewModel.onSignInPageOpened()
+                    } else {
                         viewModel.showError("Tidak ada browser untuk membuka halaman masuk")
                     }
                 }
