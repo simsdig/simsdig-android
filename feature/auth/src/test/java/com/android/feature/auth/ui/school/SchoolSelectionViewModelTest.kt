@@ -417,6 +417,37 @@ class SchoolSelectionViewModelTest {
         assertTrue("the verifier has to outlive the process — the log reads $journal", savedAt < openedAt)
     }
 
+    /**
+     * Choosing and binding the browser can take a moment (SG-222). A button that is live again in
+     * that moment invites a second tap, whose authorization would replace the one the first tab is
+     * about to carry, so the spinner holds until the screen says the tab is up.
+     */
+    @Test
+    fun `the spinner holds until the screen reports the tab open`() = runTest {
+        val vm = startedViewModel()
+        record(vm.effect, journal)
+        vm.selectSchool(theSchool(vm))
+
+        vm.signIn()
+        advanceUntilIdle()
+        assertTrue("the browser has not been opened yet", vm.uiState.value.isLoading)
+
+        vm.onSignInPageOpened()
+
+        assertFalse(vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `with no screen to open the tab the spinner does not hang`() = runTest {
+        val vm = startedViewModel()
+        vm.selectSchool(theSchool(vm))
+
+        vm.signIn()
+        advanceUntilIdle()
+
+        assertFalse("nothing will report back on a tab nobody was asked to open", vm.uiState.value.isLoading)
+    }
+
     @Test
     fun `signing in without a school opens nothing and asks for one`() = runTest {
         val vm = startedViewModel()

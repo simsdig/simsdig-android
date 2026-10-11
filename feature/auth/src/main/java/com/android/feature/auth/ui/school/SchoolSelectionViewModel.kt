@@ -186,9 +186,12 @@ class SchoolSelectionViewModel(
      * Opens the school's own sign-in page in the browser.
      *
      * [SchoolProvider] is pointed at the school first, because reading its discovery document is
-     * itself a request to that host. The spinner is dropped as soon as the browser has the URL:
-     * from there the user is in the browser, and a user who backs out of it must come back to a
-     * screen they can use rather than to a spinner that never ends.
+     * itself a request to that host. The spinner stays until the screen reports the tab open
+     * ([onSignInPageOpened]) or not ([showError]): choosing and binding the browser can take a
+     * moment, and a button that is live again meanwhile invites a second tap, whose authorization
+     * would replace the one the first tab is about to carry (SG-222). It is dropped as soon as the
+     * tab is up, because a user who backs out of the browser must come back to a screen they can
+     * use rather than to a spinner that never ends.
      */
     fun signIn() {
         val school = _uiState.value.selectedSchool
@@ -204,8 +207,11 @@ class SchoolSelectionViewModel(
 
             when (val request = startSignInUseCase(school.baseUrl)) {
                 is Resource.Success -> {
-                    _uiState.update { it.copy(isLoading = false) }
-                    request.data?.let { _effect.trySend(SchoolSelectionEffect.OpenSignInPage(it)) }
+                    val handedOver = request.data
+                        ?.let { _effect.trySend(SchoolSelectionEffect.OpenSignInPage(it)).isSuccess }
+                        ?: false
+                    // Nobody will report back on a tab that was never asked for.
+                    if (!handedOver) _uiState.update { it.copy(isLoading = false) }
                 }
 
                 else -> {
@@ -216,6 +222,11 @@ class SchoolSelectionViewModel(
                 }
             }
         }
+    }
+
+    /** The browser has the sign-in page, so the user is there now and the button is theirs again. */
+    fun onSignInPageOpened() {
+        _uiState.update { it.copy(isLoading = false) }
     }
 
     /** Surfaces an error raised by the UI layer — a device with no browser to sign in with. */
