@@ -1,10 +1,6 @@
-Pembaruan v2.2.0
+Pembaruan v2.2.1
 
-• Presensi tampil baru: peta sekolah, kamera di dalam aplikasi, dan riwayat per bulan
-• Izin, Sakit, Dinas Luar, dan Cuti bisa diajukan langsung dari Presensi
-• Presensi bisa dibuka saat offline, dan presensi offline dikirim otomatis dengan jam aslinya
-• Jadwal presensi seminggu dan hari libur tampil di Presensi
-• Kalender sekolah baru: libur dan kegiatan beberapa hari, ketuk tanggal untuk detailnya
-• Ikon aplikasi dan halaman masuk baru
+• Masuk lebih andal: halaman masuk dibuka di Chrome dan aplikasi terbuka sendiri setelah login, juga di HP yang memakai browser bawaan lain
+• Daftar sekolah tampil lebih cepat saat jaringan sedang bermasalah
 
 Terima kasih sudah memakai SIMSDIG!

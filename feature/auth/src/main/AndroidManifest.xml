@@ -1,6 +1,21 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The login flow loads the school's login page in a WebView. INTERNET is declared by
-         :app and merges here; no auth-specific permissions are required. -->
+    <!-- The sign-in page opens in the system browser (SG-4). INTERNET is declared by :app and
+         merges here; no auth-specific permissions are required.
+
+         From Android 11 an app sees only the packages it declares an interest in. CustomTabsLauncher
+         looks for the browsers that can host a Custom Tab, and for the default browser, to choose
+         the one the sign-in page opens in and to bind its session (SG-222). Without these two
+         entries both lookups come back empty and the page always goes out as a plain link. -->
+    <queries>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
+        </intent>
+    </queries>
 
 </manifest>
