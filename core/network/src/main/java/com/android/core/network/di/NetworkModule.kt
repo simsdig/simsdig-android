@@ -118,21 +118,7 @@ val networkModule = module {
     // ApiErrorInterceptor and no TokenAuthenticator, because the error codes and the 401 those two
     // act on are Core's, and a failure here is a list that could not be loaded, not a dead session.
     single(named("schoolDirectoryOkHttpClient")) {
-        val loggingInterceptor = HttpLoggingInterceptor().apply {
-            level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BODY
-            } else {
-                HttpLoggingInterceptor.Level.NONE
-            }
-        }
-
-        OkHttpClient.Builder()
-            .addInterceptor(get<UserAgentInterceptor>())
-            .addInterceptor(loggingInterceptor)
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(30, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
-            .build()
+        schoolDirectoryOkHttpClient(userAgent = get())
     }
 
     // Bound to the central host itself rather than to BuildConfig.BASE_URL: this is the one Retrofit
@@ -213,4 +199,38 @@ val networkModule = module {
             .addConverterFactory(GsonConverterFactory.create(get<Gson>()))
             .build()
     }
+}
+
+/**
+ * Connect budget of [schoolDirectoryOkHttpClient] for each address of the central host (SG-223).
+ *
+ * The central host is behind Cloudflare, which answers its name with two IPv4 addresses. OkHttp 4
+ * tries a host's addresses one after the other and gives each the whole connect timeout, so a
+ * network that cannot reach the first one kept the picker on its spinner for the full 30 seconds
+ * before the second, working address was tried. A connect to Cloudflare takes about 100 ms, and
+ * 5 seconds still leaves a slow mobile network three SYNs, so this is what an unreachable address
+ * costs now.
+ */
+internal const val SCHOOL_DIRECTORY_CONNECT_TIMEOUT_SECONDS = 5L
+
+/**
+ * The client for the central host that lists the schools (SG-4). Built here rather than inside the
+ * module so a test can try the same client against an address that never answers.
+ */
+internal fun schoolDirectoryOkHttpClient(userAgent: UserAgentInterceptor): OkHttpClient {
+    val loggingInterceptor = HttpLoggingInterceptor().apply {
+        level = if (BuildConfig.DEBUG) {
+            HttpLoggingInterceptor.Level.BODY
+        } else {
+            HttpLoggingInterceptor.Level.NONE
+        }
+    }
+
+    return OkHttpClient.Builder()
+        .addInterceptor(userAgent)
+        .addInterceptor(loggingInterceptor)
+        .connectTimeout(SCHOOL_DIRECTORY_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(30, TimeUnit.SECONDS)
+        .build()
 }
