@@ -1,5 +1,6 @@
 package com.android.feature.letter.ui.revise
 
+import com.android.core.common.FieldError
 import com.android.core.common.Resource
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
@@ -19,7 +20,6 @@ import com.android.feature.letter.silenceAndroidLog
 import com.android.feature.letter.successWithNoData
 import com.android.feature.letter.ui.create.LetterApplicant
 import com.android.feature.letter.ui.create.MAX_LETTER_ATTACHMENTS
-import com.android.feature.letter.ui.create.SECOND_NAME_REQUIRED
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -57,10 +57,9 @@ import org.junit.Test
  * dropdown to the single type the letter already is.
  *
  * The submit half is still the permissive twin of create over attachments — none is required, so
- * `formErrors.attachment` is permanently null here. The names rule is not this screen's own any
- * more: it is Core's, so revise applies exactly what create applies (CR-742), on the same field.
- * The applicant is one of those names now and arrives inside `recipients`, so prefill has to lift
- * them back out — by id, never by position — or they would be listed twice.
+ * `formErrors.attachment` is permanently null here. The form asks for no minimum number of names:
+ * the applicant is one of them and arrives inside `recipients`, so prefill has to lift them back
+ * out — by id, never by position — or they would be listed twice.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LetterReviseViewModelTest {
@@ -480,13 +479,12 @@ class LetterReviseViewModelTest {
     // ---- the permissive half of the contract ----
 
     @Test
-    fun `neither an attachment nor a second name is required to resubmit a Surat Tugas`() = runTest {
+    fun `no attachment is required to resubmit a Surat Tugas`() = runTest {
         repository.detailAnswer = {
             Resource.Success(
                 letterDetail(
                     letterType = "DUTY_ASSIGNMENT",
                     attachments = emptyList(),
-                    recipients = emptyList(),
                 )
             )
         }
@@ -505,54 +503,33 @@ class LetterReviseViewModelTest {
             "revise never fills this field in",
             vm.uiState.value.formErrors.attachment
         )
+    }
+
+    @Test
+    fun `a refusal naming recipientIds lands on the names field and any edit clears it`() = runTest {
+        repository.updateAnswer = {
+            Resource.Error(
+                message = "Nama tidak valid",
+                fieldErrors = listOf(FieldError("recipientIds", "Nama tidak valid")),
+            )
+        }
+        val vm = viewModel()
+        vm.loadLetter("letter-1")
+        advanceUntilIdle()
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals("Nama tidak valid", vm.uiState.value.formErrors.cc)
+
+        vm.updateCcList(listOf("user-7"))
+
         assertNull(vm.uiState.value.formErrors.cc)
     }
 
     @Test
-    fun `the four types needing a second name refuse one that names only the applicant`() = runTest {
-        val needSecond = listOf(
-            LetterType.EXIT_PERMIT,
-            LetterType.DISPENSATION,
-            LetterType.RECOMMENDATION,
-            LetterType.ACTIVE_STUDENT,
-        )
-
-        needSecond.forEach { type ->
-            val repository = FakeLetterRepository()
-            repository.detailAnswer = {
-                Resource.Success(letterDetail(letterType = type.name, recipients = emptyList()))
-            }
-            val vm = LetterReviseViewModel(
-                getLetterDetailUseCase = GetLetterDetailUseCase(repository),
-                updateLetterUseCase = UpdateLetterUseCase(repository),
-                createPresignedUrlUseCase = CreatePresignedUrlUseCase(uploadRepository),
-                getListrecipientsUseCase = GetListrecipientsUseCase(repository),
-                uploadOkHttpClient = okHttpClient,
-            )
-            val effects = record(vm.effect)
-            vm.loadLetter("letter-1")
-            advanceUntilIdle()
-
-            vm.submit()
-            advanceUntilIdle()
-
-            assertTrue(type.name, repository.updated.isEmpty())
-            // Against the names field now, the way create reports it and the way the server does.
-            assertEquals(type.name, SECOND_NAME_REQUIRED, vm.uiState.value.formErrors.cc)
-            assertTrue(
-                type.name,
-                effects.contains(
-                    LetterReviseEffect.ShowToast("Mohon lengkapi formulir dengan benar", true)
-                )
-            )
-        }
-    }
-
-    @Test
-    fun `Surat Tugas and Kustom resubmit with the applicant as the only name`() = runTest {
-        val permissive = listOf(LetterType.DUTY_ASSIGNMENT, LetterType.CUSTOM)
-
-        permissive.forEach { type ->
+    fun `every letter type resubmits with the applicant as the only name`() = runTest {
+        LetterType.entries.forEach { type ->
             val repository = FakeLetterRepository()
             repository.detailAnswer = {
                 Resource.Success(letterDetail(letterType = type.name, recipients = emptyList()))

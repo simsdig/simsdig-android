@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 219
+Version Name : 2.2.1
+
+- SG-228 Surat Dispensasi, Surat Rekomendasi, Surat Keterangan Aktif and Surat Izin Keluar can be submitted with the applicant as the only name, instead of being refused with "Minimal harus ada 1 orang selain pemohon"
+
+========================================================
+
 Version Code : 218
 Version Name : 2.2.1
 

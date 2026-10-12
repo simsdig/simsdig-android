@@ -26,9 +26,9 @@ class LetterRepositoryImpl(
             val response = apiService.createLetter(request)
 
             if (!response.isSuccessful) {
-                // Decomposed rather than flattened: a refusal naming `recipientIds` — "Minimal
-                // harus ada 1 orang selain pemohon" (`E-350016`) — belongs under that field, not
-                // in a toast floating over the whole form.
+                // Decomposed rather than flattened: a refusal naming a field, such as
+                // `recipientIds`, belongs under that field, not in a toast floating over the
+                // whole form.
                 val envelope = ApiErrorEnvelope.parse(response.errorBody()?.string())
                 return Resource.Error(
                     message = envelope.displayMessage(ErrorMessages.httpError(response.code())),
