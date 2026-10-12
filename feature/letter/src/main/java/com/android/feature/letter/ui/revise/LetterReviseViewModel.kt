@@ -18,7 +18,6 @@ import com.android.feature.letter.ui.create.LetterAttachmentForm
 import com.android.feature.letter.ui.create.LetterFormErrors
 import com.android.feature.letter.ui.create.LetterFormState
 import com.android.feature.letter.ui.create.MAX_LETTER_ATTACHMENTS
-import com.android.feature.letter.ui.create.SECOND_NAME_REQUIRED
 import com.android.feature.letter.ui.create.withServerErrors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -304,8 +303,7 @@ class LetterReviseViewModel(
     }
 
     /**
-     * The names the letter carries, applicant first (CR-741) — the same list create submits, and
-     * the same list the "1 orang selain pemohon" rule was checked against.
+     * The names the letter carries, applicant first (CR-741) — the same list create submits.
      */
     private fun recipientIdsFor(formState: LetterFormState): List<String> =
         (listOfNotNull(_uiState.value.applicant?.id) + formState.ccList).distinct()
@@ -503,15 +501,7 @@ class LetterReviseViewModel(
             startDate = if (dateRequired && formState.startDate.isBlank()) "Tanggal mulai wajib diisi" else null,
             endDate = if (dateRequired && formState.endDate.isBlank()) "Tanggal selesai wajib diisi" else dateError,
             startTime = if (timeRequired && formState.startTime.isBlank()) "Waktu mulai wajib diisi" else null,
-            endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else timeError,
-            // Revise stays the permissive half — it still asks for no attachment — but the names
-            // rule is Core's, not this screen's, so it is the same one create applies (CR-742).
-            // `ccList` is the names besides the applicant, who counts as one on their own.
-            cc = if (type?.requiresSecondName == true && formState.ccList.isEmpty()) {
-                SECOND_NAME_REQUIRED
-            } else {
-                null
-            }
+            endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else timeError
         )
 
         _uiState.update { it.copy(formErrors = errors) }
@@ -522,8 +512,7 @@ class LetterReviseViewModel(
                 errors.startDate == null &&
                 errors.endDate == null &&
                 errors.startTime == null &&
-                errors.endTime == null &&
-                errors.cc == null
+                errors.endTime == null
     }
 
     fun submit() {
