@@ -96,7 +96,7 @@ class LetterCreateViewModel(
         _uiState.update {
             it.copy(
                 formState = it.formState.copy(ccList = ccList),
-                formErrors = it.formErrors.copy(cc = if (ccList.isEmpty()) it.formErrors.cc else null)
+                formErrors = it.formErrors.copy(cc = null)
             )
         }
     }
@@ -319,8 +319,7 @@ class LetterCreateViewModel(
      *
      * A read that fails leaves [LetterCreateUiState.applicant] null: the form then shows no locked
      * chip and sends only the other names, which the server still accepts (it writes the applicant
-     * in itself). The per-type "someone besides the applicant" rule counts that same other-names
-     * list, so it says the same thing either way.
+     * in itself).
      */
     private suspend fun loadApplicant() {
         getCurrentUserUseCase().collect { resource ->

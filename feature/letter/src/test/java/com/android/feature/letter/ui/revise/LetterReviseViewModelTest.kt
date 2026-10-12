@@ -56,10 +56,9 @@ import org.junit.Test
  * dropdown to the single type the letter already is.
  *
  * The submit half is still the permissive twin of create over attachments — none is required, so
- * `formErrors.attachment` is permanently null here. The names rule is not this screen's own any
- * more: it is Core's, so revise applies exactly what create applies (CR-742), on the same field.
- * The applicant is one of those names now and arrives inside `recipients`, so prefill has to lift
- * them back out — by id, never by position — or they would be listed twice.
+ * `formErrors.attachment` is permanently null here. The form asks for no minimum number of names:
+ * the applicant is one of them and arrives inside `recipients`, so prefill has to lift them back
+ * out — by id, never by position — or they would be listed twice.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LetterReviseViewModelTest {

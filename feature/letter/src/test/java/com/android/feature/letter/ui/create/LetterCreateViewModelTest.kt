@@ -50,10 +50,9 @@ import java.time.format.DateTimeFormatter
  * Raising a letter: what the form refuses, and what it finally sends.
  *
  * Create demands an attachment for *every* letter type, asserted per type below, because "for
- * every type" is exactly the kind of rule a later `when` branch quietly narrows. The names rule is
- * no longer flat: the applicant is one of the names the letter carries now (CR-741), so they meet
- * the minimum on their own, and only the four types needing a *second* person refuse a list that
- * holds nobody else (CR-742).
+ * every type" is exactly the kind of rule a later `when` branch quietly narrows. The names need no
+ * minimum: the applicant is one of the names the letter carries (CR-741), so every type is filed
+ * with a list that holds nobody else.
  *
  * The date/time fields are the other half. `formatToIsoDate` stamps a `Z` onto whatever wall clock
  * the pickers collected, with no zone conversion at all — the same convention the detail screen
