@@ -162,14 +162,10 @@ internal object AttendancePhoto {
             }
         }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
 
-        val matrix = Matrix()
-        when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
-            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
-            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
-            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
-            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
-            else -> return this
+        val turn = ExifTurn.of(orientation) ?: return this
+        val matrix = Matrix().apply {
+            postRotate(turn.degrees.toFloat())
+            if (turn.mirrored) postScale(-1f, 1f)
         }
         return runCatching {
             Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
