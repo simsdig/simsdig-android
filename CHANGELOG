@@ -2,6 +2,17 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 222
+Version Name : 2.2.2
+
+Release 2.2.2 — carrying versionCodes 219 to 221. Production had 2.2.1 (218).
+
+- SG-231 A selfie taken with the front camera for Presensi is saved upright on phones that store the camera's turn in the photo rather than in its pixels, such as the Galaxy Z Fold, instead of lying on its side
+- SG-229 Ajukan Surat no longer offers Surat Izin Keluar, which the server stopped accepting; existing Izin Keluar letters still open with their date and time
+- SG-228 Surat Dispensasi, Surat Rekomendasi, Surat Keterangan Aktif and Surat Izin Keluar can be submitted with the applicant as the only name, instead of being refused with "Minimal harus ada 1 orang selain pemohon"
+
+========================================================
+
 Version Code : 221
 Version Name : 2.2.1
 
