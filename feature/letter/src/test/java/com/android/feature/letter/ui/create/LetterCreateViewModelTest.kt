@@ -43,8 +43,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /**
  * Raising a letter: what the form refuses, and what it finally sends.
@@ -154,12 +152,40 @@ class LetterCreateViewModelTest {
     // ---- the options the form opens with ----
 
     @Test
-    fun `the type dropdown offers every letter type, labelled`() = runTest {
+    fun `the type dropdown offers the five letter types still issued, labelled`() = runTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        assertEquals(LetterType.entries.map { it.label }, vm.uiState.value.letterTypeOptions.map { it.label })
-        assertEquals(LetterType.entries.toList(), vm.uiState.value.letterTypeOptions.map { it.value })
+        assertEquals(
+            listOf(
+                "Surat Tugas",
+                "Surat Dispensasi",
+                "Surat Keterangan Aktif",
+                "Surat Rekomendasi",
+                "Kustomisasi Surat"
+            ),
+            vm.uiState.value.letterTypeOptions.map { it.label }
+        )
+        assertEquals(
+            listOf(
+                LetterType.DUTY_ASSIGNMENT,
+                LetterType.DISPENSATION,
+                LetterType.ACTIVE_STUDENT,
+                LetterType.RECOMMENDATION,
+                LetterType.CUSTOM
+            ),
+            vm.uiState.value.letterTypeOptions.map { it.value }
+        )
+    }
+
+    @Test
+    fun `the type dropdown never offers the discontinued exit permit`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        // Izin Keluar was dropped (CR-907) and the server rejects it on create, so offering it
+        // would only let someone fill the whole form for a guaranteed failure.
+        assertFalse(vm.uiState.value.letterTypeOptions.any { it.value == LetterType.EXIT_PERMIT })
     }
 
     @Test
@@ -230,32 +256,17 @@ class LetterCreateViewModelTest {
     // ---- picking a type ----
 
     @Test
-    fun `an exit permit stamps today into both dates`() = runTest {
-        val today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+    fun `no offered type stamps a date`() = runTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        vm.updateLetterType(LetterType.EXIT_PERMIT)
-
-        // A permit to step out is same-day by definition, so the picker opens on today already
-        // chosen rather than on an empty field.
-        assertEquals(today, vm.uiState.value.formState.startDate)
-        assertEquals(today, vm.uiState.value.formState.endDate)
-    }
-
-    @Test
-    fun `every other type leaves the dates alone`() = runTest {
-        val vm = viewModel()
-        advanceUntilIdle()
-
-        (LetterType.entries - LetterType.EXIT_PERMIT).forEach { type ->
+        vm.uiState.value.letterTypeOptions.map { it.value }.forEach { type ->
             val fresh = viewModel()
             advanceUntilIdle()
             fresh.updateLetterType(type)
             assertEquals(type.name, "", fresh.uiState.value.formState.startDate)
             assertEquals(type.name, "", fresh.uiState.value.formState.endDate)
         }
-        assertEquals("", vm.uiState.value.formState.startDate)
     }
 
     @Test
@@ -604,9 +615,7 @@ class LetterCreateViewModelTest {
         val effects = record(vm.effect)
         advanceUntilIdle()
 
-        vm.updateLetterType(LetterType.EXIT_PERMIT)
-        vm.selectStartDate("")
-        vm.selectEndDate("")
+        vm.updateLetterType(LetterType.CUSTOM)
         vm.submit()
         advanceUntilIdle()
 
@@ -666,8 +675,8 @@ class LetterCreateViewModelTest {
     fun `a picked time lands in the ISO string`() = runTest {
         val vm = viewModel()
         advanceUntilIdle()
-        vm.updateLetterType(LetterType.EXIT_PERMIT)
-        vm.updateTitle("Izin Keluar")
+        vm.updateLetterType(LetterType.CUSTOM)
+        vm.updateTitle("Kontrol ke Dokter")
         vm.updateDescription("Kontrol ke dokter")
         vm.selectStartDate("2026-08-27")
         vm.selectEndDate("2026-08-27")
@@ -683,7 +692,7 @@ class LetterCreateViewModelTest {
         val sent = repository.created.single()
         assertEquals("2026-08-27T08:30:00.000Z", sent.beginDate)
         assertEquals("2026-08-27T11:45:00.000Z", sent.endDate)
-        assertEquals("EXIT_PERMIT", sent.letterType)
+        assertEquals("CUSTOM", sent.letterType)
         assertTrue(sent.isPrinted)
     }
 
