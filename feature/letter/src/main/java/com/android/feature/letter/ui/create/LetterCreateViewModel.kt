@@ -53,16 +53,9 @@ class LetterCreateViewModel(
     }
 
     fun updateLetterType(type: LetterType) {
-        val currentDate = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-        val isExitPermit = type == LetterType.EXIT_PERMIT
-
         _uiState.update {
             it.copy(
-                formState = it.formState.copy(
-                    letterType = type,
-                    startDate = if (isExitPermit) currentDate else it.formState.startDate,
-                    endDate = if (isExitPermit) currentDate else it.formState.endDate
-                ),
+                formState = it.formState.copy(letterType = type),
                 formErrors = it.formErrors.copy(letterType = null)
             )
         }
@@ -409,10 +402,9 @@ class LetterCreateViewModel(
 
         val dateRequired = type == LetterType.DISPENSATION ||
                 type == LetterType.DUTY_ASSIGNMENT ||
-                type == LetterType.EXIT_PERMIT ||
                 type == LetterType.CUSTOM
 
-        val timeRequired = type == LetterType.EXIT_PERMIT || type == LetterType.CUSTOM
+        val timeRequired = type == LetterType.CUSTOM
 
         val dateError =
             if (dateRequired) validateDateLogic(formState.startDate, formState.endDate) else null
