@@ -107,11 +107,8 @@ fun LetterCreateContent(
                 val showDateFields = letterType == LetterType.DISPENSATION ||
                         letterType == LetterType.DUTY_ASSIGNMENT ||
                         letterType == LetterType.CUSTOM
-                val showSingleDateField = letterType == LetterType.EXIT_PERMIT
-                val showTimeFields =
-                    letterType == LetterType.EXIT_PERMIT || letterType == LetterType.CUSTOM
-                val showWaktuPelaksanaanSection =
-                    showDateFields || showTimeFields || showSingleDateField
+                val showTimeFields = letterType == LetterType.CUSTOM
+                val showWaktuPelaksanaanSection = showDateFields || showTimeFields
 
                 SectionCard(title = "Informasi Surat") {
                     DropdownField(
@@ -155,21 +152,6 @@ fun LetterCreateContent(
 
                 if (showWaktuPelaksanaanSection) {
                     SectionCard(title = "Waktu Pelaksanaan") {
-                        if (showSingleDateField) {
-                            DatePickerField(
-                                label = "Tanggal Izin",
-                                value = uiState.formState.startDate,
-                                onDateSelected = {
-                                    actions.onSelectStartDate(it)
-                                    actions.onSelectEndDate(it)
-                                },
-                                isError = uiState.formErrors.startDate != null,
-                                errorMessage = uiState.formErrors.startDate,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            Spacer(modifier = Modifier.height(16.dp))
-                        }
-
                         if (showDateFields) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

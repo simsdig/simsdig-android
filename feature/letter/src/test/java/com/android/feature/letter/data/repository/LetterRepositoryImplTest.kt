@@ -245,23 +245,23 @@ class LetterRepositoryImplTest {
     @Test
     fun `a write refused over one field carries that field, not just a flattened message`() = runTest {
         val refusal =
-            """{"message":"Unprocessable Entity","errors":[{"code":"E-350016","field":"recipientIds","message":"Minimal harus ada 1 orang selain pemohon"}]}"""
+            """{"message":"Unprocessable Entity","errors":[{"code":"E-140002","field":"attachments","message":"Lampiran wajib diisi"}]}"""
         coEvery { apiService.createLetter(any()) } returns Response.error(422, errorBody(refusal))
         coEvery { apiService.updateLetter(any(), any()) } returns Response.error(422, errorBody(refusal))
 
-        // Decomposed rather than flattened, so the form can put `E-350016` under "Nama dalam
-        // Surat" instead of floating it above the whole thing.
+        // Decomposed rather than flattened, so the form can put the refusal under the field it
+        // names instead of floating it above the whole thing.
         listOf(
             repository.createLetter(createLetter()),
             repository.updateLetter("letter-1", letterActions()),
         ).forEach { result ->
             val error = result as Resource.Error
             assertEquals(
-                "Minimal harus ada 1 orang selain pemohon (E-350016)",
+                "Lampiran wajib diisi (E-140002)",
                 error.message
             )
             assertEquals(
-                listOf(FieldError("recipientIds", "Minimal harus ada 1 orang selain pemohon (E-350016)")),
+                listOf(FieldError("attachments", "Lampiran wajib diisi (E-140002)")),
                 error.fieldErrors
             )
         }

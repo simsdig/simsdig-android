@@ -43,17 +43,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 /**
  * Raising a letter: what the form refuses, and what it finally sends.
  *
  * Create demands an attachment for *every* letter type, asserted per type below, because "for
- * every type" is exactly the kind of rule a later `when` branch quietly narrows. The names rule is
- * no longer flat: the applicant is one of the names the letter carries now (CR-741), so they meet
- * the minimum on their own, and only the four types needing a *second* person refuse a list that
- * holds nobody else (CR-742).
+ * every type" is exactly the kind of rule a later `when` branch quietly narrows. The names need no
+ * minimum: the applicant is one of the names the letter carries (CR-741), so every type is filed
+ * with a list that holds nobody else.
  *
  * The date/time fields are the other half. `formatToIsoDate` stamps a `Z` onto whatever wall clock
  * the pickers collected, with no zone conversion at all — the same convention the detail screen
@@ -155,12 +152,40 @@ class LetterCreateViewModelTest {
     // ---- the options the form opens with ----
 
     @Test
-    fun `the type dropdown offers every letter type, labelled`() = runTest {
+    fun `the type dropdown offers the five letter types still issued, labelled`() = runTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        assertEquals(LetterType.entries.map { it.label }, vm.uiState.value.letterTypeOptions.map { it.label })
-        assertEquals(LetterType.entries.toList(), vm.uiState.value.letterTypeOptions.map { it.value })
+        assertEquals(
+            listOf(
+                "Surat Tugas",
+                "Surat Dispensasi",
+                "Surat Keterangan Aktif",
+                "Surat Rekomendasi",
+                "Kustomisasi Surat"
+            ),
+            vm.uiState.value.letterTypeOptions.map { it.label }
+        )
+        assertEquals(
+            listOf(
+                LetterType.DUTY_ASSIGNMENT,
+                LetterType.DISPENSATION,
+                LetterType.ACTIVE_STUDENT,
+                LetterType.RECOMMENDATION,
+                LetterType.CUSTOM
+            ),
+            vm.uiState.value.letterTypeOptions.map { it.value }
+        )
+    }
+
+    @Test
+    fun `the type dropdown never offers the discontinued exit permit`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        // Izin Keluar was dropped (CR-907) and the server rejects it on create, so offering it
+        // would only let someone fill the whole form for a guaranteed failure.
+        assertFalse(vm.uiState.value.letterTypeOptions.any { it.value == LetterType.EXIT_PERMIT })
     }
 
     @Test
@@ -231,32 +256,17 @@ class LetterCreateViewModelTest {
     // ---- picking a type ----
 
     @Test
-    fun `an exit permit stamps today into both dates`() = runTest {
-        val today = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
+    fun `no offered type stamps a date`() = runTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        vm.updateLetterType(LetterType.EXIT_PERMIT)
-
-        // A permit to step out is same-day by definition, so the picker opens on today already
-        // chosen rather than on an empty field.
-        assertEquals(today, vm.uiState.value.formState.startDate)
-        assertEquals(today, vm.uiState.value.formState.endDate)
-    }
-
-    @Test
-    fun `every other type leaves the dates alone`() = runTest {
-        val vm = viewModel()
-        advanceUntilIdle()
-
-        (LetterType.entries - LetterType.EXIT_PERMIT).forEach { type ->
+        vm.uiState.value.letterTypeOptions.map { it.value }.forEach { type ->
             val fresh = viewModel()
             advanceUntilIdle()
             fresh.updateLetterType(type)
             assertEquals(type.name, "", fresh.uiState.value.formState.startDate)
             assertEquals(type.name, "", fresh.uiState.value.formState.endDate)
         }
-        assertEquals("", vm.uiState.value.formState.startDate)
     }
 
     @Test
@@ -544,47 +554,10 @@ class LetterCreateViewModelTest {
     }
 
     @Test
-    fun `four of the six types refuse a letter naming only the applicant`() = runTest {
-        val needSecond = listOf(
-            LetterType.EXIT_PERMIT,
-            LetterType.DISPENSATION,
-            LetterType.RECOMMENDATION,
-            LetterType.ACTIVE_STUDENT,
-        )
-
-        needSecond.forEach { type ->
-            val repository = FakeLetterRepository()
-            val vm = LetterCreateViewModel(
-                createLetterUseCase = CreateLetterUseCase(repository),
-                getUserLettersUseCase = GetUserLettersUseCase(repository),
-                getAvailableLetterTypesUseCase = GetAvailableLetterTypesUseCase(),
-                createPresignedUrlUseCase = CreatePresignedUrlUseCase(uploadRepository),
-                getListrecipientsUseCase = GetListrecipientsUseCase(repository),
-                getCurrentUserUseCase = GetCurrentUserUseCase(userRepository),
-                uploadOkHttpClient = okHttpClient,
-            )
-            advanceUntilIdle()
-            vm.updateLetterType(type)
-            vm.updateTitle("Judul surat")
-            vm.updateDescription("Keterangan singkat")
-            vm.selectStartDate("2026-08-27")
-            vm.selectEndDate("2026-08-28")
-            vm.selectStartTime("08:00")
-            vm.selectEndTime("09:00")
-            attach(vm, fileName = "surat.pdf")
-
-            vm.submit()
-            advanceUntilIdle()
-
-            assertEquals(type.name, SECOND_NAME_REQUIRED, vm.uiState.value.formErrors.cc)
-            assertTrue(type.name, repository.created.isEmpty())
-        }
-    }
-
-    @Test
-    fun `a Surat Tugas or a Kustom naming only the applicant is filed`() = runTest {
-        // CR-742: a teacher may assign a duty to themselves, so the applicant is the whole list.
-        listOf(LetterType.DUTY_ASSIGNMENT, LetterType.CUSTOM).forEach { type ->
+    fun `every letter type naming only the applicant is filed`() = runTest {
+        // The applicant alone is a whole list of names: Core retired the "someone besides the
+        // applicant" rule in CR-908, so no type may be held back for it.
+        LetterType.entries.forEach { type ->
             val repository = FakeLetterRepository()
             val vm = LetterCreateViewModel(
                 createLetterUseCase = CreateLetterUseCase(repository),
@@ -614,31 +587,11 @@ class LetterCreateViewModelTest {
     }
 
     @Test
-    fun `switching to a type that needs no second name clears the refusal raised under the old one`() =
-        runTest {
-            val vm = viewModel()
-            advanceUntilIdle()
-            vm.updateLetterType(LetterType.DISPENSATION)
-            vm.updateTitle("Judul surat")
-            vm.updateDescription("Keterangan singkat")
-            vm.selectStartDate("2026-08-27")
-            vm.selectEndDate("2026-08-28")
-            attach(vm, fileName = "surat.pdf")
-            vm.submit()
-            advanceUntilIdle()
-            assertEquals(SECOND_NAME_REQUIRED, vm.uiState.value.formErrors.cc)
-
-            vm.updateLetterType(LetterType.DUTY_ASSIGNMENT)
-
-            assertNull(vm.uiState.value.formErrors.cc)
-        }
-
-    @Test
     fun `a refusal naming recipientIds lands on the names field, not only in the toast`() = runTest {
         repository.createAnswer = {
             Resource.Error(
-                message = "Minimal harus ada 1 orang selain pemohon (E-350016)",
-                fieldErrors = listOf(FieldError("recipientIds", SECOND_NAME_REQUIRED)),
+                message = "Nama tidak valid",
+                fieldErrors = listOf(FieldError("recipientIds", "Nama tidak valid")),
             )
         }
         val vm = viewModel()
@@ -649,7 +602,11 @@ class LetterCreateViewModelTest {
         vm.submit()
         advanceUntilIdle()
 
-        assertEquals(SECOND_NAME_REQUIRED, vm.uiState.value.formErrors.cc)
+        assertEquals("Nama tidak valid", vm.uiState.value.formErrors.cc)
+
+        vm.updateCcList(listOf("user-3"))
+
+        assertNull(vm.uiState.value.formErrors.cc)
     }
 
     @Test
@@ -658,9 +615,7 @@ class LetterCreateViewModelTest {
         val effects = record(vm.effect)
         advanceUntilIdle()
 
-        vm.updateLetterType(LetterType.EXIT_PERMIT)
-        vm.selectStartDate("")
-        vm.selectEndDate("")
+        vm.updateLetterType(LetterType.CUSTOM)
         vm.submit()
         advanceUntilIdle()
 
@@ -720,8 +675,8 @@ class LetterCreateViewModelTest {
     fun `a picked time lands in the ISO string`() = runTest {
         val vm = viewModel()
         advanceUntilIdle()
-        vm.updateLetterType(LetterType.EXIT_PERMIT)
-        vm.updateTitle("Izin Keluar")
+        vm.updateLetterType(LetterType.CUSTOM)
+        vm.updateTitle("Kontrol ke Dokter")
         vm.updateDescription("Kontrol ke dokter")
         vm.selectStartDate("2026-08-27")
         vm.selectEndDate("2026-08-27")
@@ -737,7 +692,7 @@ class LetterCreateViewModelTest {
         val sent = repository.created.single()
         assertEquals("2026-08-27T08:30:00.000Z", sent.beginDate)
         assertEquals("2026-08-27T11:45:00.000Z", sent.endDate)
-        assertEquals("EXIT_PERMIT", sent.letterType)
+        assertEquals("CUSTOM", sent.letterType)
         assertTrue(sent.isPrinted)
     }
 

@@ -53,22 +53,10 @@ class LetterCreateViewModel(
     }
 
     fun updateLetterType(type: LetterType) {
-        val currentDate = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-        val isExitPermit = type == LetterType.EXIT_PERMIT
-
         _uiState.update {
             it.copy(
-                formState = it.formState.copy(
-                    letterType = type,
-                    startDate = if (isExitPermit) currentDate else it.formState.startDate,
-                    endDate = if (isExitPermit) currentDate else it.formState.endDate
-                ),
-                formErrors = it.formErrors.copy(
-                    letterType = null,
-                    // Whether a second name is needed is a property of the type, so a refusal
-                    // raised under the old one must not outlive the switch.
-                    cc = if (type.requiresSecondName) it.formErrors.cc else null
-                )
+                formState = it.formState.copy(letterType = type),
+                formErrors = it.formErrors.copy(letterType = null)
             )
         }
     }
@@ -101,7 +89,7 @@ class LetterCreateViewModel(
         _uiState.update {
             it.copy(
                 formState = it.formState.copy(ccList = ccList),
-                formErrors = it.formErrors.copy(cc = if (ccList.isEmpty()) it.formErrors.cc else null)
+                formErrors = it.formErrors.copy(cc = null)
             )
         }
     }
@@ -324,8 +312,7 @@ class LetterCreateViewModel(
      *
      * A read that fails leaves [LetterCreateUiState.applicant] null: the form then shows no locked
      * chip and sends only the other names, which the server still accepts (it writes the applicant
-     * in itself). The per-type "someone besides the applicant" rule counts that same other-names
-     * list, so it says the same thing either way.
+     * in itself).
      */
     private suspend fun loadApplicant() {
         getCurrentUserUseCase().collect { resource ->
@@ -415,10 +402,9 @@ class LetterCreateViewModel(
 
         val dateRequired = type == LetterType.DISPENSATION ||
                 type == LetterType.DUTY_ASSIGNMENT ||
-                type == LetterType.EXIT_PERMIT ||
                 type == LetterType.CUSTOM
 
-        val timeRequired = type == LetterType.EXIT_PERMIT || type == LetterType.CUSTOM
+        val timeRequired = type == LetterType.CUSTOM
 
         val dateError =
             if (dateRequired) validateDateLogic(formState.startDate, formState.endDate) else null
@@ -444,15 +430,7 @@ class LetterCreateViewModel(
             endDate = if (dateRequired && formState.endDate.isBlank()) "Tanggal selesai wajib diisi" else dateError,
             startTime = if (timeRequired && formState.startTime.isBlank()) "Waktu mulai wajib diisi" else null,
             endTime = if (timeRequired && formState.endTime.isBlank()) "Waktu selesai wajib diisi" else timeError,
-            attachment = if (formState.attachments.isEmpty()) "Lampiran pendukung wajib diunggah" else null,
-            // The applicant alone satisfies `recipientIds`, so the only thing left to check is
-            // whether this type needs a second person (CR-742) — and `ccList` is exactly the
-            // names besides them.
-            cc = if (type?.requiresSecondName == true && formState.ccList.isEmpty()) {
-                SECOND_NAME_REQUIRED
-            } else {
-                null
-            }
+            attachment = if (formState.attachments.isEmpty()) "Lampiran pendukung wajib diunggah" else null
         )
 
         _uiState.update { it.copy(formErrors = errors) }
@@ -464,8 +442,7 @@ class LetterCreateViewModel(
                 errors.endDate == null &&
                 errors.startTime == null &&
                 errors.endTime == null &&
-                errors.attachment == null &&
-                errors.cc == null
+                errors.attachment == null
     }
 
     private fun validateTimeLogic(startTime: String, endTime: String): String? {

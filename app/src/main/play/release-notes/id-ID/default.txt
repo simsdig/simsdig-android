@@ -1,6 +1,7 @@
-Pembaruan v2.2.1
+Pembaruan v2.2.2
 
-• Masuk lebih andal: halaman masuk dibuka di Chrome dan aplikasi terbuka sendiri setelah login, juga di HP yang memakai browser bawaan lain
-• Daftar sekolah tampil lebih cepat saat jaringan sedang bermasalah
+• Foto selfie Presensi kini tersimpan tegak, juga di HP lipat seperti Galaxy Z Fold
+• Surat Dispensasi, Rekomendasi, dan Keterangan Aktif bisa diajukan dengan nama pemohon saja
+• Surat Izin Keluar tidak lagi tersedia di Ajukan Surat, surat Izin Keluar yang sudah ada tetap bisa dibuka
 
 Terima kasih sudah memakai SIMSDIG!
