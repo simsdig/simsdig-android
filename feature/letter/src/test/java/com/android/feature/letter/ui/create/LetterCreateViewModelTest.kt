@@ -592,6 +592,10 @@ class LetterCreateViewModelTest {
         advanceUntilIdle()
 
         assertEquals("Nama tidak valid", vm.uiState.value.formErrors.cc)
+
+        vm.updateCcList(listOf("user-3"))
+
+        assertNull(vm.uiState.value.formErrors.cc)
     }
 
     @Test

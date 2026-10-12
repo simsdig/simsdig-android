@@ -96,7 +96,10 @@ class LetterReviseViewModel(
 
     fun updateCcList(ccList: List<String>) {
         _uiState.update {
-            it.copy(formState = it.formState.copy(ccList = ccList))
+            it.copy(
+                formState = it.formState.copy(ccList = ccList),
+                formErrors = it.formErrors.copy(cc = null)
+            )
         }
     }
 

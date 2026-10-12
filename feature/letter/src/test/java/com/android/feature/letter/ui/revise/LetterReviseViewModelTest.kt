@@ -1,5 +1,6 @@
 package com.android.feature.letter.ui.revise
 
+import com.android.core.common.FieldError
 import com.android.core.common.Resource
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
@@ -478,13 +479,12 @@ class LetterReviseViewModelTest {
     // ---- the permissive half of the contract ----
 
     @Test
-    fun `no attachment and no other name is required to resubmit a Surat Tugas`() = runTest {
+    fun `no attachment is required to resubmit a Surat Tugas`() = runTest {
         repository.detailAnswer = {
             Resource.Success(
                 letterDetail(
                     letterType = "DUTY_ASSIGNMENT",
                     attachments = emptyList(),
-                    recipients = emptyList(),
                 )
             )
         }
@@ -503,6 +503,27 @@ class LetterReviseViewModelTest {
             "revise never fills this field in",
             vm.uiState.value.formErrors.attachment
         )
+    }
+
+    @Test
+    fun `a refusal naming recipientIds lands on the names field and any edit clears it`() = runTest {
+        repository.updateAnswer = {
+            Resource.Error(
+                message = "Nama tidak valid",
+                fieldErrors = listOf(FieldError("recipientIds", "Nama tidak valid")),
+            )
+        }
+        val vm = viewModel()
+        vm.loadLetter("letter-1")
+        advanceUntilIdle()
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals("Nama tidak valid", vm.uiState.value.formErrors.cc)
+
+        vm.updateCcList(listOf("user-7"))
+
         assertNull(vm.uiState.value.formErrors.cc)
     }
 
