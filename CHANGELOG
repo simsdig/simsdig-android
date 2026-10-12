@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 221
+Version Name : 2.2.1
+
+- SG-231 A selfie taken with the front camera for Presensi is saved upright on phones that store the camera's turn in the photo rather than in its pixels, such as the Galaxy Z Fold, instead of lying on its side
+
+========================================================
+
 Version Code : 220
 Version Name : 2.2.1
 
