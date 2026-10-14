@@ -5,7 +5,7 @@ How to fill this in: CONTRIBUTING.md
 Version Code : 224
 Version Name : 2.2.2
 
-- SG-117 Every staging build sent to Firebase App Tester is announced in the Android Jenkins channel on Discord with a link that installs it
+- SG-117 Every staging build sent to Firebase App Tester is announced in the QA channel on Discord with a link that installs it, and its notes list what changed
 
 ========================================================
 

@@ -201,8 +201,24 @@ staging) to Firebase App Distribution, group **`qa`**. Testers get a push from t
 Tester** app and install from there. One flavor, one channel: production goes to Play, development
 goes to App Tester, and neither goes to the other.
 
-- **Release notes** start with the ticket: `SG-116 <PR title> (<short sha>)` and the PR link on the
-  next line. A manual build reads `<branch> (<short sha>)`.
+- **Release notes** are written for the tester, and built by `distributionNotes()` in
+  `Jenkinsfile`:
+
+  ```
+  SG-117 Post the App Tester link to Discord
+
+  What changed
+  - SG-117 Every staging build sent to Firebase App Tester is announced ...
+
+  Server: staging (STAGING - SMAN 1 Samarinda)
+  Commit 1a2b3c4, PR #195 into develop
+  https://github.com/akhmadqasim/core-android/pull/195
+  ```
+
+  The heading is the ticket and the PR title without its `type(scope):` prefix. *What changed* is
+  your CHANGELOG block, word for word, which is one more reason to write it as the outcome a user
+  sees. A manual build heads with `Branch <name>` and ends with the commit only. The QA channel
+  message shows the same heading and lines.
 - **On demand.** Every build has a boolean parameter **`DISTRIBUTE`** (default off). *Build with
   Parameters* on any branch with it ticked uploads the same way. A Multibranch job learns its
   parameters from the Jenkinsfile, so a branch offers the parameter only after its first build.

@@ -310,13 +310,15 @@ fi
                             // Built in Groovy and handed over through the environment, never
                             // pasted into the shell script: the PR title is free text anyone with
                             // a pull request can write, and a backtick in it must stay a backtick.
-                            def notes = distributionNotes()
+                            def changes = changelogLines()
+                            def notes = distributionNotes(changes)
                             echo "Release notes:\n${notes}"
+                            env.DISTRIBUTION_CHANGES = changes
 
                             // Read before the upload, in the same environment as the stages
                             // above, so it reuses their configuration cache. Assigned only after
                             // the upload succeeded, so a failed upload never claims a version.
-                            def distributed = describeVersion("${distributionSubject()} - ", '-dev')
+                            def version = describeVersion('', '-dev')
 
                             withCredentials([
                                 file(credentialsId: 'android-release-keystore', variable: 'KEYSTORE_FILE'),
@@ -344,7 +346,8 @@ set -euo pipefail
 '''
                                 }
                             }
-                            env.DISTRIBUTED = distributed
+                            env.DISTRIBUTED_VERSION = version
+                            env.DISTRIBUTED = "${distributionSubject()} - ${version}"
                             env.DISTRIBUTED_LINK = testerLink('.appdistribution-upload.log')
                         }
                     }
@@ -846,9 +849,12 @@ def notifyDistribution(String credentialsId) {
             fields << '{"name":"Pull request","value":' + jsonString('[' + clip(env.CHANGE_TITLE ?: 'open on GitHub', 120) + '](' + env.CHANGE_URL + ')') + ',"inline":false}'
         }
 
+        // The same heading and "What changed" lines App Tester shows, so the message and the
+        // build it links to read alike.
         def payload = '{"username":"Jenkins","embeds":[{' +
-            '"title":' + jsonString(clip("SIMSDIG Dev ${env.DISTRIBUTED}", 250)) +
+            '"title":' + jsonString(clip(distributionHeading(), 250)) +
             ',"url":' + jsonString(env.DISTRIBUTED_LINK ?: (env.BUILD_URL ?: '')) +
+            ',"description":' + jsonString(clip("SIMSDIG Dev ${env.DISTRIBUTED_VERSION}\n\n**What changed**\n${discordSafe(env.DISTRIBUTION_CHANGES)}", 4000)) +
             ',"color":3066993' +
             ',"fields":[' + fields.join(',') + ']' +
             ',"footer":{"text":' + jsonString('Firebase App Distribution - group qa') + '}' +
@@ -897,27 +903,71 @@ def notePublished(String where) {
 }
 
 // printAppVersion prints the defaultConfig version, so a flavor's versionNameSuffix is
-// added by the caller: "SG-117 - 2.2.2-dev (224)".
+// added by the caller: "2.2.2-dev (224)".
 def describeVersion(String where, String nameSuffix) {
     def version = sh(returnStdout: true, script: './gradlew -q printAppVersion | tail -n 1').trim()
     def parts = version.split(' ')
     return parts.size() >= 2 ? "${where}${parts[0]}${nameSuffix} (${parts[1]})" : "${where}${version}"
 }
 
-// The notes App Tester shows above the install button. On a pull request:
+// The notes App Tester shows above the install button, written for the person about to test
+// the build rather than for a developer. On a pull request:
 //
-//     SG-116 ci(build): distribute pull-request builds to QA (1a2b3c4)
-//     https://github.com/akhmadqasim/core-android/pull/193
+//     SG-117 Post the App Tester link to Discord
 //
-// The ticket moves to the front and out of the title, where SG-A-3 puts it as "#SG-116", so
-// the id QA searches for is the first thing on the line. On a manual build: "SG-116 (1a2b3c4)".
-def distributionNotes() {
+//     What changed
+//     - SG-117 Every staging build sent to Firebase App Tester is announced ...
+//
+//     Server: staging (STAGING - SMAN 1 Samarinda)
+//     Commit 1a2b3c4, PR #195 into develop
+//     https://github.com/akhmadqasim/core-android/pull/195
+//
+// The ticket comes first because it is what QA searches by. The PR title loses its
+// `type(scope): ` prefix and its `#SG-xxx`, which say nothing to a tester. "What changed" is the
+// CHANGELOG block of this versionCode, the same outcome-first lines the GitHub Release is made
+// of (SG-117). A manual build has no PR, so its heading is the branch and its last line the
+// commit alone.
+def distributionNotes(String changes) {
     def sha = sh(returnStdout: true, script: 'git rev-parse --short HEAD').trim()
-    if (env.IS_PR != 'true') {
-        return "${distributionSubject()} (${sha})"
+    def lines = [distributionHeading(), '', 'What changed', changes, '',
+                 'Server: staging (STAGING - SMAN 1 Samarinda)']
+    if (env.IS_PR == 'true') {
+        lines << "Commit ${sha}, PR #${env.CHANGE_ID} into ${env.TARGET_BRANCH}"
+        lines << env.CHANGE_URL
+    } else {
+        lines << "Commit ${sha} on ${env.BRANCH_NAME}"
     }
-    def title = splitTicket(env.CHANGE_TITLE ?: '', env.CHANGE_BRANCH ?: '')[1]
-    return "${distributionSubject()} ${title} (${sha})\n${env.CHANGE_URL}"
+    return lines.join('\n')
+}
+
+// "SG-117 Post the App Tester link to Discord" on a pull request, "Branch SG-117" otherwise.
+def distributionHeading() {
+    if (env.IS_PR != 'true') {
+        return "Branch ${env.BRANCH_NAME}"
+    }
+    def title = plainTitle(splitTicket(env.CHANGE_TITLE ?: '', env.CHANGE_BRANCH ?: '')[1])
+    return "${distributionSubject()} ${title}".trim()
+}
+
+// "ci(build): post the App Tester link" → "Post the App Tester link". A title that does not
+// follow SG-A-3 is returned as it is.
+@NonCPS
+def plainTitle(String title) {
+    def text = title.replaceFirst(/^[a-z]+(\([^)]*\))?!?:\s*/, '')
+    return text ? text[0].toUpperCase() + text.substring(1) : text
+}
+
+// The CHANGELOG block of this versionCode, one "- SG-xxx ..." line per ticket. A branch built
+// by hand may not have its block yet, and that must not stop the upload, so the notes then say
+// so instead.
+def changelogLines() {
+    try {
+        def text = sh(returnStdout: true, script: './gradlew -q printChangelogSection').replace('\r', '').trim()
+        return text ?: '- No CHANGELOG lines for this version.'
+    } catch (err) {
+        echo "WARNING: could not read the CHANGELOG block: ${err}"
+        return '- No CHANGELOG block for this version yet.'
+    }
 }
 
 // The App Tester link of the release just uploaded, which the plugin prints as
