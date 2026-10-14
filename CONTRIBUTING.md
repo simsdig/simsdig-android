@@ -206,6 +206,8 @@ goes to App Tester, and neither goes to the other.
 - **On demand.** Every build has a boolean parameter **`DISTRIBUTE`** (default off). *Build with
   Parameters* on any branch with it ticked uploads the same way. A Multibranch job learns its
   parameters from the Jenkinsfile, so a branch offers the parameter only after its first build.
+  It is useful on a branch with no pull request yet, which has a job only if the Multibranch
+  job's branch discovery takes every branch, not just `develop`, `main` and pull requests.
   Without it a branch build uploads nothing, and `develop` and `main` never upload, even with it:
   they publish to Play, and a failed Firebase upload would skip that.
 - **Installs over the previous build.** The APK is signed with the release keystore, the same
@@ -218,7 +220,7 @@ goes to App Tester, and neither goes to the other.
   `app/build.gradle.kts`. It reads `FIREBASE_APP_DISTRIBUTION_CREDENTIALS` (the path of the service
   account key) and `FIREBASE_RELEASE_NOTES` from the environment or `local.properties`, so an upload
   from your own machine is
-  `./gradlew assembleDevelopmentRelease appDistributionUploadDevelopmentRelease` with both set and
+  `./gradlew appDistributionUploadDevelopmentRelease` (it assembles first) with both set and
   the keystore variables present.
 
 One-time setup in the Firebase console, by the project owner: a service account with the role

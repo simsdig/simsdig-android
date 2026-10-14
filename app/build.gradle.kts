@@ -84,8 +84,7 @@ android {
             // QA installs this flavor from Firebase App Tester (SG-116). Only this flavor is
             // configured: production reaches testers through Play alpha, one flavor per channel.
             // The appId is read from google-services.json. CI sets both variables and runs
-            // `assembleDevelopmentRelease appDistributionUploadDevelopmentRelease`; see the
-            // Distribute stage in Jenkinsfile. The credentials variable holds the PATH of the
+            // `appDistributionUploadDevelopmentRelease`; see the Distribute stage in Jenkinsfile. The credentials variable holds the PATH of the
             // service account key, not the key itself.
             firebaseAppDistribution {
                 artifactType = "APK"
@@ -135,11 +134,11 @@ play {
     releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.COMPLETED)
 }
 
-// The upload task does not depend on the APK it uploads, so CI names both. With the
-// configuration cache on, tasks of one project may run in parallel, and without this the
-// upload could read the APK before it is written (SG-116).
+// The plugin's upload task does not depend on the APK it uploads. Run alone, or in parallel
+// with the assemble under the configuration cache, it would send whatever APK an earlier build
+// left behind. Here it always builds its own first (SG-116).
 tasks.matching { it.name == "appDistributionUploadDevelopmentRelease" }.configureEach {
-    mustRunAfter("assembleDevelopmentRelease")
+    dependsOn("assembleDevelopmentRelease")
 }
 
 dependencies {

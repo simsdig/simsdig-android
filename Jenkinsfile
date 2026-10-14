@@ -289,8 +289,8 @@ fi
                 // release APK stage above already ran R8 on this variant, and signing is not an
                 // input of R8, so assembleDevelopmentRelease here only repackages.
                 //
-                // A branch build uploads only when started with DISTRIBUTE, which is what the
-                // Discord command (SG-117) does. develop and main never upload, not even with
+                // A branch build uploads only when started with DISTRIBUTE, through "Build with
+                // Parameters". develop and main never upload, not even with
                 // the parameter: their builds publish to Play in the stages below, and a failed
                 // Firebase upload here would skip that publish for the commit.
                 stage('Distribute to Firebase App Distribution') {
@@ -330,13 +330,11 @@ fi
                                 file(credentialsId: 'firebase-app-distribution-json', variable: 'FIREBASE_APP_DISTRIBUTION_CREDENTIALS'),
                             ]) {
                                 withEnv(["FIREBASE_RELEASE_NOTES=${notes}"]) {
-                                    // The upload task does not depend on the APK it uploads, so
-                                    // both tasks are named. app/build.gradle.kts orders them,
-                                    // because the configuration cache runs tasks of one project
-                                    // in parallel and the command-line order alone does not.
+                                    // app/build.gradle.kts makes the upload depend on the
+                                    // assemble, so the APK sent is always this build's.
                                     sh '''#!/usr/bin/env bash
 set -euo pipefail
-./gradlew assembleDevelopmentRelease appDistributionUploadDevelopmentRelease
+./gradlew appDistributionUploadDevelopmentRelease
 '''
                                 }
                             }
