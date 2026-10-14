@@ -701,6 +701,13 @@ fi
                 // build record — announcing a build about to stop existing would leave a
                 // message pointing at a 404.
                 notifyDiscord('discord-webhook-core-android')
+
+                // The QA channel hears about one thing only: a build it can install (SG-117).
+                // Every upload is a new build with a new link, so this sends on every one, and
+                // the channel above keeps its quiet-when-green rule.
+                if (env.DISTRIBUTED) {
+                    notifyDistribution('discord-qa-android-webhook')
+                }
             }
         }
 
@@ -753,13 +760,9 @@ def notifyDiscord(String credentialsId) {
         // them builds. Announcing all of them is how a channel gets muted, and a muted
         // channel cannot report the failure it exists to report. A branch build always
         // sends — develop and main are what the team watches — while a pull request sends
-        // only when it breaks, or when it stops being broken.
-        //
-        // A build that reached App Tester always sends, because its message carries the link to
-        // a new build that did not exist before (SG-117). Every pull-request push uploads, so in
-        // practice a green pull request now sends every time, and the rule above holds for a
-        // build that stopped before the upload.
-        if (env.IS_PR == 'true' && result == 'SUCCESS' && previous == 'SUCCESS' && !env.DISTRIBUTED) {
+        // only when it breaks, or when it stops being broken. The App Tester link of every
+        // upload goes to the QA channel instead, through notifyDistribution.
+        if (env.IS_PR == 'true' && result == 'SUCCESS' && previous == 'SUCCESS') {
             echo "[discord] ${env.BRANCH_NAME} was already green; no message sent."
             return
         }
@@ -807,10 +810,7 @@ def notifyDiscord(String credentialsId) {
             fields << '{"name":"Published","value":' + jsonString(env.PUBLISHED) + ',"inline":true}'
         }
         if (env.DISTRIBUTED) {
-            def install = env.DISTRIBUTED_LINK ?
-                "[Install from App Tester](${env.DISTRIBUTED_LINK})" :
-                'Uploaded, but the App Tester link could not be read. Open App Tester to install.'
-            fields << '{"name":"Distributed to App Tester, group qa","value":' + jsonString(env.DISTRIBUTED + '\n' + install) + ',"inline":false}'
+            fields << '{"name":"Distributed to App Tester, group qa","value":' + jsonString(env.DISTRIBUTED + '\n' + installLine()) + ',"inline":false}'
         }
         fields << '{"name":"Commit","value":' + jsonString(discordSafe(sha) + ' - ' + clip(discordSafe(subject), 200)) + ',"inline":false}'
         fields << '{"name":"Author","value":' + jsonString(discordSafe(author)) + ',"inline":true}'
@@ -826,21 +826,57 @@ def notifyDiscord(String credentialsId) {
             ',"footer":{"text":' + jsonString('Jenkins - ' + (env.NODE_NAME ?: 'built-in')) + '}' +
             '}]}'
 
-        withCredentials([string(credentialsId: credentialsId, variable: 'DISCORD_WEBHOOK')]) {
-            writeFile file: '.discord-payload.json', text: payload, encoding: 'UTF-8'
-
-            // Single quotes on purpose: the secret must be expanded by the shell, not
-            // interpolated into the command string by Groovy — the latter is what puts a
-            // webhook URL in the build log and trips the "insecure interpolation" warning.
-            // `set +x` for the same reason, since Jenkins runs sh with -xe and would
-            // otherwise echo the expanded command.
-            sh 'set +x; curl -sS -f -X POST -H "Content-Type: application/json" --data-binary @.discord-payload.json "$DISCORD_WEBHOOK" >/dev/null'
-            echo "[discord] ${result} announced."
-        }
+        postDiscord(credentialsId, payload)
+        echo "[discord] ${result} announced."
     } catch (err) {
         // Reporting only, never a gate — the same rule the rest of post{} follows. A
         // Discord outage or a mistyped credential ID must not colour the build.
         echo "WARNING: could not send the Discord notification: ${err}"
+    }
+}
+
+// The message QA acts on: which ticket, which version, and the link that installs it. No
+// build status, no duration, nobody mentioned — SG-A-7 keeps tagging QA with the developer,
+// who now has a link to send.
+def notifyDistribution(String credentialsId) {
+    try {
+        def fields = []
+        fields << '{"name":"Install","value":' + jsonString(installLine()) + ',"inline":false}'
+        if (env.CHANGE_URL) {
+            fields << '{"name":"Pull request","value":' + jsonString('[' + clip(env.CHANGE_TITLE ?: 'open on GitHub', 120) + '](' + env.CHANGE_URL + ')') + ',"inline":false}'
+        }
+
+        def payload = '{"username":"Jenkins","embeds":[{' +
+            '"title":' + jsonString(clip("SIMSDIG Dev ${env.DISTRIBUTED}", 250)) +
+            ',"url":' + jsonString(env.DISTRIBUTED_LINK ?: (env.BUILD_URL ?: '')) +
+            ',"color":3066993' +
+            ',"fields":[' + fields.join(',') + ']' +
+            ',"footer":{"text":' + jsonString('Firebase App Distribution - group qa') + '}' +
+            '}]}'
+
+        postDiscord(credentialsId, payload)
+        echo '[discord] distribution announced to QA.'
+    } catch (err) {
+        echo "WARNING: could not send the QA Discord notification: ${err}"
+    }
+}
+
+def installLine() {
+    return env.DISTRIBUTED_LINK ?
+        "[Install from App Tester](${env.DISTRIBUTED_LINK})" :
+        'Uploaded, but the App Tester link could not be read. Open App Tester to install.'
+}
+
+def postDiscord(String credentialsId, String payload) {
+    withCredentials([string(credentialsId: credentialsId, variable: 'DISCORD_WEBHOOK')]) {
+        writeFile file: '.discord-payload.json', text: payload, encoding: 'UTF-8'
+
+        // Single quotes on purpose: the secret must be expanded by the shell, not
+        // interpolated into the command string by Groovy — the latter is what puts a
+        // webhook URL in the build log and trips the "insecure interpolation" warning.
+        // `set +x` for the same reason, since Jenkins runs sh with -xe and would
+        // otherwise echo the expanded command.
+        sh 'set +x; curl -sS -f -X POST -H "Content-Type: application/json" --data-binary @.discord-payload.json "$DISCORD_WEBHOOK" >/dev/null'
     }
 }
 

@@ -213,12 +213,13 @@ goes to App Tester, and neither goes to the other.
 - **Installs over the previous build.** The APK is signed with the release keystore, the same
   certificate every time, so a newer push installs on top without uninstalling. Android still
   refuses a lower `versionCode`, so an older PR's build does not install over a newer one.
-- **The Discord message.** Every build that uploaded posts to the Android Jenkins channel, also a
-  green PR build after a green one, with a *Distributed to App Tester* field: the ticket (or the
-  branch on a manual build), the version, and an **Install from App Tester** link to that exact
-  build. The link is read from the upload's output; when it cannot be, the build stays green and
-  the field says so. Nobody is mentioned: tagging QA stays the developer's job, as SG-A-7 says, and
-  the link is what to send them.
+- **The Discord message.** Every build that uploaded posts to the QA channel (webhook
+  `discord-qa-android-webhook`), also a green PR build after a green one: the ticket (or the branch
+  on a manual build), the version, and an **Install from App Tester** link to that exact build.
+  The Android Jenkins channel keeps its quiet-when-green rule and shows the same link in a
+  *Distributed to App Tester* field when it does send. The link is read from the upload's output;
+  when it cannot be, the build stays green and the message says so. Nobody is mentioned: tagging
+  QA stays the developer's job, as SG-A-7 says, and the link is what to send them.
 - **The Gradle side** is the `firebaseAppDistribution` block in the `development` flavor of
   `app/build.gradle.kts`. It reads `FIREBASE_APP_DISTRIBUTION_CREDENTIALS` (the path of the service
   account key) and `FIREBASE_RELEASE_NOTES` from the environment or `local.properties`, so an upload
@@ -262,6 +263,8 @@ fails at its last step, after the work is done.
 | `android-release-keystore`, `android-keystore-password`, `android-key-alias`, `android-key-password` | signing, in both Play stages and *Distribute to Firebase App Distribution* |
 | `play-service-account-json` | the Play upload and the promotion |
 | `firebase-app-distribution-json` | *Distribute to Firebase App Distribution* (file credential, the service account key) |
+| `discord-webhook-core-android` | the build result in the Android Jenkins channel (secret text) |
+| `discord-qa-android-webhook` | the App Tester link in the QA channel (secret text) |
 
 ---
 
