@@ -137,7 +137,7 @@ play {
 // The plugin's upload task does not depend on the APK it uploads. Run alone, or in parallel
 // with the assemble under the configuration cache, it would send whatever APK an earlier build
 // left behind. Here it always builds its own first (SG-116).
-tasks.matching { it.name == "appDistributionUploadDevelopmentRelease" }.configureEach {
+tasks.named { it == "appDistributionUploadDevelopmentRelease" }.configureEach {
     dependsOn("assembleDevelopmentRelease")
 }
 
