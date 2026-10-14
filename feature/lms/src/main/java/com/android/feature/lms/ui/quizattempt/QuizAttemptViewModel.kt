@@ -2,12 +2,14 @@ package com.android.feature.lms.ui.quizattempt
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.core.assessment.integrity.AppLeaveReportGate
 import com.android.core.common.Resource
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.initialResponseFor
 import com.android.feature.lms.domain.model.QuizAttemptDetail
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.usecase.GetQuizAttemptUseCase
+import com.android.feature.lms.domain.usecase.ReportQuizAppSwitchUseCase
 import com.android.feature.lms.domain.usecase.SaveQuizAnswersUseCase
 import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
 import com.android.feature.lms.domain.usecase.SubmitQuizAttemptUseCase
@@ -33,12 +35,18 @@ import java.time.ZonedDateTime
  *
  * Both land on the same result view once the attempt is no longer IN_PROGRESS, so submitting simply
  * flips the state in place instead of navigating.
+ *
+ * A strict quiz (SG-253) also reports every leave of the app while the attempt is open, as the exam
+ * runner does; at the quiz's limit the server locks the attempt and the result view says so.
  */
 class QuizAttemptViewModel(
     private val startQuizAttempt: StartQuizAttemptUseCase,
     private val getQuizAttempt: GetQuizAttemptUseCase,
     private val saveQuizAnswers: SaveQuizAnswersUseCase,
     private val submitQuizAttempt: SubmitQuizAttemptUseCase,
+    private val reportAppSwitch: ReportQuizAppSwitchUseCase,
+    /** One report per leave; injectable so a test can drive its clock. */
+    private val appLeaveGate: AppLeaveReportGate = AppLeaveReportGate(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(QuizAttemptUiState())
@@ -56,6 +64,14 @@ class QuizAttemptViewModel(
     private val dirtyQuestionIds = mutableSetOf<String>()
     private var debounceJob: Job? = null
     private var isAutosaving = false
+
+    // Guards against overlapping app-switch reports when ON_STOP fires again before the first
+    // request returns.
+    private var isReportingAppSwitch = false
+
+    // Set once the student leaves this screen on purpose: the ON_STOP that popping the destination
+    // dispatches is not a leave of the app.
+    private var leavingScreen = false
 
     /** Exactly one of [quizId]/[attemptId] is meaningful; [attemptId] wins when both are present. */
     fun start(quizId: String?, attemptId: String?) {
@@ -126,6 +142,7 @@ class QuizAttemptViewModel(
                 totalScore = attempt.totalScore,
                 submittedAt = attempt.submittedAt,
                 saveError = null,
+                appSwitchCount = attempt.appSwitchCount,
             )
         }
         if (attempt.status == QuizAttemptStatus.IN_PROGRESS) {
@@ -285,6 +302,66 @@ class QuizAttemptViewModel(
 
     fun back() {
         _effect.trySend(QuizAttemptEffect.NavigateBack)
+    }
+
+    /** The student chose to leave this screen; see [leavingScreen]. */
+    fun onLeavingScreen() {
+        leavingScreen = true
+    }
+
+    /**
+     * ON_STOP of the taking screen while a strict attempt is open means the student left the app.
+     * Reported once per leave; the server counts it and, at the limit, locks the attempt.
+     */
+    fun onAppBackgrounded() {
+        val state = _uiState.value
+        if (!state.integrityActive || leavingScreen || isReportingAppSwitch) return
+        if (!appLeaveGate.tryOpen()) return
+
+        isReportingAppSwitch = true
+        viewModelScope.launch {
+            try {
+                // A failure (offline, or 400 because the attempt already closed elsewhere) has
+                // nothing to act on here: the next autosave or submit surfaces the real state.
+                val result = reportAppSwitch(state.attemptId) as? Resource.Success ?: return@launch
+                val data = result.data ?: return@launch
+                val previousCount = _uiState.value.appSwitchCount
+                _uiState.update { it.copy(appSwitchCount = data.appSwitchCount) }
+                when {
+                    data.locked -> lockOut()
+                    // An unchanged count is the server's no-op (integrity off): nothing to warn about.
+                    data.appSwitchCount != previousCount -> {
+                        val message = if (data.remainingWarnings > 0) {
+                            "Pelanggaran terdeteksi! Sisa peringatan: ${data.remainingWarnings}."
+                        } else {
+                            "Pelanggaran terakhir! Kuis otomatis terkunci jika terulang."
+                        }
+                        _effect.trySend(QuizAttemptEffect.ShowAppSwitchWarning(message))
+                    }
+                }
+            } finally {
+                isReportingAppSwitch = false
+            }
+        }
+    }
+
+    /** Counterpart to [onAppBackgrounded]: back in the app, so the next leave is a new one. */
+    fun onAppForegrounded() {
+        appLeaveGate.onReturn()
+    }
+
+    /**
+     * The server scored the attempt like a submit and parked it LOCKED. Nothing more can be saved, so
+     * the clock and any pending autosave stop here and the screen flips to the locked result. The
+     * score stays hidden: a teacher's reset reopens the same answers.
+     */
+    private fun lockOut() {
+        countdownJob?.cancel()
+        debounceJob?.cancel()
+        dirtyQuestionIds.clear()
+        _uiState.update {
+            it.copy(status = QuizAttemptStatus.LOCKED, remainingSeconds = null, totalScore = null, saveError = null)
+        }
     }
 
     override fun onCleared() {

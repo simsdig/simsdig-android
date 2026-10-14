@@ -3,7 +3,6 @@ package com.android.feature.lms.ui.coursedetail
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.Quiz
-import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.SubmissionStatus
 import com.android.feature.lms.domain.model.Topic
 
@@ -45,9 +44,9 @@ sealed interface ClassworkItem {
         override val title get() = quiz.title
 
         // "Done" means an attempt was actually handed in — an IN_PROGRESS one is still outstanding,
-        // exactly as a DRAFT submission is for an assignment.
+        // exactly as a DRAFT submission is for an assignment. A LOCKED one was scored and handed in.
         override val isCompleted
-            get() = quiz.myLastAttempt?.status?.let { it != QuizAttemptStatus.IN_PROGRESS } == true
+            get() = quiz.myLastAttempt?.status?.isHandedIn == true
     }
 }
 

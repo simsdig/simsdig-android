@@ -20,6 +20,13 @@ data class QuizDetailUiState(
     /** False for staff: the attempt list endpoint answers with the whole roster, not a personal
      *  history, so the "Percobaan Saya" section is student-only (same gate as web/iOS). */
     val isStudent: Boolean = true,
+    /** The access-code dialog of a strict quiz (SG-253), open before a fresh start only. */
+    val passcodePromptVisible: Boolean = false,
+    val passcode: String = "",
+    /** True while the start that carries [passcode] is in flight. */
+    val isStarting: Boolean = false,
+    /** Shown under the code field: a blank code, or the server's refusal of a wrong one. */
+    val startError: String? = null,
 ) {
     val inProgressAttempt: QuizAttemptSummary?
         get() = attempts.firstOrNull { it.status == QuizAttemptStatus.IN_PROGRESS }
@@ -44,6 +51,25 @@ data class QuizDetailUiState(
             inProgressAttempt == null &&
             !limitReached &&
             !pastDue
+
+    /**
+     * The "Kuis Ketat" rules a student should know before starting (SG-253), one line each. Empty
+     * for a loose quiz, which shows no card at all.
+     */
+    val strictRules: List<String>
+        get() {
+            val quiz = quiz?.takeIf { it.isStrict } ?: return emptyList()
+            return buildList {
+                if (quiz.requiresPasscode) add("Perlu kode akses dari guru untuk mulai")
+                if (quiz.enforceIntegrity) {
+                    add("Layar penuh dan tangkapan layar diblokir selama mengerjakan")
+                    if (quiz.appSwitchLimit > 0) {
+                        add("Kuis terkunci jika keluar dari aplikasi ${quiz.appSwitchLimit} kali")
+                    }
+                }
+                add("Maksimal ${quiz.maxAttempts} kali percobaan")
+            }
+        }
 
     /** At most one notice — the most relevant wins (open/closed state lives on the status chip). */
     val statusNotice: String?

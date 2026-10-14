@@ -7,6 +7,7 @@ import com.android.feature.lms.FakeLmsRepository
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.usecase.GetQuizAttemptsUseCase
 import com.android.feature.lms.domain.usecase.GetQuizDetailUseCase
+import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
 import com.android.feature.lms.quiz
 import com.android.feature.lms.quizAttemptSummary
 import com.android.feature.lms.record
@@ -225,6 +226,7 @@ class QuizDetailViewModelTest {
             GetQuizDetailUseCase(repository),
             GetQuizAttemptsUseCase(repository),
             session,
+            StartQuizAttemptUseCase(repository),
         )
     }
 

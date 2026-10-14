@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.theme.Error500
 import com.android.core.designsystem.theme.Info500
 import com.android.core.designsystem.theme.Secondary500
 import com.android.core.designsystem.theme.Success500
@@ -25,6 +26,7 @@ internal object LmsColors {
     val Warning = Warning700
     val Info = Info500
     val Muted = Secondary500
+    val Danger = Error500
 }
 
 internal data class StatusVisual(val label: String, val color: Color)

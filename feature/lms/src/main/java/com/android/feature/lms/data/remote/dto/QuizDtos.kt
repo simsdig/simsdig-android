@@ -26,6 +26,11 @@ data class QuizDto(
     // Student-only: null for staff callers, which is why this is not defaulted to 0 downstream.
     @SerializedName("myAttemptCount") val myAttemptCount: Int? = null,
     @SerializedName("myLastAttempt") val myLastAttempt: QuizLastAttemptDto? = null,
+    // Strict mode (SG-245). `passcode` itself is staff-only and never read here.
+    @SerializedName("requiresPasscode") val requiresPasscode: Boolean? = null,
+    @SerializedName("enforceIntegrity") val enforceIntegrity: Boolean? = null,
+    @SerializedName("appSwitchLimit") val appSwitchLimit: Int? = null,
+    @SerializedName("isStrict") val isStrict: Boolean? = null,
 )
 
 data class QuizLastAttemptDto(
@@ -43,6 +48,7 @@ data class QuizAttemptDto(
     @SerializedName("startedAt") val startedAt: String? = null,
     @SerializedName("submittedAt") val submittedAt: String? = null,
     @SerializedName("totalScore") val totalScore: Int? = null,
+    @SerializedName("appSwitchCount") val appSwitchCount: Int? = null,
 )
 
 /**
@@ -58,6 +64,7 @@ data class QuizAttemptDetailDto(
     @SerializedName("startedAt") val startedAt: String? = null,
     @SerializedName("submittedAt") val submittedAt: String? = null,
     @SerializedName("totalScore") val totalScore: Int? = null,
+    @SerializedName("appSwitchCount") val appSwitchCount: Int? = null,
     @SerializedName("quiz") val quiz: QuizAttemptQuizDto? = null,
     @SerializedName("questions") val questions: List<QuestionDto>? = null,
     @SerializedName("answers") val answers: List<QuizAnswerDto>? = null,
@@ -72,7 +79,23 @@ data class QuizAttemptQuizDto(
     @SerializedName("showPoints") val showPoints: Boolean? = null,
     @SerializedName("passingScore") val passingScore: Int? = null,
     @SerializedName("totalPoints") val totalPoints: Int? = null,
+    @SerializedName("enforceIntegrity") val enforceIntegrity: Boolean? = null,
+    @SerializedName("appSwitchLimit") val appSwitchLimit: Int? = null,
 )
+
+/**
+ * Optional body of `POST /quizzes/{quizId}/attempts` (SG-245). [surface] is always sent: a strict
+ * quiz refuses a start that names none, and a loose one ignores it. [passcode] is left out when null
+ * (the shared Gson has no `serializeNulls`), which is what a quiz without a code expects.
+ */
+data class QuizStartRequestDto(
+    @SerializedName("surface") val surface: String = SURFACE_MOBILE,
+    @SerializedName("passcode") val passcode: String? = null,
+) {
+    companion object {
+        const val SURFACE_MOBILE = "MOBILE"
+    }
+}
 
 /**
  * `quiz-answer` schema. [isCorrect]/[earnedPoints]/[feedback] stay null for a student until the

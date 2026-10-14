@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 225
+Version Name : 2.2.2
+
+- SG-253 Strict quizzes can be taken in the app: the access code is asked before starting, the quiz runs full screen with screenshots blocked, each time the student leaves the app a warning shows the chances left, and at the limit the quiz shows "Kuis Terkunci". A locked attempt reads "Terkunci", counts as done and toward the attempt limit, and a teacher's reset lets the student continue it
+
+========================================================
+
 Version Code : 224
 Version Name : 2.2.2
 

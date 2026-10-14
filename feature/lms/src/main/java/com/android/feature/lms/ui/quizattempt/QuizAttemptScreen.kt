@@ -13,7 +13,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.android.core.assessment.integrity.AppLeaveObserver
+import com.android.core.assessment.integrity.AssessmentLockdownEffect
 import com.android.core.designsystem.components.toast.ToastManager
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.lms.ui.quizdetail.REFRESH_KEY
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -38,6 +41,7 @@ fun QuizAttemptScreen(
     }
 
     fun leave() {
+        viewModel.onLeavingScreen()
         // Tell the detail screen its attempt list is stale — a resumed or just-submitted attempt
         // changes the CTA it renders.
         navController.previousBackStackEntry?.savedStateHandle?.set(REFRESH_KEY, true)
@@ -52,11 +56,23 @@ fun QuizAttemptScreen(
 
     BackHandler(enabled = true) { requestLeave() }
 
+    // Strict quiz (SG-253): fullscreen, pinning, FLAG_SECURE and the overlay guard while the attempt
+    // is open, and every leave of the app reported — the same lockdown the exam runner holds.
+    AssessmentLockdownEffect(active = uiState.integrityActive)
+    AppLeaveObserver(onLeave = viewModel::onAppBackgrounded, onReturn = viewModel::onAppForegrounded)
+
     LaunchedEffect(Unit) {
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 QuizAttemptEffect.NavigateBack -> requestLeave()
                 is QuizAttemptEffect.ShowToast -> ToastManager.showToast(effect.message)
+                // Longer and with a buzz, like the exam's: it has to land while eyes are on a question.
+                is QuizAttemptEffect.ShowAppSwitchWarning -> ToastManager.showToast(
+                    message = effect.message,
+                    type = ToastType.WARNING,
+                    durationMs = 5000L,
+                    vibrate = true,
+                )
             }
         }
     }

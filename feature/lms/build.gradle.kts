@@ -27,6 +27,8 @@ dependencies {
     // Question model + answer-field renderers, shared with :feature:cbt's exam runner — quizzes and
     // exams speak the same Question JSON contract (CR-422).
     implementation(project(":core:question"))
+    // Lockdown, app-leave reporting and the passcode field, shared by exams and strict quizzes.
+    implementation(project(":core:assessment"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

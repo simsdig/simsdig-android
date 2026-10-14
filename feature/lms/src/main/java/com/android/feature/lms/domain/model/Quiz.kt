@@ -17,13 +17,24 @@ enum class QuizStatus {
     }
 }
 
-/** Mirrors the server's `AttemptStatus` for a quiz attempt. */
+/**
+ * Mirrors the server's `AttemptStatus` for a quiz attempt.
+ *
+ * [LOCKED]: a strict quiz's attempt reached `appSwitchLimit` (SG-245). Scored like a submit and
+ * handed in; a course teacher can reopen it, which puts it back to [IN_PROGRESS].
+ *
+ * [UNKNOWN] stands for any status this build does not know yet, so a row the server adds a status
+ * to stays on screen instead of vanishing (and taking "Mulai" back with it, as LOCKED once did).
+ */
 enum class QuizAttemptStatus {
-    IN_PROGRESS, SUBMITTED, GRADED;
+    IN_PROGRESS, SUBMITTED, GRADED, LOCKED, UNKNOWN;
+
+    /** Handed in: counts as done in the classwork list. [UNKNOWN] is not assumed to be. */
+    val isHandedIn: Boolean get() = this == SUBMITTED || this == GRADED || this == LOCKED
 
     companion object {
-        fun fromStringOrNull(value: String?): QuizAttemptStatus? =
-            entries.find { it.name == value?.uppercase() }
+        fun fromString(value: String?): QuizAttemptStatus =
+            entries.find { it != UNKNOWN && it.name == value?.uppercase() } ?: UNKNOWN
     }
 }
 
@@ -62,6 +73,15 @@ data class Quiz(
     val totalPoints: Int,
     val myAttemptCount: Int?,
     val myLastAttempt: QuizLastAttempt?,
+    /** Strict mode (SG-245): starting an attempt needs the access code the teacher hands out. The
+     *  code itself never reaches a student. */
+    val requiresPasscode: Boolean = false,
+    /** Strict mode: leaving the app while taking it counts toward [appSwitchLimit], and the attempt
+     *  locks at the limit. */
+    val enforceIntegrity: Boolean = false,
+    val appSwitchLimit: Int = 0,
+    /** A code or integrity is on. Such a quiz refuses a start that names no `surface`. */
+    val isStrict: Boolean = false,
 )
 
 /** One row of the caller's attempt history (`quiz-attempt`, a student sees only their own). */
@@ -74,6 +94,8 @@ data class QuizAttemptSummary(
     val submittedAt: String?,
     /** Normalized 0-100 score; null until graded (or while results are withheld). */
     val totalScore: Int?,
+    /** Times the student left the app while the quiz enforced integrity. */
+    val appSwitchCount: Int = 0,
 )
 
 /** The slice of the parent quiz echoed inside an attempt (`quiz-attempt-detail.quiz`). */
@@ -86,6 +108,9 @@ data class QuizAttemptQuizRef(
     val showPoints: Boolean,
     val passingScore: Int?,
     val totalPoints: Int,
+    /** Strict mode: report every leave of the app and hold the lockdown while IN_PROGRESS. */
+    val enforceIntegrity: Boolean = false,
+    val appSwitchLimit: Int = 0,
 )
 
 /**
@@ -110,4 +135,5 @@ data class QuizAttemptDetail(
     /** Question ids the student marked for review; round-trips through autosave. */
     val flagged: Set<String>,
     val grading: Map<String, AnswerGrading>,
+    val appSwitchCount: Int = 0,
 )

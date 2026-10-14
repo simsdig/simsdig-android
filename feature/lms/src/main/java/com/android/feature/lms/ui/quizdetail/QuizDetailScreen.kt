@@ -61,6 +61,9 @@ fun QuizDetailScreen(
         onOpenAttempt = viewModel::openAttempt,
         onRetry = viewModel::retry,
         onRefresh = viewModel::refresh,
+        onPasscodeChange = viewModel::onPasscodeChange,
+        onSubmitPasscode = viewModel::submitPasscode,
+        onDismissPasscode = viewModel::dismissPasscodePrompt,
         modifier = modifier,
     )
 }
