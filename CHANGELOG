@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 224
+Version Name : 2.2.2
+
+- SG-117 Every staging build sent to Firebase App Tester is announced in the Android Jenkins channel on Discord with a link that installs it
+
+========================================================
+
 Version Code : 223
 Version Name : 2.2.2
 

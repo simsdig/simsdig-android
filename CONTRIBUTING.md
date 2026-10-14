@@ -213,9 +213,12 @@ goes to App Tester, and neither goes to the other.
 - **Installs over the previous build.** The APK is signed with the release keystore, the same
   certificate every time, so a newer push installs on top without uninstalling. Android still
   refuses a lower `versionCode`, so an older PR's build does not install over a newer one.
-- **The Discord message** of a build that uploaded carries a *Distributed* line with the version.
-  A green PR build that follows a green one still sends nothing, so telling QA a build is ready
-  stays the developer's job, as SG-A-7 says.
+- **The Discord message.** Every build that uploaded posts to the Android Jenkins channel, also a
+  green PR build after a green one, with a *Distributed to App Tester* field: the ticket (or the
+  branch on a manual build), the version, and an **Install from App Tester** link to that exact
+  build. The link is read from the upload's output; when it cannot be, the build stays green and
+  the field says so. Nobody is mentioned: tagging QA stays the developer's job, as SG-A-7 says, and
+  the link is what to send them.
 - **The Gradle side** is the `firebaseAppDistribution` block in the `development` flavor of
   `app/build.gradle.kts`. It reads `FIREBASE_APP_DISTRIBUTION_CREDENTIALS` (the path of the service
   account key) and `FIREBASE_RELEASE_NOTES` from the environment or `local.properties`, so an upload
