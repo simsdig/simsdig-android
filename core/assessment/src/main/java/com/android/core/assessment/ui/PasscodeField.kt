@@ -1,4 +1,4 @@
-package com.android.feature.cbt.ui.components
+package com.android.core.assessment.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
@@ -40,6 +40,7 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 fun PasscodeField(
     value: String,
     onValueChange: (String) -> Unit,
+    placeholder: String,
     modifier: Modifier = Modifier,
     isError: Boolean = false,
     errorMessage: String? = null,
@@ -53,7 +54,7 @@ fun PasscodeField(
             modifier = Modifier.fillMaxWidth(),
             placeholder = {
                 Text(
-                    text = "Kode akses ujian",
+                    text = placeholder,
                     fontFamily = CustomFontFamily,
                     fontSize = 16.sp,
                     color = TextSecondaryLight.copy(alpha = 0.6f),

@@ -42,6 +42,7 @@ dependencies {
     kover(project(":core:network"))
     kover(project(":core:designsystem"))
     kover(project(":core:question"))
+    kover(project(":core:assessment"))
     kover(project(":core:notification"))
     kover(project(":feature:auth"))
     kover(project(":feature:lms"))

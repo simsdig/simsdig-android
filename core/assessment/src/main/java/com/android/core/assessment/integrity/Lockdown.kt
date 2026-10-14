@@ -1,0 +1,180 @@
+package com.android.core.assessment.integrity
+
+import android.app.Activity
+import android.app.ActivityManager
+import android.content.Context
+import android.os.Build
+import android.view.WindowManager
+import androidx.activity.compose.LocalActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import kotlinx.coroutines.delay
+
+/**
+ * Which tier of Android's lock task mode is actually in force (AND-59). The same `startLockTask()`
+ * call yields either tier depending on whether a Device Policy Controller has allowlisted the app,
+ * so it is read back from `ActivityManager.getLockTaskModeState()` rather than assumed — the
+ * student is told what they actually have, never more.
+ */
+enum class LockTaskTier {
+    /** Device-owner lock task: no prompt, and no user gesture leaves the app. */
+    LOCKED,
+
+    /** Plain screen pinning: the student can still leave with the system unpin gesture. */
+    PINNED,
+
+    /** Neither — the OEM refused pinning, or lock task isn't available on this device. */
+    NONE,
+}
+
+/** Maps `ActivityManager.getLockTaskModeState()` onto [LockTaskTier]. */
+fun lockTaskTierOf(lockTaskModeState: Int): LockTaskTier = when (lockTaskModeState) {
+    ActivityManager.LOCK_TASK_MODE_LOCKED -> LockTaskTier.LOCKED
+    ActivityManager.LOCK_TASK_MODE_PINNED -> LockTaskTier.PINNED
+    else -> LockTaskTier.NONE
+}
+
+/** Hides (or restores) both system bars. Immersive-sticky: a swipe from the edge still reveals
+ *  them transiently — there's no public API for a normal app to block that swipe outright. */
+fun Activity.setAssessmentFullscreen(enabled: Boolean) {
+    val controller = WindowInsetsControllerCompat(window, window.decorView)
+    WindowCompat.setDecorFitsSystemWindows(window, !enabled)
+    if (enabled) {
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    } else {
+        controller.show(WindowInsetsCompat.Type.systemBars())
+    }
+}
+
+/** Lock task mode, best-effort. The same call gives two very different things: with the app
+ *  allowlisted by a Device Policy Controller it's a true lock with no way out, and without one it
+ *  silently degrades to screen pinning, which the student leaves any time via the unpin gesture
+ *  (long-press Back+Overview, or swipe-up-and-hold on gesture nav). Device owner can only be
+ *  established on a freshly provisioned device, so BYOD student phones only ever reach the
+ *  degraded tier — which is why [Activity.lockTaskTier] reads back what was actually granted
+ *  instead of trusting this call, and why the server-side app-switch lock remains the enforcement
+ *  that can't be walked around. Swallows failures silently: some OEMs disable pinning outright,
+ *  and the tier readout tells the student that far better than a mid-attempt error. */
+fun Activity.setAssessmentLockTask(enabled: Boolean) {
+    try {
+        if (enabled) startLockTask() else stopLockTask()
+    } catch (_: IllegalArgumentException) {
+        // stopLockTask() called while not pinned (e.g. the OEM silently refused startLockTask).
+    } catch (_: SecurityException) {
+        // Screen pinning disabled/unavailable on this device.
+    }
+}
+
+/** What the system actually granted, as opposed to what [setAssessmentLockTask] asked for. */
+fun Activity.lockTaskTier(): LockTaskTier {
+    val manager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return LockTaskTier.NONE
+    return lockTaskTierOf(manager.lockTaskModeState)
+}
+
+/** FLAG_SECURE: blocks screenshots and screen recording of this window specifically (also blacks
+ *  it out in the Recents thumbnail and on non-secure displays/casting). This is a real, complete
+ *  block — unlike fullscreen/lock task above, there's no user gesture that bypasses it. It cannot
+ *  stop someone photographing the screen with a second device; no software fix exists for that. */
+fun Activity.setAssessmentScreenCaptureBlocked(enabled: Boolean) {
+    if (enabled) {
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+    } else {
+        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+}
+
+/** Floating/overlay apps (chat heads, floating browsers) draw in a window type
+ *  (TYPE_APPLICATION_OVERLAY) that a regular app has no authority to disable for other apps —
+ *  that requires Device Owner + DevicePolicyManager, not feasible for BYOD student phones (same
+ *  constraint as screen pinning above). The practical mitigation available to a normal app is
+ *  rejecting touches while something else is drawn on top, so an overlay can't be used to
+ *  tap-jack the UI beneath it — the floating bubble itself still shows, but interacting with our
+ *  screen through it does nothing.
+ *
+ *  Kept as the pre-31 fallback for [setAssessmentHideOverlayWindows] below, which does better. */
+fun Activity.setAssessmentFilterObscuredTouches(enabled: Boolean) {
+    window.decorView.filterTouchesWhenObscured = enabled
+}
+
+/** API 31+ finally lets an ordinary app hide other apps' overlay windows over its own, rather than
+ *  only refusing touches through them (AND-65) — so the floating bubble that could relay a question
+ *  to a helper isn't drawn at all while the attempt is live. Needs `HIDE_OVERLAY_WINDOWS`, declared
+ *  in this module's manifest; below 31 [setAssessmentFilterObscuredTouches] remains all there is. */
+fun Activity.setAssessmentHideOverlayWindows(enabled: Boolean) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        window.setHideOverlayWindows(enabled)
+    }
+}
+
+/** All five restrictions above, on or off together. */
+fun Activity.setAssessmentLockdown(enabled: Boolean) {
+    setAssessmentFullscreen(enabled)
+    setAssessmentLockTask(enabled)
+    setAssessmentScreenCaptureBlocked(enabled)
+    setAssessmentFilterObscuredTouches(enabled)
+    setAssessmentHideOverlayWindows(enabled)
+}
+
+/** `startLockTask()` resolves through the system — and on the pinning tier behind a user-facing
+ *  confirmation — so the mode isn't readable the instant the call returns. Sample until it settles
+ *  rather than reporting "no protection" that is merely early. */
+private const val LOCK_TIER_PROBES = 6
+private const val LOCK_TIER_PROBE_DELAY_MS = 500L
+
+/**
+ * Holds the lockdown (fullscreen, lock task, FLAG_SECURE, obscured-touch filtering, hidden
+ * overlays) while [active], and releases it the moment [active] turns false or the caller leaves
+ * composition. The screen itself stays put — only the window's mode changes.
+ *
+ * Re-applied on every return to the foreground: immersive mode and pinning are both things the
+ * student can shed on the way out, and coming back to an attempt that quietly stopped enforcing
+ * either of them would be the worst of both worlds.
+ *
+ * [onLockTier] receives the tier the system actually granted, [LockTaskTier.NONE] while inactive.
+ */
+@Composable
+fun AssessmentLockdownEffect(active: Boolean, onLockTier: (LockTaskTier) -> Unit = {}) {
+    val activity = LocalActivity.current
+    val currentOnLockTier by rememberUpdatedState(onLockTier)
+    var resumeTick by remember { mutableIntStateOf(0) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_START) resumeTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(active, resumeTick) {
+        activity?.setAssessmentLockdown(active)
+
+        if (!active) {
+            currentOnLockTier(LockTaskTier.NONE)
+            return@LaunchedEffect
+        }
+        for (probe in 0 until LOCK_TIER_PROBES) {
+            if (probe > 0) delay(LOCK_TIER_PROBE_DELAY_MS)
+            val tier = activity?.lockTaskTier() ?: LockTaskTier.NONE
+            currentOnLockTier(tier)
+            if (tier != LockTaskTier.NONE) break
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { activity?.setAssessmentLockdown(false) }
+    }
+}

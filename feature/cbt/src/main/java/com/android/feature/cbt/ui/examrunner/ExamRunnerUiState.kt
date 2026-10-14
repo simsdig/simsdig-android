@@ -1,5 +1,6 @@
 package com.android.feature.cbt.ui.examrunner
 
+import com.android.core.assessment.integrity.LockTaskTier
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
@@ -121,22 +122,8 @@ data class ExamRunnerUiState(
     }
 }
 
-/**
- * Which tier of Android's lock task mode is actually in force (AND-59). The same `startLockTask()`
- * call yields either tier depending on whether a Device Policy Controller has allowlisted the app,
- * so it is read back from `ActivityManager.getLockTaskModeState()` rather than assumed — the
- * student is told what they actually have, never more.
- */
-enum class ExamLockTier {
-    /** Device-owner lock task: no prompt, and no user gesture leaves the app. */
-    LOCKED,
-
-    /** Plain screen pinning: the student can still leave with the system unpin gesture. */
-    PINNED,
-
-    /** Neither — the OEM refused pinning, or lock task isn't available on this device. */
-    NONE,
-}
+/** Which tier of Android's lock task mode is actually in force (AND-59); shared with quizzes. */
+typealias ExamLockTier = LockTaskTier
 
 /** One-off UI effects. User intents are plain public functions on the ViewModel. */
 sealed interface ExamRunnerEffect {

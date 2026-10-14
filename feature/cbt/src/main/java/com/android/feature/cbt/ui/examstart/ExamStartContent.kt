@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.assessment.ui.PasscodeField
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -40,7 +41,6 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.cbt.ui.components.IntegrityRecheckButton
-import com.android.feature.cbt.ui.components.PasscodeField
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,6 +137,7 @@ private fun PasscodeForm(
         PasscodeField(
             value = uiState.passcode,
             onValueChange = onPasscodeChange,
+            placeholder = "Kode akses ujian",
             isError = uiState.submitError != null,
             errorMessage = uiState.submitError,
             enabled = !uiState.submitting,

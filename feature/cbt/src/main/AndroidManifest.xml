@@ -8,8 +8,8 @@
     <!-- Exam lockdown (AND-65). Both are normal, install-time permissions — nothing to request at
          runtime — and both are no-ops below the API level that introduced them:
          HIDE_OVERLAY_WINDOWS lets the runner hide floating overlay apps outright on API 31+ instead
-         of merely rejecting touches through them, and DETECT_SCREEN_RECORDING lets it notice a
-         screen recording starting on API 35+. -->
+         of merely rejecting touches through them (the call lives in :core:assessment, which declares
+         it too), and DETECT_SCREEN_RECORDING lets it notice a screen recording starting on API 35+. -->
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
 
