@@ -818,7 +818,7 @@ def notifyDiscord(String credentialsId) {
         fields << '{"name":"Commit","value":' + jsonString(discordSafe(sha) + ' - ' + clip(discordSafe(subject), 200)) + ',"inline":false}'
         fields << '{"name":"Author","value":' + jsonString(discordSafe(author)) + ',"inline":true}'
         if (env.CHANGE_URL) {
-            fields << '{"name":"Pull request","value":' + jsonString('[' + clip(env.CHANGE_TITLE ?: 'open on GitHub', 120) + '](' + env.CHANGE_URL + ')') + ',"inline":false}'
+            fields << pullRequestField()
         }
 
         def payload = '{"username":"Jenkins","embeds":[{' +
@@ -846,7 +846,7 @@ def notifyDistribution(String credentialsId) {
         def fields = []
         fields << '{"name":"Install","value":' + jsonString(installLine()) + ',"inline":false}'
         if (env.CHANGE_URL) {
-            fields << '{"name":"Pull request","value":' + jsonString('[' + clip(env.CHANGE_TITLE ?: 'open on GitHub', 120) + '](' + env.CHANGE_URL + ')') + ',"inline":false}'
+            fields << pullRequestField()
         }
 
         // The same heading and "What changed" lines App Tester shows, so the message and the
@@ -865,6 +865,13 @@ def notifyDistribution(String credentialsId) {
     } catch (err) {
         echo "WARNING: could not send the QA Discord notification: ${err}"
     }
+}
+
+// A masked link to the pull request. The title is free text, and a `[` or `)` in it would end
+// Discord's link early, so those are escaped.
+def pullRequestField() {
+    def title = clip(env.CHANGE_TITLE ?: 'open on GitHub', 120).replaceAll(/([\[\]()])/, '\\\\$1')
+    return '{"name":"Pull request","value":' + jsonString('[' + title + '](' + env.CHANGE_URL + ')') + ',"inline":false}'
 }
 
 def installLine() {
