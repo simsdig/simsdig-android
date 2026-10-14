@@ -316,7 +316,7 @@ fi
                             // Read before the upload, in the same environment as the stages
                             // above, so it reuses their configuration cache. Assigned only after
                             // the upload succeeded, so a failed upload never claims a version.
-                            def distributed = describeVersion('App Tester, group qa: ', '-dev')
+                            def distributed = describeVersion("${distributionSubject()} - ", '-dev')
 
                             withCredentials([
                                 file(credentialsId: 'android-release-keystore', variable: 'KEYSTORE_FILE'),
@@ -332,13 +332,20 @@ fi
                                 withEnv(["FIREBASE_RELEASE_NOTES=${notes}"]) {
                                     // app/build.gradle.kts makes the upload depend on the
                                     // assemble, so the APK sent is always this build's.
+                                    //
+                                    // The output is also kept in a file, because the link QA opens
+                                    // exists only there (SG-117). It is the same text the build
+                                    // log shows, so the file exposes nothing new, and cleanWs()
+                                    // deletes it with the workspace.
                                     sh '''#!/usr/bin/env bash
 set -euo pipefail
-./gradlew appDistributionUploadDevelopmentRelease
+./gradlew appDistributionUploadDevelopmentRelease 2>&1 \\
+  | tee .appdistribution-upload.log
 '''
                                 }
                             }
                             env.DISTRIBUTED = distributed
+                            env.DISTRIBUTED_LINK = testerLink('.appdistribution-upload.log')
                         }
                     }
 
@@ -747,7 +754,12 @@ def notifyDiscord(String credentialsId) {
         // channel cannot report the failure it exists to report. A branch build always
         // sends — develop and main are what the team watches — while a pull request sends
         // only when it breaks, or when it stops being broken.
-        if (env.IS_PR == 'true' && result == 'SUCCESS' && previous == 'SUCCESS') {
+        //
+        // A build that reached App Tester always sends, because its message carries the link to
+        // a new build that did not exist before (SG-117). Every pull-request push uploads, so in
+        // practice a green pull request now sends every time, and the rule above holds for a
+        // build that stopped before the upload.
+        if (env.IS_PR == 'true' && result == 'SUCCESS' && previous == 'SUCCESS' && !env.DISTRIBUTED) {
             echo "[discord] ${env.BRANCH_NAME} was already green; no message sent."
             return
         }
@@ -795,7 +807,10 @@ def notifyDiscord(String credentialsId) {
             fields << '{"name":"Published","value":' + jsonString(env.PUBLISHED) + ',"inline":true}'
         }
         if (env.DISTRIBUTED) {
-            fields << '{"name":"Distributed","value":' + jsonString(env.DISTRIBUTED) + ',"inline":true}'
+            def install = env.DISTRIBUTED_LINK ?
+                "[Install from App Tester](${env.DISTRIBUTED_LINK})" :
+                'Uploaded, but the App Tester link could not be read. Open App Tester to install.'
+            fields << '{"name":"Distributed to App Tester, group qa","value":' + jsonString(env.DISTRIBUTED + '\n' + install) + ',"inline":false}'
         }
         fields << '{"name":"Commit","value":' + jsonString(discordSafe(sha) + ' - ' + clip(discordSafe(subject), 200)) + ',"inline":false}'
         fields << '{"name":"Author","value":' + jsonString(discordSafe(author)) + ',"inline":true}'
@@ -846,7 +861,7 @@ def notePublished(String where) {
 }
 
 // printAppVersion prints the defaultConfig version, so a flavor's versionNameSuffix is
-// added by the caller: "App Tester, group qa: 2.2.2-dev (223)".
+// added by the caller: "SG-117 - 2.2.2-dev (224)".
 def describeVersion(String where, String nameSuffix) {
     def version = sh(returnStdout: true, script: './gradlew -q printAppVersion | tail -n 1').trim()
     def parts = version.split(' ')
@@ -863,11 +878,38 @@ def describeVersion(String where, String nameSuffix) {
 def distributionNotes() {
     def sha = sh(returnStdout: true, script: 'git rev-parse --short HEAD').trim()
     if (env.IS_PR != 'true') {
-        return "${env.BRANCH_NAME} (${sha})"
+        return "${distributionSubject()} (${sha})"
     }
-    def ticketAndTitle = splitTicket(env.CHANGE_TITLE ?: '', env.CHANGE_BRANCH ?: '')
-    def ticket = ticketAndTitle[0] ?: "#${env.CHANGE_ID}"
-    return "${ticket} ${ticketAndTitle[1]} (${sha})\n${env.CHANGE_URL}"
+    def title = splitTicket(env.CHANGE_TITLE ?: '', env.CHANGE_BRANCH ?: '')[1]
+    return "${distributionSubject()} ${title} (${sha})\n${env.CHANGE_URL}"
+}
+
+// The App Tester link of the release just uploaded, which the plugin prints as
+//
+//     Share this release with testers who have access: https://appdistribution.firebase...
+//
+// It is the only place the link exists: the upload task writes no output file. Empty when the
+// line is missing, because a plugin that rewords its log must not turn a finished upload red;
+// the Discord message then says the link could not be read.
+def testerLink(String logFile) {
+    try {
+        return sh(returnStdout: true, script: """
+            grep -oE 'Share this release with testers who have access: https://[^[:space:]]+' '${logFile}' \\
+              | tail -n 1 | sed 's/.*: //' || true
+        """).trim()
+    } catch (err) {
+        echo "WARNING: could not read the App Tester link: ${err}"
+        return ''
+    }
+}
+
+// What a distributed build is for, in the words QA searches by: the ticket on a pull
+// request, or the PR number when there is none, and the branch on a manual build.
+def distributionSubject() {
+    if (env.IS_PR != 'true') {
+        return env.BRANCH_NAME
+    }
+    return splitTicket(env.CHANGE_TITLE ?: '', env.CHANGE_BRANCH ?: '')[0] ?: "#${env.CHANGE_ID}"
 }
 
 // The ticket from the end of the PR title (`... #SG-116`), else from the branch name

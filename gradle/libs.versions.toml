@@ -40,7 +40,8 @@ koin = "3.5.6"
 firebaseBom = "33.5.1"
 firebaseMessaging = "25.0.1"
 googleServices = "4.4.2"
-# Pull-request builds for QA, development flavor only (SG-116)
+# Pull-request builds for QA, development flavor only (SG-116). Jenkinsfile reads the App Tester
+# link from this plugin's log line (testerLink, SG-117): check that line still prints on an upgrade.
 firebaseAppDistribution = "5.3.0"
 
 # Play Store publishing (pinned to 3.x: 4.x requires AGP 9)
