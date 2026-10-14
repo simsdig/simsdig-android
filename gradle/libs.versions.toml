@@ -40,6 +40,8 @@ koin = "3.5.6"
 firebaseBom = "33.5.1"
 firebaseMessaging = "25.0.1"
 googleServices = "4.4.2"
+# Pull-request builds for QA, development flavor only (SG-116)
+firebaseAppDistribution = "5.3.0"
 
 # Play Store publishing (pinned to 3.x: 4.x requires AGP 9)
 playPublisher = "3.13.0"
@@ -244,6 +246,9 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 
 # Google Services
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
+
+# Firebase App Distribution: the staging build of every pull request, for QA
+firebase-appdistribution = { id = "com.google.firebase.appdistribution", version.ref = "firebaseAppDistribution" }
 
 # Play Store publishing
 play-publisher = { id = "com.github.triplet.play", version.ref = "playPublisher" }
