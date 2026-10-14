@@ -31,8 +31,9 @@ repository's files, tasks and pipeline, this file is right.
  4. Commit `type(scope): description #SG-nn` — every commit, no `wip`.
  5. PR `type(scope): description #SG-nn`, plus `appVersionCode` +1 and a new CHANGELOG block
     → ticket to `Code Review`.
- 6. Review (a self-review with `/code-review` counts), QA approval, **squash** merge, delete the
-    branch. The ticket turns `Done` on the merge.
+ 6. Review (a self-review with `/code-review` counts), then QA installs the PR's staging build from
+    Firebase App Tester and approves, **squash** merge, delete the branch. The ticket turns `Done`
+    on the merge.
  7. The merge publishes to Play track `alpha` on its own.
  8. Cut a release: raise `versionName` too, add the release block, refresh the Play "What's new"
     text → `chore(release): cut release x.y.z (N)`.
@@ -93,7 +94,9 @@ normal. The rest of the version story is in [SG-A-12](https://reebel.youtrack.cl
 - [ ] PR title carries `#SG-<n>`
 
 A green build is the minimum, not the test. The debug APK of the PR's flavor is archived on the
-Jenkins build page (`app/build/outputs/apk/<flavor>/debug/*.apk`), on pull requests only.
+Jenkins build page (`app/build/outputs/apk/<flavor>/debug/*.apk`), on pull requests only. The build
+QA tests is a different one: every push to the PR also uploads a signed `developmentRelease` APK to
+Firebase App Distribution, see [QA builds](#qa-builds-firebase-app-distribution).
 
 Coverage numbers appear in the **Coverage** panel of the Jenkins build, never as a PR comment. They
 are a note, not a gate.
@@ -178,14 +181,50 @@ build node `10.3.0.33`, which carries the label `android` and holds JDK 17 and t
 | `Lint` | every PR and push | `./gradlew lint lint<Flavor>Debug`, both deliberately: `lint<Flavor>Debug` exists only in the three modules with the `environment` dimension, so running it alone would stop linting the rest. |
 | `Assemble debug APK` / `Assemble release APK` | every PR and push | the debug **and** release APK of the branch's flavor. The release variant runs R8, which breaks builds that assemble cleanly in debug. |
 | `Version and CHANGELOG` | every PR | **1.** `appVersionCode` is higher than on the base branch. **2.** `printChangelogSection` succeeds, which also proves the release notes can be read. |
+| `Distribute to Firebase App Distribution` | every PR, and any build started with `DISTRIBUTE` | signs `developmentRelease` with the release keystore and uploads it to App Distribution group `qa`. Always the development flavor, whatever the target branch. |
 | `Publish the bundle to Play track alpha` | push to `develop` | signs and uploads the bundle to `alpha`. |
 | `Promote the alpha artifact to production` | push to `main` | uploads nothing: builds the bundle only to keep its R8 `mapping.txt`, then promotes what alpha already holds. |
 | `Record build history` | push to `develop` / `main` | `recordBuild`, committed to `BUILD_HISTORY.md` on `develop` as `jenkins[bot]`. |
 | `Tag and GitHub Release` | push to `main` | the annotated tag `vX.Y.Z` and the GitHub Release, `mapping.txt` attached. Safe to re-run: an existing tag stops it without overwriting. |
 
-Everything that publishes is skipped on a pull request, so a PR never reaches Play, never writes
-history and never tags. The reporting in `post { always { … } }` — JUnit XML, coverage, the debug
-APK, `mapping.txt`, lint HTML — is wrapped so a reporter outage cannot turn a green build red.
+Everything that reaches Play is skipped on a pull request, so a PR never reaches Play, never writes
+history and never tags. Its only upload is the staging APK for QA. The reporting in
+`post { always { … } }` — JUnit XML, coverage, the debug APK, `mapping.txt`, lint HTML — is wrapped
+so a reporter outage cannot turn a green build red.
+
+### QA builds: Firebase App Distribution
+
+QA tests a pull request before it is merged ([SG-A-7](https://reebel.youtrack.cloud/articles/SG-A-7),
+Waiting for Test), and Play only ever sees a build after the merge, in the production flavor. So
+every push to an open pull request uploads the **`developmentRelease`** APK (`com.simsdig.app.dev`,
+staging) to Firebase App Distribution, group **`qa`**. Testers get a push from the **Firebase App
+Tester** app and install from there. One flavor, one channel: production goes to Play, development
+goes to App Tester, and neither goes to the other.
+
+- **Release notes** start with the ticket: `SG-116 <PR title> (<short sha>)` and the PR link on the
+  next line. A manual build reads `<branch> (<short sha>)`.
+- **On demand.** Every build has a boolean parameter **`DISTRIBUTE`** (default off). *Build with
+  Parameters* on any branch with it ticked uploads the same way. A Multibranch job learns its
+  parameters from the Jenkinsfile, so a branch offers the parameter only after its first build.
+  Without it, a branch build, `develop` and `main` upload nothing to Firebase.
+- **Installs over the previous build.** The APK is signed with the release keystore, the same
+  certificate every time, so a newer push installs on top without uninstalling. Android still
+  refuses a lower `versionCode`, so an older PR's build does not install over a newer one.
+- **The Discord message** of a build that uploaded carries a *Distributed* line with the version.
+  A green PR build that follows a green one still sends nothing, so telling QA a build is ready
+  stays the developer's job, as SG-A-7 says.
+- **The Gradle side** is the `firebaseAppDistribution` block in the `development` flavor of
+  `app/build.gradle.kts`. It reads `FIREBASE_APP_DISTRIBUTION_CREDENTIALS` (the path of the service
+  account key) and `FIREBASE_RELEASE_NOTES` from the environment or `local.properties`, so an upload
+  from your own machine is
+  `./gradlew assembleDevelopmentRelease appDistributionUploadDevelopmentRelease` with both set and
+  the keystore variables present.
+
+One-time setup in the Firebase console, by the project owner: a service account with the role
+**Firebase App Distribution Admin**, its JSON key stored in Jenkins as the file credential
+`firebase-app-distribution-json`, and the tester group `qa` with the testers' e-mail addresses
+invited. The Firebase app `com.simsdig.app.dev` already exists, and the plugin reads its `appId`
+from `app/google-services.json`.
 
 ### Each branch compiles its own flavor
 
@@ -214,8 +253,9 @@ fails at its last step, after the work is done.
 | Credential id | Used by |
 |---|---|
 | `github-token` | *versionCode must increase*, *Record build history*, *Tag and GitHub Release* |
-| `android-release-keystore`, `android-keystore-password`, `android-key-alias`, `android-key-password` | signing, in both Play stages |
+| `android-release-keystore`, `android-keystore-password`, `android-key-alias`, `android-key-password` | signing, in both Play stages and *Distribute to Firebase App Distribution* |
 | `play-service-account-json` | the Play upload and the promotion |
+| `firebase-app-distribution-json` | *Distribute to Firebase App Distribution* (file credential, the service account key) |
 
 ---
 

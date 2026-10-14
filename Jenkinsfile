@@ -9,6 +9,8 @@
 // develop  → build and test, then upload the bundle to Play track alpha (closed testing)
 // main     → build and test, then PROMOTE that same alpha artifact to production, then
 //            tag + GitHub Release. main uploads nothing; see the note above the promote stage.
+// PR       → build and test, then upload the staging APK to Firebase App Distribution for QA,
+//            as does any build started with DISTRIBUTE. See the Distribute stage.
 //
 // Each branch compiles its own flavor and nothing else: develop builds development (staging),
 // main builds production. See the "Context" stage.
@@ -39,6 +41,17 @@ pipeline {
         disableConcurrentBuilds()
         buildDiscarder(logRotator(numToKeepStr: '30', artifactNumToKeepStr: '10'))
         timeout(time: 90, unit: 'MINUTES')
+    }
+
+    // A Multibranch job learns its parameters from the Jenkinsfile, so a branch shows
+    // "Build with Parameters" only after it has been built once. That first build reads
+    // DISTRIBUTE as null, which the Distribute stage treats as false.
+    parameters {
+        booleanParam(
+            name: 'DISTRIBUTE',
+            defaultValue: false,
+            description: 'Upload the developmentRelease APK to Firebase App Distribution, group qa. A pull request uploads on every push without it.',
+        )
     }
 
     environment {
@@ -261,6 +274,62 @@ fi
                             post { failure { noteFailedStage() } }
                         }
                     }
+                }
+
+                // The build QA tests before a pull request is merged (SG-A-7, Waiting for Test).
+                // Play alpha only ever sees a build after the merge, and it carries production,
+                // so the staging flavor reaches QA through App Distribution instead. It is the
+                // DEVELOPMENT flavor whatever the target branch is: com.simsdig.app.dev is the
+                // app that talks to staging, and one flavor per channel keeps App Tester and
+                // Play from ever offering the same app.
+                //
+                // Signed with the release keystore so every distributed build carries the same
+                // certificate and installs over the previous one. Without it Gradle would produce
+                // an unsigned APK that no phone can install. On a pull request into develop the
+                // release APK stage above already ran R8 on this variant, and signing is not an
+                // input of R8, so assembleDevelopmentRelease here only repackages.
+                //
+                // A branch build uploads only when started with DISTRIBUTE, which is what the
+                // Discord command (SG-117) does. develop and main never upload on their own.
+                stage('Distribute to Firebase App Distribution') {
+
+                    when {
+                        expression { env.IS_PR == 'true' || params.DISTRIBUTE == true }
+                    }
+
+                    steps {
+                        script {
+                            // Built in Groovy and handed over through the environment, never
+                            // pasted into the shell script: the PR title is free text anyone with
+                            // a pull request can write, and a backtick in it must stay a backtick.
+                            def notes = distributionNotes()
+                            echo "Release notes:\n${notes}"
+
+                            withCredentials([
+                                file(credentialsId: 'android-release-keystore', variable: 'KEYSTORE_FILE'),
+                                string(credentialsId: 'android-keystore-password', variable: 'KEYSTORE_PASSWORD'),
+                                string(credentialsId: 'android-key-alias', variable: 'KEY_ALIAS'),
+                                string(credentialsId: 'android-key-password', variable: 'KEY_PASSWORD'),
+                                // A file credential: Gradle receives the PATH of a temporary copy
+                                // of the key, so the key itself is never in a variable that a
+                                // failing task could print. The copy is deleted when this block
+                                // ends.
+                                file(credentialsId: 'firebase-app-distribution-json', variable: 'FIREBASE_APP_DISTRIBUTION_CREDENTIALS'),
+                            ]) {
+                                withEnv(["FIREBASE_RELEASE_NOTES=${notes}"]) {
+                                    // The upload task does not depend on the APK it uploads, so
+                                    // both tasks are named, assemble first.
+                                    sh '''#!/usr/bin/env bash
+set -euo pipefail
+./gradlew assembleDevelopmentRelease appDistributionUploadDevelopmentRelease
+'''
+                                }
+                            }
+                            env.DISTRIBUTED = describeVersion('App Tester, group qa: ', '-dev')
+                        }
+                    }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // ---------------------------------------------------------------------------
@@ -712,6 +781,9 @@ def notifyDiscord(String credentialsId) {
         if (env.PUBLISHED) {
             fields << '{"name":"Published","value":' + jsonString(env.PUBLISHED) + ',"inline":true}'
         }
+        if (env.DISTRIBUTED) {
+            fields << '{"name":"Distributed","value":' + jsonString(env.DISTRIBUTED) + ',"inline":true}'
+        }
         fields << '{"name":"Commit","value":' + jsonString(discordSafe(sha) + ' - ' + clip(discordSafe(subject), 200)) + ',"inline":false}'
         fields << '{"name":"Author","value":' + jsonString(discordSafe(author)) + ',"inline":true}'
         if (env.CHANGE_URL) {
@@ -757,9 +829,49 @@ def noteFailedStage() {
 // promoted: "Play alpha 2.1.2 (185)", or "Play production, tag v2.1.2 (185)". Called only
 // after the Gradle task succeeded, so a failed upload never claims a version.
 def notePublished(String where) {
+    env.PUBLISHED = describeVersion(where, '')
+}
+
+// printAppVersion prints the defaultConfig version, so a flavor's versionNameSuffix is
+// added by the caller: "App Tester, group qa: 2.2.2-dev (223)".
+def describeVersion(String where, String nameSuffix) {
     def version = sh(returnStdout: true, script: './gradlew -q printAppVersion | tail -n 1').trim()
     def parts = version.split(' ')
-    env.PUBLISHED = parts.size() >= 2 ? "${where}${parts[0]} (${parts[1]})" : "${where}${version}"
+    return parts.size() >= 2 ? "${where}${parts[0]}${nameSuffix} (${parts[1]})" : "${where}${version}"
+}
+
+// The notes App Tester shows above the install button. On a pull request:
+//
+//     SG-116 ci(build): distribute pull-request builds to QA (1a2b3c4)
+//     https://github.com/akhmadqasim/core-android/pull/193
+//
+// The ticket moves to the front and out of the title, where SG-A-3 puts it as "#SG-116", so
+// the id QA searches for is the first thing on the line. On a manual build: "SG-116 (1a2b3c4)".
+def distributionNotes() {
+    def sha = sh(returnStdout: true, script: 'git rev-parse --short HEAD').trim()
+    if (env.IS_PR != 'true') {
+        return "${env.BRANCH_NAME} (${sha})"
+    }
+    def ticketAndTitle = splitTicket(env.CHANGE_TITLE ?: '', env.CHANGE_BRANCH ?: '')
+    def ticket = ticketAndTitle[0] ?: "#${env.CHANGE_ID}"
+    return "${ticket} ${ticketAndTitle[1]} (${sha})\n${env.CHANGE_URL}"
+}
+
+// The ticket from the end of the PR title (`... #SG-116`), else from the branch name
+// (`SG-116`), else null. A release branch has neither, and the caller falls back to the PR
+// number, the way a CHANGELOG line with no ticket does. @NonCPS because a regex Matcher
+// cannot be serialised between pipeline steps.
+@NonCPS
+def splitTicket(String title, String branch) {
+    def inTitle = title.trim() =~ /^(.*?)\s*#([A-Z]+-\d+)$/
+    if (inTitle.matches()) {
+        return [inTitle.group(2), inTitle.group(1)]
+    }
+    def inBranch = branch =~ /^([A-Z]+-\d+)/
+    if (inBranch.find()) {
+        return [inBranch.group(1), title.trim()]
+    }
+    return [null, title.trim()]
 }
 
 // Discord rejects an embed field whose value is the empty string, so everything that

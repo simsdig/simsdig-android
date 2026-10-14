@@ -1,3 +1,4 @@
+import com.google.firebase.appdistribution.gradle.firebaseAppDistribution
 import java.util.Properties
 
 val localProperties = Properties().apply {
@@ -27,6 +28,7 @@ plugins {
     alias(libs.plugins.play.publisher)
     // Turns google-services.json into the resources FirebaseApp auto-init reads at startup (AND-97).
     alias(libs.plugins.google.services)
+    alias(libs.plugins.firebase.appdistribution)
 }
 
 // The version lives in build_info.gradle.kts at the root, not here, so local builds, CI,
@@ -78,6 +80,19 @@ android {
             versionNameSuffix = "-dev"
             buildConfigField("Boolean", "IS_DEVELOPMENT", "true")
             buildConfigField("String", "STAGING_BASE_URL", "\"https://staging-sims.sman1samarinda.sch.id/\"")
+
+            // QA installs this flavor from Firebase App Tester (SG-116). Only this flavor is
+            // configured: production reaches testers through Play alpha, one flavor per channel.
+            // The appId is read from google-services.json. CI sets both variables and runs
+            // `assembleDevelopmentRelease appDistributionUploadDevelopmentRelease`; see the
+            // Distribute stage in Jenkinsfile. The credentials variable holds the PATH of the
+            // service account key, not the key itself.
+            firebaseAppDistribution {
+                artifactType = "APK"
+                groups = "qa"
+                propertyOrEnv("FIREBASE_APP_DISTRIBUTION_CREDENTIALS")?.let { serviceCredentialsFile = it }
+                propertyOrEnv("FIREBASE_RELEASE_NOTES")?.let { releaseNotes = it }
+            }
         }
         create("production") {
             dimension = "environment"

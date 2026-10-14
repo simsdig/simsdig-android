@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.play.publisher) apply false
     alias(libs.plugins.google.services) apply false
+    alias(libs.plugins.firebase.appdistribution) apply false
     alias(libs.plugins.kotlinx.kover)
 }
 
