@@ -135,6 +135,13 @@ play {
     releaseStatus.set(com.github.triplet.gradle.androidpublisher.ReleaseStatus.COMPLETED)
 }
 
+// The upload task does not depend on the APK it uploads, so CI names both. With the
+// configuration cache on, tasks of one project may run in parallel, and without this the
+// upload could read the APK before it is written (SG-116).
+tasks.matching { it.name == "appDistributionUploadDevelopmentRelease" }.configureEach {
+    mustRunAfter("assembleDevelopmentRelease")
+}
+
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:network"))

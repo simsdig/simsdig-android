@@ -32,8 +32,8 @@ repository's files, tasks and pipeline, this file is right.
  5. PR `type(scope): description #SG-nn`, plus `appVersionCode` +1 and a new CHANGELOG block
     → ticket to `Code Review`.
  6. Review (a self-review with `/code-review` counts), then QA installs the PR's staging build from
-    Firebase App Tester and approves, **squash** merge, delete the branch. The ticket turns `Done`
-    on the merge.
+    Firebase App Tester and approves, **squash** merge, delete the branch, and move the ticket to
+    `Done` by hand: no automation does it in this repository.
  7. The merge publishes to Play track `alpha` on its own.
  8. Cut a release: raise `versionName` too, add the release block, refresh the Play "What's new"
     text → `chore(release): cut release x.y.z (N)`.
@@ -206,7 +206,8 @@ goes to App Tester, and neither goes to the other.
 - **On demand.** Every build has a boolean parameter **`DISTRIBUTE`** (default off). *Build with
   Parameters* on any branch with it ticked uploads the same way. A Multibranch job learns its
   parameters from the Jenkinsfile, so a branch offers the parameter only after its first build.
-  Without it, a branch build, `develop` and `main` upload nothing to Firebase.
+  Without it a branch build uploads nothing, and `develop` and `main` never upload, even with it:
+  they publish to Play, and a failed Firebase upload would skip that.
 - **Installs over the previous build.** The APK is signed with the release keystore, the same
   certificate every time, so a newer push installs on top without uninstalling. Android still
   refuses a lower `versionCode`, so an older PR's build does not install over a newer one.

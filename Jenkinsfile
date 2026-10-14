@@ -290,11 +290,19 @@ fi
                 // input of R8, so assembleDevelopmentRelease here only repackages.
                 //
                 // A branch build uploads only when started with DISTRIBUTE, which is what the
-                // Discord command (SG-117) does. develop and main never upload on their own.
+                // Discord command (SG-117) does. develop and main never upload, not even with
+                // the parameter: their builds publish to Play in the stages below, and a failed
+                // Firebase upload here would skip that publish for the commit.
                 stage('Distribute to Firebase App Distribution') {
 
                     when {
-                        expression { env.IS_PR == 'true' || params.DISTRIBUTE == true }
+                        anyOf {
+                            expression { env.IS_PR == 'true' }
+                            allOf {
+                                expression { params.DISTRIBUTE == true }
+                                not { anyOf { branch 'develop'; branch 'main' } }
+                            }
+                        }
                     }
 
                     steps {
@@ -304,6 +312,11 @@ fi
                             // a pull request can write, and a backtick in it must stay a backtick.
                             def notes = distributionNotes()
                             echo "Release notes:\n${notes}"
+
+                            // Read before the upload, in the same environment as the stages
+                            // above, so it reuses their configuration cache. Assigned only after
+                            // the upload succeeded, so a failed upload never claims a version.
+                            def distributed = describeVersion('App Tester, group qa: ', '-dev')
 
                             withCredentials([
                                 file(credentialsId: 'android-release-keystore', variable: 'KEYSTORE_FILE'),
@@ -318,14 +331,16 @@ fi
                             ]) {
                                 withEnv(["FIREBASE_RELEASE_NOTES=${notes}"]) {
                                     // The upload task does not depend on the APK it uploads, so
-                                    // both tasks are named, assemble first.
+                                    // both tasks are named. app/build.gradle.kts orders them,
+                                    // because the configuration cache runs tasks of one project
+                                    // in parallel and the command-line order alone does not.
                                     sh '''#!/usr/bin/env bash
 set -euo pipefail
 ./gradlew assembleDevelopmentRelease appDistributionUploadDevelopmentRelease
 '''
                                 }
                             }
-                            env.DISTRIBUTED = describeVersion('App Tester, group qa: ', '-dev')
+                            env.DISTRIBUTED = distributed
                         }
                     }
 
