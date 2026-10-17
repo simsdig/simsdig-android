@@ -1413,6 +1413,10 @@ class AttendanceViewModel(
                                     memo = ""
                                 )
                             }
+                            // The queued punch moves the screen on at once (Figma "Offline (queued)"):
+                            // a queued arrival offers Pulang, a queued departure reads Selesai, rather
+                            // than offering the same punch again until the next refresh.
+                            refreshQueuedPunches(nowInSchoolZone().toLocalDate().toString(), request.slotId)
                             // Deliberately not a flat promise that it will be recorded. The punch is
                             // sent with the time it was tapped, but the server refuses one that
                             // arrives after its day has ended — the wording says what actually
