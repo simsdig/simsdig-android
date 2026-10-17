@@ -33,4 +33,11 @@ data class AttendanceRecord(
     val groupId: String = slotId,
     /** Null while no tap has picked one on a day with several schedules. */
     val scheduleId: String? = null
-)
+) {
+    /** The evidence is a document rather than a photo — a PDF is filed as it is, an image as a JPEG. */
+    val isEvidencePdf: Boolean
+        get() = evidenceKey?.substringBefore('?')?.endsWith(".pdf", ignoreCase = true) == true
+
+    /** The reader's own filing on a date not yet passed, the one they may still withdraw (rule 80). */
+    fun isCancellable(today: String): Boolean = statusSource == StatusSource.SELF && date >= today
+}

@@ -37,13 +37,18 @@ class AttendanceEvidenceUploader(
     private val uploadOkHttpClient: OkHttpClient
 ) {
 
-    suspend fun upload(bytes: ByteArray, fileName: String): EvidenceUpload {
+    /** @param contentType the file's own type: a re-encoded photo is a JPEG, a document a PDF. */
+    suspend fun upload(
+        bytes: ByteArray,
+        fileName: String,
+        contentType: String = AttendancePhoto.MIME_TYPE
+    ): EvidenceUpload {
         val presigned = createPresignedUrlUseCase(
             CreatePresigned(
                 fileName = fileName,
                 fileSize = bytes.size.toLong(),
                 type = AttendancePhoto.PRESIGNED_TYPE,
-                fileType = AttendancePhoto.MIME_TYPE
+                fileType = contentType
             )
         ).first { it !is Resource.Loading }
 
@@ -66,8 +71,8 @@ class AttendanceEvidenceUploader(
             try {
                 val request = Request.Builder()
                     .url(uploadUrl)
-                    .put(bytes.toRequestBody(AttendancePhoto.MIME_TYPE.toMediaTypeOrNull()))
-                    .addHeader("Content-Type", AttendancePhoto.MIME_TYPE)
+                    .put(bytes.toRequestBody(contentType.toMediaTypeOrNull()))
+                    .addHeader("Content-Type", contentType)
                     .build()
                 uploadOkHttpClient.newCall(request).execute().use { response ->
                     if (response.isSuccessful) {

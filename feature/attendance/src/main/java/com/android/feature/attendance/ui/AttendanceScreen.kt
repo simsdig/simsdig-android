@@ -1,6 +1,9 @@
 package com.android.feature.attendance.ui
 
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -13,6 +16,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
@@ -44,9 +48,9 @@ import java.time.ZoneId
 
 /** Which punch the camera sheet is taking a photo for. */
 private enum class CaptureFor(val title: String, val button: String) {
-    CHECK_IN("Presensi masuk", "Masuk"),
-    CHECK_OUT("Presensi pulang", "Pulang"),
-    PERIODIC_TAP("Kehadiran berkala", "Konfirmasi hadir")
+    CHECK_IN("Presensi Masuk", "Masuk"),
+    CHECK_OUT("Presensi Pulang", "Pulang"),
+    PERIODIC_TAP("Kehadiran Berkala", "Konfirmasi Hadir")
 }
 
 /**
@@ -73,6 +77,8 @@ fun AttendanceScreen(
     var reportMessage by remember { mutableStateOf<String?>(null) }
     var capture by rememberSaveable { mutableStateOf<CaptureFor?>(null) }
     var awaitingPunch by remember { mutableStateOf(false) }
+    var confirmCancelLeave by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
 
     val location = rememberLocationPermission(
         onGranted = viewModel::onLocationPermissionGranted,
@@ -172,7 +178,8 @@ fun AttendanceScreen(
             },
             onMemoChanged = viewModel::onMemoChanged,
             onAction = ::onAction,
-            onCancelLeave = viewModel::cancelLeave,
+            onCancelLeave = { confirmCancelLeave = true },
+            onOpenEvidence = { leave -> leave.photo?.let { openEvidence(context, it) } },
             onRefresh = viewModel::refresh
         )
 
@@ -260,11 +267,11 @@ fun AttendanceScreen(
     val configError = uiState.configError
     if (configError != null && uiState.config == null) {
         AttendanceDialog(
-            title = "Gagal memuat",
+            title = "Gagal Memuat",
             body = "Jadwal presensi tidak dapat dimuat. Periksa koneksi internet, lalu coba lagi.",
             actions = listOf(
                 DialogAction("Tutup") { navController.popBackStack() },
-                DialogAction("Coba lagi") { viewModel.refresh() }
+                DialogAction("Coba Lagi") { viewModel.refresh() }
             ),
             onDismiss = { navController.popBackStack() }
         )
@@ -275,16 +282,32 @@ fun AttendanceScreen(
     val rejected = rejectedMessage
     when {
         rejected != null -> AttendanceDialog(
-            title = "Presensi ditolak",
+            title = "Presensi Ditolak",
             body = rejected,
             actions = listOf(DialogAction("OK") { rejectedMessage = null }),
             onDismiss = { rejectedMessage = null }
         )
         failed != null -> AttendanceDialog(
-            title = "Presensi ditolak",
+            title = "Presensi Ditolak",
             body = failed.message ?: "Presensi ${if (failed.isCheckIn) "masuk" else "pulang"} yang tersimpan saat offline ditolak server.",
             actions = listOf(DialogAction("OK") { viewModel.onDismissFailedPunch(failed.clientRequestId) }),
             onDismiss = { viewModel.onDismissFailedPunch(failed.clientRequestId) }
+        )
+    }
+
+    // Figma "Leave (cancel confirmation)": Kembali, and a red Batalkan.
+    if (confirmCancelLeave) {
+        AttendanceDialog(
+            title = "Batalkan Laporan?",
+            body = "Hari ini dan tanggal berikutnya kembali kosong, dan presensi bisa dilakukan lagi.",
+            actions = listOf(
+                DialogAction("Kembali") { confirmCancelLeave = false },
+                DialogAction("Batalkan", isDestructive = true) {
+                    confirmCancelLeave = false
+                    viewModel.cancelLeave()
+                }
+            ),
+            onDismiss = { confirmCancelLeave = false }
         )
     }
 
@@ -307,7 +330,7 @@ fun AttendanceScreen(
                     viewModel.dismissMockLocationDialog()
                     navController.popBackStack()
                 },
-                DialogAction("Coba lagi") { viewModel.retryLocation() }
+                DialogAction("Coba Lagi") { viewModel.retryLocation() }
             ),
             onDismiss = viewModel::dismissMockLocationDialog
         )
@@ -358,6 +381,16 @@ private fun ReportSheetHost(
         onRetry = viewModel::retry,
         onDismiss = onDismiss
     )
+}
+
+/**
+ * Opens a declared day's evidence full screen in whatever the phone views it with: [url] is the
+ * short-lived link the private file route redirected to, so a browser or a PDF viewer opens it as it
+ * is, with no session attached.
+ */
+internal fun openEvidence(context: Context, url: Any) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString()))) }
+        .onFailure { Log.w("AttendanceScreen", "No app opened the attachment", it) }
 }
 
 /** Today's weekday as the school reckons it, off the server's clock. */

@@ -26,6 +26,8 @@ data class AttendanceSubmissionUiState(
     val note: String = "",
     /** What the reader picked, for the preview; the prepared bytes stay in the ViewModel. */
     val evidenceUri: Uri? = null,
+    /** The attachment is a PDF, previewed as its glyph rather than as a picture. */
+    val isEvidencePdf: Boolean = false,
     val isPreparingEvidence: Boolean = false,
     /** Which field the last submit attempt found wanting, named in its own words. */
     val dateError: String? = null,

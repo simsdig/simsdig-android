@@ -79,6 +79,9 @@ data class AppColors(
     val actionDisabled: Color,
     val actionDisabledBg: Color,
     val actionFocus: Color,
+    // A call to action in Figma `service/orange` ("Tidak Bisa Hadir" outside the zone): the same hue
+    // as [ServiceOrange], one step lighter in dark so white text keeps its contrast on the dark page.
+    val actionOrange: Color,
     // Lines / misc
     val divider: Color,
     val inputBorder: Color,
@@ -147,6 +150,7 @@ val LightAppColors = AppColors(
     actionDisabled = LightActionDisabled,
     actionDisabledBg = LightMainColor.copy(alpha = 0.12f),
     actionFocus = LightActionFocus,
+    actionOrange = ServiceOrange,
     divider = LightDivider,
     inputBorder = LightInputBorder,
     outlineBorder = LightOutlineBorder,
@@ -212,6 +216,7 @@ val DarkAppColors = AppColors(
     actionDisabled = DarkActionDisabled,
     actionDisabledBg = DarkMainColor.copy(alpha = 0.12f),
     actionFocus = DarkActionFocus,
+    actionOrange = ServiceOrangeDark,
     divider = DarkDivider,
     inputBorder = DarkInputBorder,
     outlineBorder = DarkOutlineBorder,

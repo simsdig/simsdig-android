@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import coil3.compose.AsyncImage
@@ -22,16 +23,20 @@ import com.android.core.designsystem.components.ButtonCustom
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BorderRadius
 import com.android.core.designsystem.theme.CustomTypography
+import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Spacing
 import com.android.core.designsystem.theme.SurfaceContainerHigh
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.WarningText
 import com.android.feature.attendance.ui.components.AttendanceCard
+import com.android.feature.attendance.ui.components.AttendanceDialog
 import com.android.feature.attendance.ui.components.AttendanceMapCard
 import com.android.feature.attendance.ui.components.AttendanceTopBar
 import com.android.feature.attendance.ui.components.BadgeRow
+import com.android.feature.attendance.ui.components.DialogAction
 import com.android.feature.attendance.ui.components.DisclosureCaret
+import com.android.feature.attendance.ui.components.EvidenceThumbnail
 import com.android.feature.attendance.ui.components.InsetDivider
 import com.android.feature.attendance.ui.components.ListRow
 import com.android.feature.attendance.ui.components.SectionHeader
@@ -47,17 +52,28 @@ fun AttendanceHistoryDetailContent(
     isDark: Boolean,
     onBack: () -> Unit,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenEvidence: (Any) -> Unit = {},
+    onRequestCancel: () -> Unit = {},
+    onConfirmCancel: () -> Unit = {},
+    onDismissCancel: () -> Unit = {},
+    onDismissCancelError: () -> Unit = {}
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(BackgroundDefaultLight)
     ) {
-        AttendanceTopBar(title = "Detail presensi", onBack = onBack)
+        AttendanceTopBar(title = "Detail Presensi", onBack = onBack)
         val detail = uiState.detail
         when {
-            detail != null -> DetailBody(detail, isDark)
+            detail != null -> DetailBody(
+                detail = detail,
+                isDark = isDark,
+                isCancelling = uiState.isCancelling,
+                onOpenEvidence = onOpenEvidence,
+                onRequestCancel = onRequestCancel
+            )
             uiState.error != null -> Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -66,15 +82,42 @@ fun AttendanceHistoryDetailContent(
                 verticalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterVertically)
             ) {
                 Text(text = uiState.error, style = CustomTypography.rowBody, color = TextSecondaryLight, textAlign = TextAlign.Center)
-                ButtonCustom(text = "Coba lagi", onClick = onRetry)
+                ButtonCustom(text = "Coba Lagi", onClick = onRetry)
             }
             else -> {}
         }
     }
+
+    // The same dialog as today's Leave card, so withdrawing reads alike on both.
+    if (uiState.isConfirmingCancel) {
+        AttendanceDialog(
+            title = "Batalkan Laporan?",
+            body = "Tanggal ini kembali kosong, dan presensi bisa dilakukan lagi pada hari itu.",
+            actions = listOf(
+                DialogAction("Kembali", onClick = onDismissCancel),
+                DialogAction("Batalkan", isDestructive = true, onClick = onConfirmCancel)
+            ),
+            onDismiss = onDismissCancel
+        )
+    }
+    uiState.cancelError?.let { message ->
+        AttendanceDialog(
+            title = "Gagal",
+            body = message,
+            actions = listOf(DialogAction("OK", onClick = onDismissCancelError)),
+            onDismiss = onDismissCancelError
+        )
+    }
 }
 
 @Composable
-private fun DetailBody(detail: HistoryDetailUi, isDark: Boolean) {
+private fun DetailBody(
+    detail: HistoryDetailUi,
+    isDark: Boolean,
+    isCancelling: Boolean,
+    onOpenEvidence: (Any) -> Unit,
+    onRequestCancel: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -88,6 +131,16 @@ private fun DetailBody(detail: HistoryDetailUi, isDark: Boolean) {
             ValueRow(label = "Tanggal", value = detail.dateLabel)
             InsetDivider()
             BadgeRow(label = "Status", badge = detail.badge)
+            detail.letterNumber?.let { number ->
+                InsetDivider()
+                ValueRow(label = "Surat", value = number)
+            }
+            detail.evidence?.let { evidence ->
+                InsetDivider()
+                ListRow(label = "Foto", verticalPadding = Spacing.xs) {
+                    EvidenceThumbnail(model = evidence, isPdf = detail.isEvidencePdf, onClick = { onOpenEvidence(evidence) })
+                }
+            }
             detail.note?.let {
                 InsetDivider()
                 StackedRow(label = "Keterangan", value = it)
@@ -101,6 +154,24 @@ private fun DetailBody(detail: HistoryDetailUi, isDark: Boolean) {
                 AttendanceCard {
                     ListRow(label = periodic) { DisclosureCaret() }
                 }
+            }
+        }
+        if (detail.canCancel) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                ButtonCustom(
+                    text = "Batalkan Laporan",
+                    onClick = onRequestCancel,
+                    enabled = !isCancelling,
+                    isFullWidth = true,
+                    backgroundColor = Color.Transparent,
+                    textColor = Error,
+                    borderColor = Error
+                )
+                Text(
+                    text = "Hanya tanggal yang belum lewat yang bisa dibatalkan sendiri.",
+                    style = CustomTypography.rowCaption,
+                    color = TextSecondaryLight
+                )
             }
         }
     }

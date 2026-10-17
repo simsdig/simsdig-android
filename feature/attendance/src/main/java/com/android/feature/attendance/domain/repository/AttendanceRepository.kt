@@ -2,6 +2,7 @@ package com.android.feature.attendance.domain.repository
 
 import com.android.core.common.Resource
 import com.android.feature.attendance.domain.model.AttendanceConfig
+import com.android.feature.attendance.domain.model.AttendancePersonalExport
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceRecord
@@ -64,4 +65,7 @@ interface AttendanceRepository {
 
     /** Withdraws the caller's own submission on [date] (`yyyy-MM-dd`), while it has not passed. */
     suspend fun cancelSubmission(date: String): Resource<Unit>
+
+    /** The caller's own [month] as the rows its download is laid out from. Needs the network. */
+    suspend fun getExportRows(month: YearMonth): Resource<AttendancePersonalExport>
 }

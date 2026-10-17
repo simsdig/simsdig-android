@@ -124,7 +124,7 @@ class AttendanceViewModel(
         private val HOUR_MINUTE = DateTimeFormatter.ofPattern("HH:mm", Locale("id", "ID"))
         private val DISPLAY_TIME = DateTimeFormatter.ofPattern("HH.mm", Locale("id", "ID"))
         private val DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale("id", "ID"))
-        private val DAY_MONTH = DateTimeFormatter.ofPattern("d MMMM", Locale("id", "ID"))
+        private val WEEKDAY_DAY_MONTH_YEAR = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("id", "ID"))
         private val DAY = DateTimeFormatter.ofPattern("d", Locale("id", "ID"))
 
         /** A filing reaches at most 92 days ahead; `/me/history` refuses a page over 100. */
@@ -132,13 +132,12 @@ class AttendanceViewModel(
         private const val LEAVE_PAGE_SIZE = 100
 
         /**
-         * The dates of one filing as the Leave card writes them: "20 September 2026",
-         * "20 – 22 September 2026", "30 September – 2 Oktober 2026".
+         * The dates of one filing as the Leave card writes them, the way iOS does: "Minggu,
+         * 20 September 2026", "20 – 22 September 2026", "30 September 2026 – 2 Oktober 2026".
          */
         internal fun leaveRangeLabel(from: LocalDate, to: LocalDate): String = when {
-            from == to -> from.format(DAY_MONTH_YEAR)
+            from == to -> from.format(WEEKDAY_DAY_MONTH_YEAR)
             from.year == to.year && from.month == to.month -> "${from.format(DAY)} – ${to.format(DAY_MONTH_YEAR)}"
-            from.year == to.year -> "${from.format(DAY_MONTH)} – ${to.format(DAY_MONTH_YEAR)}"
             else -> "${from.format(DAY_MONTH_YEAR)} – ${to.format(DAY_MONTH_YEAR)}"
         }
 
@@ -403,6 +402,7 @@ class AttendanceViewModel(
                     status = record.outcome.label,
                     dateRange = if (from != null && to != null) leaveRangeLabel(from, to) else today,
                     photo = photoUrl,
+                    isPdf = record.isEvidencePdf,
                     note = record.note?.takeIf { note -> note.isNotBlank() },
                     letterNumber = record.letterNumber
                         ?.takeIf { number -> number.isNotBlank() && record.statusSource == StatusSource.LETTER },
@@ -1419,8 +1419,8 @@ class AttendanceViewModel(
                             // happens next, and the failure banner/notification says how it ended.
                             _effect.trySend(
                                 AttendanceEffect.ShowToast(
-                                    "Tidak ada koneksi. Presensi disimpan dan dikirim otomatis saat online — " +
-                                        "kami beri tahu kalau server menolaknya.",
+                                    "Tidak ada koneksi internet. Presensi tersimpan di perangkat dan akan dikirim " +
+                                        "otomatis saat koneksi kembali.",
                                     ToastType.WARNING
                                 )
                             )

@@ -4,6 +4,7 @@ import android.util.Log
 import com.android.core.common.Resource
 import com.android.feature.attendance.data.local.AttendanceOfflineCache
 import com.android.feature.attendance.data.local.CachedAttendanceConfig
+import com.android.feature.attendance.data.mapper.AttendanceExportMapper
 import com.android.feature.attendance.data.mapper.AttendanceMapper
 import com.android.feature.attendance.data.remote.AttendanceApiService
 import com.android.feature.attendance.data.remote.dto.AttendancePunchRequestDto
@@ -11,6 +12,7 @@ import com.android.feature.attendance.data.remote.dto.AttendanceRecordListRespon
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceWeekResponse
 import com.android.feature.attendance.domain.model.AttendanceConfig
+import com.android.feature.attendance.domain.model.AttendancePersonalExport
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceRecord
@@ -333,6 +335,37 @@ class AttendanceRepositoryImpl(
             Resource.Error(ErrorMessages.CONNECTION_ERROR, isOffline = true)
         } catch (e: HttpException) {
             Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
+    }
+
+    /**
+     * Retried like the other reads: it writes nothing. A refusal carries the server's own words, so
+     * a month with no day for the caller (E-170032) says so rather than reading as a server error.
+     */
+    override suspend fun getExportRows(month: YearMonth): Resource<AttendancePersonalExport> {
+        return try {
+            val response = retryWithBackoff { apiService.getExportRows(month.toString()) }
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
+            }
+            val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
+            if (body.success != true) {
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
+            }
+            val export = AttendanceExportMapper.toDomain(body)
+                ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
+            Resource.Success(export)
+        } catch (e: SocketTimeoutException) {
+            Resource.Error(ErrorMessages.TIMEOUT_ERROR, isOffline = true)
+        } catch (e: IOException) {
+            Resource.Error(ErrorMessages.CONNECTION_ERROR, isOffline = true)
+        } catch (e: HttpException) {
+            Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }

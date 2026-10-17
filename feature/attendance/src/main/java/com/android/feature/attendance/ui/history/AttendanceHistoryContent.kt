@@ -1,5 +1,8 @@
 package com.android.feature.attendance.ui.history
 
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,9 +15,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,9 +27,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -40,16 +48,20 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.android.core.designsystem.components.ButtonCustom
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.BorderRadius
 import com.android.core.designsystem.theme.CustomTypography
+import com.android.core.designsystem.theme.Elevation
 import com.android.core.designsystem.theme.InputBorderLight
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Primary16
@@ -59,13 +71,16 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.attendance.R
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.ui.components.AttendanceCard
+import com.android.feature.attendance.ui.components.AttendanceDialog
 import com.android.feature.attendance.ui.components.AttendanceTopBar
+import com.android.feature.attendance.ui.components.DialogAction
 import com.android.feature.attendance.ui.components.DisclosureCaret
 import com.android.feature.attendance.ui.components.InsetDivider
 import com.android.feature.attendance.ui.components.SheetDragHandle
 import com.android.feature.attendance.ui.components.SkeletonBlock
 import com.android.feature.attendance.ui.components.StatusBadge
 import com.android.feature.attendance.ui.components.TopBarIconAction
+import com.android.feature.attendance.util.export.AttendanceExportFormat
 import java.time.Month
 import java.time.YearMonth
 import java.time.format.TextStyle
@@ -85,27 +100,33 @@ fun AttendanceHistoryContent(
     onOpenDay: (String) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    onExport: (AttendanceExportFormat) -> Unit = {},
+    onCancelExport: () -> Unit = {},
+    onDismissExportError: () -> Unit = {},
     initialMonthPickerOpen: Boolean = false,
-    initialFilterOpen: Boolean = false
+    initialFilterOpen: Boolean = false,
+    initialDownloadOpen: Boolean = false
 ) {
     var showMonthPicker by rememberSaveable { mutableStateOf(initialMonthPickerOpen) }
     var showFilter by rememberSaveable { mutableStateOf(initialFilterOpen) }
+    var showDownload by rememberSaveable { mutableStateOf(initialDownloadOpen) }
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(BackgroundDefaultLight)
     ) {
-        AttendanceTopBar(title = "Riwayat presensi", onBack = onBack) {
+        AttendanceTopBar(title = "Riwayat Presensi", onBack = onBack) {
             TopBarIconAction(
-                icon = R.drawable.ic_ph_calendar_dots,
-                contentDescription = "Pilih bulan",
+                icon = R.drawable.ic_ph_calendar,
+                contentDescription = "Pilih Periode",
                 onClick = { showMonthPicker = true }
             )
             Box {
+                // The funnel fills while a status narrows the list, as iOS draws it.
                 TopBarIconAction(
-                    icon = R.drawable.ic_ph_funnel,
-                    contentDescription = "Filter status",
+                    icon = if (uiState.isFiltered) R.drawable.ic_ph_funnel_fill else R.drawable.ic_ph_funnel,
+                    contentDescription = "Filter Status",
                     onClick = { showFilter = true }
                 )
                 FilterMenu(
@@ -116,6 +137,22 @@ fun AttendanceHistoryContent(
                         onSelectFilter(it)
                     },
                     onDismiss = { showFilter = false }
+                )
+            }
+            Box {
+                TopBarIconAction(
+                    icon = R.drawable.ic_ph_download_simple,
+                    contentDescription = "Unduh Rekap",
+                    onClick = { showDownload = true },
+                    enabled = !uiState.isExporting
+                )
+                DownloadMenu(
+                    expanded = showDownload,
+                    onSelect = {
+                        showDownload = false
+                        onExport(it)
+                    },
+                    onDismiss = { showDownload = false }
                 )
             }
         }
@@ -129,8 +166,10 @@ fun AttendanceHistoryContent(
             when {
                 uiState.isLoading && uiState.records.isEmpty() -> HistorySkeleton()
                 uiState.error != null && uiState.records.isEmpty() -> EmptyState(
-                    title = "Gagal memuat",
-                    body = uiState.error
+                    title = "Gagal Memuat",
+                    body = uiState.error,
+                    icon = R.drawable.ic_ph_warning_circle,
+                    onRetry = onRefresh
                 )
                 rows.isEmpty() -> EmptyState(title = "Tidak ada data", body = uiState.emptyMessage)
                 else -> Column(
@@ -160,6 +199,95 @@ fun AttendanceHistoryContent(
             },
             onDismiss = { showMonthPicker = false }
         )
+    }
+
+    uiState.export?.let { export ->
+        ExportProgressDialog(monthLabel = uiState.monthLabel, progress = export.progress, onCancel = onCancelExport)
+    }
+
+    uiState.exportError?.let { message ->
+        AttendanceDialog(
+            title = "Gagal",
+            body = message,
+            actions = listOf(DialogAction("OK", onClick = onDismissExportError)),
+            onDismiss = onDismissExportError
+        )
+    }
+}
+
+/** Figma "History (download)": the month's recap as PDF, Excel or CSV, each with its file glyph. */
+@Composable
+private fun DownloadMenu(expanded: Boolean, onSelect: (AttendanceExportFormat) -> Unit, onDismiss: () -> Unit) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(BorderRadius.sm),
+        containerColor = BackgroundPaperLight
+    ) {
+        AttendanceExportFormat.entries.forEach { format ->
+            DropdownMenuItem(
+                text = { Text(text = format.label, style = CustomTypography.rowBody, color = TextPrimaryLight) },
+                leadingIcon = {
+                    Icon(painter = painterResource(format.icon), contentDescription = null, tint = TextSecondaryLight)
+                },
+                onClick = { onSelect(format) }
+            )
+        }
+    }
+}
+
+/**
+ * Figma "History (preparing)": "Menyiapkan File", the month, a determinate bar moved by the
+ * download's real phases, and Batal. The Alert dialog has no slot for a bar, so it is drawn here on
+ * the same surface.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ExportProgressDialog(monthLabel: String, progress: Float, onCancel: () -> Unit) {
+    BasicAlertDialog(
+        onDismissRequest = {},
+        properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = false)
+    ) {
+        ExportProgressCard(monthLabel = monthLabel, progress = progress, onCancel = onCancel)
+    }
+}
+
+@Composable
+internal fun ExportProgressCard(monthLabel: String, progress: Float, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    val shown by animateFloatAsState(targetValue = progress, animationSpec = tween(PROGRESS_FILL_MILLIS), label = "export progress")
+    Surface(
+        modifier = modifier.widthIn(max = DIALOG_WIDTH),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = BackgroundPaperLight,
+        shadowElevation = Elevation.xl
+    ) {
+        Column(
+            modifier = Modifier.padding(Spacing.xl),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+        ) {
+            Text(
+                text = "Menyiapkan File",
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineSmall,
+                color = TextPrimaryLight
+            )
+            Text(
+                text = "Rekap presensi $monthLabel sedang dibuat.",
+                style = CustomTypography.rowBody,
+                color = TextSecondaryLight
+            )
+            LinearProgressIndicator(
+                progress = { shown },
+                modifier = Modifier.fillMaxWidth(),
+                color = Primary,
+                trackColor = Primary16
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = onCancel, shape = RoundedCornerShape(BorderRadius.md)) {
+                    Text(text = "Batal", style = MaterialTheme.typography.titleSmall, color = Primary)
+                }
+            }
+        }
     }
 }
 
@@ -250,7 +378,7 @@ internal fun MonthPickerContent(selected: YearMonth, onApply: (YearMonth) -> Uni
             .padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        Text(text = "Pilih periode", style = MaterialTheme.typography.titleLarge, color = TextPrimaryLight)
+        Text(text = "Pilih Periode", style = MaterialTheme.typography.titleLarge, color = TextPrimaryLight)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.md, Alignment.CenterHorizontally),
@@ -322,9 +450,17 @@ internal fun MonthPickerContent(selected: YearMonth, onApply: (YearMonth) -> Uni
     }
 }
 
-/** Figma "History (empty)": an icon, a title and why, centred. */
+/**
+ * Figma "History (empty)": an icon, a title and why, centred. A failed load wears the warning glyph
+ * and offers Coba Lagi, as iOS's error state does.
+ */
 @Composable
-private fun EmptyState(title: String, body: String) {
+private fun EmptyState(
+    title: String,
+    body: String,
+    @DrawableRes icon: Int = R.drawable.ic_ph_calendar_blank,
+    onRetry: (() -> Unit)? = null
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -334,13 +470,16 @@ private fun EmptyState(title: String, body: String) {
         verticalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterVertically)
     ) {
         Icon(
-            painter = painterResource(R.drawable.ic_ph_calendar_blank),
+            painter = painterResource(icon),
             contentDescription = null,
             tint = TextSecondaryLight,
-            modifier = Modifier.size(Spacing.xxxl)
+            modifier = Modifier.size(EMPTY_ICON_SIZE)
         )
         Text(text = title, style = MaterialTheme.typography.titleMedium, color = TextPrimaryLight, textAlign = TextAlign.Center)
         Text(text = body, style = CustomTypography.rowBody, color = TextSecondaryLight, textAlign = TextAlign.Center)
+        onRetry?.let {
+            ButtonCustom(text = "Coba Lagi", onClick = it, modifier = Modifier.padding(top = Spacing.xs))
+        }
     }
 }
 
@@ -374,6 +513,10 @@ private fun HistorySkeleton() {
 }
 
 private const val MONTHS_PER_ROW = 4
+private const val PROGRESS_FILL_MILLIS = 350
+private val DIALOG_WIDTH = 312.dp
+/** Figma "History (empty)": the calendar glyph at 48. */
+private val EMPTY_ICON_SIZE = 48.dp
 private const val STACKED_FONT_SCALE = 1.5f
 private const val SKELETON_ROWS = 6
 private val SKELETON_TITLE = Spacing.xxxxl * 3

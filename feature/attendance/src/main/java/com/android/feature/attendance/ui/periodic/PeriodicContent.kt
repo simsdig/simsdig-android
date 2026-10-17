@@ -83,7 +83,7 @@ fun PeriodicHistoryContent(taps: List<PeriodicTapUi>, onBack: () -> Unit, onOpen
             .fillMaxSize()
             .background(BackgroundDefaultLight)
     ) {
-        AttendanceTopBar(title = "Kehadiran berkala", onBack = onBack)
+        AttendanceTopBar(title = "Kehadiran Berkala", onBack = onBack)
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -155,7 +155,7 @@ fun PeriodicDetailContent(tap: PeriodicTapUi, onBack: () -> Unit) {
             .fillMaxSize()
             .background(BackgroundDefaultLight)
     ) {
-        AttendanceTopBar(title = "Detail kehadiran", onBack = onBack)
+        AttendanceTopBar(title = "Detail Kehadiran", onBack = onBack)
         Column(
             modifier = Modifier
                 .fillMaxSize()

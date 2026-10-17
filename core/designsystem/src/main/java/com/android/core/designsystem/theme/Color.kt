@@ -173,6 +173,8 @@ val ServiceTeal = Color(0xFF34BFAE)
 val ServiceBrown = Color(0xFF9A6B4F)
 val ServiceYellow = Color(0xFFF5C518)
 val ServiceOrange = Color(0xFFF2792B)
+// Figma `service/orange` in dark, for [AppColors.actionOrange] only: the Beranda tiles keep [ServiceOrange].
+val ServiceOrangeDark = Color(0xFFFA873C)
 val ServiceRed = Color(0xFFE5484D)
 val ServiceCyan = Color(0xFF0EA5C9)
 val ServiceGreen = Color(0xFF2FA84F)
@@ -243,6 +245,8 @@ val SuccessText: Color        @Composable @ReadOnlyComposable get() = appColors.
 val WarningText: Color        @Composable @ReadOnlyComposable get() = appColors.warningText
 val ErrorText: Color          @Composable @ReadOnlyComposable get() = appColors.errorText
 val InfoText: Color           @Composable @ReadOnlyComposable get() = appColors.infoText
+// Figma `service/orange` as a button fill, light or dark. See AppColors.actionOrange.
+val ActionOrange: Color       @Composable @ReadOnlyComposable get() = appColors.actionOrange
 // The neutral badge ("Belum Presensi"): secondary text on its own 16 % tint.
 val Neutral16: Color          @Composable @ReadOnlyComposable get() = appColors.textSecondary.copy(alpha = 0.16f)
 

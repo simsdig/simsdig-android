@@ -31,18 +31,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.BorderRadius
 import com.android.core.designsystem.theme.CustomTypography
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Elevation
+import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Error16
 import com.android.core.designsystem.theme.ErrorText
 import com.android.core.designsystem.theme.Info16
@@ -52,6 +57,7 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Spacing
 import com.android.core.designsystem.theme.Success16
 import com.android.core.designsystem.theme.SuccessText
+import com.android.core.designsystem.theme.SurfaceContainerHigh
 import com.android.core.designsystem.theme.TextDisabledLight
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
@@ -123,11 +129,41 @@ internal fun AttendanceOverlayTopBar(
     )
 }
 
-/** A 48dp icon action in [AttendanceTopBar]. */
+/** A 48dp icon action in [AttendanceTopBar], greyed out while it has nothing to open. */
 @Composable
-internal fun TopBarIconAction(@DrawableRes icon: Int, contentDescription: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        Icon(painter = painterResource(icon), contentDescription = contentDescription, tint = TextPrimaryLight)
+internal fun TopBarIconAction(
+    @DrawableRes icon: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+) {
+    IconButton(onClick = onClick, enabled = enabled) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = contentDescription,
+            tint = if (enabled) TextPrimaryLight else TextDisabledLight
+        )
+    }
+}
+
+/**
+ * The evidence a declared day carries, as a 40dp thumbnail that opens it full screen: the photo
+ * itself, or the PDF glyph for a document (iOS `AttendanceEvidenceThumbnail`).
+ */
+@Composable
+internal fun EvidenceThumbnail(model: Any, isPdf: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(BorderRadius.sm)
+    val modifier = Modifier
+        .size(THUMBNAIL_SIZE)
+        .clip(shape)
+        .background(SurfaceContainerHigh)
+        .clickable(onClickLabel = "Buka lampiran", role = Role.Button, onClick = onClick)
+    if (isPdf) {
+        Box(modifier = modifier.semantics { contentDescription = "Lampiran PDF" }, contentAlignment = Alignment.Center) {
+            Icon(painter = painterResource(R.drawable.ic_ph_file_pdf), contentDescription = null, tint = TextSecondaryLight)
+        }
+    } else {
+        AsyncImage(model = model, contentDescription = "Lampiran", contentScale = ContentScale.Crop, modifier = modifier)
     }
 }
 
@@ -349,8 +385,11 @@ internal fun SkeletonBlock(
     )
 }
 
-/** One action of an [AttendanceDialog]: a text button, right-aligned with the others. */
-data class DialogAction(val label: String, val onClick: () -> Unit)
+/**
+ * One action of an [AttendanceDialog]: a text button, right-aligned with the others, in the error
+ * colour when it [isDestructive] (Figma "Leave (cancel confirmation)").
+ */
+data class DialogAction(val label: String, val isDestructive: Boolean = false, val onClick: () -> Unit)
 
 /**
  * Figma "Alert dialog": 312dp wide, radius 32 (the theme's extraLarge), 24dp padding, Headline/Small
@@ -417,7 +456,11 @@ internal fun AttendanceDialogCard(
             ) {
                 actions.forEach { action ->
                     TextButton(onClick = action.onClick, shape = RoundedCornerShape(BorderRadius.md)) {
-                        Text(text = action.label, style = MaterialTheme.typography.titleSmall, color = Primary)
+                        Text(
+                            text = action.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (action.isDestructive) Error else Primary
+                        )
                     }
                 }
             }

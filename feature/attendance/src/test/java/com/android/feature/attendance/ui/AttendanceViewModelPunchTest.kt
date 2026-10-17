@@ -485,8 +485,8 @@ class AttendanceViewModelPunchTest {
         val toast = effects.toasts().last()
         assertEquals(ToastType.WARNING, toast.type)
         assertEquals(
-            "Tidak ada koneksi. Presensi disimpan dan dikirim otomatis saat online — " +
-                "kami beri tahu kalau server menolaknya.",
+            "Tidak ada koneksi internet. Presensi tersimpan di perangkat dan akan dikirim " +
+                "otomatis saat koneksi kembali.",
             toast.message
         )
         // Cleared, so the next tap starts from a blank card rather than re-sending this one.

@@ -15,6 +15,7 @@ import com.android.feature.attendance.domain.usecase.CancelAttendanceSubmissionU
 import com.android.feature.attendance.domain.usecase.ClockInUseCase
 import com.android.feature.attendance.domain.usecase.ClockOutUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
+import com.android.feature.attendance.domain.usecase.GetAttendanceExportUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecapUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceWeekUseCase
@@ -28,6 +29,8 @@ import com.android.feature.attendance.util.AttendanceEvidenceUploader
 import com.android.feature.attendance.util.AttendancePhotoFileStore
 import com.android.feature.attendance.util.DeviceClock
 import com.android.feature.attendance.util.LocationService
+import com.android.feature.attendance.util.export.AttendanceExportFileWriter
+import com.android.feature.attendance.util.export.AttendanceExportWriter
 import com.android.feature.attendance.worker.AttendanceOfflineScheduler
 import com.android.feature.attendance.worker.AttendancePeriodicReminderScheduler
 import com.android.feature.attendance.worker.AttendancePunchNotifier
@@ -198,7 +201,17 @@ val attendanceModule = module {
         )
     }
 
-    viewModel { AttendanceHistoryViewModel(get(), get()) }
+    factory { GetAttendanceExportUseCase(get()) }
+    single<AttendanceExportWriter> { AttendanceExportFileWriter(androidContext()) }
+
+    viewModel {
+        AttendanceHistoryViewModel(
+            getAttendanceRecordsUseCase = get(),
+            getAttendanceConfigUseCase = get(),
+            getAttendanceExportUseCase = get(),
+            exportWriter = get()
+        )
+    }
 
     viewModel {
         val evidenceStore = get<AttendanceEvidenceStore>()
@@ -206,6 +219,8 @@ val attendanceModule = module {
             savedStateHandle = get(),
             getAttendanceRecordsUseCase = get(),
             getAttendanceConfigUseCase = get(),
+            cancelAttendanceSubmissionUseCase = get(),
+            resolveAssetUrl = get(),
             evidenceForDate = { date -> evidenceStore.getForDate(date) }
         )
     }

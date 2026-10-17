@@ -136,21 +136,21 @@ fun rememberLocationPermission(
     }
     when (prompt) {
         LocationPrompt.ASK -> AttendanceDialog(
-            title = "Izinkan akses lokasi",
+            title = "Izinkan Akses Lokasi",
             body = "Lokasi dipakai untuk memastikan kamu presensi dari sekolah.",
             icon = R.drawable.ic_ph_map_pin_simple_area,
             iconTint = Primary,
-            actions = listOf(later, DialogAction("Izinkan lokasi") { launcher.launch(permissions) }),
+            actions = listOf(later, DialogAction("Izinkan Lokasi") { launcher.launch(permissions) }),
             onDismiss = later.onClick
         )
         LocationPrompt.DENIED -> AttendanceDialog(
-            title = "Izinkan akses lokasi",
+            title = "Izinkan Akses Lokasi",
             body = "Presensi butuh akses lokasi. Buka pengaturan, lalu pilih “Saat Aplikasi Digunakan”.",
             icon = R.drawable.ic_ph_map_pin_simple_area,
             iconTint = Warning,
             actions = listOf(
                 later,
-                DialogAction("Buka pengaturan") {
+                DialogAction("Buka Pengaturan") {
                     prompt = null
                     context.openAppSettings()
                 }
@@ -158,13 +158,13 @@ fun rememberLocationPermission(
             onDismiss = later.onClick
         )
         LocationPrompt.PRECISE_OFF -> AttendanceDialog(
-            title = "Izinkan lokasi akurat",
+            title = "Izinkan Lokasi Akurat",
             body = "Presensi butuh lokasi akurat untuk memastikan kamu di dalam zona sekolah.",
             icon = R.drawable.ic_ph_map_pin_simple_area,
             iconTint = Error,
             actions = listOf(
                 later,
-                DialogAction("Aktifkan lokasi akurat") {
+                DialogAction("Aktifkan Lokasi Akurat") {
                     if (!hasAskedPrecise) {
                         hasAskedPrecise = true
                         launcher.launch(permissions)
