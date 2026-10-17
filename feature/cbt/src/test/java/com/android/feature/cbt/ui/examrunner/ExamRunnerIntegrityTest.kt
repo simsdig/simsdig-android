@@ -231,6 +231,64 @@ class ExamRunnerIntegrityTest {
             assertFalse(vm.uiState.value.isLocked)
         }
 
+    // ---- asking for pinning again ----------------------------------------------------------------
+
+    /**
+     * Pinning is asked for again on a return, but never while the leave is still being reported: on
+     * the pinning tier the system's confirmation cannot be taken back, so asking before a report that
+     * locks the attempt leaves "App is pinned" over the locked result.
+     */
+    @Test
+    fun `a return after a settled leave asks for pinning again`() = harness.runnerTest {
+        val vm = integrityRunner()
+
+        vm.onAppBackgrounded()
+        settle()
+        assertEquals("nothing is asked for while the student is still away", 0, vm.uiState.value.lockTaskRequest)
+        vm.onAppForegrounded()
+
+        assertEquals(1, vm.uiState.value.lockTaskRequest)
+    }
+
+    @Test
+    fun `a return while the leave is still being reported waits for the report`() = harness.runnerTest {
+        val vm = integrityRunner()
+
+        vm.onAppBackgrounded()
+        vm.onAppForegrounded()
+        assertEquals(0, vm.uiState.value.lockTaskRequest)
+
+        settle()
+
+        assertEquals(1, vm.uiState.value.lockTaskRequest)
+    }
+
+    @Test
+    fun `a leave that locks the attempt never asks for pinning again`() = harness.runnerTest {
+        repository.appSwitchAnswer = {
+            Resource.Success(appSwitchResult(appSwitchCount = 3, remainingWarnings = 0, locked = true))
+        }
+        val vm = integrityRunner()
+
+        vm.onAppBackgrounded()
+        vm.onAppForegrounded()
+        settle()
+
+        assertTrue(vm.uiState.value.isAppSwitchLocked)
+        assertEquals(0, vm.uiState.value.lockTaskRequest)
+    }
+
+    @Test
+    fun `an exam that does not enforce integrity never asks for pinning`() = harness.runnerTest {
+        val vm = loadedRunner()
+
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+
+        assertEquals(0, vm.uiState.value.lockTaskRequest)
+    }
+
     // ---- device integrity ------------------------------------------------------------------------
 
     /**
@@ -467,5 +525,11 @@ class ExamRunnerIntegrityTest {
         val vm = harness.started()
         settle()
         return vm
+    }
+
+    /** [loadedRunner] on an exam that enforces integrity, so the lockdown is in force. */
+    private fun TestScope.integrityRunner(): ExamRunnerViewModel {
+        repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+        return loadedRunner().also { assertTrue(it.uiState.value.integrityActive) }
     }
 }

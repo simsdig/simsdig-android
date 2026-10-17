@@ -8,6 +8,7 @@ import com.android.core.common.session.SessionRepository
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.usecase.GetQuizAttemptsUseCase
 import com.android.feature.lms.domain.usecase.GetQuizDetailUseCase
+import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -23,6 +24,7 @@ class QuizDetailViewModel(
     private val getQuizDetailUseCase: GetQuizDetailUseCase,
     private val getQuizAttemptsUseCase: GetQuizAttemptsUseCase,
     private val sessionRepository: SessionRepository,
+    private val startQuizAttempt: StartQuizAttemptUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(QuizDetailUiState())
@@ -69,9 +71,61 @@ class QuizDetailViewModel(
         _effect.trySend(QuizDetailEffect.NavigateBack)
     }
 
-    /** One CTA for both cases: the repository decides between resuming and starting. */
+    /**
+     * One CTA for both cases: the repository decides between resuming and starting. A quiz that
+     * needs an access code asks for it first, but only for a fresh start — an open attempt is
+     * resumed without one, so a code rotated mid-attempt never locks the student out of it.
+     */
     fun startOrResume() {
+        val state = _uiState.value
+        if (state.quiz?.requiresPasscode == true && state.inProgressAttempt == null) {
+            _uiState.update { it.copy(passcodePromptVisible = true, startError = null) }
+            return
+        }
         _effect.trySend(QuizDetailEffect.NavigateToTaking(quizId))
+    }
+
+    fun onPasscodeChange(value: String) {
+        _uiState.update { it.copy(passcode = value.uppercase().take(MAX_PASSCODE_LENGTH), startError = null) }
+    }
+
+    fun dismissPasscodePrompt() {
+        if (_uiState.value.isStarting) return
+        _uiState.update { it.copy(passcodePromptVisible = false, startError = null) }
+    }
+
+    /**
+     * Starts the attempt here, with the code, rather than on the taking screen: a wrong code has to
+     * come back to this dialog with the entered code intact (as on the exam's start page). Once the
+     * start succeeds the taking screen resumes the attempt it created.
+     */
+    fun submitPasscode() {
+        val state = _uiState.value
+        if (state.isStarting) return
+        val code = state.passcode.trim()
+        if (code.isEmpty()) {
+            _uiState.update { it.copy(startError = ERR_PASSCODE_BLANK) }
+            return
+        }
+        _uiState.update { it.copy(isStarting = true, startError = null) }
+        viewModelScope.launch {
+            startQuizAttempt(quizId, code).collect { resource ->
+                when (resource) {
+                    is Resource.Success -> {
+                        _uiState.update {
+                            it.copy(isStarting = false, passcodePromptVisible = false, passcode = "")
+                        }
+                        _effect.send(QuizDetailEffect.NavigateToTaking(quizId))
+                    }
+
+                    is Resource.Error -> _uiState.update {
+                        it.copy(isStarting = false, startError = resource.message)
+                    }
+
+                    else -> Unit
+                }
+            }
+        }
     }
 
     fun openAttempt(attemptId: String) {
@@ -137,5 +191,11 @@ class QuizDetailViewModel(
                 }
             }
         }
+    }
+
+    private companion object {
+        /** The server caps the code at 64 characters; the real one is 6 letters. */
+        const val MAX_PASSCODE_LENGTH = 64
+        const val ERR_PASSCODE_BLANK = "Masukkan kode akses kuis"
     }
 }

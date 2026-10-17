@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The lockdown hides floating overlay apps outright on API 31+ (setHideOverlayWindows) instead
+         of merely rejecting touches through them. A normal, install-time permission and a no-op
+         below 31. Merges with (and dedupes against) the manifests of the features that use it. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+
+</manifest>

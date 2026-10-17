@@ -42,38 +42,48 @@ fun QuizDto.toDomainOrNull(): Quiz? {
         totalPoints = totalPoints ?: 0,
         myAttemptCount = myAttemptCount,
         myLastAttempt = myLastAttempt?.toDomainOrNull(),
+        // An older server sends none of the strict fields: the quiz is loose.
+        requiresPasscode = requiresPasscode ?: false,
+        enforceIntegrity = enforceIntegrity ?: false,
+        appSwitchLimit = appSwitchLimit ?: 0,
+        isStrict = isStrict ?: false,
     )
 }
 
 private fun QuizLastAttemptDto.toDomainOrNull(): QuizLastAttempt? {
     val attemptId = id ?: return null
-    val attemptStatus = QuizAttemptStatus.fromStringOrNull(status) ?: return null
-    return QuizLastAttempt(id = attemptId, status = attemptStatus, totalScore = totalScore)
+    return QuizLastAttempt(id = attemptId, status = QuizAttemptStatus.fromString(status), totalScore = totalScore)
 }
 
-/** Drops an attempt row missing its id or an unrecognized status — neither is renderable. */
+/**
+ * Drops an attempt row missing its id. An unrecognised status is kept as
+ * [QuizAttemptStatus.UNKNOWN]: the server counts the row toward the attempt limit, so dropping it
+ * would bring "Mulai" back for an attempt that is already spent.
+ */
 fun QuizAttemptDto.toDomainOrNull(): QuizAttemptSummary? {
     val attemptId = id ?: return null
-    val attemptStatus = QuizAttemptStatus.fromStringOrNull(status) ?: return null
     return QuizAttemptSummary(
         id = attemptId,
         quizId = quizId.orEmpty(),
         attemptNumber = attemptNumber ?: 0,
-        status = attemptStatus,
+        status = QuizAttemptStatus.fromString(status),
         startedAt = startedAt,
         submittedAt = submittedAt,
         totalScore = totalScore,
+        appSwitchCount = appSwitchCount ?: 0,
     )
 }
 
 /**
- * Drops an attempt missing its id, status or parent-quiz slice — the taking screen needs all three
- * (the quiz slice carries the deadline and the reveal flags). Questions missing id/type/text are
- * dropped individually by [QuestionMappers]; answers for a dropped question are dropped with it.
+ * Drops an attempt missing its id or parent-quiz slice — the taking screen needs both (the quiz
+ * slice carries the deadline and the reveal flags). An unrecognised status maps to
+ * [QuizAttemptStatus.UNKNOWN], which the screen shows as finished rather than failing to open.
+ * Questions missing id/type/text are dropped individually by [QuestionMappers]; answers for a
+ * dropped question are dropped with it.
  */
 fun QuizAttemptDetailDto.toDomainOrNull(): QuizAttemptDetail? {
     val attemptId = id ?: return null
-    val attemptStatus = QuizAttemptStatus.fromStringOrNull(status) ?: return null
+    val attemptStatus = QuizAttemptStatus.fromString(status)
     val quizRef = quiz?.toDomainOrNull() ?: return null
 
     val questions = questions.orEmpty().mapNotNull(QuestionMappers::toQuestionOrNull)
@@ -109,6 +119,7 @@ fun QuizAttemptDetailDto.toDomainOrNull(): QuizAttemptDetail? {
         answers = answers,
         flagged = flagged,
         grading = grading,
+        appSwitchCount = appSwitchCount ?: 0,
     )
 }
 
@@ -123,5 +134,7 @@ private fun QuizAttemptQuizDto.toDomainOrNull(): QuizAttemptQuizRef? {
         showPoints = showPoints ?: true,
         passingScore = passingScore,
         totalPoints = totalPoints ?: 0,
+        enforceIntegrity = enforceIntegrity ?: false,
+        appSwitchLimit = appSwitchLimit ?: 0,
     )
 }

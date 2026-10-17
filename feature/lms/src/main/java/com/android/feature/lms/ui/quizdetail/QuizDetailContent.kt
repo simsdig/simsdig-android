@@ -18,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -37,6 +40,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.core.assessment.ui.PasscodeField
 import com.android.feature.lms.domain.model.Quiz
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.QuizAttemptSummary
@@ -57,8 +61,20 @@ fun QuizDetailContent(
     onOpenAttempt: (String) -> Unit,
     onRetry: () -> Unit,
     onRefresh: () -> Unit,
+    onPasscodeChange: (String) -> Unit,
+    onSubmitPasscode: () -> Unit,
+    onDismissPasscode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (uiState.passcodePromptVisible) {
+        PasscodeDialog(
+            uiState = uiState,
+            onPasscodeChange = onPasscodeChange,
+            onSubmit = onSubmitPasscode,
+            onDismiss = onDismissPasscode,
+        )
+    }
+
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
@@ -108,6 +124,7 @@ fun QuizDetailContent(
                 ) {
                     QuizHeader(quiz)
                     QuizFactsCard(quiz = quiz, attemptCount = uiState.attemptCountLabel)
+                    if (uiState.strictRules.isNotEmpty()) StrictModeCard(uiState.strictRules)
                     quiz.descriptionHtml?.let { InstructionCard(it) }
                     if (uiState.isStudent) {
                         AttemptsSection(
@@ -218,6 +235,81 @@ private fun QuizFactsCard(quiz: Quiz, attemptCount: Int?) {
 }
 
 @Composable
+private fun StrictModeCard(rules: List<String>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Filled.Shield,
+                contentDescription = null,
+                tint = LmsColors.Warning,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.size(6.dp))
+            SectionTitle("Kuis Ketat")
+        }
+        LmsCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                rules.forEach { rule ->
+                    Text(
+                        text = "• $rule",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The access code before a fresh start of a strict quiz; a wrong code keeps what was typed. */
+@Composable
+private fun PasscodeDialog(
+    uiState: QuizDetailUiState,
+    onPasscodeChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text("Masukkan Kode Akses", fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(
+                    text = "Minta kode akses kuis ke guru sebelum memulai.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                PasscodeField(
+                    value = uiState.passcode,
+                    onValueChange = onPasscodeChange,
+                    placeholder = "Kode akses kuis",
+                    isError = uiState.startError != null,
+                    errorMessage = uiState.startError,
+                    enabled = !uiState.isStarting,
+                    onSubmit = onSubmit,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onSubmit, enabled = !uiState.isStarting) {
+                if (uiState.isStarting) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("Mulai", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !uiState.isStarting) { Text("Batal") }
+        },
+    )
+}
+
+@Composable
 private fun InstructionCard(html: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Instruksi")
@@ -295,7 +387,7 @@ private fun AttemptRow(
                     Spacer(Modifier.size(8.dp))
                     AttemptStatusChip(attempt.status)
                 }
-                attempt.totalScore?.let {
+                attempt.visibleScore?.let {
                     Text(
                         text = "Nilai: $it",
                         style = MaterialTheme.typography.bodySmall,
@@ -327,6 +419,8 @@ private fun AttemptStatusChip(status: QuizAttemptStatus) {
         QuizAttemptStatus.IN_PROGRESS -> "Sedang dikerjakan" to LmsColors.Warning
         QuizAttemptStatus.SUBMITTED -> "Menunggu nilai" to LmsColors.Info
         QuizAttemptStatus.GRADED -> "Dinilai" to LmsColors.Success
+        QuizAttemptStatus.LOCKED -> "Terkunci" to LmsColors.Danger
+        QuizAttemptStatus.UNKNOWN -> "Status lain" to LmsColors.Muted
     }
     Text(
         text = label,

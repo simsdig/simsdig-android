@@ -1,5 +1,6 @@
 package com.android.feature.lms.data.remote
 
+import com.android.core.assessment.data.dto.AppSwitchResultDto
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
 import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
 import com.android.feature.lms.data.remote.dto.AssignmentDto
@@ -17,6 +18,7 @@ import com.android.feature.lms.data.remote.dto.QuizAttemptDetailDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptDto
 import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
 import com.android.feature.lms.data.remote.dto.QuizDto
+import com.android.feature.lms.data.remote.dto.QuizStartRequestDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
 import com.android.feature.lms.data.remote.dto.TopicDto
 import com.android.feature.lms.data.remote.dto.UpdateSubmissionRequestDto
@@ -148,11 +150,13 @@ interface LmsApiService {
     @GET("api/quizzes/{quizId}/attempts")
     suspend fun getQuizAttempts(@Path("quizId") quizId: String): Response<LmsListResponse<QuizAttemptDto>>
 
-    // Bodiless by contract (the endpoint declares no requestBody, unlike assignment submissions).
-    // 409 when an attempt is already IN_PROGRESS or maxAttempts is spent — resume instead of starting.
+    // The body is optional server-side, but this app always names its surface (SG-245): a strict quiz
+    // refuses a start without one (E-370026) and a wrong or missing code (E-370025). 409 when an
+    // attempt is already IN_PROGRESS or maxAttempts is spent — resume instead of starting.
     @POST("api/quizzes/{quizId}/attempts")
     suspend fun startQuizAttempt(
         @Path("quizId") quizId: String,
+        @Body body: QuizStartRequestDto,
     ): Response<LmsObjectResponse<QuizAttemptDetailDto>>
 
     @GET("api/quiz-attempts/{attemptId}")
@@ -172,4 +176,11 @@ interface LmsApiService {
     suspend fun submitQuizAttempt(
         @Path("attemptId") attemptId: String,
     ): Response<LmsObjectResponse<QuizAttemptDetailDto>>
+
+    // One leave of a strict quiz (SG-245). Bodiless; counts only while the quiz enforces integrity,
+    // locks (scored like a submit) at appSwitchLimit, and answers 400 once the attempt is not open.
+    @POST("api/quiz-attempts/{attemptId}/app-switch")
+    suspend fun reportQuizAppSwitch(
+        @Path("attemptId") attemptId: String,
+    ): Response<LmsObjectResponse<AppSwitchResultDto>>
 }

@@ -1,9 +1,9 @@
 package com.android.feature.cbt.ui.examrunner
 
-import android.os.SystemClock
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.core.assessment.integrity.AppLeaveReportGate
 import com.android.core.common.Resource
 import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.core.question.model.AnswerResponse
@@ -80,10 +80,13 @@ class ExamRunnerViewModel(
     // AND-59: exactly one violation per leave. A single departure can dispatch several ON_STOPs
     // (an activity recreate, an OEM's overview animation), and each report increments a counter
     // server-side, so a second report is refused until the student has actually come back —
-    // [onAppForegrounded] — and never fires inside the coalescing window below either, which
+    // [onAppForegrounded] — and never fires inside the gate's coalescing window either, which
     // covers a stop/start/stop flicker that technically did pass through the foreground.
-    private var awaitingForeground = false
-    private var lastAppSwitchReportAtMs = 0L
+    private val appLeaveGate = AppLeaveReportGate()
+
+    // Between ON_STOP and ON_START of the runner. A report that settles while the student is still
+    // away leaves re-pinning to their return.
+    private var isInForeground = true
 
     // AND-52: mic mute-state polling, independent of the countdown/attempt-load flows above.
     private var micPollJob: Job? = null
@@ -601,13 +604,11 @@ class ExamRunnerViewModel(
      *  ever the single foreground destination while an attempt is being sat, so an ON_STOP on its
      *  own lifecycle owner means the student actually left the app, not just navigated in-graph. */
     fun onAppBackgrounded() {
+        isInForeground = false
         val state = _uiState.value
         if (state.isLoading || state.error != null || state.isLocked || isReportingAppSwitch) return
-        // One violation per leave (AND-59) — see [awaitingForeground].
-        val now = SystemClock.elapsedRealtime()
-        if (awaitingForeground || now - lastAppSwitchReportAtMs < APP_SWITCH_COALESCE_MS) return
-        awaitingForeground = true
-        lastAppSwitchReportAtMs = now
+        // One violation per leave (AND-59) — see [appLeaveGate].
+        if (!appLeaveGate.tryOpen()) return
 
         isReportingAppSwitch = true
         viewModelScope.launch {
@@ -656,14 +657,24 @@ class ExamRunnerViewModel(
                 }
             } finally {
                 isReportingAppSwitch = false
+                if (isInForeground) requestLockTask()
             }
         }
     }
 
     /** Counterpart to [onAppBackgrounded]: the student is back on the exam, so the next departure
-     *  is a new one and may be reported. Called on every ON_START, including the first. */
+     *  is a new one and may be reported. Called on every ON_START, including the first. Pinning is
+     *  asked for again only once no report is in flight — that report may yet lock the attempt. */
     fun onAppForegrounded() {
-        awaitingForeground = false
+        isInForeground = true
+        appLeaveGate.onReturn()
+        if (!isReportingAppSwitch) requestLockTask()
+    }
+
+    /** See [ExamRunnerUiState.lockTaskRequest]. A locked or finished attempt asks for nothing. */
+    private fun requestLockTask() {
+        if (!_uiState.value.integrityActive) return
+        _uiState.update { it.copy(lockTaskRequest = it.lockTaskRequest + 1) }
     }
 
     /** Called by the runner screen's camera capture controller roughly every 15s while
@@ -719,12 +730,6 @@ class ExamRunnerViewModel(
         const val AUTOSAVE_DEBOUNCE_MS = 800L
         const val MIC_POLL_INTERVAL_MS = 5000L
         const val LOCATION_REPORT_INTERVAL_MS = 5 * 60 * 1000L
-
-        /** Two reports this close together are one leave dispatched twice, not two departures.
-         *  Short enough that a student genuinely leaving twice in a row is still caught the second
-         *  time, and erring towards under-reporting is the right way to err with a counter that
-         *  locks someone out of their exam. */
-        const val APP_SWITCH_COALESCE_MS = 1500L
 
         const val MOCK_LOCATION_MESSAGE =
             "Lokasi palsu terdeteksi. Ujian dihentikan — matikan aplikasi lokasi palsu, lalu hubungi pengawas."

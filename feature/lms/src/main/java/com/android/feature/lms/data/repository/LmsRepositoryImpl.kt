@@ -1,6 +1,8 @@
 package com.android.feature.lms.data.repository
 
 import android.util.Log
+import com.android.core.assessment.data.toDomainOrNull
+import com.android.core.assessment.model.AppSwitchResult
 import com.android.core.common.Resource
 import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.question.data.QuestionMappers
@@ -18,6 +20,7 @@ import com.android.feature.lms.data.remote.dto.LmsObjectResponse
 import com.android.feature.lms.data.remote.dto.PresignedRequestDto
 import com.android.feature.lms.data.remote.dto.QuizAnswerSaveDto
 import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
+import com.android.feature.lms.data.remote.dto.QuizStartRequestDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
 import com.android.feature.lms.data.remote.dto.UpdateSubmissionRequestDto
 import com.android.feature.lms.domain.model.Assignment
@@ -36,6 +39,7 @@ import com.android.feature.lms.domain.model.Submission
 import com.android.feature.lms.domain.model.Topic
 import com.android.feature.lms.domain.model.UploadFile
 import com.android.feature.lms.domain.repository.LmsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -262,9 +266,10 @@ class LmsRepositoryImpl(
     /**
      * Reading the quiz first is what makes reopening the screen safe: `POST /attempts` answers 409
      * once an attempt is IN_PROGRESS (and again once maxAttempts is spent), so an unconditional POST
-     * would turn a resume into an error. Only when there is no open attempt is a new one started.
+     * would turn a resume into an error. Only when there is no open attempt is a new one started,
+     * and only that start carries [passcode]: a resume never needs the code (SG-253).
      */
-    override fun startOrResumeQuizAttempt(quizId: String): Flow<Resource<QuizAttemptDetail>> = flow {
+    override fun startOrResumeQuizAttempt(quizId: String, passcode: String?): Flow<Resource<QuizAttemptDetail>> = flow {
         emit(Resource.Loading())
         try {
             val quizResponse = api.getQuizDetail(quizId)
@@ -276,7 +281,7 @@ class LmsRepositoryImpl(
             val response = if (lastAttempt != null && lastAttempt.status == QuizAttemptStatus.IN_PROGRESS) {
                 api.getQuizAttempt(lastAttempt.id)
             } else {
-                api.startQuizAttempt(quizId)
+                api.startQuizAttempt(quizId, QuizStartRequestDto(passcode = passcode))
             }
             if (!response.isSuccessful) {
                 // The envelope's own message is the only thing that distinguishes "belum dibuka"
@@ -344,6 +349,22 @@ class LmsRepositoryImpl(
         } catch (e: Exception) {
             emit(Resource.Error(e.message ?: ERR_UNEXPECTED))
         }
+    }
+
+    override suspend fun reportQuizAppSwitch(attemptId: String): Resource<AppSwitchResult> = try {
+        val response = api.reportQuizAppSwitch(attemptId)
+        if (response.isSuccessful) {
+            response.body()?.result?.toDomainOrNull()?.let { Resource.Success(it) } ?: Resource.Error(ERR_PARSE)
+        } else {
+            Resource.Error(stepError("quiz/app-switch", response, ERR_QUIZ_APP_SWITCH))
+        }
+    } catch (e: CancellationException) {
+        // Sent from viewModelScope: a popped screen has to stop the report, not turn it into an error.
+        throw e
+    } catch (e: IOException) {
+        Resource.Error(ERR_CONNECTION)
+    } catch (e: Exception) {
+        Resource.Error(e.message ?: ERR_UNEXPECTED)
     }
 
     // ---- helpers ----
@@ -485,5 +506,6 @@ class LmsRepositoryImpl(
         const val ERR_QUIZ_START = "Kuis tidak dapat dimulai"
         const val ERR_QUIZ_SAVE = "Gagal menyimpan jawaban"
         const val ERR_QUIZ_SUBMIT = "Gagal mengumpulkan kuis"
+        const val ERR_QUIZ_APP_SWITCH = "Gagal mencatat keluar aplikasi"
     }
 }

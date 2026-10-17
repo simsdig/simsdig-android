@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.core.text.HtmlCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.core.assessment.model.AppSwitchResult
 import com.android.core.common.Resource
 import com.android.core.question.model.AnswerGrading
 import com.android.core.question.model.AnswerResponse
@@ -485,6 +486,9 @@ fun quiz(
     passingScore: Int? = 70,
     durationMinutes: Int? = 30,
     myLastAttempt: QuizLastAttempt? = null,
+    requiresPasscode: Boolean = false,
+    enforceIntegrity: Boolean = false,
+    appSwitchLimit: Int = 0,
 ) = Quiz(
     id = id,
     courseId = "course-1",
@@ -505,6 +509,22 @@ fun quiz(
     totalPoints = 100,
     myAttemptCount = 0,
     myLastAttempt = myLastAttempt,
+    requiresPasscode = requiresPasscode,
+    enforceIntegrity = enforceIntegrity,
+    appSwitchLimit = appSwitchLimit,
+    isStrict = requiresPasscode || enforceIntegrity,
+)
+
+/** The SG-245 "Ketat" preset as a student sees it: a code, integrity with 3 leaves, 1 attempt. */
+fun strictQuiz(
+    requiresPasscode: Boolean = true,
+    enforceIntegrity: Boolean = true,
+    appSwitchLimit: Int = 3,
+) = quiz(
+    maxAttempts = 1,
+    requiresPasscode = requiresPasscode,
+    enforceIntegrity = enforceIntegrity,
+    appSwitchLimit = appSwitchLimit,
 )
 
 fun quizAttemptSummary(
@@ -528,6 +548,8 @@ fun quizRef(
     showResults: Boolean = true,
     showPoints: Boolean = true,
     passingScore: Int? = 70,
+    enforceIntegrity: Boolean = false,
+    appSwitchLimit: Int = 0,
 ) = QuizAttemptQuizRef(
     id = "quiz-1",
     title = "Ulangan Harian 1",
@@ -537,6 +559,8 @@ fun quizRef(
     showPoints = showPoints,
     passingScore = passingScore,
     totalPoints = 100,
+    enforceIntegrity = enforceIntegrity,
+    appSwitchLimit = appSwitchLimit,
 )
 
 fun quizAttemptDetail(
@@ -549,6 +573,7 @@ fun quizAttemptDetail(
     answers: Map<String, AnswerResponse> = emptyMap(),
     flagged: Set<String> = emptySet(),
     grading: Map<String, AnswerGrading> = emptyMap(),
+    appSwitchCount: Int = 0,
 ) = QuizAttemptDetail(
     id = id,
     quizId = "quiz-1",
@@ -562,7 +587,11 @@ fun quizAttemptDetail(
     answers = answers,
     flagged = flagged,
     grading = grading,
+    appSwitchCount = appSwitchCount,
 )
+
+fun appSwitchResult(appSwitchCount: Int = 1, remainingWarnings: Int = 2, locked: Boolean = false) =
+    AppSwitchResult(appSwitchCount, remainingWarnings, locked)
 
 fun essayQuestion(id: String = "question-1", order: Int = 1) =
     Question(id = id, order = order, type = QuestionType.ESSAY, text = "Jelaskan turunan.", points = 10)
@@ -650,6 +679,10 @@ class FakeLmsRepository : LmsRepository {
     var saveQuizAnswersAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
     var submitQuizAnswer: () -> Resource<QuizAttemptDetail> =
         { Resource.Success(quizAttemptDetail(status = QuizAttemptStatus.SUBMITTED, totalScore = 80)) }
+    var appSwitchAnswer: () -> Resource<AppSwitchResult> = { Resource.Success(appSwitchResult()) }
+
+    /** The passcode each start carried, in order (null for a start without one). */
+    val startPasscodes = mutableListOf<String?>()
 
     /** The answer text as the ViewModel sent it, in order — what the autosave assertions read. */
     val savedTexts = mutableListOf<String>()
@@ -741,8 +774,10 @@ class FakeLmsRepository : LmsRepository {
     override fun getQuizAttempts(quizId: String): Flow<Resource<List<QuizAttemptSummary>>> =
         stream("getQuizAttempts", quizAttemptsAnswer)
 
-    override fun startOrResumeQuizAttempt(quizId: String): Flow<Resource<QuizAttemptDetail>> =
-        stream("startOrResumeQuizAttempt", startAttemptAnswer)
+    override fun startOrResumeQuizAttempt(quizId: String, passcode: String?): Flow<Resource<QuizAttemptDetail>> {
+        startPasscodes += passcode
+        return stream("startOrResumeQuizAttempt", startAttemptAnswer)
+    }
 
     override fun getQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>> =
         stream("getQuizAttempt:$attemptId", getAttemptAnswer)
@@ -760,4 +795,10 @@ class FakeLmsRepository : LmsRepository {
 
     override fun submitQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>> =
         stream("submitQuizAttempt", submitQuizAnswer)
+
+    override suspend fun reportQuizAppSwitch(attemptId: String): Resource<AppSwitchResult> {
+        calls += "reportQuizAppSwitch:$attemptId"
+        writeGate?.await()
+        return appSwitchAnswer()
+    }
 }

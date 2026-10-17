@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.HourglassEmpty
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -54,9 +55,13 @@ fun QuizResultBody(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        OutcomeSummary(uiState)
+        if (uiState.isLockedOut) {
+            LockedSummary()
+        } else {
+            OutcomeSummary(uiState)
+        }
 
-        if (uiState.showResults && uiState.questions.isNotEmpty()) {
+        if (uiState.showResults && !uiState.isLockedOut && uiState.questions.isNotEmpty()) {
             uiState.questions.forEachIndexed { index, question ->
                 ReviewCard(uiState = uiState, question = question, number = index + 1)
             }
@@ -153,6 +158,41 @@ private fun OutcomeSummary(uiState: QuizAttemptUiState) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+/**
+ * A strict quiz locked at its app-switch limit (SG-253). Scored like a submit, but the score stays
+ * hidden: a teacher can reopen the attempt with the same answers, and then it continues.
+ */
+@Composable
+private fun LockedSummary() {
+    LmsCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Lock,
+                contentDescription = null,
+                tint = LmsColors.Danger,
+                modifier = Modifier.size(56.dp),
+            )
+            Text(
+                text = "Kuis Terkunci",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Kuis ini dikunci karena kamu melebihi batas keluar dari aplikasi. " +
+                    "Jawabanmu tetap tersimpan; hubungi guru untuk membuka kembali.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

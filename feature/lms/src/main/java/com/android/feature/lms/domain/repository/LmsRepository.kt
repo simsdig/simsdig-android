@@ -1,5 +1,6 @@
 package com.android.feature.lms.domain.repository
 
+import com.android.core.assessment.model.AppSwitchResult
 import com.android.core.common.Resource
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.domain.model.Assignment
@@ -77,8 +78,9 @@ interface LmsRepository {
      * Resumes the caller's IN_PROGRESS attempt when there is one, otherwise starts a fresh one.
      * Reading the quiz first is what keeps a student who merely reopens the screen from spending an
      * attempt (and from hitting the server's 409) — mirrors iOS's `QuizAttemptModel.begin`.
+     * [passcode] goes only with a fresh start, for a quiz that `requiresPasscode`.
      */
-    fun startOrResumeQuizAttempt(quizId: String): Flow<Resource<QuizAttemptDetail>>
+    fun startOrResumeQuizAttempt(quizId: String, passcode: String? = null): Flow<Resource<QuizAttemptDetail>>
 
     fun getQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>>
 
@@ -90,4 +92,7 @@ interface LmsRepository {
     ): Resource<Unit>
 
     fun submitQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>>
+
+    /** Reports one leave of the app during a strict quiz (SG-245). */
+    suspend fun reportQuizAppSwitch(attemptId: String): Resource<AppSwitchResult>
 }

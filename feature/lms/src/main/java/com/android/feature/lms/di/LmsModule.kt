@@ -32,6 +32,7 @@ import com.android.feature.lms.domain.usecase.MarkMaterialCompleteUseCase
 import com.android.feature.lms.domain.usecase.PerformCourseActionUseCase
 import com.android.feature.lms.domain.usecase.RemoveSubmissionAttachmentUseCase
 import com.android.feature.lms.domain.usecase.ReorderClassworkUseCase
+import com.android.feature.lms.domain.usecase.ReportQuizAppSwitchUseCase
 import com.android.feature.lms.domain.usecase.SaveQuizAnswersUseCase
 import com.android.feature.lms.domain.usecase.SaveSubmissionTextUseCase
 import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
@@ -95,6 +96,7 @@ val lmsModule = module {
     factory { GetQuizAttemptUseCase(get()) }
     factory { SaveQuizAnswersUseCase(get()) }
     factory { SubmitQuizAttemptUseCase(get()) }
+    factory { ReportQuizAppSwitchUseCase(get()) }
 
     viewModel { CoursesViewModel(get()) }
     viewModel { CourseDetailViewModel(get(), get(), get(), get(), get()) }
@@ -116,6 +118,7 @@ val lmsModule = module {
             getQuizDetailUseCase = get(),
             getQuizAttemptsUseCase = get(),
             sessionRepository = get(),
+            startQuizAttempt = get(),
         )
     }
     viewModel {
@@ -124,6 +127,7 @@ val lmsModule = module {
             getQuizAttempt = get(),
             saveQuizAnswers = get(),
             submitQuizAttempt = get(),
+            reportAppSwitch = get(),
         )
     }
 

@@ -1,5 +1,6 @@
 package com.android.feature.cbt.data.mapper
 
+import com.android.core.assessment.data.toDomainOrNull
 import com.android.core.question.data.QuestionMappers
 import com.android.feature.cbt.data.remote.dto.ExamAnswerDto
 import com.android.feature.cbt.data.remote.dto.ExamAppSwitchResultDto
@@ -139,7 +140,6 @@ object ExamMappers {
         return ExamAttemptSubmitResult(attemptId = attemptId, status = status)
     }
 
-    /** Drops a response missing its count — nothing downstream (warn-or-lock) can act on it anyway. */
     /** Unlike the app-switch result there's no field worth insisting on: an integrity violation is
      *  recorded fire-and-forget, and `recorded: false` (enforceIntegrity off) is a legitimate reply
      *  that carries no count. */
@@ -149,14 +149,8 @@ object ExamMappers {
             violationCount = dto.violationCount ?: 0,
         )
 
-    fun toAppSwitchResultOrNull(dto: ExamAppSwitchResultDto): ExamAppSwitchResult? {
-        val count = dto.appSwitchCount ?: return null
-        return ExamAppSwitchResult(
-            appSwitchCount = count,
-            remainingWarnings = dto.remainingWarnings ?: 0,
-            locked = dto.locked ?: false,
-        )
-    }
+    /** Drops a response missing its count — the shared mapper in `:core:assessment`. */
+    fun toAppSwitchResultOrNull(dto: ExamAppSwitchResultDto): ExamAppSwitchResult? = dto.toDomainOrNull()
 
     /** Default false (muted) on a missing field — the safer default is to not record. */
     fun toMicrophoneUnmuted(dto: ExamMicrophoneStateDto): Boolean = dto.unmuted ?: false
