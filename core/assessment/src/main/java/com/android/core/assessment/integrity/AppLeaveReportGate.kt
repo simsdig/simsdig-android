@@ -4,7 +4,7 @@ import android.os.SystemClock
 
 /**
  * One app-switch report per leave (AND-59). A single "leave the app" can fire ON_STOP more than
- * once — a permission dialog, the recents screen, a split-screen flip — and each would otherwise
+ * once — a permission dialog, the recents screen — and each would otherwise
  * cost the student a warning. A report opens only while the student is back in the app since the
  * last one, and never within [windowMs] of it.
  *

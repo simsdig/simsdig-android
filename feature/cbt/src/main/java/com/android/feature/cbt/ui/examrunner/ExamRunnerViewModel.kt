@@ -78,7 +78,7 @@ class ExamRunnerViewModel(
     private var isReportingAppSwitch = false
 
     // AND-59: exactly one violation per leave. A single departure can dispatch several ON_STOPs
-    // (an activity recreate, an OEM's overview animation), and each report increments a counter
+    // (an OEM's overview animation), and each report increments a counter
     // server-side, so a second report is refused until the student has actually come back —
     // [onAppForegrounded] — and never fires inside the gate's coalescing window either, which
     // covers a stop/start/stop flicker that technically did pass through the foreground.
@@ -602,7 +602,8 @@ class ExamRunnerViewModel(
 
     /** Called when the runner screen detects the app was backgrounded (AND-51) — the exam is only
      *  ever the single foreground destination while an attempt is being sat, so an ON_STOP on its
-     *  own lifecycle owner means the student actually left the app, not just navigated in-graph. */
+     *  own lifecycle owner means the student actually left the app, not just navigated in-graph.
+     *  The stop of an activity recreation never gets here (SG-30, see AppLeaveObserver). */
     fun onAppBackgrounded() {
         isInForeground = false
         val state = _uiState.value
