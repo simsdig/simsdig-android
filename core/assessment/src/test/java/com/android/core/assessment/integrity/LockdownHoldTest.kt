@@ -48,4 +48,24 @@ class LockdownHoldTest {
         assertFalse("lock task was never asked for", hold.takeLockTask(false))
         assertTrue(hold.takeWindow(false))
     }
+
+    /** SG-30: re-asking on the pinning tier can put the confirmation up over a pinned screen. */
+    @Test
+    fun `a lock task already in force is not asked for again`() {
+        val hold = LockdownHold()
+        hold.takeLockTask(true)
+
+        assertFalse(hold.takeLockTask(true, inForce = true))
+        assertTrue("still this hold's to release", hold.takeLockTask(false))
+    }
+
+    /** SG-30: the new activity after a recreation releases the pin the old one kept. */
+    @Test
+    fun `a new hold takes over a pin in force and releases it`() {
+        val hold = LockdownHold()
+
+        assertFalse("not asked for again", hold.takeLockTask(true, inForce = true))
+        assertTrue(hold.takeLockTask(false))
+        assertFalse("already released", hold.takeLockTask(false))
+    }
 }

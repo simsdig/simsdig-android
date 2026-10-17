@@ -317,7 +317,8 @@ class QuizAttemptViewModel(
 
     /**
      * ON_STOP of the taking screen while a strict attempt is open means the student left the app.
-     * Reported once per leave; the server counts it and, at the limit, locks the attempt.
+     * Reported once per leave; the server counts it and, at the limit, locks the attempt. The stop of
+     * an activity recreation never gets here (SG-30, see AppLeaveObserver).
      */
     fun onAppBackgrounded() {
         isInForeground = false

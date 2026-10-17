@@ -161,6 +161,11 @@ private const val LOCK_TIER_PROBE_DELAY_MS = 500L
  * this effect, strict or not, and releasing a lockdown that was never held would call
  * `stopLockTask()` under a school's kiosk lock, or clear FLAG_SECURE someone else set.
  *
+ * An activity recreation (SG-30) releases nothing: the new activity hosts the same attempt a moment
+ * later. Dropping the pin there would lock the phone on a device that asks for the PIN to unpin, and
+ * ask the student to pin again. The new window gets the window half again, and the new hold takes
+ * over the pin that is still in force without asking for it.
+ *
  * [onLockTier] receives the tier the system actually granted, [LockTaskTier.NONE] while inactive.
  */
 @Composable
@@ -191,6 +196,7 @@ fun AssessmentLockdownEffect(
     }
     DisposableEffect(Unit) {
         onDispose {
+            if (activity?.isChangingConfigurations == true) return@onDispose
             if (hold.takeWindow(false)) activity?.setAssessmentWindowLockdown(false)
             if (hold.takeLockTask(false)) activity?.setAssessmentLockTask(false)
         }
@@ -202,6 +208,11 @@ fun AssessmentLockdownEffect(
  * ever switches off what it switched on. [takeWindow] and [takeLockTask] answer whether [active]
  * should be applied now — always while active, since a return to the app re-applies, and only
  * once on the way out — and record it.
+ *
+ * A lock task already [inForce] while active is taken over without being asked for again. After a
+ * recreation, or a process restart, it is the pin the attempt already had, and re-asking on the
+ * pinning tier can put the confirmation up over a pinned screen. It is released on the way out like
+ * one this hold asked for.
  */
 internal class LockdownHold {
     private var window = false
@@ -209,7 +220,13 @@ internal class LockdownHold {
 
     fun takeWindow(active: Boolean): Boolean = (active || window).also { if (it) window = active }
 
-    fun takeLockTask(active: Boolean): Boolean = (active || lockTask).also { if (it) lockTask = active }
+    fun takeLockTask(active: Boolean, inForce: Boolean = false): Boolean {
+        if (active && inForce) {
+            lockTask = true
+            return false
+        }
+        return (active || lockTask).also { if (it) lockTask = active }
+    }
 }
 
 private suspend fun applyLockTask(
@@ -218,7 +235,8 @@ private suspend fun applyLockTask(
     hold: LockdownHold,
     onLockTier: (LockTaskTier) -> Unit,
 ) {
-    if (hold.takeLockTask(active)) activity?.setAssessmentLockTask(active)
+    val inForce = active && activity != null && activity.lockTaskTier() != LockTaskTier.NONE
+    if (hold.takeLockTask(active, inForce)) activity?.setAssessmentLockTask(active)
 
     if (!active) {
         onLockTier(LockTaskTier.NONE)
