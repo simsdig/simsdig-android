@@ -121,8 +121,14 @@ fun Activity.setAssessmentHideOverlayWindows(enabled: Boolean) {
 
 /** All five restrictions above, on or off together. */
 fun Activity.setAssessmentLockdown(enabled: Boolean) {
-    setAssessmentFullscreen(enabled)
+    setAssessmentWindowLockdown(enabled)
     setAssessmentLockTask(enabled)
+}
+
+/** The four that only change this window, so they can be applied early and taken back without the
+ *  student ever noticing. Lock task is the odd one out: see [AssessmentLockdownEffect]. */
+private fun Activity.setAssessmentWindowLockdown(enabled: Boolean) {
+    setAssessmentFullscreen(enabled)
     setAssessmentScreenCaptureBlocked(enabled)
     setAssessmentFilterObscuredTouches(enabled)
     setAssessmentHideOverlayWindows(enabled)
@@ -143,10 +149,20 @@ private const val LOCK_TIER_PROBE_DELAY_MS = 500L
  * student can shed on the way out, and coming back to an attempt that quietly stopped enforcing
  * either of them would be the worst of both worlds.
  *
+ * Lock task is the exception, asked for only when [active] or [lockTaskRequest] changes. On the
+ * pinning tier `startLockTask()` puts up a system confirmation that `stopLockTask()` cannot take
+ * back, so asking for it on every return pins a screen the leave's report may be about to lock: the
+ * student is left facing "App is pinned" over the locked result. The caller knows when that report
+ * has settled, and bumps [lockTaskRequest] then.
+ *
  * [onLockTier] receives the tier the system actually granted, [LockTaskTier.NONE] while inactive.
  */
 @Composable
-fun AssessmentLockdownEffect(active: Boolean, onLockTier: (LockTaskTier) -> Unit = {}) {
+fun AssessmentLockdownEffect(
+    active: Boolean,
+    lockTaskRequest: Int,
+    onLockTier: (LockTaskTier) -> Unit = {},
+) {
     val activity = LocalActivity.current
     val currentOnLockTier by rememberUpdatedState(onLockTier)
     var resumeTick by remember { mutableIntStateOf(0) }
@@ -161,20 +177,27 @@ fun AssessmentLockdownEffect(active: Boolean, onLockTier: (LockTaskTier) -> Unit
     }
 
     LaunchedEffect(active, resumeTick) {
-        activity?.setAssessmentLockdown(active)
-
-        if (!active) {
-            currentOnLockTier(LockTaskTier.NONE)
-            return@LaunchedEffect
-        }
-        for (probe in 0 until LOCK_TIER_PROBES) {
-            if (probe > 0) delay(LOCK_TIER_PROBE_DELAY_MS)
-            val tier = activity?.lockTaskTier() ?: LockTaskTier.NONE
-            currentOnLockTier(tier)
-            if (tier != LockTaskTier.NONE) break
-        }
+        activity?.setAssessmentWindowLockdown(active)
+    }
+    LaunchedEffect(active, lockTaskRequest) {
+        applyLockTask(activity, active, currentOnLockTier)
     }
     DisposableEffect(Unit) {
         onDispose { activity?.setAssessmentLockdown(false) }
+    }
+}
+
+private suspend fun applyLockTask(activity: Activity?, active: Boolean, onLockTier: (LockTaskTier) -> Unit) {
+    activity?.setAssessmentLockTask(active)
+
+    if (!active) {
+        onLockTier(LockTaskTier.NONE)
+        return
+    }
+    for (probe in 0 until LOCK_TIER_PROBES) {
+        if (probe > 0) delay(LOCK_TIER_PROBE_DELAY_MS)
+        val tier = activity?.lockTaskTier() ?: LockTaskTier.NONE
+        onLockTier(tier)
+        if (tier != LockTaskTier.NONE) break
     }
 }

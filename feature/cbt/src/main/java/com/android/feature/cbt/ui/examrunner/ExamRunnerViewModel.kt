@@ -84,6 +84,10 @@ class ExamRunnerViewModel(
     // covers a stop/start/stop flicker that technically did pass through the foreground.
     private val appLeaveGate = AppLeaveReportGate()
 
+    // Between ON_STOP and ON_START of the runner. A report that settles while the student is still
+    // away leaves re-pinning to their return.
+    private var isInForeground = true
+
     // AND-52: mic mute-state polling, independent of the countdown/attempt-load flows above.
     private var micPollJob: Job? = null
     private var isUploadingCameraFrame = false
@@ -600,6 +604,7 @@ class ExamRunnerViewModel(
      *  ever the single foreground destination while an attempt is being sat, so an ON_STOP on its
      *  own lifecycle owner means the student actually left the app, not just navigated in-graph. */
     fun onAppBackgrounded() {
+        isInForeground = false
         val state = _uiState.value
         if (state.isLoading || state.error != null || state.isLocked || isReportingAppSwitch) return
         // One violation per leave (AND-59) — see [appLeaveGate].
@@ -652,14 +657,24 @@ class ExamRunnerViewModel(
                 }
             } finally {
                 isReportingAppSwitch = false
+                if (isInForeground) requestLockTask()
             }
         }
     }
 
     /** Counterpart to [onAppBackgrounded]: the student is back on the exam, so the next departure
-     *  is a new one and may be reported. Called on every ON_START, including the first. */
+     *  is a new one and may be reported. Called on every ON_START, including the first. Pinning is
+     *  asked for again only once no report is in flight — that report may yet lock the attempt. */
     fun onAppForegrounded() {
+        isInForeground = true
         appLeaveGate.onReturn()
+        if (!isReportingAppSwitch) requestLockTask()
+    }
+
+    /** See [ExamRunnerUiState.lockTaskRequest]. A locked or finished attempt asks for nothing. */
+    private fun requestLockTask() {
+        if (!_uiState.value.integrityActive) return
+        _uiState.update { it.copy(lockTaskRequest = it.lockTaskRequest + 1) }
     }
 
     /** Called by the runner screen's camera capture controller roughly every 15s while

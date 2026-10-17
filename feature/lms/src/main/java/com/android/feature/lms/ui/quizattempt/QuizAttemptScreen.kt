@@ -58,7 +58,7 @@ fun QuizAttemptScreen(
 
     // Strict quiz (SG-253): fullscreen, pinning, FLAG_SECURE and the overlay guard while the attempt
     // is open, and every leave of the app reported — the same lockdown the exam runner holds.
-    AssessmentLockdownEffect(active = uiState.integrityActive)
+    AssessmentLockdownEffect(active = uiState.integrityActive, lockTaskRequest = uiState.lockTaskRequest)
     AppLeaveObserver(onLeave = viewModel::onAppBackgrounded, onReturn = viewModel::onAppForegrounded)
 
     LaunchedEffect(Unit) {

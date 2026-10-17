@@ -73,6 +73,10 @@ class QuizAttemptViewModel(
     // dispatches is not a leave of the app.
     private var leavingScreen = false
 
+    // Between ON_STOP and ON_START of the taking screen. A report that settles while the student is
+    // still away leaves re-pinning to their return.
+    private var isInForeground = true
+
     /** Exactly one of [quizId]/[attemptId] is meaningful; [attemptId] wins when both are present. */
     fun start(quizId: String?, attemptId: String?) {
         if (started) return
@@ -314,6 +318,7 @@ class QuizAttemptViewModel(
      * Reported once per leave; the server counts it and, at the limit, locks the attempt.
      */
     fun onAppBackgrounded() {
+        isInForeground = false
         val state = _uiState.value
         if (!state.integrityActive || leavingScreen || isReportingAppSwitch) return
         if (!appLeaveGate.tryOpen()) return
@@ -341,13 +346,25 @@ class QuizAttemptViewModel(
                 }
             } finally {
                 isReportingAppSwitch = false
+                if (isInForeground) requestLockTask()
             }
         }
     }
 
-    /** Counterpart to [onAppBackgrounded]: back in the app, so the next leave is a new one. */
+    /**
+     * Counterpart to [onAppBackgrounded]: back in the app, so the next leave is a new one. Pinning
+     * is asked for again only once no report is in flight — that report may yet lock the attempt.
+     */
     fun onAppForegrounded() {
+        isInForeground = true
         appLeaveGate.onReturn()
+        if (!isReportingAppSwitch) requestLockTask()
+    }
+
+    /** See [QuizAttemptUiState.lockTaskRequest]. A locked or finished attempt asks for nothing. */
+    private fun requestLockTask() {
+        if (!_uiState.value.integrityActive) return
+        _uiState.update { it.copy(lockTaskRequest = it.lockTaskRequest + 1) }
     }
 
     /**

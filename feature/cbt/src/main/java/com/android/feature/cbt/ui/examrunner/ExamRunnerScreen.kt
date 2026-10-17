@@ -104,7 +104,11 @@ fun ExamRunnerScreen(
         // than waiting for the server. The screen itself stays put — only the mode changes.
         val examActive = !uiState.isLoading && uiState.error == null && !uiState.isLocked
         val integrityActive = uiState.integrityActive
-        AssessmentLockdownEffect(active = integrityActive, onLockTier = viewModel::onLockTierChanged)
+        AssessmentLockdownEffect(
+            active = integrityActive,
+            onLockTier = viewModel::onLockTierChanged,
+            lockTaskRequest = uiState.lockTaskRequest,
+        )
 
         // Screen-recording detection (AND-65), API 35+ only and window-bound, which is why it sits
         // here rather than in DeviceIntegrityChecker with the rest of the monitoring. Below 35 no

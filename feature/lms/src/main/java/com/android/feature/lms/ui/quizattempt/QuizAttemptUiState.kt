@@ -29,6 +29,12 @@ data class QuizAttemptUiState(
     val isTimeUp: Boolean = false,
     /** Leaves of the app counted so far on a strict quiz, seeded from the attempt (SG-253). */
     val appSwitchCount: Int = 0,
+    /**
+     * Bumped each time pinning should be asked for again after a return to the app, and only once
+     * the leave's report has settled without locking the attempt (SG-253). Asking any earlier puts
+     * the system's pin confirmation over a screen the report then locks.
+     */
+    val lockTaskRequest: Int = 0,
 ) {
     /** True once the attempt is no longer editable — the screen then shows the result instead. */
     val isFinished: Boolean get() = status != null && status != QuizAttemptStatus.IN_PROGRESS

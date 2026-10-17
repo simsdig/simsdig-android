@@ -79,6 +79,10 @@ data class ExamRunnerUiState(
     /** Which tier of lock task mode the system actually granted (AND-59), read back from
      *  `ActivityManager` rather than assumed from the `startLockTask()` call succeeding. */
     val lockTier: ExamLockTier = ExamLockTier.NONE,
+    /** Bumped each time pinning should be asked for again after a return to the app, and only once
+     *  the leave's report has settled without locking the attempt. Asking any earlier puts the
+     *  system's pin confirmation over a runner the report then locks and routes away from. */
+    val lockTaskRequest: Int = 0,
     /** True once a simulated position was detected while reporting location (AND-59). Blocks the
      *  attempt client-side only: `POST .../location` takes latitude/longitude and nothing else, so
      *  there is no way to record the spoof server-side. */

@@ -239,6 +239,69 @@ class QuizAttemptIntegrityTest {
         assertFalse("saveQuizAnswers" in repository.calls)
     }
 
+    // ---- asking for pinning again ----
+
+    @Test
+    fun `a return after a settled leave asks for pinning again`() = quizTest {
+        val vm = startedWith(strictAttempt())
+
+        vm.onAppBackgrounded()
+        runCurrent()
+        vm.onAppForegrounded()
+
+        assertEquals(1, vm.uiState.value.lockTaskRequest)
+    }
+
+    /** The report could still lock the attempt, and a pin prompt cannot be taken back once shown. */
+    @Test
+    fun `a return while the leave is still being reported waits for the report`() = quizTest {
+        val vm = startedWith(strictAttempt())
+
+        vm.onAppBackgrounded()
+        vm.onAppForegrounded()
+        assertEquals(0, vm.uiState.value.lockTaskRequest)
+
+        runCurrent()
+
+        assertEquals(1, vm.uiState.value.lockTaskRequest)
+    }
+
+    @Test
+    fun `a report that settles while still away asks for nothing until the return`() = quizTest {
+        val vm = startedWith(strictAttempt())
+
+        vm.onAppBackgrounded()
+        runCurrent()
+
+        assertEquals(0, vm.uiState.value.lockTaskRequest)
+    }
+
+    @Test
+    fun `a leave that locks the attempt never asks for pinning again`() = quizTest {
+        repository.appSwitchAnswer = {
+            Resource.Success(appSwitchResult(appSwitchCount = 3, remainingWarnings = 0, locked = true))
+        }
+        val vm = startedWith(strictAttempt(appSwitchCount = 2))
+
+        vm.onAppBackgrounded()
+        vm.onAppForegrounded()
+        runCurrent()
+
+        assertEquals(QuizAttemptStatus.LOCKED, vm.uiState.value.status)
+        assertEquals(0, vm.uiState.value.lockTaskRequest)
+    }
+
+    @Test
+    fun `a loose quiz never asks for pinning`() = quizTest {
+        val vm = startedWith(quizAttemptDetail(quiz = quizRef(dueAt = FAR_FUTURE)))
+
+        vm.onAppBackgrounded()
+        vm.onAppForegrounded()
+        runCurrent()
+
+        assertEquals(0, vm.uiState.value.lockTaskRequest)
+    }
+
     // ---- when the lockdown holds ----
 
     @Test
