@@ -38,6 +38,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.toList
@@ -428,6 +429,21 @@ class LmsRepositoryImplTest {
 
         coEvery { api.reportQuizAppSwitch("attempt-1") } throws IOException("unreachable")
         assertEquals("Masalah koneksi internet", (repository.reportQuizAppSwitch("attempt-1") as Resource.Error).message)
+    }
+
+    /** Cancellation is the caller's scope going away, not a failed report to show. */
+    @Test
+    fun `a cancelled app switch report is rethrown, not turned into an error`() = runTest {
+        coEvery { api.reportQuizAppSwitch("attempt-1") } throws CancellationException("screen popped")
+
+        val thrown = try {
+            repository.reportQuizAppSwitch("attempt-1")
+            null
+        } catch (e: CancellationException) {
+            e
+        }
+
+        assertEquals("screen popped", thrown?.message)
     }
 
     /** Nothing dirty means nothing to send — the autosave must not spend a round trip on it. */

@@ -265,7 +265,9 @@ class QuizAttemptViewModel(
             }
 
             is Resource.Error -> {
-                _uiState.update { it.copy(isSaving = false, saveError = result.message) }
+                // A save still in flight when the attempt closed (a lock, mostly) fails because the
+                // attempt is no longer open. That says nothing the result screen doesn't already.
+                _uiState.update { it.copy(isSaving = false, saveError = if (it.isFinished) null else result.message) }
                 false
             }
 

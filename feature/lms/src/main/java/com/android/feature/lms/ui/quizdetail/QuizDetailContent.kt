@@ -387,7 +387,7 @@ private fun AttemptRow(
                     Spacer(Modifier.size(8.dp))
                     AttemptStatusChip(attempt.status)
                 }
-                attempt.totalScore?.let {
+                attempt.visibleScore?.let {
                     Text(
                         text = "Nilai: $it",
                         style = MaterialTheme.typography.bodySmall,

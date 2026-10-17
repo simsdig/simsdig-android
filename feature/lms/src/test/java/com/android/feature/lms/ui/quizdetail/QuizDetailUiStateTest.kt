@@ -213,6 +213,13 @@ class QuizDetailUiStateTest {
         assertEquals("Batas percobaan telah tercapai", state.statusNotice)
     }
 
+    /** Scored like a submit, but the score stays hidden until a teacher decides: a reset clears it. */
+    @Test
+    fun `a locked attempt shows no score in the list`() {
+        assertNull(quizAttemptSummary(status = QuizAttemptStatus.LOCKED, totalScore = 40).visibleScore)
+        assertEquals(40, quizAttemptSummary(status = QuizAttemptStatus.GRADED, totalScore = 40).visibleScore)
+    }
+
     /** A teacher's reset puts the same attempt back to IN_PROGRESS: it resumes, it is not restarted. */
     @Test
     fun `a reset attempt is the open one again`() {

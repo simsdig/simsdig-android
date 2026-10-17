@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
@@ -47,10 +46,13 @@ fun lockTaskTierOf(lockTaskModeState: Int): LockTaskTier = when (lockTaskModeSta
 }
 
 /** Hides (or restores) both system bars. Immersive-sticky: a swipe from the edge still reveals
- *  them transiently — there's no public API for a normal app to block that swipe outright. */
+ *  them transiently — there's no public API for a normal app to block that swipe outright.
+ *
+ *  `decorFitsSystemWindows` is left alone: MainActivity is edge-to-edge (`enableEdgeToEdge()`), so
+ *  it is already false, and setting it back to true on the way out broke edge-to-edge for every
+ *  screen after the first quiz or exam until the activity was recreated. */
 fun Activity.setAssessmentFullscreen(enabled: Boolean) {
     val controller = WindowInsetsControllerCompat(window, window.decorView)
-    WindowCompat.setDecorFitsSystemWindows(window, !enabled)
     if (enabled) {
         controller.hide(WindowInsetsCompat.Type.systemBars())
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -155,6 +157,10 @@ private const val LOCK_TIER_PROBE_DELAY_MS = 500L
  * student is left facing "App is pinned" over the locked result. The caller knows when that report
  * has settled, and bumps [lockTaskRequest] then.
  *
+ * Only what it switched on is ever switched off (see [LockdownHold]). Every quiz screen hosts
+ * this effect, strict or not, and releasing a lockdown that was never held would call
+ * `stopLockTask()` under a school's kiosk lock, or clear FLAG_SECURE someone else set.
+ *
  * [onLockTier] receives the tier the system actually granted, [LockTaskTier.NONE] while inactive.
  */
 @Composable
@@ -166,6 +172,7 @@ fun AssessmentLockdownEffect(
     val activity = LocalActivity.current
     val currentOnLockTier by rememberUpdatedState(onLockTier)
     var resumeTick by remember { mutableIntStateOf(0) }
+    val hold = remember { LockdownHold() }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -177,18 +184,41 @@ fun AssessmentLockdownEffect(
     }
 
     LaunchedEffect(active, resumeTick) {
-        activity?.setAssessmentWindowLockdown(active)
+        if (hold.takeWindow(active)) activity?.setAssessmentWindowLockdown(active)
     }
     LaunchedEffect(active, lockTaskRequest) {
-        applyLockTask(activity, active, currentOnLockTier)
+        applyLockTask(activity, active, hold, currentOnLockTier)
     }
     DisposableEffect(Unit) {
-        onDispose { activity?.setAssessmentLockdown(false) }
+        onDispose {
+            if (hold.takeWindow(false)) activity?.setAssessmentWindowLockdown(false)
+            if (hold.takeLockTask(false)) activity?.setAssessmentLockTask(false)
+        }
     }
 }
 
-private suspend fun applyLockTask(activity: Activity?, active: Boolean, onLockTier: (LockTaskTier) -> Unit) {
-    activity?.setAssessmentLockTask(active)
+/**
+ * Which halves of the lockdown [AssessmentLockdownEffect] has actually switched on, so it only
+ * ever switches off what it switched on. [takeWindow] and [takeLockTask] answer whether [active]
+ * should be applied now — always while active, since a return to the app re-applies, and only
+ * once on the way out — and record it.
+ */
+internal class LockdownHold {
+    private var window = false
+    private var lockTask = false
+
+    fun takeWindow(active: Boolean): Boolean = (active || window).also { if (it) window = active }
+
+    fun takeLockTask(active: Boolean): Boolean = (active || lockTask).also { if (it) lockTask = active }
+}
+
+private suspend fun applyLockTask(
+    activity: Activity?,
+    active: Boolean,
+    hold: LockdownHold,
+    onLockTier: (LockTaskTier) -> Unit,
+) {
+    if (hold.takeLockTask(active)) activity?.setAssessmentLockTask(active)
 
     if (!active) {
         onLockTier(LockTaskTier.NONE)

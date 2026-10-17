@@ -39,6 +39,7 @@ import com.android.feature.lms.domain.model.Submission
 import com.android.feature.lms.domain.model.Topic
 import com.android.feature.lms.domain.model.UploadFile
 import com.android.feature.lms.domain.repository.LmsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -357,6 +358,9 @@ class LmsRepositoryImpl(
         } else {
             Resource.Error(stepError("quiz/app-switch", response, ERR_QUIZ_APP_SWITCH))
         }
+    } catch (e: CancellationException) {
+        // Sent from viewModelScope: a popped screen has to stop the report, not turn it into an error.
+        throw e
     } catch (e: IOException) {
         Resource.Error(ERR_CONNECTION)
     } catch (e: Exception) {

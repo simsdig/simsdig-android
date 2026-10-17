@@ -96,7 +96,14 @@ data class QuizAttemptSummary(
     val totalScore: Int?,
     /** Times the student left the app while the quiz enforced integrity. */
     val appSwitchCount: Int = 0,
-)
+) {
+    /**
+     * The score to show in the attempt list. A LOCKED attempt is scored like a submit, but its
+     * score stays hidden, as on its result screen: a teacher's reset clears it and the student
+     * carries on the same attempt.
+     */
+    val visibleScore: Int? get() = totalScore.takeIf { status != QuizAttemptStatus.LOCKED }
+}
 
 /** The slice of the parent quiz echoed inside an attempt (`quiz-attempt-detail.quiz`). */
 data class QuizAttemptQuizRef(

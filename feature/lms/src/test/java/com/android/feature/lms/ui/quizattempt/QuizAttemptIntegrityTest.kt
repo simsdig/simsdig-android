@@ -20,6 +20,7 @@ import com.android.feature.lms.quizRef
 import com.android.feature.lms.record
 import com.android.feature.lms.silenceAndroidLog
 import com.android.feature.lms.tickingViewModelTest
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -237,6 +238,34 @@ class QuizAttemptIntegrityTest {
         runCurrent()
 
         assertFalse("saveQuizAnswers" in repository.calls)
+    }
+
+    /** A save already sent when the lock lands fails on a closed attempt; that is not news. */
+    @Test
+    fun `a save in flight when the lock lands leaves no save error behind`() = quizTest {
+        repository.appSwitchAnswer = {
+            Resource.Success(appSwitchResult(appSwitchCount = 3, remainingWarnings = 0, locked = true))
+        }
+        val vm = startedWith(strictAttempt(appSwitchCount = 2))
+        val saveGate = CompletableDeferred<Unit>()
+        repository.writeGate = saveGate
+        repository.saveQuizAnswersAnswer = { Resource.Error("Pengerjaan sudah ditutup") }
+
+        vm.onAnswerChange("question-1", AnswerResponse.Essay("setengah jalan"))
+        advanceTimeBy(1_000)
+        runCurrent()
+        assertTrue("the autosave is parked mid-flight", "saveQuizAnswers" in repository.calls)
+
+        repository.writeGate = null
+        vm.onAppBackgrounded()
+        runCurrent()
+        assertEquals(QuizAttemptStatus.LOCKED, vm.uiState.value.status)
+
+        saveGate.complete(Unit)
+        runCurrent()
+
+        assertNull(vm.uiState.value.saveError)
+        assertFalse(vm.uiState.value.isSaving)
     }
 
     // ---- asking for pinning again ----
