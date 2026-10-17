@@ -57,10 +57,14 @@ data class AttendanceSubmissionUiState(
     val hasEvidence: Boolean
         get() = evidenceUri != null
 
-    /** A form that is complete enough to send. The server still has the final word. */
+    /**
+     * Whether "Kirim" can be tapped. A missing required attachment does not hold it: the form opens
+     * filled in, so the attachment is said to be missing only once Kirim is tapped without one (iOS
+     * `didAttempt`, Figma "Report sheet (validation)"), not the moment the sheet opens.
+     */
     val canSubmit: Boolean
         get() = selected != null && fromDate.isNotBlank() && (!allowsRange || toDate.isNotBlank()) &&
-            (!requiresEvidence || hasEvidence) && !isSubmitting && !isPreparingEvidence
+            !isSubmitting && !isPreparingEvidence
 }
 
 sealed interface AttendanceSubmissionEffect {

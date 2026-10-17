@@ -291,12 +291,10 @@ private fun ReportForm(
         singleLine = false,
         maxLines = 4
     )
-    // "Kirim" stays off while a required attachment is missing, so the reason is said as soon as it
-    // is the one thing left (Figma "Report sheet (validation)"), not after a tap that cannot happen.
+    // Said once Kirim was tapped without the attachment the status requires (Figma "Report sheet
+    // (validation)"): the form opens filled in, so saying it up front would greet every reader with
+    // an error.
     val evidenceMessage = uiState.evidenceError
-        ?: uiState.selected
-            ?.takeIf { it.requiresEvidence && !uiState.hasEvidence && uiState.fromDate.isNotBlank() }
-            ?.let { "Lampiran wajib untuk ${it.label}." }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         val photo = uiState.evidenceUri
         if (photo != null) {

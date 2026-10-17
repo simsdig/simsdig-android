@@ -137,6 +137,9 @@ class AttendanceSubmissionViewModelTest {
         assertEquals(AttendanceOutcome.EXCUSED, state.selectedStatus)
         assertEquals(TODAY, state.fromDate)
         assertEquals(TODAY, state.toDate)
+        // No error greets the reader: the missing attachment is said once Kirim is tapped.
+        assertNull(state.evidenceError)
+        assertTrue(state.canSubmit)
     }
 
     @Test
