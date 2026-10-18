@@ -172,8 +172,12 @@ private fun DevicesGroup(uiState: AccountSecurityUiState, actions: AccountSecuri
                 title = session.deviceLabel,
                 subtitle = SecurityFormat.sessionDetail(session),
                 caption = SecurityFormat.sessionActivity(session, now),
+                titleBadge = if (session.current) {
+                    { SecurityChip(label = "Sesi ini") }
+                } else {
+                    null
+                },
             ) {
-                if (session.current) SecurityChip(label = "Sesi ini")
                 IconButton(onClick = { actions.onRevokeSession(session) }) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Outlined.Logout,
