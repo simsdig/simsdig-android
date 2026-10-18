@@ -1,5 +1,6 @@
 package com.android.feature.profile.ui.loginhistory
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Computer
@@ -32,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.components.ButtonCustom
 import com.android.core.designsystem.theme.BackgroundDefaultLight
+import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
@@ -47,8 +51,8 @@ import com.android.feature.profile.domain.model.DeviceKind
 import com.android.feature.profile.domain.model.LoginHistoryEntry
 import com.android.feature.profile.domain.model.SignInMethod
 import com.android.feature.profile.ui.components.ProfileGroupFooter
+import com.android.feature.profile.ui.components.ProfileGroupHeader
 import com.android.feature.profile.ui.components.ProfileMenuDivider
-import com.android.feature.profile.ui.components.ProfileMenuGroup
 import com.android.feature.profile.ui.components.SecurityRow
 import com.android.feature.profile.ui.components.TopBarGeneral
 import com.android.feature.profile.ui.security.SecurityFormat
@@ -101,12 +105,20 @@ fun LoginHistoryContent(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
                 ) {
-                    item {
-                        ProfileMenuGroup(title = "Masuk berhasil") {
-                            uiState.entries.forEachIndexed { index, entry ->
-                                if (index > 0) ProfileMenuDivider()
-                                HistoryRow(entry)
-                            }
+                    item { ProfileGroupHeader(title = "Masuk berhasil") }
+                    // One item per row, so a year of history is composed only as it scrolls into
+                    // view. Each row draws its own slice of the card: rounded top on the first,
+                    // rounded bottom on the last.
+                    itemsIndexed(uiState.entries, key = { _, entry -> entry.id }) { index, entry ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(cardSlice(isFirst = index == 0, isLast = index == uiState.entries.lastIndex))
+                                .background(BackgroundPaperLight)
+                                .padding(horizontal = 16.dp),
+                        ) {
+                            if (index > 0) ProfileMenuDivider()
+                            HistoryRow(entry)
                         }
                     }
                     item { HistoryFooter(uiState = uiState, onLoadMore = onLoadMore, onRetryLoadMore = onRetryLoadMore) }
@@ -143,7 +155,9 @@ private fun HistoryFooter(uiState: LoginHistoryUiState, onLoadMore: () -> Unit, 
 
         uiState.hasMore -> {
             // Composed only when the list has been scrolled to its end, which is the moment to ask.
-            LaunchedEffect(uiState.entries.size) { onLoadMore() }
+            // Keyed on the page, not the row count: a page that brought only rows already shown
+            // changes no count, and the next one would never be asked for.
+            LaunchedEffect(uiState.page) { onLoadMore() }
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -178,6 +192,16 @@ private fun CenteredMessage(title: String, message: String, action: (@Composable
         }
     }
 }
+
+private fun cardSlice(isFirst: Boolean, isLast: Boolean) = RoundedCornerShape(
+    topStart = if (isFirst) CARD_RADIUS else 0.dp,
+    topEnd = if (isFirst) CARD_RADIUS else 0.dp,
+    bottomStart = if (isLast) CARD_RADIUS else 0.dp,
+    bottomEnd = if (isLast) CARD_RADIUS else 0.dp,
+)
+
+/** The radius [com.android.feature.profile.ui.components.ProfileMenuGroup] draws its card with. */
+private val CARD_RADIUS = 12.dp
 
 /** The method's mark when there is one, so a passkey or a Google sign-in stands out; else the device. */
 private val LoginHistoryEntry.icon: ImageVector

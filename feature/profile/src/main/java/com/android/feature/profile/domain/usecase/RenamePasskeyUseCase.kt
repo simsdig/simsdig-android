@@ -7,5 +7,5 @@ import kotlinx.coroutines.flow.Flow
 
 /** Renames one passkey. Answers the stored row, which is what the list should show. */
 class RenamePasskeyUseCase(private val repository: AccountSecurityRepository) {
-    operator fun invoke(passkeyId: String, name: String): Flow<Resource<Passkey>> = repository.renamePasskey(passkeyId, name.trim())
+    operator fun invoke(passkeyId: String, name: String): Flow<Resource<Passkey?>> = repository.renamePasskey(passkeyId, name.trim())
 }

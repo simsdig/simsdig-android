@@ -386,7 +386,7 @@ class FakeAccountSecurityRepository : AccountSecurityRepository {
     var passkeys: Resource<List<Passkey>?> = Resource.Success(emptyList())
     var linkedAccounts: Resource<List<LinkedAccount>?> = Resource.Success(emptyList())
     var writeAnswer: Resource<Unit> = Resource.Success(Unit)
-    var renameAnswer: ((String, String) -> Resource<Passkey>) = { id, name -> Resource.Success(passkey(id = id, name = name)) }
+    var renameAnswer: ((String, String) -> Resource<Passkey?>) = { id, name -> Resource.Success(passkey(id = id, name = name)) }
     var historyPages: (Int) -> Resource<LoginHistoryPage> = { Resource.Success(LoginHistoryPage(emptyList(), 0)) }
 
     val revokedSessions = mutableListOf<String>()
@@ -410,7 +410,7 @@ class FakeAccountSecurityRepository : AccountSecurityRepository {
 
     override fun getPasskeys() = flowOf(Resource.Loading(), passkeys)
 
-    override fun renamePasskey(passkeyId: String, name: String): Flow<Resource<Passkey>> {
+    override fun renamePasskey(passkeyId: String, name: String): Flow<Resource<Passkey?>> {
         renamed += passkeyId to name
         return flowOf(Resource.Loading(), renameAnswer(passkeyId, name))
     }

@@ -88,8 +88,9 @@ class LoginHistoryViewModel(
         val merged = if (page == 1) result.entries else (entries + result.entries).distinctBy { it.id }
         return copy(
             entries = merged,
-            // An empty page means the end, whatever the total said: asking again would get the same.
-            total = if (result.entries.isEmpty()) merged.size else result.total,
+            // A page the server sent empty is the end, whatever the total said: asking again would
+            // get the same. A page whose rows were all unreadable is not, so the next one is asked.
+            total = if (result.fetched == 0) merged.size else result.total,
             page = page,
             error = null,
         )

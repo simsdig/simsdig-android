@@ -86,10 +86,15 @@ data class LoginHistoryEntry(
         get() = DeviceIdentity.kind(deviceType = deviceType, osName = osName)
 }
 
-/** One page of the history and how many rows the server holds in all. */
+/**
+ * One page of the history and how many rows the server holds in all. [fetched] is how many rows
+ * the server sent before the mapper dropped the unreadable ones: only a page the server sent empty
+ * is the end of the history.
+ */
 data class LoginHistoryPage(
     val entries: List<LoginHistoryEntry>,
     val total: Int,
+    val fetched: Int = entries.size,
 )
 
 enum class DeviceKind { PHONE, TABLET, COMPUTER }
@@ -123,7 +128,12 @@ object DeviceIdentity {
             "tablet" -> return DeviceKind.TABLET
         }
         val os = osName?.lowercase().orEmpty()
-        return if (os.contains("android") || os.contains("ios")) DeviceKind.PHONE else DeviceKind.COMPUTER
+        return when {
+            // Before the phone check: "iPadOS" does not contain "ios", and an iPad is no phone.
+            os.contains("ipad") -> DeviceKind.TABLET
+            os.contains("android") || os.contains("ios") -> DeviceKind.PHONE
+            else -> DeviceKind.COMPUTER
+        }
     }
 
     /** The non-blank parts, trimmed and joined, or null when none is left. */

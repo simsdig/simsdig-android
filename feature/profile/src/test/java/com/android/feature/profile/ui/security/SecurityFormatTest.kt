@@ -82,6 +82,7 @@ class SecurityFormatTest {
         assertEquals(DeviceKind.PHONE, DeviceIdentity.kind(deviceType = null, osName = "Android"))
         assertEquals(DeviceKind.PHONE, DeviceIdentity.kind(deviceType = null, osName = "iOS"))
         assertEquals(DeviceKind.TABLET, DeviceIdentity.kind(deviceType = "tablet", osName = "Android"))
+        assertEquals("an iPad from the native app sends no device type", DeviceKind.TABLET, DeviceIdentity.kind(deviceType = null, osName = "iPadOS"))
         assertEquals(DeviceKind.COMPUTER, DeviceIdentity.kind(deviceType = null, osName = "Windows"))
     }
 }

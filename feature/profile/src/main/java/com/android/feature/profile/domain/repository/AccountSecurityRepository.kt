@@ -21,7 +21,8 @@ interface AccountSecurityRepository {
 
     fun getPasskeys(): Flow<Resource<List<Passkey>?>>
 
-    fun renamePasskey(passkeyId: String, name: String): Flow<Resource<Passkey>>
+    /** The stored row, or null when the server saved the name but sent no row the app can read. */
+    fun renamePasskey(passkeyId: String, name: String): Flow<Resource<Passkey?>>
 
     fun deletePasskey(passkeyId: String): Flow<Resource<Unit>>
 

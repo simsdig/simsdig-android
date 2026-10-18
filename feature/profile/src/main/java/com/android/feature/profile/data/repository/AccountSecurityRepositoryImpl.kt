@@ -43,13 +43,13 @@ class AccountSecurityRepositoryImpl(
         emit(read(call = { apiService.getPasskeys() }, missingRoute = { null }) { body -> Resource.Success(body.result.toPasskeys()) })
     }
 
-    override fun renamePasskey(passkeyId: String, name: String): Flow<Resource<Passkey>> = flow {
+    override fun renamePasskey(passkeyId: String, name: String): Flow<Resource<Passkey?>> = flow {
         emit(Resource.Loading())
         emit(
+            // A 2xx means the name was stored, so a row the app cannot read is still a success:
+            // reporting it as a failure would keep the old name on screen over the new one.
             write(call = { apiService.renamePasskey(passkeyId, RenamePasskeyRequest(name = name)) }) { body ->
-                val renamed = body?.result?.toDomainOrNull()
-                    ?: return@write Resource.Error(body?.message ?: AccountSecurityErrors.EMPTY_RESPONSE)
-                Resource.Success(renamed)
+                Resource.Success(body?.result?.toDomainOrNull())
             },
         )
     }
@@ -75,7 +75,13 @@ class AccountSecurityRepositoryImpl(
                 val entries = body.result.toHistory()
                 // Without a total the list cannot know whether more pages exist, so it takes what
                 // it has as the whole history rather than asking for pages forever.
-                Resource.Success(LoginHistoryPage(entries = entries, total = body.meta?.total ?: entries.size))
+                Resource.Success(
+                    LoginHistoryPage(
+                        entries = entries,
+                        total = body.meta?.total ?: entries.size,
+                        fetched = body.result?.size ?: 0,
+                    ),
+                )
             },
         )
     }

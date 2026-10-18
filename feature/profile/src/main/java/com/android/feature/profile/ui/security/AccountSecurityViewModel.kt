@@ -17,6 +17,7 @@ import com.android.feature.profile.domain.usecase.RenamePasskeyUseCase
 import com.android.feature.profile.domain.usecase.RevokeOtherSessionsUseCase
 import com.android.feature.profile.domain.usecase.RevokeSessionUseCase
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -26,6 +27,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Keamanan Akun (KB SG-A-6, SG-13): the devices the account is signed in on, its passkeys and its
@@ -162,18 +164,24 @@ class AccountSecurityViewModel(
         }
     }
 
-    /** The same three steps as Profil's Keluar (`ProfileViewModel.performLogout`). */
+    /**
+     * The same three steps as Profil's Keluar (`ProfileViewModel.performLogout`). Run past
+     * cancellation: leaving the screen half-way would otherwise skip `clearSession()`, and the app
+     * would be left with the tokens gone and the session still cached.
+     */
     private fun signOut() {
         viewModelScope.launch {
             _uiState.update { it.copy(isWorking = true) }
-            try {
-                signOutUseCase()
-            } finally {
-                sessionRepository.clearSession()
-                SchoolProvider.setCurrentBaseUrl(null)
-                _uiState.update { it.copy(isWorking = false) }
-                _effect.trySend(AccountSecurityEffect.NavigateToLogin)
+            withContext(NonCancellable) {
+                try {
+                    signOutUseCase()
+                } finally {
+                    sessionRepository.clearSession()
+                    SchoolProvider.setCurrentBaseUrl(null)
+                }
             }
+            _uiState.update { it.copy(isWorking = false) }
+            _effect.trySend(AccountSecurityEffect.NavigateToLogin)
         }
     }
 
@@ -199,8 +207,10 @@ class AccountSecurityViewModel(
         if (!dialog.canSave) return
         dismissDialog()
         perform(renamePasskey(dialog.passkey.id, dialog.trimmed)) { renamed ->
+            // The server's own row when it sent one, else the name as sent: the save went through.
+            val shown = renamed ?: dialog.passkey.copy(name = dialog.trimmed)
             _uiState.update { state ->
-                state.copy(passkeys = state.passkeys?.map { if (it.id == renamed.id) renamed else it })
+                state.copy(passkeys = state.passkeys?.map { if (it.id == shown.id) shown else it })
             }
         }
     }
@@ -243,13 +253,22 @@ class AccountSecurityViewModel(
         _effect.trySend(AccountSecurityEffect.OpenWebPage("$base/${page.path}"))
     }
 
-    /** Runs one action, refusing a second while it is in flight; its failure is a toast. */
+    /**
+     * Runs one action, refusing a second while it is in flight; its failure is a toast.
+     *
+     * A read still in flight is dropped first: it was asked before this change, and landing after
+     * it would put a signed-out device or a deleted passkey back on screen.
+     */
+    @Suppress("UNCHECKED_CAST")
     private fun <T> perform(action: Flow<Resource<T>>, onSuccess: (T) -> Unit) {
         if (_uiState.value.isWorking) return
+        loadJob?.cancel()
         viewModelScope.launch {
-            _uiState.update { it.copy(isWorking = true) }
+            _uiState.update { it.copy(isWorking = true, isRefreshing = false) }
             when (val result = action.settled()) {
-                is Resource.Success -> result.data?.let(onSuccess)
+                // A successful write may carry no data (a rename the server stored without echoing
+                // the row), so the callback is typed to take that null.
+                is Resource.Success -> onSuccess(result.data as T)
                 is Resource.Error -> toast(result.message ?: ACTION_ERROR)
                 else -> Unit
             }

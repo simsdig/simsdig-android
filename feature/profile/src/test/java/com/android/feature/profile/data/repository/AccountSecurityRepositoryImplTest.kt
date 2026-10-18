@@ -125,10 +125,20 @@ class AccountSecurityRepositoryImplTest {
     }
 
     @Test
-    fun `a rename whose body cannot be read is a failure, so the list keeps the old name`() = runTest {
+    fun `a rename the server stored without a readable row is still a success`() = runTest {
         coEvery { api.renamePasskey(any(), any()) } returns Response.success(PasskeyResponse(success = true, result = null))
 
-        assertTrue(repository.renamePasskey("pk-1", "HP Budi").last() is Resource.Error)
+        val result = repository.renamePasskey("pk-1", "HP Budi").last()
+
+        assertTrue(result is Resource.Success)
+        assertNull(result.data)
+    }
+
+    @Test
+    fun `a refused rename is a failure`() = runTest {
+        coEvery { api.renamePasskey(any(), any()) } returns error(400, """{"success":false,"message":"Nama terlalu panjang"}""")
+
+        assertTrue(repository.renamePasskey("pk-1", "x").last() is Resource.Error)
     }
 
     @Test
@@ -143,5 +153,20 @@ class AccountSecurityRepositoryImplTest {
         val page = (repository.getLoginHistory(page = 1, limit = 20).last() as Resource.Success).data
 
         assertEquals(1, page?.total)
+    }
+
+    @Test
+    fun `a history page counts the rows the server sent, also the ones the mapper dropped`() = runTest {
+        coEvery { api.getLoginHistory(2, 20) } returns Response.success(
+            LoginHistoryListResponse(
+                success = true,
+                result = listOf(LoginHistoryEntryDto(id = "h-1", timestamp = null), LoginHistoryEntryDto(id = null)),
+            ),
+        )
+
+        val page = (repository.getLoginHistory(page = 2, limit = 20).last() as Resource.Success).data
+
+        assertEquals(0, page?.entries?.size)
+        assertEquals(2, page?.fetched)
     }
 }

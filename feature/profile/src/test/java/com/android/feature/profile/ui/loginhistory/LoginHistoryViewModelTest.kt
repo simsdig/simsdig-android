@@ -128,6 +128,29 @@ class LoginHistoryViewModelTest {
     }
 
     @Test
+    fun `a page whose rows were all unreadable does not end the list`() = runTest {
+        repository.historyPages = { page ->
+            when (page) {
+                1 -> Resource.Success(LoginHistoryPage(entries = rows.take(20), total = 25))
+                // The server sent 20 rows, the mapper could read none of them.
+                2 -> Resource.Success(LoginHistoryPage(entries = emptyList(), total = 25, fetched = 20))
+                else -> Resource.Success(LoginHistoryPage(entries = rows.drop(20), total = 25))
+            }
+        }
+        val vm = loaded()
+
+        vm.onLoadMore()
+        advanceUntilIdle()
+        assertTrue("the server still has rows after the unreadable page", vm.uiState.value.hasMore)
+        assertEquals(2, vm.uiState.value.page)
+
+        vm.onLoadMore()
+        advanceUntilIdle()
+        assertEquals(listOf(1, 2, 3), repository.requestedPages)
+        assertEquals(25, vm.uiState.value.entries.size)
+    }
+
+    @Test
     fun `a refresh starts again from the first page`() = runTest {
         val vm = loaded()
         vm.onLoadMore()

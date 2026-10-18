@@ -267,6 +267,22 @@ class AccountSecurityViewModelTest {
     }
 
     @Test
+    fun `a rename the server stored without echoing the row shows the name as sent`() = runTest {
+        repository.passkeys = Resource.Success(listOf(passkey(id = "pk-1", name = "Lama")))
+        repository.renameAnswer = { _, _ -> Resource.Success(null) }
+        val vm = loaded()
+        val effects = record(vm.effect)
+
+        vm.onRenamePasskeyClick(vm.uiState.value.passkeys!!.single())
+        vm.onRenameValueChange("HP Budi")
+        vm.onConfirmRename()
+        advanceUntilIdle()
+
+        assertEquals("HP Budi", vm.uiState.value.passkeys?.single()?.name)
+        assertTrue("a stored name is not an error", effects.isEmpty())
+    }
+
+    @Test
     fun `a blank name or one past fifty characters cannot be saved`() = runTest {
         val vm = loaded()
         vm.onRenamePasskeyClick(passkey())
