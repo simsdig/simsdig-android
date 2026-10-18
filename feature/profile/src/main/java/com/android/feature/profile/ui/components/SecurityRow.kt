@@ -35,7 +35,8 @@ import com.android.core.designsystem.theme.TextSecondaryLight
  * trailing slot for a chip or an action. The rows of Keamanan Akun and Riwayat Masuk are all this.
  *
  * Every line holds to one line, so a long device name truncates instead of giving one row a
- * different height from the rest.
+ * different height from the rest. A label that marks the row, such as "Sesi ini", goes in
+ * [titleBadge] beside the title rather than in [trailing], where it would narrow every line.
  */
 @Composable
 fun SecurityRow(
@@ -47,6 +48,7 @@ fun SecurityRow(
     tint: Color = Primary,
     titleColor: Color = TextPrimaryLight,
     onClick: (() -> Unit)? = null,
+    titleBadge: (@Composable () -> Unit)? = null,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -69,15 +71,21 @@ fun SecurityRow(
         Spacer(modifier = Modifier.width(14.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                fontSize = 14.sp,
-                fontFamily = CustomFontFamily,
-                fontWeight = FontWeight.Medium,
-                color = titleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    fontSize = 14.sp,
+                    fontFamily = CustomFontFamily,
+                    fontWeight = FontWeight.Medium,
+                    color = titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // Not filling, so the badge sits right after a short title and a long one
+                    // truncates before the badge instead of pushing it out.
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                titleBadge?.invoke()
+            }
             listOfNotNull(subtitle, caption).forEach { line ->
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
@@ -95,7 +103,7 @@ fun SecurityRow(
     }
 }
 
-/** A small rounded label at the end of a row: "Sesi ini". */
+/** A small rounded label beside a row's title: "Sesi ini". */
 @Composable
 fun SecurityChip(label: String, modifier: Modifier = Modifier, color: Color = Primary) {
     Text(
@@ -108,7 +116,7 @@ fun SecurityChip(label: String, modifier: Modifier = Modifier, color: Color = Pr
             .padding(start = 8.dp)
             .clip(RoundedCornerShape(50))
             .background(color.copy(alpha = 0.1f))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
 

@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 230
+Version Name : 2.2.2
+
+- SG-275 Keamanan Akun shows "Sesi ini" beside the name of this phone, so its sign-in and last active times read in full
+
+========================================================
+
 Version Code : 229
 Version Name : 2.2.2
 
