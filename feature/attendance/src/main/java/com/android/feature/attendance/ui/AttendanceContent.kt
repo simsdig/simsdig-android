@@ -1,11 +1,15 @@
 package com.android.feature.attendance.ui
 
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,9 +20,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -32,7 +34,6 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -42,24 +43,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.android.core.designsystem.components.ButtonCustom
 import com.android.core.designsystem.components.Dimens
+import com.android.core.designsystem.theme.ActionOrange
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BorderRadius
 import com.android.core.designsystem.theme.CustomTypography
 import com.android.core.designsystem.theme.Error
+import com.android.core.designsystem.theme.Neutral16
 import com.android.core.designsystem.theme.Primary
-import com.android.core.designsystem.theme.ServiceOrange
 import com.android.core.designsystem.theme.Spacing
-import com.android.core.designsystem.theme.SurfaceContainerHigh
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.attendance.R
@@ -67,6 +66,7 @@ import com.android.feature.attendance.ui.components.AttendanceCard
 import com.android.feature.attendance.ui.components.AttendanceMapCard
 import com.android.feature.attendance.ui.components.AttendanceOverlayTopBar
 import com.android.feature.attendance.ui.components.DisclosureCaret
+import com.android.feature.attendance.ui.components.EvidenceThumbnail
 import com.android.feature.attendance.ui.components.InsetDivider
 import com.android.feature.attendance.ui.components.ListRow
 import com.android.feature.attendance.ui.components.MAP_HEIGHT
@@ -74,7 +74,6 @@ import com.android.feature.attendance.ui.components.MarkerStyle
 import com.android.feature.attendance.ui.components.TopBarIconAction
 import com.android.feature.attendance.ui.components.SkeletonBlock
 import com.android.feature.attendance.ui.components.StackedRow
-import com.android.feature.attendance.ui.components.THUMBNAIL_SIZE
 import com.android.feature.attendance.ui.components.TIMELINE_TEXT_INSET
 import com.android.feature.attendance.ui.components.TimelineCard
 import com.android.feature.attendance.ui.components.TimelineMarker
@@ -99,10 +98,11 @@ fun AttendanceContent(
     onMemoChanged: (String) -> Unit,
     onAction: (ActionIntent) -> Unit,
     onCancelLeave: () -> Unit,
+    onOpenEvidence: (LeaveUi) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val hasMap = model.body !is AttendanceBody.Loading
+    val isLoading = model.body is AttendanceBody.Loading
     val refreshState = rememberPullToRefreshState()
     val topBarBottom = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + TOP_BAR_CLEARANCE
     Box(
@@ -133,28 +133,22 @@ fun AttendanceContent(
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
             ) {
-                if (hasMap) {
-                    // The map grows by exactly as far as the spinner has come down, so the cards move
-                    // with the spinner and stay held down while it spins (SG-202).
-                    FullBleedMap(
-                        model = model,
-                        isDark = isDark,
-                        stretch = PullToRefreshDefaults.PositionalThreshold * refreshState.distanceFraction
-                    )
-                } else {
-                    Spacer(Modifier.statusBarsPadding().height(TOP_BAR_CLEARANCE))
-                }
+                // The map grows by exactly as far as the spinner has come down, so the cards move with
+                // the spinner and stay held down while it spins (SG-202). While the first config
+                // loads, the same full-bleed shape pulses in grey, with no zone and no dot.
+                val pulse = rememberSkeletonPulse(isLoading)
+                FullBleedMap(
+                    model = model,
+                    isDark = isDark,
+                    stretch = PullToRefreshDefaults.PositionalThreshold * refreshState.distanceFraction,
+                    skeletonAlpha = pulse.takeIf { isLoading }
+                )
                 Column(
-                    modifier = Modifier.padding(
-                        start = Spacing.md,
-                        end = Spacing.md,
-                        top = if (hasMap) 0.dp else Spacing.xs,
-                        bottom = Spacing.xl
-                    ),
+                    modifier = Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.xl),
                     verticalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     when (val body = model.body) {
-                        AttendanceBody.Loading -> LoadingBody()
+                        AttendanceBody.Loading -> LoadingBody(pulse)
                         is AttendanceBody.Punch -> {
                             DateCard(model.dateLabel)
                             TimelineCard(rows = body.timeline)
@@ -170,11 +164,13 @@ fun AttendanceContent(
                         }
                         is AttendanceBody.Leave -> {
                             DateCard(model.dateLabel)
-                            LeaveCard(body.leave)
+                            LeaveCard(body.leave, onOpenEvidence = { onOpenEvidence(body.leave) })
                             if (body.leave.canCancel) {
                                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                    // Figma "Leave": the outlined error button, Material's form of the
+                                    // iOS tinted destructive capsule.
                                     ButtonCustom(
-                                        text = "Batalkan laporan",
+                                        text = "Batalkan Laporan",
                                         onClick = onCancelLeave,
                                         enabled = !body.leave.isCancelling,
                                         isFullWidth = true,
@@ -191,7 +187,7 @@ fun AttendanceContent(
             }
         }
         AttendanceOverlayTopBar(title = "Presensi", onBack = onBack) {
-            TopBarIconAction(R.drawable.ic_ph_calendar_dots, "Jadwal presensi", onOpenSchedule)
+            TopBarIconAction(R.drawable.ic_ph_calendar_dots, "Jadwal presensi", onOpenSchedule, enabled = model.hasSchedule)
             TopBarIconAction(R.drawable.ic_ph_clock_counter_clockwise, "Riwayat presensi", onOpenHistory)
         }
     }
@@ -199,10 +195,36 @@ fun AttendanceContent(
 
 /** Figma "Map": edge to edge from the top of the screen, fading into the page where the cards start. */
 @Composable
-private fun FullBleedMap(model: AttendanceScreenModel, isDark: Boolean, stretch: Dp) {
+private fun FullBleedMap(model: AttendanceScreenModel, isDark: Boolean, stretch: Dp, skeletonAlpha: (() -> Float)?) {
     val height = MAP_HEIGHT + MAP_EXTRA_HEIGHT + TOP_BAR_CLEARANCE + stretch + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     // The fade is a mask on the map, not a colour laid over it: in dark mode the page background is
     // transparent (the app-root gradient shows through), so there is no colour to fade towards.
+    val fade = Modifier
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val fadeStart = (1f - MAP_FADE_HEIGHT.toPx() / size.height).coerceIn(0f, 1f)
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colorStops = MAP_FADE_STOPS
+                        .map { (at, alpha) -> (fadeStart + at * (1f - fadeStart)) to Color.Black.copy(alpha = 1f - alpha) }
+                        .toTypedArray()
+                ),
+                blendMode = BlendMode.DstIn
+            )
+        }
+    if (skeletonAlpha != null) {
+        SkeletonBlock(
+            modifier = fade
+                .fillMaxWidth()
+                .height(height)
+                .graphicsLayer { alpha = skeletonAlpha() }
+                .semantics { contentDescription = "Memuat peta" },
+            radius = 0.dp,
+            strong = false
+        )
+        return
+    }
     AttendanceMapCard(
         position = model.position,
         fallbackCentre = model.mapFallback,
@@ -210,22 +232,29 @@ private fun FullBleedMap(model: AttendanceScreenModel, isDark: Boolean, stretch:
         zones = model.zones,
         height = height,
         shape = RectangleShape,
-        modifier = Modifier
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val fadeStart = (1f - MAP_FADE_HEIGHT.toPx() / size.height).coerceIn(0f, 1f)
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        colorStops = MAP_FADE_STOPS
-                            .map { (at, alpha) -> (fadeStart + at * (1f - fadeStart)) to Color.Black.copy(alpha = 1f - alpha) }
-                            .toTypedArray()
-                    ),
-                    blendMode = BlendMode.DstIn
-                )
-            }
+        modifier = fade
     )
 }
+
+/**
+ * The alpha the loading skeleton breathes with, so a slow load reads as working, not frozen. Handed
+ * out as a lambda read in the draw layer, so the pulse never recomposes the page.
+ */
+@Composable
+private fun rememberSkeletonPulse(active: Boolean): () -> Float {
+    if (!active) return { 1f }
+    val transition = rememberInfiniteTransition(label = "skeleton")
+    val alpha = transition.animateFloat(
+        initialValue = 1f,
+        targetValue = SKELETON_PULSE_LOW,
+        animationSpec = infiniteRepeatable(tween(SKELETON_PULSE_MILLIS), RepeatMode.Reverse),
+        label = "skeleton alpha"
+    )
+    return { alpha.value }
+}
+
+private const val SKELETON_PULSE_LOW = 0.45f
+private const val SKELETON_PULSE_MILLIS = 900
 
 /** What the full-bleed map adds to [MAP_HEIGHT], so it reads as tall as Figma's 406dp frame. */
 private val MAP_EXTRA_HEIGHT = 60.dp
@@ -312,7 +341,10 @@ private fun PeriodicCard(card: PeriodicCardUi) {
     }
 }
 
-/** The main button, and the line under it that says why it is off (Figma "Not open yet"). */
+/**
+ * The main button, the grey "Tidak Bisa Hadir" under it while the day can still be reported, and the
+ * line under both that says why the button is off (Figma "Not open yet").
+ */
 @Composable
 internal fun ActionBlock(action: ActionUi, onAction: (ActionIntent) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -321,8 +353,18 @@ internal fun ActionBlock(action: ActionUi, onAction: (ActionIntent) -> Unit) {
             onClick = { onAction(action.intent) },
             enabled = action.enabled,
             isFullWidth = true,
-            backgroundColor = if (action.isReport) ServiceOrange else Primary
+            backgroundColor = if (action.isReport) ActionOrange else Primary
         )
+        if (action.offersReport) {
+            // Figma's Filled button on status/neutral-subtle: the Button set has no Tonal variant.
+            ButtonCustom(
+                text = "Tidak Bisa Hadir",
+                onClick = { onAction(ActionIntent.REPORT_ABSENCE) },
+                isFullWidth = true,
+                backgroundColor = Neutral16,
+                textColor = TextPrimaryLight
+            )
+        }
         action.helper?.let { Helper(it) }
     }
 }
@@ -351,43 +393,40 @@ private fun StackedCaption(title: String, caption: String) {
     }
 }
 
-/** Figma "Card / Leave": the declared status, its dates, and what was filed with it. */
+/**
+ * Figma "Card / Leave": the declared status, its dates, the letter behind it, and what was filed
+ * with it, in the iOS order. The attachment opens full screen on a tap.
+ */
 @Composable
-private fun LeaveCard(leave: LeaveUi) {
+private fun LeaveCard(leave: LeaveUi, onOpenEvidence: () -> Unit) {
     AttendanceCard {
         ValueRow(label = "Status", value = leave.status)
         InsetDivider()
         ValueRow(label = "Tanggal", value = leave.dateRange)
-        leave.photo?.let { photo ->
+        leave.letterNumber?.let { number ->
+            InsetDivider()
+            ValueRow(label = "Surat", value = number)
+        }
+        if (leave.photo != null) {
             InsetDivider()
             ListRow(label = "Foto", verticalPadding = Spacing.xs) {
-                AsyncImage(
-                    model = photo,
-                    contentDescription = "Foto bukti",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(THUMBNAIL_SIZE)
-                        .clip(RoundedCornerShape(BorderRadius.sm))
-                        .background(SurfaceContainerHigh)
-                )
+                EvidenceThumbnail(model = leave.photo, isPdf = leave.isPdf, onClick = onOpenEvidence)
             }
         }
         leave.note?.let { note ->
             InsetDivider()
             StackedRow(label = "Keterangan", value = note)
         }
-        leave.letterNumber?.let { number ->
-            InsetDivider()
-            ValueRow(label = "Surat", value = number)
-        }
     }
 }
 
-/** Figma "Loading": the cards' shapes in grey, no shimmer. */
+/** Figma "Loading": the cards' shapes in grey, pulsing with the map's place above them. */
 @Composable
-private fun LoadingBody() {
+private fun LoadingBody(pulse: () -> Float) {
     Column(
-        modifier = Modifier.semantics { contentDescription = "Memuat presensi" },
+        modifier = Modifier
+            .graphicsLayer { alpha = pulse() }
+            .semantics { contentDescription = "Memuat presensi" },
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         AttendanceCard {

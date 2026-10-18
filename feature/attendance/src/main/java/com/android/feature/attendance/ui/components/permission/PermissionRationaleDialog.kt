@@ -17,7 +17,7 @@ fun PermissionRationaleDialog(
     AttendanceDialog(
         title = title,
         body = message,
-        actions = listOf(DialogAction(dismissText, onDismiss), DialogAction(confirmText, onConfirm)),
+        actions = listOf(DialogAction(dismissText, onClick = onDismiss), DialogAction(confirmText, onClick = onConfirm)),
         onDismiss = onDismiss
     )
 }

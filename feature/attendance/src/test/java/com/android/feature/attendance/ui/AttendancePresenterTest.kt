@@ -28,7 +28,7 @@ class AttendancePresenterTest {
         assertEquals(MarkerStyle.ACTIVE, body.timeline[0].marker)
         assertEquals(MarkerStyle.PENDING, body.timeline[1].marker)
         assertEquals(TimeTone.EMPTY, body.timeline[0].timeTone)
-        assertEquals(ActionUi("Masuk", ActionIntent.CHECK_IN, enabled = true), body.action)
+        assertEquals(ActionUi("Masuk", ActionIntent.CHECK_IN, enabled = true, offersReport = true), body.action)
         assertTrue(body.showNote)
     }
 
@@ -71,7 +71,7 @@ class AttendancePresenterTest {
 
         assertEquals("berikutnya 09.00", body.periodic?.subtitle)
         assertEquals(ActionIntent.PERIODIC_TAP, body.action.intent)
-        assertEquals("Konfirmasi hadir", body.action.label)
+        assertEquals("Konfirmasi Hadir", body.action.label)
     }
 
     @Test
@@ -111,7 +111,17 @@ class AttendancePresenterTest {
 
         assertEquals(MarkerStyle.DONE, body.timeline[0].marker)
         assertEquals(TimeTone.EMPTY, body.timeline[0].timeTone)
-        assertEquals(ActionUi("Pulang", ActionIntent.CHECK_OUT, enabled = true), body.action)
+        assertEquals(
+            ActionUi(
+                "Pulang",
+                ActionIntent.CHECK_OUT,
+                enabled = true,
+                helper = "Kamu belum melakukan presensi masuk hari ini. Kepulangan tetap tercatat, " +
+                    "tetapi hari ini tersimpan tanpa jam masuk.",
+                offersReport = true
+            ),
+            body.action
+        )
     }
 
     /** A school that settles a missed check-in through the departure alone (SG-217). */
@@ -130,7 +140,7 @@ class AttendancePresenterTest {
         assertEquals(TimeTone.EMPTY, body.timeline[0].timeTone)
         assertEquals(MarkerStyle.ACTIVE, body.timeline[1].marker)
         assertEquals(
-            ActionUi("Pulang", ActionIntent.CHECK_OUT, enabled = false, helper = "Presensi pulang dibuka pukul 14.00."),
+            ActionUi("Pulang", ActionIntent.CHECK_OUT, enabled = false, helper = "Presensi pulang dibuka pukul 14.00.", offersReport = true),
             body.action
         )
     }
@@ -150,21 +160,94 @@ class AttendancePresenterTest {
                 .departureWithoutArrival()
         ).action
 
-        assertEquals(ActionUi("Pulang", ActionIntent.CHECK_OUT, enabled = false, helper = "Presensi pulang sudah ditutup."), action)
+        assertEquals(
+            ActionUi("Pulang", ActionIntent.CHECK_OUT, enabled = false, helper = "Waktu presensi sudah lewat.", offersReport = true),
+            action
+        )
     }
 
     @Test
     fun `a school that needs the arrival first keeps Masuk closed once check-in has closed`() {
         val action = punch(AttendancePreviewData.state(AttendancePreviewData.slot(SlotState.CLOSED), clock = "11:57")).action
 
-        assertEquals(ActionUi("Masuk", ActionIntent.CHECK_IN, enabled = false, helper = "Presensi masuk sudah ditutup."), action)
+        assertEquals(
+            ActionUi("Masuk", ActionIntent.CHECK_IN, enabled = false, helper = "Waktu presensi sudah lewat.", offersReport = true),
+            action
+        )
     }
 
     @Test
-    fun `Outside zone - someone who has not arrived is offered Tidak bisa hadir`() {
+    fun `Outside zone - someone who has not arrived is offered Tidak Bisa Hadir in place of the punch`() {
         val action = punch(AttendancePreviewData.outsideZone).action
 
-        assertEquals(ActionUi("Tidak bisa hadir", ActionIntent.REPORT_ABSENCE, enabled = true, isReport = true), action)
+        assertEquals(
+            ActionUi(
+                "Tidak Bisa Hadir",
+                ActionIntent.REPORT_ABSENCE,
+                enabled = true,
+                helper = "Kamu di luar area sekolah. Laporkan kalau tidak bisa hadir hari ini.",
+                isReport = true
+            ),
+            action
+        )
+    }
+
+    /** iOS `offersReportAsPrimary`: only a check-in due stands the report in for the punch. */
+    @Test
+    fun `outside the zone with only the departure open, the report stays under a closed Pulang`() {
+        val state = AttendancePreviewData.missedCheckIn.copy(isUserInsideZone = false)
+
+        val action = punch(state).action
+
+        assertEquals("Pulang", action.label)
+        assertFalse(action.isReport)
+        assertFalse(action.enabled)
+        assertTrue(action.offersReport)
+        assertEquals("Presensi ini hanya bisa dilakukan di area sekolah.", action.helper)
+    }
+
+    @Test
+    fun `an arrival settles today, so the report is no longer offered`() {
+        assertFalse(punch(AttendancePreviewData.checkedIn).action.offersReport)
+        assertFalse(punch(AttendancePreviewData.offline).action.offersReport)
+    }
+
+    @Test
+    fun `a queued arrival says it goes when the connection is back`() {
+        assertEquals(
+            "Presensi tersimpan di perangkat dan akan dikirim saat koneksi kembali.",
+            punch(AttendancePreviewData.offline).action.helper
+        )
+    }
+
+    @Test
+    fun `a queued departure settles the day as Selesai, with the queued footnote`() {
+        val state = AttendancePreviewData.checkedIn.copy(queuedCheckOut = QueuedPunchUi("15.30", null, null))
+
+        val body = punch(state)
+
+        assertEquals(
+            ActionUi(
+                "Selesai",
+                ActionIntent.NONE,
+                enabled = false,
+                helper = "Presensi tersimpan di perangkat dan akan dikirim saat koneksi kembali."
+            ),
+            body.action
+        )
+        assertFalse(body.showNote)
+    }
+
+    @Test
+    fun `the note is only offered while a gate is open`() {
+        assertFalse(punch(AttendancePreviewData.notOpenYet).showNote)
+        assertTrue(punch(AttendancePreviewData.checkedIn).showNote)
+    }
+
+    @Test
+    fun `the Jadwal action is off when neither today nor the saved week has a schedule`() {
+        assertFalse(AttendancePresenter.present(AttendancePreviewData.state(slot = null)).hasSchedule)
+        assertTrue(AttendancePresenter.present(AttendancePreviewData.default).hasSchedule)
     }
 
     @Test
@@ -175,7 +258,7 @@ class AttendancePresenterTest {
 
         assertEquals(ActionIntent.CHECK_OUT, action.intent)
         assertFalse(action.enabled)
-        assertEquals("Presensi pulang harus dilakukan dari dalam area sekolah.", action.helper)
+        assertEquals("Presensi ini hanya bisa dilakukan di area sekolah.", action.helper)
     }
 
     @Test
@@ -239,7 +322,10 @@ class AttendancePresenterTest {
     fun `a day with no schedule says so rather than showing a dead button`() {
         val state = AttendancePreviewData.state(slot = null)
 
-        assertEquals("Tidak ada jadwal", (AttendancePresenter.present(state).body as AttendanceBody.DayOff).title)
+        assertEquals(
+            AttendanceBody.DayOff("Tidak ada presensi", "Tidak ada jadwal presensi hari ini."),
+            AttendancePresenter.present(state).body
+        )
     }
 
     @Test

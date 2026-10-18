@@ -59,7 +59,7 @@ class AttendanceSubmissionViewModel(
     private val _effect = Channel<AttendanceSubmissionEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
-    /** The evidence photo, downscaled and ready to stage. Kept out of the UI state: it is bytes. */
+    /** The evidence, ready to stage: a downscaled photo, or a PDF as it was picked. Kept out of the UI state: it is bytes. */
     private var evidenceBytes: ByteArray? = null
 
     init {
@@ -101,7 +101,7 @@ class AttendanceSubmissionViewModel(
         val state = _uiState.value
         val message = when {
             isBeforeToday(date, state.today) -> PAST_DATE_MESSAGE
-            state.fromDate.isNotBlank() && date < state.fromDate -> "Tanggal akhir tidak boleh sebelum tanggal mulai."
+            state.fromDate.isNotBlank() && date < state.fromDate -> END_BEFORE_START_MESSAGE
             exceedsMaxRange(state.fromDate, date) -> RANGE_TOO_LONG_MESSAGE
             else -> null
         }
@@ -113,12 +113,21 @@ class AttendanceSubmissionViewModel(
     }
 
     /**
-     * The picked photo, re-encoded as the JPEG it is uploaded as and downscaled to fit `/presigned`
-     * before it is kept. Not stamped: the stamp is the punch photo's (rule 35), and a doctor's note
-     * is evidence of something else entirely. A photo that cannot be read leaves any earlier one in
-     * place.
+     * The picked attachment. A photo is re-encoded as the JPEG it is uploaded as and downscaled to
+     * fit `/presigned` before it is kept; a PDF is sent as it is, up to [MAX_PDF_BYTES], as iOS sends
+     * one. Not stamped: the stamp is the punch photo's (rule 35), and a doctor's note is evidence of
+     * something else entirely. A file that cannot be used leaves any earlier one in place.
      */
-    fun onEvidenceSelected(uri: Uri, bytes: ByteArray) {
+    fun onEvidenceSelected(uri: Uri, bytes: ByteArray, mimeType: String? = null) {
+        if (mimeType == PDF_MIME_TYPE) {
+            if (bytes.size > MAX_PDF_BYTES) {
+                _uiState.update { it.copy(evidenceError = PDF_TOO_LARGE_MESSAGE) }
+                return
+            }
+            evidenceBytes = bytes
+            _uiState.update { it.copy(evidenceUri = uri, isEvidencePdf = true, evidenceError = null) }
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isPreparingEvidence = true) }
             val prepared = withContext(Dispatchers.IO) { prepareEvidence(bytes) }
@@ -127,13 +136,15 @@ class AttendanceSubmissionViewModel(
                 return@launch
             }
             evidenceBytes = prepared
-            _uiState.update { it.copy(isPreparingEvidence = false, evidenceUri = uri, evidenceError = null) }
+            _uiState.update {
+                it.copy(isPreparingEvidence = false, evidenceUri = uri, isEvidencePdf = false, evidenceError = null)
+            }
         }
     }
 
     fun removeEvidence() {
         evidenceBytes = null
-        _uiState.update { it.copy(evidenceUri = null) }
+        _uiState.update { it.copy(evidenceUri = null, isEvidencePdf = false) }
     }
 
     fun submit() {
@@ -149,13 +160,13 @@ class AttendanceSubmissionViewModel(
             from.isBlank() -> "Pilih tanggal terlebih dahulu."
             to.isBlank() -> "Pilih tanggal akhir terlebih dahulu."
             isBeforeToday(from, state.today) -> PAST_DATE_MESSAGE
-            to < from -> "Tanggal akhir tidak boleh sebelum tanggal mulai."
+            to < from -> END_BEFORE_START_MESSAGE
             // Checked before the evidence is staged, which the server would refuse the range after.
             exceedsMaxRange(from, to) -> RANGE_TOO_LONG_MESSAGE
             else -> null
         }
         val evidenceError = if (selected.requiresEvidence && evidenceBytes == null) {
-            "Foto bukti wajib untuk ${selected.label}."
+            "Lampiran wajib untuk ${selected.label}."
         } else {
             null
         }
@@ -168,7 +179,12 @@ class AttendanceSubmissionViewModel(
             _uiState.update { it.copy(isSubmitting = true, dateError = null, evidenceError = null) }
 
             val photoKey = evidenceBytes?.let { bytes ->
-                when (val staged = evidenceUploader.upload(bytes, "bukti_${System.currentTimeMillis()}.jpg")) {
+                val staged = if (state.isEvidencePdf) {
+                    evidenceUploader.upload(bytes, "bukti_${System.currentTimeMillis()}.pdf", PDF_MIME_TYPE)
+                } else {
+                    evidenceUploader.upload(bytes, "bukti_${System.currentTimeMillis()}.jpg")
+                }
+                when (staged) {
                     is EvidenceUpload.Staged -> staged.key
                     EvidenceUpload.Offline -> {
                         _uiState.update { it.copy(isSubmitting = false) }
@@ -195,14 +211,16 @@ class AttendanceSubmissionViewModel(
                     is Resource.Success -> {
                         val written = resource.data.orEmpty()
                         evidenceBytes = null
+                        // Back to the form's opening state, so the next report starts as this one did.
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
-                                selectedStatus = null,
-                                fromDate = "",
-                                toDate = "",
+                                selectedStatus = it.statuses.firstOrNull()?.status,
+                                fromDate = it.today.orEmpty(),
+                                toDate = it.today.orEmpty(),
                                 note = "",
-                                evidenceUri = null
+                                evidenceUri = null,
+                                isEvidencePdf = false
                             )
                         }
                         toast(submittedMessage(selected.label, from, to, written), ToastType.SUCCESS)
@@ -272,12 +290,19 @@ class AttendanceSubmissionViewModel(
                             _uiState.update { it.copy(isLoading = false, loadError = "Gagal memuat data presensi") }
                             return@collect
                         }
+                        val today = schoolToday(config)
+                        // The form opens ready to send, as iOS opens it: the first status the server
+                        // offers, from today to today. A choice already made survives a reload.
                         _uiState.update {
+                            val keepsStatus = config.submittableStatuses.any { option -> option.status == it.selectedStatus }
                             it.copy(
                                 isLoading = false,
                                 loadError = null,
                                 statuses = config.submittableStatuses,
-                                today = schoolToday(config)
+                                today = today,
+                                selectedStatus = if (keepsStatus) it.selectedStatus else config.submittableStatuses.firstOrNull()?.status,
+                                fromDate = it.fromDate.ifBlank { today.orEmpty() },
+                                toDate = it.toDate.ifBlank { today.orEmpty() }
                             )
                         }
                         loadUpcoming()
@@ -341,6 +366,15 @@ class AttendanceSubmissionViewModel(
         private const val MAX_RANGE_DAYS = 92L
 
         private const val RANGE_TOO_LONG_MESSAGE = "Rentang pengajuan maksimal $MAX_RANGE_DAYS hari."
+
+        private const val END_BEFORE_START_MESSAGE = "Tanggal selesai tidak boleh sebelum tanggal mulai."
+
+        internal const val PDF_MIME_TYPE = "application/pdf"
+
+        /** A PDF goes as it is, so it is capped where a photo is downscaled instead. */
+        private const val MAX_PDF_BYTES = 10 * 1024 * 1024
+
+        private const val PDF_TOO_LARGE_MESSAGE = "PDF terlalu besar. Maksimal 10 MB."
 
         private const val PAST_DATE_MESSAGE =
             "Pengajuan hanya untuk hari ini dan tanggal ke depan. Tanggal yang sudah lewat diisi admin."

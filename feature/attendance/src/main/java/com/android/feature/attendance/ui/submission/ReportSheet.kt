@@ -96,7 +96,7 @@ internal fun ReportSheet(
     onFromDateChanged: (String) -> Unit,
     onToDateChanged: (String) -> Unit,
     onNoteChanged: (String) -> Unit,
-    onEvidenceSelected: (Uri, ByteArray) -> Unit,
+    onEvidenceSelected: (Uri, ByteArray, String?) -> Unit,
     onRemoveEvidence: () -> Unit,
     onSubmit: () -> Unit,
     onRetry: () -> Unit,
@@ -116,7 +116,7 @@ internal fun ReportSheet(
                     .onFailure { Log.w("ReportSheet", "Could not read the attachment", it) }
                     .getOrNull()
             }
-            if (bytes != null) onEvidenceSelected(uri, bytes)
+            if (bytes != null) onEvidenceSelected(uri, bytes, context.contentResolver.getType(uri))
         }
     }
 
@@ -127,7 +127,8 @@ internal fun ReportSheet(
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) deliver(uri)
     }
-    // An image from the file manager: the attachment is re-encoded as a JPEG, so a PDF cannot go.
+    // An image or a PDF from the file manager, as iOS takes either: an image is re-encoded as a
+    // JPEG, a PDF goes as it is.
     val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) deliver(uri)
     }
@@ -181,7 +182,7 @@ internal fun ReportSheet(
                 },
                 onFile = {
                     showSource = false
-                    fileLauncher.launch(arrayOf("image/*"))
+                    fileLauncher.launch(arrayOf("image/*", AttendanceSubmissionViewModel.PDF_MIME_TYPE))
                 }
             )
         }
@@ -211,13 +212,13 @@ internal fun ReportSheetContent(
             .padding(start = Spacing.lg, end = Spacing.lg, bottom = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        Text(text = "Tidak bisa hadir", style = MaterialTheme.typography.titleLarge, color = TextPrimaryLight)
+        Text(text = "Tidak Bisa Hadir", style = MaterialTheme.typography.titleLarge, color = TextPrimaryLight)
 
         when {
             uiState.isLoading -> Text(text = "Memuat…", style = CustomTypography.rowBody, color = TextSecondaryLight)
             uiState.loadError != null -> {
                 Text(text = uiState.loadError, style = CustomTypography.rowBody, color = TextSecondaryLight)
-                ButtonCustom(text = "Coba lagi", onClick = onRetry, isFullWidth = true)
+                ButtonCustom(text = "Coba Lagi", onClick = onRetry, isFullWidth = true)
             }
             uiState.statuses.isEmpty() -> Text(
                 text = "Tidak ada jenis laporan yang bisa kamu isi sendiri. Hubungi admin sekolah.",
@@ -258,7 +259,7 @@ private fun ReportForm(
         selectedValue = uiState.selectedStatus,
         options = uiState.statuses.map { DropdownOption(it.status, it.label) },
         onValueSelected = onSelectStatus,
-        placeholder = "Pilih status"
+        placeholder = "Pilih Status"
     )
     // The one date error belongs to the field it is about: the end of a range, or the single date.
     val dateOnEnd = uiState.allowsRange && uiState.fromDate.isNotBlank()
@@ -290,17 +291,16 @@ private fun ReportForm(
         singleLine = false,
         maxLines = 4
     )
-    // "Kirim" stays off while a required attachment is missing, so the reason is said as soon as it
-    // is the one thing left (Figma "Report sheet (validation)"), not after a tap that cannot happen.
+    // Said once Kirim was tapped without the attachment the status requires (Figma "Report sheet
+    // (validation)"): the form opens filled in, so saying it up front would greet every reader with
+    // an error.
     val evidenceMessage = uiState.evidenceError
-        ?: uiState.selected
-            ?.takeIf { it.requiresEvidence && !uiState.hasEvidence && uiState.fromDate.isNotBlank() }
-            ?.let { "Lampiran wajib untuk ${it.label}." }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         val photo = uiState.evidenceUri
         if (photo != null) {
             AttachmentPreview(
                 photo = photo,
+                isPdf = uiState.isEvidencePdf,
                 isBusy = uiState.isPreparingEvidence,
                 onReplace = onPickAttachment,
                 onRemove = onRemoveAttachment
@@ -390,10 +390,11 @@ private fun Dropzone(isError: Boolean, isBusy: Boolean, onClick: () -> Unit) {
 
 /**
  * Figma "Attachment preview": the chosen photo in the dropzone's place, at the dropzone's height so
- * the sheet does not jump, with a trash button over its corner. Tapping the photo picks another.
+ * the sheet does not jump, with a trash button over its corner. Tapping the photo picks another. A
+ * PDF has no picture to show, so it stands as its glyph.
  */
 @Composable
-private fun AttachmentPreview(photo: Uri, isBusy: Boolean, onReplace: () -> Unit, onRemove: () -> Unit) {
+private fun AttachmentPreview(photo: Uri, isPdf: Boolean, isBusy: Boolean, onReplace: () -> Unit, onRemove: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -401,14 +402,31 @@ private fun AttachmentPreview(photo: Uri, isBusy: Boolean, onReplace: () -> Unit
             .clip(RoundedCornerShape(BorderRadius.lg))
             .background(BackgroundBodySolid)
     ) {
-        AsyncImage(
-            model = photo,
-            contentDescription = "Lampiran terpilih",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .clickable(enabled = !isBusy, onClickLabel = "Ganti lampiran", role = Role.Button, onClick = onReplace)
-        )
+        val replace = Modifier
+            .fillMaxSize()
+            .clickable(enabled = !isBusy, onClickLabel = "Ganti lampiran", role = Role.Button, onClick = onReplace)
+        if (isPdf) {
+            Column(
+                modifier = replace.semantics { contentDescription = "Lampiran PDF terpilih" },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs, Alignment.CenterVertically)
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_ph_file_pdf),
+                    contentDescription = null,
+                    tint = Primary,
+                    modifier = Modifier.size(THUMBNAIL_SIZE)
+                )
+                Text(text = "Dokumen PDF", style = CustomTypography.rowCaption, color = TextSecondaryLight)
+            }
+        } else {
+            AsyncImage(
+                model = photo,
+                contentDescription = "Lampiran terpilih",
+                contentScale = ContentScale.Crop,
+                modifier = replace
+            )
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
@@ -451,14 +469,14 @@ internal fun PhotoSourceContent(onCamera: () -> Unit, onGallery: () -> Unit, onF
             .padding(start = Spacing.xs, end = Spacing.xs, bottom = Spacing.xl)
     ) {
         Text(
-            text = "Pilih lampiran",
+            text = "Pilih Lampiran",
             modifier = Modifier.padding(horizontal = Spacing.sm),
             style = MaterialTheme.typography.titleLarge,
             color = TextPrimaryLight
         )
-        SourceItem(R.drawable.ic_ph_camera, "Ambil foto", onCamera)
-        SourceItem(R.drawable.ic_ph_images, "Pilih dari galeri", onGallery)
-        SourceItem(R.drawable.ic_ph_file_text, "Pilih dari file", onFile)
+        SourceItem(R.drawable.ic_ph_camera, "Ambil Foto", onCamera)
+        SourceItem(R.drawable.ic_ph_images, "Pilih dari Galeri", onGallery)
+        SourceItem(R.drawable.ic_ph_file_text, "Pilih dari File", onFile)
     }
 }
 

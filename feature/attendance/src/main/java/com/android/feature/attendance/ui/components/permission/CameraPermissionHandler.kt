@@ -63,7 +63,7 @@ fun rememberCameraPermissionRequester(
         PermissionRationaleDialog(
             title = "Izinkan akses kamera",
             message = "Izin kamera diblokir. Buka pengaturan, lalu izinkan kamera untuk mengambil foto presensi.",
-            confirmText = "Buka pengaturan",
+            confirmText = "Buka Pengaturan",
             onConfirm = {
                 showSettingsDialog = false
                 context.openAppSettings()

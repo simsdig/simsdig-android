@@ -1,6 +1,7 @@
 package com.android.feature.attendance.data.remote
 
 import com.android.feature.attendance.data.remote.dto.AttendanceConfigResponse
+import com.android.feature.attendance.data.remote.dto.AttendanceExportRowsResponse
 import com.android.feature.attendance.data.remote.dto.AttendancePunchRequestDto
 import com.android.feature.attendance.data.remote.dto.AttendanceRecapResponse
 import com.android.feature.attendance.data.remote.dto.AttendanceRecordListResponse
@@ -59,6 +60,13 @@ interface AttendanceApiService {
     /** Answers 201 with every day record the submission wrote. */
     @POST("api/attendance/me/submissions")
     suspend fun submit(@Body request: AttendanceSubmissionRequestDto): Response<AttendanceRecordListResponse>
+
+    /**
+     * The caller's own [month] (`YYYY-MM`) as rows: one per date, the totals and the school header,
+     * which the phone lays out as PDF, Excel or CSV. E-170032 when the caller has no day in it.
+     */
+    @GET("api/attendance/me/export/rows")
+    suspend fun getExportRows(@Query("month") month: String): Response<AttendanceExportRowsResponse>
 
     /** Withdraws the caller's own submission on [date] (`yyyy-MM-dd`). Answers 204. */
     @DELETE("api/attendance/me/submissions/{date}")

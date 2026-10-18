@@ -32,6 +32,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -485,14 +486,16 @@ class AttendanceViewModelPunchTest {
         val toast = effects.toasts().last()
         assertEquals(ToastType.WARNING, toast.type)
         assertEquals(
-            "Tidak ada koneksi. Presensi disimpan dan dikirim otomatis saat online — " +
-                "kami beri tahu kalau server menolaknya.",
+            "Tidak ada koneksi internet. Presensi tersimpan di perangkat dan akan dikirim " +
+                "otomatis saat koneksi kembali.",
             toast.message
         )
         // Cleared, so the next tap starts from a blank card rather than re-sending this one.
         assertEquals("", vm.uiState.value.memo)
         assertNull(vm.uiState.value.capturedPhotoUri)
         assertFalse(vm.uiState.value.isSubmitting)
+        // The screen moves on at once: the queued arrival is drawn, and Pulang is offered next.
+        assertNotNull(vm.uiState.value.queuedCheckIn)
     }
 
     /**

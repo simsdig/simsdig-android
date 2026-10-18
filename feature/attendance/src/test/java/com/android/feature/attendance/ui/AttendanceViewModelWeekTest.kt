@@ -160,7 +160,7 @@ class AttendanceViewModelWeekTest {
 
         val body = vm.body()
         assertTrue(body is AttendanceBody.DayOff)
-        assertEquals("Tidak ada jadwal", (body as AttendanceBody.DayOff).title)
+        assertEquals("Tidak ada presensi", (body as AttendanceBody.DayOff).title)
     }
 
     @Test

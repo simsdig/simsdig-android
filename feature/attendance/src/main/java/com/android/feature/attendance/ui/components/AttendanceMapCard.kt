@@ -1,6 +1,7 @@
 package com.android.feature.attendance.ui.components
 
 import android.content.Context
+import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -103,13 +104,19 @@ internal fun AttendanceMapCard(
             update = { view ->
                 view.overlayManager.tilesOverlay.setColorFilter(if (isDark) TilesOverlay.INVERT_COLORS else null)
                 view.overlays.removeAll { it is Marker || it is Polygon }
-                zones.forEach { zone -> view.overlays.add(zoneOverlay(zone, zoneColor)) }
-                val centre = position ?: fallbackCentre
-                if (centre != null) {
-                    val point = GeoPoint(centre.latitude, centre.longitude)
-                    view.controller.setZoom(if (position != null) POSITION_ZOOM else ZONE_ZOOM)
-                    view.controller.setCenter(point)
-                }
+                val strokeWidth = ZONE_STROKE_WIDTH_DP * view.context.resources.displayMetrics.density
+                zones.forEach { zone -> view.overlays.add(zoneOverlay(zone, zoneColor, strokeWidth)) }
+                // The fix, else the school's first zone, else the country, as iOS frames it: the map
+                // never sits on an empty tile.
+                val centre = position ?: fallbackCentre ?: INDONESIA
+                view.controller.setZoom(
+                    when {
+                        position != null -> POSITION_ZOOM
+                        fallbackCentre != null -> ZONE_ZOOM
+                        else -> COUNTRY_ZOOM
+                    }
+                )
+                view.controller.setCenter(GeoPoint(centre.latitude, centre.longitude))
                 if (position != null) {
                     view.overlays.add(
                         Marker(view).apply {
@@ -134,12 +141,13 @@ internal fun AttendanceMapCard(
     }
 }
 
-/** Figma "Zone": the allowed area, a brand-coloured outline over a faint brand fill. */
-private fun zoneOverlay(zone: List<MapPoint>, color: Int): Polygon = Polygon().apply {
+/** Figma "Zone": the allowed area, a 2dp brand-coloured outline over a 15 % brand fill. */
+private fun zoneOverlay(zone: List<MapPoint>, color: Int, strokeWidth: Float): Polygon = Polygon().apply {
     points = zone.map { GeoPoint(it.latitude, it.longitude) }
     fillPaint.color = (color and 0x00FFFFFF) or (ZONE_FILL_ALPHA shl 24)
     outlinePaint.color = color
-    outlinePaint.strokeWidth = ZONE_STROKE_WIDTH
+    outlinePaint.strokeWidth = strokeWidth
+    outlinePaint.strokeJoin = Paint.Join.ROUND
     setOnClickListener { _, _, _ -> true }
 }
 
@@ -171,6 +179,10 @@ private fun locationDot(context: Context, fill: Int, ring: Int): GradientDrawabl
 
 private const val POSITION_ZOOM = 17.0
 private const val ZONE_ZOOM = 16.0
-private const val ZONE_FILL_ALPHA = 0x33
-private const val ZONE_STROKE_WIDTH = 4f
+private const val COUNTRY_ZOOM = 4.5
+/** Where the map sits with no fix and no zone: the middle of Indonesia. */
+private val INDONESIA = MapPoint(-2.5, 118.0)
+/** 15 % of 255. */
+private const val ZONE_FILL_ALPHA = 0x26
+private const val ZONE_STROKE_WIDTH_DP = 2f
 private const val DOT_SIZE_DP = 12

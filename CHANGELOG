@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 227
+Version Name : 2.2.2
+
+- SG-191 Presensi matches iOS: "Tidak Bisa Hadir" sits under the punch button until you check in and turns orange in place of Masuk outside the school, every footnote reads as on iOS, "Batalkan Laporan" asks before cancelling, a report opens on today and can attach a PDF, and Riwayat Presensi shows today as "Belum Presensi", downloads the month as PDF, Excel or CSV, and lets you cancel your own report from its day
+
+========================================================
+
 Version Code : 226
 Version Name : 2.2.2
 

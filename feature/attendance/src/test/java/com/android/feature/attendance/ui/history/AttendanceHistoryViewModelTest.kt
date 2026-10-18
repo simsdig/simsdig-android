@@ -7,6 +7,7 @@ import com.android.feature.attendance.attendanceConfig
 import com.android.feature.attendance.attendanceRecord
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
+import com.android.feature.attendance.domain.usecase.GetAttendanceExportUseCase
 import com.android.feature.attendance.domain.usecase.GetAttendanceRecordsUseCase
 import com.android.feature.attendance.silenceAndroidLog
 import io.mockk.unmockkAll
@@ -55,7 +56,9 @@ class AttendanceHistoryViewModelTest {
 
     private fun TestScope.started(): AttendanceHistoryViewModel = AttendanceHistoryViewModel(
         getAttendanceRecordsUseCase = GetAttendanceRecordsUseCase(repository),
-        getAttendanceConfigUseCase = GetAttendanceConfigUseCase(repository)
+        getAttendanceConfigUseCase = GetAttendanceConfigUseCase(repository),
+        getAttendanceExportUseCase = GetAttendanceExportUseCase(repository),
+        exportWriter = { _, _, _ -> error("No download in this test") }
     ).also { advanceUntilIdle() }
 
     @Test
@@ -161,7 +164,9 @@ class AttendanceHistoryViewModelTest {
         }
         val vm = AttendanceHistoryViewModel(
             getAttendanceRecordsUseCase = GetAttendanceRecordsUseCase(repository),
-            getAttendanceConfigUseCase = GetAttendanceConfigUseCase(repository)
+            getAttendanceConfigUseCase = GetAttendanceConfigUseCase(repository),
+            getAttendanceExportUseCase = GetAttendanceExportUseCase(repository),
+            exportWriter = { _, _, _ -> error("No download in this test") }
         )
         advanceUntilIdle()
 
