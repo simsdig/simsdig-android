@@ -12,10 +12,12 @@ import androidx.navigation.compose.composable
 import com.android.feature.profile.ui.changepassword.ChangePasswordScreen
 import com.android.feature.profile.ui.edit.EditProfileScreen
 import com.android.feature.profile.ui.legal.LegalScreen
+import com.android.feature.profile.ui.loginhistory.LoginHistoryScreen
 import com.android.feature.profile.ui.legal.ProfileLegalTexts
 import com.android.feature.profile.ui.main.ProfileContent
 import com.android.feature.profile.ui.main.ProfileEffect
 import com.android.feature.profile.ui.main.ProfileViewModel
+import com.android.feature.profile.ui.security.AccountSecurityScreen
 import com.android.feature.profile.ui.settings.SettingsScreen
 import com.android.feature.profile.ui.settings.SettingsViewModel
 import kotlinx.coroutines.flow.collectLatest
@@ -55,6 +57,9 @@ fun ProfileTabRoute(
                 is ProfileEffect.NavigateToChangePassword ->
                     navController.navigate(ProfileRoutes.CHANGE_PASSWORD) { launchSingleTop = true }
 
+                is ProfileEffect.NavigateToAccountSecurity ->
+                    navController.navigate(ProfileRoutes.ACCOUNT_SECURITY) { launchSingleTop = true }
+
                 is ProfileEffect.NavigateToLetterList ->
                     navController.navigate(ProfileRoutes.EXTERNAL_LETTER_LIST) { launchSingleTop = true }
 
@@ -83,6 +88,7 @@ fun ProfileTabRoute(
         onAttendanceHistoryClick = viewModel::onAttendanceHistoryClick,
         onLetterListClick = viewModel::onLetterListClick,
         onChangePasswordClick = viewModel::onChangePasswordClick,
+        onAccountSecurityClick = viewModel::onAccountSecurityClick,
         onNotificationClick = viewModel::onNotificationClick,
         onPrivacyPolicyClick = viewModel::onPrivacyPolicyClick,
         onTermsConditionsClick = viewModel::onTermsConditionsClick,
@@ -94,8 +100,8 @@ fun ProfileTabRoute(
 }
 
 /**
- * Registers the profile full-screen destinations on :app's OUTER NavHost: edit-profile form and the
- * two legal (privacy / terms) drill-downs. Route strings are unchanged from the legacy :app graph.
+ * Registers the profile full-screen destinations on :app's OUTER NavHost: edit-profile form, change
+ * password, Keamanan Akun with its Riwayat Masuk, and the two legal (privacy / terms) drill-downs. Route strings are unchanged from the legacy :app graph.
  */
 fun NavGraphBuilder.profileNavGraph(navController: NavController) {
     composable(route = ProfileRoutes.EDIT) {
@@ -104,6 +110,14 @@ fun NavGraphBuilder.profileNavGraph(navController: NavController) {
 
     composable(route = ProfileRoutes.CHANGE_PASSWORD) {
         ChangePasswordScreen(navController = navController)
+    }
+
+    composable(route = ProfileRoutes.ACCOUNT_SECURITY) {
+        AccountSecurityScreen(navController = navController)
+    }
+
+    composable(route = ProfileRoutes.LOGIN_HISTORY) {
+        LoginHistoryScreen(navController = navController)
     }
 
     composable(route = ProfileRoutes.PRIVACY_POLICY) {

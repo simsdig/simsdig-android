@@ -16,6 +16,8 @@ sealed class Screen(val route: String){
     object EditProfile: Screen("profile/edit")
     object PrivacyPolicy: Screen("profile/privacy-policy")
     object TermsConditions: Screen("profile/terms-conditions")
+    object AccountSecurity: Screen("profile/account-security")
+    object LoginHistory: Screen("profile/login-history")
 
     // Letter
     object LetterList: Screen("letter/list")

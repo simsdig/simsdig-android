@@ -16,11 +16,21 @@ import com.android.core.common.user.model.UserAddress
 import com.android.core.common.user.model.UserInfo
 import com.android.core.common.user.model.UserProfile
 import com.android.core.common.user.model.UserType
+import com.android.feature.profile.domain.model.ActiveSession
+import com.android.feature.profile.domain.model.LinkProvider
+import com.android.feature.profile.domain.model.LinkedAccount
+import com.android.feature.profile.domain.model.LoginHistoryEntry
+import com.android.feature.profile.domain.model.LoginHistoryPage
+import com.android.feature.profile.domain.model.Passkey
+import com.android.feature.profile.domain.model.SignInMethod
+import com.android.feature.profile.domain.repository.AccountSecurityRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import java.time.Instant
 
 /**
  * Collects everything a `Channel`-backed effect flow emits from now on.
@@ -312,5 +322,108 @@ class FakePushTokenLifecycle : PushTokenLifecycle {
 
     override suspend fun onSignedOut() {
         signedOutCalls++
+    }
+}
+
+// ---------- Keamanan Akun ----------
+
+/** The clock every account-security fixture is dated against. */
+val NOW: Instant = Instant.parse("2026-10-18T03:00:00Z")
+
+fun activeSession(
+    id: String = "s-1",
+    current: Boolean = false,
+    vendor: String? = "Infinix",
+    model: String? = "X6739",
+    osName: String? = "Android",
+    browserName: String? = null,
+    ip: String? = "10.3.0.21",
+) = ActiveSession(
+    id = id,
+    current = current,
+    ip = ip,
+    browserName = browserName,
+    osName = osName,
+    deviceType = "mobile",
+    deviceVendor = vendor,
+    deviceModel = model,
+    signedInAt = NOW.minusSeconds(3 * 86_400),
+    lastActiveAt = NOW.minusSeconds(3_600),
+)
+
+fun passkey(id: String = "pk-1", name: String? = "Laptop kantor", provider: String? = "Windows Hello") = Passkey(
+    id = id,
+    name = name,
+    provider = provider,
+    createdAt = NOW.minusSeconds(10 * 86_400),
+    lastUsedAt = null,
+)
+
+fun linkedAccount(provider: LinkProvider = LinkProvider.GOOGLE, email: String? = "budi@gmail.com") =
+    LinkedAccount(provider = provider, email = email, linkedAt = NOW)
+
+fun historyEntry(id: String, method: SignInMethod? = SignInMethod.PASSWORD) = LoginHistoryEntry(
+    id = id,
+    ip = "10.3.0.21",
+    country = "ID",
+    browserName = null,
+    osName = "Android",
+    osVersion = "14",
+    deviceType = "mobile",
+    deviceVendor = "Infinix",
+    deviceModel = "X6739",
+    method = method,
+    timestamp = NOW,
+)
+
+/**
+ * Answers whatever the test set and records every write, so a test asserts both what the screen
+ * showed and what it asked the server to do.
+ */
+class FakeAccountSecurityRepository : AccountSecurityRepository {
+
+    var sessions: Resource<List<ActiveSession>> = Resource.Success(listOf(activeSession(current = true)))
+    var passkeys: Resource<List<Passkey>?> = Resource.Success(emptyList())
+    var linkedAccounts: Resource<List<LinkedAccount>?> = Resource.Success(emptyList())
+    var writeAnswer: Resource<Unit> = Resource.Success(Unit)
+    var renameAnswer: ((String, String) -> Resource<Passkey>) = { id, name -> Resource.Success(passkey(id = id, name = name)) }
+    var historyPages: (Int) -> Resource<LoginHistoryPage> = { Resource.Success(LoginHistoryPage(emptyList(), 0)) }
+
+    val revokedSessions = mutableListOf<String>()
+    var revokeOthersCalls = 0
+        private set
+    val renamed = mutableListOf<Pair<String, String>>()
+    val deletedPasskeys = mutableListOf<String>()
+    val requestedPages = mutableListOf<Int>()
+
+    override fun getSessions() = flowOf(Resource.Loading(), sessions)
+
+    override fun revokeSession(sessionId: String): Flow<Resource<Unit>> {
+        revokedSessions += sessionId
+        return flowOf(Resource.Loading(), writeAnswer)
+    }
+
+    override fun revokeOtherSessions(): Flow<Resource<Unit>> {
+        revokeOthersCalls++
+        return flowOf(Resource.Loading(), writeAnswer)
+    }
+
+    override fun getPasskeys() = flowOf(Resource.Loading(), passkeys)
+
+    override fun renamePasskey(passkeyId: String, name: String): Flow<Resource<Passkey>> {
+        renamed += passkeyId to name
+        return flowOf(Resource.Loading(), renameAnswer(passkeyId, name))
+    }
+
+    override fun deletePasskey(passkeyId: String): Flow<Resource<Unit>> {
+        deletedPasskeys += passkeyId
+        return flowOf(Resource.Loading(), writeAnswer)
+    }
+
+    override fun getLinkedAccounts() = flowOf(Resource.Loading(), linkedAccounts)
+
+    override fun getLoginHistory(page: Int, limit: Int): Flow<Resource<LoginHistoryPage>> {
+        requestedPages += page
+        return flowOf(Resource.Loading(), historyPages(page))
     }
 }

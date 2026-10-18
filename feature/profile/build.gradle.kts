@@ -36,8 +36,14 @@ dependencies {
     // Image loading
     implementation(libs.bundles.coil)
 
-    // No networking dependency: the feature owns no api service of its own any more — the wilayah
-    // stack moved to :core:common (locationModule) along with the rest of the shared kernel.
+    implementation(libs.androidx.compose.material.icons.extended)
+
+    // Networking for Keamanan Akun (SG-13) — reuse the shared Retrofit/OkHttp/Gson via Koin
+    // qualifiers (no :data / :core:network dep). The wilayah stack stays in :core:common.
+    implementation(libs.bundles.retrofit)
+
+    // Custom Tabs: adding a passkey and linking Google or Apple happen on the web page (SG-13)
+    implementation(libs.androidx.browser)
 
     // Koin
     implementation(libs.bundles.koin)

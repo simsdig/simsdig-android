@@ -70,6 +70,7 @@ fun ProfileContent(
     onAttendanceHistoryClick: () -> Unit,
     onLetterListClick: () -> Unit,
     onChangePasswordClick: () -> Unit,
+    onAccountSecurityClick: () -> Unit,
     onNotificationClick: () -> Unit,
     onPrivacyPolicyClick: () -> Unit,
     onTermsConditionsClick: () -> Unit,
@@ -244,6 +245,14 @@ fun ProfileContent(
                                                 icon = R.drawable.ic_lock_24,
                                                 label = "Ganti Kata Sandi",
                                                 onClick = onChangePasswordClick
+                                            )
+
+                                            ProfileMenuDivider()
+
+                                            ProfileMenuRow(
+                                                icon = R.drawable.ic_verified_24,
+                                                label = "Keamanan Akun",
+                                                onClick = onAccountSecurityClick
                                             )
 
                                             ProfileMenuDivider()
