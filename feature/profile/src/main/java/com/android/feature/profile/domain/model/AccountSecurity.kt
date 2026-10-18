@@ -100,12 +100,19 @@ data class LoginHistoryPage(
 enum class DeviceKind { PHONE, TABLET, COMPUTER }
 
 /**
- * How a device is named, the same precedence iOS uses (`DeviceIdentity.swift`), so one phone reads
- * identically in the sessions list and in Riwayat Masuk, and on both apps: vendor and model, else
- * the operating system, else the browser.
+ * How a device is named, so one phone reads identically in the sessions list and in Riwayat Masuk:
+ * vendor and model, else the operating system, else the browser. The precedence is iOS's
+ * (`DeviceIdentity.swift`), except that the placeholder model Chrome reports is skipped here, so a
+ * sign-in through Chrome on Android reads "Android" rather than "K".
  */
 object DeviceIdentity {
     const val UNKNOWN_DEVICE = "Perangkat tidak dikenal"
+
+    /**
+     * The model Chrome's reduced user agent reports for every Android phone (`Linux; Android 10; K`),
+     * so it names no device and is read as no model at all.
+     */
+    private const val REDUCED_UA_MODEL = "K"
 
     fun label(
         vendor: String?,
@@ -113,7 +120,7 @@ object DeviceIdentity {
         osName: String?,
         osVersion: String? = null,
         browser: String?,
-    ): String = joined(listOf(vendor, model))
+    ): String = joined(listOf(vendor, model?.takeUnless { it.trim() == REDUCED_UA_MODEL }))
         ?: joined(listOf(osName, osVersion))
         ?: joined(listOf(browser))
         ?: UNKNOWN_DEVICE

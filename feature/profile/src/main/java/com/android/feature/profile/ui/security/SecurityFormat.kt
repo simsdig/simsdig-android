@@ -61,7 +61,12 @@ object SecurityFormat {
         return if (emails.isEmpty()) "Terhubung" else "Terhubung · ${emails.joinToString(", ")}"
     }
 
-    /** "Kata Sandi • 10.3.0.1 • ID". The method is left out when the row predates it. */
-    fun historyDetail(entry: LoginHistoryEntry): String? =
-        DeviceIdentity.joined(listOf(entry.method?.label, entry.ip, entry.country), separator = " • ")
+    /**
+     * "Kata Sandi • Chrome • 10.3.0.1 • ID". The method is left out when the row predates it, the
+     * browser when it is already the row's title.
+     */
+    fun historyDetail(entry: LoginHistoryEntry): String? {
+        val browser = entry.browserName?.takeUnless { it.trim() == entry.deviceLabel }
+        return DeviceIdentity.joined(listOf(entry.method?.label, browser, entry.ip, entry.country), separator = " • ")
+    }
 }
