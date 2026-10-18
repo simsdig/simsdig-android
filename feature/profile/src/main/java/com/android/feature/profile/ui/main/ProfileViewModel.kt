@@ -74,6 +74,10 @@ class ProfileViewModel(
         viewModelScope.launch { _effect.trySend(ProfileEffect.NavigateToChangePassword) }
     }
 
+    fun onAccountSecurityClick() {
+        viewModelScope.launch { _effect.trySend(ProfileEffect.NavigateToAccountSecurity) }
+    }
+
     /** No notifications screen or API exists yet; the row is rendered per the design regardless. */
     fun onNotificationClick() {
         viewModelScope.launch { _effect.trySend(ProfileEffect.ShowToast(COMING_SOON)) }

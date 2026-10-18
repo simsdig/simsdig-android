@@ -13,6 +13,8 @@ object ProfileRoutes {
     // Feature-owned drill-down routes (registered by [profileNavGraph]).
     const val EDIT = "profile/edit"
     const val CHANGE_PASSWORD = "profile/change-password"
+    const val ACCOUNT_SECURITY = "profile/account-security"
+    const val LOGIN_HISTORY = "profile/login-history"
     const val PRIVACY_POLICY = "profile/privacy-policy"
     const val TERMS_CONDITIONS = "profile/terms-conditions"
 

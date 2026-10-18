@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 228
+Version Name : 2.2.2
+
+- SG-13 Profil has a Keamanan Akun menu: see every device signed in to your account and sign out one or all of the others, rename or delete your passkeys, see whether Google and Apple are linked, open the web page to add a passkey or link an account, and read your Riwayat Masuk
+
+========================================================
+
 Version Code : 227
 Version Name : 2.2.2
 

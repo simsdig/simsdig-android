@@ -25,6 +25,7 @@ sealed interface ProfileEffect {
     data object NavigateToTermsConditions : ProfileEffect
     data object NavigateToSettings : ProfileEffect
     data object NavigateToChangePassword : ProfileEffect
+    data object NavigateToAccountSecurity : ProfileEffect
     data object NavigateToLogin : ProfileEffect
     data class ShowToast(val message: String) : ProfileEffect
 }
