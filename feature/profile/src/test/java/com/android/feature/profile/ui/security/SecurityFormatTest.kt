@@ -70,6 +70,30 @@ class SecurityFormatTest {
     }
 
     @Test
+    fun `a history row names the browser, unless the browser is already its title`() {
+        val chrome = historyEntry("h-1").copy(browserName = "Chrome")
+        assertEquals("Kata Sandi • Chrome • 10.3.0.21 • ID", SecurityFormat.historyDetail(chrome))
+        val browserOnly = chrome.copy(osName = null, osVersion = null, deviceVendor = null, deviceModel = null)
+        assertEquals("Chrome", browserOnly.deviceLabel)
+        assertEquals("Kata Sandi • 10.3.0.21 • ID", SecurityFormat.historyDetail(browserOnly))
+    }
+
+    @Test
+    fun `a sign-in from Chrome on Android, whose reduced user agent says model K, is named by its system`() {
+        // The row the staging server returned for a web sign-in from Chrome on Android.
+        val chrome = historyEntry("h-1").copy(
+            browserName = "Chrome",
+            osName = "Android",
+            osVersion = null,
+            deviceVendor = null,
+            deviceModel = "K",
+        )
+        assertEquals("Android", chrome.deviceLabel)
+        assertEquals("Kata Sandi • Chrome • 10.3.0.21 • ID", SecurityFormat.historyDetail(chrome))
+        assertEquals("Android", activeSession(vendor = null, model = "K", browserName = "Chrome").deviceLabel)
+    }
+
+    @Test
     fun `a device is named by its model, else its system, else its browser`() {
         assertEquals("Infinix X6739", DeviceIdentity.label("Infinix", "X6739", "Android", browser = null))
         assertEquals("iOS 18", DeviceIdentity.label(null, " ", "iOS", "18", browser = "Safari"))
