@@ -68,4 +68,45 @@ class LockdownHoldTest {
         assertTrue(hold.takeLockTask(false))
         assertFalse("already released", hold.takeLockTask(false))
     }
+
+    /** SG-278: the attempt locked while the confirmation was open, and the student accepted it. */
+    @Test
+    fun `a pin that lands after the release is released once`() {
+        val hold = LockdownHold()
+        hold.takeLockTask(true)
+        assertTrue(hold.takeLockTask(false, inForce = false))
+
+        assertFalse("the confirmation is still open", hold.takeLateLockTask(inForce = false))
+        assertTrue(hold.takeLateLockTask(inForce = true))
+        assertFalse("already released", hold.takeLateLockTask(inForce = true))
+    }
+
+    @Test
+    fun `a pin released while in force owes no late release`() {
+        val hold = LockdownHold()
+        hold.takeLockTask(true)
+        hold.takeLockTask(false, inForce = true)
+
+        assertFalse(hold.takeLateLockTask(inForce = true))
+    }
+
+    /** A school's kiosk lock task on a screen that never asked for one is never this hold's. */
+    @Test
+    fun `a screen that never asked for lock task owes no late release`() {
+        val hold = LockdownHold()
+        hold.takeLockTask(false, inForce = false)
+
+        assertFalse(hold.takeLateLockTask(inForce = true))
+    }
+
+    @Test
+    fun `activating again forgets a late release`() {
+        val hold = LockdownHold()
+        hold.takeLockTask(true)
+        hold.takeLockTask(false, inForce = false)
+        hold.takeLockTask(true, inForce = true)
+
+        assertFalse("the pin is the attempt's again", hold.takeLateLockTask(inForce = true))
+        assertTrue(hold.takeLockTask(false, inForce = true))
+    }
 }

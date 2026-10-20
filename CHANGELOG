@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 236
+Version Name : 2.2.2
+
+- SG-278 A strict quiz or exam that locks or ends while the "App is pinned" confirmation is still open no longer leaves the app pinned when the student accepts it afterwards
+
+========================================================
+
 Version Code : 235
 Version Name : 2.2.2
 

@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
@@ -166,6 +167,12 @@ private const val LOCK_TIER_PROBE_DELAY_MS = 500L
  * ask the student to pin again. The new window gets the window half again, and the new hold takes
  * over the pin that is still in force without asking for it.
  *
+ * A release can also come too early (SG-278). When the attempt locks or ends while the student
+ * still has the confirmation open, there is no pin yet for `stopLockTask()` to drop, and accepting
+ * the confirmation afterwards pins the result screen and everything after it. So whenever the
+ * window has its focus back while inactive, which is when the confirmation has closed, and once
+ * more on the way out, a pin that landed late is released too.
+ *
  * [onLockTier] receives the tier the system actually granted, [LockTaskTier.NONE] while inactive.
  */
 @Composable
@@ -194,11 +201,18 @@ fun AssessmentLockdownEffect(
     LaunchedEffect(active, lockTaskRequest) {
         applyLockTask(activity, active, hold, currentOnLockTier)
     }
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(active, windowFocused) {
+        if (!active && windowFocused) releaseLateLockTask(activity, hold)
+    }
     DisposableEffect(Unit) {
         onDispose {
             if (activity?.isChangingConfigurations == true) return@onDispose
             if (hold.takeWindow(false)) activity?.setAssessmentWindowLockdown(false)
-            if (hold.takeLockTask(false)) activity?.setAssessmentLockTask(false)
+            val inForce = activity != null && activity.lockTaskTier() != LockTaskTier.NONE
+            if (hold.takeLockTask(false, inForce) || hold.takeLateLockTask(inForce)) {
+                activity?.setAssessmentLockTask(false)
+            }
         }
     }
 }
@@ -213,20 +227,33 @@ fun AssessmentLockdownEffect(
  * recreation, or a process restart, it is the pin the attempt already had, and re-asking on the
  * pinning tier can put the confirmation up over a pinned screen. It is released on the way out like
  * one this hold asked for.
+ *
+ * A lock task released while not yet [inForce] may still land: its confirmation was open, and the
+ * student can accept it after the release (SG-278). [takeLateLockTask] answers, once, whether such
+ * a pin has landed and is this hold's to release. Activating again forgets it.
  */
 internal class LockdownHold {
     private var window = false
     private var lockTask = false
+    private var lateLockTask = false
 
     fun takeWindow(active: Boolean): Boolean = (active || window).also { if (it) window = active }
 
     fun takeLockTask(active: Boolean, inForce: Boolean = false): Boolean {
+        if (active) lateLockTask = false
         if (active && inForce) {
             lockTask = true
             return false
         }
-        return (active || lockTask).also { if (it) lockTask = active }
+        return (active || lockTask).also {
+            if (it) {
+                if (!active) lateLockTask = !inForce
+                lockTask = active
+            }
+        }
     }
+
+    fun takeLateLockTask(inForce: Boolean): Boolean = (lateLockTask && inForce).also { if (it) lateLockTask = false }
 }
 
 private suspend fun applyLockTask(
@@ -235,7 +262,7 @@ private suspend fun applyLockTask(
     hold: LockdownHold,
     onLockTier: (LockTaskTier) -> Unit,
 ) {
-    val inForce = active && activity != null && activity.lockTaskTier() != LockTaskTier.NONE
+    val inForce = activity != null && activity.lockTaskTier() != LockTaskTier.NONE
     if (hold.takeLockTask(active, inForce)) activity?.setAssessmentLockTask(active)
 
     if (!active) {
@@ -247,5 +274,18 @@ private suspend fun applyLockTask(
         val tier = activity?.lockTaskTier() ?: LockTaskTier.NONE
         onLockTier(tier)
         if (tier != LockTaskTier.NONE) break
+    }
+}
+
+/** The confirmation's answer reaches the system a moment after the window has its focus back, so
+ *  this samples like [applyLockTask] does rather than reading once. */
+private suspend fun releaseLateLockTask(activity: Activity?, hold: LockdownHold) {
+    if (activity == null) return
+    for (probe in 0 until LOCK_TIER_PROBES) {
+        if (probe > 0) delay(LOCK_TIER_PROBE_DELAY_MS)
+        if (hold.takeLateLockTask(activity.lockTaskTier() != LockTaskTier.NONE)) {
+            activity.setAssessmentLockTask(false)
+            return
+        }
     }
 }
