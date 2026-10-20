@@ -32,10 +32,11 @@ import com.android.core.designsystem.components.Dimens
  * used to look the answers up. The questions stay hidden instead, until the attempt has the screen
  * to itself again.
  *
- * The guard itself counts nothing, so entering or leaving split screen never costs a warning of its
- * own. Getting there from a full-screen attempt mostly passes through Recents, a leave
- * [com.android.core.assessment.integrity.AppLeaveObserver] already counts, and accepting the pin
- * confirmation closes split screen by itself.
+ * The guard itself counts nothing, and neither does the activity recreation that moves an attempt
+ * into, out of or between windows ([com.android.core.assessment.integrity.AppLeaveObserver]), so
+ * entering or leaving split screen never costs a warning of its own. Going through Recents to get
+ * there is still a leave, counted as before. Accepting the pin confirmation closes split screen on a
+ * phone, but a tablet may keep it, so the cover stays until the split is closed by hand.
  *
  * [content] stays composed underneath, so answers, scroll and dialogs are where the student left
  * them. Only its semantics are cleared while covered, so TalkBack cannot read the questions out.

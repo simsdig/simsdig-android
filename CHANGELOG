@@ -5,7 +5,7 @@ How to fill this in: CONTRIBUTING.md
 Version Code : 231
 Version Name : 2.2.2
 
-- SG-272 A strict quiz or exam opened in split screen or a floating window hides its questions until it has the screen to itself again, so another app can no longer sit beside them
+- SG-272 A strict quiz or exam opened in split screen or a floating window hides its questions until it has the screen to itself again, so another app can no longer sit beside them, and moving the attempt into, out of or between windows no longer costs a warning
 
 ========================================================
 
