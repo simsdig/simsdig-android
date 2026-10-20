@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.core.assessment.integrity.AppLeaveObserver
 import com.android.core.assessment.integrity.AssessmentLockdownEffect
+import com.android.core.assessment.ui.SplitScreenGuard
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.core.designsystem.components.toast.ToastType
@@ -299,16 +300,20 @@ fun ExamRunnerScreen(
             )
         }
 
-        ExamRunnerContent(
-            uiState = uiState,
-            onBack = { if (guardExit) showExitConfirm = true else navController.popBackStack() },
-            onRetry = viewModel::retry,
-            onJumpToQuestion = viewModel::goToQuestion,
-            onPrevious = viewModel::previousQuestion,
-            onNext = viewModel::nextQuestion,
-            onFinish = { showFinishConfirm = true },
-            onResponseChange = viewModel::selectAnswer,
-            modifier = modifier,
-        )
+        val onBack: () -> Unit = { if (guardExit) showExitConfirm = true else navController.popBackStack() }
+        // Split screen keeps the runner started, so the leave observer never sees the other app
+        // beside the questions (SG-272).
+        SplitScreenGuard(active = integrityActive, noun = "Ujian", onLeave = onBack, modifier = modifier) {
+            ExamRunnerContent(
+                uiState = uiState,
+                onBack = onBack,
+                onRetry = viewModel::retry,
+                onJumpToQuestion = viewModel::goToQuestion,
+                onPrevious = viewModel::previousQuestion,
+                onNext = viewModel::nextQuestion,
+                onFinish = { showFinishConfirm = true },
+                onResponseChange = viewModel::selectAnswer,
+            )
+        }
     }
 }
