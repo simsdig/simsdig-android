@@ -17,12 +17,17 @@ data class GradebookItem(
     val kind: GradebookItemKind,
     val title: String,
     val maxScore: Int = 100,
-)
+    val label: String? = null, // short "Tugas 1" / "Kuis 2", null when the server sends none
+) {
+    /** What the row leads with: the short label, or the full title on a server without labels. */
+    val shortTitle: String get() = label ?: title
+}
 
 data class GradebookRow(
     val student: MemberRef,
     val scores: Map<String, Int?> = emptyMap(), // itemId -> score (0..100), null = not yet scored
     val average: Double? = null,
+    val missing: Set<String> = emptySet(), // itemIds whose 0 is an auto-zero for a missed hand-in
 )
 
 /** GET /courses/{id}/gradebook result. */

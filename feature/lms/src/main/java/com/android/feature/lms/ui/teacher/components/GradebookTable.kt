@@ -59,7 +59,9 @@ import com.android.feature.lms.domain.model.StudentProgress
  * student (e.g. still loading, or the roster diverges) — the card then falls back to grades-only,
  * same as before the merge. Score coloring reuses the app's existing 3-band Error/Warning/Success
  * rule (same thresholds used for course/material progress elsewhere), applied to each score's own
- * score/maxScore ratio, and to the progress percentage itself.
+ * score/maxScore ratio, and to the progress percentage itself. An auto-zero (a hand-in missed past
+ * its deadline, see [GradebookCell.Missing]) adds a "Tidak mengumpulkan" hint so it never reads as
+ * a 0 the teacher gave, and each item leads with its short label ("Tugas 1") over its full title.
  */
 @Composable
 fun GradebookStudentCard(
@@ -135,7 +137,9 @@ fun GradebookStudentCard(
                         )
                         Spacer(Modifier.height(8.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            items.forEach { item -> GradebookItemRow(item = item, score = row.scores[item.id]) }
+                            items.forEach { item ->
+                                GradebookItemRow(item = item, cell = gradebookCell(row.scores[item.id], item.id in row.missing))
+                            }
                         }
                     }
                 }
@@ -215,8 +219,17 @@ private fun AverageBadge(average: Int?, color: Color) {
 }
 
 @Composable
-private fun GradebookItemRow(item: GradebookItem, score: Int?) {
-    val color = score?.let { scoreBandColor(it, item.maxScore) }
+private fun GradebookItemRow(item: GradebookItem, cell: GradebookCell) {
+    val score = when (cell) {
+        GradebookCell.Empty -> null
+        GradebookCell.Missing -> 0
+        is GradebookCell.Scored -> cell.score
+    }
+    val color = when (cell) {
+        GradebookCell.Empty -> TextSecondaryLight
+        GradebookCell.Missing -> Error
+        is GradebookCell.Scored -> scoreBandColor(cell.score, item.maxScore)
+    }
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Icon(
             imageVector = if (item.kind == GradebookItemKind.QUIZ) Icons.Filled.Quiz else Icons.AutoMirrored.Filled.Assignment,
@@ -225,25 +238,45 @@ private fun GradebookItemRow(item: GradebookItem, score: Int?) {
             modifier = Modifier.size(16.dp),
         )
         Spacer(Modifier.width(8.dp))
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.shortTitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            // The short label leads; the full title stays readable on the line beneath it.
+            if (item.shortTitle != item.title && item.title.isNotBlank()) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextSecondaryLight,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
         Spacer(Modifier.width(8.dp))
-        Text(
-            text = when {
-                score == null -> "-"
-                item.maxScore != 100 -> "$score/${item.maxScore}"
-                else -> "$score"
-            },
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = color ?: TextSecondaryLight,
-        )
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                text = when {
+                    score == null -> "-"
+                    item.maxScore != 100 -> "$score/${item.maxScore}"
+                    else -> "$score"
+                },
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = color,
+            )
+            if (cell == GradebookCell.Missing) {
+                Text(
+                    text = "Tidak mengumpulkan",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Error,
+                )
+            }
+        }
     }
 }
 

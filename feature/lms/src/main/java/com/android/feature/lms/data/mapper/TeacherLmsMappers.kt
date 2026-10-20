@@ -112,10 +112,16 @@ fun GradebookItemDto.toDomain(): GradebookItem = GradebookItem(
     kind = GradebookItemKind.fromString(kind),
     title = title.orEmpty(),
     maxScore = maxScore ?: 100,
+    label = label?.trim()?.takeIf { it.isNotEmpty() },
 )
 
-fun GradebookRowDto.toDomain(): GradebookRow = GradebookRow(
-    student = (member ?: student)?.toDomain() ?: MemberRef(id = "", name = ""),
-    scores = scores?.associate { it.itemId.orEmpty() to it.score }.orEmpty(),
-    average = average,
-)
+fun GradebookRowDto.toDomain(): GradebookRow {
+    // One entry per item, so a score and its missing flag always come from the same entry.
+    val byItem = scores?.associateBy { it.itemId.orEmpty() }.orEmpty()
+    return GradebookRow(
+        student = (member ?: student)?.toDomain() ?: MemberRef(id = "", name = ""),
+        scores = byItem.mapValues { it.value.score },
+        average = average,
+        missing = byItem.filterValues { it.missing == true }.keys,
+    )
+}

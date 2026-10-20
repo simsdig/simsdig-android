@@ -125,6 +125,8 @@ data class GradebookItemDto(
     @SerializedName("kind") val kind: String? = null,
     @SerializedName("title") val title: String? = null,
     @SerializedName("maxScore") val maxScore: Int? = null,
+    // Short per-kind label ("Tugas 1", "Kuis 2"), web SG-240. Absent on an older server.
+    @SerializedName("label") val label: String? = null,
 )
 
 data class GradebookRowDto(
@@ -139,4 +141,6 @@ data class GradebookRowDto(
 data class GradebookScoreDto(
     @SerializedName("itemId") val itemId: String? = null,
     @SerializedName("score") val score: Int? = null,
+    // True when the 0 is the server's auto-zero for a hand-in missed past its deadline, web SG-239.
+    @SerializedName("missing") val missing: Boolean? = null,
 )
