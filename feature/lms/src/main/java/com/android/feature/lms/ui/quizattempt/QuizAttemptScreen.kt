@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.core.assessment.integrity.AppLeaveObserver
 import com.android.core.assessment.integrity.AssessmentLockdownEffect
+import com.android.core.assessment.ui.SplitScreenGuard
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.lms.ui.quizdetail.REFRESH_KEY
@@ -77,15 +78,22 @@ fun QuizAttemptScreen(
         }
     }
 
-    QuizAttemptContent(
-        uiState = uiState,
-        onBack = { requestLeave() },
-        onAnswerChange = viewModel::onAnswerChange,
-        onToggleFlag = viewModel::toggleFlag,
-        onSubmit = viewModel::submit,
-        onRetry = viewModel::retry,
+    // Split screen keeps the attempt started, so nothing above sees the other app (SG-272).
+    SplitScreenGuard(
+        active = uiState.integrityActive,
+        noun = "Kuis",
+        onLeave = { requestLeave() },
         modifier = modifier,
-    )
+    ) {
+        QuizAttemptContent(
+            uiState = uiState,
+            onBack = { requestLeave() },
+            onAnswerChange = viewModel::onAnswerChange,
+            onToggleFlag = viewModel::toggleFlag,
+            onSubmit = viewModel::submit,
+            onRetry = viewModel::retry,
+        )
+    }
 
     if (showLeaveConfirm) {
         AlertDialog(
