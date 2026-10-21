@@ -61,6 +61,91 @@ class GradebookMappingTest {
     }
 
     @Test
+    fun `an auto-zero is flagged as missing and items carry their short label`() {
+        // Shape after web SG-239 (score.missing) and SG-240 (item.label).
+        val json = """
+            {
+              "items": [
+                { "id": "t1", "kind": "ASSIGNMENT", "title": "Tugas Latihan Bab 3 Persamaan Kuadrat", "maxScore": 100, "label": "Tugas 1" },
+                { "id": "q1", "kind": "QUIZ", "title": "Ulangan", "maxScore": 100, "label": "Kuis 1" }
+              ],
+              "rows": [
+                {
+                  "member": { "id": "u-1", "name": "Ann Schinner I", "nisn": "1000000027", "image": null },
+                  "scores": [ { "itemId": "t1", "score": 0, "missing": true }, { "itemId": "q1", "score": 0, "missing": false } ],
+                  "average": 0
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val gradebook = gson.fromJson(json, GradebookDto::class.java).toDomain()
+        val row = gradebook.rows.single()
+
+        assertEquals(listOf("Tugas 1", "Kuis 1"), gradebook.items.map { it.shortTitle })
+        assertEquals("Tugas Latihan Bab 3 Persamaan Kuadrat", gradebook.items.first().title)
+        assertEquals(setOf("t1"), row.missing)
+        assertEquals(0, row.scores["t1"])
+        assertEquals(0, row.scores["q1"])
+    }
+
+    @Test
+    fun `an older server without missing or label still decodes`() {
+        val gradebook = gson.fromJson(gradebookJson, GradebookDto::class.java).toDomain()
+
+        assertEquals(listOf(null, null), gradebook.items.map { it.label })
+        assertEquals(listOf("Ulangan", "Tugas Latihan"), gradebook.items.map { it.shortTitle })
+        assertEquals(listOf(emptySet<String>(), emptySet()), gradebook.rows.map { it.missing })
+    }
+
+    @Test
+    fun `a blank label falls back to the title`() {
+        val json = """{ "items": [ { "id": "t1", "kind": "ASSIGNMENT", "title": "Tugas Latihan", "label": " " } ], "rows": [] }"""
+
+        val item = gson.fromJson(json, GradebookDto::class.java).toDomain().items.single()
+
+        assertEquals(null, item.label)
+        assertEquals("Tugas Latihan", item.shortTitle)
+    }
+
+    @Test
+    fun `a padded label is trimmed so it is not shown twice`() {
+        val json = """{ "items": [ { "id": "t1", "kind": "ASSIGNMENT", "title": "Tugas Latihan", "label": " Tugas 1 " } ], "rows": [] }"""
+
+        assertEquals("Tugas 1", decode(json).items.single().label)
+    }
+
+    @Test
+    fun `score and missing flag come from the same entry`() {
+        val json = """
+            {
+              "items": [ { "id": "", "kind": "ASSIGNMENT", "title": "Tanpa id" }, { "id": "t1", "kind": "ASSIGNMENT", "title": "Tugas" } ],
+              "rows": [
+                {
+                  "member": { "id": "u-1", "name": "Ann", "nisn": "1", "image": null },
+                  "scores": [
+                    { "score": 0, "missing": true },
+                    { "itemId": "t1", "score": 0, "missing": true },
+                    { "itemId": "t1", "score": null, "missing": false }
+                  ],
+                  "average": null
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val row = decode(json).rows.single()
+
+        // A score without an itemId keys as "" in both lookups, like its item's id does.
+        assertEquals(0, row.scores[""])
+        assertEquals(setOf(""), row.missing)
+        // A repeated itemId keeps its last entry for the score and the flag alike.
+        assertEquals(null, row.scores["t1"])
+    }
+
+    private fun decode(json: String) = gson.fromJson(json, GradebookDto::class.java).toDomain()
+
+    @Test
     fun `progress rows read their student ref off member too`() {
         val json = """
             {
