@@ -5,6 +5,7 @@ import com.android.feature.lms.FakeLmsRepository
 import com.android.feature.lms.LONG_PAST
 import com.android.feature.lms.assignmentDetail
 import com.android.feature.lms.attachment
+import com.android.feature.lms.data.repository.LmsErrors
 import com.android.feature.lms.domain.model.AssignmentDetail
 import com.android.feature.lms.domain.model.SubmissionFileType
 import com.android.feature.lms.domain.model.SubmissionStatus
@@ -233,7 +234,7 @@ class AssignmentDetailViewModelTest {
     fun `a rejected save says so and leaves the draft where it is`() = runTest {
         val vm = loaded()
         val effects = record(vm.effect)
-        repository.saveTextAnswer = { Resource.Error("Tenggat tugas sudah lewat (saveText E-160004 400)") }
+        repository.saveTextAnswer = { Resource.Error("Tugas tidak dapat diubah (saveText E-160003 400)") }
 
         vm.onAnswerChange("Jawaban")
         vm.flushAnswer()
@@ -241,9 +242,79 @@ class AssignmentDetailViewModelTest {
 
         assertEquals("Jawaban", vm.uiState.value.answerDraft)
         assertEquals(
-            listOf(AssignmentDetailEffect.ShowToast("Tenggat tugas sudah lewat (saveText E-160004 400)")),
+            listOf(AssignmentDetailEffect.ShowToast("Tugas tidak dapat diubah (saveText E-160003 400)")),
             effects,
         )
+        assertFalse("only a closed deadline locks the form", vm.uiState.value.isClosedByServer)
+    }
+
+    // ---- a backend older than SG-237 closes a returned submission at the deadline ----
+
+    private val returnedPastDue = assignmentDetail(
+        dueDate = LONG_PAST,
+        submission = submission(status = SubmissionStatus.RETURNED),
+    )
+
+    private val deadlineClosed = "${LmsErrors.DEADLINE_CLOSED} (saveText E-160004 400)"
+
+    /**
+     * The app opens a returned submission past its deadline, as SG-237 allows. A school still on
+     * the old rule answers every write with E-160004, so the first refusal locks the form and says
+     * so once, rather than every autosave raising the same toast.
+     */
+    @Test
+    fun `a save refused for a closed deadline locks the form and says so once`() = runTest {
+        val vm = loaded(returnedPastDue)
+        val effects = record(vm.effect)
+        repository.saveTextAnswer = { Resource.Error(deadlineClosed) }
+
+        vm.onAnswerChange("Jawaban")
+        vm.flushAnswer()
+        advanceUntilIdle()
+        vm.onAnswerChange("Jawaban diperbaiki")
+        vm.flushAnswer()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isClosedByServer)
+        assertFalse(vm.uiState.value.isEditable)
+        assertTrue(vm.uiState.value.isDeadlineLocked)
+        assertEquals("the locked form sends nothing more", 1, repository.calls.count { it == "saveSubmissionText" })
+        assertEquals(listOf(AssignmentDetailEffect.ShowToast(LmsErrors.DEADLINE_CLOSED)), effects)
+    }
+
+    @Test
+    fun `an upload refused for a closed deadline locks the form`() = runTest {
+        val vm = loaded(returnedPastDue)
+        val effects = record(vm.effect)
+        repository.addFileAnswer = { Resource.Error("${LmsErrors.DEADLINE_CLOSED} (attach/file E-160004 400)") }
+
+        vm.pickFile(ByteArray(8), "jawaban.pdf", "image/jpg")
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isEditable)
+        assertTrue(vm.uiState.value.isDeadlineLocked)
+        assertEquals(listOf(AssignmentDetailEffect.ShowToast(LmsErrors.DEADLINE_CLOSED)), effects)
+    }
+
+    @Test
+    fun `a turn-in refused for a closed deadline locks the form instead of celebrating`() = runTest {
+        val vm = loaded(returnedPastDue)
+        val effects = record(vm.effect)
+        // An older server still takes the PATCH here (it raced the deadline), then refuses the turn-in.
+        repository.saveTextAnswer = { Resource.Success(submission(status = SubmissionStatus.RETURNED, textContent = it)) }
+        repository.submitAnswer = { Resource.Error("${LmsErrors.DEADLINE_CLOSED} (submit E-160004 400)") }
+
+        vm.onAnswerChange("Jawaban akhir")
+        vm.submit()
+        advanceUntilIdle()
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.calls.count { it == "submitSubmission" })
+        assertFalse(vm.uiState.value.isSubmitting)
+        assertTrue(vm.uiState.value.isDeadlineLocked)
+        assertEquals(SubmissionStatus.RETURNED, vm.uiState.value.status)
+        assertEquals(listOf(AssignmentDetailEffect.ShowToast(LmsErrors.DEADLINE_CLOSED)), effects)
     }
 
     // ---- who wins when a read lands on top of typing ----

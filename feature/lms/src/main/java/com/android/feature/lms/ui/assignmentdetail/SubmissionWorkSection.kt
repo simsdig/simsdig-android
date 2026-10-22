@@ -410,21 +410,22 @@ private fun ActionBlock(
                     Spacer(Modifier.width(8.dp))
                     Text(
                         text = when {
-                            uiState.status == SubmissionStatus.RETURNED -> "Kumpulkan Ulang"
-                            uiState.assignment?.isPastDue == true -> "Kumpulkan (Terlambat)"
+                            uiState.isResubmit -> "Kumpulkan Ulang"
+                            uiState.isLateSubmit -> "Kumpulkan (Terlambat)"
                             else -> "Kumpulkan"
                         },
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
-            if (uiState.assignment?.isPastDue == true) {
+            if (uiState.isLateSubmit) {
                 Spacer(Modifier.height(8.dp))
                 Note("Tenggat sudah lewat — pengumpulanmu akan ditandai terlambat.", Warning)
             }
         }
 
-        // Still a draft, but the clock closed the window: nothing the student does here can reopen it.
+        // Still editable by status, but the clock (or the server, refusing a write) closed the window:
+        // nothing the student does here can reopen it.
         uiState.isDeadlineLocked ->
             Note("Tenggat sudah berakhir dan tugas ini tidak menerima keterlambatan.", Error)
 

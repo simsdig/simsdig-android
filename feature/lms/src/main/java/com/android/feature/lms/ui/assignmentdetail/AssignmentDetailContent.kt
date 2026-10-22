@@ -176,6 +176,7 @@ private fun AssignmentBody(
         AssignmentHeaderCard(
             title = assignment.title,
             dueDate = assignment.dueDate,
+            isOverdue = assignment.isOverdue,
             points = assignment.points,
             status = assignment.submission?.status ?: SubmissionStatus.NOT_SUBMITTED,
         )
@@ -253,6 +254,7 @@ private fun AssignmentBody(
 private fun AssignmentHeaderCard(
     title: String,
     dueDate: String?,
+    isOverdue: Boolean,
     points: Int?,
     status: SubmissionStatus,
 ) {
@@ -299,7 +301,7 @@ private fun AssignmentHeaderCard(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val (deadlineText, deadlineColor, deadlineUrgent) = deadlineMeta(dueDate)
+                val (deadlineText, deadlineColor, deadlineUrgent) = deadlineMeta(dueDate, isOverdue)
                 MetaItem(Icons.Filled.Schedule, deadlineText, deadlineColor, emphasize = deadlineUrgent)
                 points?.let { MetaItem(Icons.Filled.Star, "$it poin") }
             }
@@ -387,15 +389,20 @@ private fun TeacherFeedback(feedback: String) {
 
 private data class DeadlineMeta(val text: String, val color: Color, val urgent: Boolean)
 
-/** Due-date reading: overdue red, today/tomorrow amber, a few days out neutral, then an absolute date. */
+/**
+ * Due-date reading: overdue red, today/tomorrow amber, a few days out neutral, then an absolute date.
+ * A past deadline reads "Terlambat" only when [isOverdue] agrees: a returned submission the teacher
+ * reopened shows its plain date instead, unless the hand-in that was returned was itself late.
+ */
 @Composable
-private fun deadlineMeta(rawDueDate: String?): DeadlineMeta {
+private fun deadlineMeta(rawDueDate: String?, isOverdue: Boolean): DeadlineMeta {
     val neutral = MaterialTheme.colorScheme.onSurfaceVariant
     val raw = rawDueDate?.takeIf { it.isNotBlank() } ?: return DeadlineMeta("Tanpa tenggat", neutral, false)
     val due = parseLocalDate(raw) ?: return DeadlineMeta("Tenggat ${formatDate(raw)}", neutral, false)
     val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), due)
     return when {
-        days < 0 -> DeadlineMeta("Terlambat", Error, true)
+        days < 0 && isOverdue -> DeadlineMeta("Terlambat", Error, true)
+        days < 0 -> DeadlineMeta("Tenggat ${formatDate(raw)}", neutral, false)
         days == 0L -> DeadlineMeta("Tenggat hari ini", Warning, true)
         days == 1L -> DeadlineMeta("Tenggat besok", Warning, true)
         else -> DeadlineMeta("Tenggat ${formatDate(raw)}", neutral, false)

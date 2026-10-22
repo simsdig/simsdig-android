@@ -111,6 +111,7 @@ fun AssignmentDto.toDomain(): Assignment = Assignment(
     status = SubmissionStatus.fromString(mySubmission?.status ?: submissionStatus),
     topicId = topicId,
     order = order ?: 0,
+    submittedAt = mySubmission?.submittedAt,
 )
 
 fun TopicDto.toDomain(): Topic = Topic(
