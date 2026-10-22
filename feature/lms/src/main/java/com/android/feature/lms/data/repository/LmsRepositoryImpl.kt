@@ -4,6 +4,7 @@ import android.util.Log
 import com.android.core.assessment.data.toDomainOrNull
 import com.android.core.assessment.model.AppSwitchResult
 import com.android.core.common.Resource
+import com.android.core.common.error.ApiErrorCode
 import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.question.data.QuestionMappers
 import com.android.core.question.model.AnswerResponse
@@ -455,7 +456,8 @@ class LmsRepositoryImpl(
      * Log the failed step (HTTP code + raw body) and build a user message. The envelope's
      * `errors[0]` is the specific one — it carries the stable `E-<dd><nnnn>` code (assignment
      * domain block is `E-16xxxx`) and the field-level message — so it wins over the generic
-     * top-level `message`. The failing [step] and both codes are appended for triage.
+     * top-level `message`. The failing [step] and both codes are appended for triage. A closed
+     * deadline reads as [LmsErrors.DEADLINE_CLOSED] instead, so the screen can lock on it.
      */
     private fun stepError(step: String, response: Response<*>, fallback: String): String {
         val httpCode = response.code()
@@ -465,7 +467,11 @@ class LmsRepositoryImpl(
         val envelope = ApiErrorEnvelope.parse(raw)
         val firstError = envelope.errors.firstOrNull()
         val errorCode = firstError?.code
-        val serverMsg = firstError?.message ?: envelope.message
+        val serverMsg = if (ApiErrorCode.matches(errorCode, LmsErrors.DEADLINE_CLOSED_CODE)) {
+            LmsErrors.DEADLINE_CLOSED
+        } else {
+            firstError?.message ?: envelope.message
+        }
 
         if (errorCode != null) Log.e(TAG, "$step error code=$errorCode message=$serverMsg")
         val trace = listOfNotNull(step, errorCode, httpCode.toString()).joinToString(" ")

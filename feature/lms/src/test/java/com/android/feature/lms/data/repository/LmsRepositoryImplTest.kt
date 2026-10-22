@@ -537,11 +537,38 @@ class LmsRepositoryImplTest {
     @Test
     fun `a refused turn-in quotes the specific error and traces the step`() = runTest {
         coEvery { api.submitSubmission("submission-1") } returns
-            errorResponse(400, errorEnvelope(code = "E-160004", message = "Tenggat tugas sudah lewat"))
+            errorResponse(400, errorEnvelope(code = "E-160003", message = "Tugas tidak dapat diubah"))
 
         val result = repository.submitSubmission("submission-1")
 
-        assertEquals("Tenggat tugas sudah lewat (submit E-160004 400)", (result as Resource.Error).message)
+        assertEquals("Tugas tidak dapat diubah (submit E-160003 400)", (result as Resource.Error).message)
+    }
+
+    /**
+     * E-160004 is the one refusal the screen acts on: a backend older than SG-237 still closes a
+     * returned submission at the deadline. It reaches the ViewModel as the fixed message it can
+     * recognise, with the usual trace kept for triage.
+     */
+    @Test
+    fun `a write refused for a closed deadline reads as the fixed deadline message`() = runTest {
+        coEvery { api.updateSubmission("submission-1", any()) } returns
+            errorResponse(400, errorEnvelope(code = "E-160004", message = "Tenggat telah berakhir"))
+
+        val result = repository.saveSubmissionText("submission-1", "<p>Jawaban</p>")
+
+        val message = (result as Resource.Error).message
+        assertEquals("${LmsErrors.DEADLINE_CLOSED} (saveText E-160004 400)", message)
+        assertTrue(LmsErrors.isDeadlineClosed(message))
+    }
+
+    @Test
+    fun `a closed deadline is recognised in the CR-prefixed form too`() = runTest {
+        coEvery { api.addSubmissionAttachment("submission-1", any()) } returns
+            errorResponse(400, errorEnvelope(code = "CR-160004", message = "Tenggat telah berakhir"))
+
+        val result = repository.addSubmissionLink("submission-1", "https://drive.test/x")
+
+        assertTrue(LmsErrors.isDeadlineClosed((result as Resource.Error).message))
     }
 
     /** A read goes through `ApiErrorEnvelope.displayMessage` instead — same envelope, no step trace. */

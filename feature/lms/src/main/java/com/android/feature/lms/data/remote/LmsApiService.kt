@@ -103,7 +103,8 @@ interface LmsApiService {
     ): Response<LmsObjectResponse<AssignmentSubmissionDto>>
 
     // The student's written answer. Only `textContent` is patchable, and only while the submission is
-    // DRAFT/RETURNED and the deadline is still open — otherwise 400 (E-160003 / E-160004).
+    // DRAFT/RETURNED and its window is open — otherwise 400 (E-160003 / E-160004). Since SG-237 a
+    // RETURNED submission stays open past the deadline; a DRAFT closes there unless allowLate.
     @PATCH("api/assignment-submissions/{submissionId}")
     suspend fun updateSubmission(
         @Path("submissionId") submissionId: String,
@@ -123,6 +124,8 @@ interface LmsApiService {
     @DELETE("api/submission-attachments/{attachmentId}")
     suspend fun deleteSubmissionAttachment(@Path("attachmentId") attachmentId: String): Response<Unit>
 
+    // Same window as the PATCH above (E-160004 when closed). Stored LATE past the deadline, and on a
+    // resubmit after a return only when the returned hand-in was itself late.
     @POST("api/assignment-submissions/{submissionId}/submit")
     suspend fun submitSubmission(
         @Path("submissionId") submissionId: String,

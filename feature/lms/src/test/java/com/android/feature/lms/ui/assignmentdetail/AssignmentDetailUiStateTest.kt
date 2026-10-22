@@ -119,16 +119,85 @@ class AssignmentDetailUiStateTest {
         assertTrue(state.isLateSubmit)
     }
 
+    /** The return leaves the returned hand-in's time in submittedAt, and the resubmit keeps its lateness. */
     @Test
-    fun `resubmitting a returned submission past its deadline is not announced as late`() {
+    fun `resubmitting an on-time hand-in the teacher returned is not announced as late`() {
         val state = AssignmentDetailUiState(
             assignment = assignmentDetail(
                 dueDate = LONG_PAST,
-                submission = submission(status = SubmissionStatus.RETURNED),
+                submission = submission(status = SubmissionStatus.RETURNED, submittedAt = BEFORE_LONG_PAST),
             ),
         )
 
-        assertFalse("the server keeps the returned hand-in's own lateness", state.isLateSubmit)
+        assertTrue(state.isEditable)
+        assertFalse(state.isLateSubmit)
+    }
+
+    @Test
+    fun `resubmitting a late hand-in the teacher returned is announced as late`() {
+        val state = AssignmentDetailUiState(
+            assignment = assignmentDetail(
+                dueDate = LONG_PAST,
+                submission = submission(status = SubmissionStatus.RETURNED, submittedAt = AFTER_LONG_PAST),
+            ),
+        )
+
+        assertTrue(state.isEditable)
+        assertTrue("the server stores it LATE again", state.isLateSubmit)
+    }
+
+    @Test
+    fun `a graded submission past its deadline is not announced as late`() {
+        val state = AssignmentDetailUiState(
+            assignment = assignmentDetail(
+                dueDate = LONG_PAST,
+                allowLate = true,
+                submission = submission(status = SubmissionStatus.GRADED, submittedAt = AFTER_LONG_PAST),
+            ),
+        )
+
+        assertFalse("there is nothing left to turn in", state.isLateSubmit)
+    }
+
+    @Test
+    fun `a draft locked by the deadline is not announced as late`() {
+        val state = AssignmentDetailUiState(
+            assignment = assignmentDetail(dueDate = LONG_PAST, submission = submission(status = SubmissionStatus.DRAFT)),
+        )
+
+        assertFalse(state.isLateSubmit)
+    }
+
+    // ---- isResubmit ----
+
+    @Test
+    fun `only a returned submission is turned in again as a resubmit`() {
+        fun stateWith(status: SubmissionStatus) =
+            AssignmentDetailUiState(assignment = assignmentDetail(submission = submission(status = status)))
+
+        assertTrue(stateWith(SubmissionStatus.RETURNED).isResubmit)
+        assertFalse(stateWith(SubmissionStatus.DRAFT).isResubmit)
+        assertFalse(AssignmentDetailUiState(assignment = assignmentDetail()).isResubmit)
+    }
+
+    // ---- isClosedByServer: an older backend closed the window the app read as open ----
+
+    @Test
+    fun `a window the server closed locks the form and calls out the deadline`() {
+        val open = AssignmentDetailUiState(
+            assignment = assignmentDetail(
+                dueDate = LONG_PAST,
+                submission = submission(status = SubmissionStatus.RETURNED, submittedAt = BEFORE_LONG_PAST),
+            ),
+            answerDraft = "Jawaban",
+        )
+        val closed = open.copy(isClosedByServer = true)
+
+        assertTrue(open.isEditable)
+        assertFalse(closed.isEditable)
+        assertFalse(closed.canSubmit)
+        assertFalse(closed.canAddAttachment)
+        assertTrue(closed.isDeadlineLocked)
     }
 
     @Test
@@ -269,5 +338,11 @@ class AssignmentDetailUiStateTest {
         )
 
         assertEquals(listOf("jawaban-1"), state.attachments.map { it.id })
+    }
+
+    private companion object {
+        /** Either side of `LONG_PAST`, for a returned hand-in that was on time or late. */
+        const val BEFORE_LONG_PAST = "2019-12-31T00:00:00Z"
+        const val AFTER_LONG_PAST = "2020-01-02T00:00:00Z"
     }
 }

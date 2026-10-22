@@ -632,8 +632,10 @@ private fun ClassworkRow(
                 is ClassworkItem.QuizWork -> item.quiz.dueAt
                 is ClassworkItem.MaterialWork -> null
             }
+            // A returned tugas the teacher reopened is not overdue; anything else keeps the plain rule.
+            val isOverdue = (item as? ClassworkItem.AssignmentWork)?.assignment?.isOverdue ?: true
             dueDate?.takeIf { it.isNotBlank() }?.let {
-                val deadline = deadlineLabel(it, isTeacher = isTeacher)
+                val deadline = deadlineLabel(it, isTeacher = isTeacher, isOverdue = isOverdue)
                 Text(
                     text = deadline.text,
                     style = MaterialTheme.typography.labelSmall,
@@ -668,16 +670,18 @@ private data class DeadlineLabel(val text: String, val color: Color)
  * Deadline reading — mirrors iOS's `ClassworkRow.deadline(_:)`/`neutralDeadline(_:)`: a student
  * gets an urgency-tinted relative label (overdue red, today/tomorrow amber, a few days out
  * neutral, then an absolute date once far enough away). A teacher always gets the neutral absolute
- * date — lateness is a per-student fact, never "Terlambat", never urgency-tinted for them.
+ * date — lateness is a per-student fact, never "Terlambat", never urgency-tinted for them. A past
+ * deadline reads "Terlambat" only when [isOverdue] agrees, which a reopened returned tugas does not.
  */
 @Composable
-private fun deadlineLabel(rawDueDate: String, isTeacher: Boolean): DeadlineLabel {
+private fun deadlineLabel(rawDueDate: String, isTeacher: Boolean, isOverdue: Boolean): DeadlineLabel {
     val neutral = DeadlineLabel("Tenggat ${formatDate(rawDueDate)}", MaterialTheme.colorScheme.onSurfaceVariant)
     if (isTeacher) return neutral
     val due = parseLocalDate(rawDueDate) ?: return neutral
     val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), due)
     return when {
-        days < 0 -> DeadlineLabel("Terlambat", Error)
+        days < 0 && isOverdue -> DeadlineLabel("Terlambat", Error)
+        days < 0 -> neutral
         days == 0L -> DeadlineLabel("Tenggat: hari ini", Warning)
         days == 1L -> DeadlineLabel("Tenggat: besok", Warning)
         days in 2..6 -> DeadlineLabel("Tenggat: $days hari lagi", MaterialTheme.colorScheme.onSurfaceVariant)

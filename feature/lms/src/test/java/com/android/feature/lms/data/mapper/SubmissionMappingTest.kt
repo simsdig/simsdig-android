@@ -78,14 +78,35 @@ class SubmissionMappingTest {
         )
     }
 
+    /** A return leaves the hand-in time in place, and the list's "Terlambat" label reads it. */
+    @Test
+    fun `list item carries the hand-in time off mySubmission`() {
+        val json = """
+            {
+              "id": "a1",
+              "title": "Tugas",
+              "status": "PUBLISHED",
+              "order": 0,
+              "dueAt": "2026-07-30T16:00:00.000Z",
+              "mySubmission": { "id": "s1", "status": "RETURNED", "score": null, "submittedAt": "2026-07-29T09:12:00.000Z" }
+            }
+        """.trimIndent()
+
+        val item = gson.fromJson(json, AssignmentDto::class.java).toDomain()
+
+        assertEquals(SubmissionStatus.RETURNED, item.status)
+        assertEquals("2026-07-29T09:12:00.000Z", item.submittedAt)
+        assertEquals("handed in before the deadline, so the return reopened it on time", false, item.isOverdue)
+    }
+
     @Test
     fun `list item with no submission falls back to not submitted`() {
         val json = """{"id":"a1","title":"Tugas","status":"PUBLISHED","order":0,"mySubmission":null}"""
 
-        assertEquals(
-            SubmissionStatus.NOT_SUBMITTED,
-            gson.fromJson(json, AssignmentDto::class.java).toDomain().status,
-        )
+        val item = gson.fromJson(json, AssignmentDto::class.java).toDomain()
+
+        assertEquals(SubmissionStatus.NOT_SUBMITTED, item.status)
+        assertNull(item.submittedAt)
     }
 
     @Test

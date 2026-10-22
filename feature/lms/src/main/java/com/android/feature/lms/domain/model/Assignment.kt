@@ -38,7 +38,13 @@ data class Assignment(
     val status: SubmissionStatus,
     val topicId: String?,   // null = ungrouped ("#") feed; resolved to a title via the course's Topic list
     val order: Int,         // sequence within its topic (or the ungrouped feed) — not a global course order
-)
+    /** When the student's own hand-in was last turned in, off `mySubmission`. A return leaves it set. */
+    val submittedAt: String? = null,
+) {
+    /** What the deadline label reads as missed. See [isLateAgainstDeadline]. */
+    val isOverdue: Boolean
+        get() = isLateAgainstDeadline(dueDate, status, submittedAt)
+}
 
 data class AssignmentDetail(
     val id: String,
@@ -55,15 +61,28 @@ data class AssignmentDetail(
         get() = dueDate?.let { isDeadlinePassed(it) } ?: false
 
     /**
-     * Whether the draft may still be edited (answer text, attachments) and turned in. Mirrors the
-     * server's `assertDeadlineOpen`: past the deadline, only an assignment that accepts late work
-     * stays open.
+     * Whether the student's work may still be edited (answer text, attachments) and turned in, as far
+     * as the clock goes. Mirrors the server's `resolveSubmissionWindow`, which `assertDeadlineOpen`
+     * and submit both read (SG-237): a teacher's return reopens that one submission whatever the
+     * deadline says, otherwise past the deadline only an assignment that accepts late work stays open.
+     * The status gate (DRAFT/RETURNED only) is [SubmissionStatus.isEditable], checked separately.
      */
-    val isWindowOpen: Boolean
-        get() = !isPastDue || allowLate
+    val isOpenForSubmission: Boolean
+        get() = submission?.status == SubmissionStatus.RETURNED || !isPastDue || allowLate
 
     /**
-     * Whether a turn-in may be withdrawn back to DRAFT. Strictly narrower than [isWindowOpen]: the
+     * Whether a hand-in made now counts as late, and what the deadline label reads as missed.
+     * See [isLateAgainstDeadline].
+     */
+    val isOverdue: Boolean
+        get() = isLateAgainstDeadline(
+            dueDate = dueDate,
+            status = submission?.status ?: SubmissionStatus.NOT_SUBMITTED,
+            submittedAt = submission?.submittedAt,
+        )
+
+    /**
+     * Whether a turn-in may be withdrawn back to DRAFT. Strictly narrower than [isOpenForSubmission]: the
      * server allows it for SUBMITTED only — never LATE (which is past due by definition), never once
      * graded or returned — and closes it at `dueAt` even when late submissions are accepted.
      */
@@ -92,16 +111,36 @@ data class Submission(
 }
 
 /**
+ * Whether a hand-in in [status] counts as late against [dueDate], the way the server's submit decides
+ * it. Past the deadline it is late, with one exception: a teacher's return reopens the submission,
+ * and the resubmit keeps only the lateness of the hand-in that was returned. The return leaves that
+ * hand-in's time in [submittedAt], so a RETURNED submission is late only when [submittedAt] is after
+ * [dueDate]. An unreadable date on either side reads as not late, leaving the server the final say.
+ */
+internal fun isLateAgainstDeadline(dueDate: String?, status: SubmissionStatus, submittedAt: String?): Boolean {
+    val deadline = dueDate?.let(::parseDeadline) ?: return false
+    if (status != SubmissionStatus.RETURNED) return Instant.now().isAfter(deadline)
+    val handedIn = submittedAt?.let(::parseTimestamp) ?: return false
+    return handedIn.isAfter(deadline)
+}
+
+/**
  * Whether an ISO-8601 deadline is already in the past. `dueAt` arrives as a UTC timestamp, so the
  * comparison is instant-precise; the offset-less and date-only forms are only tolerated so an
  * unexpected shape degrades to "not past due" (letting the server have the final say) rather than
  * locking the student out of a still-open assignment.
  */
 private fun isDeadlinePassed(raw: String): Boolean {
-    val deadline = runCatching { OffsetDateTime.parse(raw).toInstant() }
-        .recoverCatching { LocalDateTime.parse(raw).atZone(ZoneId.systemDefault()).toInstant() }
-        // A bare date is due at the end of that day, which is how "tenggat 5 Agustus" reads.
-        .recoverCatching { LocalDate.parse(raw).plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant() }
-        .getOrNull() ?: return false
+    val deadline = parseDeadline(raw) ?: return false
     return Instant.now().isAfter(deadline)
 }
+
+private fun parseDeadline(raw: String): Instant? =
+    parseTimestamp(raw)
+        // A bare date is due at the end of that day, which is how "tenggat 5 Agustus" reads.
+        ?: runCatching { LocalDate.parse(raw).plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant() }.getOrNull()
+
+private fun parseTimestamp(raw: String): Instant? =
+    runCatching { OffsetDateTime.parse(raw).toInstant() }
+        .recoverCatching { LocalDateTime.parse(raw).atZone(ZoneId.systemDefault()).toInstant() }
+        .getOrNull()

@@ -3,6 +3,7 @@ package com.android.feature.lms.ui.assignmentdetail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.feature.lms.data.repository.LmsErrors
 import com.android.feature.lms.domain.model.AssignmentDetail
 import com.android.feature.lms.domain.model.LmsAttachment
 import com.android.feature.lms.domain.model.Submission
@@ -125,7 +126,7 @@ class AssignmentDetailViewModel(
             val result = addSubmissionFile(submissionId, file)
             _uiState.update { it.copy(isUploadingAttachment = false) }
             val added = result.valueOrNull()
-            if (added != null) appendAttachment(added) else toast(result.message ?: "Gagal menambah lampiran")
+            if (added != null) appendAttachment(added) else fail(result.message ?: "Gagal menambah lampiran")
         }
     }
 
@@ -141,7 +142,7 @@ class AssignmentDetailViewModel(
             val result = addSubmissionLink(submissionId, url)
             _uiState.update { it.copy(isUploadingAttachment = false) }
             val added = result.valueOrNull()
-            if (added != null) appendAttachment(added) else toast(result.message ?: "Gagal menambah tautan")
+            if (added != null) appendAttachment(added) else fail(result.message ?: "Gagal menambah tautan")
         }
     }
 
@@ -162,7 +163,7 @@ class AssignmentDetailViewModel(
                     },
                 )
             }
-            if (result !is Resource.Success) toast(result.message ?: "Gagal menghapus lampiran")
+            if (result !is Resource.Success) fail(result.message ?: "Gagal menghapus lampiran")
         }
     }
 
@@ -192,7 +193,7 @@ class AssignmentDetailViewModel(
                 applySubmission(submitted)
                 _effect.trySend(AssignmentDetailEffect.Celebrate)
             } else {
-                toast(result.message ?: "Gagal mengumpulkan tugas")
+                fail(result.message ?: "Gagal mengumpulkan tugas")
             }
         }
     }
@@ -266,7 +267,7 @@ class AssignmentDetailViewModel(
 
         val saved = result.valueOrNull()
         if (saved == null) {
-            toast(result.message ?: "Gagal menyimpan jawaban")
+            fail(result.message ?: "Gagal menyimpan jawaban")
             return@withLock false
         }
         syncedAnswer = draft
@@ -285,7 +286,7 @@ class AssignmentDetailViewModel(
         val result = createSubmissionDraft(assignmentId)
         val draft = result.valueOrNull()
         if (draft == null) {
-            toast(result.message ?: "Gagal menyiapkan pengumpulan")
+            fail(result.message ?: "Gagal menyiapkan pengumpulan")
             return null
         }
         applySubmission(draft, keepDraft = true)
@@ -313,6 +314,19 @@ class AssignmentDetailViewModel(
                 answerDraft = if (keepDraft) state.answerDraft else fromServer,
             )
         }
+    }
+
+    /**
+     * A write the server refused. A closed deadline (E-160004) is not a one-off failure: an older
+     * school backend still closes a RETURNED submission at the deadline, so the form locks and says
+     * so once, rather than letting every autosave raise the same toast again.
+     */
+    private fun fail(message: String) {
+        if (!LmsErrors.isDeadlineClosed(message)) return toast(message)
+        if (_uiState.value.isClosedByServer) return
+        autosaveTimer?.cancel()
+        _uiState.update { it.copy(isClosedByServer = true) }
+        toast(LmsErrors.DEADLINE_CLOSED)
     }
 
     private fun toast(message: String) {
