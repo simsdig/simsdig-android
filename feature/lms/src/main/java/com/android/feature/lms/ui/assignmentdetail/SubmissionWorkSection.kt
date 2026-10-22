@@ -411,14 +411,14 @@ private fun ActionBlock(
                     Text(
                         text = when {
                             uiState.status == SubmissionStatus.RETURNED -> "Kumpulkan Ulang"
-                            uiState.assignment?.isPastDue == true -> "Kumpulkan (Terlambat)"
+                            uiState.isLateSubmit -> "Kumpulkan (Terlambat)"
                             else -> "Kumpulkan"
                         },
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
-            if (uiState.assignment?.isPastDue == true) {
+            if (uiState.isLateSubmit) {
                 Spacer(Modifier.height(8.dp))
                 Note("Tenggat sudah lewat — pengumpulanmu akan ditandai terlambat.", Warning)
             }

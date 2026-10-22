@@ -16,8 +16,9 @@ import org.junit.Test
  *
  * Every gate here is two independent conditions the server enforces separately — the submission's
  * status and the assignment's deadline window — so a state that satisfies one is deliberately not
- * enough. The deadline arithmetic underneath is already pinned by `AssignmentWindowTest`; this is
- * the layer that turns it into buttons.
+ * enough. The one exception is RETURNED: a teacher's return reopens that submission whatever the
+ * clock says. The deadline arithmetic underneath is already pinned by `AssignmentWindowTest`; this
+ * is the layer that turns it into buttons.
  */
 class AssignmentDetailUiStateTest {
 
@@ -56,16 +57,83 @@ class AssignmentDetailUiStateTest {
     }
 
     @Test
-    fun `late work reopens the window a returned submission can still use`() {
+    fun `late work reopens the window a draft past its deadline can still use`() {
         val state = AssignmentDetailUiState(
             assignment = assignmentDetail(
                 dueDate = LONG_PAST,
                 allowLate = true,
-                submission = submission(status = SubmissionStatus.RETURNED),
+                submission = submission(status = SubmissionStatus.DRAFT),
             ),
         )
 
         assertTrue(state.isEditable)
+    }
+
+    // ---- RETURNED: the teacher's return reopens it, whatever the clock says ----
+
+    @Test
+    fun `a returned submission past its deadline stays editable with late work off`() {
+        val state = AssignmentDetailUiState(
+            assignment = assignmentDetail(
+                dueDate = LONG_PAST,
+                allowLate = false,
+                submission = submission(status = SubmissionStatus.RETURNED),
+            ),
+            answerDraft = "Jawaban yang sudah diperbaiki",
+        )
+
+        assertTrue(state.isEditable)
+        assertTrue("the resubmit is offered", state.canSubmit)
+        assertTrue(state.canAddAttachment)
+        assertFalse("the deadline lock is for drafts, not for a return", state.isDeadlineLocked)
+    }
+
+    @Test
+    fun `a draft past its deadline with late work off stays locked`() {
+        val state = AssignmentDetailUiState(
+            assignment = assignmentDetail(
+                dueDate = LONG_PAST,
+                allowLate = false,
+                submission = submission(status = SubmissionStatus.DRAFT),
+            ),
+            answerDraft = "Jawaban",
+        )
+
+        assertFalse(state.isEditable)
+        assertFalse(state.canSubmit)
+        assertTrue(state.isDeadlineLocked)
+    }
+
+    // ---- isLateSubmit ----
+
+    @Test
+    fun `turning in a draft past its deadline is announced as late`() {
+        val state = AssignmentDetailUiState(
+            assignment = assignmentDetail(
+                dueDate = LONG_PAST,
+                allowLate = true,
+                submission = submission(status = SubmissionStatus.DRAFT),
+            ),
+        )
+
+        assertTrue(state.isLateSubmit)
+    }
+
+    @Test
+    fun `resubmitting a returned submission past its deadline is not announced as late`() {
+        val state = AssignmentDetailUiState(
+            assignment = assignmentDetail(
+                dueDate = LONG_PAST,
+                submission = submission(status = SubmissionStatus.RETURNED),
+            ),
+        )
+
+        assertFalse("the server keeps the returned hand-in's own lateness", state.isLateSubmit)
+    }
+
+    @Test
+    fun `turning in before the deadline is not late`() {
+        assertFalse(AssignmentDetailUiState(assignment = assignmentDetail()).isLateSubmit)
     }
 
     // ---- canSubmit ----

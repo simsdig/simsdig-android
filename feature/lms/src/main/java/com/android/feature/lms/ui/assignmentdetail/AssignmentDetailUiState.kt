@@ -28,9 +28,11 @@ data class AssignmentDetailUiState(
     /**
      * Whether the student may still change their work. Two independent gates, both enforced server-
      * side: the submission's status (DRAFT/RETURNED only) and the assignment's deadline window.
+     * A teacher's return reopens that one submission, so RETURNED skips the window: past the
+     * deadline, with late work off, or on a closed assignment, it can still be resubmitted.
      */
     val isEditable: Boolean
-        get() = status.isEditable && assignment?.isWindowOpen == true
+        get() = status.isEditable && assignment != null && (isReturned || assignment.isWindowOpen)
 
     /** A turn-in needs something to turn in — the server accepts an empty one, a student rarely means it. */
     val canSubmit: Boolean
@@ -42,9 +44,22 @@ data class AssignmentDetailUiState(
     val canUnsubmit: Boolean
         get() = assignment?.canUnsubmit == true && !isBusy
 
-    /** Locked out by the clock rather than by status — worth saying out loud, it is not recoverable. */
+    /**
+     * Locked out by the clock rather than by status — worth saying out loud, it is not recoverable.
+     * Never true for RETURNED, which the clock does not lock.
+     */
     val isDeadlineLocked: Boolean
-        get() = status.isEditable && assignment?.isWindowOpen == false
+        get() = status.isEditable && !isReturned && assignment?.isWindowOpen == false
+
+    /**
+     * Whether turning in now counts as late. A resubmit after a return is not judged by the clock:
+     * the server keeps it SUBMITTED, or LATE only when the returned hand-in already was.
+     */
+    val isLateSubmit: Boolean
+        get() = !isReturned && assignment?.isPastDue == true
+
+    private val isReturned: Boolean
+        get() = status == SubmissionStatus.RETURNED
 
     private val isBusy: Boolean
         get() = isSubmitting || isUploadingAttachment
