@@ -40,10 +40,6 @@ import com.android.feature.calendar.ui.util.CalendarFormat
 import java.time.LocalDate
 import java.time.YearMonth
 
-/**
- * Figma "Card / Month": the month title with "Hari ini" and the two carets, the Monday-first
- * weekday row, the weeks of [month], and the legend.
- */
 @Composable
 internal fun MonthCalendarCard(
     month: YearMonth,
@@ -129,8 +125,7 @@ private fun WeekdayRow() {
             .heightIn(min = WEEKDAY_ROW_HEIGHT),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // A seventh of the card is narrow: at the largest font "Kam" would break across two lines,
-        // so the label shrinks just enough to stay on one instead.
+        // At the largest font "Kam" would break across two lines, so the label shrinks to stay on one.
         CalendarFormat.weekdayHeaders.forEach { label ->
             Text(
                 text = label,
@@ -145,11 +140,6 @@ private fun WeekdayRow() {
     }
 }
 
-/**
- * Figma "Calendar / Day": a 40dp circle, brand/primary when selected and the number in brand when
- * it is today, then one 6dp dot per kind on the date. The circle grows with the font rather than
- * clipping the number.
- */
 @Composable
 private fun DayCell(
     date: LocalDate,
@@ -236,13 +226,9 @@ private val DAY_CIRCLE_SIZE = 40.dp
 private val MARKER_SIZE = 6.dp
 private val LEGEND_DOT_GAP = 6.dp
 
-/** How far a weekday label may shrink to stay on one line; scaled by the font size like any sp. */
 private val WEEKDAY_MIN_FONT_SIZE = 8.sp
 
-/**
- * A square at least [min] on a side and as large as its content, so the circle drawn on it stays a
- * circle when a large font makes the number taller than 40dp.
- */
+/** At least [min] on a side so the circle stays a circle when a large font makes the number taller. */
 private fun Modifier.squareAtLeast(min: Dp): Modifier = layout { measurable, constraints ->
     val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
     val side = maxOf(min.roundToPx(), placeable.width, placeable.height)

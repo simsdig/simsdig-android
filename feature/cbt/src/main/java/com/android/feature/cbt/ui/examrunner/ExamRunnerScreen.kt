@@ -49,10 +49,6 @@ import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 import java.util.function.Consumer
 
-/* The runner's two confirmations are the only dialogs a student meets mid-exam, and M3's defaults
- * pull `surfaceContainerHigh` — a tone this app's scheme never defines — so they arrived in baseline
- * Material colors next to the runner's own palette. These put them back on the design system. */
-
 @Composable
 private fun DialogTitle(text: String) {
     Text(
@@ -87,22 +83,13 @@ fun ExamRunnerScreen(
     var showFinishConfirm by remember { mutableStateOf(false) }
     val activity = LocalActivity.current
 
-    // Location permission (AND-53) is asked for once here and gates nothing: CR-706 makes location
-    // advisory on every surface, so this now behaves like the camera/mic proctoring further down —
-    // granted, it feeds the five-minute position report; refused, the report simply skips its ticks
-    // and the exam is sat exactly as any other. It used to hold the whole runner hostage and
-    // navigate a refusing student back out.
+    // Location is advisory (AND-53, CR-706): a refusal must not block or exit the exam.
     LocationPermissionRequest(onPermissionResult = {}) {
         LaunchedEffect(examId, attemptId) {
             viewModel.start(examId = examId, attemptId = attemptId)
         }
 
-        // The whole lockdown hangs off the exam's own enforceIntegrity flag (AND-59): an exam
-        // without it is sat like any other screen in the app, screenshots included. When it is on,
-        // the restrictions apply only while an attempt is actually being sat — not during
-        // loading/error, and released the instant it's locked or the student taps finish: pinning
-        // is what makes the phone feel seized, so it comes off as soon as answering is over rather
-        // than waiting for the server. The screen itself stays put — only the mode changes.
+        // Lockdown only while an attempt is being sat, and only if enforceIntegrity (AND-59). Release it the instant answering ends, not when the server answers.
         val examActive = !uiState.isLoading && uiState.error == null && !uiState.isLocked
         val integrityActive = uiState.integrityActive
         AssessmentLockdownEffect(
@@ -111,10 +98,6 @@ fun ExamRunnerScreen(
             lockTaskRequest = uiState.lockTaskRequest,
         )
 
-        // Screen-recording detection (AND-65), API 35+ only and window-bound, which is why it sits
-        // here rather than in DeviceIntegrityChecker with the rest of the monitoring. Below 35 no
-        // detection is possible at all and FLAG_SECURE above stays the only defence — it does black
-        // the recording out, so what's added here is the *knowing*, and with it the evidence row.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             DisposableEffect(integrityActive, activity) {
                 val windowManager = activity?.windowManager
@@ -125,8 +108,6 @@ fun ExamRunnerScreen(
                         viewModel.onScreenRecordingDetected()
                     }
                 }
-                // Swallowed the same way setAssessmentLockTask swallows its own: a device that refuses
-                // the callback should cost the student nothing.
                 val registered = runCatching {
                     windowManager.addScreenRecordingCallback(activity.mainExecutor, callback)
                 }.isSuccess
@@ -137,10 +118,7 @@ fun ExamRunnerScreen(
             }
         }
 
-        // Webcam/microphone proctoring capture (AND-52) — both headless (no preview UI), gated the
-        // same way the lock-down effects above are. Camera additionally requires the exam's own
-        // cameraMode to allow it; microphone capture is independent of cameraMode, gated purely by the
-        // committee's mute/unmute toggle polled into uiState.micUnmuted.
+        // Headless capture (AND-52). Mic is gated by the committee's unmute toggle, not by cameraMode.
         ExamCameraCapture(
             active = examActive && uiState.cameraMode != ExamCameraMode.OFF,
             onFrameCaptured = viewModel::onCameraFrameCaptured,
@@ -151,11 +129,8 @@ fun ExamRunnerScreen(
             onChunkCaptured = viewModel::onAudioChunkCaptured,
         )
 
-        // The runner is the sole foreground destination while an attempt is being sat (the exit/finish
-        // dialogs above are the only other UI, and both stay on this same screen), so an ON_STOP here
-        // means the student actually left the app (AND-51) rather than just navigated in-graph.
-        // ON_START closes the "one violation per leave" window (AND-59); the lockdown above re-arms
-        // itself on the same event.
+        // The runner is the only foreground screen, so ON_STOP means the student left the app (AND-51).
+        // ON_START closes the one-violation-per-leave window (AND-59).
         AppLeaveObserver(onLeave = viewModel::onAppBackgrounded, onReturn = viewModel::onAppForegrounded)
 
         LaunchedEffect(Unit) {
@@ -163,9 +138,6 @@ fun ExamRunnerScreen(
                 when (effect) {
                     is ExamRunnerEffect.NavigateToResult -> {
                         showFinishConfirm = false
-                        // Clears Detail/Start too, not just Runner — their exam/attempt status is now
-                        // stale, so backing out of the result screen should land straight on the list
-                        // (which refreshes itself on resume) rather than through screens showing old data.
                         navController.navigate(CbtRoutes.examResult(effect.examId, effect.attemptId, effect.locked)) {
                             popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
                         }
@@ -173,20 +145,12 @@ fun ExamRunnerScreen(
 
                     is ExamRunnerEffect.AttemptUnreachable -> {
                         showFinishConfirm = false
-                        // The mapped refusal verbatim, code suffix included (AND-95): "reset by the
-                        // committee" and "no longer on this exam" send the student to different
-                        // people, so the screen must not flatten them into one sentence.
                         ToastManager.showToast(
                             message = effect.message,
                             type = ToastType.WARNING,
                             durationMs = 8000L,
                             vibrate = true,
                         )
-                        // Back to the exam's own page with no attempt of its own — which is what the
-                        // server now reports, so the CTA reads "Mulai Ujian" and a passcode exam asks
-                        // for the passcode again. Clears Detail/Start on the way, exactly as the
-                        // result navigation does: their carried-over attempt id points at a row that
-                        // no longer exists.
                         navController.navigate(
                             CbtRoutes.examDetail(
                                 examId = effect.examId,
@@ -200,8 +164,6 @@ fun ExamRunnerScreen(
                     }
 
                     is ExamRunnerEffect.ShowIntegrityBlocked ->
-                        // Longer still than the warning below, and an error rather than a warning:
-                        // this one ends the attempt instead of counting against it.
                         ToastManager.showToast(
                             message = effect.message,
                             type = ToastType.ERROR,
@@ -210,8 +172,6 @@ fun ExamRunnerScreen(
                         )
 
                     is ExamRunnerEffect.ShowAppSwitchWarning ->
-                        // Longer duration + a buzz: this needs to register even if the student's eyes
-                        // are on the question rather than the toast, unlike routine confirmations.
                         ToastManager.showToast(
                             message = effect.message,
                             type = ToastType.WARNING,
@@ -222,9 +182,6 @@ fun ExamRunnerScreen(
             }
         }
 
-        // A live exam is easy to back out of by accident (system gesture/button); confirm first rather
-        // than silently leaving the countdown running unattended. A locked/errored attempt has nothing
-        // left to lose, so back out immediately.
         val guardExit = !uiState.isLoading && uiState.error == null && !uiState.isLocked
         BackHandler(enabled = guardExit) { showExitConfirm = true }
 
@@ -301,8 +258,6 @@ fun ExamRunnerScreen(
         }
 
         val onBack: () -> Unit = { if (guardExit) showExitConfirm = true else navController.popBackStack() }
-        // Split screen keeps the runner started, so the leave observer never sees the other app
-        // beside the questions (SG-272).
         SplitScreenGuard(active = integrityActive, noun = "Ujian", onLeave = onBack, modifier = modifier) {
             ExamRunnerContent(
                 uiState = uiState,

@@ -61,8 +61,6 @@ class LetterListViewModel(
         syncPermissions()
     }
 
-    /** Re-fetches permissions from the server so access-gated UI (e.g. the create FAB) reflects
-     * any role/permission change without requiring the user to log out and back in. */
     private fun syncPermissions() {
         viewModelScope.launch {
             syncSessionUseCase()

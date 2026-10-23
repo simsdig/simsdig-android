@@ -33,13 +33,6 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.classroster.domain.model.SchoolClass
 
-/**
- * Bottom sheet to search + pick a single target class to move the selected students into.
- *
- * Everything lives inside a single [LazyColumn] rather than a [Column] wrapping a nested
- * [LazyColumn] — two independently scrollable containers inside a [ModalBottomSheet] fight over
- * the same drag gesture and flicker/jump when the sheet is dragged past its content height.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoveStudentsSheet(

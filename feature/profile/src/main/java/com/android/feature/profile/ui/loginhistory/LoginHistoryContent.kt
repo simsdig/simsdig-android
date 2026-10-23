@@ -57,10 +57,6 @@ import com.android.feature.profile.ui.components.SecurityRow
 import com.android.feature.profile.ui.components.TopBarGeneral
 import com.android.feature.profile.ui.security.SecurityFormat
 
-/**
- * Riwayat Masuk, stateless. One card, a row per successful sign-in: the device, then the method,
- * address and country, then the time. Reaching the last row asks for the next page.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoginHistoryContent(
@@ -106,9 +102,6 @@ fun LoginHistoryContent(
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
                 ) {
                     item { ProfileGroupHeader(title = "Masuk berhasil") }
-                    // One item per row, so a year of history is composed only as it scrolls into
-                    // view. Each row draws its own slice of the card: rounded top on the first,
-                    // rounded bottom on the last.
                     itemsIndexed(uiState.entries, key = { _, entry -> entry.id }) { index, entry ->
                         Column(
                             modifier = Modifier
@@ -154,9 +147,8 @@ private fun HistoryFooter(uiState: LoginHistoryUiState, onLoadMore: () -> Unit, 
         }
 
         uiState.hasMore -> {
-            // Composed only when the list has been scrolled to its end, which is the moment to ask.
-            // Keyed on the page, not the row count: a page that brought only rows already shown
-            // changes no count, and the next one would never be asked for.
+            // Keyed on the page, not the row count: a page of only already-shown rows changes no count
+            // and the next would never be asked for.
             LaunchedEffect(uiState.page) { onLoadMore() }
             Box(
                 Modifier
@@ -200,10 +192,8 @@ private fun cardSlice(isFirst: Boolean, isLast: Boolean) = RoundedCornerShape(
     bottomEnd = if (isLast) CARD_RADIUS else 0.dp,
 )
 
-/** The radius [com.android.feature.profile.ui.components.ProfileMenuGroup] draws its card with. */
 private val CARD_RADIUS = 12.dp
 
-/** The method's mark when there is one, so a passkey or a Google sign-in stands out; else the device. */
 private val LoginHistoryEntry.icon: ImageVector
     get() = when (method) {
         SignInMethod.PASSKEY -> Icons.Outlined.Fingerprint

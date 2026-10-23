@@ -6,10 +6,6 @@ import com.android.feature.jadwal.domain.repository.JadwalRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/**
- * Emits the caller's own timetable (see [JadwalRepository.getSchedules] for how it is scoped),
- * preceded by a [Resource.Loading] tick so the screen can show its loading state.
- */
 class GetSchedulesUseCase(
     private val repository: JadwalRepository,
 ) {

@@ -24,9 +24,6 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 
-/**
- * Loading Overlay - Overlay dengan loading indicator
- */
 @Composable
 fun LoadingOverlay(
     isLoading: Boolean,

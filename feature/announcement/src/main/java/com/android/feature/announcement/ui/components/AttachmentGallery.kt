@@ -15,10 +15,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.android.feature.announcement.domain.model.PostAttachment
 
-/**
- * Horizontal photo gallery for post attachments. Only PHOTO attachments with a
- * non-blank URL are shown. Tapping an image invokes [onImageClick] with its URL.
- */
 @Composable
 fun AttachmentGallery(
     attachments: List<PostAttachment>,

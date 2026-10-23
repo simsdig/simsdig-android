@@ -46,16 +46,8 @@ object AttendanceMapper {
     private const val TAG = "AttendanceMapper"
 
     /**
-     * A status this build knows, or null.
-     *
-     * Never throws and never guesses: a status the enum has no name for degrades to null here (and
-     * to [AttendanceOutcome.PENDING] on a record, which reads as "Belum Presensi"), so a server that
-     * adds or renames a value cannot take the screen down with it — the posture that let `PERMIT`
-     * give way to the seven statuses of SG-104 without the screen failing to load.
-     *
-     * The warning is the whole point of routing every call site through one function: a silent
-     * fallback would turn a contract change into a screen that quietly reports the wrong verdict, so
-     * the value the server actually sent goes in the log where it can be recognised.
+     * Never throws or guesses: an unknown status degrades to null (PENDING on a record), so a server that adds
+     * a value cannot break the screen. The raw value is logged.
      */
     private fun parseOutcome(raw: String?, source: String): AttendanceOutcome? {
         val parsed = AttendanceOutcome.fromString(raw)
@@ -74,8 +66,6 @@ object AttendanceMapper {
             photoKey = request.photoKey,
             note = request.note,
             clientRequestId = request.clientRequestId,
-            // Left out entirely on a live punch rather than sent as false: the server reads
-            // `occurredAt` only when `isOffline` is set, and a live punch has nothing to add.
             isOffline = true.takeIf { request.isOffline },
             occurredAt = request.occurredAt?.takeIf { request.isOffline },
             isClockChanged = true.takeIf { request.isOffline && request.isClockChanged }
@@ -110,8 +100,6 @@ object AttendanceMapper {
         val holiday = result.holiday?.toDomain()
         val slots = result.slots?.mapNotNull { it.toDomain() } ?: emptyList()
         if (slots.isEmpty()) {
-            // No slot is the server saying "nothing owed today" — a day with no schedule, a holiday
-            // the group follows, or no group at all. The holiday is the one of those it names.
             if (holiday != null) {
                 Log.i(TAG, "getConfig(): no slots because today is a holiday (${holiday.kind}: ${holiday.title})")
             } else {
@@ -129,11 +117,7 @@ object AttendanceMapper {
         )
     }
 
-    /**
-     * The object's presence is the signal — a holiday with a field missing still closed the day, so
-     * this never returns null. `title` is required by the contract; when a server breaks that, the
-     * notice names the kind rather than showing an empty line under "Libur".
-     */
+    /** Presence is the signal: a holiday with a field missing still closed the day, so this never returns null. */
     private fun AttendanceHolidayDto.toDomain(): AttendanceHoliday {
         val kind = HolidayKind.fromString(type)
         if (title.isNullOrBlank() || type.isNullOrBlank()) {
@@ -159,11 +143,6 @@ object AttendanceMapper {
         )
     }
 
-    /**
-     * A status the server offers but this build cannot name is dropped rather than offered: sending
-     * it back would need the exact spelling, and a choice with no label is not one to put in front of
-     * anybody. `label` falls back to the app's own word for the status.
-     */
     private fun SubmittableStatusDto.toDomain(): SubmittableStatus? {
         val parsed = parseOutcome(status, "getConfig(): submittable status") ?: return null
         return SubmittableStatus(
@@ -198,8 +177,6 @@ object AttendanceMapper {
             checkOutAt = checkOutAt,
             groupId = groupId ?: id,
             scheduleId = scheduleId.orEmpty(),
-            // A server that predates the per-schedule rules leaves them out; the slot's own then
-            // stand for every schedule of the day.
             schedules = schedules?.mapNotNull {
                 it.toDomain(slotRequiresCheckOut, slotRequiresGeofence, slotPhotoPolicy)
             } ?: emptyList()
@@ -220,7 +197,6 @@ object AttendanceMapper {
         )
     }
 
-    /** The defaults stand in for a rule the server left out, as the slot's own do on `/me/config`. */
     private fun AttendanceScheduleDto.toDomain(
         defaultRequiresCheckOut: Boolean = true,
         defaultRequiresGeofence: Boolean = true,
@@ -246,13 +222,6 @@ object AttendanceMapper {
         )
     }
 
-    /**
-     * The week and the holidays of `/me/schedule`, or null when the answer carries no result.
-     *
-     * A day whose `dayOfWeek` is not 1 to 7 is dropped rather than guessed; the days come back
-     * Monday first whatever order they were sent in. A holiday with no date cannot be looked up by
-     * date, so it is dropped too.
-     */
     fun toDomain(response: AttendanceWeekResponse): AttendanceWeek? {
         val result = response.result ?: return null
         val days = result.week.orEmpty().mapNotNull { day ->
@@ -286,8 +255,6 @@ object AttendanceMapper {
         val slot = slotId ?: groupId ?: ""
         return AttendanceRecord(
             id = recordId,
-            // A plain calendar day, as the contract declares it (CR-608 made every `/me/*` response
-            // honour `format: date`), so it is passed through as-is.
             date = date.orEmpty(),
             slotId = slot,
             outcome = parseOutcome(outcome, "record '$recordId'") ?: AttendanceOutcome.PENDING,
@@ -301,7 +268,7 @@ object AttendanceMapper {
             missingCheckOut = missingCheckOut ?: false,
             workMinutes = workMinutes,
             note = note,
-            // Only a punch response carries this; a history row never does, and absent means false.
+            // Only a punch response carries this; a history row never does.
             alreadyPresent = alreadyPresent ?: false,
             statusSource = StatusSource.fromString(statusSource),
             letterNumber = letterNumber?.takeIf { it.isNotBlank() },

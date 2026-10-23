@@ -21,10 +21,6 @@ import com.android.feature.attendance.ui.LeaveUi
 import com.android.feature.attendance.ui.LocationFetchState
 import com.android.feature.attendance.ui.QueuedPunchUi
 
-/**
- * The figures the Figma frames are drawn with — Senin, 20 September 2026, a 07.00 to 15.00 day —
- * as [AttendanceUiState]s, so every preview goes through the same presenter the running app does.
- */
 internal object AttendancePreviewData {
 
     const val DATE = "Senin, 20 September 2026"
@@ -116,7 +112,6 @@ internal object AttendancePreviewData {
         submittableStatuses = submittable
     )
 
-    /** The screen once everything has loaded, inside the zone, at [clock] ("HH:mm"). */
     fun state(
         slot: AttendanceSlot?,
         clock: String = "07:10",

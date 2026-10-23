@@ -36,10 +36,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/**
- * Animated shimmer sweep used to build skeleton placeholders. Kept local to :feature:lms because
- * :app's Shimmer isn't importable across the module boundary (same pattern as other feature modules).
- */
+// Local copy: :app's Shimmer is not importable from a feature module.
 fun Modifier.shimmerEffect(): Modifier = composed {
     val base = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
     val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f)
@@ -67,7 +64,6 @@ fun Modifier.shimmerEffect(): Modifier = composed {
 
 private fun Modifier.shimmerBar(): Modifier = clip(RoundedCornerShape(4.dp)).shimmerEffect()
 
-/** Skeleton mirroring the compact widget [CourseCard] while the course grid loads. */
 @Composable
 fun CourseCardGridShimmer(modifier: Modifier = Modifier) {
     Card(
@@ -81,16 +77,12 @@ fun CourseCardGridShimmer(modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .padding(14.dp),
         ) {
-            // Cover tile.
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).shimmerEffect())
             Spacer(Modifier.height(12.dp))
-            // Title.
             Box(Modifier.fillMaxWidth(0.8f).height(16.dp).shimmerBar())
             Spacer(Modifier.height(8.dp))
-            // Teacher/rombel.
             Box(Modifier.fillMaxWidth(0.5f).height(11.dp).shimmerBar())
             Spacer(Modifier.height(12.dp))
-            // Progress bar.
             Box(
                 Modifier
                     .fillMaxWidth()
@@ -102,7 +94,6 @@ fun CourseCardGridShimmer(modifier: Modifier = Modifier) {
     }
 }
 
-/** A 2-column grid of [CourseCardGridShimmer] placeholders, matching the real course grid. */
 @Composable
 fun CourseGridShimmer(modifier: Modifier = Modifier, count: Int = 6) {
     LazyVerticalGrid(
@@ -117,7 +108,6 @@ fun CourseGridShimmer(modifier: Modifier = Modifier, count: Int = 6) {
     }
 }
 
-/** Skeleton mimicking a material/assignment row while a course-detail tab loads. */
 @Composable
 fun LmsRowsShimmer(modifier: Modifier = Modifier, count: Int = 6) {
     Column(

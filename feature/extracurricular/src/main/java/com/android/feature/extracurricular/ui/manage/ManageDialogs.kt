@@ -56,7 +56,6 @@ import com.android.feature.extracurricular.domain.model.ExtracurricularSchedule
 import com.android.feature.extracurricular.domain.model.MemberStatus
 import com.android.feature.extracurricular.ui.components.ButtonCustom
 
-/** Every form on this screen: a titled sheet with one primary action and a way out. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FormSheet(
@@ -68,10 +67,6 @@ private fun FormSheet(
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    // A write in flight owns the sheet until it answers. Refusing the state change matters as much
-    // as refusing the dismiss callback: a swipe down settles the sheet to Hidden on its own, and a
-    // callback that then declines to close it would leave an invisible modal over the screen with
-    // the user's typing trapped inside it.
     val sheetState = rememberModalBottomSheetState(
         confirmValueChange = { value -> value != SheetValue.Hidden || !isSubmitting },
     )
@@ -237,7 +232,6 @@ fun MemberFormSheet(
     confirmText: String,
     draft: MemberDraft,
     isSubmitting: Boolean,
-    /** False when editing an existing member: the server takes the name from their account. */
     isNameEditable: Boolean,
     onDraftChange: (MemberDraft) -> Unit,
     onConfirm: () -> Unit,
@@ -382,7 +376,6 @@ fun ProgramFormSheet(
     }
 }
 
-/** The program's picture. The banner has its own copy on the Profil tab, laid out differently. */
 @Composable
 private fun ImageField(
     imageUrl: String?,
@@ -495,8 +488,6 @@ fun RemoveMemberDialog(
         containerColor = BackgroundPaperLight,
         title = {
             Text(
-                // Someone whose application was turned down never became a member, so there is
-                // nothing to remove them from — what goes is the application itself.
                 text = if (isRejected) "Hapus Pengajuan" else "Keluarkan Anggota",
                 fontFamily = CustomFontFamily,
                 fontWeight = FontWeight.Bold,

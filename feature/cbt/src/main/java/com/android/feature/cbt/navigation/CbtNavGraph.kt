@@ -13,7 +13,6 @@ import com.android.feature.cbt.ui.examresult.ExamResultScreen
 import com.android.feature.cbt.ui.examrunner.ExamRunnerScreen
 import com.android.feature.cbt.ui.examstart.ExamStartScreen
 
-/** Transitions are inherited from the outer NavHost (see :app NavigationGraph). */
 fun NavGraphBuilder.cbtNavGraph(navController: NavController) {
     composable(route = CbtRoutes.EXAM_LIST) {
         ExamListScreen(navController = navController)

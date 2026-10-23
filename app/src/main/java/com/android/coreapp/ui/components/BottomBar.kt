@@ -44,7 +44,6 @@ import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
 import org.koin.compose.koinInject
 
-/** Diameter of the raised centre scan button. */
 private val ScanButtonSize = 64.dp
 
 @Composable
@@ -70,8 +69,6 @@ fun BottomBar(
 
     val navigationItems = remember(userPermissions, ability) {
         allNavigationItems.filter { item ->
-            // LMS "Kelas" tab: visible to whoever holds access:course (students/teachers via
-            // own:course/submit:coursework, admins via manage:course) — see AND-56.
             if (item.screen == Screen.Kelas && !ability.can(AccessCatalog.accessCourse)) return@filter false
             val required = item.requiredPermissions
             if (required == null) true
@@ -79,18 +76,9 @@ fun BottomBar(
         }
     }
 
-    // Scan button gate. `submit:coursework` is the ability the server checks for the only QR type
-    // that exists today (`ca`, course attendance), and it is matched literally: an admin holding
-    // `manage:all` clears the server's CASL check but is then refused by the roster check, so the
-    // wildcard must not surface the button for them — same reasoning as the Ujian tile.
-    //
-    // Note the trade-off this accepts: when Core ships a QR type aimed at someone who does not hold
-    // `submit:coursework`, they will not see the button until this line is widened and the app is
-    // released. The scanner itself stays type-agnostic; only its door is narrowed.
+    // Matched literally: `manage:all` passes the server's CASL check but is refused by the roster check, so the wildcard must not show the button.
     val showScanButton = ability.canExactly(AccessCatalog.submitCoursework)
 
-    // Tabs split around the raised scan button in the middle. The split is by position, not by
-    // count, so a user without the "Kelas" tab still gets a sensible bar.
     val leftItems = if (showScanButton) navigationItems.take((navigationItems.size + 1) / 2) else navigationItems
     val rightItems = navigationItems.drop(leftItems.size)
 
@@ -134,8 +122,6 @@ fun BottomBar(
                     )
                 }
 
-                // Centre scan button — the entry to the Core QR scanner (AND-93), shown only to
-                // holders of `submit:coursework` (see showScanButton).
                 if (showScanButton) {
                     Box(
                         modifier = Modifier.weight(1f),
@@ -240,16 +226,12 @@ private fun BottomBarTabItem(
                     tint = iconColor
                 )
 
-//                Spacer(modifier = Modifier.height(2.dp))
-
                 Text(
                     text = item.title,
                     color = textColor,
                     fontSize = if (isSelected) 12.sp else 11.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
                 )
-
-//                Spacer(modifier = Modifier.height(2.dp))
             }
         }
     }

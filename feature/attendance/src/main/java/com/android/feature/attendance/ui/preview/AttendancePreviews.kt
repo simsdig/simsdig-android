@@ -48,12 +48,6 @@ import com.android.feature.attendance.ui.submission.PhotoSourceContent
 import com.android.feature.attendance.ui.submission.ReportSheetContent
 import com.android.feature.attendance.domain.model.SubmittableStatus
 
-/*
- * One preview per Figma state of the Presensi screen, each in light and dark. Sheets and dialogs
- * live in windows of their own, which a preview does not draw, so here they are laid over the
- * screen in place: the same content composables, over the same 32 % scrim.
- */
-
 @Preview(name = "Light", widthDp = 412, heightDp = 915, showBackground = true)
 @Preview(
     name = "Dark",
@@ -64,7 +58,6 @@ import com.android.feature.attendance.domain.model.SubmittableStatus
 )
 internal annotation class StatePreviews
 
-/** The app's theme over the body colour the root paints, as the running app has it. */
 @Composable
 internal fun PreviewFrame(content: @Composable BoxScope.() -> Unit) {
     CoreAppTheme {
@@ -108,7 +101,6 @@ internal fun Scrim(content: @Composable BoxScope.() -> Unit) {
     )
 }
 
-/** A bottom sheet drawn in place: top radius 32, the drag handle, then [content]. */
 @Composable
 internal fun BoxScope.PreviewSheet(color: Color, content: @Composable () -> Unit) {
     Column(
@@ -161,8 +153,6 @@ private fun CameraSheet(state: AttendanceUiState, title: String, button: String,
         }
     }
 }
-
-// ---- Attendance / Android ------------------------------------------------------------------
 
 @StatePreviews @Composable
 private fun DefaultPreview() = ScreenPreview(AttendancePreviewData.default)
@@ -247,8 +237,6 @@ private fun ScheduleSheetPreview() = ScreenPreview(AttendancePreviewData.default
         PreviewSheet(BackgroundBodySolid) { ScheduleSheetContent(week) }
     }
 }
-
-// ---- Attendance Exceptions / Android ---------------------------------------------------------
 
 @StatePreviews @Composable
 private fun LoadingPreview() = ScreenPreview(AttendancePreviewData.loading)

@@ -23,7 +23,6 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.jadwal.ui.util.DayOfWeekLabels
 
-/** Horizontally-scrollable pill selector for the days that actually have schedule entries. */
 @Composable
 fun DayTabRow(
     days: List<Int>,

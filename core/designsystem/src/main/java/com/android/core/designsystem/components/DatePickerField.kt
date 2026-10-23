@@ -61,9 +61,7 @@ fun DatePickerField(
     errorMessage: String? = null,
     dateFormat: String = "yyyy-MM-dd",
     initialDate: String? = null,
-    /** The earliest date the dialog lets anyone pick, in [dateFormat]; null leaves every date open. */
     minDate: String? = null,
-    /** False shows the date but does not open the dialog. */
     enabled: Boolean = true
 ) {
     var showDialog by remember { mutableStateOf(false) }
@@ -123,7 +121,6 @@ fun DatePickerField(
             enabled = false
         )
 
-        // Error message
         AnimatedVisibility(visible = isError && errorMessage != null) {
             Row(
                 modifier = Modifier.padding(top = 8.dp),

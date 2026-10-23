@@ -12,11 +12,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * Riwayat Masuk: `GET /api/users/me/login-history`, a page at a time. The route names no user, so
- * whose history it is comes from the token the request carries, and this screen cannot ask for
- * anyone else's. Read page by page because the retention window keeps up to a year of rows.
- */
 class LoginHistoryViewModel(
     private val getLoginHistory: GetLoginHistoryUseCase,
 ) : ViewModel() {
@@ -70,7 +65,6 @@ class LoginHistoryViewModel(
                         if (page == 1 && state.entries.isEmpty()) {
                             state.copy(error = message)
                         } else if (page == 1) {
-                            // A failed refresh keeps the rows already on screen.
                             state
                         } else {
                             state.copy(loadMoreError = message)
@@ -88,8 +82,8 @@ class LoginHistoryViewModel(
         val merged = if (page == 1) result.entries else (entries + result.entries).distinctBy { it.id }
         return copy(
             entries = merged,
-            // A page the server sent empty is the end, whatever the total said: asking again would
-            // get the same. A page whose rows were all unreadable is not, so the next one is asked.
+            // A page the server sent empty is the end, whatever the total said. A page of only
+            // unreadable rows is not, so the next is asked.
             total = if (result.fetched == 0) merged.size else result.total,
             page = page,
             error = null,

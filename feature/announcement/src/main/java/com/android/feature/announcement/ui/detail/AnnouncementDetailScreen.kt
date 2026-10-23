@@ -10,10 +10,6 @@ import androidx.navigation.NavController
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * Stateful detail screen: owns the ViewModel, collects state, and maps one-off effects to
- * navigation/toast. Registered on the outer graph by [com.android.feature.announcement.navigation.announcementNavGraph].
- */
 @Composable
 fun AnnouncementDetailScreen(
     navController: NavController,

@@ -33,10 +33,6 @@ import com.android.core.common.user.editor.ProfileOption
 import com.android.core.common.user.editor.ProfileOptions
 import com.android.feature.directory.domain.model.Gender
 
-/**
- * Gender is two values, so it gets plain chips. Status kepegawaian is 29 — a chip row would scroll
- * for half a screen — so it collapses into one chip that opens a menu and shows the current pick.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DirectoryFilterRow(

@@ -30,21 +30,11 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.auth.R
 import com.android.feature.auth.ui.school.SchoolUiModel
 
-// Fixed geometry of the Figma component `Onboarding / School select` (170:595): the field is 56
-// dp tall, the picked school's logo a 32 dp circle, the placeholder glyph 24 dp and the caret 16.
 private val FieldHeight = 56.dp
 private val SchoolLogoSize = 32.dp
 private val PlaceholderIconSize = 24.dp
 private val CaretSize = 16.dp
 
-/**
- * The school picker field on the sign-in card. A placeholder until a school is picked, then that
- * school's round logo and name; the trailing caret says it opens a list. Tapping it is the only
- * thing it does - the list itself is [SchoolListBottomSheet].
- *
- * "Memuat sekolah..." has no Figma frame: it is the placeholder while the list is still on its way,
- * kept because a field that says "Pilih Sekolah" over an empty list is a lie for a second or two.
- */
 @Composable
 fun OnboardingSchoolSelect(
     selectedSchool: SchoolUiModel?,

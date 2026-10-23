@@ -9,16 +9,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-/**
- * Remembers the outcome of a student's join request, keyed by user + club.
- *
- * `GET api/extracurriculars/me` is the source of truth for membership — this is only the
- * offline stand-in that keeps the button off "Ajukan Bergabung" until that call answers
- * (and while it cannot, e.g. with no connection). Both
- * [com.android.feature.extracurricular.domain.usecase.GetMembershipStatusUseCase] and
- * [com.android.feature.extracurricular.domain.usecase.GetMyMembershipsUseCase] override
- * whatever is recorded here, absences included.
- */
 class ExtracurricularJoinPreferences(
     private val dataStore: DataStore<Preferences>,
 ) {
@@ -33,11 +23,6 @@ class ExtracurricularJoinPreferences(
         return raw.toMemberStatusOrNull()
     }
 
-    /**
-     * Every club this user has a recorded status for, as club id -> status. Backed by the
-     * DataStore flow, so a join recorded on the detail screen reaches the list card without
-     * the list needing to reload.
-     */
     fun statusesFlow(userId: String): Flow<Map<String, MemberStatus>> {
         val prefix = keyPrefix(userId)
         return dataStore.data.map { prefs ->
@@ -49,8 +34,6 @@ class ExtracurricularJoinPreferences(
         }
     }
 
-    // Exact match only — unlike MemberStatus.fromApiKey, an unreadable value here means
-    // "nothing recorded", not "pending".
     private fun String.toMemberStatusOrNull(): MemberStatus? =
         MemberStatus.entries.find { it.name == this }
 

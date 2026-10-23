@@ -36,13 +36,6 @@ import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDateTime
 
-/** Loads the attempt once (guarded by [started], see the AND-48 view models), ticks its countdown,
- *  debounce-autosaves answers as the student edits them, and submits on request (AND-50). Also
- *  loads the exam's `cameraMode` and polls the microphone mute state (AND-52) — the runner screen's
- *  capture controllers (CameraX / MediaRecorder, both Android-API-bound so they stay in the UI
- *  layer) react to that state and hand captured bytes back via [onCameraFrameCaptured] /
- *  [onAudioChunkCaptured]. Also periodically reports the student's live position (AND-53) — see
- *  [startLocationReporting]. */
 class ExamRunnerViewModel(
     private val getExamAttempt: GetExamAttemptUseCase,
     private val getExamDetail: GetExamDetailUseCase,
@@ -61,54 +54,32 @@ class ExamRunnerViewModel(
     private val _uiState = MutableStateFlow(ExamRunnerUiState())
     val uiState = _uiState.asStateFlow()
 
-    // Buffered so a same-frame result + navigate pair is never dropped (see roombooking precedent).
     private val _effect = Channel<ExamRunnerEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
     private var started = false
     private var countdownJob: Job? = null
 
-    // Question ids answered locally since the last successful autosave.
     private val dirtyQuestionIds = mutableSetOf<String>()
     private var debounceJob: Job? = null
     private var isAutosaving = false
 
-    // Guards against piling up overlapping reports if more than one ON_STOP fires before the first
-    // request returns (e.g. a rapid background/foreground/background flick).
     private var isReportingAppSwitch = false
 
-    // AND-59: exactly one violation per leave. A single departure can dispatch several ON_STOPs
-    // (an OEM's overview animation), and each report increments a counter
-    // server-side, so a second report is refused until the student has actually come back —
-    // [onAppForegrounded] — and never fires inside the gate's coalescing window either, which
-    // covers a stop/start/stop flicker that technically did pass through the foreground.
     private val appLeaveGate = AppLeaveReportGate()
 
-    // Between ON_STOP and ON_START of the runner. A report that settles while the student is still
-    // away leaves re-pinning to their return.
     private var isInForeground = true
 
-    // AND-52: mic mute-state polling, independent of the countdown/attempt-load flows above.
     private var micPollJob: Job? = null
     private var isUploadingCameraFrame = false
     private var isUploadingAudioChunk = false
 
-    // AND-53: periodic live-location reporting, same lifecycle as micPollJob above.
     private var locationReportJob: Job? = null
 
-    // AND-64/AND-65: device-integrity monitoring for the duration of the attempt, same lifecycle
-    // again. Started only once enforceIntegrity is known (see [loadExamSettings]).
     private var integrityJob: Job? = null
 
-    // One report per distinct signal per attempt. The monitor re-emits the full picture on every
-    // change — a display unplugged while an accessibility service stays on re-reports nothing — and
-    // each report appends an evidence row server-side, so a set is what keeps the record honest.
     private val reportedIntegritySignals = mutableSetOf<ExamIntegritySignal>()
 
-    // [load] and [loadExamSettings] race each other, and monitoring needs both: the attempt to know
-    // it's IN_PROGRESS and worth reporting on, the exam to know whether a finding blocks. Starting
-    // on whichever lands first would let the very first emission — the runner re-check itself — be
-    // judged against a default enforceIntegrity of false and then never fire again.
     private var attemptLoaded = false
     private var examSettingsLoaded = false
 
@@ -121,37 +92,17 @@ class ExamRunnerViewModel(
     }
 
     fun retry() {
-        // A reset attempt is gone for good — reloading it can only fail the same way (AND-96).
         if (_uiState.value.attemptUnreachable) return
         val attemptId = _uiState.value.attemptId
         if (attemptId.isNotEmpty()) load(attemptId)
     }
 
-    /**
-     * Recognises the refusals that mean this attempt can never be written to again, and tears the
-     * runner down when one arrives. Returns true when it handled the message, so callers can stop
-     * where they are.
-     *
-     * Every attempt-scoped endpoint answers 404 the moment a committee reset deletes the row
-     * (CR-646), and each one of them is polled or retried on its own schedule — so the check belongs
-     * at each call site rather than only on the load path, or the runner would keep autosaving,
-     * polling and uploading into an attempt that isn't there. CR-705 names the same set for the web
-     * client's own autosave loop; [CbtErrors.isAttemptUnreachable] is this app's copy of it.
-     */
     private fun handleIfAttemptUnreachable(message: String?): Boolean {
         if (!CbtErrors.isAttemptUnreachable(message)) return false
         onAttemptUnreachable(message.orEmpty())
         return true
     }
 
-    /**
-     * Stops everything and hands the student back to the exam page (AND-96).
-     *
-     * Deliberately not a lock like [blockForIntegrity]: those keep the attempt on screen because it
-     * still exists server-side and still needs submitting. Here there is nothing to submit to and
-     * nothing to come back to, so the local answers go with the attempt they belonged to — keeping
-     * them would only offer to save work into an id that resolves nowhere.
-     */
     private fun onAttemptUnreachable(message: String) {
         if (_uiState.value.attemptUnreachable) return
         Log.w(TAG, "Attempt can no longer be reached ($message) — returning to the exam page")
@@ -192,9 +143,6 @@ class ExamRunnerViewModel(
                             return@collect
                         }
 
-                        // ORDERING always has a de facto answer (the order on screen); every other
-                        // type starts genuinely empty until the student answers it or a prior
-                        // autosave (attempt.answers) already filled it in.
                         val seededAnswers = attempt.questions.associate { question ->
                             val response = attempt.answers[question.id] ?: when (question.type) {
                                 QuestionType.ORDERING ->
@@ -218,9 +166,7 @@ class ExamRunnerViewModel(
                             )
                         }
                         startCountdown(attempt.deadline)
-                        // Only once the true status is known — a resumed SUBMITTED/GRADED/LOCKED
-                        // attempt should never poll at all (isLocked, checked at the top of the
-                        // loop, would otherwise take one extra tick to catch up from its default).
+                        // Poll only once the true status is known; a resumed locked attempt must not poll.
                         startMicPolling(attemptId)
                         startLocationReporting(attemptId)
                         attemptLoaded = true
@@ -228,8 +174,6 @@ class ExamRunnerViewModel(
                     }
 
                     is Resource.Error -> {
-                        // A reset attempt gets routed out rather than parked on an error state with
-                        // a "Coba lagi" that can only 404 again (AND-96).
                         if (handleIfAttemptUnreachable(result.message)) return@collect
                         _uiState.update { it.copy(isLoading = false, error = result.message) }
                     }
@@ -240,7 +184,6 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** Unscheduled ([deadline] null) attempts never start this — the untimed indicator is static. */
     private fun startCountdown(deadline: LocalDateTime?) {
         countdownJob?.cancel()
         if (deadline == null) return
@@ -250,10 +193,6 @@ class ExamRunnerViewModel(
                 val remaining = Duration.between(LocalDateTime.now(), deadline).seconds
                 if (remaining <= 0) {
                     _uiState.update { it.copy(remainingSeconds = 0, isTimeUp = true) }
-                    // The server enforces dueAt as a hard wall regardless; finalize here too, so a
-                    // student who lets the clock run out still ends up graded instead of stuck
-                    // IN_PROGRESS forever. The 30s grace window on both endpoints exists for exactly
-                    // this landing-late case.
                     submit()
                     break
                 }
@@ -265,12 +204,7 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** Loads the two per-exam settings the runner needs but the attempt endpoint doesn't carry:
-     *  `cameraMode` (AND-52) and `enforceIntegrity`/`appSwitchLimit` (AND-59). Independent of
-     *  [load] — a failure here leaves capture OFF and the lockdown disengaged rather than blocking
-     *  the exam (AND-52 DoD: capture failures never block the exam). The lockdown failing open on
-     *  a network error is survivable because it was never the real enforcement: the server counts
-     *  app switches and locks the attempt whether or not this call landed. */
+    /** Fails open: the server counts app switches and locks the attempt whether or not this call landed. */
     private fun loadExamSettings(examId: String) {
         viewModelScope.launch {
             getExamDetail(examId).collect { result ->
@@ -290,10 +224,7 @@ class ExamRunnerViewModel(
                         startIntegrityMonitoring()
                     }
 
-                    // A failed fetch leaves enforceIntegrity at its default false, so monitoring
-                    // still runs and still reports — the server no-ops the report when the exam
-                    // doesn't enforce integrity anyway — but it won't block. Same fail-open posture
-                    // the camera mode and the lockdown already take here.
+                    // Fail-open: enforceIntegrity stays false, monitoring still reports.
                     is Resource.Error -> {
                         examSettingsLoaded = true
                         startIntegrityMonitoring()
@@ -305,9 +236,6 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** Tracks the committee's mute/unmute toggle (AND-52) for as long as the attempt is
-     *  IN_PROGRESS; the runner screen's recording controller reacts to [ExamRunnerUiState.micUnmuted].
-     *  A transient poll failure just leaves the last known state in place — the next tick self-heals. */
     private fun startMicPolling(attemptId: String) {
         micPollJob?.cancel()
         micPollJob = viewModelScope.launch {
@@ -315,11 +243,7 @@ class ExamRunnerViewModel(
                 if (_uiState.value.isLocked) break
                 when (val result = getMicrophoneState(attemptId)) {
                     is Resource.Success -> _uiState.update { it.copy(micUnmuted = result.data ?: false) }
-                    // The poll runs every 5s, so it is usually the first call to learn the attempt
-                    // was reset — and the loop below would otherwise keep asking about an id the
-                    // server no longer knows (AND-96). Every other failure, a stray 404 included
-                    // (AND-133), is logged and skipped: the next tick is 5s away, and the committee
-                    // mute state is nothing the student can act on.
+                    // Only a vanished attempt (AND-96) stops the poll; any other failure, a stray 404 included (AND-133), is skipped.
                     is Resource.Error -> {
                         if (handleIfAttemptUnreachable(result.message)) break
                         Log.w(TAG, "Microphone state poll failed: ${result.message}")
@@ -331,12 +255,7 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** Reports the student's live position (AND-53) once immediately and every 5 minutes
-     *  thereafter for as long as the attempt stays IN_PROGRESS, so the committee's "Lokasi
-     *  Peserta" monitoring view reflects their latest position. Started from the same place and
-     *  guarded the same way as [startMicPolling] above. A fix or report failure just skips that
-     *  tick and waits for the next one — never surfaced to the student (same reasoning as
-     *  [onCameraFrameCaptured]/[onAudioChunkCaptured]). */
+    /** A failed fix or report just skips that tick; never surfaced to the student. */
     private fun startLocationReporting(attemptId: String) {
         locationReportJob?.cancel()
         locationReportJob = viewModelScope.launch {
@@ -344,9 +263,6 @@ class ExamRunnerViewModel(
                 if (_uiState.value.isLocked) break
                 val location = locationService.getCurrentLocation()
                 if (location != null) {
-                    // AND-59: a simulated fix is an integrity failure, not a position worth
-                    // reporting — the endpoint takes latitude/longitude and has no field to record
-                    // a spoof, so the spoofed position is never sent and the block is client-side.
                     if (location.isMock && _uiState.value.enforceIntegrity) {
                         blockForMockLocation()
                         break
@@ -364,22 +280,9 @@ class ExamRunnerViewModel(
         }
     }
 
-    /**
-     * Watches the device for the duration of the attempt (AND-64 action 7, AND-65 action 6) and
-     * re-checks on entering the runner, so a student who enables USB debugging, turns on a
-     * remote-support accessibility service, or plugs in an HDMI cable *after* clearing the start
-     * gate doesn't simply keep going.
-     *
-     * Every finding is reported to the server whether or not it blocks — with `enforceIntegrity`
-     * off the endpoint stores nothing and the exam carries on untouched (AND-66 DoD), and the
-     * evidence is what the committee reads either way. Blocking is client-side only; see
-     * [blockForIntegrity].
-     */
     private fun startIntegrityMonitoring() {
         if (integrityJob?.isActive == true) return
         if (!attemptLoaded || !examSettingsLoaded) return
-        // A resumed SUBMITTED/GRADED/LOCKED attempt is read-only and already over; there is nothing
-        // to block and the violation endpoint would 400 on it anyway.
         if (_uiState.value.isLocked) return
 
         integrityJob = viewModelScope.launch {
@@ -390,9 +293,6 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** Screen recording, reported by the runner screen — `WindowManager.addScreenRecordingCallback`
-     *  needs a window, so it can't live in the Context-backed [DeviceIntegrityChecker] with the
-     *  rest of the monitoring (AND-65 action 5, API 35+ only). */
     fun onScreenRecordingDetected() {
         if (_uiState.value.isLocked) return
         onIntegrityFindings(listOf(ExamIntegrityFinding(ExamIntegritySignal.SCREEN_RECORDING)))
@@ -404,8 +304,6 @@ class ExamRunnerViewModel(
 
         findings.filter { reportedIntegritySignals.add(it.signal) }.forEach { finding ->
             viewModelScope.launch {
-                // Fire-and-forget with no retry, exactly like ReportAppSwitchUseCase: each call
-                // appends an evidence row, so a resent timeout would double-count one violation.
                 when (val result = reportIntegrityViolation(attemptId, finding)) {
                     is Resource.Error -> {
                         if (!handleIfAttemptUnreachable(result.message)) {
@@ -420,19 +318,6 @@ class ExamRunnerViewModel(
         if (_uiState.value.enforceIntegrity) blockForIntegrity(findings.first())
     }
 
-    /**
-     * Stops the attempt where the student sits, on the same terms as [blockForMockLocation] below
-     * rather than the app-switch lock above — deliberately, because CR-539 is explicit that the
-     * violation endpoint never locks or scores the attempt: these signals are heuristics that can
-     * fire on a legitimate device, so the server keeps a record and leaves the status alone. That
-     * makes the attempt still open server-side, so "Selesai Ujian" stays available (answering is
-     * what's blocked, not handing in) and the countdown keeps running so an abandoned attempt still
-     * auto-submits instead of hanging IN_PROGRESS.
-     *
-     * (AND-65's description asks for AND-51's report-then-lock path and its locked result screen.
-     * That predates the contract above; routing there would show a locked result for an attempt the
-     * server still considers IN_PROGRESS and strand the student's saved answers unsubmitted.)
-     */
     private fun blockForIntegrity(finding: ExamIntegrityFinding) {
         if (_uiState.value.integrityBlock != null) return
         Log.w(TAG, "Integrity violation detected (${finding.signal}) — attempt blocked client-side")
@@ -440,11 +325,6 @@ class ExamRunnerViewModel(
         _effect.trySend(ExamRunnerEffect.ShowIntegrityBlocked(finding.signal.message))
     }
 
-    /** Stops the attempt where the student sits (AND-59). Deliberately narrower than the app-switch
-     *  lock: the server knows nothing about this, so the attempt stays open server-side and
-     *  "Selesai Ujian" stays available — answering is what's blocked, not handing in. The countdown
-     *  keeps running for the same reason, so an abandoned attempt still auto-submits at the
-     *  deadline instead of hanging IN_PROGRESS. */
     private fun blockForMockLocation() {
         if (_uiState.value.isMockLocationBlocked) return
         Log.w(TAG, "Mock location detected — attempt blocked client-side")
@@ -452,9 +332,7 @@ class ExamRunnerViewModel(
         _effect.trySend(ExamRunnerEffect.ShowIntegrityBlocked(MOCK_LOCATION_MESSAGE))
     }
 
-    /** Reported by the runner screen after `startLockTask()` settles, and again whenever the
-     *  student returns — screen pinning can be dropped while they're away, and the on-screen
-     *  claim about what's protecting them has to follow reality. */
+    /** Re-reported when the student returns: pinning can be dropped while they are away. */
     fun onLockTierChanged(tier: ExamLockTier) {
         if (_uiState.value.lockTier == tier) return
         _uiState.update { it.copy(lockTier = tier) }
@@ -471,7 +349,6 @@ class ExamRunnerViewModel(
         _uiState.update { state ->
             if (index in state.questions.indices) state.copy(currentIndex = index) else state
         }
-        // Moving on from a question is a natural commit point — don't make it wait for the debounce.
         if (dirtyQuestionIds.isNotEmpty()) {
             debounceJob?.cancel()
             runAutosaveCycle()
@@ -490,8 +367,6 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** Fires the actual PATCH in its own coroutine so a later edit's debounce reschedule (which only
-     *  cancels the wait) never cancels an already in-flight save. */
     private fun runAutosaveCycle() {
         if (isAutosaving) return
         viewModelScope.launch {
@@ -501,16 +376,12 @@ class ExamRunnerViewModel(
             } finally {
                 isAutosaving = false
             }
-            // Anything dirtied while this save was in flight (or left over on failure) still needs a
-            // follow-up, even without another edit to trigger one.
             if (dirtyQuestionIds.isNotEmpty() && !_uiState.value.autosaveBlocked) {
                 scheduleAutosave()
             }
         }
     }
 
-    /** Sends whatever is currently dirty, awaited. Used by the debounce cycle and by [submit]'s
-     *  pre-finalize flush; PATCH's upsert semantics make concurrent calls harmless if they overlap. */
     private suspend fun saveDirtyAnswersNow() {
         if (dirtyQuestionIds.isEmpty()) return
         val state = _uiState.value
@@ -522,15 +393,11 @@ class ExamRunnerViewModel(
         _uiState.update { it.copy(isSaving = true) }
         when (val result = saveExamAnswers(state.attemptId, payload)) {
             is Resource.Success -> _uiState.update { current ->
-                // Only drop ids whose value hasn't changed again since we snapshotted payload above —
-                // anything edited mid-flight stays dirty for the next cycle.
                 dirtyQuestionIds -= idsToSave.filter { current.answers[it] == payload[it] }.toSet()
                 current.copy(isSaving = false, saveError = null)
             }
 
             is Resource.Error -> {
-                // Checked before the state update: an attempt that no longer exists must not leave
-                // a save error (and its dirty ids) behind for the reschedule to pick up (AND-96).
                 if (handleIfAttemptUnreachable(result.message)) return
                 _uiState.update {
                     it.copy(
@@ -545,8 +412,6 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** Submits the attempt, confirmed by the student or fired automatically when time runs out.
-     *  Guards against a duplicate call synchronously, before any suspension point. */
     fun submit() {
         val state = _uiState.value
         if (state.isSubmitting || state.isSubmitted) return
@@ -554,9 +419,6 @@ class ExamRunnerViewModel(
         _uiState.update { it.copy(isSubmitting = true, submitError = null) }
 
         viewModelScope.launch {
-            // Submit carries no body of its own — it grades whatever's already stored server-side —
-            // so flush anything still dirty first. Best-effort: proceed to submit regardless of the
-            // flush's own outcome, since the deadline (or the student's tap) doesn't wait for it.
             saveDirtyAnswersNow()
 
             submitExamAttempt(state.attemptId).collect { result ->
@@ -573,13 +435,8 @@ class ExamRunnerViewModel(
                     }
 
                     is Resource.Error -> when {
-                        // Nothing to reconcile with: the attempt this submit was aimed at is gone,
-                        // and so are the answers it held (AND-96). handleIfAttemptGone does the
-                        // teardown and routes back to the exam page.
                         handleIfAttemptUnreachable(result.message) -> Unit
 
-                        // Already SUBMITTED/GRADED server-side (a race, or a previous session already
-                        // finished it) — the desired end state is already true, so treat it as done.
                         CbtErrors.isAttemptClosed(result.message) -> {
                             countdownJob?.cancel()
                             micPollJob?.cancel()
@@ -600,15 +457,10 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** Called when the runner screen detects the app was backgrounded (AND-51) — the exam is only
-     *  ever the single foreground destination while an attempt is being sat, so an ON_STOP on its
-     *  own lifecycle owner means the student actually left the app, not just navigated in-graph.
-     *  The stop of an activity recreation never gets here (SG-30, see AppLeaveObserver). */
     fun onAppBackgrounded() {
         isInForeground = false
         val state = _uiState.value
         if (state.isLoading || state.error != null || state.isLocked || isReportingAppSwitch) return
-        // One violation per leave (AND-59) — see [appLeaveGate].
         if (!appLeaveGate.tryOpen()) return
 
         isReportingAppSwitch = true
@@ -621,8 +473,6 @@ class ExamRunnerViewModel(
                         _uiState.update { it.copy(appSwitchCount = data.appSwitchCount) }
 
                         when {
-                            // Scored exactly like a normal submit server-side — stop the clock and
-                            // route away just as submit()'s own success path does.
                             data.locked -> {
                                 countdownJob?.cancel()
                                 micPollJob?.cancel()
@@ -633,11 +483,7 @@ class ExamRunnerViewModel(
                                     ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId, locked = true)
                                 )
                             }
-                            // Only warn when this report actually moved the count — a no-op response
-                            // (enforceIntegrity disabled) leaves it unchanged, per AND-51's DoD.
                             data.appSwitchCount != previousCount -> {
-                                // Kept short on purpose — this shows over live exam content, so it
-                                // needs to register at a glance rather than be read in full.
                                 val message = if (data.remainingWarnings > 0) {
                                     "Pelanggaran terdeteksi! Sisa peringatan: ${data.remainingWarnings}."
                                 } else {
@@ -647,13 +493,8 @@ class ExamRunnerViewModel(
                             }
                         }
                     }
-                    // 404 is the exception among the failures here: it means the attempt was reset
-                    // away while the student was out of the app (AND-96), which ends the runner.
                     is Resource.Error -> handleIfAttemptUnreachable(result.message)
 
-                    // A transient network error, or 400 because the attempt already closed elsewhere
-                    // (SUBMITTED/GRADED/LOCKED) — nothing actionable client-side either way; the next
-                    // autosave/submit or screen reload will surface the true state if it matters.
                     else -> Unit
                 }
             } finally {
@@ -663,24 +504,18 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** Counterpart to [onAppBackgrounded]: the student is back on the exam, so the next departure
-     *  is a new one and may be reported. Called on every ON_START, including the first. Pinning is
-     *  asked for again only once no report is in flight — that report may yet lock the attempt. */
     fun onAppForegrounded() {
         isInForeground = true
         appLeaveGate.onReturn()
         if (!isReportingAppSwitch) requestLockTask()
     }
 
-    /** See [ExamRunnerUiState.lockTaskRequest]. A locked or finished attempt asks for nothing. */
     private fun requestLockTask() {
         if (!_uiState.value.integrityActive) return
         _uiState.update { it.copy(lockTaskRequest = it.lockTaskRequest + 1) }
     }
 
-    /** Called by the runner screen's camera capture controller roughly every 15s while
-     *  [ExamRunnerUiState.cameraMode] allows it (AND-52). Fire-and-forget: a dropped frame is
-     *  superseded by the next tick, and a failure here must never interrupt the exam (DoD). */
+    /** Fire-and-forget: a failure here must never interrupt the exam. */
     fun onCameraFrameCaptured(jpegBytes: ByteArray) {
         val state = _uiState.value
         if (state.attemptId.isEmpty() || state.isLocked || isUploadingCameraFrame) return
@@ -702,9 +537,6 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** Called by the runner screen's recording controller once per microphone chunk captured while
-     *  [ExamRunnerUiState.micUnmuted] is true (AND-52). Fire-and-forget, same reasoning as
-     *  [onCameraFrameCaptured]. */
     fun onAudioChunkCaptured(webmBytes: ByteArray) {
         val state = _uiState.value
         if (state.attemptId.isEmpty() || state.isLocked || isUploadingAudioChunk) return

@@ -94,9 +94,6 @@ fun DirectoryDetailContent(
                     }
                 },
                 actions = {
-                    // `PATCH /api/users/{userId}` is gated on `manage:user`, which the three
-                    // directory permissions do not imply — Core's Operator role browses and reads
-                    // but 403s on the write. Hiding the button beats offering a dead end.
                     if (uiState.canEdit && uiState.detail != null) {
                         IconButton(onClick = onEdit) {
                             Icon(
@@ -135,12 +132,6 @@ fun DirectoryDetailContent(
     }
 }
 
-/**
- * The record renders as one continuous sheet rather than a stack of floating cards: this is a
- * school file, and a file reads as a document. Sections are separated by a rule and a heading, not
- * by gaps and shadows, which also gives every value the full width of the screen — a long email or
- * street address no longer breaks across three lines.
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DetailBody(detail: DirectoryUserDetail, modifier: Modifier = Modifier) {
@@ -156,9 +147,6 @@ private fun DetailBody(detail: DirectoryUserDetail, modifier: Modifier = Modifie
     val scope = rememberCoroutineScope()
     var indexHeightPx by remember { mutableIntStateOf(0) }
 
-    // Which part of the record the reader is in. Derived from what is actually on screen rather
-    // than stored, so it stays honest whether they got there by tapping the index or by scrolling.
-    // The pinned index itself is skipped, and so is a section peeking out from under it.
     val activePosition by remember(entries, indexPosition) {
         derivedStateOf {
             val firstBelowIndex = listState.layoutInfo.visibleItemsInfo
@@ -183,7 +171,6 @@ private fun DetailBody(detail: DirectoryUserDetail, modifier: Modifier = Modifie
                         activePosition = activePosition,
                         onSelect = { target ->
                             scope.launch {
-                                // Land the section below the pinned index, not behind it.
                                 listState.animateScrollToItem(target, -indexHeightPx)
                             }
                         },
@@ -209,7 +196,6 @@ private fun DetailBody(detail: DirectoryUserDetail, modifier: Modifier = Modifie
             }
         }
 
-        // Closes the sheet so the record has a visible end rather than fading into the background.
         item(key = "sheet-end") {
             Column {
                 HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
@@ -223,13 +209,6 @@ private fun DetailBody(detail: DirectoryUserDetail, modifier: Modifier = Modifie
     }
 }
 
-/**
- * The record's own table of contents.
- *
- * Sections with nothing filled in never reach this screen, so the index is not decoration: it is a
- * true statement of what this particular person's record contains, and it tracks where the reader
- * is while they scroll.
- */
 @Composable
 private fun RecordIndex(
     entries: List<RecordIndexEntry>,
@@ -291,7 +270,6 @@ private fun RecordIndexChip(label: String, selected: Boolean, onClick: () -> Uni
     }
 }
 
-/** A section's rule and eyebrow. Shared with the roles block. */
 @Composable
 fun SectionHeading(title: String, withTopRule: Boolean = true) {
     if (withTopRule) {
@@ -303,8 +281,6 @@ fun SectionHeading(title: String, withTopRule: Boolean = true) {
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 1.1.sp,
-        // Grey, not primary: the blue on this screen belongs to the identity and to the active
-        // index chip, which already names the section a reader is standing in.
         color = TextSecondaryLight,
         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 8.dp),
     )
@@ -332,15 +308,6 @@ private fun SectionBlock(section: DetailSection, withTopRule: Boolean) {
     }
 }
 
-/**
- * A record is read by hunting for a value, so the value always leads in size and weight and the
- * label stays a quiet index into it.
- *
- * The layout follows the value: a short one (a date, a golongan darah, "Ya") sits beside its label
- * and keeps the record tight; a long one (an email, a street) takes the full width below its label
- * instead of breaking across three ragged lines. The reader never notices the rule — they only see
- * a record that never wraps awkwardly and never wastes a screen.
- */
 @Composable
 private fun DetailRowItem(row: DetailRow) {
     val value = row.value.orEmpty()
@@ -397,10 +364,7 @@ private fun DetailRowItem(row: DetailRow) {
     }
 }
 
-/** Beyond this the value stops fitting the right-hand column on a narrow phone. */
 private const val INLINE_VALUE_MAX_LENGTH = 22
-
-// === Record structure ===
 
 private data class RecordIndexEntry(val label: String, val blockPosition: Int)
 
@@ -419,7 +383,6 @@ private sealed interface DetailBlock {
         override val key = "no-profile"
     }
 
-    /** The pinned table of contents. Sits after the identity, before the data. */
     data object Index : DetailBlock {
         override val key = "index"
     }
@@ -433,7 +396,6 @@ private sealed interface DetailBlock {
     }
 }
 
-/** Only the parts a reader can jump to appear in the index; the hero and the notices are context. */
 private fun DetailBlock.indexLabel(): String? = when (this) {
     is DetailBlock.Roles -> "Peran"
     is DetailBlock.Section -> section.title
@@ -447,7 +409,6 @@ private fun buildDetailBlocks(detail: DirectoryUserDetail): List<DetailBlock> = 
     add(DetailBlock.Index)
 
     val sections = buildDetailSections(detail)
-    // Roles belong to the account, so they follow it rather than opening the record.
     sections.forEachIndexed { position, section ->
         add(DetailBlock.Section(section))
         if (position == 0 && detail.rolesAvailable) add(DetailBlock.Roles(detail.roles))

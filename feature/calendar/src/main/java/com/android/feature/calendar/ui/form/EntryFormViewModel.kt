@@ -55,17 +55,14 @@ class EntryFormViewModel(
 
     fun setTitle(title: String) = edit { it.copy(title = title.take(TITLE_MAX_LENGTH), showTitleError = false) }
 
-    /** A start after the end pulls the end along, so the range is never backwards. */
     fun setStartDate(date: LocalDate) = editDetails { it.copy(startDate = date, endDate = maxOf(date, it.endDate)) }
 
     fun setEndDate(date: LocalDate) = editDetails { it.copy(endDate = maxOf(date, it.startDate)) }
 
-    /** Semua and the groups exclude each other: ticking Semua clears the groups. */
     fun setAllGroups(checked: Boolean) = editDetails {
         it.copy(allGroups = checked, groupIds = if (checked) emptySet() else it.groupIds, showTargetError = false)
     }
 
-    /** Ticking a group leaves Semua. */
     fun setGroup(groupId: String, checked: Boolean) = editDetails {
         it.copy(
             allGroups = false,
@@ -81,18 +78,10 @@ class EntryFormViewModel(
 
     fun retryGroups() = loadGroups()
 
-    /**
-     * "Simpan". A change that can move somebody's holiday is previewed first: the confirmation is
-     * shown only when the preview asks for it, and a save the server would refuse is explained
-     * instead of sent. Anything else is saved straight away, as is the title of a started Libur,
-     * the only thing it can change. The draft is taken once, here, and is what gets previewed,
-     * confirmed and written.
-     */
     fun save() {
         val state = _uiState.value
         if (!state.isEditable) return
         val titleMissing = state.title.isBlank()
-        // A started Libur keeps the target it has: nothing about it can be asked of the manager.
         val targetMissing = state.kind == EntryKind.HOLIDAY && !state.isLockedToTitle && !state.draft.hasTarget
         if (titleMissing || targetMissing) {
             _uiState.update { it.copy(showTitleError = titleMissing, showTargetError = targetMissing) }
@@ -115,7 +104,6 @@ class EntryFormViewModel(
         if (action == null) write(draft, confirm = false) else preview(action, draft)
     }
 
-    /** "Simpan" in the confirmation: the manager accepted the impact of the draft they were shown. */
     fun confirmSave() {
         val state = _uiState.value
         val pending = state.confirmation ?: return
@@ -124,7 +112,6 @@ class EntryFormViewModel(
         write(pending.draft, confirm = true)
     }
 
-    /** "Batal" in the confirmation: back to the form, everything as it was filled. */
     fun cancelConfirmation() {
         if (_uiState.value.isSaving) return
         _uiState.update { it.copy(confirmation = null) }
@@ -163,12 +150,10 @@ class EntryFormViewModel(
             saveEntry(original, draft, confirm).collect { result ->
                 when (result) {
                     is Resource.Success -> when (val outcome = result.data) {
-                        // Attendance moved between the preview and the save: ask again, with the
-                        // numbers the server just measured, about the same draft.
                         is WriteOutcome.NeedsConfirmation -> _uiState.update {
                             it.copy(isSaving = false, confirmation = PendingSave(outcome.impact, draft))
                         }
-                        // isSaving stays up: the form is closing, and must not take another tap.
+                        // isSaving stays up: the form is closing and must not take another tap.
                         is WriteOutcome.Done -> _effect.trySend(
                             outcome.entry?.let { EntryFormEffect.Saved(it.startDate, it.endDate) }
                                 ?: EntryFormEffect.Saved(draft.startDate, draft.endDate),
@@ -190,7 +175,6 @@ class EntryFormViewModel(
         _uiState.update(transform)
     }
 
-    /** A change to the kind, the dates or the groups, which a started Libur no longer takes. */
     private fun editDetails(transform: (EntryFormUiState) -> EntryFormUiState) {
         if (!_uiState.value.isDetailEditable) return
         _uiState.update(transform)
@@ -235,7 +219,6 @@ class EntryFormViewModel(
             title = entry.title,
             startDate = entry.startDate,
             endDate = entry.endDate,
-            // A Kegiatan has no target; should it become a Libur, it starts from Semua as a new one does.
             allGroups = target?.allGroups ?: true,
             groupIds = target?.groups?.map { it.id }?.toSet().orEmpty(),
             groups = withOriginalGroups(groups, entry),
@@ -243,8 +226,8 @@ class EntryFormViewModel(
     }
 
     /**
-     * A group the entry targets stays allowed after it stops following the school calendar, but it
-     * no longer comes back from target-groups. It is kept in the list so it can still be unticked.
+     * A group the entry targets stays allowed after it stops following the school calendar, but
+     * target-groups no longer returns it; it stays listed so it can be unticked.
      */
     private fun withOriginalGroups(groups: List<TargetGroup>, original: CalendarEntry?) =
         groups + original?.target?.groups.orEmpty().filter { kept -> groups.none { it.id == kept.id } }
@@ -261,7 +244,6 @@ class EntryFormViewModel(
     }
 
     private companion object {
-        /** Core's `calendarTitle` limit; typing past it is stopped here. */
         const val TITLE_MAX_LENGTH = 255
     }
 }

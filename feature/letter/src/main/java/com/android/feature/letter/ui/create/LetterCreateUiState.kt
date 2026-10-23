@@ -13,9 +13,7 @@ data class LetterCreateUiState(
     val submitSuccess: Boolean = false,
 
     val letterTypeOptions: List<DropdownOption<LetterType>> = emptyList(),
-    /** Everyone the applicant may name, the applicant themselves already removed. */
     val studentOptions: List<DropdownOption<String>> = emptyList(),
-    /** The locked first name in "Nama dalam Surat"; null only while the session read is in flight. */
     val applicant: LetterApplicant? = null,
 
     val isStartDatePickerVisible: Boolean = false,

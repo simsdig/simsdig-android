@@ -25,36 +25,19 @@ import com.android.feature.cbt.domain.model.Exam
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 
-/** Semantic status colors for the CBT feature, sourced from the shared design system. */
 internal object ExamColors {
     val Success = Success500
     val Warning = Warning700
     val Info = Info500
     val Muted = Secondary500
 
-    /** Reserved for the last hour before a window closes — nothing else on these screens is red,
-     *  so it keeps meaning "act now" rather than "warning" in general. */
     val Danger = Error500
 }
 
 internal data class ExamStatusVisual(val label: String, val color: Color)
 
-/**
- * The single "what should the student do next" signal for an exam card, derived from
- * [Exam.displayStatus] plus the student's own [Exam.attempt] — never displayStatus alone, since a
- * student who already started an ONGOING exam should show their attempt state, not "sedang berlangsung".
- *
- * Exception: an attempt can be left IN_PROGRESS forever — the backend never auto-transitions it
- * once the window closes (`Exam.dueAt`/`status=CLOSED`), it only stops accepting new answers. Once
- * [Exam.displayStatus] is FINISHED, an IN_PROGRESS attempt means the student ran out of time
- * without submitting, not that work is still ongoing.
- */
 internal fun Exam.statusVisual(): ExamStatusVisual = examStatusVisual(displayStatus, attempt?.status)
 
-/**
- * Primitive form of [Exam.statusVisual], shared with screens that don't hold a full [Exam] —
- * e.g. the detail screen, which only carries [ExamDisplayStatus]/[ExamAttemptStatus] as nav args.
- */
 internal fun examStatusVisual(displayStatus: ExamDisplayStatus, attemptStatus: ExamAttemptStatus?): ExamStatusVisual {
     if (attemptStatus != null) {
         val expired = displayStatus == ExamDisplayStatus.FINISHED
@@ -79,13 +62,6 @@ internal fun examStatusVisual(displayStatus: ExamDisplayStatus, attemptStatus: E
     }
 }
 
-/**
- * Coarse triage bucket for the roster list — same "attempt overrides displayStatus" reasoning as
- * [statusVisual], but collapsed to "what should the student do" rather than the precise label.
- *
- * [icon] is the bucket's shape, recognizable at a glance across every card in the section; the
- * precise color nuance for a given exam still comes from [statusVisual] rather than [color] here.
- */
 internal enum class ExamListSection(val title: String, val color: Color, val icon: ImageVector) {
     ACTION_NEEDED("Perlu Dikerjakan", ExamColors.Warning, Icons.Filled.EditNote),
     SCHEDULED("Terjadwal", ExamColors.Muted, Icons.Filled.HourglassTop),
@@ -94,7 +70,6 @@ internal enum class ExamListSection(val title: String, val color: Color, val ico
 
 internal fun Exam.listSection(): ExamListSection = examListSection(displayStatus, attempt?.status)
 
-/** Primitive form of [Exam.listSection] — see [examStatusVisual] for why this exists. */
 internal fun examListSection(displayStatus: ExamDisplayStatus, attemptStatus: ExamAttemptStatus?): ExamListSection {
     if (attemptStatus != null) {
         val expired = displayStatus == ExamDisplayStatus.FINISHED
@@ -115,9 +90,6 @@ internal fun examListSection(displayStatus: ExamDisplayStatus, attemptStatus: Ex
     }
 }
 
-/** The one status pill every CBT screen uses. Takes a label and a color rather than an [Exam] so
- *  the detail screen, which only has an [ExamStatusVisual] derived from nav args, renders the same
- *  chip as the list. */
 @Composable
 internal fun StatusPill(label: String, color: Color, modifier: Modifier = Modifier) {
     Text(

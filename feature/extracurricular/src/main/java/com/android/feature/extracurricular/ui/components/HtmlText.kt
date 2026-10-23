@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.text.HtmlCompat
 
-/** Renders server HTML (content/vision/mission bodies) via a TextView + HtmlCompat. */
 @Composable
 fun HtmlText(
     html: String,

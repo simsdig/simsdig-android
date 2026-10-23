@@ -51,10 +51,6 @@ class AchievementDetailViewModel(
         sendEffect(AchievementDetailEffect.NavigateToEdit(id))
     }
 
-    /**
-     * The grant is watched rather than read once: losing `verify:achievement` while the screen is
-     * open has to withdraw the edit entry point, not leave it on offer until the next navigation.
-     */
     private fun observeVerifierAccess() {
         viewModelScope.launch {
             sessionRepository.getAbilityFlow().collect { ability ->
@@ -64,13 +60,6 @@ class AchievementDetailViewModel(
         }
     }
 
-    /**
-     * The client-side half of "may this reader amend this row".
-     *
-     * Every clause matches a refusal the server would otherwise produce; the point is to not offer
-     * a form whose save is already known to fail. `submittedById` null means the submitter's account
-     * is gone, which leaves a verifier as the only one who may still touch it.
-     */
     private fun canEdit(achievement: Achievement?): Boolean {
         if (achievement == null) return false
         if (holdsVerifyAchievement) return true
@@ -97,8 +86,6 @@ class AchievementDetailViewModel(
 
     private fun load(id: String, isRefresh: Boolean) {
         viewModelScope.launch {
-            // Needed before the row lands: without it every record looks like someone else's and
-            // the edit entry point would never appear for its own owner.
             loadCurrentUser()
 
             getAchievementDetailUseCase(id).collect { resource ->
@@ -127,9 +114,6 @@ class AchievementDetailViewModel(
                     is Resource.Error -> {
                         val message = resource.message ?: "Terjadi kesalahan"
                         Log.e(TAG, "Error loading achievement $id: $message")
-                        // A refusal replaces whatever was on screen: keeping the previously loaded
-                        // row visible under an error would show a reader an achievement the server
-                        // has just said is not theirs.
                         loaded = null
                         _uiState.update {
                             it.copy(
@@ -141,8 +125,6 @@ class AchievementDetailViewModel(
                                 canEdit = false
                             )
                         }
-                        // The toast is for a refresh, where the error would otherwise land silently
-                        // behind content that is still on screen.
                         if (isRefresh) sendEffect(AchievementDetailEffect.ShowToast(message))
                     }
 
@@ -159,7 +141,6 @@ class AchievementDetailViewModel(
     private companion object {
         const val TAG = "AchievementDetailVM"
 
-        /** Core locks an approved achievement against its own reporter (`E-120001`). */
         const val APPROVED_STATUS = "APPROVED"
     }
 }

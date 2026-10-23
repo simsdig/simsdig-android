@@ -20,7 +20,6 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning
 import com.android.feature.roombooking.domain.model.BookingDisplayStatus
 
-/** Small status pill tinted by the booking's display status. */
 @Composable
 fun BookingStatusPill(
     status: BookingDisplayStatus,

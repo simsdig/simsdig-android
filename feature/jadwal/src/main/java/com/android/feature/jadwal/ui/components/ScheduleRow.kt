@@ -28,9 +28,6 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.jadwal.domain.model.ScheduleEntry
 
-/**
- * One timetable slot card: a time column (start/end), then subject + teacher + class.
- */
 @Composable
 fun ScheduleRow(
     entry: ScheduleEntry,

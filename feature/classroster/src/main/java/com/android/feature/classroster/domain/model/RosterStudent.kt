@@ -29,5 +29,4 @@ data class AvailableStudent(
     val nipd: String,
 )
 
-/** [studentStatus] mirrors the backend's post-unassign enrollment status; `null` keeps it ACTIVE. */
 enum class UnassignStudentStatus { TRANSFERRED, DROPPED_OUT }

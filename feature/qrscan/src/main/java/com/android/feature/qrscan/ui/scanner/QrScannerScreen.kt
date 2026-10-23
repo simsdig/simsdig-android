@@ -7,12 +7,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * Stateful entry point for the generic Core QR scanner.
- *
- * Everything the screen does is state-driven (there is no one-off effect to route), so it collects
- * the state, forwards the intents and owns the single navigation decision: leaving.
- */
 @Composable
 fun QrScannerScreen(
     navController: NavController,

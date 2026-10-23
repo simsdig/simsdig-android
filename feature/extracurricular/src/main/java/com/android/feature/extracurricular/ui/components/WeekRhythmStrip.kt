@@ -23,18 +23,9 @@ import com.android.core.designsystem.theme.TextDisabledLight
 import com.android.core.designsystem.theme.WhiteNeutral
 import androidx.compose.material3.Text
 
-/** Senin..Minggu, matching the API's `dayOfWeek` 1..7. */
 private val DayInitials = listOf("Sn", "Sl", "Rb", "Km", "Jm", "Sb", "Mg")
 private val DayNames = listOf("Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu")
 
-/**
- * The club's week at a glance: seven cells, the training days filled.
- *
- * A club is picked as much by "can I make it?" as by what it does, and the weekly rhythm is the
- * one thing every ekskul has and every student has to match against their own week. Reading it as
- * a shape is faster than reading "Senin & Kamis" as a sentence — and it stays one line however
- * many sessions a club runs.
- */
 @Composable
 fun WeekRhythmStrip(
     activeDays: Set<Int>,
@@ -57,8 +48,6 @@ fun WeekRhythmStrip(
                     .width(20.dp)
                     .height(18.dp)
                     .clip(RoundedCornerShape(5.dp))
-                    // Rest days take the divider tone rather than a tint of Primary: at the
-                    // alpha this cell needs, a blue wash disappears entirely on the dark surface.
                     .background(if (active) Primary else DividerLight),
                 contentAlignment = Alignment.Center,
             ) {

@@ -45,8 +45,6 @@ import com.android.feature.auth.ui.school.components.OnboardingCard
 import com.android.feature.auth.ui.school.components.OnboardingSchoolSelect
 import com.android.feature.auth.ui.school.components.SchoolListBottomSheet
 
-// The M3 button on the Figma card is 56 dp - 24 x 16 padding around a 24 dp line. The height is
-// pinned so the 28 dp indicator that replaces the label while signing in cannot grow it.
 private val ButtonHeight = 56.dp
 private val ButtonIndicatorSize = 28.dp
 
@@ -61,9 +59,6 @@ fun SchoolSelectionContent(
     onRetryLoadSchools: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Where the card sits on this screen, so its frosted backdrop can draw the shapes exactly
-    // where the screen draws them. The card is a direct child of this Box, and the shapes fill
-    // the Box from its origin, which is what makes positionInParent the right measure.
     var cardOrigin by remember { mutableStateOf(Offset.Zero) }
 
     Box(
@@ -101,11 +96,6 @@ fun SchoolSelectionContent(
                 )
             }
 
-            // Two tiers: pick the school, then the one button. Password, Google, Apple and passkey
-            // are all offered by the school's own login page inside the browser tab (SG-4), so the
-            // app has no second method to show and never sees a credential. Whatever goes wrong -
-            // a refused sign-in, no browser, the reason the session redirect gave - lands on the
-            // line under the button, and the card grows to hold it.
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(Spacing.lg)
@@ -133,7 +123,6 @@ fun SchoolSelectionContent(
             }
         }
 
-        // School List Bottom Sheet — the ONLY sheet in this flow, mirroring iOS's SchoolListSheet.
         if (uiState.showSchoolListSheet) {
             SchoolListBottomSheet(
                 schools = uiState.schools,
@@ -149,11 +138,6 @@ fun SchoolSelectionContent(
     }
 }
 
-/**
- * The one button. Disabled until a school is picked; while the sign-in is in flight it keeps its
- * fill and its size and swaps the label for an indicator, so nothing on the screen has to be
- * covered to say "wait".
- */
 @Composable
 private fun SignInButton(
     enabled: Boolean,
@@ -173,8 +157,6 @@ private fun SignInButton(
         colors = ButtonDefaults.buttonColors(
             containerColor = Primary,
             contentColor = onPrimary,
-            // A button that is busy is not a button that is off: it stays Primary under the
-            // indicator, as the Loading frame has it, and only the "no school yet" case greys out.
             disabledContainerColor = if (isLoading) Primary else ActionDisabledBgLight,
             disabledContentColor = if (isLoading) onPrimary else TextDisabledLight
         )

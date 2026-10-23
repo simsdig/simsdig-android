@@ -19,15 +19,8 @@ class JadwalRepositoryImpl(
     private val userRepository: UserRepository,
 ) : JadwalRepository {
 
-    // The timetable rarely changes within a session, so cache it briefly to avoid refetching
-    // every time the screen is reopened. Keyed by scope: a cached answer for one class must never
-    // be served to another.
     private val cache = SessionScopedCache<ScheduleScope, List<ScheduleEntry>>(5 * 60 * 1000L)
 
-    /**
-     * Resolved lazily and kept for the whole session — the active period only flips twice a year,
-     * but it belongs to one school, so it must not outlive the session that resolved it.
-     */
     private val activePeriodId = SessionScopedValue<String>(ttlMillis = Long.MAX_VALUE)
 
     override suspend fun getSchedules(forceRefresh: Boolean): Resource<List<ScheduleEntry>> {
@@ -85,11 +78,6 @@ class JadwalRepositoryImpl(
         }
     }
 
-    /**
-     * Mirrors Core's own role resolution in `calendarService.query`: Student → their class, else
-     * Teacher → their own periods, else the read stays wide. The ids come from `GET api/users/me`,
-     * which the session already fetches and caches, so this costs no extra round trip in practice.
-     */
     private fun CurrentUser.toScheduleScope(): ScheduleScope = when (val userProfile = profile) {
         is UserProfile.Student ->
             userProfile.classId?.let { ScheduleScope.OfClass(it) } ?: ScheduleScope.Unassigned
@@ -101,11 +89,6 @@ class JadwalRepositoryImpl(
         else -> ScheduleScope.WholeSchool
     }
 
-    /**
-     * Id of the period Core flags active, or null when it can't be determined. Null degrades to an
-     * unfiltered read: a timetable that stacks two semesters is worse than one that doesn't, but it
-     * still beats failing the whole screen over a secondary filter.
-     */
     private suspend fun resolveActivePeriodId(): String? {
         activePeriodId.get()?.let { return it }
 

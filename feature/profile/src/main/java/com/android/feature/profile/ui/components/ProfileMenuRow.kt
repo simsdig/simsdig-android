@@ -28,15 +28,8 @@ import com.android.core.designsystem.theme.TextDisabledLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.profile.R
 
-/** Left inset of the divider between rows, so it starts level with the label rather than the icon. */
 val ProfileMenuRowDividerInset = 54.dp
 
-/**
- * One tappable row inside a [ProfileMenuGroup]: tinted icon tile, label, trailing chevron.
- *
- * [tint] colors both the icon and its 10%-alpha container, so a group can carry its own hue
- * (Primary for account/service rows, Success for the informational ones).
- */
 @Composable
 fun ProfileMenuRow(
     @DrawableRes icon: Int,

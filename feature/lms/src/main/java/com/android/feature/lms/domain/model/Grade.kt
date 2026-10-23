@@ -1,6 +1,5 @@
 package com.android.feature.lms.domain.model
 
-/** A local file the student picked to submit. */
 data class UploadFile(
     val bytes: ByteArray,
     val fileName: String,

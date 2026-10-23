@@ -25,10 +25,6 @@ fun ExamDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Asked as soon as a requireLocation exam has loaded, not when the student taps start (AND-53,
-    // reshaped by CR-706). Nothing waits on the answer any more — the point is only that a
-    // permission never requested can never be granted, and asking here leaves the rationale and
-    // "Buka Pengaturan" dialogs somewhere they can actually be read.
     val requestLocationPermission = rememberLocationPermissionRequester(onPermissionGranted = {})
     val requireLocation = uiState.exam?.requireLocation == true
     LaunchedEffect(requireLocation) {
@@ -54,8 +50,6 @@ fun ExamDetailScreen(
                 is ExamDetailEffect.NavigateToRunner -> navController.navigate(
                     CbtRoutes.examRunner(effect.examId, effect.attemptId)
                 ) {
-                    // Bound now — back from the runner (stub) goes to the list, never back through
-                    // this detail screen.
                     popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
                 }
 

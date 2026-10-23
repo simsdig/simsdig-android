@@ -1,9 +1,5 @@
 package com.android.feature.attendance.domain.usecase
 
-/**
- * Pure Indonesian-text formatting for a server-reported late duration ([AttendanceRecord.lateMinutes]).
- * The window/deadline computation this object used to own is gone — the server decides lateness now.
- */
 object LateTolerance {
 
     fun formatLateMinutes(minutes: Int): String {

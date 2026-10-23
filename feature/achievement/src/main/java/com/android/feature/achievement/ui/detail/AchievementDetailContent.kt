@@ -88,9 +88,6 @@ fun AchievementDetailContent(
                     }
                 },
                 actions = {
-                    // Shown only where a save could actually land — see
-                    // [AchievementDetailUiState.canEdit]. A label rather than an icon: the feature
-                    // ships no pencil drawable, and "Ubah" needs no legend.
                     if (uiState.canEdit) {
                         TextButton(onClick = onEdit) {
                             Text(
@@ -199,8 +196,6 @@ private fun AchievementDetailView(
             InfoRow(label = "Jenis Prestasi", value = achievement.participantType.label, isLast = true)
         }
 
-        // Omitted entirely for a school award, which has no participants by design — an empty
-        // section or a "Tidak diketahui" placeholder would both claim more than the row says.
         if (achievement.showsParticipants) {
             DetailCard {
                 SectionTitle(title = "Peserta")
@@ -346,11 +341,6 @@ private fun ParticipantRow(name: String) {
     }
 }
 
-/**
- * The one place the two refusals are told apart on screen: a 403 says the achievement is out of
- * reach, a 404 says there is nothing at that id. Rendering both as "tidak ditemukan" would tell a
- * participant their own record had been deleted (AND-104).
- */
 @Composable
 private fun ErrorView(error: String, isForbidden: Boolean) {
     Column(

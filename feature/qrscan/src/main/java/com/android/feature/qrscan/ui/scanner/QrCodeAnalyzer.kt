@@ -9,13 +9,7 @@ import com.google.mlkit.vision.barcode.BarcodeScanning
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.common.InputImage
 
-/**
- * Decodes QR symbols out of the camera feed and hands the raw string on, untouched.
- *
- * [onQrCodeDetected] fires once per analysed frame that contains a code — several times a second
- * while a code is in view — so the caller does the debouncing (see `QrScannerViewModel`, which
- * posts a given payload once and ignores the repeats).
- */
+/** Fires on every analysed frame with a code, so the caller must debounce. */
 class QrCodeAnalyzer(
     private val onQrCodeDetected: (String) -> Unit,
 ) : ImageAnalysis.Analyzer {

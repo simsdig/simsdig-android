@@ -38,14 +38,6 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 
-/**
- * Renders sanitized question HTML — a stem or an answer option (CR-579) — as formatted text,
- * remote images and formulas.
- *
- * Nothing here is clickable, on purpose: an option is selected by tapping its whole row, so this
- * must stay transparent to the parent's `selectable`/`toggleable` modifier no matter what the
- * author put inside it.
- */
 @Composable
 fun QuestionRichText(
     html: String,
@@ -80,11 +72,6 @@ fun QuestionRichText(
     }
 }
 
-/**
- * A remote image inside a stem or an option. It is bounded rather than intrinsic — an option row has
- * to stay a row — and both its loading and its failure states occupy the same space, so the row
- * never resizes underneath a student who is mid-tap.
- */
 @Composable
 private fun RichImage(src: String, alt: String?, maxHeight: Dp) {
     SubcomposeAsyncImage(
@@ -127,7 +114,6 @@ private fun RichImage(src: String, alt: String?, maxHeight: Dp) {
     )
 }
 
-/** A `data-latex` formula, typeset as far as Unicode allows and never left blank — see [LatexPlainText]. */
 @Composable
 private fun Formula(latex: String, style: TextStyle) {
     val text = remember(latex) { LatexPlainText.render(latex) }

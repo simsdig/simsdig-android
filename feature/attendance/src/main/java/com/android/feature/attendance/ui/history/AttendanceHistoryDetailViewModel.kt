@@ -28,38 +28,26 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** One gate of the day, as Figma "Card / Masuk" and "Card / Pulang" list it. */
 data class GateDetailUi(
-    /** "07.32", or "–" when the gate was never punched. */
     val time: String,
-    /** "Terlambat" or "Pulang cepat". */
     val deltaLabel: String,
-    /** "32 menit", or "–" when there is no punch to measure. */
     val deltaValue: String,
-    /** A non-zero lateness or early departure reads in status/warning-text. */
     val isDeltaWarning: Boolean,
     val photo: Any? = null,
     val note: String = NO_VALUE
 )
 
-/** Figma "History detail". The map and the periodic section show only when there is data for them. */
 data class HistoryDetailUi(
-    /** "Jumat, 18 September 2026". */
     val dateLabel: String,
     val badge: StatusBadgeUi,
     val checkIn: GateDetailUi?,
     val checkOut: GateDetailUi?,
-    /** The note of a day with no punches (a Sakit, say). */
     val note: String? = null,
-    /** "6 dari 8 tercatat". */
     val periodic: String? = null,
     val position: MapPoint? = null,
-    /** The approved letter behind a letter's status. */
     val letterNumber: String? = null,
-    /** The evidence a self-filed status carries, as a link to open: a photo, or a PDF. */
     val evidence: Any? = null,
     val isEvidencePdf: Boolean = false,
-    /** The reader's own filing on a date not yet passed, which they may still withdraw (rule 80). */
     val canCancel: Boolean = false
 )
 
@@ -67,28 +55,16 @@ data class AttendanceHistoryDetailUiState(
     val isLoading: Boolean = true,
     val detail: HistoryDetailUi? = null,
     val error: String? = null,
-    /** The "Batalkan Laporan?" dialog is up. */
     val isConfirmingCancel: Boolean = false,
     val isCancelling: Boolean = false,
-    /** Why the withdrawal was refused, in the "Gagal" dialog until dismissed. */
     val cancelError: String? = null
 )
 
 sealed interface AttendanceHistoryDetailEffect {
-    /** The day was withdrawn: the list behind re-reads itself and this page closes. */
     data object Cancelled : AttendanceHistoryDetailEffect
 }
 
-/**
- * One day of the reader's history (Figma "History detail"), read by its date.
- *
- * The punch photo is the device's own copy — no `/me` payload returns one — so it is there for the
- * days the device still keeps (today's), and the row is left out otherwise, as Figma "History detail
- * (no periodic)" draws it. The punch location and the periodic taps are not in the history row at
- * all, so neither the map nor the periodic section appears until the contract carries them. A
- * declared day shows the letter or the evidence behind it, and a self-filed one not yet passed can be
- * withdrawn here, as on iOS.
- */
+/** The punch photo is the device's own copy: no /me payload returns one. */
 class AttendanceHistoryDetailViewModel(
     savedStateHandle: SavedStateHandle,
     private val getAttendanceRecordsUseCase: GetAttendanceRecordsUseCase,
@@ -124,7 +100,6 @@ class AttendanceHistoryDetailViewModel(
         _uiState.update { it.copy(cancelError = null) }
     }
 
-    /** "Batalkan" in the dialog: withdraws this one date (KB SG-A-12 rule 80). */
     fun confirmCancel() {
         if (_uiState.value.isCancelling) return
         _uiState.update { it.copy(isConfirmingCancel = false, isCancelling = true) }
@@ -194,7 +169,6 @@ class AttendanceHistoryDetailViewModel(
     companion object {
         private const val TAG = "AttendanceHistoryDetail"
 
-        /** One row per group; a day never has more than a handful. */
         private const val DAY_PAGE_SIZE = 5
 
         private val FULL_DATE = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale("id", "ID"))
@@ -216,8 +190,6 @@ class AttendanceHistoryDetailViewModel(
                 deltaValue = if (record.checkInAt == null) NO_VALUE else AttendancePresenter.durationLabel(record.lateMinutes),
                 isDeltaWarning = record.isLate && record.lateMinutes > 0,
                 photo = arrivalEvidence?.photoFilePath,
-                // The server keeps one note per day; it is shown on the arrival, where it was written
-                // unless this device remembers the departure's own.
                 note = arrivalEvidence?.note?.takeIf { it.isNotBlank() } ?: dayNote ?: NO_VALUE
             )
             val checkOut = GateDetailUi(

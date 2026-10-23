@@ -46,8 +46,8 @@ class AccountSecurityRepositoryImpl(
     override fun renamePasskey(passkeyId: String, name: String): Flow<Resource<Passkey?>> = flow {
         emit(Resource.Loading())
         emit(
-            // A 2xx means the name was stored, so a row the app cannot read is still a success:
-            // reporting it as a failure would keep the old name on screen over the new one.
+            // A 2xx means the name was stored: an unreadable row is still a success, or the old name
+            // stays on screen.
             write(call = { apiService.renamePasskey(passkeyId, RenamePasskeyRequest(name = name)) }) { body ->
                 Resource.Success(body?.result?.toDomainOrNull())
             },
@@ -73,8 +73,8 @@ class AccountSecurityRepositoryImpl(
         emit(
             read(call = { apiService.getLoginHistory(page = page, limit = limit) }) { body ->
                 val entries = body.result.toHistory()
-                // Without a total the list cannot know whether more pages exist, so it takes what
-                // it has as the whole history rather than asking for pages forever.
+                // Without a total the list takes what it has as the whole history rather than asking
+                // for pages forever.
                 Resource.Success(
                     LoginHistoryPage(
                         entries = entries,
@@ -86,10 +86,7 @@ class AccountSecurityRepositoryImpl(
         )
     }
 
-    /**
-     * A read: retried on a dropped connection, the refusal reported as the server explained it.
-     * [missingRoute], when given, is the answer to a 404: a school whose server predates the route.
-     */
+    /** [missingRoute] answers a 404: a school whose server predates the route. */
     private suspend fun <Body : Any, T> read(
         call: suspend () -> Response<Body>,
         missingRoute: (() -> T)? = null,
@@ -111,7 +108,7 @@ class AccountSecurityRepositoryImpl(
         Resource.Error(e.message ?: AccountSecurityErrors.UNEXPECTED_ERROR)
     }
 
-    /** A write: sent once, never retried, so a revoke that reached the server is not sent twice. */
+    /** A write: never retried, so a revoke that reached the server is not sent twice. */
     private suspend fun <Body, T> write(
         call: suspend () -> Response<Body>,
         map: (Body?) -> Resource<T>,

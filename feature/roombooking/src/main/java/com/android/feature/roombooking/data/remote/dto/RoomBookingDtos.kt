@@ -2,9 +2,6 @@ package com.android.feature.roombooking.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-// ---------- Responses ----------
-
-/** List envelope for `GET /facility/room-bookings` and the create response (which returns a list). */
 data class BookingListResponse(
     @field:SerializedName("success") val success: Boolean? = null,
     @field:SerializedName("message") val message: String? = null,
@@ -12,7 +9,6 @@ data class BookingListResponse(
     @field:SerializedName("result") val result: List<BookingDto>? = null,
 )
 
-/** Single-object envelope for the action (cancel) response. */
 data class BookingActionResponse(
     @field:SerializedName("success") val success: Boolean? = null,
     @field:SerializedName("message") val message: String? = null,
@@ -43,8 +39,6 @@ data class BookingUserRefDto(
     @field:SerializedName("name") val name: String? = null,
     @field:SerializedName("image") val image: String? = null,
 )
-
-// ---------- Requests ----------
 
 data class CreateBookingRequest(
     @field:SerializedName("roomId") val roomId: String,

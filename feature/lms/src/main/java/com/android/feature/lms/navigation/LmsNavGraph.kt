@@ -22,10 +22,6 @@ import com.android.feature.lms.ui.quizdetail.QuizDetailScreen
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * Bottom-tab root for the "Kelas" tab. Hosted by :app inside the nested tab NavHost and handed the
- * OUTER rootNavController so taps push the full-screen LMS routes registered by [lmsNavGraph].
- */
 @Composable
 fun LmsCoursesTabRoute(
     navController: NavController,
@@ -56,11 +52,6 @@ fun LmsCoursesTabRoute(
     )
 }
 
-/**
- * Registers the LMS full-screen destinations on :app's OUTER NavHost: course-detail hub
- * (Materi/Tugas/Kuis), material detail, assignment detail + submission, and the quiz flow
- * (detail → taking/resume → result).
- */
 fun NavGraphBuilder.lmsNavGraph(navController: NavController) {
     composable(
         route = LmsRoutes.COURSE_DETAIL,

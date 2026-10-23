@@ -30,14 +30,6 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 
-/**
- * A [ProfileMenuRow] that can say more: a title, up to two one-line captions under it, and a
- * trailing slot for a chip or an action. The rows of Keamanan Akun and Riwayat Masuk are all this.
- *
- * Every line holds to one line, so a long device name truncates instead of giving one row a
- * different height from the rest. A label that marks the row, such as "Sesi ini", goes in
- * [titleBadge] beside the title rather than in [trailing], where it would narrow every line.
- */
 @Composable
 fun SecurityRow(
     icon: ImageVector,
@@ -80,8 +72,8 @@ fun SecurityRow(
                     color = titleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    // Not filling, so the badge sits right after a short title and a long one
-                    // truncates before the badge instead of pushing it out.
+                    // Not filling, so a long title truncates before the badge instead of pushing it
+                    // out.
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 titleBadge?.invoke()
@@ -103,7 +95,6 @@ fun SecurityRow(
     }
 }
 
-/** A small rounded label beside a row's title: "Sesi ini". */
 @Composable
 fun SecurityChip(label: String, modifier: Modifier = Modifier, color: Color = Primary) {
     Text(
@@ -120,7 +111,6 @@ fun SecurityChip(label: String, modifier: Modifier = Modifier, color: Color = Pr
     )
 }
 
-/** The grey sentence under a [ProfileMenuGroup] that says what the group is for. */
 @Composable
 fun ProfileGroupFooter(text: String, modifier: Modifier = Modifier) {
     Text(

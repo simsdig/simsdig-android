@@ -97,8 +97,8 @@ fun EditFieldSheet(
                     field.options[currentIndex]
                 } else value
 
-                // Legacy/off-list stored values (e.g. "GTT") aren't in the known option list —
-                // add them as a selectable fallback so they stay visible instead of showing blank.
+                // Off-list stored values (e.g. "GTT") are added as a fallback option so they stay
+                // visible.
                 val isOffListValue = value.isNotBlank() && currentIndex < 0
                 val displayOptions = if (isOffListValue) field.options + value else field.options
                 val displayOptionValues = if (isOffListValue) field.optionValues + value else field.optionValues

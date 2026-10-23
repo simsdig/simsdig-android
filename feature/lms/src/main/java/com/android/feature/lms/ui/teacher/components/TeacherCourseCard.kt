@@ -22,12 +22,7 @@ import com.android.feature.lms.domain.model.TeacherCourse
 import com.android.feature.lms.ui.components.CourseCountRow
 import com.android.feature.lms.ui.components.CourseCover
 
-/**
- * A course tile for the teacher "Kelas" tab — same card shell, cover treatment, and count-row
- * footer as the student [com.android.feature.lms.ui.components.CourseCard] (design system
- * tokens, no per-subject theming). No owner/co-guru row — it pushed cards past the fixed card
- * height and got clipped, so the footer sits directly under the title block for every class.
- */
+// Fixed height: it must leave room for the owner/co-guru row, or that row is clipped.
 private val CardHeight = 220.dp
 
 @Composable

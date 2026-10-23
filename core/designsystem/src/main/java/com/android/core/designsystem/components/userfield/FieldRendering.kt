@@ -6,14 +6,6 @@ import com.android.core.designsystem.R
 import com.android.core.common.user.editor.FieldIcon
 import com.android.core.common.user.editor.FieldKeyboard
 
-/**
- * The platform half of the profile-field model.
- *
- * `:core:common` describes a field's icon and keyboard semantically ([FieldIcon], [FieldKeyboard])
- * so the field list stays Compose-free and unit-testable; this is where those choices become a
- * drawable and a `KeyboardType`.
- */
-
 @DrawableRes
 fun FieldIcon.drawableRes(): Int = when (this) {
     FieldIcon.PERSON -> R.drawable.ic_person_24

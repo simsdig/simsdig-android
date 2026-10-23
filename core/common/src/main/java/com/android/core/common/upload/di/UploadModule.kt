@@ -8,10 +8,6 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
 
-/**
- * Shared upload/presigned wiring. Reuses the Retrofit built by :core:network via the runtime
- * qualifier `named("retrofit")`.
- */
 val uploadModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(PresignedApiService::class.java) }
     single<UploadRepository> { UploadRepositoryImpl(get()) }

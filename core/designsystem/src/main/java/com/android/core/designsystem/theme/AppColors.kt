@@ -4,24 +4,15 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-/**
- * Extended semantic/custom color tokens that don't have a slot in Material 3's
- * [androidx.compose.material3.ColorScheme]. Provided theme-aware via
- * [LocalAppColors] by CoreAppTheme, and surfaced through the shim properties in
- * Color.kt (Primary, Success, TextPrimaryLight, …).
- */
 @Immutable
 data class AppColors(
-    // Primary
     val primary: Color,
     val onPrimary: Color,
     val primaryContainer: Color,
     val onPrimaryContainer: Color,
-    // Secondary
     val secondary: Color,
     val secondaryLight: Color,
     val secondaryDark: Color,
-    // Semantic
     val success: Color,
     val successLight: Color,
     val successDark: Color,
@@ -37,52 +28,42 @@ data class AppColors(
     val accent: Color,
     val accentLight: Color,
     val accentDark: Color,
-    // Text on a status's 16 % tint (a status badge): dark enough to read on the tint in light, a
-    // lighter step in dark. The plain status colours above are fill colours and fail contrast as text.
+    // The plain status colors are fill colors and fail contrast as text; this is the text step.
     val successText: Color,
     val warningText: Color,
     val errorText: Color,
     val infoText: Color,
-    // Text
     val mainColor: Color,
     val textPrimary: Color,
     val textSecondary: Color,
     val textDisabled: Color,
-    // Backgrounds / surfaces
-    // [background] is the screen container. In dark mode it is transparent so the app-root gradient
-    // ([bodyGradientTop]..[bodyGradientBottom]) shows through; [bodySolid] is the opaque equivalent
-    // for component fills that must stay solid.
+    // In dark mode [background] is transparent so the app-root gradient shows through; [bodySolid] is
+    // the opaque equivalent.
     val background: Color,
     val bodySolid: Color,
     val bodyGradientTop: Color,
     val bodyGradientBottom: Color,
     val surface: Color,
-    // M3 tonal surface tiers, lowest -> highest. Mirrored onto the ColorScheme in Theme.kt so every
-    // M3 component that defaults to one of them (AlertDialog, DropdownMenu, ModalBottomSheet, the
-    // pull-to-refresh bubble, ...) lands on this neutral ramp instead of M3's purple-tinted baseline.
+    // Mirrored onto the ColorScheme in Theme.kt so M3 components that default to a tier avoid M3's
+    // purple-tinted baseline.
     val surfaceContainerLowest: Color,
     val surfaceContainerLow: Color,
     val surfaceContainer: Color,
     val surfaceContainerHigh: Color,
     val surfaceContainerHighest: Color,
-    // Translucent tint laid over a blurred backdrop (the onboarding card): [surface] at 70 % in
-    // light, black at 50 % in dark.
     val glassTint: Color,
     val chatBg: Color,
     val greyBg: Color,
     val tableHeader: Color,
     val track: Color,
-    // Action
     val actionActive: Color,
     val actionHover: Color,
     val actionSelected: Color,
     val actionDisabled: Color,
     val actionDisabledBg: Color,
     val actionFocus: Color,
-    // A call to action in Figma `service/orange` ("Tidak Bisa Hadir" outside the zone): the same hue
-    // as [ServiceOrange], one step lighter in dark so white text keeps its contrast on the dark page.
+    // One step lighter in dark so white text keeps its contrast.
     val actionOrange: Color,
-    // Lines / misc
     val divider: Color,
     val inputBorder: Color,
     val outlineBorder: Color,
@@ -90,10 +71,8 @@ data class AppColors(
     val snackbar: Color,
     val tooltip: Color,
     val backdrop: Color,
-    // Gradient header
     val gradientStart: Color,
     val gradientEnd: Color,
-    // Home sky backdrop (decorative clouds/stars/leaf scene behind the header)
     val skyGradientTop: Color,
     val skyGradientBottom: Color,
 )

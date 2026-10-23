@@ -8,14 +8,8 @@ import com.android.feature.attendance.domain.model.AttendanceExportSummary
 import com.android.feature.attendance.domain.model.AttendancePersonalExport
 import com.google.gson.JsonElement
 
-/** `/me/export/rows` to [AttendancePersonalExport]. */
 internal object AttendanceExportMapper {
 
-    /**
-     * Null when the answer is off the contract: no result, no period, or a minutes cell that is
-     * neither a number nor empty. Printing such a cell as empty would put a wrong total in a file the
-     * school hands on, so the download fails instead, as iOS's decode does.
-     */
     fun toDomain(response: AttendanceExportRowsResponse): AttendancePersonalExport? {
         val result = response.result ?: return null
         val from = result.from?.takeIf { it.isNotBlank() } ?: return null
@@ -70,7 +64,6 @@ internal object AttendanceExportMapper {
         )
     }
 
-    /** A read minutes cell, so an empty one (a null value) is told apart from one off the contract (null itself). */
     private class Minutes(val value: Int?)
 
     private fun minutes(cell: JsonElement?): Minutes? {

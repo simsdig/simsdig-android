@@ -13,7 +13,6 @@ import com.android.feature.calendar.ui.form.EntryFormUiState
 import com.android.feature.calendar.ui.form.PendingSave
 import java.time.LocalDate
 
-/** The December 2026 the Figma frames draw, with "today" on the 16th. */
 internal object CalendarPreviewData {
 
     val today: LocalDate = LocalDate.of(2026, 12, 16)
@@ -83,7 +82,6 @@ internal object CalendarPreviewData {
         groups = groups,
     )
 
-    /** A Libur that has started: only its title takes input, and the footer says why. */
     val editStarted = EntryFormUiState(
         entryId = floodDay.id,
         original = floodDay,
@@ -94,7 +92,6 @@ internal object CalendarPreviewData {
         groups = groups,
     )
 
-    /** The `Confirm` frame: a holiday added for today after people checked in. */
     val heldToday = CalendarImpact(
         touchesPastOrToday = true,
         liftsStartedHoliday = false,
@@ -109,10 +106,8 @@ internal object CalendarPreviewData {
         requiresConfirmation = true,
     )
 
-    /** A holiday added over past dates people had worked. */
     val heldPast = heldToday.copy(startsToday = false)
 
-    /** A past holiday moved off its dates: those days are recomputed, some into Alfa. */
     val released = CalendarImpact(
         touchesPastOrToday = true,
         liftsStartedHoliday = false,

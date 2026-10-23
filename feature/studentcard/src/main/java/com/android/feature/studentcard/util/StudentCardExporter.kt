@@ -10,21 +10,6 @@ import com.android.feature.studentcard.domain.model.StudentCardDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Writes the card to the public Downloads collection and hands it to whatever the phone opens PDFs
- * with.
- *
- * Downloads, not the app's own cache, is the point of the whole download action: the card needs a
- * connection and there is no offline copy inside the app, so the file has to survive somewhere the
- * student can reach without SIMSDIG installed — a file manager, a PDF reader, a print shop's
- * computer (AND-106).
- *
- * minSdk is 29, so `MediaStore.Downloads` is always available: no legacy branch and no
- * `WRITE_EXTERNAL_STORAGE`. Deliberately not `FileProvider` — :app's `file_paths.xml` maps the cache
- * directory only, which is exactly the place this file must not end up. Deliberately not
- * `DownloadManager` either: it runs outside the app and carries no session, and this PDF exists only
- * for the duration of an authenticated request.
- */
 object StudentCardExporter {
 
     suspend fun saveToDownloads(context: Context, document: StudentCardDocument): Uri =
@@ -48,10 +33,6 @@ object StudentCardExporter {
             uri
         }
 
-    /**
-     * Opens the saved file in another app. Returns false when the phone has nothing that reads
-     * PDFs — the file is still in Downloads, so the caller says that instead of reporting a failure.
-     */
     fun open(context: Context, uri: Uri, mimeType: String): Boolean {
         val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, mimeType)

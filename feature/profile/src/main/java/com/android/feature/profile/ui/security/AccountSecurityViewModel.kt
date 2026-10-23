@@ -29,15 +29,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/**
- * Keamanan Akun (KB SG-A-6, SG-13): the devices the account is signed in on, its passkeys and its
- * Google and Apple links, plus the actions that change them. Adding a passkey and linking a
- * provider open the web page in a Custom Tab, because both run in the browser there.
- *
- * Two error channels, the same split iOS makes: [AccountSecurityUiState.error] is what stopped the
- * screen from loading and replaces the lists, a toast is one action or re-read that failed over
- * lists that are still good.
- */
 class AccountSecurityViewModel(
     private val getActiveSessions: GetActiveSessionsUseCase,
     private val revokeSession: RevokeSessionUseCase,
@@ -60,10 +51,7 @@ class AccountSecurityViewModel(
     private var loadJob: Job? = null
     private var hasLoaded = false
 
-    /**
-     * Called on every resume, which covers the first open and the return from the Custom Tab: the
-     * passkey or link made in the browser is only in these lists after a re-read.
-     */
+    /** Called on every resume: a passkey or link made in the Custom Tab shows only after a re-read. */
     fun onResume() = load()
 
     fun onRefresh() {
@@ -77,8 +65,8 @@ class AccountSecurityViewModel(
     }
 
     /**
-     * The three reads run side by side and the newest load wins: a refresh cancels the one it
-     * replaces, so two in flight never write the lists in the wrong order.
+     * The newest load wins: a refresh cancels the one it replaces, so two in flight never write the
+     * lists out of order.
      */
     private fun load() {
         loadJob?.cancel()
@@ -93,7 +81,6 @@ class AccountSecurityViewModel(
         }
     }
 
-    /** The session list is the screen's spine: its failure, and only its failure, blanks the screen. */
     private fun applySessions(result: Resource<List<ActiveSession>>) {
         when (result) {
             is Resource.Success -> {
@@ -110,7 +97,6 @@ class AccountSecurityViewModel(
         }
     }
 
-    /** A failed re-read keeps the list already on screen; null from the server hides the section. */
     private fun applyPasskeys(result: Resource<List<Passkey>?>) {
         when (result) {
             is Resource.Success -> _uiState.update { it.copy(passkeys = result.data) }
@@ -127,8 +113,6 @@ class AccountSecurityViewModel(
         }
     }
 
-    // ---- Perangkat ----
-
     fun onRevokeSessionClick(session: ActiveSession) {
         _uiState.update { it.copy(dialog = SecurityDialog.RevokeSession(session)) }
     }
@@ -138,9 +122,8 @@ class AccountSecurityViewModel(
     }
 
     /**
-     * Ending the session this phone holds is a sign-out, so it takes the app's own sign-out path,
-     * which hands the refresh token back to `oauth2/revoke`. Deleting the row as well would end the
-     * same grant twice.
+     * This phone's own session ends through the app's sign-out, which revokes the refresh token;
+     * deleting the row too would end the grant twice.
      */
     fun onConfirmRevokeSession() {
         val session = (_uiState.value.dialog as? SecurityDialog.RevokeSession)?.session ?: return
@@ -165,9 +148,8 @@ class AccountSecurityViewModel(
     }
 
     /**
-     * The same three steps as Profil's Keluar (`ProfileViewModel.performLogout`). Run past
-     * cancellation: leaving the screen half-way would otherwise skip `clearSession()`, and the app
-     * would be left with the tokens gone and the session still cached.
+     * Run past cancellation: leaving half-way would skip `clearSession()`, leaving the tokens gone and
+     * the session still cached.
      */
     private fun signOut() {
         viewModelScope.launch {
@@ -185,13 +167,9 @@ class AccountSecurityViewModel(
         }
     }
 
-    // ---- Passkey ----
-
     fun onAddPasskeyClick() = openWebPage(WebSecurityPage.SECURITY)
 
     fun onRenamePasskeyClick(passkey: Passkey) {
-        // Seeded with the stored name, not the display name: an unnamed passkey opens on an
-        // empty field rather than on the words the list stands in for it.
         _uiState.update { it.copy(dialog = SecurityDialog.RenamePasskey(passkey, passkey.name.orEmpty())) }
     }
 
@@ -207,7 +185,6 @@ class AccountSecurityViewModel(
         if (!dialog.canSave) return
         dismissDialog()
         perform(renamePasskey(dialog.passkey.id, dialog.trimmed)) { renamed ->
-            // The server's own row when it sent one, else the name as sent: the save went through.
             val shown = renamed ?: dialog.passkey.copy(name = dialog.trimmed)
             _uiState.update { state ->
                 state.copy(passkeys = state.passkeys?.map { if (it.id == shown.id) shown else it })
@@ -228,8 +205,6 @@ class AccountSecurityViewModel(
         }
     }
 
-    // ---- Akun Terhubung, Riwayat Masuk ----
-
     fun onLinkedAccountsClick() = openWebPage(WebSecurityPage.CONNECTIONS)
 
     fun onLoginHistoryClick() {
@@ -241,8 +216,8 @@ class AccountSecurityViewModel(
     }
 
     /**
-     * The school's own web page. It carries no app session (the OAuth token means nothing to the
-     * browser), so the user signs in there first (KB SG-A-6, rule 12).
+     * The web page carries no app session (the OAuth token means nothing to the browser), so the user
+     * signs in there first (KB SG-A-6).
      */
     private fun openWebPage(page: WebSecurityPage) {
         val base = schoolBaseUrl()?.trim()?.trimEnd('/')
@@ -254,10 +229,8 @@ class AccountSecurityViewModel(
     }
 
     /**
-     * Runs one action, refusing a second while it is in flight; its failure is a toast.
-     *
-     * A read still in flight is dropped first: it was asked before this change, and landing after
-     * it would put a signed-out device or a deleted passkey back on screen.
+     * A read still in flight is dropped first: landing after the change would put a signed-out device
+     * or deleted passkey back.
      */
     @Suppress("UNCHECKED_CAST")
     private fun <T> perform(action: Flow<Resource<T>>, onSuccess: (T) -> Unit) {
@@ -266,8 +239,6 @@ class AccountSecurityViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isWorking = true, isRefreshing = false) }
             when (val result = action.settled()) {
-                // A successful write may carry no data (a rename the server stored without echoing
-                // the row), so the callback is typed to take that null.
                 is Resource.Success -> onSuccess(result.data as T)
                 is Resource.Error -> toast(result.message ?: ACTION_ERROR)
                 else -> Unit
@@ -280,7 +251,6 @@ class AccountSecurityViewModel(
         _effect.trySend(AccountSecurityEffect.ShowToast(message, isError))
     }
 
-    /** The answer a repository flow settles on, past its `Loading`. */
     private suspend fun <T> Flow<Resource<T>>.settled(): Resource<T> = first { it !is Resource.Loading }
 
     private companion object {

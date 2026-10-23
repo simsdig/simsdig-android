@@ -20,7 +20,6 @@ class GetAttendanceRecordsUseCase(
         emit(attendanceRepository.getHistory(page, limit, from, to))
     }
 
-    /** One whole month of the own history, from the saved copy when the read fails offline. */
     fun forMonth(month: YearMonth): Flow<Resource<List<AttendanceRecord>>> = flow {
         emit(Resource.Loading())
         emit(attendanceRepository.getMonthHistory(month))

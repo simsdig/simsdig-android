@@ -29,13 +29,6 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning
 import com.android.feature.studentcard.domain.model.CardBlocker
 
-/**
- * The checklist of what is still missing.
- *
- * The rows are the server's, verbatim and in its order — Core knows which of the 34 completeness
- * fields are empty and the app does not, so nothing here is summarised, re-counted or re-worded.
- * There is no download action anywhere near this state: a locked card has nothing to download.
- */
 @Composable
 fun CardBlockerCard(
     title: String,

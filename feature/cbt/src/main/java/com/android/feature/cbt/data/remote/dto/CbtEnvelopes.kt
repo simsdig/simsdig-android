@@ -2,7 +2,6 @@ package com.android.feature.cbt.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-/** Shared response envelope used across the backend: { success, message, meta, errors, result }. */
 data class CbtListResponse<T>(
     @SerializedName("success") val success: Boolean? = null,
     @SerializedName("message") val message: String? = null,
@@ -16,7 +15,6 @@ data class CbtMetaDto(
     @SerializedName("total") val total: Int? = null,
 )
 
-/** Envelope for endpoints returning a single object rather than a list, e.g. attempt-start. */
 data class CbtObjectResponse<T>(
     @SerializedName("success") val success: Boolean? = null,
     @SerializedName("message") val message: String? = null,
@@ -24,7 +22,6 @@ data class CbtObjectResponse<T>(
     @SerializedName("result") val result: T? = null,
 )
 
-/** One entry of the envelope's `errors[]`; `field` is `_root` for a non-field (guard) failure. */
 data class CbtErrorDetailDto(
     @SerializedName("code") val code: String? = null,
     @SerializedName("field") val field: String? = null,

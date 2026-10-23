@@ -9,10 +9,6 @@ internal object LocationErrors {
     const val UNEXPECTED_ERROR = "Terjadi kesalahan tidak terduga"
 }
 
-/**
- * Retries a suspend block with exponential backoff on IOException (network errors).
- * Non-network exceptions are thrown immediately without retry.
- */
 internal suspend fun <T> retryWithBackoff(
     times: Int = 3,
     initialDelayMs: Long = 1000,
@@ -40,10 +36,7 @@ internal object LocationMapper {
         }
 }
 
-/**
- * Wilayah data never changes within a session, so each level is memoised after its first fetch —
- * the address cascade re-opens the same picker often enough for this to matter.
- */
+/** Wilayah data never changes within a session, so each level is memoised after its first fetch. */
 class LocationRepositoryImpl(
     private val apiService: LocationApiService
 ) : LocationRepository {

@@ -17,7 +17,6 @@ import com.android.feature.attendance.ui.openEvidence
 import com.android.feature.attendance.util.export.shareAttendanceExport
 import org.koin.androidx.compose.koinViewModel
 
-/** Stateful: owns the ViewModel, the navigation and the share sheet. The layout is [AttendanceHistoryContent]. */
 @Composable
 fun AttendanceHistoryScreen(
     navController: NavController,
@@ -27,7 +26,6 @@ fun AttendanceHistoryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // A day withdrawn on its own page changes this month's list, and may be today on Presensi behind.
     val refreshNeeded by navController.currentBackStackEntry
         ?.savedStateHandle
         ?.getStateFlow(AttendanceRoutes.REFRESH_KEY, false)
@@ -65,7 +63,6 @@ fun AttendanceHistoryScreen(
     )
 }
 
-/** Stateful: owns the ViewModel. The layout is [AttendanceHistoryDetailContent]. */
 @Composable
 fun AttendanceHistoryDetailScreen(
     navController: NavController,
@@ -78,7 +75,6 @@ fun AttendanceHistoryDetailScreen(
     LaunchedEffect(viewModel) {
         viewModel.effect.collect { effect ->
             when (effect) {
-                // The list behind re-reads the month, and the Presensi screen behind it today.
                 AttendanceHistoryDetailEffect.Cancelled -> {
                     navController.previousBackStackEntry?.savedStateHandle?.set(AttendanceRoutes.REFRESH_KEY, true)
                     navController.popBackStack()

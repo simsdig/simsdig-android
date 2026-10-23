@@ -157,28 +157,21 @@ fun UpdateDetailSheet(
     }
 }
 
-/**
- * Wrapper untuk animasi staggered yang lebih efisien menggunakan graphicsLayer.
- * Tanpa layout pass, sehingga jauh lebih smooth.
- */
 @Composable
 fun StaggeredFadeIn(
     progress: Float,
     index: Int,
     content: @Composable () -> Unit
 ) {
-    // Hitung delay individual berdasarkan index (0.1f per item)
     val itemDelay = index * 0.12f
     val itemProgress = ((progress - itemDelay) / (1f - itemDelay)).coerceIn(0f, 1f)
     
-    // Easing masuk yang halus
     val easedProgress = FastOutSlowInEasing.transform(itemProgress)
 
     Box(
         modifier = Modifier
             .graphicsLayer {
                 alpha = easedProgress
-                // Bergerak naik dari 30.dp (atau pixel sesuai density) ke 0.dp
                 translationY = (1f - easedProgress) * 40f 
             }
     ) {

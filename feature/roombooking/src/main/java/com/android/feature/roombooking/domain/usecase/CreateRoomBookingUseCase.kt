@@ -7,10 +7,6 @@ import com.android.feature.roombooking.domain.repository.RoomBookingRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/**
- * Submits a booking request covering every window in [slots] — one PENDING booking is created per
- * slot. Emits [Resource.Loading] then the result (the created bookings, or an error).
- */
 class CreateRoomBookingUseCase(
     private val repository: RoomBookingRepository,
 ) {

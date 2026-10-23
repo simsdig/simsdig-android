@@ -58,15 +58,8 @@ import com.android.core.designsystem.theme.Error as ErrorColor
 import org.koin.compose.koinInject
 
 /**
- * @param url the stored reference for the attachment — an object key such as
- *   `core/letters/17-ab/surat.pdf`. Letter attachments live in a private bucket folder, so this is
- *   exchanged for a short-lived presigned URL before anything tries to load it; the CDN URL those
- *   keys used to be pasted onto answers `403`.
- * @param onDownload receives the resolved, directly downloadable URL — never the raw key.
- *
- * The resolve is injected as a use case rather than hoisted into a ViewModel because all three
- * callers (details card, reply card, history timeline) own their own preview state and hand this
- * dialog nothing but a key.
+ * [url] is an object key in a private bucket folder, exchanged for a presigned URL before loading
+ * (the CDN URL answers 403). [onDownload] receives the resolved URL, never the raw key.
  */
 @Composable
 fun AttachmentPreviewDialog(

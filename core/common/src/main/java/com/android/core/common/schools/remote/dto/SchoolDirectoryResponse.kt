@@ -2,10 +2,6 @@ package com.android.core.common.schools.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-/**
- * `GET /schools` on the central host. It answers Core's envelope even though it is a static host,
- * so the shape below is the same one every other response in this app carries.
- */
 data class SchoolDirectoryResponse(
 
     @field:SerializedName("success")

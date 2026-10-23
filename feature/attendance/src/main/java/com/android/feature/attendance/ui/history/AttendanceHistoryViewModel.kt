@@ -26,16 +26,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.YearMonth
 
-/**
- * Riwayat presensi (Figma "Attendance History"): one month of the reader's own days, newest first,
- * narrowed by status on the device, and downloaded as PDF, Excel or CSV (KB SG-A-12 rule 70).
- *
- * The whole month is one request: `/me/history` answers at most one row per day and takes a page of
- * up to 100, so a month always fits, and filtering what is already here beats a second round-trip
- * per status — the filter menu then reacts instantly and never disagrees with the list.
- *
- * @param workDispatcher where a download is laid out: building a PDF or zipping a sheet is CPU work.
- */
 class AttendanceHistoryViewModel(
     private val getAttendanceRecordsUseCase: GetAttendanceRecordsUseCase,
     private val getAttendanceConfigUseCase: GetAttendanceConfigUseCase,
@@ -47,15 +37,9 @@ class AttendanceHistoryViewModel(
     companion object {
         private const val TAG = "AttendanceHistoryVM"
 
-        /**
-         * Where the bar stands once the request is sent and once its rows are back. The answer is a
-         * few kilobytes of JSON with no length announced, so its bytes give no fraction worth showing;
-         * the phases are the honest measure, and waiting on the server is most of the time.
-         */
         internal const val EXPORT_REQUESTED = 0.1f
         internal const val EXPORT_RECEIVED = 0.6f
 
-        /** How long a full bar stays up before the share sheet, so it is seen filled before it goes. */
         internal const val EXPORT_FINISH_HOLD_MILLIS = 450L
     }
 
@@ -73,11 +57,6 @@ class AttendanceHistoryViewModel(
         loadConfig()
     }
 
-    /**
-     * The school's timezone, so a punch reads the same here as it does on the attendance screen, and
-     * its today, so a day still owing a punch leads the list. On failure the formatter falls back to
-     * the device zone and there is no today row.
-     */
     private fun loadConfig() {
         viewModelScope.launch {
             getAttendanceConfigUseCase().collect { resource ->
@@ -111,11 +90,6 @@ class AttendanceHistoryViewModel(
 
     fun refresh() = load()
 
-    /**
-     * Figma "History (download)": the month's own rows from `/me/export/rows`, laid out on the phone
-     * as the web lays them out in the browser, then handed to the share sheet. The month is read once,
-     * so the file is the one asked for even if the picker moves behind the dialog.
-     */
     fun export(format: AttendanceExportFormat) {
         if (exportJob?.isActive == true) return
         val month = _uiState.value.month
@@ -133,13 +107,11 @@ class AttendanceHistoryViewModel(
                         Log.w(TAG, "Could not write the $format download", e)
                         return@launch failExport("File rekap gagal dibuat.")
                     }
-                    // A Batal tapped while the file was built stops it here, before the share sheet.
                     ensureActive()
                     progress(1f)
                     try {
                         delay(EXPORT_FINISH_HOLD_MILLIS)
                     } catch (e: CancellationException) {
-                        // A Batal in the hold leaves no finished file behind.
                         file.delete()
                         throw e
                     }
@@ -154,7 +126,6 @@ class AttendanceHistoryViewModel(
         }
     }
 
-    /** "Batal" on the preparing dialog: stops the request or the build, with no error shown. */
     fun cancelExport() {
         exportJob?.cancel()
         exportJob = null
@@ -175,11 +146,8 @@ class AttendanceHistoryViewModel(
 
     private fun load() {
         val month = _uiState.value.month
-        // A newer month supersedes the one still loading, so a slow answer cannot land on top of it.
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            // Offline, a month read before comes back from its saved copy; one never read fails
-            // here as usual, with the retry (KB SG-A-12 rules 101 and 103).
             getAttendanceRecordsUseCase.forMonth(month).collect { resource ->
                 when (resource) {
                     is Resource.Loading -> _uiState.update { it.copy(isLoading = true) }

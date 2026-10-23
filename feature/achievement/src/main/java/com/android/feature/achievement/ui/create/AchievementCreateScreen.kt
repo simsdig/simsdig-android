@@ -27,11 +27,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * The achievement form, in either of its two modes: [achievementId] null files a new achievement,
- * anything else amends that one. One screen serves both so the rules CR-727 tightened are written
- * once — see [AchievementFormMode].
- */
 @Composable
 fun AchievementCreateScreen(
     navController: NavController,

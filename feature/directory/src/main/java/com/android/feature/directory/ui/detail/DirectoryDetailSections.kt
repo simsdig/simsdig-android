@@ -8,20 +8,10 @@ import com.android.core.common.user.model.UserAddress
 import com.android.core.common.user.model.UserProfile
 import com.android.feature.directory.domain.model.DirectoryUserDetail
 
-/** One label/value pair in the detail screen. Values are already formatted for display. */
 data class DetailRow(val label: String, val value: String?)
 
-/** A titled block of [DetailRow]s. Sections with nothing filled in are dropped before rendering. */
 data class DetailSection(val title: String, val rows: List<DetailRow>)
 
-/**
- * Turns a [DirectoryUserDetail] into the sections the screen renders.
- *
- * Section titles follow the ones the profile editor already uses (`FieldSection`), and field
- * ownership follows Core's schema: identity numbers and rombel belong to a student, employment and
- * marital data to guru/tendik, and the rest is common. A field the person's type does not own is
- * never rendered — not even empty.
- */
 fun buildDetailSections(detail: DirectoryUserDetail): List<DetailSection> {
     val sections = mutableListOf<DetailSection>()
 
@@ -97,7 +87,6 @@ fun buildDetailSections(detail: DirectoryUserDetail): List<DetailSection> {
             mother = profile.mother,
         )
 
-        // No role profile attached to the account. The account section above is all there is.
         UserProfile.General -> Unit
     }
 
@@ -201,7 +190,6 @@ private fun studentSections(
     ),
 )
 
-/** Guru and tendik carry the same columns, so one builder serves both. */
 @Suppress("LongParameterList")
 private fun personnelSections(
     nik: String?,
@@ -331,10 +319,6 @@ private fun guardianRows(guardian: GuardianInfo?): List<DetailRow> {
 
 private fun Boolean?.asYesNo(): String? = this?.let { if (it) "Ya" else "Tidak" }
 
-/**
- * Renders an ISO timestamp as `dd-MM-yyyy`, leaving anything unparseable as-is — enrollment writes
- * some dates as date-only strings, and a raw date beats a blank row.
- */
 private fun formatDate(raw: String): String {
     val datePart = raw.substringBefore('T').takeIf { it.length == 10 } ?: return raw
     val parts = datePart.split("-")

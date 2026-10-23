@@ -26,13 +26,6 @@ import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.theme.CustomFontFamily
 import kotlin.math.roundToInt
 
-/**
- * How far the scanner is zoomed in, and how far this camera is willing to go.
- *
- * Zoom is a decoding aid here rather than a photographic one: the crop happens on the sensor, so
- * the analyser gets the magnified frame too — which is the whole point when the code is on a
- * projector across the hall and its modules are a couple of pixels wide.
- */
 @Stable
 internal class ScannerZoomState {
 
@@ -42,29 +35,20 @@ internal class ScannerZoomState {
     private var minRatio by mutableFloatStateOf(1f)
     private var maxRatio by mutableFloatStateOf(1f)
 
-    /**
-     * The ratios offered as taps, widest first. Derived from what the camera reports instead of a
-     * fixed list, so a phone that stops at 3x never advertises a 4x that would silently clamp.
-     */
     val steps: List<Float>
         get() = buildList {
             if (minRatio < WIDE_THRESHOLD) add(minRatio)
             PRESETS.filterTo(this) { it in minRatio..maxRatio }
         }
 
-    /** A camera with a single usable ratio gets no controls at all rather than a dead row. */
     val canZoom: Boolean get() = steps.size > 1
 
-    /** Called once the camera is bound; the current ratio is pulled back into the new range. */
     fun onRangeChanged(min: Float, max: Float) {
         minRatio = min
-        // Phones advertise 30x and worse through digital upscaling. Past ~8x the image is mush and
-        // nothing decodes, so the extra range would only give the user somewhere useless to go.
         maxRatio = max.coerceAtMost(MAX_USEFUL)
         ratio = ratio.coerceIn(minRatio, maxRatio)
     }
 
-    /** Pinch reports a multiplier, so zoom compounds the way the fingers actually moved. */
     fun scaleBy(factor: Float) = zoomTo(ratio * factor)
 
     fun zoomTo(value: Float) {
@@ -75,11 +59,6 @@ internal class ScannerZoomState {
 @Composable
 internal fun rememberScannerZoomState(): ScannerZoomState = remember { ScannerZoomState() }
 
-/**
- * The preset ratios as tap targets, for the hand that is holding a phone one-handed and cannot
- * pinch. The active chip carries the live ratio, so a pinch to 1.7x reads as `1.7x` instead of
- * snapping its label back to the preset underneath it.
- */
 @Composable
 internal fun ScannerZoomChips(
     zoom: ScannerZoomState,
@@ -126,11 +105,7 @@ internal fun ScannerZoomChips(
     }
 }
 
-/**
- * `1x`, `1.7x`, `0.6x`. Built by hand rather than through `String.format`, whose decimal separator
- * follows the device locale — camera zoom is read with a dot everywhere, including on an Indonesian
- * phone that would otherwise render `1,7x`.
- */
+// Not String.format: its decimal separator follows the locale, zoom must render `1.7x`.
 private fun formatZoom(ratio: Float): String {
     val tenths = (ratio * 10f).roundToInt()
     val whole = tenths / 10

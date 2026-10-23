@@ -41,9 +41,6 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.auth.R
 import com.android.feature.auth.ui.school.SchoolUiModel
 
-// Fixed geometry of the M3 list item the Figma sheet is built from (`Onboarding / Sheet content`,
-// 170:2044): a row is at least 48 dp tall with a 16 x 10 state layer, the thumbnail is 56 dp with
-// a 1 dp stroke, the chevron 20 dp, and the wait spinner 28 dp like the one on the button.
 private val RowMinHeight = 48.dp
 private val RowVerticalPadding = 10.dp
 private val ThumbnailSize = 56.dp
@@ -51,13 +48,6 @@ private val ThumbnailStroke = 1.dp
 private val ChevronSize = 20.dp
 private val SpinnerSize = 28.dp
 
-/**
- * The school list sheet - the only sheet in this flow. Title, then the search field, then the
- * rows; the list is filtered here, by name, on every keystroke, because it is small and in memory.
- *
- * The sheet is content-height on a short list and grows to the M3 limit on a long one; the kit's
- * own drag handle, scrim and inset handling are kept as they are.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SchoolListBottomSheet(
@@ -112,10 +102,6 @@ fun SchoolListBottomSheet(
                     SchoolRow(school = school, onClick = { onSchoolSelected(school) })
                 }
 
-                // Three different empty sheets: the list is still on its way, it could not be
-                // loaded at all, or it simply holds nothing the query matches. Only the middle one
-                // is the user's to act on, and without the retry a dropped connection would leave
-                // the picker empty until the app is killed.
                 if (filteredSchools.isEmpty()) {
                     item {
                         Column(
@@ -153,7 +139,6 @@ fun SchoolListBottomSheet(
     }
 }
 
-/** One M3 list item: thumbnail, name, chevron, on a 12 dp-radius state layer. */
 @Composable
 private fun SchoolRow(
     school: SchoolUiModel,

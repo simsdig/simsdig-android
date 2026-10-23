@@ -16,15 +16,6 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
 
-/**
- * Koin wiring for the achievement feature. Aggregated by :app in
- * [com.android.coreapp.CoreApplication].
- *
- * Reuses the shared Retrofit built by :core:network via the runtime qualifier `named("retrofit")`,
- * and consumes the shared kernel (current-user + upload/presigned) from :core:common — no compile
- * dependency on :data / :domain / :core:network. The create ViewModel keeps its exact constructor
- * graph, including the auth-stripped `named("uploadOkHttpClient")` client for the presigned PUT.
- */
 val achievementModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(AchievementApiService::class.java) }
 

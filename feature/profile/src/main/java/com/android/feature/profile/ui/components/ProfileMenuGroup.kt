@@ -19,11 +19,6 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 
-/**
- * An uppercase section label above a white card of [ProfileMenuRow]s.
- *
- * Separate rows with [ProfileMenuDivider] rather than spacing — the card is one continuous surface.
- */
 @Composable
 fun ProfileMenuGroup(
     title: String,
@@ -44,10 +39,6 @@ fun ProfileMenuGroup(
     }
 }
 
-/**
- * The uppercase label above a [ProfileMenuGroup], on its own for a list that draws its card row by
- * row (Riwayat Masuk), with the same gap under it.
- */
 @Composable
 fun ProfileGroupHeader(title: String, modifier: Modifier = Modifier) {
     Text(
@@ -61,7 +52,6 @@ fun ProfileGroupHeader(title: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Inset hairline between two [ProfileMenuRow]s, aligned to the label rather than the icon. */
 @Composable
 fun ProfileMenuDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(

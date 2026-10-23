@@ -25,12 +25,6 @@ import com.android.core.designsystem.theme.GradientEnd
 import com.android.core.designsystem.theme.GradientStart
 import com.android.core.designsystem.theme.Primary500
 
-/**
- * Sticky bar Beranda yang muncul saat konten di-scroll (setelah header gradient tergulung ke
- * atas). Latar gradient biru senada header; nama pengguna di kiri, ikon notifikasi & profil
- * berkumpul di kanan dengan profil di ujung paling kanan. Bar menempel di atas dan menutup
- * area status bar.
- */
 @Composable
 fun StickyBarHome(
     userName: String,
@@ -40,7 +34,6 @@ fun StickyBarHome(
     onNotificationClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    // Sudut bawah membulat + bayangan halus agar terkesan app bar yang disengaja
     val barShape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
 
     Column(
@@ -59,7 +52,6 @@ fun StickyBarHome(
                 .padding(horizontal = 20.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Nama pengguna di kiri; weight mendorong ikon ke sisi kanan
             Text(
                 text = userName.ifEmpty { "Pengguna" },
                 fontSize = 16.sp,
@@ -82,7 +74,6 @@ fun StickyBarHome(
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            // Profil di ujung paling kanan (tadinya di kiri pada header penuh)
             HomeProfileButton(
                 userName = userName,
                 userProfile = userProfile,

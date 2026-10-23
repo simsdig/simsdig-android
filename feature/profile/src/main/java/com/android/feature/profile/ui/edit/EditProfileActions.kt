@@ -4,12 +4,6 @@ import android.graphics.Bitmap
 import com.android.core.common.user.model.LocationItem
 import com.android.core.common.user.model.LocationLevel
 
-/**
- * Immutable holder of the public callbacks the stateless [EditProfileContent] invokes. Keeping the
- * (action-heavy) edit form's lambdas in one previewable data class — instead of threading ~20
- * parameters — is the blueprint-recommended pattern for form screens. Each member maps 1:1 to a
- * public function on [EditProfileViewModel].
- */
 data class EditProfileActions(
     val onRefresh: () -> Unit,
     val onRetry: () -> Unit,

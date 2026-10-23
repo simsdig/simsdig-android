@@ -37,13 +37,6 @@ import com.android.coreapp.R
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
-/**
- * Decorative sky behind the Home header (mirrors iOS's HomeSkyBackdrop): a few clouds drift
- * left-to-right at their own size/speed; at night a starfield twinkles and two shooting stars
- * streak by at random intervals. Purely ambient — non-interactive, confined to the header's
- * bounds, and meant to sit behind the header content. The daytime leaf ([HomeLeafOverlay]) lives
- * separately, over the Layanan Utama grid further down the screen.
- */
 @Composable
 fun HomeSkyBackdrop(modifier: Modifier = Modifier) {
     val isDark = LocalAppColors.current === DarkAppColors
@@ -56,14 +49,12 @@ fun HomeSkyBackdrop(modifier: Modifier = Modifier) {
         CloudsLayer(containerWidth = maxWidth, isDark = isDark)
 
         if (isDark) {
-            // Falls from near the status-bar/battery area down toward the widget row.
             ShootingStarLayer(
                 containerWidth = maxWidth,
                 xFraction = 0.80f,
                 yFraction = 0.29f,
                 sizeFraction = 0.74f
             )
-            // Smaller/fainter, above the greeting.
             ShootingStarLayer(
                 containerWidth = maxWidth,
                 xFraction = 0.25f,
@@ -74,8 +65,6 @@ fun HomeSkyBackdrop(modifier: Modifier = Modifier) {
     }
 }
 
-// ---------- Clouds (day & night) ----------
-
 private data class CloudSpec(
     val size: Dp,
     val y: Dp,
@@ -84,11 +73,6 @@ private data class CloudSpec(
     val flip: Boolean
 )
 
-/**
- * A handful of clouds at varied sizes, heights and speeds so no two read as the same stamp.
- * [CloudSpec.phase] (initial position in the drift cycle) and [CloudSpec.y] are deliberately
- * irregular, not evenly stepped, so the spread reads as an organic sky. Mirrors iOS's `clouds`.
- */
 private val CloudSpecs = listOf(
     CloudSpec(size = 78.dp, y = 5.dp, durationMs = 151_000, phase = 0.11f, flip = false),
     CloudSpec(size = 44.dp, y = 18.dp, durationMs = 248_000, phase = 0.71f, flip = true),
@@ -135,8 +119,6 @@ private fun CloudsLayer(containerWidth: Dp, isDark: Boolean) {
     }
 }
 
-// ---------- Stars (night) ----------
-
 @Composable
 private fun StarsLayer() {
     val composition by rememberLottieComposition(LottieCompositionSpec.RawRes(R.raw.stars))
@@ -152,14 +134,6 @@ private fun StarsLayer() {
     )
 }
 
-// ---------- Shooting stars (night) ----------
-
-/**
- * A pale streak that plays once, then waits a random 5-20s before streaking again — irregular,
- * not a fixed cadence. Positioned as a fraction of the header's bounds so it scales across
- * screen sizes; [xFraction]/[yFraction] locate its center, [sizeFraction] its width/height as a
- * fraction of [containerWidth].
- */
 @Composable
 private fun ShootingStarLayer(
     containerWidth: Dp,
@@ -174,7 +148,6 @@ private fun ShootingStarLayer(
             pass++
         }
     }
-    // Only plays after its first random trigger — nothing renders (or streaks) before that.
     if (pass == 0) return
 
     key(pass) {
@@ -194,14 +167,6 @@ private fun ShootingStarLayer(
     }
 }
 
-// ---------- Leaf (day) ----------
-
-/**
- * A single leaf blown across the Layanan Utama grid — the daytime counterpart to the header's
- * night stars, placed there instead of the header so it drifts behind/between the service tiles.
- * Plays once, then waits [LEAF_REPLAY_INTERVAL_MS] before replaying — a rare accent, not a
- * constant presence. No-ops in dark mode, which has its own night-sky decoration.
- */
 @Composable
 fun HomeLeafOverlay(modifier: Modifier = Modifier) {
     val isDark = LocalAppColors.current === DarkAppColors

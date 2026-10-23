@@ -247,7 +247,6 @@ fun ImageCropDialog(
                                         strokeWidth = 3f
                                     )
 
-                                    // Bottom-left
                                     drawLine(
                                         color = Color.White,
                                         start = Offset(centerX - indicatorOffset, centerY + indicatorOffset - indicatorLength / 2),

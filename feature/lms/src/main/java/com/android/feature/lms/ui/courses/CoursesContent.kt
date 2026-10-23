@@ -148,11 +148,7 @@ fun CoursesContent(
     }
 }
 
-/**
- * A full-size, vertically-scrollable centering wrapper for empty/error states. The scroll container
- * keeps the enclosing [PullToRefreshBox] pull-to-refresh gesture available even when the content
- * itself doesn't fill the viewport.
- */
+// Scrollable so pull-to-refresh still works when the content does not fill the viewport.
 @Composable
 private fun CenteredState(content: @Composable () -> Unit) {
     Box(
@@ -165,7 +161,6 @@ private fun CenteredState(content: @Composable () -> Unit) {
     }
 }
 
-/** Round icon button next to the search bar; opens a dropdown to sort the grid by name or progress. */
 @Composable
 private fun CourseSortButton(
     sort: CourseSort,

@@ -25,7 +25,6 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.roombooking.domain.model.RoomBooking
 
-/** Detail sheet rendered from an already-loaded booking (no single-booking GET endpoint exists). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookingDetailBottomSheet(
@@ -61,8 +60,6 @@ fun BookingDetailBottomSheet(
             Spacer(modifier = Modifier.size(20.dp))
 
             DetailRow(label = "Ruangan", value = booking.roomName)
-            // A multi-day booking's date range is already spelled out inside timeRange() below,
-            // so the standalone "Tanggal" row is only useful (and non-redundant) for a same-day one.
             if (booking.startAt.toLocalDate() == booking.endAt.toLocalDate()) {
                 DetailRow(label = "Tanggal", value = BookingFormat.date(booking.startAt))
             }

@@ -21,11 +21,6 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 
-/**
- * Consistent section label for the beranda ("Bulan Ini", "Layanan"), with an
- * optional trailing text link (e.g. "Detail »") for sections that open a
- * fuller view elsewhere.
- */
 @Composable
 fun SectionHeader(
     title: String,

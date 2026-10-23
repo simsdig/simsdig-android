@@ -2,11 +2,6 @@ package com.android.feature.announcement.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-/**
- * Post-feed envelope. The `meta`/`errors` envelope fields the backend also returns are
- * intentionally omitted — this feature paginates client-side (page+limit) and never reads them,
- * and Gson ignores unmapped JSON fields.
- */
 data class AnnouncementFeedResponse(
     @field:SerializedName("result") val result: List<AnnouncementItemDto>? = null,
     @field:SerializedName("success") val success: Boolean? = null,

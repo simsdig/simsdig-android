@@ -26,7 +26,6 @@ interface LetterRepository {
         reqLetter: LetterActions
     ): Resource<Letter>
 
-    /** Permanently deletes a letter and every file it owned. Requires `manage:letter`. */
     suspend fun deleteLetter(
         letterId: String
     ): Resource<Unit>

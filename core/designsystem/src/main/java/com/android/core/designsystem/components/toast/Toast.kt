@@ -62,15 +62,13 @@ data class ToastData(
     val message: String,
     val type: ToastType,
     val durationMs: Long = 3000L,
-    /** Buzzes the device once when the toast appears — for alerts easy to miss on-screen
-     *  (e.g. a fullscreen exam runner) rather than routine confirmations. */
+    /** Buzzes once when the toast appears, for alerts easy to miss (e.g. a fullscreen exam runner). */
     val vibrate: Boolean = false,
 )
 
 /**
- * App-wide toast bus. Feed it from ViewModels/Screens with [showToast] (suspend, preferred
- * from a coroutine you already own) or [showToastGlobal] (fire-and-forget from non-suspend code).
- * [GlobalToast] is mounted once at the root of the app and renders whatever is emitted here.
+ * App-wide toast bus: [showToast] from a coroutine, [showToastGlobal] from non-suspend code.
+ * [GlobalToast] is mounted once at the root.
  */
 object ToastManager {
     private val _toastEvents = MutableSharedFlow<ToastData>()
@@ -116,11 +114,8 @@ fun GlobalToast() {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
-    // A vibrate-worthy toast can arrive while the app is backgrounded (e.g. the exam-runner
-    // report resolves within ~150ms of ON_STOP, well before the student switches back) — Android
-    // silently drops Vibrator calls from apps not in the foreground, with no exception raised.
-    // The toast itself doesn't need this: its `visible` state just gets painted once the window
-    // regains focus, but a vibration has no such replay, so queue it for the next ON_RESUME instead.
+    // A vibrate-worthy toast can arrive while the app is backgrounded; Android silently drops Vibrator
+    // calls from background apps, with no exception.
     var pendingVibrate by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {

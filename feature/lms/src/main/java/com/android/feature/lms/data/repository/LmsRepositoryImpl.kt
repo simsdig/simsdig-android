@@ -70,8 +70,7 @@ class LmsRepositoryImpl(
     override fun getCourseMaterials(courseId: String): Flow<Resource<List<Material>>> =
         apiFlow({ api.getCourseMaterials(courseId) }) { body -> body.result?.map { it.toDomain() }.orEmpty() }
 
-    // No single-material GET exists on the backend (/materials/{id} is PATCH/DELETE only), so the
-    // detail is sourced from the course materials list — the only endpoint that returns material content.
+    // No single-material GET (/materials/{id} is PATCH/DELETE only): the list is the only source.
     override fun getMaterialDetail(courseId: String, materialId: String): Flow<Resource<MaterialDetail>> =
         apiObjectFlow(
             call = { api.getCourseMaterials(courseId) },
@@ -90,13 +89,8 @@ class LmsRepositoryImpl(
     override fun reorderClasswork(courseId: String, items: List<ReorderClassworkEntry>): Flow<Resource<Unit>> =
         actionFlow { api.reorderClasswork(courseId, ReorderClassworkRequestDto(items.map { it.toDto() })) }
 
-    /**
-     * The assignment plus the student's own submission. `assignment.mySubmission` is a summary
-     * ({id,status,score,submittedAt}) with no feedback or attachments, so once a submission exists
-     * this also reads `GET /assignments/{id}/submissions` — where a student gets exactly one row,
-     * their own — and merges the full shape in. That read is best-effort: if it fails the screen
-     * still renders from the summary rather than erroring out.
-     */
+    // `mySubmission` has no feedback or attachments, so the full row is merged in; that read is
+    // best-effort and the screen still renders from the summary if it fails.
     override fun getAssignmentDetail(assignmentId: String): Flow<Resource<AssignmentDetail>> = flow {
         emit(Resource.Loading())
         try {
@@ -118,7 +112,6 @@ class LmsRepositoryImpl(
         }
     }
 
-    /** The caller's own roster row, matched by id (a student's list holds only that one entry). */
     private suspend fun fetchOwnSubmission(assignmentId: String, submissionId: String): Submission? =
         try {
             val response = api.getAssignmentSubmissions(assignmentId)
@@ -134,12 +127,9 @@ class LmsRepositoryImpl(
             null
         }
 
-    // ---- Submission write flow ----
-
     override suspend fun createSubmissionDraft(assignmentId: String): Resource<Submission> =
         submissionCall("createSubmission", ERR_SUBMIT) {
-            // The endpoint is idempotent (it hands back an existing DRAFT), but it declares an
-            // application/json requestBody — hence the explicit, empty body.
+            // The explicit empty body is required: the endpoint declares an application/json requestBody.
             api.createSubmission(assignmentId, CreateSubmissionRequestDto())
         }
 
@@ -150,7 +140,6 @@ class LmsRepositoryImpl(
 
     override suspend fun addSubmissionFile(submissionId: String, file: UploadFile): Resource<LmsAttachment> =
         try {
-            // 1. Request a presigned URL.
             val presignedResp = api.createPresigned(
                 PresignedRequestDto(
                     fileName = file.fileName,
@@ -165,15 +154,12 @@ class LmsRepositoryImpl(
                 !presignedResp.isSuccessful || presigned?.uploadUrl.isNullOrEmpty() ->
                     Resource.Error(stepError("presigned", presignedResp, ERR_UPLOAD))
 
-                // 2. PUT the bytes straight to storage using the auth-stripped upload client.
                 !uploadToStorage(presigned.uploadUrl!!, file) -> Resource.Error("$ERR_UPLOAD (storage)")
 
                 else -> {
-                    // 3. Attach the uploaded object to the submission.
                     val body = AddAttachmentRequestDto.file(
-                        // Staged/authenticated route (CR-485), not a durable CDN URL — sent as-is so
-                        // the server can promote it; do NOT wrap with Constant.getAssetUrl (that
-                        // assumes a public CDN-relative path, which this no longer is).
+                        // Staged route (CR-485): sent as-is so the server can promote it, never
+                        // wrapped with Constant.getAssetUrl.
                         fileUrl = presigned.previewUrl.orEmpty(),
                         fileName = file.fileName,
                         fileSize = file.bytes.size.toLong(),
@@ -211,7 +197,6 @@ class LmsRepositoryImpl(
     override suspend fun unsubmitSubmission(submissionId: String): Resource<Submission> =
         submissionCall("unsubmit", ERR_UNSUBMIT) { api.unsubmitSubmission(submissionId) }
 
-    /** One submission-shaped write: map the fresh server state back, or the envelope's own error. */
     private suspend fun submissionCall(
         step: String,
         fallback: String,
@@ -247,8 +232,6 @@ class LmsRepositoryImpl(
         Resource.Error(e.message ?: ERR_UNEXPECTED)
     }
 
-    // ---- Quiz (kuis) ----
-
     override fun getCourseQuizzes(courseId: String): Flow<Resource<List<Quiz>>> =
         apiFlow({ api.getCourseQuizzes(courseId) }) { body -> body.result?.mapNotNull { it.toDomainOrNull() }.orEmpty() }
 
@@ -260,16 +243,11 @@ class LmsRepositoryImpl(
 
     override fun getQuizAttempts(quizId: String): Flow<Resource<List<QuizAttemptSummary>>> =
         apiFlow({ api.getQuizAttempts(quizId) }) { body ->
-            // Oldest first: "Percobaan #1" reads top-down like the paper attempt log it replaces.
             body.result?.mapNotNull { it.toDomainOrNull() }.orEmpty().sortedBy { it.attemptNumber }
         }
 
-    /**
-     * Reading the quiz first is what makes reopening the screen safe: `POST /attempts` answers 409
-     * once an attempt is IN_PROGRESS (and again once maxAttempts is spent), so an unconditional POST
-     * would turn a resume into an error. Only when there is no open attempt is a new one started,
-     * and only that start carries [passcode]: a resume never needs the code (SG-253).
-     */
+    // Read first: `POST /attempts` answers 409 while an attempt is IN_PROGRESS, so an unconditional
+    // POST would turn a resume into an error. Only a new start carries the passcode (SG-253).
     override fun startOrResumeQuizAttempt(quizId: String, passcode: String?): Flow<Resource<QuizAttemptDetail>> = flow {
         emit(Resource.Loading())
         try {
@@ -285,8 +263,7 @@ class LmsRepositoryImpl(
                 api.startQuizAttempt(quizId, QuizStartRequestDto(passcode = passcode))
             }
             if (!response.isSuccessful) {
-                // The envelope's own message is the only thing that distinguishes "belum dibuka"
-                // from "batas percobaan habis" — both arrive as a plain 400/409.
+                // Only the envelope message tells "belum dibuka" from "batas percobaan habis" (both 400/409).
                 emit(Resource.Error(stepError("quiz/start", response, ERR_QUIZ_START))); return@flow
             }
             val detail = response.body()?.result?.toDomainOrNull()
@@ -360,15 +337,13 @@ class LmsRepositoryImpl(
             Resource.Error(stepError("quiz/app-switch", response, ERR_QUIZ_APP_SWITCH))
         }
     } catch (e: CancellationException) {
-        // Sent from viewModelScope: a popped screen has to stop the report, not turn it into an error.
+        // Sent from viewModelScope: a popped screen must stop the report, not turn it into an error.
         throw e
     } catch (e: IOException) {
         Resource.Error(ERR_CONNECTION)
     } catch (e: Exception) {
         Resource.Error(e.message ?: ERR_UNEXPECTED)
     }
-
-    // ---- helpers ----
 
     private suspend fun uploadToStorage(url: String, file: UploadFile): Boolean =
         withContext(Dispatchers.IO) {
@@ -392,7 +367,6 @@ class LmsRepositoryImpl(
             }
         }
 
-    /** List/collection reads: map the whole envelope body to domain. */
     private fun <Dto, Domain> apiFlow(
         call: suspend () -> Response<Dto>,
         map: (Dto) -> Domain,
@@ -414,7 +388,6 @@ class LmsRepositoryImpl(
         }
     }
 
-    /** Object reads where a null mapped result is an error (e.g. detail endpoints). */
     private fun <Dto, Domain> apiObjectFlow(
         call: suspend () -> Response<Dto>,
         require: (Dto) -> Domain?,
@@ -452,13 +425,8 @@ class LmsRepositoryImpl(
         }
     }
 
-    /**
-     * Log the failed step (HTTP code + raw body) and build a user message. The envelope's
-     * `errors[0]` is the specific one — it carries the stable `E-<dd><nnnn>` code (assignment
-     * domain block is `E-16xxxx`) and the field-level message — so it wins over the generic
-     * top-level `message`. The failing [step] and both codes are appended for triage. A closed
-     * deadline reads as [LmsErrors.DEADLINE_CLOSED] instead, so the screen can lock on it.
-     */
+    // `errors[0]` carries the specific code and message, so it wins over the top-level `message`.
+    // A closed deadline becomes [LmsErrors.DEADLINE_CLOSED] so the screen can lock on it.
     private fun stepError(step: String, response: Response<*>, fallback: String): String {
         val httpCode = response.code()
         val raw = response.errorBody()?.string()
@@ -478,11 +446,7 @@ class LmsRepositoryImpl(
         return "${serverMsg ?: fallback} ($trace)"
     }
 
-    /**
-     * The refusal as the server explained it, with its registry code appended (AND-95). Reading the
-     * body matters here: without it a 400 on a quiz or a submission reached the reader as a generic
-     * "terjadi kesalahan" that named neither the reason nor the code to report.
-     */
+    // The body is read so a 400 shows the server's reason and code, not a generic error (AND-95).
     private fun httpError(response: Response<*>): String {
         val raw = runCatching { response.errorBody()?.string() }.getOrNull()
         return ApiErrorEnvelope.parse(raw).displayMessage(httpError(response.code()))

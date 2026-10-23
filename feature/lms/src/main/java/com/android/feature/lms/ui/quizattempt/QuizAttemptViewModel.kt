@@ -27,25 +27,12 @@ import java.time.Duration
 import java.time.OffsetDateTime
 import java.time.ZonedDateTime
 
-/**
- * Drives one quiz session, in either of two modes:
- * - **taking** ([start] with a quizId) — resume the open attempt or start a new one, edit answers,
- *   debounce-autosave them, and submit;
- * - **review** ([start] with an attemptId) — load a finished attempt read-only.
- *
- * Both land on the same result view once the attempt is no longer IN_PROGRESS, so submitting simply
- * flips the state in place instead of navigating.
- *
- * A strict quiz (SG-253) also reports every leave of the app while the attempt is open, as the exam
- * runner does; at the quiz's limit the server locks the attempt and the result view says so.
- */
 class QuizAttemptViewModel(
     private val startQuizAttempt: StartQuizAttemptUseCase,
     private val getQuizAttempt: GetQuizAttemptUseCase,
     private val saveQuizAnswers: SaveQuizAnswersUseCase,
     private val submitQuizAttempt: SubmitQuizAttemptUseCase,
     private val reportAppSwitch: ReportQuizAppSwitchUseCase,
-    /** One report per leave; injectable so a test can drive its clock. */
     private val appLeaveGate: AppLeaveReportGate = AppLeaveReportGate(),
 ) : ViewModel() {
 
@@ -60,24 +47,20 @@ class QuizAttemptViewModel(
     private var reviewAttemptId: String? = null
     private var countdownJob: Job? = null
 
-    // Question ids edited locally since the last successful autosave.
     private val dirtyQuestionIds = mutableSetOf<String>()
     private var debounceJob: Job? = null
     private var isAutosaving = false
 
-    // Guards against overlapping app-switch reports when ON_STOP fires again before the first
-    // request returns.
+    // ON_STOP can fire again before the first report returns.
     private var isReportingAppSwitch = false
 
-    // Set once the student leaves this screen on purpose: the ON_STOP that popping the destination
-    // dispatches is not a leave of the app.
+    // Popping the destination dispatches ON_STOP, which is not a leave of the app.
     private var leavingScreen = false
 
-    // Between ON_STOP and ON_START of the taking screen. A report that settles while the student is
-    // still away leaves re-pinning to their return.
+    // A report that settles while the student is still away leaves re-pinning to their return.
     private var isInForeground = true
 
-    /** Exactly one of [quizId]/[attemptId] is meaningful; [attemptId] wins when both are present. */
+    // [attemptId] wins when both are present.
     fun start(quizId: String?, attemptId: String?) {
         if (started) return
         started = true
@@ -126,8 +109,7 @@ class QuizAttemptViewModel(
     }
 
     private fun apply(attempt: QuizAttemptDetail) {
-        // Every question gets an entry, saved or not, so the UI never has to distinguish "no answer
-        // yet" from "not loaded" — see initialResponseFor for why ORDERING starts pre-seeded.
+        // Every question gets an entry; see initialResponseFor for why ORDERING starts pre-seeded.
         val seeded = attempt.questions.associate { question ->
             question.id to (attempt.answers[question.id] ?: initialResponseFor(question))
         }
@@ -157,11 +139,7 @@ class QuizAttemptViewModel(
         }
     }
 
-    /**
-     * `startedAt + durationMinutes` or the quiz's `dueAt`, whichever comes first; null when the quiz
-     * is untimed and has no deadline. The server enforces both regardless — this only drives the
-     * on-screen countdown and the auto-submit below.
-     */
+    // The server enforces the deadline regardless; this only drives the countdown and auto-submit.
     private fun deadlineOf(attempt: QuizAttemptDetail): ZonedDateTime? {
         val fromDuration = attempt.quiz.durationMinutes?.let { minutes ->
             parseInstantOrNull(attempt.startedAt)?.plusMinutes(minutes.toLong())
@@ -181,9 +159,8 @@ class QuizAttemptViewModel(
                 val remaining = Duration.between(ZonedDateTime.now(), deadline).seconds
                 if (remaining <= 0) {
                     _uiState.update { it.copy(remainingSeconds = 0, isTimeUp = true) }
-                    // The server would refuse further autosaves past the grace window anyway;
-                    // finalizing here keeps a student who let the clock run out from being stuck
-                    // IN_PROGRESS with answers that never got scored.
+                    // Past the grace window the server refuses autosaves, so finalize here or the
+                    // attempt stays IN_PROGRESS and unscored.
                     submit()
                     break
                 }
@@ -202,8 +179,7 @@ class QuizAttemptViewModel(
 
     fun toggleFlag(questionId: String) {
         if (_uiState.value.isFinished) return
-        // The flag rides along with the answer row, so the question has to be part of the next
-        // PATCH for the change to reach the server at all.
+        // The flag rides along with the answer row, so the question must be in the next PATCH.
         dirtyQuestionIds += questionId
         _uiState.update {
             val next = if (questionId in it.flagged) it.flagged - questionId else it.flagged + questionId
@@ -220,8 +196,7 @@ class QuizAttemptViewModel(
         }
     }
 
-    /** Runs the PATCH in its own coroutine so a later edit's reschedule (which only cancels the
-     *  wait) never cancels a save already in flight. */
+    // Own coroutine: a later edit's reschedule only cancels the wait, never a save in flight.
     private fun runAutosaveCycle() {
         if (isAutosaving) return
         viewModelScope.launch {
@@ -231,15 +206,12 @@ class QuizAttemptViewModel(
             } finally {
                 isAutosaving = false
             }
-            // Anything dirtied while that save was in flight still needs a follow-up, even without
-            // another edit to trigger one. Only after a *successful* save though: retrying a
-            // rejected one on a timer would spin forever against a closed attempt, and the dirty
-            // ids are kept either way, so the next edit (or the pre-submit flush) still sends them.
+            // Follow up only after a successful save: retrying a rejected one would spin forever
+            // against a closed attempt. The dirty ids stay either way.
             if (saved && dirtyQuestionIds.isNotEmpty()) scheduleAutosave()
         }
     }
 
-    /** Sends whatever is currently dirty, awaited. Returns whether the server accepted it. */
     private suspend fun saveDirtyAnswersNow(): Boolean {
         if (dirtyQuestionIds.isEmpty()) return true
         val state = _uiState.value
@@ -256,8 +228,7 @@ class QuizAttemptViewModel(
         return when (val result = saveQuizAnswers(state.attemptId, payload, state.flagged)) {
             is Resource.Success -> {
                 _uiState.update { current ->
-                    // Only clear ids whose value hasn't changed again since the snapshot above —
-                    // anything edited mid-flight stays dirty for the next cycle.
+                    // Ids edited mid-flight stay dirty for the next cycle.
                     dirtyQuestionIds -= idsToSave.filter { current.answers[it] == payload[it] }.toSet()
                     current.copy(isSaving = false, saveError = null)
                 }
@@ -265,8 +236,7 @@ class QuizAttemptViewModel(
             }
 
             is Resource.Error -> {
-                // A save still in flight when the attempt closed (a lock, mostly) fails because the
-                // attempt is no longer open. That says nothing the result screen doesn't already.
+                // A save in flight when the attempt closed (a lock, mostly) fails; not worth an error.
                 _uiState.update { it.copy(isSaving = false, saveError = if (it.isFinished) null else result.message) }
                 false
             }
@@ -275,7 +245,6 @@ class QuizAttemptViewModel(
         }
     }
 
-    /** Confirmed by the student, or fired automatically when the countdown reaches zero. */
     fun submit() {
         val state = _uiState.value
         if (state.isSubmitting || state.isFinished || state.attemptId.isEmpty()) return
@@ -283,8 +252,7 @@ class QuizAttemptViewModel(
         _uiState.update { it.copy(isSubmitting = true, submitError = null) }
 
         viewModelScope.launch {
-            // Submit carries no body — it grades whatever is already stored — so flush first.
-            // Best-effort: the deadline (or the student's tap) doesn't wait on the flush's outcome.
+            // Submit grades what is stored, so flush first; best-effort, its outcome never blocks.
             saveDirtyAnswersNow()
 
             submitQuizAttempt(state.attemptId).collect { resource ->
@@ -310,16 +278,11 @@ class QuizAttemptViewModel(
         _effect.trySend(QuizAttemptEffect.NavigateBack)
     }
 
-    /** The student chose to leave this screen; see [leavingScreen]. */
     fun onLeavingScreen() {
         leavingScreen = true
     }
 
-    /**
-     * ON_STOP of the taking screen while a strict attempt is open means the student left the app.
-     * Reported once per leave; the server counts it and, at the limit, locks the attempt. The stop of
-     * an activity recreation never gets here (SG-30, see AppLeaveObserver).
-     */
+    // Reported once per leave. An activity recreation's stop never gets here (SG-30, AppLeaveObserver).
     fun onAppBackgrounded() {
         isInForeground = false
         val state = _uiState.value
@@ -329,15 +292,13 @@ class QuizAttemptViewModel(
         isReportingAppSwitch = true
         viewModelScope.launch {
             try {
-                // A failure (offline, or 400 because the attempt already closed elsewhere) has
-                // nothing to act on here: the next autosave or submit surfaces the real state.
+                // A failure has nothing to act on: the next autosave or submit surfaces the state.
                 val result = reportAppSwitch(state.attemptId) as? Resource.Success ?: return@launch
                 val data = result.data ?: return@launch
                 val previousCount = _uiState.value.appSwitchCount
                 _uiState.update { it.copy(appSwitchCount = data.appSwitchCount) }
                 when {
                     data.locked -> lockOut()
-                    // An unchanged count is the server's no-op (integrity off): nothing to warn about.
                     data.appSwitchCount != previousCount -> {
                         val message = if (data.remainingWarnings > 0) {
                             "Pelanggaran terdeteksi! Sisa peringatan: ${data.remainingWarnings}."
@@ -354,27 +315,19 @@ class QuizAttemptViewModel(
         }
     }
 
-    /**
-     * Counterpart to [onAppBackgrounded]: back in the app, so the next leave is a new one. Pinning
-     * is asked for again only once no report is in flight — that report may yet lock the attempt.
-     */
+    // No re-pin while a report is in flight: it may yet lock the attempt.
     fun onAppForegrounded() {
         isInForeground = true
         appLeaveGate.onReturn()
         if (!isReportingAppSwitch) requestLockTask()
     }
 
-    /** See [QuizAttemptUiState.lockTaskRequest]. A locked or finished attempt asks for nothing. */
     private fun requestLockTask() {
         if (!_uiState.value.integrityActive) return
         _uiState.update { it.copy(lockTaskRequest = it.lockTaskRequest + 1) }
     }
 
-    /**
-     * The server scored the attempt like a submit and parked it LOCKED. Nothing more can be saved, so
-     * the clock and any pending autosave stop here and the screen flips to the locked result. The
-     * score stays hidden: a teacher's reset reopens the same answers.
-     */
+    // The score stays hidden: a teacher's reset reopens the same answers.
     private fun lockOut() {
         countdownJob?.cancel()
         debounceJob?.cancel()

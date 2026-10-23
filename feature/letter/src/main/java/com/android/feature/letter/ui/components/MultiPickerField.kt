@@ -26,12 +26,8 @@ import com.android.feature.letter.R
 import com.android.core.designsystem.theme.*
 
 /**
- * A read-only field that opens a checklist dialog, optionally with one name pinned in front.
- *
- * [lockedOption] is that pinned name: it leads the display text and the dialog's chip row, it
- * carries no remove control, and — because the field itself is never editable — no backspace can
- * reach it either. The caller keeps it out of [options] as well, so it cannot be chosen a second
- * time, and out of [selectedValues], which stay the values the picker may actually change.
+ * [lockedOption] is pinned in front and not removable. The caller keeps it out of both [options]
+ * and [selectedValues].
  */
 @Composable
 fun <T> MultiPickerField(
@@ -162,7 +158,6 @@ private fun <T> MultiSelectionDialog(
         filteredOptions.take(visibleCount)
     }
 
-    // The locked name leads the row and is not removable from it; the rest follow in options order.
     val selectedItems = remember(currentSelection, options, lockedOption) {
         listOfNotNull(lockedOption) + options.filter { it.value in currentSelection }
     }

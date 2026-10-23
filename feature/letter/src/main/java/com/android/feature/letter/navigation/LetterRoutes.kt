@@ -1,13 +1,5 @@
 package com.android.feature.letter.navigation
 
-/**
- * Public navigation surface of the letter feature. :app consumes [letterNavGraph], which registers
- * all four full-screen destinations, without referencing any internal screen/ViewModel.
- *
- * Route strings are kept identical to the legacy :app `Screen.Letter*` ("letter/list",
- * "letter/detail/{letterId}", "letter/create", "letter/revise/{letterId}") so existing callers
- * (home menu, list -> detail, detail -> revise) keep working.
- */
 object LetterRoutes {
     const val LIST = "letter/list"
     const val CREATE = "letter/create"

@@ -37,12 +37,6 @@ import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
 import com.android.feature.lms.ui.components.formatDateTime
 
-/**
- * Shown once an attempt is submitted — both right after the taking flow and when reopening a
- * finished attempt from the detail screen. Leads with the outcome (the normalized score once graded
- * and the quiz reveals results, otherwise a "waiting to be graded" note), then, when results are
- * revealed, a per-question review of what was answered and whether it was right.
- */
 @Composable
 fun QuizResultBody(
     uiState: QuizAttemptUiState,
@@ -141,7 +135,6 @@ private fun OutcomeSummary(uiState: QuizAttemptUiState) {
                     )
                 }
 
-                // Graded, but the quiz withholds results — say so rather than showing a blank card.
                 else -> Text(
                     text = "Jawaban kamu sudah dikumpulkan.",
                     style = MaterialTheme.typography.titleMedium,
@@ -162,10 +155,6 @@ private fun OutcomeSummary(uiState: QuizAttemptUiState) {
     }
 }
 
-/**
- * A strict quiz locked at its app-switch limit (SG-253). Scored like a submit, but the score stays
- * hidden: a teacher can reopen the attempt with the same answers, and then it continues.
- */
 @Composable
 private fun LockedSummary() {
     LmsCard(modifier = Modifier.fillMaxWidth()) {
@@ -197,11 +186,6 @@ private fun LockedSummary() {
     }
 }
 
-/**
- * One reviewed question: the stem, the student's own answer rendered through the same field the
- * taking screen uses (disabled, so it reads back exactly as it was given), and the grading the
- * server chose to reveal.
- */
 @Composable
 private fun ReviewCard(
     uiState: QuizAttemptUiState,

@@ -84,8 +84,6 @@ fun LetterDetailContent(
                     }
                 },
                 actions = {
-                    // Deleting takes the attachments and the signed result with it, so the action
-                    // only shows for a `manage:letter` holder — and only once the letter has loaded.
                     if (uiState.canDeleteLetter && uiState.letter != null) {
                         IconButton(
                             onClick = onRequestDelete,

@@ -39,19 +39,8 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * Downloads a PDF to the cache directory and renders every page into a scrolling column.
- *
- * Lives in `:core:designsystem` because more than one feature needs to show a PDF and a feature may
- * not depend on another feature. `:app`, `:feature:letter` and `:feature:lms` still carry their own
- * older copies — migrating those onto this one is deliberately not part of the ticket that moved it
- * here, so they are left untouched rather than half-converted.
- *
- * @param url a directly loadable URL. A private object must already have been exchanged for a
- *   presigned one — this downloader carries no session.
- * @param cacheKey what the on-disk cache is named after. Defaults to [url], but a presigned URL is
- *   different on every resolve (it carries a fresh signature and expiry), so a caller loading a
- *   private object should pass the stable object key instead — otherwise every open re-downloads
- *   the same file under a new name.
+ * Downloads a PDF to the cache and renders every page. Lives here because a feature may not depend on
+ * another feature.
  */
 @Composable
 fun PdfViewer(
@@ -148,7 +137,6 @@ private fun PdfRendererView(file: File) {
             synchronized(renderLock) {
                 runCatching { renderer?.close() }
             }
-            // Runs whichever way close() went, so a failure there cannot leak the descriptor.
             runCatching { fileDescriptor.close() }
         }
     }
@@ -181,7 +169,6 @@ private fun PdfPage(pdfRenderer: PdfRenderer, renderLock: Any, pageIndex: Int) {
                     // Error and slips past the catch below. A page left open makes every later
                     // openPage throw, and turns closing the viewer into a guaranteed crash (AND-144).
                     val bmp = try {
-                        // 2x scale keeps small text legible (minSdk 29 handles the memory fine)
                         Bitmap.createBitmap(page.width * 2, page.height * 2, Bitmap.Config.ARGB_8888).apply {
                             eraseColor(android.graphics.Color.WHITE)
                             page.render(this, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -191,7 +178,6 @@ private fun PdfPage(pdfRenderer: PdfRenderer, renderLock: Any, pageIndex: Int) {
                     }
                     bitmap = bmp
                 } catch (_: Exception) {
-                    // Leaves this page on its placeholder; the rest of the document still renders.
                 }
             }
         }

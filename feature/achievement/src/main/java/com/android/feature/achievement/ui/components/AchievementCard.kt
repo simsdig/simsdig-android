@@ -78,7 +78,6 @@ fun AchievementCard(
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Photo / icon
             Box(
                 modifier = Modifier
                     .size(56.dp)
@@ -128,9 +127,6 @@ fun AchievementCard(
                     AchievementStatusBadge(status = achievement.status)
                 }
 
-                // Rank 0 is a real answer ("no placement"), so it gets words rather than the
-                // "Juara 0" a plain number would produce — muted, because unlike an actual
-                // placement there is nothing to celebrate in it.
                 AchievementRank.label(achievement.rank)?.let { rankLabel ->
                     val isNoRank = achievement.rank == AchievementRank.NONE
 

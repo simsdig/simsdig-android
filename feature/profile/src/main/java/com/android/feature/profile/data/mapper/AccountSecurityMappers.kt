@@ -14,11 +14,6 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
 
-/**
- * DTO to domain for Keamanan Akun. A row without its id or its timestamps is dropped rather than
- * shown half-filled: the id is the only handle the actions take, and a row the user cannot act on
- * or date is noise.
- */
 internal object AccountSecurityMappers {
 
     fun List<ActiveSessionDto?>?.toSessions(): List<ActiveSession> = orEmpty().mapNotNull { it?.toDomainOrNull() }
@@ -53,7 +48,6 @@ internal object AccountSecurityMappers {
         )
     }
 
-    /** A provider this app does not know (neither Google nor Apple) is left out. */
     fun List<LinkedAccountDto?>?.toLinkedAccounts(): List<LinkedAccount> = orEmpty().mapNotNull { dto ->
         val provider = when (dto?.provider?.trim()?.lowercase()) {
             "google" -> LinkProvider.GOOGLE
@@ -86,10 +80,7 @@ internal object AccountSecurityMappers {
         )
     }
 
-    /**
-     * `password` covers both credential paths. Rows written before SG-5 said `email` and were
-     * relabelled by migration, but an older server may still write it during a deploy.
-     */
+    /** `password` covers both credential paths; an older server may still write `email` during a deploy. */
     fun String?.toSignInMethod(): SignInMethod? = when (this?.trim()?.lowercase()) {
         "password", "email", "credential" -> SignInMethod.PASSWORD
         "passkey" -> SignInMethod.PASSKEY
@@ -101,8 +92,8 @@ internal object AccountSecurityMappers {
     private fun String?.blankToNull(): String? = this?.trim()?.takeIf { it.isNotEmpty() }
 
     /**
-     * Core writes `…Z`, but an offset is valid ISO-8601 too, and `Instant.parse` on the Android 8
-     * to 11 runtime refuses one, so the offset form is tried second.
+     * Core writes `…Z`, but `Instant.parse` on Android 8 to 11 refuses an offset, so the offset form
+     * is tried second.
      */
     private fun String?.toInstantOrNull(): Instant? = this?.let {
         try {

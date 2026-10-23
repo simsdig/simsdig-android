@@ -52,8 +52,6 @@ class ClassRosterDetailViewModel(
 
     fun retry() = loadDetail(refresh = false)
 
-    // ---- Roster selection ----
-
     fun toggleStudentSelection(studentId: String) {
         _uiState.update {
             val selected = it.selectedStudentIds.toMutableSet()
@@ -65,8 +63,6 @@ class ClassRosterDetailViewModel(
     fun clearSelection() {
         _uiState.update { it.copy(selectedStudentIds = emptySet()) }
     }
-
-    // ---- Tambah Siswa (assign) ----
 
     fun openAssignSheet() {
         _uiState.update {
@@ -80,11 +76,6 @@ class ClassRosterDetailViewModel(
         _uiState.update { it.copy(showAssignSheet = false) }
     }
 
-    /**
-     * The backend's `search` on this endpoint only matches by name, so name/NISN/NIPD filtering
-     * happens client-side against the full list fetched once in [openAssignSheet] — see
-     * [ClassRosterDetailUiState.visibleAvailableStudents]. No network call per keystroke.
-     */
     fun onAvailableStudentsQueryChange(query: String) {
         _uiState.update { it.copy(availableStudentsQuery = query) }
     }
@@ -122,8 +113,6 @@ class ClassRosterDetailViewModel(
         }
     }
 
-    // ---- Pindahkan (move) ----
-
     fun openMoveSheet() {
         if (!_uiState.value.hasSelection) return
         _uiState.update { it.copy(showMoveSheet = true, moveTargetQuery = "", selectedTargetClassId = null) }
@@ -135,7 +124,6 @@ class ClassRosterDetailViewModel(
         _uiState.update { it.copy(showMoveSheet = false) }
     }
 
-    /** Same too-short-to-search gate + debounce as [onAvailableStudentsQueryChange]. */
     fun onMoveTargetQueryChange(query: String) {
         _uiState.update { it.copy(moveTargetQuery = query) }
         val trimmed = query.trim()
@@ -180,8 +168,6 @@ class ClassRosterDetailViewModel(
         }
     }
 
-    // ---- Keluarkan (unassign) ----
-
     fun openUnassignDialog() {
         if (!_uiState.value.hasSelection) return
         _uiState.update { it.copy(showUnassignDialog = true, unassignStatus = null) }
@@ -223,8 +209,6 @@ class ClassRosterDetailViewModel(
         }
     }
 
-    // ---- private ----
-
     private fun loadDetail(refresh: Boolean) {
         viewModelScope.launch {
             getClassDetail(classId).collect { result ->
@@ -248,7 +232,6 @@ class ClassRosterDetailViewModel(
         }
     }
 
-    /** Fetches the full unfiltered list once; the sheet then filters client-side as the admin types. */
     private suspend fun loadAvailableStudentsNow() {
         getAvailableStudents(classId, null).collect { result ->
             when (result) {

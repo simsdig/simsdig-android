@@ -5,15 +5,6 @@ import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/**
- * The Daftar Harian of the caller's own month as CSV or XLSX, cell for cell what the web writes for
- * the same rows: `DAILY_LIST_COLUMNS` (`src/shared/utils/attendanceExportColumns.ts`) through
- * `createSheetWriter` (`src/shared/utils/sheet.ts`) in `akhmadqasim/core`, and what iOS writes in
- * `AttendanceExportSheet`. Raw data without print formatting, since it is made to be processed (KB
- * SG-A-12 rule 66).
- *
- * The headers are the file's own Indonesian, so the school gets the same columns on every platform.
- */
 object AttendanceExportSheet {
 
     internal sealed interface Cell {
@@ -26,20 +17,12 @@ object AttendanceExportSheet {
         "Jam Masuk", "Jam Pulang", "Terlambat (menit)", "Pulang Cepat (menit)", "Keterangan"
     )
 
-    /** One row's cells, in [HEADERS] order. The minutes stay numbers, so the file sums. */
     internal fun cells(day: AttendanceExportDay): List<Cell> = listOf(
         text(day.name), text(day.className), text(day.nisn), text(day.jobTitle), text(day.gtkNumber),
         text(day.employmentStatus), text(day.date), text(day.status), text(day.checkInAt),
         text(day.checkOutAt), number(day.lateMinutes), number(day.earlyLeaveMinutes), text(day.note)
     )
 
-    // ---- CSV ----------------------------------------------------------------------------------
-
-    /**
-     * SheetJS's `sheet_to_csv` defaults: UTF-8 with no BOM, comma-separated, `\n` between rows and
-     * none after the last, and a field quoted (its quotes doubled) only when it holds a comma, a quote
-     * or a line feed.
-     */
     fun csv(days: List<AttendanceExportDay>): ByteArray {
         val header = HEADERS.joinToString(",") { csvField(Cell.Text(it)) }
         val rows = days.map { day -> cells(day).joinToString(",") { csvField(it) } }
@@ -54,13 +37,6 @@ object AttendanceExportSheet {
         }
     }
 
-    // ---- XLSX ---------------------------------------------------------------------------------
-
-    /**
-     * One sheet named "Data", as `createSheetWriter` names it, in the smallest package Excel, Google
-     * Sheets and LibreOffice all open. Text goes in as inline strings, so a NISN with a leading zero
-     * stays text.
-     */
     fun xlsx(days: List<AttendanceExportDay>): ByteArray {
         val rows = listOf(HEADERS.map { Cell.Text(it) }) + days.map(::cells)
         val out = ByteArrayOutputStream()
@@ -102,14 +78,9 @@ object AttendanceExportSheet {
         return xml.append("</sheetData></worksheet>").toString()
     }
 
-    /** The sheet has 13 columns, `A` to `M`, so one letter always does. */
     private fun columnName(index: Int): String = ('A' + index).toString()
 
-    /**
-     * Escapes markup and drops what XML 1.0 cannot carry at all (the C0 controls but tab and line
-     * breaks, U+FFFE and U+FFFF), which a note typed into the web could otherwise smuggle in and make
-     * Excel refuse the whole file.
-     */
+    /** Escapes markup and drops chars XML 1.0 cannot carry, which would make Excel refuse the file. */
     internal fun escapeXml(text: String): String = buildString {
         for (char in text) {
             when {
@@ -123,13 +94,6 @@ object AttendanceExportSheet {
         }
     }
 
-    // ---- Cells --------------------------------------------------------------------------------
-
-    /**
-     * `sanitizeCell`: a text that opens with `=`, `+`, `-`, `@`, a tab or a carriage return is read as
-     * a formula by Excel and LibreOffice, so it gets a leading quote. The character alone is no
-     * formula, so the lone `-` the identity columns print stays as it is.
-     */
     internal fun text(value: String): Cell =
         if (value.length > 1 && value.first() in FORMULA_STARTS) Cell.Text("'$value") else Cell.Text(value)
 
@@ -170,7 +134,6 @@ object AttendanceExportSheet {
         "<Relationship Id=\"rId2\" Type=\"$RELATIONSHIP_NS/styles\" Target=\"styles.xml\"/>" +
         "</Relationships>"
 
-    /** The one default style every cell falls back on; some readers refuse a workbook without it. */
     private const val STYLES = XML_DECLARATION +
         "<styleSheet xmlns=\"$SPREADSHEET_NS\">" +
         "<fonts count=\"1\"><font><sz val=\"11\"/><name val=\"Calibri\"/></font></fonts>" +

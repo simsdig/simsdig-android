@@ -6,7 +6,6 @@ import com.android.feature.extracurricular.domain.repository.ExtracurricularRepo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/** Every club the signed-in student has applied to, so the list can badge its cards. */
 class GetMyMembershipsUseCase(
     private val repository: ExtracurricularRepository,
 ) {

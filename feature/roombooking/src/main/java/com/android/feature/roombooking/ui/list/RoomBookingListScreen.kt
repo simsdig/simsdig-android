@@ -19,8 +19,6 @@ fun RoomBookingListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Set by the create screen (via its previousBackStackEntry) right before popping back after a
-    // successful booking — land on "Peminjaman Saya" instead of whichever tab was showing before.
     LaunchedEffect(Unit) {
         val savedStateHandle = navController.currentBackStackEntry?.savedStateHandle
         val shouldShowMyBookings = savedStateHandle

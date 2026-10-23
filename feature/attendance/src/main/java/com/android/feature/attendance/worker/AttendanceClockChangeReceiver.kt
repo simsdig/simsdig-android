@@ -13,18 +13,6 @@ import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-/**
- * Marks queued punches suspicious the moment the phone clock is set (KB SG-A-12 rule 86).
- *
- * The replay checks the clocks too, but only then: someone who sets the clock back, taps offline and
- * sets it right again before the network returns leaves nothing for the replay to see. The system
- * announces every change of the wall clock with `TIME_SET`, which is exempt from the manifest
- * broadcast limits, so the change is caught while it is happening and the flag sticks.
- *
- * A time-zone change is not a clock change — the instant stays the same — so only `TIME_SET` is
- * listened for. Each entry is still judged by [ClockIntegrity.hasMoved], so an automatic network
- * correction of a few seconds does not flag anything.
- */
 class AttendanceClockChangeReceiver : BroadcastReceiver(), KoinComponent {
 
     private val queueStore: AttendanceOfflineQueueStore by inject()
@@ -33,6 +21,7 @@ class AttendanceClockChangeReceiver : BroadcastReceiver(), KoinComponent {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_TIME_CHANGED) return
 
+        // Clock changes arrive for every account, so mark all queued punches, not only the signed-in one.
         val now = deviceClock.read()
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {

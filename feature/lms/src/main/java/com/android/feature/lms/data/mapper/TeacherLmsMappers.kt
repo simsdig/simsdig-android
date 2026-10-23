@@ -24,8 +24,6 @@ import com.android.feature.lms.domain.model.TeacherCourse
 import com.android.feature.lms.domain.model.TeacherCourseCounts
 import com.android.feature.lms.domain.model.TeacherCourseDetail
 
-/** DTO -> domain mappers for the teacher LMS endpoints. All nullability absorbed here. */
-
 private fun String?.asAssetUrl(): String = this?.takeIf { it.isNotBlank() }?.let { Constant.getAssetUrl(it) } ?: ""
 
 fun TeacherCourseDto.toDomain(): TeacherCourse = TeacherCourse(

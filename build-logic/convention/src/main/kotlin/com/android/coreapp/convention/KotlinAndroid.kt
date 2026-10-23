@@ -7,11 +7,6 @@ import org.gradle.kotlin.dsl.configure
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension
 
-/**
- * Uniform Android + Kotlin configuration shared by every module (application & libraries):
- * SDK levels, Java 11 source/target, and Kotlin JVM target 11. Everything else
- * (namespace, buildTypes, flavors, buildConfig, dependencies) stays in the module.
- */
 internal fun Project.configureKotlinAndroid(
     commonExtension: CommonExtension<*, *, *, *, *, *>,
 ) {

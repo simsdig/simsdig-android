@@ -33,10 +33,6 @@ import com.android.core.designsystem.theme.WhiteNeutral
 import com.android.feature.announcement.R
 import com.android.feature.announcement.domain.model.Announcement
 
-/**
- * Featured, image-led card used in the "Disematkan" (pinned) carousel. Title and
- * meta sit over a bottom scrim on top of the cover image.
- */
 @Composable
 fun PinnedAnnouncementCard(
     announcement: Announcement,

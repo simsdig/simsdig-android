@@ -24,7 +24,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Friendly, consistent empty state used across LMS screens. */
 @Composable
 fun LmsEmptyState(
     icon: ImageVector,
@@ -73,7 +72,6 @@ fun LmsEmptyState(
     }
 }
 
-/** Friendly error state with a retry affordance. */
 @Composable
 fun LmsErrorState(
     message: String,

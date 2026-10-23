@@ -54,11 +54,6 @@ class EditProfileViewModel(
     private val getCountriesUseCase: GetCountriesUseCase
 ) : ViewModel() {
 
-    /**
-     * Field construction lives in `:core:common` so the admin editor can reuse it; this screen
-     * only picks the policy — a user editing their own profile cannot touch the school-managed
-     * columns.
-     */
     private val fieldBuilder = ProfileFieldBuilder(ProfileFieldPolicy.SelfService)
 
     private val _uiState = MutableStateFlow(EditProfileUiState())
@@ -71,8 +66,6 @@ class EditProfileViewModel(
         loadCurrentUser()
         ensureCountriesLoaded()
     }
-
-    // === Public intents (MVVM) ===
 
     fun refresh() {
         loadCurrentUser(forceRefresh = true, isRefresh = true)
@@ -186,9 +179,8 @@ class EditProfileViewModel(
         _uiState.update { it.copy(isCropDialogVisible = false, tempCropBitmap = null) }
         viewModelScope.launch {
             val imageBytes = try {
-                // JPEG re-encoding (possibly several passes to hit the 5 MB cap) is CPU-bound and
-                // was previously done synchronously on the caller's thread (a Compose click
-                // handler), freezing the UI while it ran. Push it off the main thread.
+                // JPEG re-encoding is CPU-bound (several passes for the 5 MB cap): keep it off the
+                // main thread.
                 withContext(Dispatchers.Default) { compressToJpeg(bitmap) }
             } catch (e: Exception) {
                 _effect.trySend(EditProfileEffect.ShowToast("Gagal memproses gambar", true))
@@ -339,8 +331,6 @@ class EditProfileViewModel(
             )
         }
     }
-
-    // === Internal logic (unchanged) ===
 
     private fun loadCurrentUser(forceRefresh: Boolean = false, isRefresh: Boolean = false) {
         viewModelScope.launch {
@@ -676,9 +666,7 @@ class EditProfileViewModel(
                         _uiState.update { it.copy(isSavingAll = false) }
                         if (resource.isUnauthorized) {
                             // TokenAuthenticator already cleared the session and emitted
-                            // SessionExpiredEvent, which redirects to login app-wide — showing
-                            // a "save failed" toast here too would just be a confusing double
-                            // message racing the redirect.
+                            // SessionExpiredEvent; a toast here would race the redirect.
                             return@collect
                         }
                         val fieldErrorMap = resource.fieldErrors
@@ -752,8 +740,7 @@ class EditProfileViewModel(
         _uiState.update { it.copy(isUploadingImage = true) }
 
         try {
-            // Uploaded as raw bytes over multipart (see UserApiService.uploadImage) -- no need to
-            // Base64-encode here just to have the repository immediately Base64-decode it back.
+            // Raw bytes over multipart (UserApiService.uploadImage): no Base64 round trip.
             uploadImageUseCase(imageBytes, filename).collect { resource ->
                 when (resource) {
                     is Resource.Loading -> {}
@@ -778,15 +765,6 @@ class EditProfileViewModel(
         }
     }
 
-    /**
-     * Delegates to the shared builder in `:core:common`. The self-service policy keeps the
-     * school-managed identity numbers (nik/nisn/nipd/nip), the account name/email and the
-     * enrolment fields read-only; the admin form in `:feature:directory` passes a policy that
-     * unlocks them and gets the same list back.
-     *
-     * The current field values ride along so a rebuild triggered by the address cascade does not
-     * discard a street or postal code that has been typed but not yet saved.
-     */
     private fun buildProfileFields(
         currentUser: CurrentUser,
         address: UserAddress?,

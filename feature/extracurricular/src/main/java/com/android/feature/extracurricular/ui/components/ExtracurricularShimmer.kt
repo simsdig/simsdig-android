@@ -55,7 +55,6 @@ fun Modifier.shimmerEffect(): Modifier = composed {
     )
 }
 
-/** Placeholder in the shape of the real card: poster block, then the meta strip. */
 @Composable
 fun ExtracurricularCardShimmer(modifier: Modifier = Modifier) {
     Card(

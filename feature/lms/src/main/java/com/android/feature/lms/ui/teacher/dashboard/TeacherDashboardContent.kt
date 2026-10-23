@@ -130,11 +130,6 @@ private fun DashboardList(
     }
 }
 
-/**
- * "{n} Kelas • {tahun ajaran}" when every class shares one academic year, otherwise just the class
- * count — the hero card has no single "current semester" to report since a teacher's classes can
- * legitimately span more than one academic year.
- */
 private fun TeacherDashboard.heroMetaLine(): String {
     val years = perClass.map { it.academicYear }.filter { it.isNotBlank() }.distinct()
     return when (years.size) {

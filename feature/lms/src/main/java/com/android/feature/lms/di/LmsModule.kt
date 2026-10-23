@@ -56,13 +56,6 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
 
-/**
- * Koin wiring for the LMS feature. Aggregated by :app in [com.android.coreapp.CoreApplication].
- *
- * Reuses the shared network beans provided by :core:network's networkModule via runtime qualifiers —
- * `named("retrofit")` and `named("uploadOkHttpClient")` — so the feature never builds its own
- * Retrofit/OkHttp and inherits dynamic base-URL routing + bearer auth for free.
- */
 val lmsModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(LmsApiService::class.java) }
 
@@ -130,8 +123,6 @@ val lmsModule = module {
             reportAppSwitch = get(),
         )
     }
-
-    // ---- Teacher monitoring (Milestone 1) ----
 
     single { get<Retrofit>(qualifier = named("retrofit")).create(TeacherLmsApiService::class.java) }
 

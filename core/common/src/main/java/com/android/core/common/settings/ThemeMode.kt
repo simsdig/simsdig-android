@@ -1,10 +1,5 @@
 package com.android.core.common.settings
 
-/**
- * User-selectable app theme preference.
- *
- * [SYSTEM] follows the device's light/dark setting; [LIGHT]/[DARK] force a mode.
- */
 enum class ThemeMode {
     LIGHT,
     DARK,

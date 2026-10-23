@@ -17,9 +17,6 @@ class QrScanRepositoryImpl(
 
     override suspend fun scan(payload: String): QrScanOutcome {
         return try {
-            // Sent verbatim. Not trimmed, not parsed, not checked against a prefix — the envelope
-            // is the server's to define, and a client that pre-screens it starts refusing codes
-            // from features it has not been taught about yet.
             val response = apiService.scan(QrScanRequest(payload = payload))
 
             if (!response.isSuccessful) return refused(response)
@@ -32,11 +29,8 @@ class QrScanRepositoryImpl(
                 )
             }
 
-            // No result object at all is a shape this build cannot make sense of — degraded the
-            // same way an unknown type is, never as a crash.
             QrScanOutcome.Resolved(body?.result.toDomain())
         } catch (e: IOException) {
-            // Never reached the server: the code may still be live, so this stays recoverable.
             Log.w(TAG, "scan failed: no connection", e)
             QrScanOutcome.Refused(QrScanErrors.fallbackFor(serverMessage = null, httpCode = null))
         } catch (e: HttpException) {
@@ -50,11 +44,6 @@ class QrScanRepositoryImpl(
         }
     }
 
-    /**
-     * Reads the refusal off a non-2xx body. `errors[0]` is the specific one — it carries the stable
-     * `E-<dd><nnnn>` code (the course-attendance and generic-scan block is `E-52xxxx`) — so it
-     * wins over the generic top-level `message`.
-     */
     private fun refused(response: Response<*>): QrScanOutcome {
         val httpCode = response.code()
         val raw = response.errorBody()?.string()

@@ -8,7 +8,6 @@ import androidx.navigation.navArgument
 import com.android.feature.roombooking.ui.create.RoomBookingCreateScreen
 import com.android.feature.roombooking.ui.list.RoomBookingListScreen
 
-/** Transitions are inherited from the outer NavHost (see :app NavigationGraph). */
 fun NavGraphBuilder.roomBookingNavGraph(navController: NavController) {
     composable(route = RoomBookingRoutes.LIST) {
         RoomBookingListScreen(navController = navController)

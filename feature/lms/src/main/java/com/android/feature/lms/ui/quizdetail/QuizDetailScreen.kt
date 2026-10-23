@@ -25,9 +25,6 @@ fun QuizDetailScreen(
         viewModel.load(quizId)
     }
 
-    // The attempt list is what the taking flow changes, so returning to this screen has to re-read
-    // it — otherwise a just-submitted attempt still shows as "Sedang dikerjakan". Same handshake
-    // the letter/achievement lists use for their own "a child screen changed my data" case.
     val refreshNeeded by navController.currentBackStackEntry
         ?.savedStateHandle
         ?.getStateFlow(REFRESH_KEY, false)
@@ -68,5 +65,4 @@ fun QuizDetailScreen(
     )
 }
 
-/** Set by the taking screen on its way out so this screen reloads its attempt list. */
 internal const val REFRESH_KEY = "lms.quiz.refreshAttempts"

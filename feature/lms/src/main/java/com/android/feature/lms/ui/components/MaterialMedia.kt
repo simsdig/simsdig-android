@@ -57,33 +57,13 @@ import com.android.core.common.files.ResolveAssetUrlUseCase
 import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 
-/**
- * Per-type renderers for a material's body.
- *
- * A material is not always a PDF: the backend serves TEXT, PDF, AUDIO, VIDEO and MEET_LINK, and
- * feeding any of the latter to `PdfRenderer` only produced a blank screen. Each type now gets the
- * renderer it needs — the same split iOS makes with `PDFKitView` / `MaterialAudioPlayer` /
- * `MaterialVideoPlayer` / a join-meeting button.
- *
- * Playback uses the platform `MediaPlayer` / `VideoView` (the twins of iOS's `AVPlayer`), so no
- * media library is pulled into the build for it.
- */
-
-/** A stored reference resolved to a URL a plain media consumer can actually fetch. */
 internal sealed interface MediaSource {
     data object Loading : MediaSource
     data class Ready(val url: String) : MediaSource
     data class Failed(val message: String) : MediaSource
 }
 
-/**
- * Exchanges a stored reference for a directly loadable URL. Private objects answer `403` on the
- * CDN, so they're presigned first; a public asset or an absolute link passes straight through.
- *
- * Shared with the inline images in [HtmlText]: an `<img>` inside authored HTML carries the same
- * reference shapes as a material's own file, and Coil can fetch a bare key or an `/api/files/…`
- * route no better than `MediaPlayer` can.
- */
+// Private objects answer 403 on the CDN, so they are presigned first. Also used by the inline images in HtmlText.
 @Composable
 internal fun rememberMediaSource(
     reference: String,
@@ -99,7 +79,6 @@ internal fun rememberMediaSource(
     }
 }.value
 
-/** Inline audio player: play/pause, a scrubber and elapsed/total time — iOS `MaterialAudioPlayer`. */
 @Composable
 fun MaterialAudioPlayer(reference: String, modifier: Modifier = Modifier) {
     when (val source = rememberMediaSource(reference)) {
@@ -149,8 +128,7 @@ private fun AudioTransport(url: String, modifier: Modifier = Modifier) {
         onDispose { player.release() }
     }
 
-    // Polled rather than observed: MediaPlayer has no position callback, and a 300ms tick is enough
-    // to keep the scrubber honest without spinning while paused or while the user is dragging it.
+    // Polled: MediaPlayer has no position callback.
     LaunchedEffect(isPlaying, isScrubbing) {
         while (isPlaying && !isScrubbing) {
             positionMs = player.currentPosition
@@ -158,8 +136,7 @@ private fun AudioTransport(url: String, modifier: Modifier = Modifier) {
         }
     }
 
-    // Audio must not keep playing over whatever the student switches to — there is no notification
-    // to stop it from.
+    // No notification controls, so audio must stop when the screen does.
     PauseWhenStopped(isPlaying) {
         player.pause()
         isPlaying = false
@@ -241,11 +218,7 @@ private fun TimeLabel(millis: Int) {
     )
 }
 
-/**
- * Inline video player. A YouTube link is not a media stream — `VideoView` can't play it and an
- * in-app embed is blocked by YouTube's embedder-identity enforcement — so it renders as a thumbnail
- * with a play badge that opens the YouTube app (or the browser). An uploaded file plays in place.
- */
+// YouTube is a thumbnail that opens out: VideoView cannot play it and an in-app embed is blocked.
 @Composable
 fun MaterialVideoPlayer(reference: String, modifier: Modifier = Modifier) {
     val youTubeId = remember(reference) { youTubeVideoId(reference) }
@@ -270,7 +243,6 @@ private fun NativeVideoPlayer(url: String, modifier: Modifier = Modifier) {
                 errorMessage = "Video gagal diputar."
                 true
             }
-            // Park on the first frame so the card shows a poster instead of a black box.
             setOnPreparedListener { seekTo(1) }
             setVideoURI(url.toUri())
         }
@@ -334,10 +306,6 @@ private fun YouTubeThumbnail(videoId: String, url: String, modifier: Modifier = 
     }
 }
 
-/**
- * A meeting link is an external CTA, not embeddable content. The label names the provider so the
- * student knows what will open — iOS `meetingLabel(for:)`.
- */
 @Composable
 fun MeetLinkButton(url: String, modifier: Modifier = Modifier) {
     if (url.isBlank()) {
@@ -369,7 +337,6 @@ private fun meetingLabel(url: String): String {
     }
 }
 
-/** The video id in a watch/short/embed/youtu.be URL, or null when this isn't a YouTube link. */
 private fun youTubeVideoId(url: String): String? {
     val uri = runCatching { url.toUri() }.getOrNull() ?: return null
     val host = uri.host?.lowercase()?.removePrefix("www.") ?: return null
@@ -389,7 +356,6 @@ private fun youTubeVideoId(url: String): String? {
     return id?.takeIf { it.isNotBlank() }
 }
 
-/** Runs [onStop] when the screen leaves the foreground, so media never plays on unseen. */
 @Composable
 private fun PauseWhenStopped(enabled: Boolean, onStop: () -> Unit) {
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -414,7 +380,6 @@ private fun MediaLoading(modifier: Modifier = Modifier) {
     }
 }
 
-/** The "nothing to play here" line — an unresolvable reference or a player that gave up. */
 @Composable
 private fun MediaNote(message: String, modifier: Modifier = Modifier) {
     Box(

@@ -63,14 +63,6 @@ import com.android.core.notification.domain.model.PushNotificationType
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.CoreDropdownMenuItem
 
-/**
- * The stateless half of the Notifikasi screen.
- *
- * Being a destination rather than a popup is what buys the three things the dropdown could not
- * have: the next page arrives by scrolling to the end of the list like every other list in the app,
- * a pull refreshes it, and emptying the inbox asks in a real [AlertDialog] instead of rewriting its
- * own label into a second tap.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NotificationContent(
@@ -86,8 +78,6 @@ fun NotificationContent(
 ) {
     val listState = rememberLazyListState()
 
-    // Emptying the inbox cannot be undone, so it is asked in a dialog. Dismissing it — by the
-    // Batal button, the scrim or back — leaves the inbox exactly as it was.
     var confirmingClear by remember { mutableStateOf(false) }
 
     val shouldLoadMore = remember {
@@ -113,12 +103,7 @@ fun NotificationContent(
         containerColor = BackgroundDefaultLight,
         topBar = {
             TopAppBar(
-                // The actions share the title slot instead of taking the `actions` one. TopAppBar
-                // measures its actions first and hands the title whatever width is left; at the
-                // largest system font the two text actions took all of it, the title wrapped one
-                // letter per line, and — since Material3 1.4 sizes the bar to its title — the bar
-                // grew to a third of the screen (SG-102). TitleWithActions decides the split
-                // itself, so the title keeps its line and the actions fold into a menu instead.
+                // Actions share the title slot: TopAppBar measures actions first, and at the largest font the title wrapped per letter (SG-102).
                 title = {
                     TitleWithActions(
                         title = {
@@ -131,15 +116,10 @@ fun NotificationContent(
                                     color = TextPrimaryLight,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    // Weighted so the badge is measured first: when the two do
-                                    // not both fit, it is the title that loses letters, not the
-                                    // count.
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
                                 if (uiState.unreadCount > 0) {
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    // Sized a shade larger than the bell's badge to sit beside an
-                                    // 18sp title.
                                     NotificationCountBadge(
                                         count = uiState.unreadCount,
                                         minSize = 16.dp,
@@ -150,9 +130,6 @@ fun NotificationContent(
                         },
                         actions = {
                             NotificationActions(
-                                // Offered only when it would do something — a "tandai semua" on
-                                // an inbox with nothing unread is a control that reports success
-                                // for having changed nothing.
                                 canMarkAllRead = uiState.unreadCount > 0,
                                 canClear = uiState.notifications.isNotEmpty(),
                                 onMarkAllRead = onMarkAllRead,
@@ -184,9 +161,6 @@ fun NotificationContent(
         },
     ) { innerPadding ->
         PullToRefreshBox(
-            // The pull spinner stands in for the whole screen only while there is already a list
-            // under it; a refresh with nothing loaded is shown by the loading animation below,
-            // which replaces the empty state it was pulled from.
             isRefreshing = uiState.isLoading && uiState.notifications.isNotEmpty(),
             onRefresh = onRefresh,
             modifier = Modifier
@@ -202,9 +176,6 @@ fun NotificationContent(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    // The empty and error states are items of the list rather than a Box in its
-                    // place, so the pull gesture still has something scrollable to grab and the
-                    // screen can be refreshed when nothing is loaded.
                     if (uiState.notifications.isEmpty()) {
                         item(key = "message-state") {
                             NotificationMessage(
@@ -302,16 +273,7 @@ fun NotificationContent(
     }
 }
 
-/**
- * A top bar title with its actions beside it, laid out title first. [actions] is placed whenever
- * the title and it both fit at the widths they ask for; otherwise [overflow] — the ⋮ button —
- * stands in for it and the title is measured into what remains, so the button never disappears
- * and it is the title that ellipsizes rather than the actions that vanish.
- *
- * Hand-rolled instead of Material3's `AppBarRow`, which lists its menu items by index counted at
- * measure time and throws when an item disappears while the menu is still closing — which is
- * exactly what `Tandai semua` does to itself, being offered only while something is unread.
- */
+/** Hand-rolled instead of AppBarRow, which throws when a menu item disappears while the menu is closing ("Tandai semua"). */
 @Composable
 private fun TitleWithActions(
     title: @Composable () -> Unit,
@@ -323,8 +285,6 @@ private fun TitleWithActions(
     ) { (titleMeasurables, actionMeasurables, overflowMeasurables), constraints ->
         val titleMeasurable = titleMeasurables.single()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        // Judged by the widths the two ask for, not the widths they could be squeezed into:
-        // measured against a narrow maximum the labels would wrap onto two lines and "fit".
         val fitsInline = !constraints.hasBoundedWidth ||
             titleMeasurable.maxIntrinsicWidth(constraints.maxHeight) +
             actionMeasurables.single().maxIntrinsicWidth(constraints.maxHeight) <= constraints.maxWidth
@@ -345,7 +305,6 @@ private fun TitleWithActions(
     }
 }
 
-/** The top bar's `Tandai semua` and `Kosongkan` as text actions, for when they fit beside the title. */
 @Composable
 private fun NotificationActions(
     canMarkAllRead: Boolean,
@@ -395,10 +354,6 @@ private fun NotificationActions(
     }
 }
 
-/**
- * The same two actions behind a ⋮ button, for when they do not fit: each is listed with the same
- * label and does the same thing.
- */
 @Composable
 private fun NotificationActionsMenu(
     canMarkAllRead: Boolean,
@@ -408,9 +363,6 @@ private fun NotificationActionsMenu(
 ) {
     var expanded by remember { mutableStateOf(false) }
 
-    // A push arriving while the menu is open can change what it offers — an inbox read elsewhere
-    // takes `Tandai semua` away — and can hand the room back to the text actions, leaving the menu
-    // anchored to a button that is no longer placed. Close it instead of showing a stale list.
     LaunchedEffect(canMarkAllRead, canClear) { expanded = false }
 
     Box {
@@ -460,8 +412,6 @@ private fun NotificationRow(
     onDelete: () -> Unit,
 ) {
     val display = notificationDisplay(notification.type)
-    // An unknown type has nowhere to go, so it does not pretend to be tappable — it can still be
-    // read and deleted, which is everything else a row offers.
     val isOpenable = notification.type != PushNotificationType.UNKNOWN
 
     Row(
@@ -502,8 +452,6 @@ private fun NotificationRow(
                 Text(
                     text = notification.title,
                     fontSize = 13.sp,
-                    // Weight repeats what the dot says, so the unread state survives for a user who
-                    // cannot pick the red out.
                     fontWeight = if (notification.isRead) FontWeight.Medium else FontWeight.Bold,
                     fontFamily = CustomFontFamily,
                     color = TextPrimaryLight,

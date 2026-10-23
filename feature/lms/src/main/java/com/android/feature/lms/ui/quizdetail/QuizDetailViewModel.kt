@@ -16,10 +16,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * The student's quiz overview: the quiz itself plus their own attempt history, which together decide
- * whether the CTA reads "Mulai Mengerjakan", "Lanjutkan" or nothing at all.
- */
 class QuizDetailViewModel(
     private val getQuizDetailUseCase: GetQuizDetailUseCase,
     private val getQuizAttemptsUseCase: GetQuizAttemptsUseCase,
@@ -45,11 +41,7 @@ class QuizDetailViewModel(
         loadAttempts()
     }
 
-    /**
-     * `canExactly` rather than `can`: an admin holding `manage:all` administers the course without
-     * being one of its candidates, so they get the read-only view instead of a start button they
-     * could not use (the server would reject the attempt as "not enrolled" anyway).
-     */
+    // `canExactly`, not `can`: an admin with `manage:all` is not a candidate and must not get a start button.
     private fun observeRole() {
         viewModelScope.launch {
             sessionRepository.getAbilityFlow().collect { ability ->
@@ -58,7 +50,6 @@ class QuizDetailViewModel(
         }
     }
 
-    /** Reloads both halves — called on pull-to-refresh and on returning from the taking flow. */
     fun refresh() {
         _uiState.update { it.copy(isRefreshing = true) }
         loadQuiz()
@@ -71,11 +62,7 @@ class QuizDetailViewModel(
         _effect.trySend(QuizDetailEffect.NavigateBack)
     }
 
-    /**
-     * One CTA for both cases: the repository decides between resuming and starting. A quiz that
-     * needs an access code asks for it first, but only for a fresh start — an open attempt is
-     * resumed without one, so a code rotated mid-attempt never locks the student out of it.
-     */
+    // The code is asked only for a fresh start: a code rotated mid-attempt must not lock the student out.
     fun startOrResume() {
         val state = _uiState.value
         if (state.quiz?.requiresPasscode == true && state.inProgressAttempt == null) {
@@ -94,11 +81,7 @@ class QuizDetailViewModel(
         _uiState.update { it.copy(passcodePromptVisible = false, startError = null) }
     }
 
-    /**
-     * Starts the attempt here, with the code, rather than on the taking screen: a wrong code has to
-     * come back to this dialog with the entered code intact (as on the exam's start page). Once the
-     * start succeeds the taking screen resumes the attempt it created.
-     */
+    // Started here, not on the taking screen, so a wrong code returns to this dialog with the code intact.
     fun submitPasscode() {
         val state = _uiState.value
         if (state.isStarting) return
@@ -144,8 +127,7 @@ class QuizDetailViewModel(
                     when (resource) {
                         is Resource.Loading -> state.copy(isLoadingQuiz = state.quiz == null, quizError = null)
                         is Resource.Success -> state.copy(isLoadingQuiz = false, quiz = resource.data, quizError = null)
-                        // A failed *re*load keeps the quiz on screen — an error page would throw away
-                        // facts the student can still read.
+                        // A failed reload keeps the quiz on screen.
                         is Resource.Error -> state.copy(
                             isLoadingQuiz = false,
                             isRefreshing = false,
@@ -177,9 +159,7 @@ class QuizDetailViewModel(
                             attemptsLoaded = true,
                         )
 
-                        // Same reasoning as loadQuiz: only surface the error when there is nothing
-                        // to show. `attemptsLoaded` stays false so the start button isn't offered
-                        // from a list we could not confirm (it gates `canStart`).
+                        // `attemptsLoaded` stays false so `canStart` is not offered from an unconfirmed list.
                         is Resource.Error -> state.copy(
                             isLoadingAttempts = false,
                             isRefreshing = false,
@@ -194,7 +174,6 @@ class QuizDetailViewModel(
     }
 
     private companion object {
-        /** The server caps the code at 64 characters; the real one is 6 letters. */
         const val MAX_PASSCODE_LENGTH = 64
         const val ERR_PASSCODE_BLANK = "Masukkan kode akses kuis"
     }

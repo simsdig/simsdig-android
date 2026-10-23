@@ -4,28 +4,15 @@ import com.android.core.common.error.ApiErrorEnvelope
 import kotlinx.coroutines.delay
 import java.io.IOException
 
-/**
- * Feature-local error strings + retry helper, inlined so the feature carries no dependency on
- * `:data` (matches the :feature:extracurricular / :feature:achievement precedent).
- */
 internal object CalendarErrors {
     const val EMPTY_RESPONSE = "Data tidak ditemukan"
     const val CONNECTION_ERROR = "Masalah koneksi internet"
     const val UNEXPECTED_ERROR = "Terjadi kesalahan tidak terduga"
 
-    /**
-     * The server's own copy with its registry code appended (AND-95) — `Libur yang sudah dimulai
-     * tidak bisa dibatalkan (E-420009)` — so a screenshot names one specific refusal instead of a
-     * shape of refusal.
-     */
     fun httpErrorWithDetail(code: Int, detail: String?): String =
         ApiErrorEnvelope.messageFor(code, detail)
 }
 
-/**
- * Retries a suspend block with exponential backoff on IOException (network errors).
- * Non-network exceptions are thrown immediately without retry.
- */
 internal suspend fun <T> retryWithBackoff(
     times: Int = 3,
     initialDelayMs: Long = 1000,

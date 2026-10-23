@@ -34,8 +34,7 @@ class CalendarRepositoryImpl(
     private val apiService: CalendarApiService,
 ) : CalendarRepository {
 
-    // Paging back and forth between months does not refetch within a short window. Any write drops
-    // it whole: a range entry can sit in several cached months.
+    // Any write drops the cache whole: a range entry can sit in several cached months.
     private val cache = SessionScopedCache<String, List<CalendarEntry>>(CACHE_TTL_MS)
 
     private val gson = Gson()
@@ -77,7 +76,6 @@ class CalendarRepositoryImpl(
 
     override fun previewImpact(action: ImpactAction): Flow<Resource<CalendarImpact>> = flow {
         emit(Resource.Loading())
-        // A dry run writes nothing, so it is as safe to send again as a read.
         emit(
             read(call = { apiService.previewImpact(action.toRequest()) }) { body ->
                 val impact = body.result?.toDomain()
@@ -110,7 +108,6 @@ class CalendarRepositoryImpl(
         emit(write(call = { apiService.deleteEntry(entryId, confirm) }) { Resource.Success(WriteOutcome.Done(entry = null)) })
     }
 
-    /** A read: retried on a dropped connection, the refusal reported as the server explained it. */
     private suspend fun <Body : Any, T> read(
         call: suspend () -> Response<Body>,
         map: (Body) -> Resource<T>,
@@ -129,9 +126,8 @@ class CalendarRepositoryImpl(
     }
 
     /**
-     * A write: sent once, never retried, since a create that reached the server before the
-     * connection dropped would be made twice. A `409 E-420010` is not a failure but a question: it
-     * comes back as [WriteOutcome.NeedsConfirmation] carrying the impact the server measured.
+     * Never retried: a create that reached the server before the connection dropped would be made
+     * twice. A `409 E-420010` is a question, not a failure: NeedsConfirmation.
      */
     private suspend fun <Body> write(
         call: suspend () -> Response<Body>,
@@ -153,7 +149,7 @@ class CalendarRepositoryImpl(
         Resource.Error(e.message ?: CalendarErrors.UNEXPECTED_ERROR)
     }
 
-    /** Recognised by its registry code alone: the status is transport metadata Core may normalise. */
+    /** Recognised by its registry code alone: Core may normalise the status. */
     private fun confirmationRequired(raw: String?): CalendarImpact? {
         val envelope = ApiErrorEnvelope.parse(raw)
         if (envelope.errors.none { ApiErrorCode.matches(it.code, CONFIRMATION_REQUIRED_CODE) }) return null
@@ -166,11 +162,10 @@ class CalendarRepositoryImpl(
         return Resource.Success(entry)
     }
 
-    /** The saved entry; a body the app cannot read still means the save went through. */
+    /** A body the app cannot read still means the save went through. */
     private fun CalendarEntryResponse?.toSavedOutcome(): Resource<WriteOutcome> =
         Resource.Success(WriteOutcome.Done(entry = this?.result?.toDomainOrNull()))
 
-    /** The server's own Indonesian message with its registry code, `<pesan> (E-420009)`. */
     private fun errorMessage(httpCode: Int, raw: String?): String = CalendarErrors.httpErrorWithDetail(httpCode, raw)
 
     private companion object {

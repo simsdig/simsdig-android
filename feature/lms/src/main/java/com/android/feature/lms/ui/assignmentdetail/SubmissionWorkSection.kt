@@ -63,15 +63,6 @@ import com.android.feature.lms.ui.components.HtmlText
 import com.android.feature.lms.ui.components.LmsAttachmentList
 import com.android.feature.lms.ui.components.LmsAttachmentStyle
 
-/**
- * The student's own work on an assignment: a written answer, any number of file/link attachments,
- * and the turn-in itself.
- *
- * Everything is always visible — only the affordances change with status. While the draft is open the
- * answer is an editor and each attachment carries a remove button; once turned in the same content is
- * rendered read-only, with "Batalkan Pengumpulan" in place of "Kumpulkan" for as long as the server
- * would still accept a withdrawal.
- */
 @Composable
 fun SubmissionWorkSection(
     uiState: AssignmentDetailUiState,
@@ -137,8 +128,6 @@ fun SubmissionWorkSection(
     }
 }
 
-// ---- Answer ----
-
 @Composable
 private fun AnswerBlock(uiState: AssignmentDetailUiState, onAnswerChange: (String) -> Unit) {
     BlockLabel("Jawaban")
@@ -159,7 +148,6 @@ private fun AnswerBlock(uiState: AssignmentDetailUiState, onAnswerChange: (Strin
                 cursorColor = Primary,
             ),
         )
-        // Saved on a debounce rather than a button, so the state has to be visible somewhere.
         Text(
             text = if (uiState.isSavingAnswer) "Menyimpan…" else "Jawaban tersimpan otomatis",
             style = MaterialTheme.typography.labelSmall,
@@ -179,8 +167,6 @@ private fun AnswerBlock(uiState: AssignmentDetailUiState, onAnswerChange: (Strin
         }
     }
 }
-
-// ---- Attachments ----
 
 @Composable
 private fun AttachmentBlock(
@@ -308,8 +294,7 @@ private fun AttachmentOption(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            // Paper, not `background` — the latter is transparent in dark mode, so the root gradient
-            // would show through what is meant to be an opaque card.
+            // Paper, not `background`: that is transparent in dark mode and the gradient shows through.
             .background(BackgroundPaperLight)
             .border(1.dp, DividerLight, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
@@ -381,8 +366,6 @@ private fun AddLinkDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     )
 }
 
-// ---- Submit / withdraw ----
-
 @Composable
 private fun ActionBlock(
     uiState: AssignmentDetailUiState,
@@ -424,13 +407,10 @@ private fun ActionBlock(
             }
         }
 
-        // Still editable by status, but the clock (or the server, refusing a write) closed the window:
-        // nothing the student does here can reopen it.
         uiState.isDeadlineLocked ->
             Note("Tenggat sudah berakhir dan tugas ini tidak menerima keterlambatan.", Error)
 
-        // Branch on the server's rule, not on `canUnsubmit`, which also goes false while the request
-        // is in flight — the button has to stay put and spin rather than vanish mid-tap.
+        // Not `canUnsubmit`: it also goes false mid-request and the button must stay and spin.
         uiState.assignment?.canUnsubmit == true -> {
             OutlinedButton(
                 onClick = onUnsubmit,
@@ -483,8 +463,6 @@ private fun UnsubmitConfirmDialog(onDismiss: () -> Unit, onConfirm: () -> Unit) 
         dismissButton = { TextButton(onClick = onDismiss) { Text("Tutup") } },
     )
 }
-
-// ---- shared bits ----
 
 @Composable
 private fun BlockLabel(text: String, modifier: Modifier = Modifier) {

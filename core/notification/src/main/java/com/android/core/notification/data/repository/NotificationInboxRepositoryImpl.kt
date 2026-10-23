@@ -15,10 +15,6 @@ import kotlinx.coroutines.flow.flow
 import retrofit2.HttpException
 import java.io.IOException
 
-/**
- * Deliberately uncached, unlike most list repositories here: the bell exists to answer "is there
- * anything new", and a cache would let it keep answering with what was true minutes ago.
- */
 class NotificationInboxRepositoryImpl(
     private val apiService: NotificationInboxApiService,
 ) : NotificationInboxRepository {
@@ -74,7 +70,6 @@ class NotificationInboxRepositoryImpl(
 
     override suspend fun delete(notificationId: String): Boolean = runCatching {
         val response = apiService.delete(notificationId)
-        // A row that is already gone is the outcome the caller asked for, not a failure.
         response.isSuccessful || response.code() == 404
     }.getOrElse { error ->
         Log.w(TAG, "Delete failed for $notificationId", error)
@@ -89,12 +84,8 @@ class NotificationInboxRepositoryImpl(
     }
 
     /**
-     * Drops a row only when it has no id or no entity to open — everything else survives, including
-     * a `type` this build has never heard of, which parses to
-     * [PushNotificationType.UNKNOWN] and renders as an unopenable row rather than disappearing.
-     *
-     * A holiday row survives a missing `entityId` too, as the push path does: its entity is a date,
-     * and with none the tap opens Kalender on today (SG-205).
+     * Drops a row only without an id or entity; an unknown `type` survives as [PushNotificationType.UNKNOWN].
+     * A holiday row survives a missing `entityId` too: the tap opens Kalender on today (SG-205).
      */
     private fun toDomain(dto: NotificationItemDto): AppNotification? {
         val id = dto.id ?: return null

@@ -98,8 +98,6 @@ internal fun ExamListContent(
         },
     ) { innerPadding ->
         Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            // Stays put while the list scrolls: on a roster long enough to need searching, having
-            // to scroll back up to change the words is the whole problem.
             CoreSearchBar(
                 query = uiState.query,
                 onQueryChange = onQueryChange,
@@ -186,11 +184,6 @@ internal fun ExamListContent(
     }
 }
 
-/**
- * Ticks once a minute, which is the finest the list ever needs: its countdowns are written in
- * minutes, and a per-second clock would recompose every card for a digit nobody is reading. The
- * runner has its own second-by-second timer where that precision actually matters.
- */
 @Composable
 private fun rememberMinuteClock(): State<LocalDateTime> = produceState(LocalDateTime.now()) {
     while (true) {

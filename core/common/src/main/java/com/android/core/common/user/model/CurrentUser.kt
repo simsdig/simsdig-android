@@ -23,11 +23,7 @@ sealed class UserProfile {
     data class Student(
         val id: String,
         val userId: String,
-        /**
-         * The student's rombel, or null while they are unplaced. The only client-side handle on
-         * "my class" — Core exposes no `/schedules/me`, so reads that must be scoped to the caller
-         * (the timetable) pass this as `classId`.
-         */
+        /** The student's rombel, or null while unplaced. Core exposes no `/schedules/me`, so reads scoped to the caller pass this as `classId`. */
         val classId: String?,
         val nisn: String?,
         val nipd: String?,
@@ -71,9 +67,7 @@ sealed class UserProfile {
         val kpsPkh: Boolean?,
         val kip: Boolean?,
         val pip: Boolean?,
-        /** Only ever set when [pip] is true; Core's `validatePipConsistency` enforces the pairing. */
         val pipEligibilityReason: String? = null,
-        /** The mirror image: only set when [pip] is false. */
         val pipRejectionReason: String? = null,
         val father: ParentInfo?,
         val mother: ParentInfo?,
@@ -103,10 +97,7 @@ sealed class UserProfile {
         val assignmentDate: String?,
         val taxName: String?,
         val employmentStatus: String?,
-        /**
-         * Pangkat/golongan as Core's `Rank` key, e.g. "PENATA_MUDA" — never the "III/a" fragment of
-         * its label. Null for honorer, who hold neither. Labels live in `ProfileOptions.rank`.
-         */
+        /** Core's `Rank` key, e.g. "PENATA_MUDA", never the label fragment. Null for honorer. */
         val rank: String? = null,
         val maritalStatus: String?,
         val spouseName: String?,
@@ -141,10 +132,7 @@ sealed class UserProfile {
         val assignmentDate: String?,
         val taxName: String?,
         val employmentStatus: String?,
-        /**
-         * Pangkat/golongan as Core's `Rank` key, e.g. "PENATA_MUDA" — never the "III/a" fragment of
-         * its label. Null for honorer, who hold neither. Labels live in `ProfileOptions.rank`.
-         */
+        /** Core's `Rank` key, e.g. "PENATA_MUDA", never the label fragment. Null for honorer. */
         val rank: String? = null,
         val maritalStatus: String?,
         val spouseName: String?,

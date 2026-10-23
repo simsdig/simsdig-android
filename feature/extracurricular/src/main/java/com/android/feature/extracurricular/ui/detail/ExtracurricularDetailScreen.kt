@@ -22,9 +22,6 @@ fun ExtracurricularDetailScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // This also covers coming back from the management screen: NavHost drops the destination it
-    // navigated away from, so returning recomposes the screen and this runs again. Approving an
-    // applicant therefore shows up on the roster here without any extra machinery.
     LaunchedEffect(slug, id) {
         viewModel.load(slug, id)
     }
@@ -48,8 +45,6 @@ fun ExtracurricularDetailScreen(
         onDismissConfirm = viewModel::dismissConfirm,
         onRetry = viewModel::retry,
         onManageClick = {
-            // Only reachable when the club's own record answered, which is the projection that
-            // carries the id — but the route is keyed by it, so fall back to the nav argument.
             val clubId = uiState.detail?.id ?: id
             if (!clubId.isNullOrBlank()) {
                 navController.navigate(ExtracurricularRoutes.manage(clubId))

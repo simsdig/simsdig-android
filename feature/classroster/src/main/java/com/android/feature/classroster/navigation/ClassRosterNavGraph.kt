@@ -8,7 +8,6 @@ import androidx.navigation.navArgument
 import com.android.feature.classroster.ui.detail.ClassRosterDetailScreen
 import com.android.feature.classroster.ui.list.ClassRosterListScreen
 
-/** Transitions are inherited from the outer NavHost (see :app NavigationGraph). */
 fun NavGraphBuilder.classRosterNavGraph(navController: NavController) {
     composable(route = ClassRosterRoutes.LIST) {
         ClassRosterListScreen(navController = navController)

@@ -9,8 +9,6 @@ data class PresignedRequest(
     @field:SerializedName("fileType") val fileType: String? = null,
 )
 
-// The `meta` envelope field the backend also returns is intentionally omitted (never read here);
-// Gson ignores unmapped JSON fields.
 data class PresignedResponse(
     @field:SerializedName("result") val result: ResultPresigned? = null,
     @field:SerializedName("success") val success: Boolean? = null,
@@ -20,9 +18,7 @@ data class PresignedResponse(
 
 data class ResultPresigned(
     @field:SerializedName("uploadUrl") val uploadUrl: String? = null,
-    // Same-origin authenticated route (/api/files/<key>) for a still-staged (not yet promoted)
-    // object. Requires the caller's session; not a public CDN URL. Pass this value straight back
-    // into the owning resource's create/update request so the server can promote it (CR-485).
+    // Authenticated same-origin route for a still-staged object. Pass it straight back into the owning create/update request so the server can promote it (CR-485).
     @field:SerializedName("previewUrl") val previewUrl: String? = null,
     @field:SerializedName("key") val key: String? = null,
     @field:SerializedName("expiresIn") val expiresIn: Int? = null,

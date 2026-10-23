@@ -45,7 +45,6 @@ import com.android.feature.attendance.ui.components.THUMBNAIL_SIZE
 import com.android.feature.attendance.ui.components.TimeRow
 import com.android.feature.attendance.ui.components.ValueRow
 
-/** Figma "History detail", stateless. */
 @Composable
 fun AttendanceHistoryDetailContent(
     uiState: AttendanceHistoryDetailUiState,
@@ -88,7 +87,6 @@ fun AttendanceHistoryDetailContent(
         }
     }
 
-    // The same dialog as today's Leave card, so withdrawing reads alike on both.
     if (uiState.isConfirmingCancel) {
         AttendanceDialog(
             title = "Batalkan Laporan?",

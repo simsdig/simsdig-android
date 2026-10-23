@@ -245,11 +245,6 @@ private fun AssignmentBody(
     }
 }
 
-/**
- * Identity header for a Tugas: an accent icon tile, an eyebrow label, the title, an urgency-tinted
- * due date + points meta row, and a status pill — mirrors `MaterialHeaderCard`'s card language so
- * the two detail screens read as one family (Tugas was previously left in a flatter, older style).
- */
 @Composable
 private fun AssignmentHeaderCard(
     title: String,
@@ -362,7 +357,6 @@ private fun StatusPill(status: SubmissionStatus) {
     }
 }
 
-/** The teacher's note on a graded or returned submission — the student's only reply channel here. */
 @Composable
 private fun TeacherFeedback(feedback: String) {
     Surface(
@@ -389,11 +383,7 @@ private fun TeacherFeedback(feedback: String) {
 
 private data class DeadlineMeta(val text: String, val color: Color, val urgent: Boolean)
 
-/**
- * Due-date reading: overdue red, today/tomorrow amber, a few days out neutral, then an absolute date.
- * A past deadline reads "Terlambat" only when [isOverdue] agrees: a returned submission the teacher
- * reopened shows its plain date instead, unless the hand-in that was returned was itself late.
- */
+// "Terlambat" only when [isOverdue] agrees: a reopened returned submission shows its plain date.
 @Composable
 private fun deadlineMeta(rawDueDate: String?, isOverdue: Boolean): DeadlineMeta {
     val neutral = MaterialTheme.colorScheme.onSurfaceVariant

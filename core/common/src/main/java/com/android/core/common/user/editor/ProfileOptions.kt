@@ -1,24 +1,8 @@
 package com.android.core.common.user.editor
 
-/**
- * A single choice in a profile enum: the value the API stores and the Indonesian label shown to
- * the user.
- */
 data class ProfileOption(val value: String, val label: String)
 
-/**
- * The enum option tables shared by every surface that reads or writes a user profile — the
- * self-service editor (`:feature:profile`), the admin directory (`:feature:directory`), and the
- * admin edit form.
- *
- * These lists were duplicated inline in the field builder of `EditProfileViewModel`; they live
- * here so a value renders with the same label wherever it appears, and so a new option is added in
- * one place. Labels are carried over verbatim from that builder — this is a lift, not a rewrite.
- *
- * Values mirror Core's schemas (`openapi/components/schemas`, `shared/utils/labels.ts`). An
- * unrecognised value is never dropped: [labelFor] returns the raw value, since the columns behind
- * several of these are free-form strings server-side.
- */
+/** Enum option tables shared by every profile surface. An unrecognised value is never dropped: [labelFor] returns the raw value. */
 object ProfileOptions {
 
     val gender = listOf(
@@ -26,11 +10,6 @@ object ProfileOptions {
         ProfileOption("FEMALE", "Perempuan"),
     )
 
-    /**
-     * Boolean columns (`kpsPkh`, `kip`, `pip`, the two PAUD flags) rendered through the same
-     * dropdown every other enum uses, so no new [FieldType] and no new renderer is needed. The
-     * values are the JSON literals the request assembly parses back with `toBooleanStrictOrNull`.
-     */
     val yesNo = listOf(
         ProfileOption("true", "Ya"),
         ProfileOption("false", "Tidak"),
@@ -170,8 +149,6 @@ object ProfileOptions {
         ProfileOption("WIDOWED", "Cerai Mati"),
     )
 
-    /** Guru & tendik only. The column is a free-form String server-side, so treat this as a label
-     *  table rather than a closed contract. */
     val employmentStatus = listOf(
         ProfileOption("PNS", "PNS"),
         ProfileOption("PNS_SECONDED", "PNS Dipekerjakan"),
@@ -205,18 +182,8 @@ object ProfileOptions {
     )
 
     /**
-     * Pangkat/golongan, guru & tendik only. Unlike [employmentStatus] this one *is* a closed
-     * contract: Core validates the column against the Prisma `Rank` enum
-     * (`shared/schemas/employment.ts` → `v.picklist(RANKS, …)`), so a value outside this table is
-     * rejected outright with "Pangkat/Golongan tidak valid".
-     *
-     * Two disjoint systems share the field, which is why the labels do not read alike. PNS carry a
-     * pangkat name paired with a golongan/ruang code (`PENATA_MUDA` → "Penata Muda, III/a"); PPPK
-     * have no pangkat at all and Perpres 98/2020 gives them a bare golongan number (`PPPK_IX` →
-     * "PPPK Golongan IX"). Honorer hold neither, so the column stays nullable.
-     *
-     * The order is Core's declaration order, which is seniority, lowest first — the picker shows it
-     * unchanged. Values and labels are copied from `shared/utils/rank.ts`.
+     * A closed contract: Core validates the column against the Prisma `Rank` enum, so a value outside this table is rejected.
+     * Order is Core's declaration order (seniority, lowest first); the picker shows it unchanged.
      */
     val rank = listOf(
         ProfileOption("JURU_MUDA", "Juru Muda, I/a"),
@@ -255,17 +222,11 @@ object ProfileOptions {
         ProfileOption("PPPK_XVII", "PPPK Golongan XVII"),
     )
 
-    /**
-     * Label for [value] in [options], falling back to the raw value so an option the app does not
-     * know about still renders as itself instead of disappearing. Blank/null yields null, which
-     * callers show as "belum diisi".
-     */
     fun labelFor(options: List<ProfileOption>, value: String?): String? {
         val raw = value?.takeIf { it.isNotBlank() } ?: return null
         return options.firstOrNull { it.value.equals(raw, ignoreCase = true) }?.label ?: raw
     }
 
-    /** Comma-joined labels for a multi-select column such as `specialNeeds`. */
     fun labelsFor(options: List<ProfileOption>, values: List<String>?): String? {
         val labels = values.orEmpty().mapNotNull { labelFor(options, it) }
         return labels.takeIf { it.isNotEmpty() }?.joinToString(", ")

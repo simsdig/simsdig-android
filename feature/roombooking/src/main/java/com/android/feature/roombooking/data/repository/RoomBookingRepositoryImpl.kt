@@ -17,8 +17,7 @@ class RoomBookingRepositoryImpl(
     private val apiService: RoomBookingApiService,
 ) : RoomBookingRepository {
 
-    // Short in-memory caches. The rooms cache also backs the create-form dropdown so opening the
-    // form after browsing doesn't refetch. Writes (create/cancel) invalidate the bookings cache.
+    // Writes (create/cancel) invalidate the bookings cache.
     private val roomsCache = SessionScopedValue<List<Room>>(2 * 60 * 1000L) // 2 minutes
     private val bookingsCache = SessionScopedValue<List<RoomBooking>>(2 * 60 * 1000L)
 
@@ -82,7 +81,7 @@ class RoomBookingRepositoryImpl(
         slots: List<BookingSlot>,
     ): Resource<List<RoomBooking>> {
         if (slots.isEmpty()) return Resource.Error(RoomBookingErrors.NO_SLOTS)
-        // No retry: a POST must not be blindly re-sent (would risk duplicate bookings).
+        // No retry: a POST must not be blindly re-sent (duplicate bookings).
         return try {
             val response = apiService.createBooking(
                 CreateBookingRequest(

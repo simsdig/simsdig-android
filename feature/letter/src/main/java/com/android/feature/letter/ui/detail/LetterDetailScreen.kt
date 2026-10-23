@@ -51,8 +51,6 @@ fun LetterDetailScreen(
                     navController.navigate(LetterRoutes.revise(effect.id))
                 }
                 is LetterDetailEffect.LetterDeleted -> {
-                    // The letter no longer exists, so this screen has nothing left to show: go back
-                    // and hand the list both the reload flag and the message to announce.
                     navController.previousBackStackEntry?.savedStateHandle?.apply {
                         set("refresh", true)
                         set("successMessage", "Surat berhasil dihapus")

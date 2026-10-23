@@ -26,10 +26,9 @@ fun AccountSecurityScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // The overlay says an action is running; Back waits for it rather than leaving it half-done.
+    // Back waits for a running action rather than leaving it half-done.
     BackHandler(enabled = uiState.isWorking) {}
 
-    // The first open and every return from the browser: what was added there shows only on a re-read.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
 
     LaunchedEffect(Unit) {

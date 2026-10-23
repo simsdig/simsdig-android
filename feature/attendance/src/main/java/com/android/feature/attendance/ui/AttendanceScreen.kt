@@ -46,17 +46,12 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.ZoneId
 
-/** Which punch the camera sheet is taking a photo for. */
 private enum class CaptureFor(val title: String, val button: String) {
     CHECK_IN("Presensi Masuk", "Masuk"),
     CHECK_OUT("Presensi Pulang", "Pulang"),
     PERIODIC_TAP("Kehadiran Berkala", "Konfirmasi Hadir")
 }
 
-/**
- * Stateful: owns the ViewModel, the location permission, the sheets (schedule, camera, report) and
- * the dialogs, and turns effects into toasts. The layout is [AttendanceContent].
- */
 @Composable
 fun AttendanceScreen(
     navController: NavController,
@@ -90,7 +85,6 @@ fun AttendanceScreen(
         onPermanentlyDenied = viewModel::onCameraUnavailable
     )
 
-    // The report sheet flags a filed status, which changes today's record.
     val refreshNeeded by navController.currentBackStackEntry
         ?.savedStateHandle
         ?.getStateFlow(AttendanceRoutes.REFRESH_KEY, false)
@@ -123,8 +117,6 @@ fun AttendanceScreen(
         }
     }
 
-    // The camera sheet closes once its punch has gone — sent, or queued offline — which is when the
-    // ViewModel lets go of the photo. A refusal keeps the photo, and the sheet, for another try.
     val busy = uiState.isSubmitting || uiState.isPeriodicSubmitting
     LaunchedEffect(awaitingPunch, busy, uiState.capturedPhotoUri) {
         if (awaitingPunch && !busy && uiState.capturedPhotoUri == null) {
@@ -155,8 +147,6 @@ fun AttendanceScreen(
             ActionIntent.REQUEST_LOCATION -> return location.ask()
             ActionIntent.NONE -> return
         }
-        // A schedule that requires a photo takes it in the camera sheet, and the punch is sent from
-        // there; any other punch goes straight away.
         if (uiState.isPhotoRequired) {
             pendingCapture = kind
             requestCamera()
@@ -242,9 +232,6 @@ fun AttendanceScreen(
         )
     }
 
-    // Created with the screen rather than with the sheet, so the statuses are loaded by the time
-    // "Tidak bisa hadir" is tapped: a sheet whose content grows while it is still sliding in stays at
-    // the height it started at, cutting the form off (seen on staging). It opens once loaded.
     val reportViewModel: AttendanceSubmissionViewModel = koinViewModel()
     val reportState by reportViewModel.uiState.collectAsStateWithLifecycle()
     if (showReport && !reportState.isLoading) {
@@ -262,8 +249,6 @@ fun AttendanceScreen(
         )
     }
 
-    // ---- Dialogs ----------------------------------------------------------------------------
-
     val configError = uiState.configError
     if (configError != null && uiState.config == null) {
         AttendanceDialog(
@@ -277,7 +262,6 @@ fun AttendanceScreen(
         )
     }
 
-    // A punch the server refused: live (the effect) or on an offline replay (the stored failure).
     val failed = uiState.failedPunches.firstOrNull()
     val rejected = rejectedMessage
     when {
@@ -295,7 +279,6 @@ fun AttendanceScreen(
         )
     }
 
-    // Figma "Leave (cancel confirmation)": Kembali, and a red Batalkan.
     if (confirmCancelLeave) {
         AttendanceDialog(
             title = "Batalkan Laporan?",
@@ -337,10 +320,6 @@ fun AttendanceScreen(
     }
 }
 
-/**
- * The report sheet over [viewModel]. Its failures are said inside the sheet ([message]), since a
- * toast would land under the sheet's window.
- */
 @Composable
 private fun ReportSheetHost(
     viewModel: AttendanceSubmissionViewModel,
@@ -383,17 +362,11 @@ private fun ReportSheetHost(
     )
 }
 
-/**
- * Opens a declared day's evidence full screen in whatever the phone views it with: [url] is the
- * short-lived link the private file route redirected to, so a browser or a PDF viewer opens it as it
- * is, with no session attached.
- */
 internal fun openEvidence(context: Context, url: Any) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString()))) }
         .onFailure { Log.w("AttendanceScreen", "No app opened the attachment", it) }
 }
 
-/** Today's weekday as the school reckons it, off the server's clock. */
 private fun schoolDay(state: AttendanceUiState): DayOfWeek {
     val config = state.config
     return runCatching { Instant.parse(config!!.serverTime).atZone(ZoneId.of(config.timeZone)).dayOfWeek }

@@ -35,10 +35,6 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.directory.domain.model.DirectoryKind
 import com.android.feature.directory.domain.model.DirectoryPerson
 
-/**
- * One directory row: avatar, name, and the two identifiers that actually distinguish people of
- * this [kind] — rombel + NISN for siswa, status kepegawaian + NIP for guru/tendik.
- */
 @Composable
 fun DirectoryPersonCard(
     person: DirectoryPerson,

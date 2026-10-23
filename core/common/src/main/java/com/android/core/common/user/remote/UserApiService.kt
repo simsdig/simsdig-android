@@ -17,7 +17,6 @@ interface UserApiService {
     @GET("api/users/me")
     suspend fun getCurrentUser(): GetCurrentUserResponse
 
-    /** The caller's roles and permissions; no ability gate, so it answers for every account. */
     @GET("api/users/me/session")
     suspend fun getSessionAccess(): GetSessionAccessResponse
 

@@ -121,8 +121,6 @@ fun ExtracurricularManageContent(
             )
         },
         bottomBar = {
-            // Not on the members tab: those are written the moment they're acted on, so a save bar
-            // over them would be a lie. The other two edit a draft and commit it together.
             if (uiState.tab != ManageTab.MEMBERS && uiState.hasUnsavedChanges) {
                 ActivitySaveBar(
                     isSaving = uiState.isSaving,
@@ -257,8 +255,6 @@ private fun ManageDialogHost(
     }
 }
 
-// ---------- Anggota ----------
-
 @Composable
 private fun MembersTab(
     uiState: ExtracurricularManageUiState,
@@ -276,8 +272,7 @@ private fun MembersTab(
                     accent = Warning,
                 )
             }
-            // Keyed by the row id, falling back to the position: two external members can share a
-            // name, and a duplicate key is a crash rather than a cosmetic problem.
+            // Keyed by row id, else position: two external members can share a name and a duplicate key crashes.
             itemsIndexed(uiState.pendingMembers, key = { index, it -> it.id ?: "pending-$index" }) { _, member ->
                 PendingMemberRow(
                     member = member,
@@ -442,8 +437,6 @@ private fun PendingMemberRow(
         if (isBusy) {
             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
         } else {
-            // Without a row id there is nothing to address a review to, and the buttons would do
-            // nothing at all when tapped. Better to show them as unavailable than as broken.
             val canAct = !isAnyBusy && member.id != null
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SmallAction(text = "Tolak", color = Error, enabled = canAct, onClick = onReject)
@@ -527,16 +520,12 @@ private fun RejectedMemberRow(
     }
 }
 
-// ---------- Kegiatan ----------
-
 @Composable
 private fun ActivitiesTab(
     uiState: ExtracurricularManageUiState,
     callbacks: ManageCallbacks,
 ) {
-    // Frozen while the save is in flight: the request carried a snapshot of these lists, and the
-    // reload that follows adopts the server's answer — so anything typed in between would vanish
-    // moments later under a toast that said it had been saved.
+    // Frozen while saving: the reload adopts the server's answer, so anything typed in between would vanish.
     val enabled = uiState.isEditable
 
     LazyColumn(
@@ -800,10 +789,6 @@ private fun ManageError(
     }
 }
 
-/**
- * The screen's whole surface in one object. Passed as a bundle rather than twenty parameters
- * because every one of them is a plain delegation to the view model.
- */
 data class ManageCallbacks(
     val onBack: () -> Unit,
     val onRetry: () -> Unit,

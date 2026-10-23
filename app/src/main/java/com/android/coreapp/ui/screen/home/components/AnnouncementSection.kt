@@ -45,14 +45,8 @@ import com.android.feature.announcement.domain.model.Announcement
 private val ThumbnailSize = 60.dp
 private val CardRadius = 20.dp
 private val ThumbnailRadius = 8.dp
-/** Divider inset so it aligns under the title: 12 (row padding) + 60 (thumbnail) + 12 (gap). */
 private val DividerInset = 84.dp
 
-/**
- * Beranda "Pengumuman": up to 2 latest announcements in one inset-grouped card, mirroring iOS's
- * InfoSection. Unlike the services grid, this section never hides itself — only its "Lihat semua"
- * action does, so a signed-in user always sees the section exists even with nothing posted yet.
- */
 @Composable
 fun AnnouncementSection(
     announcements: List<Announcement>,

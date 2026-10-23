@@ -7,7 +7,6 @@ import com.android.feature.attendance.domain.repository.AttendanceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/** Bootstraps the day-attendance screen and re-fetches the refreshed slot state after every punch. */
 class GetAttendanceConfigUseCase(
     private val attendanceRepository: AttendanceRepository
 ) {
@@ -16,6 +15,5 @@ class GetAttendanceConfigUseCase(
         emit(attendanceRepository.getConfig())
     }
 
-    /** The last answer saved for the signed-in account — what the screen opens on offline. */
     suspend fun saved(): SavedAttendanceConfig? = attendanceRepository.getSavedConfig()
 }

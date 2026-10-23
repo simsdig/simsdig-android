@@ -28,8 +28,6 @@ fun RoomBookingCreateScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is RoomBookingCreateEffect.NavigateToBookings -> {
-                    // Tell the list screen (the entry we're popping back to) to land on
-                    // "Peminjaman Saya" instead of whichever tab was showing before.
                     navController.previousBackStackEntry
                         ?.savedStateHandle
                         ?.set(RoomBookingRoutes.RESULT_SHOW_MY_BOOKINGS, true)

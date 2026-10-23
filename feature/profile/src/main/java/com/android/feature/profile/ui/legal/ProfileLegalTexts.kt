@@ -1,9 +1,5 @@
 package com.android.feature.profile.ui.legal
 
-/**
- * Long-form legal copy shown by [LegalScreen]. Moved out of :app's NavigationGraph into the
- * feature so the profile privacy/terms drill-downs are fully self-contained.
- */
 object ProfileLegalTexts {
 
     const val PRIVACY_TITLE = "Kebijakan Privasi"

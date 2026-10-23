@@ -1,18 +1,5 @@
 package com.android.core.question.ui
 
-/**
- * A best-effort reading of LaTeX source for a client with no KaTeX pass.
- *
- * The web app renders `data-latex` through KaTeX; there is no equivalent on Android without pulling
- * in a WebView or a math-typesetting dependency, so the common constructs a school exam actually
- * uses (fractions, powers, roots, greek letters, comparison operators) are rewritten into Unicode
- * and anything unrecognized is shown as its raw source. A formula is therefore always legible and
- * **never blank**, which is the property the student depends on.
- *
- * Public because the same `data-latex` spans reach any surface that renders authored HTML — LMS
- * material bodies are written in the same editor as exam questions — and each of those surfaces
- * styles its own formula chip while sharing this reading of the source.
- */
 object LatexPlainText {
 
     private val SYMBOLS = mapOf(
@@ -23,8 +10,6 @@ object LatexPlainText {
         "\\phi" to "φ", "\\varphi" to "φ", "\\chi" to "χ", "\\psi" to "ψ", "\\omega" to "ω",
         "\\Gamma" to "Γ", "\\Delta" to "Δ", "\\Theta" to "Θ", "\\Lambda" to "Λ", "\\Xi" to "Ξ",
         "\\Pi" to "Π", "\\Sigma" to "Σ", "\\Phi" to "Φ", "\\Psi" to "Ψ", "\\Omega" to "Ω",
-        // Longer commands come first: replacement is plain substring work, so `\cdots` must be
-        // consumed before `\cdot` could eat its prefix.
         "\\times" to "×", "\\div" to "÷", "\\pm" to "±", "\\mp" to "∓",
         "\\cdots" to "⋯", "\\cdot" to "·",
         "\\leq" to "≤", "\\le" to "≤", "\\geq" to "≥", "\\ge" to "≥", "\\neq" to "≠",
@@ -41,7 +26,6 @@ object LatexPlainText {
     private const val SUBSCRIPT_SOURCE = "0123456789+-=()"
     private const val SUBSCRIPT_TARGET = "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎"
 
-    /** [latex] rewritten for display. Falls back to the trimmed source when nothing is recognized. */
     fun render(latex: String): String {
         var value = latex.trim().removeSurrounding("$$").trim().removeSurrounding("$").trim()
         if (value.isEmpty()) return latex.trim()
@@ -67,7 +51,6 @@ object LatexPlainText {
         return value.ifEmpty { latex.trim() }
     }
 
-    /** One pass of `\frac{a}{b}` → `(a)/(b)` and `\sqrt{x}` → `√(x)`, innermost braces first. */
     private fun expandFractionsAndRoots(value: String): String = value
         .replace(Regex("""\\frac\s*\{([^{}]*)}\s*\{([^{}]*)}""")) { match ->
             "${wrap(match.groupValues[1])}/${wrap(match.groupValues[2])}"
@@ -77,16 +60,11 @@ object LatexPlainText {
         }
         .replace(Regex("""\\sqrt\s*\{([^{}]*)}""")) { match -> "√${wrap(match.groupValues[1])}" }
 
-    /** Parenthesizes a fraction/root part unless it is a single token that reads fine bare. */
     private fun wrap(part: String): String {
         val trimmed = part.trim()
         return if (trimmed.length <= 1 || trimmed.all { it.isLetterOrDigit() }) trimmed else "($trimmed)"
     }
 
-    /**
-     * Rewrites `^{…}` / `^x` (or the `_` equivalent) into Unicode scripts. A group whose characters
-     * are not all mappable keeps the marker and is parenthesized, so `x^{a+b}` stays readable.
-     */
     private fun script(value: String, marker: Char, source: String, target: String): String {
         val pattern = Regex("""\Q$marker\E\s*(\{([^{}]*)}|[^\s{}])""")
         return pattern.replace(value) { match ->

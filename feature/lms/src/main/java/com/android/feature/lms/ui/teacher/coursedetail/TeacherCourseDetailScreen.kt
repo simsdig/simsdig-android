@@ -30,8 +30,7 @@ fun TeacherCourseDetailScreen(
         viewModel.load(courseId)
     }
 
-    // Set by the settings screen (via its previousBackStackEntry) right before popping back after a
-    // description/cover save or archive/restore toggle — the header snapshot already in memory is stale.
+    // The settings screen sets this before popping back; the in-memory header is then stale.
     LaunchedEffect(Unit) {
         val changed = navController.currentBackStackEntry?.savedStateHandle
             ?.remove<Boolean>(TeacherLmsRoutes.RESULT_COURSE_CHANGED)

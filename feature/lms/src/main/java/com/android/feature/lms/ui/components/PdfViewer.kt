@@ -45,14 +45,7 @@ import org.koin.compose.koinInject
 import java.io.File
 import java.io.FileOutputStream
 
-/**
- * Downloads a PDF to cache and renders each page.
- *
- * @param url the stored reference for the attachment. Course material and submission files can live
- *   in a private bucket folder, whose CDN URL answers `403` — [ResolveAssetUrlUseCase] exchanges
- *   those for a short-lived presigned URL and passes public assets straight through, so this plain
- *   downloader never has to carry the session itself.
- */
+/** [url] is the stored reference, not a URL: a private object's CDN URL answers 403 until presigned. */
 @Composable
 fun PdfViewer(
     url: String,
@@ -87,15 +80,12 @@ fun PdfViewer(
 
         withContext(Dispatchers.IO) {
             try {
-                // Named after the stored reference, not the resolved URL: a presigned URL carries a
-                // fresh signature on every resolve, so caching by it would re-download every open.
+                // Keyed by the reference: a presigned URL changes on every resolve.
                 val fileName = "lms_pdf_${url.hashCode()}.pdf"
                 val file = File(context.cacheDir, fileName)
                 if (!file.exists() || file.length() == 0L) {
                     val client = OkHttpClient()
-                    // Its own client, so it needs its own header: nothing built outside
-                    // NetworkModule inherits UserAgentInterceptor, and a download left on OkHttp's
-                    // default token is one more request the origin sees as a library (AND-101).
+                    // Not from NetworkModule, so it sets the User-Agent itself (AND-101).
                     val request = Request.Builder()
                         .url(resolvedUrl)
                         .header("User-Agent", AppUserAgent.forOkHttp(context))
@@ -130,11 +120,6 @@ fun PdfViewer(
     }
 }
 
-/**
- * The bytes downloaded fine but aren't a PDF, so there is nothing to render in-app. Rather than
- * leave the surface blank — which is exactly how a non-PDF attachment used to fail — say so and
- * offer the only thing that can still work: opening it in an app that understands the format.
- */
 @Composable
 private fun NotAPdfNotice(url: String) {
     val openFile = rememberFileOpener()
@@ -159,8 +144,7 @@ private fun NotAPdfNotice(url: String) {
 private fun PdfRendererView(file: File, onNotAPdf: () -> Unit) {
     var pdfRenderer by remember { mutableStateOf<PdfRenderer?>(null) }
     var pageCount by remember { mutableStateOf(0) }
-    // One lock shared by the renders and by disposal. Not the renderer itself: it is nulled on the
-    // way out, and a monitor that can disappear is no monitor at all.
+    // Shared by renders and disposal; not the renderer, which is nulled on the way out.
     val renderLock = remember { Any() }
 
     DisposableEffect(file) {
@@ -168,8 +152,7 @@ private fun PdfRendererView(file: File, onNotAPdf: () -> Unit) {
         val renderer = try {
             PdfRenderer(fileDescriptor)
         } catch (e: Exception) {
-            // PdfRenderer's constructor throws on anything that isn't a real PDF — an image, a
-            // .docx, or an HTML error page served in place of the file.
+            // Throws on anything that is not a real PDF, such as an HTML error page.
             fileDescriptor.close()
             null
         }
@@ -177,13 +160,10 @@ private fun PdfRendererView(file: File, onNotAPdf: () -> Unit) {
         pageCount = renderer?.pageCount ?: 0
         if (renderer == null) onNotAPdf()
         onDispose {
-            // Disposal races an in-flight render. Cancelling the page coroutine does not interrupt a
-            // thread already inside the synchronized block below, so without taking the same monitor
-            // close() can run while a page is still open - which throws (AND-144).
+            // Take the render lock: close() during an open page throws (AND-144).
             synchronized(renderLock) {
                 runCatching { renderer?.close() }
             }
-            // Runs whichever way close() went, so a failure there cannot leak the descriptor.
             runCatching { fileDescriptor.close() }
         }
     }
@@ -210,9 +190,7 @@ private fun PdfPage(pdfRenderer: PdfRenderer, renderLock: Any, pageIndex: Int) {
             synchronized(renderLock) {
                 try {
                     val page = pdfRenderer.openPage(pageIndex)
-                    // close() in a finally: createBitmap can fail with OutOfMemoryError, which is an
-                    // Error and slips past the catch below. A page left open makes every later
-                    // openPage throw, and turns closing the viewer into a guaranteed crash (AND-144).
+                    // finally: OutOfMemoryError escapes the catch below, and a page left open breaks every later openPage (AND-144).
                     val bmp = try {
                         val width = page.width * 2
                         val height = page.height * 2
@@ -225,7 +203,6 @@ private fun PdfPage(pdfRenderer: PdfRenderer, renderLock: Any, pageIndex: Int) {
                     }
                     bitmap = bmp
                 } catch (e: Exception) {
-                    // ignore page render failure
                 }
             }
         }

@@ -12,11 +12,6 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
 
-/**
- * Shared settings wiring. Theme-mode preference (light/dark/system) is persisted via
- * [com.android.core.common.session.AuthPreferences] (DataStore). Consumed by :app's ThemeViewModel
- * (composition root) and by feature settings screens.
- */
 val settingsModule = module {
     single<ThemeRepository> { ThemeRepositoryImpl(get()) }
     factory { GetThemeModeUseCase(get()) }

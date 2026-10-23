@@ -11,7 +11,6 @@ data class ChangePasswordUiState(
     val confirmPasswordError: String? = null,
     val isSubmitting: Boolean = false
 ) {
-    /** Submit is enabled only when all three fields are valid and no request is in flight. */
     val canSubmit: Boolean
         get() = currentPassword.isNotBlank() &&
             newPassword.length >= MIN_PASSWORD_LENGTH &&

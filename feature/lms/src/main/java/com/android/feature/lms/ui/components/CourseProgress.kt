@@ -25,11 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/**
- * Learning progress for a course, derived client-side from how many of its materials are completed.
- * Shows a celebratory milestone once every material is done. Colors are parameterized so it can sit
- * on a plain surface or on a solid subject-colored hero band.
- */
 @Composable
 fun CourseProgress(
     completed: Int,

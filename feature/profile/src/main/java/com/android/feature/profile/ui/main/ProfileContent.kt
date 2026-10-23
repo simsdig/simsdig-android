@@ -148,7 +148,6 @@ fun ProfileContent(
 
                     else -> {
                         Box(modifier = Modifier.fillMaxSize()) {
-                            // Paint the status-bar strip so the gradient reads edge-to-edge.
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -162,8 +161,6 @@ fun ProfileContent(
                                     .statusBarsPadding()
                                     .verticalScroll(scrollState)
                             ) {
-                                // Gradient header (same as HomeScreen): the "Profil" title + settings
-                                // sit over one GradientStart -> GradientEnd fill with a rounded bottom.
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -202,7 +199,6 @@ fun ProfileContent(
                                     }
                                 }
 
-                                // Body pulled up so the identity card straddles the gradient.
                                 Column(modifier = Modifier.offset(y = (-44).dp)) {
                                     ProfileHeader(
                                         name = uiState.userName,

@@ -95,14 +95,11 @@ fun PhoneNumberField(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            // Phone Number Input
             OutlinedTextField(
                 value = phoneNumber,
                 onValueChange = { newValue ->
-                    // Only allow digits
                     val filtered = newValue.filter { it.isDigit() }
                     phoneNumber = filtered
-                    // Combine with country code
                     val fullNumber = if (filtered.isNotBlank()) {
                         "${indonesiaCountryCode.dialCode}$filtered"
                     } else {

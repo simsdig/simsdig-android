@@ -27,21 +27,9 @@ import com.android.core.assessment.integrity.rememberInMultiWindowMode
 import com.android.core.designsystem.components.Dimens
 
 /**
- * Covers a strict attempt while another app shares the screen with it (SG-272). In split screen or a
- * floating window the attempt is never stopped, so no leave is counted, and the other app could be
- * used to look the answers up. The questions stay hidden instead, until the attempt has the screen
- * to itself again.
- *
- * The guard itself counts nothing, and neither does the activity recreation that moves an attempt
- * into, out of or between windows ([com.android.core.assessment.integrity.AppLeaveObserver]), so
- * entering or leaving split screen never costs a warning of its own. Going through Recents to get
- * there is still a leave, counted as before. Accepting the pin confirmation closes split screen on a
- * phone, but a tablet may keep it, so the cover stays until the split is closed by hand.
- *
- * [content] stays composed underneath, so answers, scroll and dialogs are where the student left
- * them. Only its semantics are cleared while covered, so TalkBack cannot read the questions out.
- *
- * [noun] names the assessment in the message ("Kuis", "Ujian"). [onLeave] is the screen's own back.
+ * Covers a strict attempt while another app shares the screen (SG-272); split screen never stops the
+ * attempt, so no leave would be counted. [content] stays composed but its semantics are cleared, so
+ * TalkBack cannot read the questions out.
  */
 @Composable
 fun SplitScreenGuard(
@@ -58,7 +46,7 @@ fun SplitScreenGuard(
     }
 }
 
-/** An opaque Surface, which also swallows every touch meant for the attempt beneath it. */
+/** Opaque, so it also swallows every touch meant for the attempt beneath it. */
 @Composable
 private fun SplitScreenNotice(noun: String, onLeave: () -> Unit, modifier: Modifier = Modifier) {
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {

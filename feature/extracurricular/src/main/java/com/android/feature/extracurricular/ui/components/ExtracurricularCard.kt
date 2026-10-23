@@ -44,17 +44,6 @@ import com.android.core.designsystem.theme.WhiteNeutral
 import com.android.feature.extracurricular.domain.model.Extracurricular
 import com.android.feature.extracurricular.ui.JoinState
 
-/**
- * A club as its poster.
- *
- * Every ekskul already has a visual identity — the poster on the mading — and the old 72dp
- * thumbnail threw it away. Here the cover is the card: full-bleed 16:9, the club's name and its
- * pembina set into a scrim across the bottom so the top two-thirds of the artwork stay clear.
- * Below it sits one quiet strip of the facts a student picks on: which days it trains, and when.
- *
- * The membership pill only appears when there is something to report (pending, joined, rejected) —
- * on a wall of posters, badging every untouched club "Belum bergabung" would be noise.
- */
 @Composable
 fun ExtracurricularCard(
     item: Extracurricular,
@@ -95,7 +84,6 @@ private fun ClubPoster(item: Extracurricular, joinState: JoinState) {
             PosterFallback(title = item.title)
         }
 
-        // Reaches only into the lower half, so an uploaded poster is still mostly its own.
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -116,8 +104,6 @@ private fun ClubPoster(item: Extracurricular, joinState: JoinState) {
             )
         }
 
-        // Only a pembina's own list carries unpublished clubs, and they look exactly like the rest
-        // — this is what says why a club is nowhere to be found on the students' side.
         if (item.isDraft) {
             Text(
                 text = "Draf",
@@ -158,10 +144,6 @@ private fun ClubPoster(item: Extracurricular, joinState: JoinState) {
     }
 }
 
-/**
- * Stand-in for a club that has not uploaded a poster. Its initials carry the differences —
- * a per-club color would only invent a meaning the data does not have.
- */
 @Composable
 private fun PosterFallback(title: String) {
     val initials = title.split(" ")
@@ -225,10 +207,6 @@ private fun AdvisorLine(name: String, photoUrl: String?) {
     }
 }
 
-/**
- * Week rhythm and training time. Falls back to the club's own one-liner when there is no schedule
- * to show — which is what the public catalogue returns for a pembina, who has no `browse` access.
- */
 @Composable
 private fun ClubMetaStrip(item: Extracurricular) {
     val activeDays = item.schedules.map { it.dayOfWeek }.toSet()
@@ -267,10 +245,6 @@ private fun ClubMetaStrip(item: Extracurricular) {
     }
 }
 
-/**
- * One time for the whole week, or none at all: sessions that start at different hours cannot be
- * summed up in a single figure, and picking the first would quietly misreport the rest.
- */
 private fun List<com.android.feature.extracurricular.domain.model.ExtracurricularSchedule>.timeLabel(): String {
     val first = firstOrNull() ?: return ""
     val uniform = all { it.startTime == first.startTime && it.endTime == first.endTime }

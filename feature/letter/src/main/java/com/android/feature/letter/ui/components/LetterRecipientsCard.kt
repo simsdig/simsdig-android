@@ -41,14 +41,7 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.letter.domain.model.UserInfo
 
-/**
- * The names the letter carries, exactly as the server listed them.
- *
- * The applicant is one of those names now and arrives inside `recipients` — on letters filed before
- * the change too, which were backfilled (CR-741). So nothing is prepended here: the list is
- * rendered as it came, and [applicantId] only decides which row wears the "Pemohon" mark. Matched
- * by id rather than by position, because an old row need not lead with them.
- */
+// The applicant arrives inside `recipients` (CR-741). Match by id, not position: old rows need not lead with them.
 @Composable
 fun LetterRecipientsCard(recipients: List<UserInfo>, applicantId: String? = null) {
     var isExpanded by remember { mutableStateOf(false) }

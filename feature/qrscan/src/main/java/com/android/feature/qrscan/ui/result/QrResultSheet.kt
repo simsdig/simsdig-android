@@ -38,15 +38,6 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.qrscan.domain.model.QrScanResult
 import com.android.feature.qrscan.ui.scanner.QrScannerOutcome
 
-/**
- * Renders a finished scan.
- *
- * This is the **only** place that knows what a Core QR type looks like. The `when` below is a
- * renderer lookup, not a guard: an unrecognised type is a first-class branch that tells the user to
- * update, so Core can ship a new QR feature and users on this build meet it politely instead of
- * meeting a crash. Teaching the app a new type means adding one branch here and one subtype in the
- * mapper — the scanner screen, the repository and the endpoint are untouched.
- */
 @Composable
 fun QrResultSheet(
     outcome: QrScannerOutcome,
@@ -104,7 +95,6 @@ fun QrResultSheet(
     }
 }
 
-/** Icon + title + explanation, the shape every result shares. */
 @Composable
 internal fun ResultHeader(
     icon: ImageVector,
@@ -155,7 +145,6 @@ internal fun ResultHeader(
     }
 }
 
-/** A labelled line inside a result's detail card. */
 @Composable
 internal fun ResultDetailRow(
     icon: ImageVector,

@@ -75,7 +75,6 @@ fun LetterCard(
                 .fillMaxWidth()
                 .padding(24.dp)
         ) {
-            // Header: Title and Status
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -95,7 +94,6 @@ fun LetterCard(
                         .padding(end = 8.dp)
                 )
 
-                // Status Badge
                 Box(
                     modifier = Modifier
                         .background(statusColor.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
@@ -132,14 +130,12 @@ fun LetterCard(
                     )
                 }
 
-                // Divider
                 Box(
                     modifier = Modifier
                         .size(1.dp, 12.dp)
                         .background(TextSecondaryLight.copy(alpha = 0.3f))
                 )
 
-                // Date
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_calendar_24),
@@ -156,7 +152,6 @@ fun LetterCard(
                     )
                 }
 
-                // Reviewer
                 if (!letter.reviewerName.isNullOrBlank()) {
                     Box(
                         modifier = Modifier

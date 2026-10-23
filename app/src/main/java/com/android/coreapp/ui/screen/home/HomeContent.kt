@@ -54,8 +54,6 @@ import com.android.core.designsystem.theme.SkyGradientTop
 fun HomeContent(
     uiState: HomeUiState,
     onEvent: (HomeEvent) -> Unit,
-    // The bell is not part of HomeUiState: the count belongs to NotificationViewModel, which Beranda
-    // keeps alive purely to paint this badge. Tapping the bell opens the Notifikasi screen.
     unreadCount: Int,
     onNotificationClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -79,7 +77,6 @@ fun HomeContent(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Paint the status-bar strip so the sky gradient reads edge-to-edge
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -93,7 +90,6 @@ fun HomeContent(
                     .statusBarsPadding()
                     .verticalScroll(scrollState)
             ) {
-                // ---- Sky header: avatar + greeting + notification, over an animated backdrop ----
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -123,10 +119,6 @@ fun HomeContent(
                             .padding(horizontal = 20.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        // The attendance widget is gated on the permission its destination needs,
-                        // the same one MenuGridSection filters its tile on; a widget the user may
-                        // not open leaves its half empty rather than shifting the other wide. The
-                        // schedule widget is ungated — its endpoint is.
                         if (uiState.canSubmitAttendance) {
                             TodayAttendanceCard(
                                 attendance = uiState.todayAttendance,
@@ -148,14 +140,12 @@ fun HomeContent(
 
                     Spacer(modifier = Modifier.height(24.dp))
 
-                    // Services
                     SectionHeader(
                         title = "Layanan Utama",
                         modifier = Modifier.padding(horizontal = 20.dp)
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                     Box(modifier = Modifier.clipToBounds()) {
-                        // Drifts behind the grid — only shows through the gaps between tiles.
                         HomeLeafOverlay(modifier = Modifier.padding(horizontal = 20.dp))
 
                         MenuGridSection(
@@ -171,7 +161,6 @@ fun HomeContent(
 
                     Spacer(modifier = Modifier.height(28.dp))
 
-                    // Latest announcements
                     AnnouncementSection(
                         announcements = uiState.announcements,
                         isLoading = uiState.isAnnouncementsLoading,
@@ -186,7 +175,6 @@ fun HomeContent(
                 }
             }
 
-            // Sticky bar overlay: muncul saat scroll (header tergulung), menempel di atas.
             AnimatedVisibility(
                 visible = showStickyBar,
                 modifier = Modifier.align(Alignment.TopCenter),

@@ -52,16 +52,6 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning16
 import com.android.core.designsystem.theme.WarningText
 
-/*
- * The building blocks of the SG-144 calendar design. Each maps onto one Figma component (named in
- * its KDoc). Colours, text styles, radii and spacing are :core:designsystem tokens only. They mirror
- * :feature:attendance's kit, which a feature cannot import.
- */
-
-/**
- * Figma "Top app bar": 64dp on bg/surface, a leading icon button (back, or close on the form), the
- * title, and the optional [actions] on the right.
- */
 @Composable
 internal fun CalendarTopBar(
     title: String,
@@ -96,7 +86,6 @@ internal fun CalendarTopBar(
     }
 }
 
-/** Figma "Button / Text": a brand-coloured text action, in a top bar, a header or a dialog. */
 @Composable
 internal fun TextAction(
     label: String,
@@ -119,7 +108,6 @@ internal fun TextAction(
     }
 }
 
-/** Figma "Icon button": a 40dp circle around a 24dp icon, standard style. */
 @Composable
 internal fun CalendarIconButton(
     @DrawableRes icon: Int,
@@ -133,7 +121,6 @@ internal fun CalendarIconButton(
     }
 }
 
-/** A bg/surface card at radius 16, clipped so its content's ripples stay inside it. */
 @Composable
 internal fun CalendarCard(
     modifier: Modifier = Modifier,
@@ -148,10 +135,8 @@ internal fun CalendarCard(
     )
 }
 
-/** The tones of the Figma "Status badge" this feature draws. */
 enum class BadgeTone { PRIMARY, SUCCESS, WARNING, ERROR, INFO }
 
-/** Figma "Status badge": read-only, Label/Medium on the tone's 15 % tint, capsule. Never a button. */
 @Composable
 internal fun StatusBadge(label: String, tone: BadgeTone, modifier: Modifier = Modifier) {
     val (fill, ink) = when (tone) {
@@ -173,7 +158,6 @@ internal fun StatusBadge(label: String, tone: BadgeTone, modifier: Modifier = Mo
     )
 }
 
-/** One action of a [CalendarDialogCard]: a text button, right-aligned with the others. */
 data class DialogAction(
     val label: String,
     val color: Color? = null,
@@ -181,11 +165,6 @@ data class DialogAction(
     val onClick: () -> Unit,
 )
 
-/**
- * Figma "Alert dialog": radius 32 (the theme's extraLarge), 24dp padding and a 16dp rhythm, the
- * Headline/Small title, then [body], then text buttons on the right. [maxWidth] is the 312dp of an
- * alert; the date modal, which lists entries, passes its own.
- */
 @Composable
 internal fun CalendarDialogCard(
     title: String,
@@ -235,7 +214,6 @@ internal fun CalendarDialogCard(
     }
 }
 
-/** A dialog paragraph: Body/Medium in text/secondary. */
 @Composable
 internal fun DialogText(text: String) {
     Text(

@@ -24,8 +24,6 @@ fun DirectoryAccountDto?.toDomain(fallbackId: String): DirectoryAccount = Direct
     secondaryEmail = this?.secondaryEmail?.takeIf { it.isNotBlank() },
     image = this?.image?.takeIf { it.isNotBlank() },
     emailVerified = this?.emailVerified,
-    // Absent means "not told", and a screen that shouts "nonaktif" at an account it simply
-    // wasn't told about would be worse than useless — so default to active.
     active = this?.active ?: true,
     mustChangePassword = this?.mustChangePassword,
     createdAt = this?.createdAt,
@@ -59,15 +57,6 @@ fun directoryKindOf(type: String?): DirectoryKind? = when (type?.uppercase()) {
     else -> null
 }
 
-/**
- * Turns the raw `profile` object into the shared [UserProfile] model, reusing `:core:common`'s
- * mapper rather than restating 200 lines of field copying. [kind] decides which DTO the JSON is
- * read as — it is the caller's `type`, or the directory the record was opened from when the
- * endpoint does not report one.
- *
- * A malformed profile degrades to [UserProfile.General] rather than failing the screen: the
- * account section above it is still worth showing.
- */
 fun Gson.toUserProfile(kind: DirectoryKind?, json: JsonObject?): UserProfile {
     if (json == null || kind == null) return UserProfile.General
     return runCatching {

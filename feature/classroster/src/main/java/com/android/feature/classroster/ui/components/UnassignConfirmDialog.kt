@@ -29,7 +29,6 @@ private val statusOptions = listOf(
     StatusOption("Keluar / putus sekolah", UnassignStudentStatus.DROPPED_OUT),
 )
 
-/** Confirmation dialog for removing the selected students from the class, with a status choice. */
 @Composable
 fun UnassignConfirmDialog(
     selectedCount: Int,

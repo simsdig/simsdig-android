@@ -70,9 +70,6 @@ class TeacherLmsRepositoryImpl(
     override fun exportGradebook(courseId: String, format: String): Flow<Resource<ReportDownload>> =
         exportFlow(fallbackName = "nilai-$courseId", format = format) { api.exportGradebook(courseId, format) }
 
-    // ---- helpers ----
-
-    /** List/collection reads: map the whole envelope body to domain. */
     private fun <Dto, Domain> apiFlow(
         call: suspend () -> Response<Dto>,
         map: (Dto) -> Domain,
@@ -94,7 +91,6 @@ class TeacherLmsRepositoryImpl(
         }
     }
 
-    /** Object reads where a null mapped result is an error (e.g. detail endpoints). */
     private fun <Dto, Domain> apiObjectFlow(
         call: suspend () -> Response<Dto>,
         require: (Dto) -> Domain?,
@@ -117,7 +113,6 @@ class TeacherLmsRepositoryImpl(
         }
     }
 
-    /** Binary export reads: buffer the body, derive a filename, and degrade gracefully on 404. */
     private fun exportFlow(
         fallbackName: String,
         format: String,
@@ -156,11 +151,7 @@ class TeacherLmsRepositoryImpl(
         else -> "application/octet-stream"
     }
 
-    /**
-     * The refusal as the server explained it, with its registry code appended (AND-95). Reading the
-     * body matters here: without it a 400 on a quiz or a submission reached the reader as a generic
-     * "terjadi kesalahan" that named neither the reason nor the code to report.
-     */
+    // The body is read so a 400 shows the server's reason and code, not a generic error (AND-95).
     private fun httpError(response: Response<*>): String {
         val raw = runCatching { response.errorBody()?.string() }.getOrNull()
         return ApiErrorEnvelope.parse(raw).displayMessage(httpError(response.code()))

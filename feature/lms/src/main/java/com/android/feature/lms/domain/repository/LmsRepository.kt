@@ -38,23 +38,12 @@ interface LmsRepository {
 
     fun getAssignmentDetail(assignmentId: String): Flow<Resource<AssignmentDetail>>
 
-    // ---- Submission write flow ----
-    //
-    // A turn-in is not one call: the student edits a server-side DRAFT (text + up to 10 attachments,
-    // each added and removed independently) and submits it separately, so every step below is its own
-    // suspend call returning the fresh server state rather than one fire-and-forget orchestration.
-
-    /**
-     * Open the caller's DRAFT for an assignment, creating it if this is their first edit. Idempotent
-     * server-side (an existing DRAFT is handed back), but it answers 409 once the work has been
-     * turned in — call it only when no submission exists yet.
-     */
+    /** Call only when no submission exists yet: the server answers 409 once the work is turned in. */
     suspend fun createSubmissionDraft(assignmentId: String): Resource<Submission>
 
-    /** Save the written answer. [textHtml] must be sanitized-HTML-safe; "" clears it. */
+    /** "" clears the answer. */
     suspend fun saveSubmissionText(submissionId: String, textHtml: String): Resource<Submission>
 
-    /** Presign + upload [file], then attach it. Returns the created attachment (id included). */
     suspend fun addSubmissionFile(submissionId: String, file: UploadFile): Resource<LmsAttachment>
 
     suspend fun addSubmissionLink(submissionId: String, linkUrl: String): Resource<LmsAttachment>
@@ -63,10 +52,8 @@ interface LmsRepository {
 
     suspend fun submitSubmission(submissionId: String): Resource<Submission>
 
-    /** Withdraw a turn-in back to DRAFT. Server-gated: SUBMITTED only, and never past the deadline. */
+    /** Server-gated: SUBMITTED only, and never past the deadline. */
     suspend fun unsubmitSubmission(submissionId: String): Resource<Submission>
-
-    // ---- Quiz (kuis) ----
 
     fun getCourseQuizzes(courseId: String): Flow<Resource<List<Quiz>>>
 
@@ -74,17 +61,12 @@ interface LmsRepository {
 
     fun getQuizAttempts(quizId: String): Flow<Resource<List<QuizAttemptSummary>>>
 
-    /**
-     * Resumes the caller's IN_PROGRESS attempt when there is one, otherwise starts a fresh one.
-     * Reading the quiz first is what keeps a student who merely reopens the screen from spending an
-     * attempt (and from hitting the server's 409) — mirrors iOS's `QuizAttemptModel.begin`.
-     * [passcode] goes only with a fresh start, for a quiz that `requiresPasscode`.
-     */
+    /** Resumes an IN_PROGRESS attempt before starting one, so reopening never spends an attempt. */
     fun startOrResumeQuizAttempt(quizId: String, passcode: String? = null): Flow<Resource<QuizAttemptDetail>>
 
     fun getQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>>
 
-    /** Dirty-only autosave; [flagged] is the full set of marked questions, not a delta. */
+    /** [flagged] is the full set of marked questions, not a delta. */
     suspend fun saveQuizAnswers(
         attemptId: String,
         answers: Map<String, AnswerResponse>,
@@ -93,6 +75,5 @@ interface LmsRepository {
 
     fun submitQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>>
 
-    /** Reports one leave of the app during a strict quiz (SG-245). */
     suspend fun reportQuizAppSwitch(attemptId: String): Resource<AppSwitchResult>
 }

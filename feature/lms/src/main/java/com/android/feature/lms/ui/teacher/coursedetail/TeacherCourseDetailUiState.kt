@@ -27,7 +27,6 @@ data class TabData<T>(
     val loaded: Boolean = false,
 )
 
-/** The item + its current section, while the "Pindah ke topik lain" sheet is open for it. */
 data class MoveClassworkTarget(val item: ClassworkItem, val from: ClassworkSection)
 
 data class TeacherCourseDetailUiState(
@@ -47,7 +46,6 @@ data class TeacherCourseDetailUiState(
     val exportSheetFor: ReportKind? = null,
     val moveSheetTarget: MoveClassworkTarget? = null,
 ) {
-    /** Materi + Tugas + Kuis merged into topic-grouped sections — the Pembelajaran tab's content. */
     val classworkSections: List<ClassworkSection>
         get() = buildClassworkSections(
             topics.data.orEmpty(),
@@ -69,7 +67,6 @@ data class TeacherCourseDetailUiState(
             null
         }
 
-    /** Drag-reorder is teacher-only, gated the same way iOS's `canManageCourse` is (owner/co-teacher). */
     val canReorderClasswork: Boolean
         get() = course?.course?.let { it.isOwned || it.isCoTeacher } ?: false
 }

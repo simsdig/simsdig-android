@@ -106,7 +106,6 @@ private fun TimelineItem(
     var previewFileName by remember { mutableStateOf("") }
     val context = LocalContext.current
 
-    // Breathe Animation for current status (only for the last item/current status)
     val infiniteTransition = rememberInfiniteTransition(label = "breathe")
     val pulseScale by if (isLast) {
         infiniteTransition.animateFloat(
@@ -310,7 +309,6 @@ private fun TimelineItem(
                     }
                 }
             } else if (!historyItem.attachment.isNullOrEmpty()) {
-                // Legacy entries written before letters supported multiple attachments.
                 AttachmentItem(
                     fileName = historyItem.attachment.toString().substringAfterLast("/"),
                     url = historyItem.attachment!!,

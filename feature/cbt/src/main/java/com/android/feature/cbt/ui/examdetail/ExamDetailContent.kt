@@ -129,11 +129,6 @@ fun ExamDetailContent(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight),
             )
         },
-        // In the Scaffold's own bottomBar slot rather than stacked inside the content column: the
-        // slot reaches the screen edge, so the bar's surface paints behind the navigation bar
-        // instead of leaving a strip of page background under it. The bar lifts its own content off
-        // the gesture area (`navigationBarsPadding`), matching AttendanceActionBar. Emitting nothing
-        // while the exam is still loading keeps the bottom inset on the loading/error states.
         bottomBar = {
             if (uiState.exam != null) {
                 ExamDetailActionBar(
@@ -239,12 +234,6 @@ private fun ExamDetailBody(
                     )
                 }
                 if (exam.requireLocation) {
-                    // Optional, and said so: CR-706 makes location advisory on every surface — the
-                    // server never refuses a start for a missing fix, so neither may this card.
-                    // The row stays even with the device's location off, because it is the only
-                    // thing explaining the permission prompt and the only way back to the toggle;
-                    // what it must not do is read like something standing between the student and
-                    // their exam, so the refusal styling is gone with the gate that earned it.
                     val locationEnabled = rememberLocationEnabledState()
                     if (locationEnabled) {
                         DetailInfoRow(
@@ -270,8 +259,6 @@ private fun ExamDetailBody(
                         label = "Keluar aplikasi",
                         value = "Maksimal ${exam.appSwitchLimit} kali, lalu ujian terkunci",
                     )
-                    // Disclosed before the student commits to starting (AND-64/AND-65), so a
-                    // refusal at the start button is never the first they hear of it.
                     DetailInfoRow(
                         icon = Icons.Filled.PhoneAndroid,
                         label = "Perangkat",
@@ -285,11 +272,6 @@ private fun ExamDetailBody(
     }
 }
 
-/**
- * The screen's opening thesis, framed like the "kartu ujian" every student already recognizes:
- * status + title up top, a torn-stub divider, then the at-a-glance facts (duration/questions/
- * passing score) laid out like a ticket stub instead of being buried further down as plain rows.
- */
 @Composable
 private fun ExamTicketHero(
     exam: ExamDetail,
@@ -398,7 +380,6 @@ private fun StatCell(data: StatCellData, modifier: Modifier = Modifier) {
     }
 }
 
-/** The hero's "torn stub" seam between the briefing header and the at-a-glance facts below it. */
 @Composable
 private fun TicketDivider(color: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.fillMaxWidth().height(1.dp)) {
@@ -462,8 +443,6 @@ private fun DetailMetaRow(icon: ImageVector, text: String) {
     }
 }
 
-/** A compact icon+text note, used by the action bar for the blocked-state explanation and the
- *  start-error message so both read as the same "here's what's going on" idiom. */
 @Composable
 private fun NoteBox(icon: ImageVector, color: Color, text: String, modifier: Modifier = Modifier) {
     Row(
