@@ -282,6 +282,23 @@ fails at its last step, after the work is done.
 | `discord-webhook-core-android` | the build result in the Android Jenkins channel (secret text) |
 | `discord-qa-android-webhook` | the App Tester link in the QA channel (secret text) |
 
+### Debug builds share one key
+
+Every `debug` build is signed with `app/debug-shared.jks` (alias `androiddebugkey`, passwords
+`android`), not with the `~/.android/debug.keystore` each machine makes for itself. Sign-in returns
+to the app through the App Link `https://simsdig.janjianaja.net/callback`, and Android hands it to
+`com.simsdig.app.dev` only when the signing certificate's SHA-256 is listed for that package in the
+central host's `assetlinks.json` (repo `akhmadqasim/simsdig-core`). One committed key means one
+listed fingerprint for every machine:
+
+```
+65:98:8A:44:0B:0C:F2:90:1F:34:5F:02:83:E2:60:A7:BF:20:C3:4B:28:F1:1B:3A:D1:45:8E:50:A1:DF:7B:18
+```
+
+The key is not a secret and signs nothing that ships: release builds use the `android-release-*`
+credentials above and never fall back to it. A debug build installed before the switch was signed
+by another key, so uninstall it once (`adb uninstall com.simsdig.app.dev`) before the next install.
+
 ---
 
 ## Gradle commands to remember
