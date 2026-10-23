@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.edit
 import com.android.feature.attendance.util.AttendancePhotoFileStore
 import com.android.feature.attendance.util.DateUtils
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.first
 
 /**
@@ -28,10 +27,6 @@ class AttendanceEvidenceStore(
 ) {
     private val gson = Gson()
     private val evidenceKey = UserScopedKey("punch_evidence", currentUserId)
-
-    private companion object {
-        val LIST_TYPE = object : TypeToken<List<AttendancePunchEvidence>>() {}.type
-    }
 
     suspend fun getForDate(date: String): List<AttendancePunchEvidence> {
         val day = DateUtils.toCalendarDate(date)
@@ -96,6 +91,7 @@ class AttendanceEvidenceStore(
         return decode(raw)
     }
 
+    /** A row without a date used to reach [day] and crash the punch that saved after it (SG-298). */
     private fun decode(raw: String): List<AttendancePunchEvidence> =
-        runCatching { gson.fromJson<List<AttendancePunchEvidence>>(raw, LIST_TYPE) }.getOrDefault(emptyList())
+        gson.fromSavedList(raw, AttendancePunchEvidence::class.java, "date", "slotId")
 }

@@ -102,14 +102,14 @@ class AttendanceStoreUserScopeTest {
 
     @Test
     fun `a queue left by an earlier build is inherited rather than dropped`() = runTest {
-        preferences.write("pending_punches", """[{"clientRequestId":"punch-from-before"}]""")
+        preferences.write("pending_punches", """[{"clientRequestId":"punch-from-before","slotId":"slot-1"}]""")
 
         assertEquals(listOf("punch-from-before"), queue.getAll().map { it.clientRequestId })
     }
 
     @Test
     fun `and is only inherited once, by the account that was signed in`() = runTest {
-        preferences.write("pending_punches", """[{"clientRequestId":"punch-from-before"}]""")
+        preferences.write("pending_punches", """[{"clientRequestId":"punch-from-before","slotId":"slot-1"}]""")
 
         queue.add(pendingPunch("punch-guru")) // first write moves it under guru-1
         userId = "siswa-1"
