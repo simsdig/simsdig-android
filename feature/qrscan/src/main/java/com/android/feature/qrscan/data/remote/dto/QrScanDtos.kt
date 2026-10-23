@@ -35,6 +35,6 @@ data class CourseAttendanceScanDto(
     @SerializedName("courseTitle") val courseTitle: String?,
     /** ISO `yyyy-MM-dd`. */
     @SerializedName("date") val date: String?,
-    /** `PRESENT | SICK | PERMIT | ABSENT`. */
+    /** `PRESENT | SICK | PERMIT | ABSENT | DISPENSATION`. */
     @SerializedName("status") val status: String?,
 )

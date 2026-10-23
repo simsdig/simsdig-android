@@ -54,8 +54,41 @@ class QrScanMappersTest {
     }
 
     @Test
+    fun `a dispensation status maps to DISPENSATION and reads Dispensasi`() {
+        val status = (courseAttendance(status = "DISPENSATION").toDomain() as QrScanResult.CourseAttendance).status
+
+        assertEquals(CourseAttendanceStatus.DISPENSATION, status)
+        assertEquals("Dispensasi", status.label)
+    }
+
+    @Test
+    fun `every status Core sends decodes to its own label whatever its case`() {
+        val labels = mapOf(
+            "PRESENT" to "Hadir",
+            "SICK" to "Sakit",
+            "PERMIT" to "Izin",
+            "ABSENT" to "Alpa",
+            " present " to "Hadir",
+            "dispensation" to "Dispensasi",
+            " Dispensation " to "Dispensasi",
+        )
+
+        labels.forEach { (raw, label) ->
+            assertEquals(raw, label, CourseAttendanceStatus.from(raw).label)
+        }
+    }
+
+    @Test
     fun `an unknown status maps to UNKNOWN rather than failing`() {
         val result = courseAttendance(status = "EXCUSED_BY_SOMETHING_NEW").toDomain()
+
+        assertEquals(CourseAttendanceStatus.UNKNOWN, (result as QrScanResult.CourseAttendance).status)
+        assertEquals("Tercatat", result.status.label)
+    }
+
+    @Test
+    fun `a missing status maps to UNKNOWN rather than failing`() {
+        val result = courseAttendance(status = null).toDomain()
 
         assertEquals(CourseAttendanceStatus.UNKNOWN, (result as QrScanResult.CourseAttendance).status)
     }

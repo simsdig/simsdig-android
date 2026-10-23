@@ -48,7 +48,13 @@ enum class CourseAttendanceStatus(val label: String) {
     PERMIT("Izin"),
     ABSENT("Alpa"),
 
-    /** A status this build does not know. Rendered by its raw name rather than dropped. */
+    /**
+     * Away on school business (SG-257): set by a teacher, or by Core from an approved dispensation
+     * letter or surat tugas. Only ever shown here — the app never marks it.
+     */
+    DISPENSATION("Dispensasi"),
+
+    /** A status this build does not know. Rendered as "Tercatat" rather than dropped. */
     UNKNOWN("Tercatat");
 
     companion object {
