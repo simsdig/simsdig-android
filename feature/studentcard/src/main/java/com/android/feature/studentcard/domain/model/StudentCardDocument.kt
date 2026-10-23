@@ -1,13 +1,5 @@
 package com.android.feature.studentcard.domain.model
 
-/**
- * The rendered card as it came off the wire: one two-sided PDF at 85.6 x 54 mm, page 1 the front
- * and page 2 the back.
- *
- * The bytes are held once and used for both jobs — rendering the two sides on screen and writing
- * the file to Downloads — so opening the screen and then downloading costs one request, not two.
- * Core generates it per request and stores nothing, so there is no id or URL to keep.
- */
 data class StudentCardDocument(
     val bytes: ByteArray,
     val fileName: String,

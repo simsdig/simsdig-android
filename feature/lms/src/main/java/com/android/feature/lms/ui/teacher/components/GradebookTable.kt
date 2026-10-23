@@ -50,19 +50,6 @@ import com.android.feature.lms.domain.model.GradebookRow
 import com.android.feature.lms.domain.model.ProgressTotals
 import com.android.feature.lms.domain.model.StudentProgress
 
-/**
- * One student's grades AND learning progress, as a single tap-to-expand card instead of two
- * separate lists — the average score (what a teacher scans for first) plus a quiet progress glance
- * are always visible; tapping in reveals the full "Progres Belajar" breakdown followed by the
- * per-quiz/assignment score list, so a teacher never has to cross-reference two sections to see the
- * whole picture for one student. [progress] is null when the progress report has no row for this
- * student (e.g. still loading, or the roster diverges) — the card then falls back to grades-only,
- * same as before the merge. Score coloring reuses the app's existing 3-band Error/Warning/Success
- * rule (same thresholds used for course/material progress elsewhere), applied to each score's own
- * score/maxScore ratio, and to the progress percentage itself. An auto-zero (a hand-in missed past
- * its deadline, see [GradebookCell.Missing]) adds a "Tidak mengumpulkan" hint so it never reads as
- * a 0 the teacher gave, and each item leads with its short label ("Tugas 1") over its full title.
- */
 @Composable
 fun GradebookStudentCard(
     row: GradebookRow,
@@ -148,7 +135,6 @@ fun GradebookStudentCard(
     }
 }
 
-/** Compact subtitle under the student's name in the collapsed card — a quiet at-a-glance signal so a teacher can spot low progress without expanding every row. */
 @Composable
 private fun ProgressGlance(percent: Int) {
     val color = scoreBandColor(percent, 100)
@@ -168,7 +154,6 @@ private fun ProgressGlance(percent: Int) {
     }
 }
 
-/** Full "Progres Belajar" breakdown shown inside the expanded card, above the per-item score list. */
 @Composable
 private fun ProgressDetail(progress: StudentProgress, totals: ProgressTotals) {
     val percent = progress.progress.coerceIn(0, 100)
@@ -246,7 +231,6 @@ private fun GradebookItemRow(item: GradebookItem, cell: GradebookCell) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // The short label leads; the full title stays readable on the line beneath it.
             if (item.shortTitle != item.title && item.title.isNotBlank()) {
                 Text(
                     text = item.title,
@@ -280,7 +264,6 @@ private fun GradebookItemRow(item: GradebookItem, cell: GradebookCell) {
     }
 }
 
-/** Same 3-band rule used for course/material progress elsewhere (Error &lt;30%, Warning &lt;70%, else Success), applied to a score's own score/maxScore ratio. */
 @Composable
 private fun scoreBandColor(score: Int, maxScore: Int): Color {
     val percent = if (maxScore > 0) (score * 100 / maxScore) else 0

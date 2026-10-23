@@ -44,7 +44,6 @@ fun LetterListScreen(
     var toastMessage by remember { mutableStateOf<String?>(null) }
     var successMessage by remember { mutableStateOf<String?>(null) }
 
-    // Confirmation handed over by a screen that finished its work and popped back — a delete, today.
     val handedOverMessage by navController.currentBackStackEntry
         ?.savedStateHandle
         ?.getStateFlow<String?>("successMessage", null)

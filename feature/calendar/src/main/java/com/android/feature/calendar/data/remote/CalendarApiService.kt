@@ -16,16 +16,10 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-/**
- * The school calendar on the SG-141 contract (KB SG-A-17). Reads need a session only; every write,
- * the impact preview and the target groups need `manage:school-calendar`.
- */
+/** Writes, the impact preview and the target groups need `manage:school-calendar` (KB SG-A-17). */
 interface CalendarApiService {
 
-    /**
-     * Every entry with at least one date inside [from]..[to] (`yyyy-MM-dd`, inclusive). Unpaged:
-     * the server bounds the range at 366 days instead, so there is no page size to forget.
-     */
+    /** Unpaged: the server bounds the range at 366 days. */
     @GET("api/calendar/entries")
     suspend fun getEntries(
         @Query("from") from: String,
@@ -44,7 +38,7 @@ interface CalendarApiService {
         @Body body: UpdateEntryRequest,
     ): Response<CalendarEntryResponse>
 
-    /** 204 on success. [confirm] accepts a change that reaches today or a past date. */
+    /** [confirm] accepts a change that reaches today or a past date. */
     @DELETE("api/calendar/entries/{entryId}")
     suspend fun deleteEntry(
         @Path("entryId") entryId: String,
@@ -54,7 +48,6 @@ interface CalendarApiService {
     @POST("api/calendar/entries/impact")
     suspend fun previewImpact(@Body body: ImpactRequest): Response<CalendarImpactResponse>
 
-    /** The attendance groups a Libur can target: those that follow the school calendar. */
     @GET("api/calendar/target-groups")
     suspend fun getTargetGroups(): Response<TargetGroupListResponse>
 }

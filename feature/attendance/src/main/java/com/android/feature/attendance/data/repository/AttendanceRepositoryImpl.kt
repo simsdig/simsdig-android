@@ -31,11 +31,6 @@ import java.net.SocketTimeoutException
 import java.time.LocalDate
 import java.time.YearMonth
 
-/**
- * @param offlineCache where the last config, the last week and every month of history read are kept
- * for the signed-in account, so the screens open offline (KB SG-A-12 rules 99 to 104).
- * @param readClock both phone clocks, taken the moment a config arrives — see [CachedAttendanceConfig].
- */
 class AttendanceRepositoryImpl(
     private val apiService: AttendanceApiService,
     private val offlineCache: AttendanceOfflineCache,
@@ -45,14 +40,9 @@ class AttendanceRepositoryImpl(
     private companion object {
         const val TAG = "AttendanceRepository"
 
-        /** `/me/history` refuses a larger page; a month is at most 31 rows. */
         const val MONTH_PAGE_SIZE = 100
     }
 
-    /**
-     * A transport failure (no network, timeout) is tagged `isOffline`: it is the one failure the
-     * screen may answer from the saved copy. A refusal, or an empty or unreadable answer, is not.
-     */
     override suspend fun getConfig(): Resource<AttendanceConfig> {
         return try {
             val response = retryWithBackoff { apiService.getConfig() }
@@ -87,11 +77,8 @@ class AttendanceRepositoryImpl(
         punch(request) { apiService.checkOut(it) }
 
     /**
-     * Unlike every other call here, a connectivity failure is NOT retried-then-swallowed into a
-     * generic error — it's tagged `isOffline = true` so the ViewModel can queue the punch for
-     * offline replay instead of just showing an error (the punch carries an idempotency key, so
-     * the retry-with-backoff below is safe: a retried attempt that actually landed server-side
-     * just returns the same record again).
+     * A connectivity failure is tagged isOffline so the punch can be queued; retry is safe because the idempotency key
+     * makes a landed attempt return the same record.
      */
     private suspend fun punch(
         request: AttendancePunchRequest,
@@ -112,11 +99,6 @@ class AttendanceRepositoryImpl(
                 ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
             Resource.Success(record)
         } catch (e: IOException) {
-            // Deliberately NOT split into a timeout branch like the read calls above: a punch that
-            // timed out may or may not have landed, and the only safe answer to that is the offline
-            // queue — which replays under the same `clientRequestId`, so a punch the server already
-            // has comes back as itself rather than as a second arrival. Naming the timeout here
-            // would trade a punch that eventually lands for a nicer sentence.
             Resource.Error(ErrorMessages.CONNECTION_ERROR, isOffline = true)
         } catch (e: HttpException) {
             Resource.Error(ErrorMessages.SERVER_ERROR)
@@ -128,7 +110,6 @@ class AttendanceRepositoryImpl(
     override suspend fun getSavedConfig(): SavedAttendanceConfig? {
         val saved = load(AttendanceOfflineCache.Entry.CONFIG, CachedAttendanceConfig::class.java) ?: return null
         val response = saved.response ?: return null
-        // Mapped by the same function as a fresh answer, so a saved one is drawn exactly as it was.
         val config = AttendanceMapper.toDomain(response) ?: return null
         return SavedAttendanceConfig(config = config, receivedAt = saved.receivedAt)
     }
@@ -165,11 +146,9 @@ class AttendanceRepositoryImpl(
 
     override suspend fun getSavedWeek(): AttendanceWeek? {
         val saved = load(AttendanceOfflineCache.Entry.WEEK, AttendanceWeekResponse::class.java) ?: return null
-        // Mapped by the same function as a fresh answer, so a saved week is drawn exactly as it was.
         return AttendanceMapper.toDomain(saved)
     }
 
-    /** A transport failure is tagged `isOffline`, as [getConfig]'s is. Only an answer that maps is saved. */
     private suspend fun readWeek(from: LocalDate, to: LocalDate): Resource<AttendanceWeek> {
         return try {
             val response = retryWithBackoff { apiService.getWeek(from.toString(), to.toString()) }
@@ -197,11 +176,6 @@ class AttendanceRepositoryImpl(
         }
     }
 
-    /**
-     * A transport failure is tagged `isOffline`, as [getConfig]'s is.
-     *
-     * @param onAnswer handed every answer the server accepted, before it is mapped.
-     */
     private suspend fun readHistory(
         page: Int,
         limit: Int,
@@ -232,10 +206,7 @@ class AttendanceRepositoryImpl(
         }
     }
 
-    /**
-     * Replaces a saved copy. A copy that cannot be written is logged and passed over: the answer
-     * itself arrived, and the screen showing it must not fail because the phone could not keep it.
-     */
+    /** A copy that cannot be written is logged and passed over; the screen must not fail because it could not be kept. */
     private suspend fun save(entry: String, value: Any) {
         try {
             offlineCache.write(entry, value)
@@ -246,7 +217,7 @@ class AttendanceRepositoryImpl(
         }
     }
 
-    /** A saved copy, or null — one that cannot be read is logged and treated as never saved. */
+    /** A saved copy, or null when unreadable. */
     private suspend fun <T : Any> load(entry: String, type: Class<T>): T? {
         return try {
             offlineCache.read(entry, type)
@@ -258,13 +229,9 @@ class AttendanceRepositoryImpl(
         }
     }
 
-    /**
-     * Not retried: a submission writes rows, and unlike a punch it carries no idempotency key, so a
-     * second attempt after a response that was lost on the way back would be refused (or write the
-     * days again) rather than answered as itself. The reader resubmits by hand instead.
-     */
     override suspend fun submit(request: AttendanceSubmissionRequest): Resource<List<AttendanceRecord>> {
         return try {
+            // Not retried: a second attempt after a lost response would be refused or write a duplicate.
             val response = apiService.submit(AttendanceMapper.toRequestDto(request))
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
@@ -286,14 +253,9 @@ class AttendanceRepositoryImpl(
         }
     }
 
-    /**
-     * 204 on success, so there is no body to read — a successful status is the whole answer.
-     *
-     * Not retried: a DELETE that landed but lost its answer would be retried into E-170056 ("no
-     * submission on this date") and reported as a failure of the cancel that just worked.
-     */
     override suspend fun cancelSubmission(date: String): Resource<Unit> {
         return try {
+            // Not retried: a DELETE that landed but lost its answer would be retried into E-170056.
             val response = apiService.cancelSubmission(date)
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
@@ -311,12 +273,7 @@ class AttendanceRepositoryImpl(
         }
     }
 
-    /**
-     * Retried like a punch — the tap carries an idempotency key, so an attempt that already landed
-     * answers `alreadyRecorded` instead of writing a second event. Never queued offline, though: the
-     * server judges a periodic tap by its own clock, so a late delivery would count for the wrong
-     * period, and the schema has no offline fields to say otherwise.
-     */
+    /** Never queued offline: the server judges a periodic tap by its own clock, so a late delivery would count for the wrong period. */
     override suspend fun periodicTap(request: PeriodicTapRequest): Resource<PeriodicTapResult> {
         return try {
             val response = retryWithBackoff { apiService.periodicTap(AttendanceMapper.toRequestDto(request)) }
@@ -340,10 +297,6 @@ class AttendanceRepositoryImpl(
         }
     }
 
-    /**
-     * Retried like the other reads: it writes nothing. A refusal carries the server's own words, so
-     * a month with no day for the caller (E-170032) says so rather than reading as a server error.
-     */
     override suspend fun getExportRows(month: YearMonth): Resource<AttendancePersonalExport> {
         return try {
             val response = retryWithBackoff { apiService.getExportRows(month.toString()) }

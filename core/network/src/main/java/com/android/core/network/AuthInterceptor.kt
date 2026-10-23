@@ -7,17 +7,7 @@ import okhttp3.Response
 
 /**
  * Puts the OAuth access token on every request that leaves for a school (SG-4).
- *
- * The token comes from [OAuthSessionManager] rather than from the preferences file: since SG-4 the
- * credential is an OAuth access token kept encrypted under an AndroidKeyStore key, and it is the
- * manager that knows whether the stored one is still inside its hour. Asking it here means the
- * first request after an idle night refreshes before it is sent, instead of spending a round trip
- * discovering it is expired.
- *
- * `runBlocking` on this thread is deliberate and bounded: the token is served from an in-memory
- * copy in the ordinary case, and the one case that goes to the network — an expired token — is a
- * refresh this request would otherwise have to wait for anyway, one refresh for however many
- * requests queue behind it.
+ * `runBlocking` is deliberate: the token is served from memory, and an expired one means a refresh this request would wait for anyway.
  */
 class AuthInterceptor(
     private val session: OAuthSessionManager

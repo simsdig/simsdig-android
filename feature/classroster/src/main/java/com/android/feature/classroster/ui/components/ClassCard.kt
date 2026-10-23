@@ -31,7 +31,6 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.classroster.domain.model.SchoolClass
 
-/** Row card for a rombel: name, grade/academic-year, homeroom teacher and student count. */
 @Composable
 fun ClassCard(
     schoolClass: SchoolClass,

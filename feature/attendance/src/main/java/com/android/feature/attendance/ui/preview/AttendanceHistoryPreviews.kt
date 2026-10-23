@@ -21,8 +21,6 @@ import com.android.feature.attendance.ui.history.MonthPickerContent
 import com.android.feature.attendance.ui.preview.AttendancePreviewData.record
 import java.time.YearMonth
 
-/* Figma "Attendance History / Android", light and dark. */
-
 private fun stamp(date: String, time: String) = "${date}T$time:00+08:00"
 
 private val september = listOf(

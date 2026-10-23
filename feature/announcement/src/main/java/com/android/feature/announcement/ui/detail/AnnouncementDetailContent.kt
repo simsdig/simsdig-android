@@ -58,8 +58,6 @@ fun AnnouncementDetailContent(
     val context = LocalContext.current
     val announcement = uiState.announcement
 
-    // Reading-progress fraction (0f..1f), recomputed only when scroll position or
-    // the scrollable extent changes. Stays 0f while the body fits on screen.
     val progressFraction by remember {
         derivedStateOf {
             val max = scrollState.maxValue
@@ -94,8 +92,6 @@ fun AnnouncementDetailContent(
                         containerColor = BackgroundPaperLight
                     )
                 )
-                // Signature: a thin reading-progress rule that fills as the notice is
-                // scrolled. Hidden entirely when the content isn't scrollable.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -124,8 +120,7 @@ fun AnnouncementDetailContent(
                 }
 
                 announcement != null -> {
-                    // Subtle entrance for the body block; skipped when the system has
-                    // animations turned off (reduced motion).
+                    // Skipped when system animations are off (reduced motion).
                     val animationsEnabled = remember {
                         Settings.Global.getFloat(
                             context.contentResolver,
@@ -146,8 +141,6 @@ fun AnnouncementDetailContent(
                             .fillMaxSize()
                             .verticalScroll(scrollState)
                     ) {
-                        // Image-led hero: cover image (or a branded fallback) with a top +
-                        // bottom scrim, and the badges + title + meta overlaid at the bottom.
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -167,8 +160,6 @@ fun AnnouncementDetailContent(
                                 NoCoverBackdrop()
                             }
 
-                            // Double scrim: a light wash at the top keeps status-bar icons
-                            // legible, a deeper wash at the bottom carries the overlaid text.
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -274,11 +265,6 @@ fun AnnouncementDetailContent(
     }
 }
 
-/**
- * Branded placeholder used when an announcement has no cover image: a diagonal
- * Primary → Primary900 wash with a faint megaphone watermark, so a coverless
- * notice still reads as a deliberate header rather than a flat block.
- */
 @Composable
 private fun NoCoverBackdrop(modifier: Modifier = Modifier) {
     Box(
@@ -303,7 +289,6 @@ private fun NoCoverBackdrop(modifier: Modifier = Modifier) {
     }
 }
 
-/** Date · reading-time line shown beneath the hero title. */
 @Composable
 private fun MetaRow(publishedAt: String, contentHtml: String) {
     val date = if (publishedAt.isNotBlank()) {
@@ -338,11 +323,7 @@ private fun MetaRow(publishedAt: String, contentHtml: String) {
     }
 }
 
-/**
- * CSS palette for [HtmlText], resolved from the active theme. The WebView can't
- * read Compose colors, so every tone the stylesheet needs is passed in as a hex
- * literal and the whole sheet is rebuilt when the theme flips.
- */
+// The WebView cannot read Compose colors, so the sheet is rebuilt from hex literals on theme change.
 private data class HtmlPalette(
     val text: String,
     val heading: String,
@@ -354,7 +335,6 @@ private data class HtmlPalette(
     val codeBg: String,
 )
 
-/** Compose colour -> "#RRGGBB", the form CSS expects. Alpha is dropped. */
 private fun Color.toCssHex(): String =
     String.format(Locale.ROOT, "#%06X", toArgb() and 0xFFFFFF)
 
@@ -391,10 +371,6 @@ fun HtmlText(html: String, modifier: Modifier = Modifier) {
     val palette = rememberHtmlPalette()
 
     val styledHtml = remember(html, palette) {
-        // Colors come from the active design tokens (see :core:designsystem theme/Color.kt) rather
-        // than hardcoded hexes, so the body stays legible in dark mode. The WebView paints on a
-        // transparent background over the themed page, so text tones must follow the theme. Fonts
-        // are the bundled Inter (body) + Plus Jakarta Sans (headings) assets under assets/fonts.
         """
         <!DOCTYPE html>
         <html>
@@ -551,12 +527,12 @@ fun HtmlText(html: String, modifier: Modifier = Modifier) {
             .height(webViewHeight.dp),
         factory = { ctx ->
             WebView(ctx).apply {
-                setBackgroundColor(0) // Transparent
+                setBackgroundColor(0)
                 isVerticalScrollBarEnabled = false
                 isHorizontalScrollBarEnabled = false
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
-                // Needed so the bundled @font-face files under assets/fonts load.
+                // Needed for the bundled @font-face files to load.
                 settings.allowFileAccess = true
 
                 addJavascriptInterface(object {
@@ -564,7 +540,6 @@ fun HtmlText(html: String, modifier: Modifier = Modifier) {
                     fun onHeight(height: Int) {
                         scope.launch(Dispatchers.Main) {
                             if (height > 0) {
-                                // ScrollHeight in CSS pixels is roughly equivalent to DP
                                 webViewHeight = height
                             }
                         }
@@ -585,7 +560,7 @@ fun HtmlText(html: String, modifier: Modifier = Modifier) {
         },
         update = { webView ->
             if (webView.tag != styledHtml) {
-                // Base URL points at the asset root so file:///android_asset font URLs resolve.
+                // The asset-root base URL lets the file:///android_asset font URLs resolve.
                 webView.loadDataWithBaseURL(
                     "file:///android_asset/",
                     styledHtml,

@@ -21,11 +21,6 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.feature.announcement.R
 
-/**
- * Consistent section label (e.g. "Disematkan", "Terbaru", "Lampiran"), with an optional trailing
- * text link. Feature-local copy of the beranda SectionHeader so :feature:announcement carries no
- * dependency on :app.
- */
 @Composable
 fun SectionHeader(
     title: String,

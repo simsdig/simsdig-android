@@ -21,17 +21,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/**
- * Records short microphone chunks while the committee has this attempt unmuted (AND-52) and posts
- * each one via [onChunkCaptured]. RECORD_AUDIO is requested lazily — the first time [micUnmuted]
- * actually turns true, not up front — since most students never trigger it. A denial, or any
- * recording failure, just skips that unmute window silently; it never blocks the exam (DoD).
- *
- * Uses [kotlinx.coroutines.delay] (cancellable) rather than a blocking sleep to pace each chunk,
- * so a re-mute mid-segment stops recording promptly: [recordingActive] flipping false cancels this
- * effect's coroutine, and [recordAudioChunk]'s `finally` stops/releases the recorder right away —
- * the in-flight (truncated) chunk is discarded rather than uploaded.
- */
 @Composable
 fun ExamAudioCapture(active: Boolean, micUnmuted: Boolean, onChunkCaptured: (ByteArray) -> Unit) {
     val context = LocalContext.current
@@ -55,8 +44,6 @@ fun ExamAudioCapture(active: Boolean, micUnmuted: Boolean, onChunkCaptured: (Byt
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Audio chunk recording failed", e)
-                // Avoids a tight retry loop if the failure is persistent (e.g. mic permission
-                // revoked mid-exam) — a successful chunk is already paced by its own duration.
                 delay(RETRY_BACKOFF_MS)
                 null
             }
@@ -65,7 +52,6 @@ fun ExamAudioCapture(active: Boolean, micUnmuted: Boolean, onChunkCaptured: (Byt
     }
 }
 
-/** Records [CHUNK_DURATION_MS] of WEBM/Opus audio to a temp file and returns its bytes. */
 private suspend fun recordAudioChunk(context: Context): ByteArray {
     val outputFile = File.createTempFile("exam_audio_", ".webm", context.cacheDir)
     val recorder = createMediaRecorder(context)
@@ -83,8 +69,6 @@ private suspend fun recordAudioChunk(context: Context): ByteArray {
         try {
             delay(CHUNK_DURATION_MS)
         } finally {
-            // Reached on both a normal segment end and a cancellation (re-mute) — stopping here
-            // (rather than after readBytes below) is what makes a re-mute take effect promptly.
             runCatching { recorder.stop() }
         }
         outputFile.readBytes()

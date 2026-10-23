@@ -6,15 +6,6 @@ import android.content.Intent
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 
-/**
- * Opens one of the school's web pages in a Custom Tab, or in whatever browser is there when no
- * browser can host one.
- *
- * Unlike sign-in (`CustomTabsLauncher` in :feature:auth) nothing comes back from this page through a
- * link, so no Custom Tabs session is needed: the user returns with Back and the screen re-reads.
- *
- * @return false when nothing installed can open a web page.
- */
 fun Context.openSchoolWebPage(url: String): Boolean = try {
     CustomTabsIntent.Builder()
         .setShowTitle(true)

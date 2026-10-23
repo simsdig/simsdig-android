@@ -2,7 +2,6 @@ package com.android.feature.cbt.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-/** `exam-me-item` schema from `GET /exams/me` — an `exam` plus the student's own attempt summary. */
 data class ExamMeItemDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("title") val title: String? = null,
@@ -35,7 +34,6 @@ data class ExamAttemptSummaryDto(
     @SerializedName("totalScore") val totalScore: Int? = null,
 )
 
-/** `exam-detail` schema from `GET /exams/{examId}` — full content for the pre-start detail screen. */
 data class ExamDetailDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("title") val title: String? = null,
@@ -52,7 +50,6 @@ data class ExamDetailDto(
     @SerializedName("passingScore") val passingScore: Int? = null,
     @SerializedName("showResults") val showResults: Boolean? = null,
     @SerializedName("showPoints") val showPoints: Boolean? = null,
-    // Always false/null-derived for a student when absent, since `passcode` itself is server-omitted for them.
     @SerializedName("requiresPasscode") val requiresPasscode: Boolean? = null,
     @SerializedName("cameraMode") val cameraMode: String? = null,
     @SerializedName("requireLocation") val requireLocation: Boolean? = null,

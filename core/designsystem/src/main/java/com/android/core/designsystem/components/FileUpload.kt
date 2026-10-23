@@ -28,11 +28,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/**
- * Shared upload affordance. Themed via Material 3 [MaterialTheme] slots so it can live in the
- * design-system module without depending on any feature/app theme package. Pass [icon] to override
- * the default add glyph.
- */
 @Composable
 fun FileUpload(
     title: String,

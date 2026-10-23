@@ -28,11 +28,6 @@ data class ResultAchievement(
 	@field:SerializedName("participantType")
 	val participantType: String? = null,
 
-	/**
-	 * Who filed the achievement; null once that account is deleted. The edit entry point compares
-	 * it against the signed-in user, because Core lets only the reporter or a verifier write
-	 * (`E-120005`).
-	 */
 	@field:SerializedName("submittedById")
 	val submittedById: String? = null,
 
@@ -57,25 +52,18 @@ data class ResultAchievement(
 	@field:SerializedName("photoUrl")
 	val photoUrl: String? = null,
 
-	/**
-	 * S3 object key of the documentation photo, null on rows saved before the photo became
-	 * mandatory (CR-727). The edit form restates it untouched so the server reads a no-op rather
-	 * than a replacement — a key it did not stage itself is refused with `E-120010` (CR-859).
-	 */
 	@field:SerializedName("photoKey")
 	val photoKey: String? = null,
 
 	@field:SerializedName("attachmentUrl")
 	val attachmentUrl: String? = null,
 
-	/** S3 object key of the certificate; null exactly when the achievement carries none. */
 	@field:SerializedName("attachmentKey")
 	val attachmentKey: String? = null,
 
 	@field:SerializedName("status")
 	val status: String? = null,
 
-	/** Why a verifier turned the submission down; null unless [status] is `REJECTED`. */
 	@field:SerializedName("rejectionNote")
 	val rejectionNote: String? = null
 )

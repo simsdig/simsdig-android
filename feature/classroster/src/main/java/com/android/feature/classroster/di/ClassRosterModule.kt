@@ -17,13 +17,6 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
 
-/**
- * Koin wiring for the Kelola Kelas (class roster) admin feature. Aggregated by :app in
- * [com.android.coreapp.CoreApplication].
- *
- * Reuses the shared network bean via the runtime qualifier `named("retrofit")` — the feature never
- * builds its own Retrofit/OkHttp and inherits dynamic base-URL routing + bearer auth for free.
- */
 val classRosterModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(ClassRosterApiService::class.java) }
 

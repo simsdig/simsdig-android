@@ -23,11 +23,6 @@ import com.android.feature.profile.ui.settings.SettingsViewModel
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * Bottom-tab root for the "Profil" tab. Hosted by :app inside the nested tab NavHost and handed the
- * OUTER rootNavController so taps push the full-screen profile routes registered by [profileNavGraph]
- * as well as the :app-owned attendance-history / letter-list / login destinations.
- */
 @Composable
 fun ProfileTabRoute(
     navController: NavController,
@@ -75,7 +70,6 @@ fun ProfileTabRoute(
         }
     }
 
-    // Refresh cached identity every time the tab is shown (parity with the legacy ProfileScreen).
     LaunchedEffect(Unit) {
         viewModel.refresh()
     }
@@ -99,10 +93,6 @@ fun ProfileTabRoute(
     )
 }
 
-/**
- * Registers the profile full-screen destinations on :app's OUTER NavHost: edit-profile form, change
- * password, Keamanan Akun with its Riwayat Masuk, and the two legal (privacy / terms) drill-downs. Route strings are unchanged from the legacy :app graph.
- */
 fun NavGraphBuilder.profileNavGraph(navController: NavController) {
     composable(route = ProfileRoutes.EDIT) {
         EditProfileScreen(navController = navController)

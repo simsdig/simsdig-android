@@ -86,10 +86,6 @@ import java.time.YearMonth
 import java.time.format.TextStyle
 import java.util.Locale
 
-/**
- * Riwayat presensi, stateless. The month picker and the filter menu open from the top bar; their
- * open state is the layout's own, since nothing outside the screen needs it.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AttendanceHistoryContent(
@@ -123,7 +119,6 @@ fun AttendanceHistoryContent(
                 onClick = { showMonthPicker = true }
             )
             Box {
-                // The funnel fills while a status narrows the list, as iOS draws it.
                 TopBarIconAction(
                     icon = if (uiState.isFiltered) R.drawable.ic_ph_funnel_fill else R.drawable.ic_ph_funnel,
                     contentDescription = "Filter Status",
@@ -215,7 +210,6 @@ fun AttendanceHistoryContent(
     }
 }
 
-/** Figma "History (download)": the month's recap as PDF, Excel or CSV, each with its file glyph. */
 @Composable
 private fun DownloadMenu(expanded: Boolean, onSelect: (AttendanceExportFormat) -> Unit, onDismiss: () -> Unit) {
     DropdownMenu(
@@ -236,11 +230,6 @@ private fun DownloadMenu(expanded: Boolean, onSelect: (AttendanceExportFormat) -
     }
 }
 
-/**
- * Figma "History (preparing)": "Menyiapkan File", the month, a determinate bar moved by the
- * download's real phases, and Batal. The Alert dialog has no slot for a bar, so it is drawn here on
- * the same surface.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ExportProgressDialog(monthLabel: String, progress: Float, onCancel: () -> Unit) {
@@ -305,8 +294,6 @@ private fun HistoryRow(row: HistoryRowUi, onOpen: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // At a large font the badge beside the date leaves the date too little room and splits it
-        // mid-word, so from 150 % on it moves under the times instead.
         val stacked = LocalDensity.current.fontScale >= STACKED_FONT_SCALE
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxxs)) {
             Text(text = row.title, style = CustomTypography.rowBody, color = TextPrimaryLight)
@@ -318,7 +305,6 @@ private fun HistoryRow(row: HistoryRowUi, onOpen: () -> Unit) {
     }
 }
 
-/** Figma "History (filter)": a menu off the funnel, "Semua" and the seven statuses. */
 @Composable
 private fun FilterMenu(
     expanded: Boolean,
@@ -350,7 +336,6 @@ private fun FilterMenu(
     }
 }
 
-/** Figma "History (month picker)": a year stepper over a 3×4 grid of month chips. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun MonthPickerSheet(selected: YearMonth, onApply: (YearMonth) -> Unit, onDismiss: () -> Unit) {
@@ -450,10 +435,6 @@ internal fun MonthPickerContent(selected: YearMonth, onApply: (YearMonth) -> Uni
     }
 }
 
-/**
- * Figma "History (empty)": an icon, a title and why, centred. A failed load wears the warning glyph
- * and offers Coba Lagi, as iOS's error state does.
- */
 @Composable
 private fun EmptyState(
     title: String,
@@ -483,7 +464,6 @@ private fun EmptyState(
     }
 }
 
-/** The list's shape in grey while the month loads, as the attendance skeleton draws a card. */
 @Composable
 private fun HistorySkeleton() {
     Column(
@@ -515,7 +495,6 @@ private fun HistorySkeleton() {
 private const val MONTHS_PER_ROW = 4
 private const val PROGRESS_FILL_MILLIS = 350
 private val DIALOG_WIDTH = 312.dp
-/** Figma "History (empty)": the calendar glyph at 48. */
 private val EMPTY_ICON_SIZE = 48.dp
 private const val STACKED_FONT_SCALE = 1.5f
 private const val SKELETON_ROWS = 6

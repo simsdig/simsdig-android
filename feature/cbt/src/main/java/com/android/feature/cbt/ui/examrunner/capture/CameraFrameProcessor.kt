@@ -4,13 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import java.io.ByteArrayOutputStream
 
-/**
- * Rotates [source] upright by [rotationDegrees] (CameraX hands back an unrotated buffer plus the
- * sensor rotation as metadata), center-crops to a 720p 16:9 landscape frame, and JPEG-encodes at
- * as high a quality as fits under [MAX_JPEG_BYTES] — the server does its own lossy compression
- * before storing, per `POST /exam-attempts/{attemptId}/camera`'s "near-lossless, high quality"
- * contract. Recycles every intermediate bitmap, including [source].
- */
+/** Recycles every intermediate bitmap, including [source]. CameraX hands back an unrotated buffer plus rotation metadata. */
 internal fun cropAndEncodeCameraFrame(source: Bitmap, rotationDegrees: Int): ByteArray {
     val upright = if (rotationDegrees == 0) {
         source
@@ -46,8 +40,6 @@ internal fun cropAndEncodeCameraFrame(source: Bitmap, rotationDegrees: Int): Byt
     }
 }
 
-/** Extracts the largest centered 16:9 region from [bitmap], regardless of its own orientation —
- *  a portrait phone selfie yields a landscape band across its full width. */
 private fun centerCropTo16x9(bitmap: Bitmap): Bitmap {
     val targetRatio = TARGET_WIDTH.toFloat() / TARGET_HEIGHT
     val currentRatio = bitmap.width.toFloat() / bitmap.height
@@ -69,5 +61,4 @@ private const val TARGET_WIDTH = 1280
 private const val TARGET_HEIGHT = 720
 private const val JPEG_QUALITY_START = 92
 
-// A safety margin under the API's hard 4MB cap — 720p JPEGs land far below this in practice.
 private const val MAX_JPEG_BYTES = 3_800_000

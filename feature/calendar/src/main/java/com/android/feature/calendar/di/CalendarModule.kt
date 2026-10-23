@@ -17,7 +17,6 @@ import org.koin.dsl.module
 import retrofit2.Retrofit
 
 val calendarModule = module {
-    // Reuse the shared Retrofit (built in :core:network) via the named qualifier.
     single { get<Retrofit>(qualifier = named("retrofit")).create(CalendarApiService::class.java) }
 
     single<CalendarRepository> { CalendarRepositoryImpl(apiService = get()) }

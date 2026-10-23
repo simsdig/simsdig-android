@@ -46,11 +46,6 @@ import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 
-/**
- * Avatar bulat pada header Beranda. Tap membuka dropdown "Akun Saya" + keluar aplikasi.
- * Dipakai ulang oleh header penuh [TopBarHome] dan [StickyBarHome] agar logika avatar &
- * dropdown tidak terduplikasi. Foreground dirancang untuk latar gradient (putih).
- */
 @Composable
 fun HomeProfileButton(
     userName: String,
@@ -130,16 +125,6 @@ fun HomeProfileButton(
     }
 }
 
-/**
- * Lonceng pada header Beranda. Sekarang hanya sebuah tombol: tap membuka layar Notifikasi
- * (`Screen.NotificationList`) di atas bottom bar, bukan lagi dropdown yang menempel di ikonnya.
- * Daftar notifikasi butuh gulir, tarik-untuk-muat-ulang, dan dialog konfirmasi — tiga hal yang
- * tidak bisa hidup di dalam popup (AND-137).
- *
- * [unreadCount] datang dari `meta.unreadCount` milik server — bukan dari baris yang termuat, karena
- * yang belum dibaca bisa saja ada di halaman berikutnya. Nol berarti tidak ada lencana sama sekali:
- * titik merah yang selalu menyala membuat lonceng berhenti bermakna.
- */
 @Composable
 fun HomeNotificationButton(
     unreadCount: Int,
@@ -149,8 +134,6 @@ fun HomeNotificationButton(
     iconTint: Color = Color.White,
     containerColor: Color = Color.White.copy(alpha = 0.15f)
 ) {
-    // Lencana diletakkan di luar kotak yang di-clip bundar: di dalamnya, cincinnya ikut terpotong
-    // tepi tombol di sudut kanan atas. Tombolnya sendiri tetap bundar, termasuk ripple-nya.
     Box(modifier = modifier.size(size)) {
         Box(
             modifier = Modifier
@@ -173,9 +156,6 @@ fun HomeNotificationButton(
         }
 
         if (unreadCount > 0) {
-            // Cincin sewarna ikon memisahkan lencana dari lonceng di belakangnya. Bentuk dan
-            // angkanya diurus NotificationCountBadge; cincin ini milik lonceng, bukan lencana.
-            // Cincin 1,5dp: satu digit jadi ±17dp termasuk cincin, di samping ikon 22dp (SG-60).
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -190,13 +170,6 @@ fun HomeNotificationButton(
         }
     }
 }
-
-// ============================================================================
-// Previews for the bell, in the two shapes the header uses it: the 44dp paper button of the full
-// header and the 40dp translucent one of the sticky bar. What to look at is the badge against the
-// icon — a small marker on the corner, its ring clear of the bell's stroke — at the default font
-// scale and with the system font enlarged.
-// ============================================================================
 
 @Composable
 private fun BellRow() {

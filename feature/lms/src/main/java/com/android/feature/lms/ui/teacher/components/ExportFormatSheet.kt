@@ -38,7 +38,6 @@ import com.android.core.designsystem.theme.Info
 import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextSecondaryLight
 
-/** Sheet to pick the export format before downloading a Progres/Nilai report. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExportFormatSheet(
@@ -92,8 +91,7 @@ private fun ExportOption(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            // Paper, not `background` — the latter is transparent in dark mode so the root
-            // gradient showed straight through what is supposed to be an opaque card.
+            // Paper, not `background`: that is transparent in dark mode and the gradient shows through.
             .background(BackgroundPaperLight)
             .border(1.dp, DividerLight, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)

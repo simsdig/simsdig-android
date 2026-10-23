@@ -31,7 +31,6 @@ import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.lms.domain.model.CourseMember
 
-/** A student row for the Anggota tab: avatar, name, NISN/rombel. */
 @Composable
 fun MemberRow(member: CourseMember, modifier: Modifier = Modifier) {
     Surface(

@@ -115,7 +115,6 @@ fun DatePickerField(
             enabled = false
         )
 
-        // Error message
         AnimatedVisibility(visible = isError && errorMessage != null) {
             Row(
                 modifier = Modifier.padding(top = 8.dp),

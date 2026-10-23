@@ -26,7 +26,6 @@ fun NumberTextField(
     TextInputField(
         value = value,
         onValueChange = { newValue ->
-            // Only allow digits
             if (newValue.all { it.isDigit() } || newValue.isEmpty()) {
                 onValueChange(newValue)
             }

@@ -11,10 +11,8 @@ data class ClassRosterDetailUiState(
     val classDetail: ClassDetail? = null,
     val error: String? = null,
 
-    /** Roster multi-select — student ids checked for a move/unassign action. */
     val selectedStudentIds: Set<String> = emptySet(),
 
-    // ---- Tambah Siswa (assign) sheet ----
     val showAssignSheet: Boolean = false,
     val availableStudentsLoading: Boolean = false,
     val availableStudents: List<AvailableStudent> = emptyList(),
@@ -22,7 +20,6 @@ data class ClassRosterDetailUiState(
     val selectedAvailableStudentIds: Set<String> = emptySet(),
     val assigning: Boolean = false,
 
-    // ---- Pindahkan (move) sheet ----
     val showMoveSheet: Boolean = false,
     val moveTargetClassesLoading: Boolean = false,
     val moveTargetClasses: List<SchoolClass> = emptyList(),
@@ -30,7 +27,6 @@ data class ClassRosterDetailUiState(
     val selectedTargetClassId: String? = null,
     val moving: Boolean = false,
 
-    // ---- Keluarkan (unassign) dialog ----
     val showUnassignDialog: Boolean = false,
     val unassignStatus: UnassignStudentStatus? = null,
     val unassigning: Boolean = false,
@@ -40,10 +36,6 @@ data class ClassRosterDetailUiState(
     val showError: Boolean get() = !loading && error != null && classDetail == null
     val hasSelection: Boolean get() = selectedStudentIds.isNotEmpty()
 
-    /**
-     * [availableStudents] is fetched once (unfiltered) per sheet open; the backend's own `search`
-     * only matches by name, so name/NISN/NIPD filtering happens here, client-side, instead.
-     */
     val visibleAvailableStudents: List<AvailableStudent>
         get() = availableStudentsQuery.trim().let { query ->
             if (query.isBlank()) {
@@ -58,7 +50,6 @@ data class ClassRosterDetailUiState(
         }
 }
 
-/** One-off UI effects. User intents are plain public functions on the ViewModel. */
 sealed interface ClassRosterDetailEffect {
     data class ShowToast(val message: String) : ClassRosterDetailEffect
 }

@@ -10,7 +10,6 @@ import java.io.File
 import java.time.Instant
 import java.time.YearMonth
 
-/** The three files the history's download menu offers (Figma "History (download)"), in its order. */
 enum class AttendanceExportFormat(
     val label: String,
     val extension: String,
@@ -21,24 +20,14 @@ enum class AttendanceExportFormat(
     XLSX("Excel", "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", R.drawable.ic_ph_file_xls),
     CSV("CSV", "csv", "text/csv", R.drawable.ic_ph_file_csv);
 
-    /**
-     * The web's name for the same file, `presensi_saya_<from>_<to>`, from the month asked for rather
-     * than from the answer, so nothing the server sends ends up in a path.
-     */
     fun fileName(month: YearMonth): String = "presensi_saya_${month.atDay(1)}_${month.atEndOfMonth()}.$extension"
 }
 
-/** Lays a month out as a file on the phone. Swapped in tests, which have no PdfDocument or cache folder. */
 fun interface AttendanceExportWriter {
-    /** Blocking work: called off the main thread. */
     fun write(format: AttendanceExportFormat, month: YearMonth, export: AttendancePersonalExport): File
 }
 
-/**
- * Writes the file into the cache folder `:app`'s FileProvider already shares (`file_paths.xml` maps
- * the whole of it), replacing the last download of the same name, so the folder never holds more
- * than one copy of each month and format.
- */
+/** Writes into the cache folder `:app`'s FileProvider shares, replacing the last download of the same name. */
 class AttendanceExportFileWriter(private val context: Context) : AttendanceExportWriter {
 
     override fun write(format: AttendanceExportFormat, month: YearMonth, export: AttendancePersonalExport): File {
@@ -56,7 +45,6 @@ class AttendanceExportFileWriter(private val context: Context) : AttendanceExpor
     }
 }
 
-/** Hands a written download to the share sheet, as iOS hands it to its own. */
 fun shareAttendanceExport(context: Context, file: File, format: AttendanceExportFormat) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val intent = Intent(Intent.ACTION_SEND).apply {

@@ -72,16 +72,6 @@ import com.android.feature.attendance.R
 import java.io.File
 import java.util.concurrent.Executor
 
-/**
- * Figma "Camera sheet": the photo a schedule requires, taken inside the attendance screen.
- *
- * Live, the viewfinder carries a face guide, the shutter and the camera switch, and the button
- * below stays off — there is nothing to send. Once a shot is taken it shows in place with an
- * "Ulangi" pill, and the button sends the punch with it.
- *
- * @param photo the captured photo, or null while the viewfinder is live.
- * @param onCaptured the shot as a JPEG file, already upright and unmirrored in its EXIF.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PhotoCaptureSheet(
@@ -118,7 +108,6 @@ internal fun PhotoCaptureSheet(
     }
 }
 
-/** The sheet's body, stateless: the previews hand it a blank viewfinder. */
 @Composable
 internal fun PhotoCaptureContent(
     title: String,
@@ -176,7 +165,6 @@ internal fun PhotoCaptureContent(
     }
 }
 
-/** The gradient bar along the camera's bottom edge: shutter and switch live, "Ulangi" after a shot. */
 @Composable
 private fun CameraControls(
     isPreview: Boolean,
@@ -253,10 +241,6 @@ private fun CameraControls(
     }
 }
 
-/**
- * The dashed face-and-shoulders outline, scaled from the design's 380dp box so it keeps its place
- * on any width.
- */
 @Composable
 private fun FaceGuide(modifier: Modifier) {
     val stroke = WhiteNeutral
@@ -283,7 +267,6 @@ private fun FaceGuide(modifier: Modifier) {
     )
 }
 
-/** The live CameraX session behind the viewfinder, and the shutter that writes a frame to disk. */
 internal class CameraCapture {
     var lensFacing by mutableIntStateOf(CameraSelector.LENS_FACING_FRONT)
         private set
@@ -304,7 +287,6 @@ internal class CameraCapture {
         val dir = cacheDir ?: return onFailed()
         val file = File.createTempFile("attendance_", ".jpg", dir)
         val metadata = ImageCapture.Metadata().apply {
-            // A selfie is saved as the viewfinder showed it, not as the sensor sees it.
             isReversedHorizontal = lensFacing == CameraSelector.LENS_FACING_FRONT
         }
         val options = ImageCapture.OutputFileOptions.Builder(file).setMetadata(metadata).build()
@@ -335,8 +317,6 @@ private fun BoxScope.CameraViewfinder(camera: CameraCapture) {
     val previewView = remember {
         PreviewView(context).apply {
             scaleType = PreviewView.ScaleType.FILL_CENTER
-            // A TextureView rather than the default SurfaceView: a SurfaceView draws in its own
-            // window and ignores the box's rounded clip, leaving square corners on the viewfinder.
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
         }
     }

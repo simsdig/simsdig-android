@@ -37,15 +37,7 @@ class ExtracurricularRepositoryImpl(
     private val cached = SessionScopedValue<List<Extracurricular>>(2 * 60 * 1000L) // 2 minutes
     private val cachedMemberships = SessionScopedValue<List<ExtracurricularMembership>>(2 * 60 * 1000L)
 
-    /**
-     * One screen, two server surfaces, and the app has to pick.
-     *
-     * `submit:extracurricular` opens the student catalogue (`browse`), `own:extracurricular` opens
-     * the advisor's own clubs — and the two are independent checkboxes, so a pembina may hold both.
-     * Picking by permission rather than by probing for a 403 is what makes that case work: browse
-     * answers such a user perfectly well, and its projection has no `advisorId`, so a screen that
-     * settled for the first 200 it got would leave them unable to manage the club they advise.
-     */
+    /** Picked by permission, not by probing for a 403: a pembina holding both would get browse's 200, which has no advisorId, and could not manage the club. */
     private suspend fun canBrowseCatalogue(): Boolean =
         ability().canExactly(AccessCatalog.submitExtracurricular)
 
@@ -61,14 +53,9 @@ class ExtracurricularRepositoryImpl(
             val advisor = isAdvisor()
             val browses = canBrowseCatalogue()
 
-            // A pembina's own list is the only place their DRAFT clubs appear — the catalogue is
-            // PUBLISHED-only — so someone who is both a pembina and a joiner is shown both, their
-            // own clubs first. Everyone else reads exactly one of the two.
             val advisorClubs = if (advisor) fetchList { apiService.getExtracurriculars() } else null
             val catalogue = if (browses || !advisor) fetchList { apiService.getBrowse() } else null
 
-            // Neither permission resolved to a usable answer: report the failure that happened
-            // rather than an empty screen. The catalogue's is the more likely to be meaningful.
             val failure = listOfNotNull(catalogue, advisorClubs).firstOrNull { it is Resource.Error }
             val lists = listOfNotNull(advisorClubs, catalogue).mapNotNull { (it as? Resource.Success)?.data }
             if (lists.isEmpty()) {
@@ -108,10 +95,6 @@ class ExtracurricularRepositoryImpl(
 
     override suspend fun getExtracurricularDetail(slug: String, id: String?): Resource<ExtracurricularDetail> {
         return try {
-            // The club's own record first for a pembina, because it is the only projection that
-            // says who advises the club — without it the management screen is unreachable even for
-            // the person it belongs to. A 403 here means they advise some *other* club, so the
-            // student page is still the right answer and the fall-through covers it.
             val clubId = id?.takeIf { it.isNotBlank() }
             val record = if (clubId != null && isAdvisor()) {
                 retryWithBackoff { apiService.getExtracurricularById(clubId) }
@@ -121,8 +104,6 @@ class ExtracurricularRepositoryImpl(
             val response = when {
                 record != null && record.isSuccessful -> record
                 else -> retryWithBackoff { apiService.getBrowseDetail(slug) }
-                    // The reverse fallback still matters when the id arrived without the ability
-                    // having resolved yet.
                     .let { browse ->
                         if (browse.code() == 403 && clubId != null && record == null) {
                             retryWithBackoff { apiService.getExtracurricularById(clubId) }
@@ -160,10 +141,9 @@ class ExtracurricularRepositoryImpl(
     }
 
     override suspend fun join(id: String): Resource<JoinOutcome> {
-        // No retry: POST must not be blindly re-sent (would risk duplicate submissions).
+        // No retry: POST must not be blindly re-sent (duplicate submissions).
         return try {
             val response = apiService.join(id)
-            // Whatever the outcome, the membership list we hold is now stale.
             cachedMemberships.clear()
             when (response.code()) {
                 200, 201 -> {
@@ -186,11 +166,6 @@ class ExtracurricularRepositoryImpl(
         }
     }
 
-    /**
-     * `GET api/extracurriculars/me` — the caller's own memberships. Gated on the same
-     * `submit:extracurricular` a student needs to join, so this is readable by exactly the
-     * users whose membership the UI has to show.
-     */
     override suspend fun getMyMemberships(forceRefresh: Boolean): Resource<List<ExtracurricularMembership>> {
         if (!forceRefresh) {
             cachedMemberships.get()?.let { return Resource.Success(it) }
@@ -225,17 +200,12 @@ class ExtracurricularRepositoryImpl(
     }
 
     override suspend fun getMembershipStatus(id: String): Resource<ExtracurricularMembership?> =
-        // Always fresh: the detail screen reads this right after a join, and a cached list
-        // would still say "not a member".
         when (val result = getMyMemberships(forceRefresh = true)) {
             is Resource.Success -> Resource.Success(
                 result.data.orEmpty().firstOrNull { it.extracurricularId == id }
             )
             else -> Resource.Error(result.message ?: ExtracurricularErrors.UNEXPECTED_ERROR)
         }
-
-
-    // ---------- Advisor ----------
 
     override suspend fun getManagedClub(id: String): Resource<ExtracurricularDetail> = safeCall {
         val response = retryWithBackoff { apiService.getExtracurricularById(id) }
@@ -281,9 +251,7 @@ class ExtracurricularRepositoryImpl(
         apiService.updateMember(
             id = clubId,
             memberId = memberId,
-            // The server validates an edit with the same schema as an add, so the identity has to
-            // ride along untouched — `userId` for a member with an account, the free-text `name`
-            // for one without. Sending neither fails validation even though neither is changing.
+            // The identity (userId or name) rides along untouched: the edit schema equals the add schema.
             payload = MemberPayload(
                 userId = member.userId,
                 name = if (member.userId == null) member.name else null,
@@ -337,7 +305,7 @@ class ExtracurricularRepositoryImpl(
             whatsappUrl = patch(draft.whatsappUrl, before.whatsappUrl),
             youtubeUrl = patch(draft.youtubeUrl, before.youtubeUrl),
             facebookUrl = patch(draft.facebookUrl, before.facebookUrl),
-            // Each list is replaced whole by the server, so an untouched one is left out entirely.
+            // The server replaces each list whole, so an untouched one is left out.
             schedules = draft.schedules.takeIf { it != before.schedules }?.map {
                 ExtracurricularSchedulePayload(
                     dayOfWeek = it.dayOfWeek,
@@ -361,28 +329,15 @@ class ExtracurricularRepositoryImpl(
         val result = apiService.updateExtracurricular(id = clubId, payload = payload)
             .asUnit(notFound = ExtracurricularErrors.NOT_FOUND)
 
-        // The cards on the list carry the title, the banner and the schedules, so they are stale
-        // whichever of those moved.
         if (result is Resource.Success) cached.clear()
         result
     }
 
-    /**
-     * Absent when unchanged, an explicit null when cleared, the value when set. The server reads
-     * all three differently, and a plain nullable string could only ever say two of them.
-     */
+    /** Absent when unchanged, explicit null when cleared, the value when set. */
     private fun patch(now: String?, before: String?): Patchable<String> =
         if (now == before) Patchable.Unset else Patchable.ofNullable(now)
 
-    /**
-     * Collapses a write's envelope to success or the server's own message. Nothing here reads the
-     * body it returns: the screen refetches the record afterwards rather than patching one row of
-     * its own copy, so a partial view can never drift from the server's.
-     *
-     * [notFound] is what a 404 means for this particular call. It is not always the member: the
-     * add-member and edit-club routes name no member at all, and their 404 is the club failing to
-     * load before the permission check even runs.
-     */
+    /** [notFound] differs per call: for add-member and edit-club a 404 is the club failing to load, not the member. */
     private fun Response<*>.asUnit(
         notFound: String = ExtracurricularErrors.MEMBER_NOT_FOUND,
     ): Resource<Unit> = when {
@@ -393,7 +348,6 @@ class ExtracurricularRepositoryImpl(
         else -> Resource.Error(ExtracurricularErrors.httpErrorWithDetail(code(), errorBody()?.string()))
     }
 
-    /** The catch ladder every call in this class shares, so each one states only its own logic. */
     private suspend inline fun <T> safeCall(block: () -> Resource<T>): Resource<T> = try {
         block()
     } catch (e: IOException) {

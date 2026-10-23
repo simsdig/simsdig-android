@@ -32,7 +32,6 @@ class LetterDetailViewModel(
         observeDeleteAccess()
     }
 
-    /** The trash action only exists for a `manage:letter` holder (`manage:all` included). */
     private fun observeDeleteAccess() {
         viewModelScope.launch {
             sessionRepository.getAbilityFlow().collect { ability ->

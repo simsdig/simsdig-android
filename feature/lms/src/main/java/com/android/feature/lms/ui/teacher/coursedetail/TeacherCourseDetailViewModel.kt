@@ -54,7 +54,6 @@ class TeacherCourseDetailViewModel(
 
     fun back() = _effect.trySend(TeacherCourseDetailEffect.NavigateBack)
 
-    /** Called after returning from the settings screen with an edit/archive/restore applied — the in-memory header snapshot is now stale. */
     fun reloadHeader() = loadHeader()
 
     fun selectTab(tab: TeacherCourseTab) {
@@ -62,15 +61,12 @@ class TeacherCourseDetailViewModel(
         when (tab) {
             TeacherCourseTab.SUMMARY -> Unit
             TeacherCourseTab.MEMBERS -> if (!_uiState.value.members.loaded) loadMembers()
-            // Pembelajaran needs all four lists merged, so all load together the first time.
             TeacherCourseTab.MATERIALS -> {
                 if (!_uiState.value.topics.loaded) loadTopics()
                 if (!_uiState.value.materials.loaded) loadMaterials()
                 if (!_uiState.value.assignments.loaded) loadAssignments()
                 if (!_uiState.value.quizzes.loaded) loadQuizzes()
             }
-            // Nilai now surfaces the learning-progress breakdown above the gradebook, so both
-            // data sources load together the first time this tab is opened.
             TeacherCourseTab.GRADES -> {
                 if (!_uiState.value.gradebook.loaded) loadGradebook()
                 if (!_uiState.value.progress.loaded) loadProgress()
@@ -78,12 +74,7 @@ class TeacherCourseDetailViewModel(
         }
     }
 
-    /**
-     * Pull-to-refresh: reload whatever the current tab shows. `isRefreshing` clears itself once the
-     * first of those reloads reports a non-loading result (mirrors the student `CourseDetailViewModel`'s
-     * pattern) — with multiple loaders in flight for one tab (Pembelajaran/Nilai), the spinner can
-     * disappear slightly before the slowest of them actually finishes; a minor, accepted quirk.
-     */
+    // `isRefreshing` clears on the first finished loader, so the spinner may stop before the slowest.
     fun refresh() {
         _uiState.update { it.copy(isRefreshing = true) }
         when (_uiState.value.selectedTab) {
@@ -129,13 +120,7 @@ class TeacherCourseDetailViewModel(
         }
     }
 
-    /**
-     * Persist a drag-reorder within one section: optimistically renumbers every item in [section]
-     * to its new position, then PATCHes. Cross-section moves go through [moveClasswork] instead — it
-     * needs both sections' items renumbered as one atomic operation. On failure this reverts to the
-     * materials/assignments snapshot from just before the drag — the server never returns updated
-     * rows (`result: null`), so there is nothing to reconcile on success.
-     */
+    // Optimistic; reverts to the pre-drag snapshot on failure (the server returns no rows to reconcile).
     fun reorderSection(section: ClassworkSection, newOrder: List<ClassworkItem>) {
         val previousMaterials = _uiState.value.materials
         val previousAssignments = _uiState.value.assignments
@@ -181,16 +166,8 @@ class TeacherCourseDetailViewModel(
         }
     }
 
-    /**
-     * Persist a cross-topic drag: [item] leaves [from] and lands in [to] (at the front if
-     * [toFront], else the back). Unlike [reorderSection] this touches TWO sections' worth of items
-     * at once, so both the optimistic state update and the PATCH payload are built here as ONE
-     * atomic operation — not two sequential [reorderSection] calls. Two independent calls used to
-     * be how this worked, each with its own revert-on-error snapshot; an error reverting just the
-     * "remove from source" half could undo the move even after the "add to destination" half had
-     * already succeeded, and a source topic left empty by the move sent a payload with zero entries
-     * for it. Reverts to the pre-drag snapshot on failure, same as [reorderSection].
-     */
+    // One atomic update and payload for both sections: two [reorderSection] calls could revert only half
+    // of a move on error.
     fun moveClasswork(item: ClassworkItem, from: ClassworkSection, to: ClassworkSection, toFront: Boolean) {
         val previousMaterials = _uiState.value.materials
         val previousAssignments = _uiState.value.assignments
@@ -251,19 +228,13 @@ class TeacherCourseDetailViewModel(
         is ClassworkItem.QuizWork -> ReorderClassworkEntry(ClassworkKind.QUIZ, quiz.id, order, topicId)
     }
 
-    /** Opens the "Pindah ke topik lain" sheet for [item], remembering which section it's leaving. */
     fun requestMoveToTopic(item: ClassworkItem, from: ClassworkSection) {
         _uiState.update { it.copy(moveSheetTarget = MoveClassworkTarget(item, from)) }
     }
 
     fun dismissMoveSheet() = _uiState.update { it.copy(moveSheetTarget = null) }
 
-    /**
-     * Commits the sheet's chosen destination topic via [moveClasswork] — the same atomic
-     * persistence path the (unreliable) drag hand-off used. [topicId] may name a topic that
-     * currently has zero items, in which case it has no [ClassworkSection] yet; an empty one is
-     * synthesized here so [moveClasswork] still has somewhere to append the item.
-     */
+    // A topic with zero items has no ClassworkSection yet, so an empty one is synthesized below.
     fun confirmMoveToTopic(topicId: String, title: String) {
         val target = _uiState.value.moveSheetTarget ?: return
         dismissMoveSheet()
@@ -272,12 +243,7 @@ class TeacherCourseDetailViewModel(
         moveClasswork(target.item, target.from, to, toFront = false)
     }
 
-    /**
-     * Persist a drag-reorder of the topics themselves (the "untopiced" bucket never takes part —
-     * it isn't a real topic): optimistically renumbers every topic to its new position, then
-     * PATCHes the same reorder endpoint with `TOPIC` entries (order only, topicId ignored
-     * server-side for these). Reverts to the pre-drag topic snapshot on failure.
-     */
+    // TOPIC entries carry order only; the server ignores topicId for them.
     fun reorderSections(newOrder: List<ClassworkSection>) {
         val previousTopics = _uiState.value.topics
         val orderById = newOrder.withIndex().associate { (index, section) -> section.id to index }

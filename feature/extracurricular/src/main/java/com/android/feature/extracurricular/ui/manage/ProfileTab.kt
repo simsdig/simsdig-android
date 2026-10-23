@@ -47,10 +47,6 @@ import com.android.feature.extracurricular.domain.model.ExtracurricularDraft
 import com.android.feature.extracurricular.ui.components.HtmlText
 import com.android.feature.extracurricular.ui.components.SectionTitle
 
-/**
- * The club record itself. Everything here is a plain field except the three rich-text blocks,
- * which are shown and not edited — see [ExtracurricularDraft].
- */
 @Composable
 fun ProfileTab(
     uiState: ExtracurricularManageUiState,
@@ -93,9 +89,6 @@ fun ProfileTab(
             }
         }
 
-        // Read-only, and the reason is worth stating on screen: these are stored as rich text and
-        // this app has no editor for it, so silently offering a plain-text box would flatten
-        // whatever formatting was written on the web.
         val club = uiState.club
         if (club != null) {
             val texts = listOfNotNull(

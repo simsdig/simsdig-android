@@ -25,10 +25,6 @@ import com.android.core.designsystem.theme.Warning
 import com.android.core.designsystem.theme.WhiteNeutral
 import com.android.feature.announcement.R
 
-/**
- * Solid category pill designed to sit on top of cover imagery (readable over photos)
- * as well as on light surfaces.
- */
 @Composable
 fun CategoryBadge(
     name: String,
@@ -52,7 +48,6 @@ fun CategoryBadge(
     }
 }
 
-/** Small "Disematkan" (pinned) indicator with the warm accent color. */
 @Composable
 fun PinnedBadge(
     modifier: Modifier = Modifier
@@ -81,7 +76,6 @@ fun PinnedBadge(
     }
 }
 
-/** Soft outlined tag chip, prefixed with '#'. */
 @Composable
 fun TagChip(
     name: String,

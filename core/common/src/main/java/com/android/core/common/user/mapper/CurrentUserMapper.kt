@@ -48,12 +48,6 @@ object CurrentUserMapper {
         )
     }
 
-    /**
-     * Maps a parsed [Profile] on its own, for callers that read the same `{ user, type, profile }`
-     * shape from an endpoint other than `/api/users/me` — the admin directory reads it from
-     * `GET /api/users/{userId}` and from the role-scoped detail endpoints. A null profile (an
-     * account with no role profile attached) becomes [UserProfile.General].
-     */
     fun toDomainProfile(profile: Profile?): UserProfile = profile?.toUserProfile() ?: UserProfile.General
 
     private fun Profile.toUserProfile(): UserProfile {

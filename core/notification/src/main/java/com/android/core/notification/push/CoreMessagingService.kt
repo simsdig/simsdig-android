@@ -8,11 +8,8 @@ import kotlinx.coroutines.runBlocking
 import org.koin.android.ext.android.inject
 
 /**
- * Receives the two things FCM delivers into the app process: a rotated registration token, and a
- * message that arrived while the app was in the foreground.
- *
- * A background or cold-start delivery never reaches here — the SDK draws the `notification` block
- * itself and the tap arrives as a launcher Intent, which [PushPayload.fromIntent] reads instead.
+ * Receives a rotated token and foreground messages. Background and cold-start deliveries never reach here:
+ * the SDK draws the notification and the tap arrives as a launcher Intent ([PushPayload.fromIntent]).
  */
 class CoreMessagingService : FirebaseMessagingService() {
 
@@ -20,12 +17,8 @@ class CoreMessagingService : FirebaseMessagingService() {
     private val presenter: PushNotificationPresenter by inject()
 
     /**
-     * A rotation while signed in must **replace** the session's row, not add a second — which is
-     * what the plain registration call already does server-side (it deletes on both the token and
-     * the session before inserting), so there is nothing special to do beyond re-registering.
-     *
-     * [runBlocking] is deliberate: this callback already runs off the main thread, and the service
-     * may be torn down as soon as it returns, so a fire-and-forget launch would race the POST.
+     * A rotation replaces the session's row server-side, so re-registering is enough.
+     * [runBlocking] is deliberate: the service may be torn down on return, so a fire-and-forget launch would race the POST.
      */
     override fun onNewToken(token: String) {
         Log.d(TAG, "FCM token rotated")
@@ -40,8 +33,6 @@ class CoreMessagingService : FirebaseMessagingService() {
         }
         presenter.show(push)
 
-        // The row is already in the inbox server-side by the time FCM delivers this, so the bell
-        // only needs telling that re-reading is now worthwhile.
         PushInboxEvent.emit()
     }
 

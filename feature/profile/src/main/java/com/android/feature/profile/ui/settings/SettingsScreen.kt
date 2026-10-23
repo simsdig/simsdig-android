@@ -20,12 +20,6 @@ import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.feature.profile.ui.components.ThemeSettingItem
 import com.android.feature.profile.ui.components.TopBarGeneral
 
-/**
- * "Pengaturan" — reached from the gear in [com.android.feature.profile.ui.components.TopBarProfile].
- *
- * Stateless by design: the theme mode and its setter come from the profile tab's ViewModel, so this
- * screen needs no ViewModel of its own.
- */
 @Composable
 fun SettingsScreen(
     themeMode: ThemeMode,

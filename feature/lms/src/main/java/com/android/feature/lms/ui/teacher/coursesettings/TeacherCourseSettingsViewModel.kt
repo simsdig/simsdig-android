@@ -24,10 +24,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/** Description max length mirrors the backend `PATCH /courses/{id}` schema (`description` maxLength 2000). */
+// Mirrors the backend PATCH /courses/{id} schema (description maxLength 2000).
 private const val MAX_DESCRIPTION_LENGTH = 2000
 
-/** Cover images only — a subset of the presigned `fileType` enum the backend accepts for `type = COURSE`. */
 private val ALLOWED_COVER_MIME_TYPES = setOf("image/jpeg", "image/png", "image/webp")
 
 class TeacherCourseSettingsViewModel(
@@ -85,9 +84,8 @@ class TeacherCourseSettingsViewModel(
                         }
                         val uploaded = uploadToStorage(uploadUrl, bytes, normalized)
                         if (uploaded) {
-                            // The presigned previewUrl now requires session auth (CR-485) and Coil's
-                            // default loader isn't authenticated, so show the locally-picked image
-                            // instead of round-tripping to the network for this pending preview.
+                            // previewUrl needs session auth (CR-485) and Coil's default loader has none,
+                            // so preview the locally picked image.
                             _uiState.update {
                                 it.copy(
                                     isUploadingCover = false,

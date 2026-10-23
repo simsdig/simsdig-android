@@ -33,17 +33,11 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 /**
- * Backend cap for `limit` on every paginated list route (`PaginationQuerySchema`); anything larger
- * is a 400. Sent explicitly because the server default is `10` — a rombel carries 12–16 mapel, so
- * an unparameterised `GET /courses` silently drops the tail. The LMS lists filter in memory and are
- * bounded by a class's timetable, so one maxed-out page replaces a load-more flow.
+ * Backend cap for `limit` (larger is a 400). Always sent: the server default is 10, and a rombel
+ * carries 12-16 mapel, so an unparameterised `GET /courses` silently drops the tail.
  */
 internal const val MAX_PAGE_LIMIT = 1000
 
-/**
- * LMS endpoints. Relative `api/...` paths inherit the shared base URL + bearer auth + dynamic
- * host-rewrite because the instance is created from the shared `named("retrofit")` Retrofit.
- */
 interface LmsApiService {
 
     @GET("api/courses")
@@ -55,8 +49,6 @@ interface LmsApiService {
     @GET("api/courses/{courseId}")
     suspend fun getCourseDetail(@Path("courseId") courseId: String): Response<LmsObjectResponse<CourseDto>>
 
-    // Returns full material objects (incl. content/attachments); material detail is picked from this
-    // list by id because the backend exposes no single-material GET.
     @GET("api/courses/{courseId}/materials")
     suspend fun getCourseMaterials(@Path("courseId") courseId: String): Response<LmsListResponse<MaterialDto>>
 
@@ -67,12 +59,9 @@ interface LmsApiService {
     @GET("api/courses/{courseId}/assignments")
     suspend fun getCourseAssignments(@Path("courseId") courseId: String): Response<LmsListResponse<AssignmentDto>>
 
-    // Titles + order for the classwork topicId groups (materials/assignments carry topicId only).
     @GET("api/courses/{courseId}/topics")
     suspend fun getCourseTopics(@Path("courseId") courseId: String): Response<LmsListResponse<TopicDto>>
 
-    // Teacher-only (own:course/manage:course). Always returns result:null on success — pure
-    // optimistic-update-with-revert-on-failure, nothing to reconcile.
     @PATCH("api/courses/{courseId}/classwork/reorder")
     suspend fun reorderClasswork(
         @Path("courseId") courseId: String,
@@ -82,13 +71,9 @@ interface LmsApiService {
     @GET("api/assignments/{assignmentId}")
     suspend fun getAssignmentDetail(@Path("assignmentId") assignmentId: String): Response<LmsObjectResponse<AssignmentDetailDto>>
 
-    // ---- Submission write flow ----
-
     @POST("api/presigned")
     suspend fun createPresigned(@Body body: PresignedRequestDto): Response<PresignedResponseDto>
 
-    // A student gets exactly one entry — their own submission — with `student` null. It is the only
-    // source of the student's own attachments/feedback: `assignment.mySubmission` is a summary.
     @GET("api/assignments/{assignmentId}/submissions")
     suspend fun getAssignmentSubmissions(
         @Path("assignmentId") assignmentId: String,
@@ -102,9 +87,6 @@ interface LmsApiService {
         @Body body: CreateSubmissionRequestDto,
     ): Response<LmsObjectResponse<AssignmentSubmissionDto>>
 
-    // The student's written answer. Only `textContent` is patchable, and only while the submission is
-    // DRAFT/RETURNED and its window is open — otherwise 400 (E-160003 / E-160004). Since SG-237 a
-    // RETURNED submission stays open past the deadline; a DRAFT closes there unless allowLate.
     @PATCH("api/assignment-submissions/{submissionId}")
     suspend fun updateSubmission(
         @Path("submissionId") submissionId: String,
@@ -119,37 +101,25 @@ interface LmsApiService {
         @Body body: AddAttachmentRequestDto,
     ): Response<LmsObjectResponse<AttachmentDto>>
 
-    // 204. Lives under its own top-level collection, not under the submission — the attachment id
-    // alone identifies it, and the server re-derives ownership from it.
     @DELETE("api/submission-attachments/{attachmentId}")
     suspend fun deleteSubmissionAttachment(@Path("attachmentId") attachmentId: String): Response<Unit>
 
-    // Same window as the PATCH above (E-160004 when closed). Stored LATE past the deadline, and on a
-    // resubmit after a return only when the returned hand-in was itself late.
     @POST("api/assignment-submissions/{submissionId}/submit")
     suspend fun submitSubmission(
         @Path("submissionId") submissionId: String,
     ): Response<LmsObjectResponse<AssignmentSubmissionDto>>
 
-    // Withdraw a turn-in back to DRAFT. Bodiless by contract. Server-side it is strictly narrower than
-    // submit: SUBMITTED only (never LATE/GRADED/RETURNED, E-160010) and never past `dueAt` — allowLate
-    // buys extra time to submit, not to take it back.
     @POST("api/assignment-submissions/{submissionId}/unsubmit")
     suspend fun unsubmitSubmission(
         @Path("submissionId") submissionId: String,
     ): Response<LmsObjectResponse<AssignmentSubmissionDto>>
 
-    // ---- Quiz (kuis) ----
-
-    // Visible to enrolled students (submit:coursework) and course teachers (own:course) alike; a
-    // student's rows carry myAttemptCount/myLastAttempt, a teacher's carry null for both.
     @GET("api/courses/{courseId}/quizzes")
     suspend fun getCourseQuizzes(@Path("courseId") courseId: String): Response<LmsListResponse<QuizDto>>
 
     @GET("api/quizzes/{quizId}")
     suspend fun getQuizDetail(@Path("quizId") quizId: String): Response<LmsObjectResponse<QuizDto>>
 
-    // A student gets only their own attempts; a teacher gets the whole roster's.
     @GET("api/quizzes/{quizId}/attempts")
     suspend fun getQuizAttempts(@Path("quizId") quizId: String): Response<LmsListResponse<QuizAttemptDto>>
 
@@ -167,14 +137,12 @@ interface LmsApiService {
         @Path("attemptId") attemptId: String,
     ): Response<LmsObjectResponse<QuizAttemptDetailDto>>
 
-    // Upserts only the answers in the body (dirty-only autosave); 204, no content back.
     @PATCH("api/quiz-attempts/{attemptId}")
     suspend fun saveQuizAnswers(
         @Path("attemptId") attemptId: String,
         @Body body: QuizAutosaveRequestDto,
     ): Response<Unit>
 
-    // Bodiless: it grades whatever is already stored server-side, so answers must be flushed first.
     @POST("api/quiz-attempts/{attemptId}/submit")
     suspend fun submitQuizAttempt(
         @Path("attemptId") attemptId: String,

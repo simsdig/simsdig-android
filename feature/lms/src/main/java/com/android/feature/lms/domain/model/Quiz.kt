@@ -4,7 +4,6 @@ import com.android.core.question.model.AnswerGrading
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.Question
 
-/** Mirrors the server's `AssessmentStatus` for a quiz (`quiz.status`). */
 enum class QuizStatus {
     DRAFT, PUBLISHED, CLOSED;
 
@@ -17,19 +16,11 @@ enum class QuizStatus {
     }
 }
 
-/**
- * Mirrors the server's `AttemptStatus` for a quiz attempt.
- *
- * [LOCKED]: a strict quiz's attempt reached `appSwitchLimit` (SG-245). Scored like a submit and
- * handed in; a course teacher can reopen it, which puts it back to [IN_PROGRESS].
- *
- * [UNKNOWN] stands for any status this build does not know yet, so a row the server adds a status
- * to stays on screen instead of vanishing (and taking "Mulai" back with it, as LOCKED once did).
- */
+// LOCKED: a strict quiz hit `appSwitchLimit` (SG-245); scored like a submit, a teacher can reopen it.
+// UNKNOWN keeps a row with a status this build lacks on screen, so "Mulai" does not come back.
 enum class QuizAttemptStatus {
     IN_PROGRESS, SUBMITTED, GRADED, LOCKED, UNKNOWN;
 
-    /** Handed in: counts as done in the classwork list. [UNKNOWN] is not assumed to be. */
     val isHandedIn: Boolean get() = this == SUBMITTED || this == GRADED || this == LOCKED
 
     companion object {
@@ -38,20 +29,13 @@ enum class QuizAttemptStatus {
     }
 }
 
-/** The caller's most recent attempt, as echoed inside the quiz itself (`quiz.myLastAttempt`). */
 data class QuizLastAttempt(
     val id: String,
     val status: QuizAttemptStatus,
     val totalScore: Int?,
 )
 
-/**
- * A course quiz (`quiz` schema) — the list-item shape returned by `GET /courses/{id}/quizzes` and,
- * with the same fields, by `GET /quizzes/{id}`.
- *
- * [myAttemptCount] / [myLastAttempt] are student-only: the server sends null for staff, which is why
- * both are nullable rather than defaulted to 0/absent.
- */
+// [myAttemptCount] / [myLastAttempt] are student-only: null for staff, so not defaulted.
 data class Quiz(
     val id: String,
     val courseId: String,
@@ -59,9 +43,8 @@ data class Quiz(
     val title: String,
     val descriptionHtml: String?,
     val status: QuizStatus,
-    val openAt: String?,      // ISO-8601; formatted in UI
-    val dueAt: String?,       // ISO-8601; formatted in UI
-    /** True while a PUBLISHED quiz has not reached its `openAt` yet. */
+    val openAt: String?,
+    val dueAt: String?,
     val isLocked: Boolean,
     val durationMinutes: Int?,
     val maxAttempts: Int,
@@ -73,18 +56,13 @@ data class Quiz(
     val totalPoints: Int,
     val myAttemptCount: Int?,
     val myLastAttempt: QuizLastAttempt?,
-    /** Strict mode (SG-245): starting an attempt needs the access code the teacher hands out. The
-     *  code itself never reaches a student. */
     val requiresPasscode: Boolean = false,
-    /** Strict mode: leaving the app while taking it counts toward [appSwitchLimit], and the attempt
-     *  locks at the limit. */
     val enforceIntegrity: Boolean = false,
     val appSwitchLimit: Int = 0,
-    /** A code or integrity is on. Such a quiz refuses a start that names no `surface`. */
+    /** A strict quiz refuses a start that names no `surface` (SG-245). */
     val isStrict: Boolean = false,
 )
 
-/** One row of the caller's attempt history (`quiz-attempt`, a student sees only their own). */
 data class QuizAttemptSummary(
     val id: String,
     val quizId: String,
@@ -92,20 +70,14 @@ data class QuizAttemptSummary(
     val status: QuizAttemptStatus,
     val startedAt: String?,
     val submittedAt: String?,
-    /** Normalized 0-100 score; null until graded (or while results are withheld). */
+    /** Normalized 0-100; null until graded or while results are withheld. */
     val totalScore: Int?,
-    /** Times the student left the app while the quiz enforced integrity. */
     val appSwitchCount: Int = 0,
 ) {
-    /**
-     * The score to show in the attempt list. A LOCKED attempt is scored like a submit, but its
-     * score stays hidden, as on its result screen: a teacher's reset clears it and the student
-     * carries on the same attempt.
-     */
+    // A LOCKED score stays hidden: a teacher's reset clears it and the student resumes that attempt.
     val visibleScore: Int? get() = totalScore.takeIf { status != QuizAttemptStatus.LOCKED }
 }
 
-/** The slice of the parent quiz echoed inside an attempt (`quiz-attempt-detail.quiz`). */
 data class QuizAttemptQuizRef(
     val id: String,
     val title: String,
@@ -115,18 +87,12 @@ data class QuizAttemptQuizRef(
     val showPoints: Boolean,
     val passingScore: Int?,
     val totalPoints: Int,
-    /** Strict mode: report every leave of the app and hold the lockdown while IN_PROGRESS. */
     val enforceIntegrity: Boolean = false,
     val appSwitchLimit: Int = 0,
 )
 
-/**
- * Full attempt content (`quiz-attempt-detail`), returned identically by start, get and submit.
- *
- * [questions] arrive in this attempt's server-shuffled order (per the quiz's `shuffleQuestions`) —
- * render them as-is, never re-sort by [Question.order]. [answers]/[flagged]/[grading] are all keyed
- * by [Question.id], not by the answer's own id, since that is what every screen looks up.
- */
+// [questions] are server-shuffled per attempt: never re-sort by [Question.order].
+// [answers]/[flagged]/[grading] are keyed by [Question.id], not the answer's own id.
 data class QuizAttemptDetail(
     val id: String,
     val quizId: String,
@@ -134,12 +100,10 @@ data class QuizAttemptDetail(
     val status: QuizAttemptStatus,
     val startedAt: String?,
     val submittedAt: String?,
-    /** Normalized 0-100 score; null until graded (or while results are withheld). */
     val totalScore: Int?,
     val quiz: QuizAttemptQuizRef,
     val questions: List<Question>,
     val answers: Map<String, AnswerResponse>,
-    /** Question ids the student marked for review; round-trips through autosave. */
     val flagged: Set<String>,
     val grading: Map<String, AnswerGrading>,
     val appSwitchCount: Int = 0,

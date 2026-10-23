@@ -22,7 +22,6 @@ import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.classroster.domain.model.RosterStudent
 
-/** A student row in the roster list: name, NISN/NIPD, selectable checkbox for bulk actions. */
 @Composable
 fun RosterStudentRow(
     student: RosterStudent,

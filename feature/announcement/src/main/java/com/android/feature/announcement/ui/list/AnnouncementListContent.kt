@@ -101,9 +101,7 @@ fun AnnouncementListContent(
                     }
 
                     pinned.isEmpty() && feed.isEmpty() -> {
-                        // Rendered as a LazyColumn (not a plain Box) so the empty/error state stays
-                        // scrollable — that's what lets PullToRefreshBox capture the pull gesture and
-                        // allows a refresh even when there's nothing loaded yet.
+                        // LazyColumn, not Box: PullToRefreshBox needs a scrollable child to capture the pull.
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
                             verticalArrangement = Arrangement.Center,

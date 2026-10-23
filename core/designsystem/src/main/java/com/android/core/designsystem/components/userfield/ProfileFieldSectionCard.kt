@@ -34,18 +34,6 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning
 
-/**
- * The rounded card one section of a profile editor renders into: a divided list of
- * [ProfileFieldItem]s, optionally preceded by a warning strip.
- *
- * Lifted out of `:feature:profile`'s `EditProfileContent` when the admin editor in
- * `:feature:directory` needed the same three cards. `:feature:*` may not depend on `:feature:*`
- * (`.docs/ARCHITECTURE.md`), and the alternative was a second copy of two hundred lines of card
- * chrome that would drift the first time a divider moved.
- *
- * @param notice shown above the fields in the warning colour — the address section uses it to say
- *   the cascade has changed but nothing is saved yet. Null renders no strip.
- */
 @Composable
 fun ProfileFieldSectionCard(
     fields: List<EditProfileField>,
@@ -66,15 +54,8 @@ fun ProfileFieldSectionCard(
 }
 
 /**
- * The "Data Keluarga" card: the section's own fields, then a sub-headed block per relative.
- *
- * The relatives are told apart by field-id prefix (`father_`, `mother_`, `guardian_`) rather than
- * by a separate model, which is what [com.android.core.common.user.editor.ProfileFieldBuilder]
- * emits.
- *
- * @param guardianToggle when non-null, the wali block gets a switch and collapses while it is off —
- *   a student record may simply have no wali. Pass null where there is nothing to toggle (guru and
- *   tendik carry ayah and ibu only).
+ * Relatives are told apart by field-id prefix (`father_`, `mother_`, `guardian_`), as
+ * ProfileFieldBuilder emits.
  */
 @Composable
 fun ProfileFieldFamilyCard(
@@ -155,7 +136,6 @@ fun ProfileFieldFamilyCard(
     }
 }
 
-/** The wali switch's state and callback, kept together so the card takes one nullable parameter. */
 data class GuardianToggle(val enabled: Boolean, val onToggle: () -> Unit)
 
 @Composable
@@ -235,7 +215,6 @@ private fun FieldDivider() {
 
 private val RELATIVE_PREFIXES = listOf("father_", "mother_", "guardian_")
 
-/** A read-only field is not a tap target — the card decides that once, for every caller. */
 private fun EditProfileField.clickHandler(
     onFieldClick: (EditProfileField) -> Unit,
 ): (() -> Unit)? = if (isEditable) ({ onFieldClick(this) }) else null

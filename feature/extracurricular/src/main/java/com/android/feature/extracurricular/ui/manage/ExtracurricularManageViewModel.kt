@@ -21,16 +21,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * The pembina's console for one club: the review queue, the roster, and the club record itself.
- *
- * Members are written the moment they are acted on. The record is edited as a draft and committed
- * by one save, because the server replaces every array it receives wholesale — piecemeal writes
- * would rewrite rows nobody touched.
- *
- * Every write is followed by a refetch rather than a local patch of [ExtracurricularManageUiState.club].
- * The server decides more here than the request says — a review is refused once someone else has
- * already settled the row, and saving renumbers the lists — so re-reading is what keeps the screen
- * honest.
+ * Every write is followed by a refetch, not a local patch: the server decides more than the request says and renumbers lists.
+ * The record is a draft committed by one save, because arrays are replaced wholesale.
  */
 class ExtracurricularManageViewModel(
     private val getManagedClub: GetManagedClubUseCase,
@@ -50,11 +42,7 @@ class ExtracurricularManageViewModel(
 
     private var clubId: String? = null
 
-    /**
-     * Held so a new read cancels the one before it. Every write ends in a refetch, and two writes
-     * in quick succession would otherwise race: whichever response lands last wins, which can be
-     * the older one — putting an applicant you just approved back in the queue.
-     */
+    /** Held so a new read cancels the previous one; otherwise the older response can land last and put an approved applicant back in the queue. */
     private var refreshJob: Job? = null
 
     fun load(id: String) {
@@ -76,8 +64,6 @@ class ExtracurricularManageViewModel(
         _uiState.update { it.copy(dialog = null) }
     }
 
-    // ---------- Members ----------
-
     fun onApprove(member: ExtracurricularMember) {
         val id = clubId ?: return
         val memberId = member.id ?: return
@@ -86,8 +72,7 @@ class ExtracurricularManageViewModel(
         _uiState.update { it.copy(busyMemberId = memberId) }
         viewModelScope.launch {
             val result = reviewMember(clubId = id, memberId = memberId, approve = true)
-            // Released only after the refetch, not after the write: in between, the row is still
-            // drawn as pending, and a second tap would review a row the server has already settled.
+            // Released after the refetch, not the write: meanwhile the row is drawn pending and a second tap would review a settled row.
             finish(result, success = "${member.name} disetujui")
             _uiState.update { it.copy(busyMemberId = null) }
         }
@@ -106,8 +91,6 @@ class ExtracurricularManageViewModel(
         val dialog = _uiState.value.dialog as? ManageDialog.Reject ?: return
         val memberId = dialog.member.id ?: return
         val note = dialog.note.trim()
-        // The server refuses a rejection with no reason, and it is the only thing the applicant
-        // will be shown — so the field is required here too rather than failing at the round trip.
         val noteError = when {
             note.isEmpty() -> "Alasan penolakan wajib diisi"
             note.length > FieldLimits.REVIEW_NOTE -> "Alasan maksimal ${FieldLimits.REVIEW_NOTE} karakter"
@@ -157,9 +140,6 @@ class ExtracurricularManageViewModel(
         when (val dialog = _uiState.value.dialog) {
             is ManageDialog.EditRole -> {
                 val label = dialog.draft.roleLabel.trim().takeIf { it.isNotBlank() }
-                // Blanking the field cannot reach the server: its schema accepts a non-empty string
-                // or nothing at all, so an omitted key leaves the old label standing. Saying so
-                // beats reporting a success that did not happen.
                 val error = when {
                     label == null && !dialog.member.roleLabel.isNullOrBlank() ->
                         "Sebutan tidak bisa dikosongkan dari aplikasi, hanya diganti"
@@ -229,9 +209,6 @@ class ExtracurricularManageViewModel(
         )
     }
 
-    // ---------- The club record ----------
-
-    /** Every field on the Profil tab funnels through here — the tab edits the draft directly. */
     fun onDraftChange(draft: ExtracurricularDraft) {
         _uiState.update { if (it.draft == null) it else it.copy(draft = draft) }
     }
@@ -321,13 +298,6 @@ class ExtracurricularManageViewModel(
         editDraft(closeDialog = false) { it.copy(faqs = it.faqs.removingAt(index)) }
     }
 
-    // ---------- Images ----------
-
-    /**
-     * Uploads the picked image and records the key it landed under. Nothing is saved yet: the
-     * object sits in the staging prefix until the club is saved, and expires by itself if it
-     * never is. [previewUri] is the local file, shown until the record comes back with a CDN URL.
-     */
     fun onImagePicked(
         target: ImageTarget,
         fileName: String,
@@ -370,8 +340,6 @@ class ExtracurricularManageViewModel(
         updateDialog<ManageDialog.EditProgram> { it.copy(draft = it.draft.copy(imageKey = null, imageUrl = null)) }
     }
 
-    // ---------- Saving ----------
-
     fun discardChanges() {
         val club = _uiState.value.club ?: return
         _uiState.update { it.copy(draft = ExtracurricularDraft.from(club)) }
@@ -393,15 +361,12 @@ class ExtracurricularManageViewModel(
         _uiState.update { it.copy(isSaving = true) }
         viewModelScope.launch {
             val result = updateClub(clubId = id, original = club, draft = draft)
-            // The draft has just become the record, so the refetch adopts it — the server renumbers
-            // the rows it rewrote, and this screen should be showing those. The flag outlives the
-            // write so nothing can be typed into lists that are about to be replaced.
+            // The flag outlives the write so nothing is typed into lists about to be replaced.
             finish(result, success = "Perubahan disimpan", resetDraft = true)
             _uiState.update { it.copy(isSaving = false) }
         }
     }
 
-    /** The two fields the server refuses outright, checked before the round trip rather than after. */
     private fun validate(draft: ExtracurricularDraft): String? = when {
         draft.title.trim().length < FieldLimits.TITLE_MIN -> "Judul minimal ${FieldLimits.TITLE_MIN} karakter"
         draft.title.trim().length > FieldLimits.TITLE -> "Judul maksimal ${FieldLimits.TITLE} karakter"
@@ -414,12 +379,6 @@ class ExtracurricularManageViewModel(
         else -> null
     }
 
-    // ---------- Plumbing ----------
-
-    /**
-     * Applies an edit to the draft, closing the dialog that made it. Silently does nothing before
-     * the record has loaded — there is no draft to edit until then.
-     */
     private fun editDraft(
         closeDialog: Boolean = true,
         transform: (ExtracurricularDraft) -> ExtracurricularDraft,
@@ -430,14 +389,7 @@ class ExtracurricularManageViewModel(
         }
     }
 
-    /**
-     * Re-reads the record, replacing any read still in flight.
-     *
-     * [resetDraft] says what to do with a half-finished edit. Every member write ends in a refetch
-     * too, and approving an applicant must not throw away the schedule the pembina was midway
-     * through typing — so by default an edited draft survives the reload, and only an explicit
-     * (re)load or the save that just committed it adopts the server's copy.
-     */
+    /** By default an edited draft survives the reload: approving an applicant must not discard the schedule being typed. */
     private fun refresh(resetDraft: Boolean = false) {
         val id = clubId ?: return
         refreshJob?.cancel()
@@ -450,9 +402,6 @@ class ExtracurricularManageViewModel(
 
                     is Resource.Success -> _uiState.update { state ->
                         val club = result.data ?: return@update state.copy(isLoading = false, error = null)
-                        // The draft is not adopted while a list editor is open: the dialog
-                        // addresses a row by position, and swapping the list under it would send
-                        // the edit to whatever now sits at that index.
                         val editing = state.dialog is ManageDialog.EditSchedule ||
                             state.dialog is ManageDialog.EditProgram ||
                             state.dialog is ManageDialog.EditFaq
@@ -462,17 +411,12 @@ class ExtracurricularManageViewModel(
                             club = club,
                             error = null,
                             draft = if (adopt) ExtracurricularDraft.from(club) else state.draft,
-                            // A dialog whose member is gone — already settled, or removed by
-                            // someone else — can only fail from here, so it goes with them.
                             dialog = state.dialog?.takeIf { it.survives(club) },
                         )
                     }
 
                     is Resource.Error -> {
                         _uiState.update { it.copy(isLoading = false, error = result.message) }
-                        // With nothing on screen the error card says it. With the record already
-                        // showing, a failed refetch is invisible — the write it followed reported
-                        // success and the stale row just sits there — so it has to speak up.
                         if (_uiState.value.club != null) {
                             _effect.trySend(
                                 ExtracurricularManageEffect.ShowToast(
@@ -489,10 +433,6 @@ class ExtracurricularManageViewModel(
         }
     }
 
-    /**
-     * Runs a dialog's write with the dialog held open and disabled until it answers, then closes
-     * it on success. A failure leaves the form standing so what the user typed is not thrown away.
-     */
     private fun submitDialog(
         action: suspend () -> Resource<Unit>,
         success: String,
@@ -504,19 +444,11 @@ class ExtracurricularManageViewModel(
             _uiState.update {
                 it.copy(dialog = if (result is Resource.Success) null else it.dialog)
             }
-            // The refetch may close the form itself, if the member it was about is gone.
             finish(result, success)
             _uiState.update { it.copy(isDialogSubmitting = false) }
         }
     }
 
-    /**
-     * Reports the outcome and re-reads the record, returning only once that read has landed — so a
-     * caller can keep its row disabled until the screen actually shows the result.
-     *
-     * The re-read happens whether or not the write succeeded: a failure usually means the row moved
-     * on without us, and reading is what tells the screen so.
-     */
     private suspend fun finish(result: Resource<Unit>, success: String, resetDraft: Boolean = false) {
         val landed = result is Resource.Success
         _effect.trySend(
@@ -537,13 +469,6 @@ class ExtracurricularManageViewModel(
     }
 }
 
-/**
- * Writes [value] at [index], or appends it when [index] is null (a new entry).
- *
- * An index that no longer exists is dropped rather than appended: the caller asked to *rewrite* a
- * row, and turning that into a new one would quietly duplicate an entry whose original had already
- * gone.
- */
 private fun <T> List<T>.replacingOrAdding(index: Int?, value: T): List<T> = when {
     index == null -> this + value
     index in indices -> toMutableList().also { it[index] = value }

@@ -158,9 +158,6 @@ fun TeacherCourseDetailContent(
             }
         },
     ) { padding ->
-        // Each tab owns a single LazyColumn starting with the shared cover+tab-bar header — the
-        // photo scrolls away like normal content while the tab bar sticks to the top, instead of
-        // both sitting as fixed chrome above the scrollable body.
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
             when (uiState.selectedTab) {
                 TeacherCourseTab.SUMMARY -> SummaryTab(
@@ -237,9 +234,7 @@ private fun SummaryTab(
     modifier: Modifier = Modifier,
 ) {
     PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRetry, modifier = modifier.fillMaxSize()) {
-        // Same contentPadding/verticalArrangement as the other three tabs' LazyColumns — otherwise
-        // the header (cover image + tab bar) sits at a different vertical offset on this tab than
-        // on Anggota/Progres/Nilai, and switching tabs visibly jumps the image/tab bar by a few dp.
+        // Keep padding and arrangement equal to the other tabs, or switching tabs shifts the header.
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(vertical = 4.dp),
@@ -319,8 +314,6 @@ private fun MembersTab(
     val members = tab.data.orEmpty()
     var query by rememberSaveable { mutableStateOf("") }
     var nameSort by rememberSaveable { mutableStateOf(NameSort.NONE) }
-    // Members can carry a different home class than the course's own rombel (co-taught/mixed
-    // classes), so filtering by rombel — not just searching by name — is a real, useful narrowing.
     var selectedRombel by rememberSaveable { mutableStateOf<String?>(null) }
 
     val rombelOptions = remember(members) {
@@ -408,17 +401,8 @@ private fun MembersTab(
     }
 }
 
-/** Threshold shared with [StudentProgressRow]'s own color banding — below this, a student surfaces in "Perlu Perhatian" first. */
 private const val NeedsAttentionThreshold = 30
 
-/**
- * Materi + Tugas merged into one topic-grouped list — iOS's Pembelajaran tab, teacher variant: no
- * per-row completion dot, deadlines always neutral (never "Terlambat"), and long-press drag-to-reorder
- * for the course's owner/co-teacher (`canReorder`) — both within a topic's items and, via
- * [ClassworkSectionList], across topics themselves. Rows don't navigate anywhere yet — Android has no
- * teacher-facing material/assignment detail screen (the student ones carry submission UI that doesn't
- * belong here).
- */
 @Composable
 private fun MaterialsTab(
     course: TeacherCourseDetail?,
@@ -538,15 +522,12 @@ private fun GradesTab(
     val sortedRows = remember(filtered, sort) {
         when (sort) {
             GradeSort.NONE -> filtered
-            // Ungraded students (no average yet) always sort last regardless of direction —
-            // "belum dinilai" isn't meaningfully the highest or the lowest score.
+            // Ungraded students always sort last, whatever the direction.
             GradeSort.HIGHEST -> filtered.sortedWith(compareBy<GradebookRow> { it.average == null }.thenByDescending { it.average })
             GradeSort.LOWEST -> filtered.sortedWith(compareBy<GradebookRow> { it.average == null }.thenBy { it.average })
         }
     }
 
-    // Only shown once there's actually a roster to search/sort — pinning an empty search bar over a
-    // loading spinner or an error state would be misleading.
     val showSearch = gradebook != null && gradebook.rows.isNotEmpty() && gradebook.items.isNotEmpty()
 
     PullToRefreshBox(isRefreshing = isRefreshing, onRefresh = onRetry, modifier = modifier.fillMaxSize()) {
@@ -580,9 +561,6 @@ private fun GradesTab(
             },
         )
 
-        // Class-wide totals from the progress report — a quiet aggregate above the roster. Each
-        // student's own progress no longer gets a separate list; it now lives inside their Nilai
-        // card below (see GradebookStudentCard), opened via the same dropdown as their scores.
         when {
             progressTab.isLoading && !progressTab.loaded -> item { LmsRowsShimmer(count = 3) }
             report != null && report.rows.isNotEmpty() -> {
@@ -599,8 +577,6 @@ private fun GradesTab(
                 }
                 item { HorizontalDivider(color = DividerLight, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) }
             }
-            // Loading/error/empty progress states are otherwise skipped here — the gradebook below
-            // is this tab's primary content and shouldn't be blocked by a secondary data source.
         }
 
         item { SectionLabel("Nilai", modifier = Modifier.padding(horizontal = 20.dp)) }
@@ -638,14 +614,9 @@ private fun GradesTab(
                         )
                     }
                 } else {
-                    // Only group by "needs attention" under the default order — once a teacher picks
-                    // an explicit score sort, that ordering should win instead of being overridden by
-                    // a progress-based regrouping. Rows with no matching progress row (report still
-                    // loading, or roster mismatch) never count as needing attention.
-                    // A LazyColumn key MUST be unique or Compose throws and takes the screen down —
-                    // so the row's position, not its student id, is what guarantees uniqueness here.
-                    // A blank or repeated id is a data problem to fix at the mapper (it once made
-                    // every key collapse to "grade-"), never something the UI should crash over.
+                    // An explicit score sort wins over the "needs attention" grouping.
+                    // A LazyColumn key must be unique or Compose crashes: the index, not the student
+                    // id, guarantees that here (a blank or repeated id is a mapper problem).
                     val keyed = sortedRows.mapIndexed { index, row -> "grade-$index-${row.student.id}" to row }
 
                     val needsAttention = if (sort == GradeSort.NONE) {
@@ -694,11 +665,6 @@ private fun GradesTab(
     }
 }
 
-/**
- * Shared chrome for every tab filter button — same bordered-circle button and dropdown as the letter
- * list's search filter, so all filter affordances in the app look and behave identically. [menuContent]
- * is handed a `closeMenu` callback to invoke after a selection instead of managing its own expanded state.
- */
 @Composable
 private fun FilterIconButton(
     active: Boolean,

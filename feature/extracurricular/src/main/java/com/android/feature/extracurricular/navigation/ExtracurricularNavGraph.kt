@@ -9,7 +9,6 @@ import com.android.feature.extracurricular.ui.detail.ExtracurricularDetailScreen
 import com.android.feature.extracurricular.ui.list.ExtracurricularListScreen
 import com.android.feature.extracurricular.ui.manage.ExtracurricularManageScreen
 
-/** Transitions are inherited from the outer NavHost (see :app NavigationGraph). */
 fun NavGraphBuilder.extracurricularNavGraph(navController: NavController) {
     composable(route = ExtracurricularRoutes.LIST) {
         ExtracurricularListScreen(navController = navController)

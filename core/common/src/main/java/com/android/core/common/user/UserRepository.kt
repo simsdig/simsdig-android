@@ -9,7 +9,6 @@ import com.android.core.common.user.model.UserType
 
 interface UserRepository {
     suspend fun getCurrentUser(forceRefresh: Boolean = false): Resource<CurrentUser>
-    /** Always a live read: the point of asking is to notice an access change made on the web. */
     suspend fun getSessionAccess(): Resource<SessionAccess>
     suspend fun getUserType(): UserType
     suspend fun updateCurrentUser(request: UpdateCurrentUserRequest): Resource<CurrentUser>

@@ -13,12 +13,7 @@ import androidx.core.content.ContextCompat
 import com.android.core.notification.R
 import com.android.core.notification.domain.model.PushMessage
 
-/**
- * Draws a push that arrived while the app was in the foreground.
- *
- * Only that case: when the app is backgrounded or dead the FCM SDK renders the `notification` block
- * itself and never calls into this process, so posting here as well would show the user two.
- */
+/** Draws a push that arrived in the foreground only: otherwise the FCM SDK renders the `notification` block itself, and posting here would show two. */
 class PushNotificationPresenter(
     private val context: Context,
 ) {
@@ -31,16 +26,14 @@ class PushNotificationPresenter(
         }
         PushNotificationChannel.ensure(context)
 
-        // Resolved through the package manager rather than by naming MainActivity: this module sits
-        // under :core and must not reach into :app. The launcher activity is `singleTask`, so a tap
-        // while the app is alive is delivered to its onNewIntent instead of starting a second one.
+        // Resolved through the package manager: this module sits under :core and must not reach into :app.
+        // The launcher activity is `singleTask`, so a tap while alive goes to onNewIntent.
         val launchIntent = context.packageManager
             .getLaunchIntentForPackage(context.packageName)
             ?.let { PushPayload.writeTo(it, message) }
             ?: return
 
-        // One request code per notification row, so two pushes never share (and overwrite) each
-        // other's extras through FLAG_UPDATE_CURRENT.
+        // One request code per row, so two pushes never overwrite each other's extras through FLAG_UPDATE_CURRENT.
         val requestCode = message.notificationId.ifBlank { message.entityId }.hashCode()
         val contentIntent = PendingIntent.getActivity(
             context,

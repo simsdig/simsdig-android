@@ -38,16 +38,6 @@ import com.airbnb.lottie.compose.rememberLottieComposition
 import com.android.feature.lms.R
 import kotlinx.coroutines.delay
 
-/**
- * A center-screen success overlay shown when a student finishes an activity (marks a material
- * complete, or submits an assignment). A dim scrim focuses attention on two Lottie animations
- * played together — confetti + a success indicator — which fade in, play once, then fade out and
- * auto-dismiss via [onFinished] without any further interaction.
- *
- * Honors the system "remove animations" setting: it shows the completed success frame briefly and
- * dismisses instead of animating. A safety timeout guarantees dismissal even if an asset fails to
- * load, so the overlay can never trap the screen.
- */
 @Composable
 fun SuccessAnimationOverlay(
     visible: Boolean,
@@ -66,7 +56,6 @@ fun SuccessAnimationOverlay(
         ) == 0f
     }
 
-    // Play the success sound once as the overlay appears; release safely on completion or dismiss.
     DisposableEffect(Unit) {
         var player: MediaPlayer? = MediaPlayer.create(context, R.raw.success_sound)
         player?.setOnCompletionListener {
@@ -79,7 +68,7 @@ fun SuccessAnimationOverlay(
                 try {
                     it.stop()
                 } catch (_: IllegalStateException) {
-                    // Already completed/released — nothing to stop.
+                    // Already released.
                 }
                 it.release()
             }
@@ -101,7 +90,6 @@ fun SuccessAnimationOverlay(
         isPlaying = !reduceMotion,
     )
 
-    // 0 -> 1 fade in on appear, 1 -> 0 fade out on dismiss.
     val containerAlpha = remember { Animatable(if (reduceMotion) 1f else 0f) }
     var dismissed by remember { mutableStateOf(false) }
 
@@ -109,7 +97,6 @@ fun SuccessAnimationOverlay(
         if (!reduceMotion) containerAlpha.animateTo(1f, tween(durationMillis = 300))
     }
 
-    // Both animations reached their last frame (the longer of the two governs).
     val animationsDone = !reduceMotion &&
         confetti != null && success != null &&
         confettiProgress >= 1f && successProgress >= 1f
@@ -121,7 +108,6 @@ fun SuccessAnimationOverlay(
         onFinished()
     }
 
-    // Reduce-motion: hold the completed frame briefly, then dismiss without animating.
     LaunchedEffect(Unit) {
         if (reduceMotion) {
             delay(900)
@@ -132,7 +118,7 @@ fun SuccessAnimationOverlay(
         }
     }
 
-    // Safety net: never trap the screen if an asset fails to load.
+    // Dismiss even if an asset fails to load, so the overlay cannot trap the screen.
     LaunchedEffect(Unit) {
         delay(6000)
         if (!dismissed) {
@@ -147,7 +133,6 @@ fun SuccessAnimationOverlay(
             .fillMaxSize()
             .graphicsLayer { alpha = containerAlpha.value }
             .background(Color.Black.copy(alpha = 0.5f))
-            // Block taps from reaching the content underneath while the overlay is up.
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -168,8 +153,7 @@ fun SuccessAnimationOverlay(
             LottieAnimation(
                 composition = success,
                 progress = { if (reduceMotion) 1f else successProgress },
-                // Software rendering avoids the green gradient-fill glitch some GPUs
-                // produce for this asset's `gf` layers under hardware acceleration.
+                // Software: some GPUs draw a green glitch on this asset's `gf` layers.
                 renderMode = RenderMode.SOFTWARE,
                 modifier = Modifier.size(200.dp),
             )

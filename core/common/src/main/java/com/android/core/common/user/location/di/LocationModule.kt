@@ -12,15 +12,6 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
 
-/**
- * Wilayah (provinsi → kabupaten → kecamatan → desa) + negara. Lifted out of `:feature:profile` so
- * the admin editor can reach it without a feature-to-feature dependency. Like the rest of the
- * shared kernel, the api service reuses the Retrofit built by :core:network via the runtime
- * qualifier `named("retrofit")`.
- *
- * The repository is a `single` on purpose — it memoises each level, and a factory would throw that
- * cache away on every picker.
- */
 val locationModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(LocationApiService::class.java) }
     single<LocationRepository> { LocationRepositoryImpl(apiService = get()) }

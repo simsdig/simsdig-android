@@ -32,13 +32,7 @@ import java.util.concurrent.Executors
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/**
- * Headless (no preview UI) front-camera capture loop for exam webcam proctoring (AND-52): while
- * [active], binds an [ImageCapture] use case to this screen's lifecycle and posts one
- * cropped/compressed JPEG frame roughly every 15s via [onFrameCaptured]. Requires CAMERA
- * permission, requested automatically the first time [active] turns true — a denial just means no
- * frames get captured, never a blocked exam (AND-52 DoD).
- */
+/** A CAMERA denial means no frames, never a blocked exam (AND-52). */
 @Composable
 fun ExamCameraCapture(active: Boolean, onFrameCaptured: (ByteArray) -> Unit) {
     val context = LocalContext.current
@@ -129,7 +123,6 @@ private suspend fun ImageCapture.takePictureSuspend(executor: Executor): ImagePr
         })
     }
 
-/** [ImageCapture]'s in-memory callback defaults to a single-plane JPEG buffer — decode it directly. */
 private fun ImageProxy.toBitmap(): Bitmap {
     val buffer = planes[0].buffer
     val bytes = ByteArray(buffer.remaining())

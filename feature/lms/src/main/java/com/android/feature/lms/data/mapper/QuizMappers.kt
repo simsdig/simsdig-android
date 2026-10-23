@@ -16,9 +16,6 @@ import com.android.feature.lms.domain.model.QuizAttemptSummary
 import com.android.feature.lms.domain.model.QuizLastAttempt
 import com.android.feature.lms.domain.model.QuizStatus
 
-/** Wire → domain for the quiz endpoints. All server nullability is absorbed here. */
-
-/** Drops a quiz without a parseable id — nothing downstream can open or render it. */
 fun QuizDto.toDomainOrNull(): Quiz? {
     val quizId = id ?: return null
     return Quiz(
@@ -55,11 +52,7 @@ private fun QuizLastAttemptDto.toDomainOrNull(): QuizLastAttempt? {
     return QuizLastAttempt(id = attemptId, status = QuizAttemptStatus.fromString(status), totalScore = totalScore)
 }
 
-/**
- * Drops an attempt row missing its id. An unrecognised status is kept as
- * [QuizAttemptStatus.UNKNOWN]: the server counts the row toward the attempt limit, so dropping it
- * would bring "Mulai" back for an attempt that is already spent.
- */
+// An unknown status stays UNKNOWN, not dropped: the server counts the row toward the attempt limit.
 fun QuizAttemptDto.toDomainOrNull(): QuizAttemptSummary? {
     val attemptId = id ?: return null
     return QuizAttemptSummary(
@@ -74,13 +67,8 @@ fun QuizAttemptDto.toDomainOrNull(): QuizAttemptSummary? {
     )
 }
 
-/**
- * Drops an attempt missing its id or parent-quiz slice — the taking screen needs both (the quiz
- * slice carries the deadline and the reveal flags). An unrecognised status maps to
- * [QuizAttemptStatus.UNKNOWN], which the screen shows as finished rather than failing to open.
- * Questions missing id/type/text are dropped individually by [QuestionMappers]; answers for a
- * dropped question are dropped with it.
- */
+// The quiz slice carries the deadline and reveal flags, so an attempt without it is dropped.
+// UNKNOWN status is shown as finished rather than failing to open.
 fun QuizAttemptDetailDto.toDomainOrNull(): QuizAttemptDetail? {
     val attemptId = id ?: return null
     val attemptStatus = QuizAttemptStatus.fromString(status)

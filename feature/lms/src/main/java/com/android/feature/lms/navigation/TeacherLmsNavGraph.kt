@@ -23,11 +23,6 @@ import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 
-/**
- * Bottom-tab root for the "Kelas" tab, branched by role: teacher gets the monitoring UI, everyone
- * else (student today) keeps the existing [LmsCoursesTabRoute]. Hosted by :app inside the nested tab
- * NavHost and handed the OUTER rootNavController so taps push full-screen routes on the outer graph.
- */
 @Composable
 fun LmsKelasTabRoute(
     navController: NavController,
@@ -77,7 +72,6 @@ fun TeacherCoursesTabRoute(
     )
 }
 
-/** Registers the teacher LMS full-screen destinations: dashboard + course-detail hub. */
 fun NavGraphBuilder.teacherLmsNavGraph(navController: NavController) {
     composable(route = TeacherLmsRoutes.TEACHER_DASHBOARD) {
         TeacherDashboardScreen(navController = navController)

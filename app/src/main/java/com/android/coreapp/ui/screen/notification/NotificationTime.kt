@@ -14,11 +14,6 @@ private val ISO_PATTERNS = listOf(
     "yyyy-MM-dd'T'HH:mm:ss",
 )
 
-/**
- * Turns the row's ISO instant into how long ago it happened, which is the only thing a bell row is
- * ever asked. Falls back to an absolute date past a week, where "8 hari lalu" stops being useful,
- * and to an empty string on an unparseable value — a row is worth showing without its timestamp.
- */
 fun formatNotificationTime(iso: String, now: Long = System.currentTimeMillis()): String {
     val date = parseIso(iso) ?: return ""
     val elapsed = now - date.time

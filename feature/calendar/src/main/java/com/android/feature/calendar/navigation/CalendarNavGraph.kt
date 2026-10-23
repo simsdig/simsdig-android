@@ -8,7 +8,6 @@ import androidx.navigation.navArgument
 import com.android.feature.calendar.ui.calendar.CalendarScreen
 import com.android.feature.calendar.ui.form.EntryFormScreen
 
-/** Transitions are inherited from the outer NavHost (see :app NavigationGraph). */
 fun NavGraphBuilder.calendarNavGraph(navController: NavController) {
     composable(
         route = CalendarRoutes.CALENDAR,

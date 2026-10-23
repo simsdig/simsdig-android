@@ -15,11 +15,10 @@ sealed class Resource<T>(
     class Error<T>(
         message: String,
         data: T? = null,
+        // isUnauthorized: the session is dead. fieldErrors: per-input messages from the envelope.
+        // isOffline: a real connectivity drop, so a caller can queue the request for replay.
         val isUnauthorized: Boolean = false,
         val fieldErrors: List<FieldError> = emptyList(),
-        // Set by a repository when the failure is a genuine connectivity drop (IOException),
-        // so a caller can decide to queue the request for offline replay instead of just
-        // surfacing an error (see feature/attendance's offline punch queue).
         val isOffline: Boolean = false
     ) : Resource<T>(data, message)
 }

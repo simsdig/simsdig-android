@@ -126,9 +126,6 @@ fun ChangePasswordScreen(
 
                 Spacer(modifier = Modifier.height(20.dp))
 
-                // Not a choice any more: Core's route always ends the other sessions and always
-                // keeps this one, so the screen states it rather than offering a box that would
-                // change nothing.
                 Text(
                     text = "Perangkat lain akan otomatis keluar setelah kata sandi diganti",
                     fontSize = 12.sp,

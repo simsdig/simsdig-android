@@ -4,10 +4,6 @@ import com.android.core.common.error.ApiErrorEnvelope
 import kotlinx.coroutines.delay
 import java.io.IOException
 
-/**
- * Feature-local error strings + retry helper, inlined so the feature carries no dependency on
- * `:data` (matches the :feature:calendar / :feature:extracurricular precedent).
- */
 internal object RoomBookingErrors {
     const val EMPTY_RESPONSE = "Data tidak ditemukan"
     const val SERVER_ERROR = "Terjadi kesalahan server"
@@ -16,32 +12,25 @@ internal object RoomBookingErrors {
     const val SESSION_EXPIRED = "Sesi telah berakhir, silakan login kembali"
     const val NOT_FOUND = "Data tidak ditemukan"
 
-    /** A requested slot overlaps an already-approved booking, with no detail on which one. */
     const val SLOT_CONFLICT = "Jadwal bentrok dengan peminjaman yang sudah disetujui. Pilih waktu lain."
 
-    /** Guard for a create request with nothing to book (an inverted or unparseable date range). */
     const val NO_SLOTS = "Rentang tanggal tidak valid"
 
-    /** 403: the account lacks the room-booking permission. */
     const val NO_PERMISSION = "Kamu tidak punya akses untuk meminjam ruangan"
 
-    /** 400: the action isn't valid for the booking's current status (e.g. already processed). */
     const val INVALID_ACTION = "Peminjaman ini tidak bisa dibatalkan"
 
     /**
-     * A clash on create comes back as `400` + `errors[]`, not `409`. The `_root` entries already name
-     * who holds the room and when ("… sudah memesan ruang pada 5 Agustus 2026, pukul 08.00–10.00") —
-     * with a multi-day request those are the only thing that says *which* day clashed, so they're
-     * shown verbatim. The sibling startTime/endTime/dateStart entries only restate it per field and
-     * are dropped rather than repeated.
+     * A clash on create is `400` + `errors[]`, not `409`. The `_root` entries name who holds the room
+     * and when, the only hint of which day clashed in a multi-day request, so they are shown verbatim.
      */
     fun createBookingError(code: Int, detail: String?): String {
         val conflicts = rootMessages(detail)
         return when {
             conflicts.isEmpty() -> if (code == 409) SLOT_CONFLICT else httpErrorWithDetail(code, detail)
             conflicts.size == 1 -> conflicts.first()
-            // Kept to one line plus a count: the whole request is rejected either way, and a toast
-            // listing every clashing day would run off the screen.
+            // One line plus a count: the whole request is rejected either way, and a toast per day
+            // would run off the screen.
             else -> "${conflicts.first()} (dan ${conflicts.size - 1} hari lain juga bentrok)"
         }
     }
@@ -51,18 +40,10 @@ internal object RoomBookingErrors {
 
     fun httpError(code: Int): String = ApiErrorEnvelope.httpError(code)
 
-    /**
-     * The server's own copy with its registry code appended (AND-95) — `Data tidak ditemukan
-     * (E-100005)` — so a screenshot names one specific refusal instead of a shape of refusal.
-     */
     fun httpErrorWithDetail(code: Int, detail: String?): String =
         ApiErrorEnvelope.messageFor(code, detail)
 }
 
-/**
- * Retries a suspend block with exponential backoff on IOException (network errors).
- * Non-network exceptions are thrown immediately without retry.
- */
 internal suspend fun <T> retryWithBackoff(
     times: Int = 3,
     initialDelayMs: Long = 1000,

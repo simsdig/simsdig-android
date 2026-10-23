@@ -10,15 +10,7 @@ data class LetterAttachmentForm(
     val type: String
 )
 
-/**
- * The applicant as the form carries them: the first name in "Nama dalam Surat", locked.
- *
- * Held beside [LetterFormState] rather than inside it because it is not something the applicant can
- * edit — it is read off the session on create and off the letter on revise, it is kept out of the
- * people picker's options so it cannot be chosen a second time, and it is added back to
- * `recipientIds` on submit. [LetterFormState.ccList] stays "everyone else", so the applicant is never
- * counted among the names the picker offers.
- */
+// Locked first name; kept out of ccList and picker options, added back to recipientIds on submit.
 data class LetterApplicant(
     val id: String,
     val name: String

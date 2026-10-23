@@ -26,13 +26,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/**
- * The dark scrim with a clear window in the middle, corner brackets, and a sweeping line while the
- * camera is live.
- *
- * The window is decoration, not a constraint: decoding runs on the whole frame, so a code read
- * slightly outside the brackets still counts. It exists to tell a student where to aim.
- */
 @Composable
 internal fun ScannerViewfinder(
     isActive: Boolean,
@@ -52,7 +45,6 @@ internal fun ScannerViewfinder(
     Canvas(
         modifier = modifier
             .fillMaxSize()
-            // The clear window is punched out of the scrim, which needs its own layer to composite.
             .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
     ) {
         val window = viewfinderRect(size)
@@ -72,7 +64,6 @@ internal fun ScannerViewfinder(
     }
 }
 
-/** A centred square, a little above the middle so the hint below it has room. */
 private fun DrawScope.viewfinderRect(canvas: Size): Rect {
     val side = (minOf(canvas.width, canvas.height) * WINDOW_FRACTION)
         .coerceAtMost(WINDOW_MAX.toPx())
@@ -89,16 +80,12 @@ private fun DrawScope.drawCornerBrackets(window: Rect) {
     fun line(from: Offset, to: Offset) =
         drawLine(color = color, start = from, end = to, strokeWidth = stroke.width, cap = stroke.cap)
 
-    // Top-left
     line(Offset(window.left, window.top + arm), Offset(window.left, window.top))
     line(Offset(window.left, window.top), Offset(window.left + arm, window.top))
-    // Top-right
     line(Offset(window.right - arm, window.top), Offset(window.right, window.top))
     line(Offset(window.right, window.top), Offset(window.right, window.top + arm))
-    // Bottom-right
     line(Offset(window.right, window.bottom - arm), Offset(window.right, window.bottom))
     line(Offset(window.right, window.bottom), Offset(window.right - arm, window.bottom))
-    // Bottom-left
     line(Offset(window.left + arm, window.bottom), Offset(window.left, window.bottom))
     line(Offset(window.left, window.bottom), Offset(window.left, window.bottom - arm))
 }

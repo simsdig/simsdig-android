@@ -24,7 +24,6 @@ import retrofit2.Response
 
 class DirectoryRepositoryImpl(
     private val api: DirectoryApiService,
-    /** The shared Gson, used to read the untyped `profile` object off the detail endpoints. */
     private val gson: Gson,
 ) : DirectoryRepository {
 
@@ -121,8 +120,6 @@ class DirectoryRepositoryImpl(
                 detail = detail.copy(
                     account = accountBody.user.toDomain(fallbackId = userId),
                     type = accountKind,
-                    // The account endpoint normalizes the profile (address GeoJSON rewritten,
-                    // off-enum parent values coalesced); prefer it over the raw role-scoped row.
                     profile = accountBody.profile
                         ?.let { gson.toUserProfile(accountKind ?: kind, it) }
                         ?: detail.profile,
@@ -148,9 +145,6 @@ class DirectoryRepositoryImpl(
             emit(Resource.Success(Unit)); return@flow
         }
 
-        // A 409 on a duplicate NISN/NIPD/NIK and a 400 on a bad format arrive in the same envelope;
-        // both are worth quoting verbatim rather than flattening into "data tidak valid", and the
-        // per-field list lets the screen point at the offending input.
         val raw = runCatching { response.errorBody()?.string() }.getOrNull()
         val fieldErrors = raw?.let(::parseFieldErrors).orEmpty()
         val message = raw?.let(::parseErrorDetail)?.takeIf { it.isNotBlank() }
@@ -163,8 +157,6 @@ class DirectoryRepositoryImpl(
             ),
         )
     }
-
-    // ---- helpers ----
 
     private fun <Dto, Domain> apiFlow(
         call: suspend () -> Response<Dto>,
@@ -187,18 +179,12 @@ class DirectoryRepositoryImpl(
         }
     }
 
-    /**
-     * Prefers the backend's own validation detail (`errors[].message`, falling back to the
-     * envelope's top-level `message`) over a generic string, so a 400 surfaces exactly what was
-     * wrong instead of a vague "terjadi kesalahan".
-     */
     private fun errorMessageFrom(response: Response<*>): String {
         val detail = runCatching { response.errorBody()?.string() }.getOrNull()?.let(::parseErrorDetail)
         if (!detail.isNullOrBlank()) return detail
         return httpError(response.code())
     }
 
-    /** Every entry's message carries its registry code (AND-95), so a screenshot is diagnosable. */
     private fun parseErrorDetail(rawJson: String): String? {
         val envelope = ApiErrorEnvelope.parse(rawJson)
         val messages = envelope.errors.mapNotNull { it.display() }.distinct()
@@ -206,12 +192,6 @@ class DirectoryRepositoryImpl(
         return ApiError.withCode(envelope.message, envelope.code)
     }
 
-    /**
-     * The same envelope read the other way: `errors[]` entries carry `{ code, message, field }`
-     * where `field` is a dot path (`profile.father.nik`, `user.email`). Entries without both a
-     * field and a message are dropped — they have nowhere to land and are already covered by the
-     * banner [parseErrorDetail] builds.
-     */
     private fun parseFieldErrors(rawJson: String): List<FieldError> =
         ApiErrorEnvelope.parse(rawJson).toFieldErrors()
 

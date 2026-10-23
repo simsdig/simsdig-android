@@ -30,23 +30,16 @@ import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.AttendanceWeek
 import java.time.DayOfWeek
 
-/** One gate of a schedule: when it is due and when its window runs. */
 data class ScheduleGateUi(val label: String, val window: String?, val time: String?)
 
-/** One card of the Figma "Schedule sheet": one schedule of one weekday. */
 data class ScheduleDayUi(
-    /** "Senin", or "Senin · Jadwal 1" on a day with more than one schedule. */
     val day: String,
-    /** Masuk, and Pulang only when the schedule asks for a check-out. */
     val gates: List<ScheduleGateUi>,
-    /** "Setiap 30 menit", or null when the schedule asks for no periodic tap. */
     val periodic: String?
 )
 
-/** What the sheet lists, and what it says when that is nothing. */
 data class ScheduleSheetUi(val days: List<ScheduleDayUi>, val emptyMessage: String)
 
-/** ISO weekday order, named as Core names them (`ATTENDANCE_DAY_LABELS`). */
 private val DAY_NAMES = mapOf(
     DayOfWeek.MONDAY to "Senin",
     DayOfWeek.TUESDAY to "Selasa",
@@ -59,11 +52,6 @@ private val DAY_NAMES = mapOf(
 
 internal fun DayOfWeek.dayName(): String = DAY_NAMES.getValue(this)
 
-/**
- * The schedule sheet: every weekday of the reader's group from the weekly schedule (SG-200), Monday
- * first, a weekday with no schedule left out. Until a week has been read — fresh or saved — it falls
- * back to today's schedules from `/me/config`, which is all that answer carries.
- */
 internal fun scheduleSheet(week: AttendanceWeek?, today: DayOfWeek, slot: AttendanceSlot?): ScheduleSheetUi {
     if (week != null) {
         return ScheduleSheetUi(days = scheduleDays(week), emptyMessage = "Tidak ada jadwal presensi.")
@@ -72,13 +60,11 @@ internal fun scheduleSheet(week: AttendanceWeek?, today: DayOfWeek, slot: Attend
     return ScheduleSheetUi(days = days, emptyMessage = "Tidak ada jadwal presensi hari ini.")
 }
 
-/** One card per schedule of every weekday that has one, Monday first. */
 internal fun scheduleDays(week: AttendanceWeek): List<ScheduleDayUi> =
     week.days
         .sortedBy { it.dayOfWeek }
         .flatMap { day -> scheduleDays(day.dayOfWeek, day.schedules) }
 
-/** Today's schedules from `/me/config`, or the slot's own window from a server that sends none. */
 internal fun scheduleDays(day: DayOfWeek, slot: AttendanceSlot): List<ScheduleDayUi> {
     val schedules = slot.schedules.ifEmpty {
         listOf(
@@ -92,10 +78,6 @@ internal fun scheduleDays(day: DayOfWeek, slot: AttendanceSlot): List<ScheduleDa
     return scheduleDays(day, schedules)
 }
 
-/**
- * One card per schedule of [day]. A day with two schedules reads "Senin · Jadwal 1" and "Senin ·
- * Jadwal 2", as iOS names them (`docs/specs/attendance.md` item 11).
- */
 internal fun scheduleDays(day: DayOfWeek, schedules: List<AttendanceSchedule>): List<ScheduleDayUi> {
     val name = day.dayName()
     return schedules.mapIndexed { index, schedule ->
@@ -117,7 +99,6 @@ private fun range(from: String?, to: String?): String? =
 
 private fun String.dotted(): String = replace(':', '.')
 
-/** Figma "Schedule sheet": tall, on bg/body, one card per day. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ScheduleSheet(sheet: ScheduleSheetUi, onDismiss: () -> Unit) {

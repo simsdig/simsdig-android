@@ -38,44 +38,31 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.WarningText
 import com.android.feature.attendance.R
 
-/** The three marker drawings of the Figma timeline. */
 enum class MarkerStyle {
-    /** The step the main button performs next: a filled brand dot. */
     ACTIVE,
 
-    /** A later step that is not next: a hollow grey ring. */
     PENDING,
 
-    /** A recorded step: a filled grey dot. */
     DONE
 }
 
-/** How a gate's time reads. */
 enum class TimeTone {
-    /** A recorded time, in text/primary. */
     RECORDED,
 
-    /** "--.--" in text/disabled: nothing yet. */
     EMPTY,
 
-    /** An early departure, in status/error. */
     FLAGGED,
 
-    /** Tapped offline and still waiting to be sent: greyed, with the cloud-slash icon. */
     QUEUED
 }
 
-/** One gate of the day — Masuk or Pulang — as the timeline card draws it. */
 data class TimelineRowUi(
     val label: String,
     val marker: MarkerStyle,
     val time: String = EMPTY_TIME,
     val timeTone: TimeTone = TimeTone.EMPTY,
-    /** "Pulang cepat 1 jam 51 menit", in status/warning-text. */
     val flag: String? = null,
-    /** The note sent with this punch. */
     val note: String? = null,
-    /** The photo sent with this punch: a file path, a Uri or a URL, whatever Coil can load. */
     val photo: Any? = null
 ) {
     companion object {
@@ -83,13 +70,6 @@ data class TimelineRowUi(
     }
 }
 
-/**
- * Figma "Card / Timeline": the day's two gates, joined by a dotted line from marker to marker.
- *
- * The line is drawn by the rows themselves — the first from its marker down, the last from the top
- * down to its marker — so it follows the rows however tall a note, a photo or a large font makes
- * them, rather than sitting at the fixed height Figma measured it at.
- */
 @Composable
 internal fun TimelineCard(rows: List<TimelineRowUi>, modifier: Modifier = Modifier) {
     AttendanceCard(modifier = modifier) {
@@ -186,7 +166,6 @@ private fun TimelineRow(row: TimelineRowUi, lineAbove: Boolean, lineBelow: Boole
     }
 }
 
-/** The 20dp marker: a 10dp dot, or a 10dp ring for a step that is not next. */
 @Composable
 internal fun TimelineMarker(style: MarkerStyle) {
     val color = if (style == MarkerStyle.ACTIVE) Primary else TextDisabledLight
@@ -200,7 +179,6 @@ internal fun TimelineMarker(style: MarkerStyle) {
     }
 }
 
-/** 2dp dots on a 5dp pitch, the Figma "Timeline line". */
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDots(
     color: Color,
     x: Float,

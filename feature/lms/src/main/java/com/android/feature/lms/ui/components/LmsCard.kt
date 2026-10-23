@@ -8,15 +8,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.BackgroundPaperLight
 
-/**
- * The card surface every LMS panel sits on — plain paper: white in light, the dark card tone in
- * dark. Same recipe as the Beranda "Presensi" widget (paper fill + soft shadow), so a card reads
- * the same wherever it appears in the app.
- *
- * Deliberately not `Surface(tonalElevation = …)`. M3's tonal elevation blends the theme's blue
- * `surfaceTint` into the fill, which tinted every LMS panel pale blue instead of leaving it white.
- * Depth here comes from the shadow alone.
- */
+// Paper, not tonalElevation: M3 blends the blue surfaceTint into the fill. Depth comes from the shadow alone.
 @Composable
 fun LmsCard(
     modifier: Modifier = Modifier,

@@ -80,13 +80,6 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 
-/**
- * Figma "Report sheet": filing Izin, Sakit, Dinas Luar or Cuti from the Presensi screen, over it,
- * with a second sheet for where the attachment comes from (Figma "Report sheet (photo source)").
- *
- * @param message a failure the ViewModel reported while the sheet is open. A toast would land
- *   under the sheet's window, where nobody sees it, so it is said here instead.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun ReportSheet(
@@ -105,7 +98,6 @@ internal fun ReportSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showSource by rememberSaveable { mutableStateOf(false) }
-    // Saveable: the activity may be recreated while the camera app is in front.
     var cameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
 
     // Off the main thread: a picked photo may be a cloud item the provider downloads while it is read.
@@ -127,8 +119,6 @@ internal fun ReportSheet(
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) deliver(uri)
     }
-    // An image or a PDF from the file manager, as iOS takes either: an image is re-encoded as a
-    // JPEG, a PDF goes as it is.
     val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) deliver(uri)
     }
@@ -189,7 +179,6 @@ internal fun ReportSheet(
     }
 }
 
-/** The form itself, stateless. */
 @Composable
 internal fun ReportSheetContent(
     uiState: AttendanceSubmissionUiState,
@@ -261,7 +250,6 @@ private fun ReportForm(
         onValueSelected = onSelectStatus,
         placeholder = "Pilih Status"
     )
-    // The one date error belongs to the field it is about: the end of a range, or the single date.
     val dateOnEnd = uiState.allowsRange && uiState.fromDate.isNotBlank()
     DatePickerField(
         label = "Mulai",
@@ -272,7 +260,6 @@ private fun ReportForm(
         dateFormat = SHOWN_DATE_PATTERN,
         minDate = uiState.today?.asShownDate()
     )
-    // Izin is filed one day at a time (rule 26): it has no end to pick.
     if (uiState.allowsRange) {
         DatePickerField(
             label = "Sampai",
@@ -291,9 +278,6 @@ private fun ReportForm(
         singleLine = false,
         maxLines = 4
     )
-    // Said once Kirim was tapped without the attachment the status requires (Figma "Report sheet
-    // (validation)"): the form opens filled in, so saying it up front would greet every reader with
-    // an error.
     val evidenceMessage = uiState.evidenceError
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
         val photo = uiState.evidenceUri
@@ -343,7 +327,6 @@ private fun ErrorHelper(text: String) {
     )
 }
 
-/** Figma "Dropzone": a dashed, tappable box — red when the attachment is required and missing. */
 @Composable
 private fun Dropzone(isError: Boolean, isBusy: Boolean, onClick: () -> Unit) {
     val stroke = if (isError) Error else Primary
@@ -388,11 +371,6 @@ private fun Dropzone(isError: Boolean, isBusy: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * Figma "Attachment preview": the chosen photo in the dropzone's place, at the dropzone's height so
- * the sheet does not jump, with a trash button over its corner. Tapping the photo picks another. A
- * PDF has no picture to show, so it stands as its glyph.
- */
 @Composable
 private fun AttachmentPreview(photo: Uri, isPdf: Boolean, isBusy: Boolean, onReplace: () -> Unit, onRemove: () -> Unit) {
     Box(
@@ -459,7 +437,6 @@ private val ATTACHMENT_PREVIEW_HEIGHT = 159.dp
 private val REMOVE_DISC_SIZE = 36.dp
 private val REMOVE_ICON_SIZE = 20.dp
 
-/** Figma "Report sheet (photo source)". */
 @Composable
 internal fun PhotoSourceContent(onCamera: () -> Unit, onGallery: () -> Unit, onFile: () -> Unit) {
     Column(
@@ -498,11 +475,6 @@ private fun SourceItem(icon: Int, label: String, onClick: () -> Unit) {
     }
 }
 
-/**
- * The design writes a date "18 Sep 2026"; the form keeps it as `yyyy-MM-dd`. Converted with the
- * same SimpleDateFormat, locale and UTC zone [DatePickerField] formats its pick with, so a round trip
- * lands on the same day in every locale.
- */
 private const val SHOWN_DATE_PATTERN = "d MMM yyyy"
 
 private fun dateFormat(pattern: String) = SimpleDateFormat(pattern, Locale.getDefault()).apply {

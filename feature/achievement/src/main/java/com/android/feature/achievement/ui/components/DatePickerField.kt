@@ -64,10 +64,6 @@ fun DatePickerField(
     errorMessage: String? = null,
     dateFormat: String = "yyyy-MM-dd",
     initialDate: String? = null,
-    /**
-     * Which day counts as "today" for the selectable window. A parameter rather than a call to the
-     * clock inside the dialog so a caller — and a test — can pin it.
-     */
     today: LocalDate = LocalDate.now()
 ) {
     var showDialog by remember { mutableStateOf(false) }
@@ -123,7 +119,6 @@ fun DatePickerField(
             enabled = false
         )
 
-        // Error message
         AnimatedVisibility(visible = isError && errorMessage != null) {
             Row(
                 modifier = Modifier.padding(top = 8.dp),
@@ -179,9 +174,6 @@ private fun DatePickerDialogComponent(
         null
     }
 
-    // Three years back through today, matching what the server will accept (CR-727). Both halves
-    // are bounded: `selectableDates` greys out the days, `yearRange` keeps the year grid from
-    // offering a year that holds none — without it the grid still scrolls back to 1900.
     val window = remember(today) { AchievementDateWindow.utcMillisRange(today) }
     val years = remember(today) { AchievementDateWindow.yearRange(today) }
 

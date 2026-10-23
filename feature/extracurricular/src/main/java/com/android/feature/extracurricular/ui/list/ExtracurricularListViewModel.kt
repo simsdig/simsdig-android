@@ -34,13 +34,7 @@ class ExtracurricularListViewModel(
         loadMemberships(forceRefresh = false)
     }
 
-    /**
-     * Keep the cards' membership badges in sync with the recorded join outcomes.
-     *
-     * Collected as a flow rather than read once: this screen stays on the back stack while
-     * the detail is open, so applying there must reach the card when the user pops back —
-     * and nothing reloads the list on the way.
-     */
+    /** Collected as a flow: the list stays on the back stack while the detail is open and nothing reloads it. */
     private fun observeJoinStates() {
         viewModelScope.launch {
             val userId = awaitUserId() ?: return@launch
@@ -51,11 +45,6 @@ class ExtracurricularListViewModel(
         }
     }
 
-    /**
-     * The server's own answer, which overrides the locally recorded outcomes above: a request
-     * approved or turned down after the student last opened the club is only visible here.
-     * A failure (403 for a pembina, who never joins anything) leaves the local map standing.
-     */
     private fun loadMemberships(forceRefresh: Boolean) {
         viewModelScope.launch {
             getMyMemberships(forceRefresh).collect { result ->
@@ -84,7 +73,6 @@ class ExtracurricularListViewModel(
         _uiState.update { it.copy(query = query) }
     }
 
-    /** The id rides along: the detail route an advisor is answered by is keyed by it, not the slug. */
     fun openDetail(slug: String, id: String) {
         _effect.trySend(ExtracurricularListEffect.NavigateToDetail(slug, id))
     }

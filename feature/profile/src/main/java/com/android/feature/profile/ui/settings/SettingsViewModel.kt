@@ -11,12 +11,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * Theme preference for the settings screen.
- *
- * Deliberately not [com.android.feature.profile.ui.main.ProfileViewModel]: the settings route is
- * registered on the root graph, so reusing that one would build a second instance and fire its
- * profile API load just to render a theme picker. Both read the same DataStore, so the profile tab
- * still reflects any change made here.
+ * Not ProfileViewModel: the settings route is on the root graph, so that would build a second instance
+ * and fire its profile load.
  */
 class SettingsViewModel(
     getThemeModeUseCase: GetThemeModeUseCase,

@@ -11,7 +11,6 @@ import org.koin.dsl.module
 import retrofit2.Retrofit
 
 val qrScanModule = module {
-    // Reuse the shared Retrofit (built in :core:network) via the named qualifier.
     single { get<Retrofit>(qualifier = named("retrofit")).create(QrScanApiService::class.java) }
 
     single<QrScanRepository> { QrScanRepositoryImpl(apiService = get()) }

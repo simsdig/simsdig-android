@@ -5,10 +5,7 @@ import com.android.core.notification.domain.model.NotificationPage
 import com.android.core.notification.domain.repository.NotificationInboxRepository
 import kotlinx.coroutines.flow.Flow
 
-/**
- * `page`/`limit` are always sent explicitly: every list route on Core defaults to 10 rows, so an
- * omitted limit silently truncates the bell at ten (AND-84).
- */
+/** `page`/`limit` are always sent: every Core list route defaults to 10 rows, so an omitted limit truncates the bell (AND-84). */
 class GetNotificationsUseCase(
     private val repository: NotificationInboxRepository,
 ) {

@@ -24,8 +24,6 @@ import com.android.feature.lms.domain.model.Submission
 import com.android.feature.lms.domain.model.SubmissionStatus
 import com.android.feature.lms.domain.model.Topic
 
-/** DTO → domain mappers. All nullability is absorbed here so domain/UI stay null-free. */
-
 fun CourseDto.toDomain(): Course = Course(
     id = id.orEmpty(),
     name = (title ?: name).orEmpty(),
@@ -70,7 +68,6 @@ fun MaterialDto.toDomain(): Material = Material(
     createdAt = createdAt,
 )
 
-/** Full material detail, picked out of the course materials list (no single-material GET exists). */
 fun MaterialDto.toDetail(): MaterialDetail = MaterialDetail(
     id = id.orEmpty(),
     title = title.orEmpty(),
@@ -86,8 +83,6 @@ fun MaterialDto.toDetail(): MaterialDetail = MaterialDetail(
 )
 
 fun AttachmentDto.toDomain(): LmsAttachment {
-    // `kind` (FILE|LINK) is what every attachment schema sends; `type` is only read as a fallback
-    // for older/best-effort shapes. It decides which URL field actually holds the target.
     val attachmentKind = AttachmentKind.fromString(kind ?: type)
     return LmsAttachment(
         id = id.orEmpty(),
@@ -106,8 +101,7 @@ fun AssignmentDto.toDomain(): Assignment = Assignment(
     title = title.orEmpty(),
     dueDate = dueAt ?: dueDate ?: deadline,
     points = points ?: maxPoints,
-    // `status` on the assignment is its own lifecycle (PUBLISHED|CLOSED) — reading it as a
-    // submission status made every tugas look "Belum dikumpulkan". The turn-in state is mySubmission.
+    // `status` is the assignment lifecycle (PUBLISHED|CLOSED); the turn-in state is mySubmission.
     status = SubmissionStatus.fromString(mySubmission?.status ?: submissionStatus),
     topicId = topicId,
     order = order ?: 0,
@@ -138,7 +132,6 @@ fun AssignmentDetailDto.toDomain(): AssignmentDetail = AssignmentDetail(
     submission = (mySubmission ?: submission)?.toDomain(),
 )
 
-/** Summary shape off `assignment.mySubmission` — no text/feedback/attachments exist on it. */
 fun SubmissionSummaryDto.toDomain(): Submission = Submission(
     id = id.orEmpty(),
     status = SubmissionStatus.fromString(status),
@@ -146,7 +139,6 @@ fun SubmissionSummaryDto.toDomain(): Submission = Submission(
     submittedAt = submittedAt,
 )
 
-/** Full shape off `POST`/`GET /assignments/{id}/submissions`, carrying feedback and attachments. */
 fun AssignmentSubmissionDto.toDomain(): Submission = Submission(
     id = id.orEmpty(),
     status = SubmissionStatus.fromString(status),

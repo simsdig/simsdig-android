@@ -42,11 +42,6 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-/**
- * Beranda widget "Jadwal" (square, matches iOS SchedulePreviewCard, simplified for Android since
- * the Jadwal Pelajaran timetable has no location/participants): header + today's class periods,
- * adaptive to how many periods remain/exist today.
- */
 @Composable
 fun SchedulePreviewCard(
     entries: List<ScheduleEntry>,
@@ -216,7 +211,6 @@ private fun ScheduleLoading() {
     )
 }
 
-/** Deterministic accent per color-bar so multi-period days read as varied. */
 @Composable
 private fun scheduleAccent(index: Int): Color {
     val palette = listOf(Primary, Info, Success, Warning, Secondary)
@@ -228,7 +222,6 @@ private fun currentMinutesOfDay(): Int {
     return calendar.get(Calendar.HOUR_OF_DAY) * 60 + calendar.get(Calendar.MINUTE)
 }
 
-/** Parses a "HH:mm" string into minutes-since-midnight, or null if blank/unparseable. */
 private fun String?.toMinutesOrNull(): Int? {
     if (this.isNullOrBlank()) return null
     val parts = split(":")
@@ -244,7 +237,6 @@ private fun isOngoing(entry: ScheduleEntry, nowMinutes: Int): Boolean {
     return nowMinutes in start until end
 }
 
-/** The period happening now, else the next upcoming one, else the last one of the day. */
 private fun nearestEntry(entries: List<ScheduleEntry>, nowMinutes: Int): ScheduleEntry? {
     entries.firstOrNull { isOngoing(it, nowMinutes) }?.let { return it }
     entries

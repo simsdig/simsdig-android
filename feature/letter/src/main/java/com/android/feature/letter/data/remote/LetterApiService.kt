@@ -14,10 +14,7 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-/**
- * Backend cap for `limit` on every paginated list route (`PaginationQuerySchema`); anything larger
- * is a 400. Sent explicitly wherever the whole list is needed, because the server default is `10`.
- */
+// Backend cap on `limit`; larger is a 400. The server default is 10, so send it explicitly.
 private const val MAX_PAGE_LIMIT = 1000
 
 interface LetterApiService {
@@ -32,7 +29,6 @@ interface LetterApiService {
         @Path("letterId") letterId: String
     ): Response<LetterDetailResponse>
 
-    // The screen filters by status/type in memory, so it needs the full history in one page.
     @GET("api/letters/me")
     suspend fun getUserLetters(
         @Query("page") page: Int = 1,
@@ -52,13 +48,7 @@ interface LetterApiService {
         @Body request: LetterActionRequest
     ): Response<LetterResponse>
 
-    /**
-     * Permanently deletes a letter along with the applicant's attachments and the reviewer's result
-     * file (CR-583). Requires `manage:letter`.
-     *
-     * Answers `204 No Content`, so the type is [Unit]: Retrofit skips the converter entirely for a
-     * 204/205, and reading `body()` here would be `null` on success — check `isSuccessful` instead.
-     */
+    // 204 No Content: `body()` is null on success, check `isSuccessful` instead.
     @DELETE("api/letters/{letterId}")
     suspend fun deleteLetter(
         @Path("letterId") letterId: String

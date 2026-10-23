@@ -10,14 +10,12 @@ import androidx.work.WorkManager
 import androidx.work.WorkRequest
 import java.util.concurrent.TimeUnit
 
-/** Thin wrapper so [com.android.feature.attendance.ui.AttendanceViewModel] doesn't need raw WorkManager/Context calls inline. */
 class AttendanceOfflineScheduler(private val context: Context) {
 
     companion object {
         private const val UNIQUE_WORK_NAME = "attendance_offline_punch_replay"
     }
 
-    /** Enqueues (or re-enqueues) the queue-flush worker, gated on connectivity — safe to call every time a punch is queued. */
     fun scheduleReplay() {
         val request = OneTimeWorkRequestBuilder<AttendancePunchWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())

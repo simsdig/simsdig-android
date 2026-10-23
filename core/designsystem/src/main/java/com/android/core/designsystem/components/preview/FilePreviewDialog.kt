@@ -57,20 +57,8 @@ import org.koin.compose.koinInject
 import com.android.core.designsystem.theme.Error as ErrorColor
 
 /**
- * Shows a stored file inside the app instead of handing it to a browser.
- *
- * Images render through Coil and PDFs through [PdfViewer]; anything else says so plainly rather
- * than showing a blank frame. [onDownload] is the escape hatch for the file types that cannot be
- * previewed, and for a reader who wants to keep a copy.
- *
- * @param reference the stored object reference — a bare key, an `api/files/<key>` route, or an
- *   absolute URL. It is exchanged through [ResolveAssetUrlUseCase] before anything loads it, so a
- *   private object works here as well as a public one.
- * @param title what the dialog calls the file. Shown verbatim; pass a display name, not a key.
- * @param onDownload receives the **resolved**, directly downloadable URL — never the raw reference.
- *
- * The resolve is injected as a use case rather than hoisted into a ViewModel because every caller
- * owns its own preview state and hands this dialog nothing but a reference.
+ * Previews images through Coil and PDFs through [PdfViewer]; [onDownload] covers types that cannot be
+ * previewed.
  */
 @Composable
 fun FilePreviewDialog(

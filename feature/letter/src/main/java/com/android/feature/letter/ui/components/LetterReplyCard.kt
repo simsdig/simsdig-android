@@ -84,7 +84,6 @@ fun LetterReplyCard(result: String) {
         }
     }
     
-    // Preview Dialog
     if (showPreview) {
         AttachmentPreviewDialog(
             url = previewUrl,

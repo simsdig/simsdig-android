@@ -29,8 +29,6 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // A tap that started the app cold. Read before setContent so the nav graph's collector,
-        // which is what actually navigates, finds it already queued.
         handlePushIntent(intent)
         handleOAuthCallback(intent)
         setContent {
@@ -42,11 +40,6 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
             }
             CoreAppTheme(darkTheme = darkTheme) {
-                // The XML windowBackground is light-only, so anything the UI
-                // leaves unpainted (e.g. behind the bottom bar's rounded top
-                // corners) would show white in dark mode. Paint the root here.
-                // In dark mode this brush is the #161B22 -> #0D1117 gradient every
-                // screen sits on (their containers are transparent); light stays flat.
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -62,7 +55,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** A tap while the app was already running — `singleTask` routes it here, not to a new instance. */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -70,13 +62,6 @@ class MainActivity : ComponentActivity() {
         handleOAuthCallback(intent)
     }
 
-    /**
-     * Hands a tapped notification to [PushNavigationEvent], which the nav graph collects.
-     *
-     * The Intent is consumed on the way through: the launcher Intent is re-delivered on every
-     * configuration change, and without stripping the payload the same tap would re-navigate each
-     * time the Activity is recreated.
-     */
     private fun handlePushIntent(intent: Intent?) {
         val message = PushPayload.fromIntent(intent) ?: return
         PushPayload.consume(intent)
@@ -84,16 +69,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Hands the OAuth callback link to [OAuthCallbackEvent], which the sign-in flow collects.
-     *
-     * This is the only place `intent.data` is read. The browser returns through the verified App
-     * Link on `simsdig.janjianaja.net`, and `singleTask` routes it to [onNewIntent] rather than to
-     * a second instance, which is also what clears the Custom Tab off the top of the task.
-     *
-     * The link is consumed on the way through, exactly as the push payload is: Android re-delivers
-     * the launch Intent on every configuration change, and a code left on it would be re-exchanged
-     * on each recreation. Nothing is validated here — the collector matches it against the `state`
-     * this device sent before it believes a word of it.
+     * Only place `intent.data` is read. The verified App Link returns through singleTask [onNewIntent], which also clears the Custom Tab.
+     * The link is consumed here: Android re-delivers the launch Intent on recreation, and a left-over code would be re-exchanged.
      */
     private fun handleOAuthCallback(intent: Intent?) {
         val link = intent?.data?.toString() ?: return

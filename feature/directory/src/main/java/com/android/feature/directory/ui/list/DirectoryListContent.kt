@@ -67,8 +67,6 @@ fun DirectoryListContent(
 ) {
     val listState = rememberLazyListState()
 
-    // Ask for the next page a few rows before the end, so the append lands before the user
-    // actually reaches the bottom and the list never visibly stalls.
     val shouldLoadMore by remember(uiState.people.size, uiState.hasMore) {
         derivedStateOf<Boolean> {
             val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index

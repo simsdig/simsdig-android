@@ -8,7 +8,6 @@ data class ClassRosterListUiState(
     val classes: List<SchoolClass> = emptyList(),
     val query: String = "",
     val academicYears: List<String> = emptyList(),
-    /** null = "Semua tahun". */
     val selectedAcademicYear: String? = null,
     val error: String? = null,
 ) {
@@ -16,7 +15,6 @@ data class ClassRosterListUiState(
     val showError: Boolean get() = !loading && error != null && classes.isEmpty()
 }
 
-/** One-off UI effects. User intents are plain public functions on the ViewModel. */
 sealed interface ClassRosterListEffect {
     data class NavigateToDetail(val classId: String) : ClassRosterListEffect
     data class ShowToast(val message: String) : ClassRosterListEffect

@@ -14,15 +14,7 @@ data class LetterFormErrors(
     val cc: String? = null
 )
 
-/**
- * Writes the server's own messages onto the fields they name.
- *
- * The names are Core's request keys, not this form's property names, so the two are mapped
- * explicitly — an unmapped one, or a `_root` error belonging to no input, is left to the toast
- * rather than dropped onto the nearest field. `recipientIds` is the one to watch: a
- * refusal naming it belongs under "Nama dalam Surat", not floating above the form.
- * Shared by create and revise so the two cannot disagree about where a refusal lands.
- */
+// Keys are Core's request keys, mapped explicitly; unmapped or `_root` errors are left to the toast.
 internal fun LetterFormErrors.withServerErrors(fieldErrors: List<FieldError>): LetterFormErrors {
     if (fieldErrors.isEmpty()) return this
     val byField = fieldErrors.associate { it.field to it.message }

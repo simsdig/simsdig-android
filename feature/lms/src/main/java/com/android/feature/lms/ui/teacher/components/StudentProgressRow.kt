@@ -27,11 +27,6 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.lms.domain.model.ProgressTotals
 import com.android.feature.lms.domain.model.StudentProgress
 
-/**
- * Progress bar + per-category breakdown chips, shared by [GradebookStudentCard]'s expanded "Progres
- * Belajar" section — the Progres and Nilai tabs were merged into one per-student card, so this no
- * longer needs a standalone row of its own.
- */
 @Composable
 fun BreakdownRow(progress: StudentProgress, totals: ProgressTotals) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -12,32 +12,19 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
 
-/** How staging one evidence photo ended. */
 sealed interface EvidenceUpload {
-    /** The staging key a submission sends as `photoKey`. */
     data class Staged(val key: String) : EvidenceUpload
 
-    /** No connection; nothing to retry but the whole submission, later. */
     data object Offline : EvidenceUpload
 
-    /** The server refused it, in its own words. Resending the same file would be refused again. */
     data class Refused(val message: String) : EvidenceUpload
 }
 
-/**
- * Stages the evidence photo of a self-submission (KB SG-A-12 rule 89) through `/presigned` with type
- * ATTENDANCE, the only type the submission accepts as the caller's own (E-170058 otherwise), and
- * PUTs the bytes to the URL it hands back.
- *
- * The staged key is sent verbatim; the server promotes it into `attendance/` only once every guard
- * has passed, so a refused submission leaves nothing behind.
- */
 class AttendanceEvidenceUploader(
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
     private val uploadOkHttpClient: OkHttpClient
 ) {
 
-    /** @param contentType the file's own type: a re-encoded photo is a JPEG, a document a PDF. */
     suspend fun upload(
         bytes: ByteArray,
         fileName: String,

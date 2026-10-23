@@ -29,7 +29,6 @@ import com.android.feature.letter.domain.model.UserInfo
 
 object LetterMapper {
 
-    // Domain to DTO (Request)
     fun toRequest(createLetter: CreateLetter): LetterRequest {
         return LetterRequest(
             reason = createLetter.reason,
@@ -48,8 +47,7 @@ object LetterMapper {
             beginDate = resubmitLetter.beginDate,
             reason = resubmitLetter.reason,
             recipientIds = resubmitLetter.recipientIds,
-            // RESUBMIT's attachments field is optional with minItems 1 when present — an empty
-            // list is sent as null so Gson omits the key entirely, leaving attachments untouched.
+            // Empty list becomes null so Gson omits the key; RESUBMIT requires minItems 1 when present.
             attachments = resubmitLetter.attachments.takeIf { it.isNotEmpty() }?.map { it.toDto() },
             endDate = resubmitLetter.endDate,
             subject = resubmitLetter.subject,
@@ -57,7 +55,6 @@ object LetterMapper {
         )
     }
 
-    // DTO to Domain (Response)
     fun toDomain(response: LetterResponse): Letter? {
         return response.result?.toLetter()
     }

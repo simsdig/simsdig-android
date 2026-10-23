@@ -32,17 +32,11 @@ import org.koin.dsl.module
 import retrofit2.Retrofit
 
 val cbtModule = module {
-    // Reuse the shared Retrofit (built in :core:network) via the named qualifier.
     single { get<Retrofit>(qualifier = named("retrofit")).create(CbtApiService::class.java) }
 
     single<CbtRepository> { CbtRepositoryImpl(apiService = get()) }
-    // Reuses the shared DataStore<Preferences> instance from core.common.di.dataStoreModule.
     single { CbtDevicePreferences(dataStore = get()) }
-    // GPS fix for exam location reporting (AND-53), same as feature/attendance's wiring.
     single { LocationService(androidContext()) }
-    // Device-integrity checks (AND-64/AND-65) and the Play Integrity handshake (AND-66) — both
-    // Context-backed utilities, wired exactly like LocationService above. PlayIntegrityProvider is a
-    // singleton because it caches the Standard API's expensive one-off warm-up.
     single { DeviceIntegrityChecker(androidContext()) }
     single { PlayIntegrityProvider(androidContext()) }
     single { ExamStartIntegrityGate(checker = get(), playIntegrity = get()) }

@@ -31,7 +31,6 @@ import com.android.feature.lms.domain.model.TeacherCourse
 import com.android.feature.lms.ui.components.CourseCoverImage
 import com.android.feature.lms.ui.components.courseStatusStyle
 
-/** Compact class row for the dashboard's "Per Kelas" breakdown — scannable, distinct from the grid card. */
 @Composable
 fun ClassMiniRow(course: TeacherCourse, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val title = course.subjectName.ifBlank { course.title }.ifBlank { "Kelas" }

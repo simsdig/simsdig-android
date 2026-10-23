@@ -23,10 +23,6 @@ interface AttendanceApiService {
     @GET("api/attendance/me/config")
     suspend fun getConfig(): Response<AttendanceConfigResponse>
 
-    /**
-     * The weekly schedule and the holidays of `from`..`to` (`yyyy-MM-dd`, both included). The range
-     * covers at most 366 days; a longer one is refused with E-170093.
-     */
     @GET("api/attendance/me/schedule")
     suspend fun getWeek(
         @Query("from") from: String,
@@ -42,7 +38,6 @@ interface AttendanceApiService {
     @POST("api/attendance/me/periodic-tap")
     suspend fun periodicTap(@Body request: PeriodicTapRequestDto): Response<PeriodicTapResponse>
 
-    /** `limit` is capped at 100 by the route's own schema — a larger value is refused with a 400. */
     @GET("api/attendance/me/history")
     suspend fun getHistory(
         @Query("page") page: Int = 1,
@@ -57,18 +52,12 @@ interface AttendanceApiService {
         @Query("to") to: String
     ): Response<AttendanceRecapResponse>
 
-    /** Answers 201 with every day record the submission wrote. */
     @POST("api/attendance/me/submissions")
     suspend fun submit(@Body request: AttendanceSubmissionRequestDto): Response<AttendanceRecordListResponse>
 
-    /**
-     * The caller's own [month] (`YYYY-MM`) as rows: one per date, the totals and the school header,
-     * which the phone lays out as PDF, Excel or CSV. E-170032 when the caller has no day in it.
-     */
     @GET("api/attendance/me/export/rows")
     suspend fun getExportRows(@Query("month") month: String): Response<AttendanceExportRowsResponse>
 
-    /** Withdraws the caller's own submission on [date] (`yyyy-MM-dd`). Answers 204. */
     @DELETE("api/attendance/me/submissions/{date}")
     suspend fun cancelSubmission(@Path("date") date: String): Response<Unit>
 }

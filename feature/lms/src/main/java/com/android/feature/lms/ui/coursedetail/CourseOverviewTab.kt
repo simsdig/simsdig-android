@@ -44,12 +44,6 @@ import com.android.feature.lms.R
 import com.android.feature.lms.domain.model.CourseDetail
 import com.android.feature.lms.ui.components.LmsCard
 
-/**
- * The Ringkasan tab's content: title/status/"Diampu oleh", "Tentang Kelas", the "Ringkasan" stat
- * row, a "Topik" jump menu into Pembelajaran, and a continue-where-you-left-off button. Mirrors
- * iOS's `CourseOverviewCard` + topic menu; the teacher roster section is skipped since Android's
- * contract only carries a single course owner, not a `teachers[]` array.
- */
 fun LazyListScope.overviewTabBody(
     course: CourseDetail,
     materialsCount: Int?,
@@ -148,7 +142,6 @@ private fun OverviewHeader(course: CourseDetail) {
     }
 }
 
-/** One grouped card of stat columns split by hairline dividers — iOS's App Store-style info row. */
 @Composable
 private fun SummaryRow(
     course: CourseDetail,
@@ -193,7 +186,6 @@ private fun SummaryStat(
     }
 }
 
-/** Short hairline between stat columns — grouping cue, not full card height. */
 @Composable
 private fun StatDivider() {
     Box(
@@ -209,7 +201,6 @@ private fun HairlineDivider() {
     Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }
 
-/** One "Topik" jump-menu row: title, item count, chevron — tapping switches to Pembelajaran. */
 @Composable
 private fun TopicRow(section: ClassworkSection, onClick: () -> Unit) {
     Row(
@@ -284,7 +275,6 @@ private fun SectionLabel(text: String) {
     )
 }
 
-/** Teacher photo, falling back to a neutral circular placeholder icon when absent. */
 @Composable
 private fun TeacherAvatar(imageUrl: String, size: Dp = 28.dp) {
     Box(

@@ -34,8 +34,6 @@ class DirectoryDetailViewModel(
     private var args: Args? = null
 
     init {
-        // The edit form saves and pops; this screen is what the operator lands back on, so it has
-        // to be showing the record they just changed rather than the one they opened.
         viewModelScope.launch {
             changes.changes.collect { fetch(refresh = true) }
         }
@@ -58,9 +56,8 @@ class DirectoryDetailViewModel(
         loadJob = viewModelScope.launch {
             // `manage:user` is what unlocks the account record and the roles, and it is *not*
             // implied by manage:student/teacher/staff — Core's Operator role holds the three and
-            // not this one. Asking first avoids a 403 the reader would never see anyway.
+            // not this one.
             val withAccount = sessionRepository.getAbilityFlow().first().can(AccessCatalog.manageUser)
-            // The same permission decides whether the Edit action is reachable at all.
             _uiState.update { it.copy(canEdit = withAccount) }
             getPersonDetail(
                 kind = current.kind,

@@ -72,10 +72,6 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning
 
-/**
- * Tab order. The same list the self-service editor uses, plus [FieldSection.WELFARE] — sections
- * with no fields for this person are dropped, so one order serves siswa, guru and tendik alike.
- */
 private val SECTION_ORDER = listOf(
     FieldSection.ACCOUNT_INFO,
     FieldSection.STUDENT_IDENTITY,
@@ -356,10 +352,6 @@ fun DirectoryEditContent(
     }
 }
 
-/**
- * Says why the group above cannot be edited. Without it the fields read as merely empty, and an
- * operator would reasonably conclude the app is broken rather than that the permission is missing.
- */
 @Composable
 private fun WelfareLockNotice(modifier: Modifier = Modifier) {
     Row(

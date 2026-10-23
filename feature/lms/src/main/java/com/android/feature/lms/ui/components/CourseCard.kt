@@ -39,15 +39,7 @@ import com.android.core.designsystem.theme.Warning
 import com.android.feature.lms.R
 import com.android.feature.lms.domain.model.Course
 
-/**
- * A course tile in the class grid, student-first: cover banner (or a neutral default) with the
- * status chip pinned top-trailing, title, teacher, and — the key signal — a progress bar colored
- * by completion, falling back to a materi/tugas count when there's no progress yet.
- *
- * No per-subject color/icon theming — matches iOS's HIG-driven decision to drop it (color should
- * carry one meaning: completion status, not subject identity). Fixed card height so every tile in
- * the grid lines up regardless of whether it has a progress bar or a counts fallback.
- */
+// Fixed height so every tile lines up whether or not it has a progress bar.
 private val CardHeight = 220.dp
 
 @Composable
@@ -87,8 +79,6 @@ fun CourseCard(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            // No progress bar → push the owner row (and any count fallback) to the bottom so
-            // this card fills the same height as siblings that do show a progress bar.
             if (!hasProgress) Spacer(Modifier.weight(1f))
 
             Spacer(Modifier.height(10.dp))
@@ -104,10 +94,6 @@ fun CourseCard(
     }
 }
 
-/**
- * Full-width 84dp banner: real cover photo, or a neutral (non subject-tinted) default. Internal
- * (not private) so the teacher-side course card reuses the exact same cover treatment.
- */
 @Composable
 internal fun CourseCover(coverImage: String, status: String) {
     Box(modifier = Modifier.fillMaxWidth().height(84.dp)) {
@@ -123,8 +109,6 @@ internal fun CourseCover(coverImage: String, status: String) {
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
                     .clip(RoundedCornerShape(50))
-                    // Approximates iOS's frosted `.regularMaterial` backing so the pill stays
-                    // legible over any cover photo.
                     .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.8f)),
             ) {
                 CourseStatusBadge(style)
@@ -133,7 +117,6 @@ internal fun CourseCover(coverImage: String, status: String) {
     }
 }
 
-/** Icon + label row for a materi/tugas count fallback. Internal so the teacher card reuses it. */
 @Composable
 internal fun CourseCountRow(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,7 +137,6 @@ internal fun CourseCountRow(text: String) {
     }
 }
 
-/** Avatar + name row. Internal (not private) so the teacher-side course card reuses it too. */
 @Composable
 internal fun OwnerRow(teacherImage: String, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -227,7 +209,6 @@ private fun ProgressRow(percent: Int, fraction: Float, color: Color) {
     }
 }
 
-/** Completion → Status-token color: <30% danger, <70% warning, else success. */
 @Composable
 private fun progressColorFor(percent: Int): Color = when {
     percent < 30 -> Error

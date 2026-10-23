@@ -22,8 +22,6 @@ fun ExamStartScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Asked on load rather than on submit, and blocking nothing — see ExamDetailScreen for the
-    // reasoning (CR-706). The flag arrives as a nav arg here, already known by the detail screen.
     val requestLocationPermission = rememberLocationPermissionRequester(onPermissionGranted = {})
     LaunchedEffect(requireLocation) {
         if (requireLocation) requestLocationPermission()
@@ -43,8 +41,6 @@ fun ExamStartScreen(
                 is ExamStartEffect.NavigateToRunner -> navController.navigate(
                     CbtRoutes.examRunner(effect.examId, effect.attemptId)
                 ) {
-                    // Bound now — back from the runner (stub) goes to the list, never back through
-                    // the passcode or detail screens.
                     popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
                 }
             }

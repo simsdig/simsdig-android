@@ -17,77 +17,31 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-/**
- * Everything the attendance selfie needs in order to survive `POST /presigned`, in one place —
- * three call sites (the screen, its pre-submit retry, and the offline replay worker) used to repeat
- * the upload parameters independently, which is how all three came to send the same wrong `type`.
- */
 internal object AttendancePhoto {
 
     private const val TAG = "AttendancePhoto"
 
-    /**
-     * The `type` sent to `POST /presigned` for a punch photo.
-     *
-     * ATTENDANCE was missing from /presigned's request enum when this flow was first written, so it
-     * borrowed DOCUMENT the way the achievement feature does. The enum gained ATTENDANCE since, and
-     * the borrowed type is no longer harmless: only `type=ATTENDANCE` passes through the route's
-     * `submit:attendance` check, stages under `temp/ATTENDANCE/…` where any promotion or retention
-     * pass keyed on attendance can find it, and — because the destination alone decides the ACL —
-     * promotes into the private `attendance/` folder instead of the public-read `documents/` one,
-     * which is not somewhere selfies of minors may land.
-     */
     const val PRESIGNED_TYPE = "ATTENDANCE"
 
     const val MIME_TYPE = "image/jpeg"
 
-    /**
-     * /presigned's size ceiling for [PRESIGNED_TYPE]. Anything larger is refused with a 400.
-     *
-     * ATTENDANCE is given twice what DOCUMENT allows, deliberately: a selfie off a recent phone
-     * clears 3 MB routinely, and the server never holds the bytes to shrink them itself.
-     */
+    /** /presigned's size ceiling for [PRESIGNED_TYPE]; larger is refused with 400. Twice DOCUMENT's because selfies clear 3 MB. */
     private const val MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
-    /** Ample for recognising a face, and comfortably under the cap once encoded. */
     private const val MAX_EDGE_PX = 1600
 
     private const val INITIAL_QUALITY = 85
     private const val MIN_QUALITY = 55
 
-    /** The stamp's text height against the photo's short edge. */
     private const val STAMP_TEXT_RATIO = 0.035f
     private const val MIN_STAMP_TEXT_PX = 18f
 
-    /**
-     * A camera frame, downscaled and re-encoded to fit [MAX_UPLOAD_BYTES], with [stamp] drawn into
-     * its bottom corner when one is given (KB SG-A-12 rule 35, see [AttendancePhotoStamp]).
-     *
-     * The bytes arrive straight off the capture intent at full sensor resolution — routinely well
-     * past the cap on a recent phone, which is the second way this upload was being refused even
-     * once [PRESIGNED_TYPE] was right.
-     *
-     * Without a stamp, returns the original bytes untouched when they already fit. Either way it
-     * returns them untouched when anything about decoding fails: an upload that might still be
-     * refused, or that lacks its stamp, beats discarding the only evidence the reader captured.
-     */
     fun prepareForUpload(bytes: ByteArray, stamp: String? = null): ByteArray {
         if (stamp == null && bytes.size <= MAX_UPLOAD_BYTES) return bytes
 
         return reencode(bytes, stamp) ?: bytes
     }
 
-    /**
-     * A picked evidence photo (KB SG-A-12 rule 89) as the JPEG [MIME_TYPE] promises, or null when it
-     * cannot be decoded.
-     *
-     * Always re-encoded, unlike [prepareForUpload]: the Photo Picker hands back whatever the gallery
-     * holds — HEIC off many phones, a PNG screenshot of a doctor's note — and those bytes would be
-     * staged under a `.jpg` name and `image/jpeg`, where a browser that cannot read HEIC shows the
-     * verifier a broken image. Re-encoding also drops the original's EXIF, location included. There
-     * is no captured-only-once argument here for sending an undecodable file anyway: the reader
-     * still has the original and can pick another.
-     */
     fun evidenceForUpload(bytes: ByteArray): ByteArray? = reencode(bytes, stamp = null)
 
     private fun reencode(bytes: ByteArray, stamp: String?): ByteArray? {
@@ -116,10 +70,7 @@ internal object AttendancePhoto {
         }
     }
 
-    /**
-     * Halves at decode time as far as it can without dropping below the target, so the full frame is
-     * never held in memory, then scales the remainder exactly.
-     */
+    /** Halves at decode time so the full frame is never held in memory. */
     private fun decodeDownscaled(bytes: ByteArray): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
@@ -130,7 +81,6 @@ internal object AttendancePhoto {
             inSampleSize = 1
             while (longestEdge / (inSampleSize * 2) >= MAX_EDGE_PX) inSampleSize *= 2
         }
-        // Mutable, so the stamp can be drawn straight into it without a second full-size copy.
         options.inMutable = true
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
 
@@ -148,10 +98,7 @@ internal object AttendancePhoto {
         return scaled
     }
 
-    /**
-     * Re-encoding drops the EXIF block, so the rotation it described has to be baked into the pixels
-     * instead — otherwise a portrait selfie reaches the verifier lying on its side.
-     */
+    /** Re-encoding drops EXIF, so the rotation is baked into the pixels; otherwise a portrait selfie arrives sideways. */
     private fun Bitmap.uprightFor(original: ByteArray): Bitmap {
         val orientation = runCatching {
             ByteArrayInputStream(original).use {
@@ -172,13 +119,7 @@ internal object AttendancePhoto {
         }.getOrDefault(this)
     }
 
-    /**
-     * The stamp, white on a translucent dark band in the bottom-left corner, sized off the photo so
-     * it reads the same on a 1600-pixel frame as on a small one. Drawn into the pixels rather than
-     * written to EXIF, because the verifier opens the photo in a browser that shows no metadata.
-     */
     private fun Bitmap.withStamp(text: String): Bitmap {
-        // The decode is mutable, but a rotated or scaled copy may not be; a canvas needs one that is.
         val target = if (isMutable) this else copy(Bitmap.Config.ARGB_8888, true) ?: return this
         target.drawStamp(text)
         return target

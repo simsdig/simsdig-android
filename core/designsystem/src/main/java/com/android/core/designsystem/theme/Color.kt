@@ -6,25 +6,6 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-// ============================================================================
-// DESIGN SYSTEM COLORS — SMANSA (see .docs/Color.md)
-//
-// This file has two parts:
-//   1. RAW PALETTE TOKENS — plain, theme-independent constants. Used to build
-//      the Material color schemes and the AppColors holders (see AppColors.kt,
-//      Theme.kt). Prefixed Light*/Dark* for role tokens, scaled 100..900 for
-//      brand/semantic ramps.
-//   2. THEME-AWARE SHIMS — top-level properties with @Composable getters that
-//      resolve to the active light/dark value via LocalAppColors. These keep
-//      the historical identifier names (Primary, Success, TextPrimaryLight, …)
-//      so existing call sites stay unchanged but now react to the theme.
-// ============================================================================
-
-// ---------------------------------------------------------------------------
-// 1. RAW PALETTE TOKENS
-// ---------------------------------------------------------------------------
-
-// ---------- PRIMARY (Blue) ----------
 val Primary100 = Color(0xFFB0D6FF)
 val Primary200 = Color(0xFF8AC2FF)
 val Primary300 = Color(0xFF54A6FF)
@@ -35,7 +16,6 @@ val Primary700 = Color(0xFF0057B5)
 val Primary800 = Color(0xFF00438C)
 val Primary900 = Color(0xFF00336B)
 
-// ---------- SECONDARY (Gray) ----------
 val Secondary100 = Color(0xFFEBEBE9)
 val Secondary200 = Color(0xFFD0D1D4)
 val Secondary300 = Color(0xFFB9BDBE)
@@ -46,7 +26,6 @@ val Secondary700 = Color(0xFF75787D)
 val Secondary800 = Color(0xFF6E7176)
 val Secondary900 = Color(0xFF686A6E)
 
-// ---------- INFO (Blue) ----------
 val Info100 = Color(0xFFD0EFFF)
 val Info200 = Color(0xFFA2E0FF)
 val Info300 = Color(0xFF73D0FF)
@@ -57,7 +36,6 @@ val Info700 = Color(0xFF1396D9)
 val Info800 = Color(0xFF128ECC)
 val Info900 = Color(0xFF1085BF)
 
-// ---------- SUCCESS (Green) ----------
 val Success100 = Color(0xFFC0EECC)
 val Success200 = Color(0xFFA2E5B3)
 val Success300 = Color(0xFF77D990)
@@ -68,7 +46,6 @@ val Success700 = Color(0xFF258D3F)
 val Success800 = Color(0xFF1D6D31)
 val Success900 = Color(0xFF165425)
 
-// ---------- WARNING (Yellow) ----------
 val Warning100 = Color(0xFFFCEFB0)
 val Warning200 = Color(0xFFFAE9AA)
 val Warning300 = Color(0xFFF8DD6A)
@@ -79,7 +56,6 @@ val Warning700 = Color(0xFFAE9100)
 val Warning800 = Color(0xFF877000)
 val Warning900 = Color(0xFF675600)
 
-// ---------- ERROR (Red) ----------
 val Error100 = Color(0xFFFFC2BF)
 val Error200 = Color(0xFFFFA5A0)
 val Error300 = Color(0xFFFF7C74)
@@ -90,7 +66,6 @@ val Error700 = Color(0xFFB52A22)
 val Error800 = Color(0xFF8C201A)
 val Error900 = Color(0xFF681914)
 
-// ---------- GRAY / TEXT — LIGHT ----------
 val LightMainColor      = Color(0xFF2E263D)
 val LightTextPrimary    = Color(0xFF433C50)
 val LightTextSecondary  = Color(0xFF6D6777)
@@ -105,9 +80,6 @@ val LightOutlineBorder  = Color(0xFFCDCBD0)
 val LightInputBorder    = Color(0xFFD1CFD4)
 val LightBackdrop       = Color(0xFF96929E)
 
-// ---------- GRAY / TEXT — DARK ----------
-// Cool blue-gray neutrals (GitHub-dark family) to match the #161B22 -> #0D1117
-// body gradient; replaces the previous purple-tinted ramp.
 val DarkMainColor       = Color(0xFFF0F6FC)
 val DarkTextPrimary     = Color(0xFFC9D1D9)
 val DarkTextSecondary   = Color(0xFF8B949E)
@@ -122,7 +94,6 @@ val DarkOutlineBorder   = Color(0xFF30363D)
 val DarkInputBorder     = Color(0xFF30363D)
 val DarkBackdrop        = Color(0xFF010409)
 
-// ---------- CUSTOM — LIGHT ----------
 val LightSnackbar    = Color(0xFF1A0E33)
 val LightBodyBg      = Color(0xFFF4F5F3)
 val LightPaperBg     = Color(0xFFFFFFFF)
@@ -131,8 +102,6 @@ val LightChatBg      = Color(0xFFF7F6FA)
 val LightTrackBg     = Color(0xFFF0F2F8)
 val LightGreyLight   = Color(0xFFFAFAFA)
 
-// ---------- CUSTOM — DARK ----------
-// Surfaces sit a step above the body gradient so cards/bars/sheets read as elevated.
 val DarkSnackbar    = Color(0xFFE6EDF3)
 val DarkBodyBg      = Color(0xFF0D1117)  // opaque body fill (BackgroundBodySolid), matches gradient bottom
 val DarkPaperBg     = Color(0xFF1C2128)  // card / surface / bottom bar / top bar
@@ -141,39 +110,30 @@ val DarkChatBg      = Color(0xFF22272E)
 val DarkTrackBg     = Color(0xFF30363D)
 val DarkGreyLight   = Color(0xFF21262D)
 
-// Dark body background is a vertical gradient (top -> bottom) rather than a flat fill.
 val DarkGradientBgTop    = Color(0xFF161B22)
 val DarkGradientBgBottom = Color(0xFF0D1117)
 
-// Home sky backdrop (decorative clouds/stars/leaf scene behind the header). Dark reuses
-// DarkGradientBgTop/Bottom above — same night-sky value as the app-root gradient.
 val SkyGradientTopLight    = Color(0xFFFCFCFD)
 val SkyGradientBottomLight = Color(0xFFE0E3E9)
 
 val White = Color(0xFFFFFFFF)
 
-// ---------- STATIC NEUTRALS & BRAND (theme-independent) ----------
 val WhiteNeutral = Color(0xFFFFFFFF)
 val BlackNeutral = Color(0xFF000000)
 
-// Social Media Colors (fixed brand colors, never themed)
 val Facebook = Color(0xFF4267B2)
 val Twitter = Color(0xFF1DA1F2)
 val LinkedIn = Color(0xFF007BB6)
 val GitHub = Color(0xFF272727)
 val GooglePlus = Color(0xFFDB4437)
 
-// Service icon tints for the Beranda menu grid. Identity, not status: these say *which service*
-// a tile is, so they must never be swapped for Primary/Info/Warning and friends, which move with
-// the theme and mean something else entirely. Fixed in both themes for the same reason a brand
-// colour is - a service that changes colour at dusk reads as a different service. Each one is
-// checked against both tile surfaces (white, and the dark elevated card).
+// Service icon tints identify a service, not a status: never swap them for Primary/Info/Warning, and
+// they are fixed in both themes.
 val ServiceBlue = Color(0xFF007AFF)
 val ServiceTeal = Color(0xFF34BFAE)
 val ServiceBrown = Color(0xFF9A6B4F)
 val ServiceYellow = Color(0xFFF5C518)
 val ServiceOrange = Color(0xFFF2792B)
-// Figma `service/orange` in dark, for [AppColors.actionOrange] only: the Beranda tiles keep [ServiceOrange].
 val ServiceOrangeDark = Color(0xFFFA873C)
 val ServiceRed = Color(0xFFE5484D)
 val ServiceCyan = Color(0xFF0EA5C9)
@@ -181,23 +141,17 @@ val ServiceGreen = Color(0xFF2FA84F)
 val ServiceIndigo = Color(0xFF4C5FD7)
 val ServicePink = Color(0xFFE0518F)
 
-// Menu tile card. Light leans on a shadow against the paper background; dark cannot - a #1C2128
-// card on the #161B22 -> #0D1117 body gradient is nearly invisible, and a shadow adds nothing on
-// a dark ground - so it gets a lighter surface and a hairline stroke instead.
+// Dark cannot lean on a shadow (the card is nearly invisible on the gradient), so it gets a lighter
+// surface and a hairline stroke.
 val MenuTileSurfaceDark = Color(0xFF262C34)
 val MenuTileStrokeDark = Color(0xFF39414B)
 
-// ---------------------------------------------------------------------------
-// 2. THEME-AWARE SHIMS
-//    Historical names kept so existing call sites stay unchanged. Each reads
-//    the active AppColors (light or dark) provided by CoreAppTheme.
-//    NOTE: these are @Composable getters — usable only from @Composable scope.
-// ---------------------------------------------------------------------------
+// Theme-aware shims are @Composable getters over the active AppColors: usable only from @Composable
+// scope.
 
 private inline val appColors: AppColors
     @Composable @ReadOnlyComposable get() = LocalAppColors.current
 
-// ---------- Primary ----------
 val Primary: Color            @Composable @ReadOnlyComposable get() = appColors.primary
 val PrimaryLight: Color       @Composable @ReadOnlyComposable get() = appColors.primaryContainer
 val PrimaryDark: Color        @Composable @ReadOnlyComposable get() = appColors.onPrimaryContainer
@@ -207,56 +161,45 @@ val Primary24: Color          @Composable @ReadOnlyComposable get() = appColors.
 val Primary32: Color          @Composable @ReadOnlyComposable get() = appColors.primary.copy(alpha = 0.32f)
 val Primary38: Color          @Composable @ReadOnlyComposable get() = appColors.primary.copy(alpha = 0.38f)
 
-// ---------- Secondary ----------
 val Secondary: Color          @Composable @ReadOnlyComposable get() = appColors.secondary
 val SecondaryLight: Color     @Composable @ReadOnlyComposable get() = appColors.secondaryLight
 val SecondaryDark: Color      @Composable @ReadOnlyComposable get() = appColors.secondaryDark
 
-// ---------- Error ----------
 val Error: Color              @Composable @ReadOnlyComposable get() = appColors.error
 val ErrorLight: Color         @Composable @ReadOnlyComposable get() = appColors.errorLight
 val ErrorDark: Color          @Composable @ReadOnlyComposable get() = appColors.errorDark
 val Error8: Color             @Composable @ReadOnlyComposable get() = appColors.error.copy(alpha = 0.08f)
 val Error16: Color            @Composable @ReadOnlyComposable get() = appColors.error.copy(alpha = 0.16f)
 
-// ---------- Warning ----------
 val Warning: Color            @Composable @ReadOnlyComposable get() = appColors.warning
 val WarningLight: Color       @Composable @ReadOnlyComposable get() = appColors.warningLight
 val WarningDark: Color        @Composable @ReadOnlyComposable get() = appColors.warningDark
 val Warning8: Color           @Composable @ReadOnlyComposable get() = appColors.warning.copy(alpha = 0.08f)
 val Warning16: Color          @Composable @ReadOnlyComposable get() = appColors.warning.copy(alpha = 0.16f)
 
-// ---------- Info ----------
 val Info: Color               @Composable @ReadOnlyComposable get() = appColors.info
 val InfoLight: Color          @Composable @ReadOnlyComposable get() = appColors.infoLight
 val InfoDark: Color           @Composable @ReadOnlyComposable get() = appColors.infoDark
 val Info8: Color              @Composable @ReadOnlyComposable get() = appColors.info.copy(alpha = 0.08f)
 val Info16: Color             @Composable @ReadOnlyComposable get() = appColors.info.copy(alpha = 0.16f)
 
-// ---------- Success ----------
 val Success: Color            @Composable @ReadOnlyComposable get() = appColors.success
 val SuccessLight: Color       @Composable @ReadOnlyComposable get() = appColors.successLight
 val SuccessDark: Color        @Composable @ReadOnlyComposable get() = appColors.successDark
 val Success8: Color           @Composable @ReadOnlyComposable get() = appColors.success.copy(alpha = 0.08f)
 val Success16: Color          @Composable @ReadOnlyComposable get() = appColors.success.copy(alpha = 0.16f)
 
-// Status badge text, for use on the matching *16 tint. See AppColors.successText.
 val SuccessText: Color        @Composable @ReadOnlyComposable get() = appColors.successText
 val WarningText: Color        @Composable @ReadOnlyComposable get() = appColors.warningText
 val ErrorText: Color          @Composable @ReadOnlyComposable get() = appColors.errorText
 val InfoText: Color           @Composable @ReadOnlyComposable get() = appColors.infoText
-// Figma `service/orange` as a button fill, light or dark. See AppColors.actionOrange.
 val ActionOrange: Color       @Composable @ReadOnlyComposable get() = appColors.actionOrange
-// The neutral badge ("Belum Presensi"): secondary text on its own 16 % tint.
 val Neutral16: Color          @Composable @ReadOnlyComposable get() = appColors.textSecondary.copy(alpha = 0.16f)
 
-// ---------- Accent ----------
 val Accent: Color             @Composable @ReadOnlyComposable get() = appColors.accent
 val AccentLight: Color        @Composable @ReadOnlyComposable get() = appColors.accentLight
 val AccentDark: Color         @Composable @ReadOnlyComposable get() = appColors.accentDark
 
-// ---------- Text (historical *Light / *Dark suffixed names) ----------
-/** Strongest text tone, a step above [TextPrimaryLight]. For headings/emphasis. */
 val MainColor: Color          @Composable @ReadOnlyComposable get() = appColors.mainColor
 val TextPrimaryLight: Color   @Composable @ReadOnlyComposable get() = appColors.textPrimary
 val TextSecondaryLight: Color @Composable @ReadOnlyComposable get() = appColors.textSecondary
@@ -265,11 +208,8 @@ val TextPrimaryDark: Color    @Composable @ReadOnlyComposable get() = appColors.
 val TextSecondaryDark: Color  @Composable @ReadOnlyComposable get() = appColors.textSecondary
 val TextDisabledDark: Color   @Composable @ReadOnlyComposable get() = appColors.textDisabled
 
-// ---------- Backgrounds / surfaces ----------
 val BackgroundDefaultLight: Color @Composable @ReadOnlyComposable get() = appColors.background
-// Opaque body fill, kept solid even in dark mode (where [BackgroundDefaultLight] is transparent so
-// the root gradient shows through). Use this for component fills that must stay opaque — pickers,
-// code blocks, timeline nodes, sheets, sub-headers.
+// Opaque body fill, solid even in dark mode, for component fills that must stay opaque.
 val BackgroundBodySolid: Color    @Composable @ReadOnlyComposable get() = appColors.bodySolid
 val BackgroundPaperLight: Color   @Composable @ReadOnlyComposable get() = appColors.surface
 val BackgroundChatLight: Color    @Composable @ReadOnlyComposable get() = appColors.chatBg
@@ -283,18 +223,13 @@ val BackgroundGreyDark: Color     @Composable @ReadOnlyComposable get() = appCol
 val TableHeaderDark: Color        @Composable @ReadOnlyComposable get() = appColors.tableHeader
 val TrackDark: Color              @Composable @ReadOnlyComposable get() = appColors.track
 
-// ---------- M3 surface container tiers ----------
-// Same values MaterialTheme.colorScheme.surfaceContainer* resolve to; named here so a screen can
-// reach a tier without going through the ColorScheme.
 val SurfaceContainerLowest: Color  @Composable @ReadOnlyComposable get() = appColors.surfaceContainerLowest
 val SurfaceContainerLow: Color     @Composable @ReadOnlyComposable get() = appColors.surfaceContainerLow
 val SurfaceContainer: Color        @Composable @ReadOnlyComposable get() = appColors.surfaceContainer
 val SurfaceContainerHigh: Color    @Composable @ReadOnlyComposable get() = appColors.surfaceContainerHigh
 val SurfaceContainerHighest: Color @Composable @ReadOnlyComposable get() = appColors.surfaceContainerHighest
-/** Translucent tint over a blurred backdrop — [AppColors.glassTint]. */
 val GlassTint: Color               @Composable @ReadOnlyComposable get() = appColors.glassTint
 
-// ---------- Action ----------
 val ActionActiveLight: Color      @Composable @ReadOnlyComposable get() = appColors.actionActive
 val ActionHoverLight: Color       @Composable @ReadOnlyComposable get() = appColors.actionHover
 val ActionSelectedLight: Color    @Composable @ReadOnlyComposable get() = appColors.actionSelected
@@ -308,13 +243,11 @@ val ActionDisabledDark: Color     @Composable @ReadOnlyComposable get() = appCol
 val ActionDisabledBgDark: Color   @Composable @ReadOnlyComposable get() = appColors.actionDisabledBg
 val ActionFocusDark: Color        @Composable @ReadOnlyComposable get() = appColors.actionFocus
 
-// ---------- Divider / borders ----------
 val DividerLight: Color       @Composable @ReadOnlyComposable get() = appColors.divider
 val DividerDark: Color        @Composable @ReadOnlyComposable get() = appColors.divider
 val InputBorderLight: Color   @Composable @ReadOnlyComposable get() = appColors.inputBorder
 val InputBorderDark: Color    @Composable @ReadOnlyComposable get() = appColors.inputBorder
 
-// ---------- Misc surfaces ----------
 val AvatarDefaultLight: Color @Composable @ReadOnlyComposable get() = appColors.avatarDefault
 val AvatarDefaultDark: Color  @Composable @ReadOnlyComposable get() = appColors.avatarDefault
 val SnackbarBgLight: Color    @Composable @ReadOnlyComposable get() = appColors.snackbar
@@ -322,20 +255,12 @@ val SnackbarBgDark: Color     @Composable @ReadOnlyComposable get() = appColors.
 val TooltipBgLight: Color     @Composable @ReadOnlyComposable get() = appColors.tooltip
 val TooltipBgDark: Color      @Composable @ReadOnlyComposable get() = appColors.tooltip
 
-// ---------- Gradient (TopBar/Header) ----------
 val GradientStart: Color      @Composable @ReadOnlyComposable get() = appColors.gradientStart
 val GradientEnd: Color        @Composable @ReadOnlyComposable get() = appColors.gradientEnd
 
-// ---------- Home sky backdrop ----------
 val SkyGradientTop: Color     @Composable @ReadOnlyComposable get() = appColors.skyGradientTop
 val SkyGradientBottom: Color  @Composable @ReadOnlyComposable get() = appColors.skyGradientBottom
 
-// ---------- App root background ----------
-/**
- * Vertical brush painted once behind the whole app (see MainActivity). Light mode collapses to a
- * flat [LightBodyBg]; dark mode runs [DarkGradientBgTop] -> [DarkGradientBgBottom]. Screens keep
- * [BackgroundDefaultLight] as their container, which is transparent in dark so this shows through.
- */
 val AppBackgroundBrush: Brush
     @Composable @ReadOnlyComposable get() = Brush.verticalGradient(
         listOf(appColors.bodyGradientTop, appColors.bodyGradientBottom),

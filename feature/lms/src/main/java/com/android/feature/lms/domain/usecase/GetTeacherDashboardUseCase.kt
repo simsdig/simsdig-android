@@ -7,7 +7,6 @@ import com.android.feature.lms.domain.repository.TeacherLmsRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
-/** Derives dashboard KPIs from the same `counts` the course list already carries — no extra call. */
 class GetTeacherDashboardUseCase(private val repository: TeacherLmsRepository) {
 
     operator fun invoke(): Flow<Resource<TeacherDashboard>> =

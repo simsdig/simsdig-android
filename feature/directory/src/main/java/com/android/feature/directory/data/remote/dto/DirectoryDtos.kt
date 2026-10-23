@@ -2,7 +2,6 @@ package com.android.feature.directory.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-/** Nested account fields the three list selects embed. `email` is absent on the student select. */
 data class DirectoryUserDto(
     @SerializedName("name") val name: String? = null,
     @SerializedName("image") val image: String? = null,
@@ -14,7 +13,6 @@ data class DirectoryClassDto(
     @SerializedName("name") val name: String? = null,
 )
 
-/** Row shape of `GET /api/students`. */
 data class DirectoryStudentDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("userId") val userId: String? = null,
@@ -28,12 +26,6 @@ data class DirectoryStudentDto(
     @SerializedName("familyCardNumber") val familyCardNumber: String? = null,
 )
 
-/**
- * Row shape of `GET /api/teachers` and `GET /api/staff` — identical selects, so one DTO serves both.
- *
- * `address` and `mother` come back as JSON objects; the list screen shows neither, so they are left
- * off rather than modelled here (the detail endpoint in AND-74 is where they matter).
- */
 data class DirectoryPersonnelDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("userId") val userId: String? = null,

@@ -16,11 +16,6 @@ import com.android.feature.profile.ui.security.AccountSecurityContent
 import com.android.feature.profile.ui.security.AccountSecurityUiState
 import java.time.Instant
 
-/*
- * Keamanan Akun and Riwayat Masuk, loaded and in the states the code adds. Profil's screens draw on
- * the light palette only, so these do too.
- */
-
 private val now = Instant.parse("2026-10-18T03:00:00Z")
 
 private fun session(id: String, current: Boolean, vendor: String?, model: String?, os: String, browser: String?, hoursAgo: Long) =

@@ -70,11 +70,8 @@ fun EditProfileScreen(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
         uri?.let {
-            // Modern phone cameras shoot 12-48MP photos; decoding one at full resolution (an
-            // avatar never needs more than ~1024px) allocates tens of MB and can take seconds, and
-            // was previously done synchronously on the main thread (this callback ran inline,
-            // un-dispatched), freezing the UI right after picking a photo. Downsample via
-            // inSampleSize and decode on Dispatchers.IO instead.
+            // Downsample first: a 12-48MP photo decoded at full size allocates tens of MB and freezes
+            // the UI.
             coroutineScope.launch(Dispatchers.IO) {
                 try {
                     val mimeType = context.contentResolver.getType(uri)
@@ -161,12 +158,6 @@ fun EditProfileScreen(
     }
 }
 
-/**
- * Decodes [uri] downsampled to roughly [maxDimensionPx] on its longer side, instead of at the
- * source's full resolution (a profile avatar never needs more than that). Uses a bounds-only pass
- * to size [BitmapFactory.Options.inSampleSize] before the real decode, per the standard Android
- * "Loading Large Bitmaps Efficiently" recipe.
- */
 private fun decodeDownsampledBitmap(context: Context, uri: Uri, maxDimensionPx: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     context.contentResolver.openInputStream(uri)?.use { stream ->

@@ -31,8 +31,6 @@ class ChangePasswordViewModel(
             it.copy(
                 newPassword = value,
                 newPasswordError = validateNewPassword(value),
-                // Re-check the confirm field against the new value so a previously-matching pair
-                // becomes an error live (and vice versa).
                 confirmPasswordError = validateConfirm(value, it.confirmPassword)
             )
         }
@@ -79,8 +77,6 @@ class ChangePasswordViewModel(
             _uiState.update { it.copy(isSubmitting = false) }
 
             when (result) {
-                // Nothing to store: Core's route keeps this session and ends the others, so the
-                // access token in hand is still the right one.
                 is Resource.Success -> _effect.trySend(ChangePasswordEffect.Success)
 
                 is Resource.Error ->

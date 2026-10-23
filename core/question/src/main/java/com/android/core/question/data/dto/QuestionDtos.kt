@@ -12,11 +12,6 @@ data class QuestionBlankDto(
     @SerializedName("id") val id: String? = null,
 )
 
-/**
- * Per-type payload, see the Question JSON contract's `content`: MULTIPLE_CHOICE/MULTIPLE_ANSWER use
- * [options]; MATCHING uses [left]/[right]; ORDERING uses [items]; FILL_BLANK uses [blanks]; NUMERIC
- * uses [unit]. Unused fields are simply absent from the JSON for a given [QuestionDto.type].
- */
 data class QuestionContentDto(
     @SerializedName("options") val options: List<QuestionOptionDto>? = null,
     @SerializedName("left") val left: List<QuestionOptionDto>? = null,
@@ -26,10 +21,6 @@ data class QuestionContentDto(
     @SerializedName("unit") val unit: String? = null,
 )
 
-/**
- * A question as seen by the person answering it (`exam-question` / `attempt-question`) — `answerKey`
- * is always null/absent for them; `points` is stripped the same way unless `showPoints` is enabled.
- */
 data class QuestionDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("order") val order: Int? = null,
@@ -49,12 +40,7 @@ data class BlankAnswerDto(
     @SerializedName("text") val text: String? = null,
 )
 
-/**
- * Per-type response, see the Question JSON contract's `response`. [selected] is a JSON string for
- * MULTIPLE_CHOICE or an array for MULTIPLE_ANSWER; [value] is a boolean for TRUE_FALSE or a number
- * for NUMERIC — both left as [JsonElement] since the shape depends on the paired question's type,
- * not on the answer alone.
- */
+/** [selected]/[value] stay JsonElement: their shape depends on the paired question type. */
 data class AnswerResponseDto(
     @SerializedName("selected") val selected: JsonElement? = null,
     @SerializedName("value") val value: JsonElement? = null,

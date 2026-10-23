@@ -109,9 +109,6 @@ fun ExamResultContent(
                     CircularProgressIndicator(color = Primary)
                 }
 
-                // Ahead of the generic error state: this one has no retry, because there is no
-                // longer an attempt at the other end to fetch (AND-96). The mapped refusal is shown
-                // as-is — it is what distinguishes a reset from a lost roster place.
                 uiState.attemptUnreachable -> ResultMessageState(
                     icon = Icons.Filled.RestartAlt,
                     color = Warning700,
@@ -265,8 +262,6 @@ private fun ScoreCard(totalScore: Int, passingScore: Int?, modifier: Modifier = 
     }
 }
 
-/** Indonesian label for the small type badge on a question card — mirrors the runner's own, kept as
- *  a separate private copy since that one lives in a different, unrelated file. */
 private fun QuestionType.label(): String = when (this) {
     QuestionType.MULTIPLE_CHOICE -> "Pilihan Ganda"
     QuestionType.MULTIPLE_ANSWER -> "Pilihan Ganda Kompleks"
@@ -339,8 +334,6 @@ private fun QuestionResultCard(
 
         Column {
             Text(text = "Jawabanmu", style = MaterialTheme.typography.labelSmall, color = TextSecondaryLight)
-            // A chosen option can be an image or a formula, so it is replayed through the same
-            // renderer the attempt screen used; every other answer type is plain text by contract.
             val chosenOptions = chosenOptions(question, response)
             if (chosenOptions != null) {
                 chosenOptions.forEach { option ->
@@ -388,12 +381,6 @@ private fun QuestionResultCard(
     }
 }
 
-/**
- * The options the student picked, when the question is one whose options carry rich content
- * (MULTIPLE_CHOICE / MULTIPLE_ANSWER, CR-579). Null for every other type — including MATCHING and
- * ORDERING, whose items stayed plain text — and for an unanswered question, both of which fall back
- * to [describeAnswer].
- */
 private fun chosenOptions(question: Question, response: AnswerResponse?): List<QuestionOption>? {
     val selectedIds = when (response) {
         is AnswerResponse.SingleChoice -> listOfNotNull(response.selectedOptionId)
@@ -408,10 +395,6 @@ private fun chosenOptions(question: Question, response: AnswerResponse?): List<Q
         .takeIf { it.isNotEmpty() }
 }
 
-/**
- * A plain-text summary of the student's own response, for a read-only review. There is no correct
- * answer to reveal alongside it — the server never sends `answerKey` to a student, on any surface.
- */
 private fun describeAnswer(question: Question, response: AnswerResponse?): String {
     if (response == null) return "Tidak dijawab"
     return when (response) {

@@ -185,9 +185,6 @@ fun ExamRunnerContent(
                             onResponseChange = { onResponseChange(question.id, it) },
                             onShowNavigator = { showNavigator = true },
                         )
-                        // Floats over the content rather than sitting in the scrolling column: the
-                        // autosave status comes and goes on its own debounce, and inline it shoved
-                        // the question card down and back up while the student was reading it.
                         SaveStatusPill(
                             uiState = uiState,
                             modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
@@ -205,8 +202,6 @@ fun ExamRunnerContent(
                     )
                 }
 
-                // Loaded successfully but the attempt has no questions (e.g. the exam's question
-                // bank was emptied after the student's questions were frozen onto the attempt).
                 else -> Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                     CbtEmptyState(
                         icon = Icons.AutoMirrored.Filled.HelpOutline,
@@ -234,11 +229,6 @@ fun ExamRunnerContent(
     }
 }
 
-/**
- * The countdown as a draining ring rather than a flat chip — the one place this screen spends its
- * visual budget, since the ring is a constant, ambient reminder of the one thing an exam runner is
- * actually about: time pressure. Color escalates the same way [CountdownChip] used to.
- */
 @Composable
 private fun ExamTimerBadge(uiState: ExamRunnerUiState, modifier: Modifier = Modifier) {
     val (icon, label, color) = when {
@@ -411,7 +401,6 @@ private fun QuestionChip(
     }
 }
 
-/** Indonesian label for the small type badge on the question card. */
 private fun QuestionType.label(): String = when (this) {
     QuestionType.MULTIPLE_CHOICE -> "Pilihan Ganda"
     QuestionType.MULTIPLE_ANSWER -> "Pilihan Ganda Kompleks"
@@ -440,9 +429,6 @@ private fun RunnerBody(
             .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Dimens.CONTENT_VERTICAL_PADDING),
         verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING),
     ) {
-        // A submit in flight freezes answering but isn't a lock reason of its own: the question stays
-        // on screen (the confirmation dialog is already showing its own progress) instead of being
-        // swapped for a lock banner the student never asked to see.
         if (uiState.isLocked && !uiState.isSubmitting) {
             val (lockIcon, lockColor, lockMessage) = when {
                 uiState.isAppSwitchLocked -> Triple(
@@ -450,17 +436,12 @@ private fun RunnerBody(
                     Error,
                     "Ujian dikunci karena kamu melebihi batas keluar dari aplikasi. Hubungi pengawas ujian untuk membuka kembali.",
                 )
-                // Client-side only (AND-64/AND-65), same as the mock-location block below: the
-                // server records the violation as evidence but deliberately leaves the attempt
-                // IN_PROGRESS, so the student is told how to fix it *and* how to hand in.
                 uiState.integrityBlock != null -> Triple(
                     Icons.Filled.Lock,
                     Error,
                     uiState.integrityBlock.signal.message +
                         " Ketuk \"Selesai Ujian\" untuk mengumpulkan jawaban yang sudah tersimpan.",
                 )
-                // Client-side only (AND-59), so unlike the lock above the attempt is still open on
-                // the server — hence the nudge to hand in rather than just "hubungi pengawas".
                 uiState.isMockLocationBlocked -> Triple(
                     Icons.Filled.LocationOff,
                     Error,
@@ -558,15 +539,7 @@ private fun RunnerBody(
     }
 }
 
-/**
- * What the lockdown is actually doing right now (AND-59), shown only for exams that enforce
- * integrity. The point of it is honesty about the weakest link: `startLockTask()` gives a true
- * lock on a managed device and mere screen pinning — which the student can leave whenever they
- * like — on a personal one, and telling them the latter is a lock would be a lie they'd disprove
- * within a minute. So the tier is read back from the system and described as what it is, with the
- * detection-and-report line that does hold in every tier stated alongside it. Sits at the top of
- * the scrolling body rather than pinned to the chrome: it's read once, then scrolls away.
- */
+/** `startLockTask()` is a true lock only on a managed device; elsewhere it is screen pinning the student can leave, so the tier is read back and described honestly. */
 @Composable
 private fun ExamIntegrityBanner(uiState: ExamRunnerUiState, modifier: Modifier = Modifier) {
     val (icon, color, lockLine) = when (uiState.lockTier) {
@@ -612,8 +585,6 @@ private fun ExamIntegrityBanner(uiState: ExamRunnerUiState, modifier: Modifier =
             color = TextSecondaryLight,
         )
         if (uiState.appSwitchLimit > 0) {
-            // The violation toast only fires at the moment of a switch; this is where a student who
-            // missed it (or wants to know before risking one) can see where they stand.
             Text(
                 text = "Keluar aplikasi: ${uiState.appSwitchCount} dari ${uiState.appSwitchLimit} " +
                     "(ujian terkunci setelah batas ini).",
@@ -625,12 +596,6 @@ private fun ExamIntegrityBanner(uiState: ExamRunnerUiState, modifier: Modifier =
     }
 }
 
-/**
- * Autosave status, as a pill floating over the question instead of a row inside it — see the call
- * site for why. Fades rather than appearing outright, since it's ambient reassurance and not
- * something the student needs to look at: only a failure is worth reading, and that one stays up
- * until the next save succeeds.
- */
 @Composable
 private fun SaveStatusPill(uiState: ExamRunnerUiState, modifier: Modifier = Modifier) {
     val hasError = uiState.saveError != null

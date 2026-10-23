@@ -14,12 +14,7 @@ class AuthPreferences(
     private val dataStore: DataStore<Preferences>
 ) {
     companion object {
-        /**
-         * Only ever removed now. It held the plaintext session token until SG-4; the credential is
-         * an OAuth pair in the encrypted store since, and nothing writes this key any more — [clear]
-         * keeps naming it so the first launch after the update drops what an older build left on
-         * disk.
-         */
+        /** Only ever removed: [clear] names it so the first launch after the update drops the plaintext session token an older build left on disk. */
         private val TOKEN_KEY = stringPreferencesKey("session_token")
         private val SESSION_DATA_KEY = stringPreferencesKey("session_data")
         private val USER_ID_KEY = stringPreferencesKey("user_id")
@@ -33,15 +28,12 @@ class AuthPreferences(
         private val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         private val WHATS_NEW_SEEN_VERSION_KEY = intPreferencesKey("whats_new_seen_version")
 
-        // The sign-in request the browser is currently holding the other half of (SG-4). See
-        // com.android.core.common.oauth.PendingAuthorization for why a verifier may live here.
         private val OAUTH_STATE_KEY = stringPreferencesKey("oauth_state")
         private val OAUTH_CODE_VERIFIER_KEY = stringPreferencesKey("oauth_code_verifier")
         private val OAUTH_BASE_URL_KEY = stringPreferencesKey("oauth_base_url")
         private val OAUTH_STARTED_AT_KEY = longPreferencesKey("oauth_started_at")
     }
 
-    // Theme preference operations (persisted independently of session)
     suspend fun saveThemeMode(mode: String) {
         dataStore.edit { prefs ->
             prefs[THEME_MODE_KEY] = mode
@@ -54,13 +46,7 @@ class AuthPreferences(
         }
     }
 
-    /**
-     * The last versionCode whose what's-new note the user closed, or null on a device that has
-     * never recorded one - which is how a fresh install is told apart from an update.
-     *
-     * Device state, not session state: [clear] leaves it alone on purpose, the same way the theme
-     * survives a sign-out. Signing in as somebody else does not make the release notes new again.
-     */
+    /** Device state, not session state: [clear] leaves it alone, like the theme. A null means a fresh install. */
     suspend fun getWhatsNewSeenVersion(): Int? {
         val prefs = dataStore.data.first()
         return prefs[WHATS_NEW_SEEN_VERSION_KEY]
@@ -72,7 +58,6 @@ class AuthPreferences(
         }
     }
 
-    // Session data operations
     suspend fun saveSessionData(sessionData: String) {
         dataStore.edit { prefs ->
             prefs[SESSION_DATA_KEY] = sessionData
@@ -84,7 +69,6 @@ class AuthPreferences(
         return prefs[SESSION_DATA_KEY]
     }
 
-    // User operations
     suspend fun saveUserId(userId: String) {
         dataStore.edit { prefs ->
             prefs[USER_ID_KEY] = userId
@@ -129,12 +113,6 @@ class AuthPreferences(
         return prefs[USER_PROFILE_KEY]
     }
 
-    /**
-     * The profile image is written from one screen (the edit form's upload) and read on others
-     * (home, profile), so a one-shot read only lands there by luck of the timing — the upload's
-     * write can finish after the screen that shows the avatar has already read. Observe this
-     * instead of [getUserProfile] wherever the avatar is on screen.
-     */
     fun getUserProfileFlow(): Flow<String?> {
         return dataStore.data.map { prefs ->
             prefs[USER_PROFILE_KEY]
@@ -158,7 +136,6 @@ class AuthPreferences(
         }
     }
 
-    // Permissions operations
     suspend fun savePermissions(permissions: List<String>) {
         dataStore.edit { prefs ->
             prefs[USER_PERMISSIONS_KEY] = permissions.joinToString(",")
@@ -178,7 +155,6 @@ class AuthPreferences(
         }
     }
 
-    // Roles operations
     suspend fun saveRoles(roles: List<String>) {
         dataStore.edit { prefs ->
             prefs[USER_ROLES_KEY] = roles.joinToString(",")
@@ -198,13 +174,7 @@ class AuthPreferences(
         }
     }
 
-    /**
-     * Who is signed in, without a session token next to it (SG-4).
-     *
-     * `saveSession` used to write both in one edit, because the token was the session. The
-     * credential is an OAuth pair in the encrypted store now, and this file must never hold a copy
-     * of it — so the token half of that method is gone, and identity is written on its own.
-     */
+    /** Identity is written on its own: this file must never hold a copy of the OAuth tokens (SG-4). */
     suspend fun saveIdentity(
         userId: String? = null,
         userName: String? = null,
@@ -221,7 +191,6 @@ class AuthPreferences(
         }
     }
 
-    // Base URL operations
     suspend fun saveBaseUrl(url: String) {
         dataStore.edit { prefs ->
             prefs[SCHOOL_BASE_URL_KEY] = url
@@ -233,7 +202,6 @@ class AuthPreferences(
         return prefs[SCHOOL_BASE_URL_KEY]
     }
 
-    // Pending OAuth authorization (SG-4)
     suspend fun savePendingAuthorization(
         state: String,
         codeVerifier: String,
@@ -273,7 +241,6 @@ class AuthPreferences(
         }
     }
 
-    // Clear session data but preserve school BASE_URL
     suspend fun clear() {
         dataStore.edit { prefs ->
             prefs.remove(TOKEN_KEY)
@@ -285,13 +252,9 @@ class AuthPreferences(
             prefs.remove(USER_TYPE_KEY)
             prefs.remove(USER_PERMISSIONS_KEY)
             prefs.remove(USER_ROLES_KEY)
-            // A sign-in still in flight is deliberately NOT cleared here. The splash calls this
-            // whenever it finds no session — which is exactly the state the app is in while the
-            // user is signing in inside the browser. If the process is killed meanwhile, the App
-            // Link cold-starts the app through the splash, and clearing the verifier there would
-            // throw away a sign-in that succeeded. The record cannot be misused by whoever signs
-            // in next: the callback has to carry its `state`, a new sign-in overwrites it, and it
-            // expires on its own. See `clearPendingAuthorization` for the one explicit eraser.
+            // A sign-in still in flight is deliberately NOT cleared here: the splash calls this while the user is in the browser, and a
+            // process kill followed by the App Link cold start would otherwise lose a verifier for a sign-in that succeeded.
+            // The record cannot be misused: the callback must carry its `state`, a new sign-in overwrites it, and it expires.
         }
     }
 

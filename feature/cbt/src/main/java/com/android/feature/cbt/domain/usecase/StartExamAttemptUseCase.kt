@@ -6,10 +6,6 @@ import com.android.feature.cbt.domain.repository.CbtRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/**
- * Starts a fresh attempt, or silently resumes one already bound to this device (omit [passcode]).
- * Emits [Resource.Loading] then the result.
- */
 class StartExamAttemptUseCase(
     private val repository: CbtRepository,
 ) {

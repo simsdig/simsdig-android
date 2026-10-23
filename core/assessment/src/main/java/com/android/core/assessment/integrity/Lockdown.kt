@@ -22,36 +22,25 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
-/**
- * Which tier of Android's lock task mode is actually in force (AND-59). The same `startLockTask()`
- * call yields either tier depending on whether a Device Policy Controller has allowlisted the app,
- * so it is read back from `ActivityManager.getLockTaskModeState()` rather than assumed — the
- * student is told what they actually have, never more.
- */
+/** The lock task tier actually in force: read back from the system, never assumed (AND-59). */
 enum class LockTaskTier {
-    /** Device-owner lock task: no prompt, and no user gesture leaves the app. */
+    /** Device-owner lock task: no gesture leaves the app. */
     LOCKED,
 
-    /** Plain screen pinning: the student can still leave with the system unpin gesture. */
+    /** Screen pinning: the student can leave with the unpin gesture. */
     PINNED,
 
-    /** Neither — the OEM refused pinning, or lock task isn't available on this device. */
     NONE,
 }
 
-/** Maps `ActivityManager.getLockTaskModeState()` onto [LockTaskTier]. */
 fun lockTaskTierOf(lockTaskModeState: Int): LockTaskTier = when (lockTaskModeState) {
     ActivityManager.LOCK_TASK_MODE_LOCKED -> LockTaskTier.LOCKED
     ActivityManager.LOCK_TASK_MODE_PINNED -> LockTaskTier.PINNED
     else -> LockTaskTier.NONE
 }
 
-/** Hides (or restores) both system bars. Immersive-sticky: a swipe from the edge still reveals
- *  them transiently — there's no public API for a normal app to block that swipe outright.
- *
- *  `decorFitsSystemWindows` is left alone: MainActivity is edge-to-edge (`enableEdgeToEdge()`), so
- *  it is already false, and setting it back to true on the way out broke edge-to-edge for every
- *  screen after the first quiz or exam until the activity was recreated. */
+/** Immersive-sticky: an edge swipe still reveals the bars. Leaves `decorFitsSystemWindows` alone,
+ *  since resetting it breaks edge-to-edge for every later screen. */
 fun Activity.setAssessmentFullscreen(enabled: Boolean) {
     val controller = WindowInsetsControllerCompat(window, window.decorView)
     if (enabled) {
@@ -62,35 +51,22 @@ fun Activity.setAssessmentFullscreen(enabled: Boolean) {
     }
 }
 
-/** Lock task mode, best-effort. The same call gives two very different things: with the app
- *  allowlisted by a Device Policy Controller it's a true lock with no way out, and without one it
- *  silently degrades to screen pinning, which the student leaves any time via the unpin gesture
- *  (long-press Back+Overview, or swipe-up-and-hold on gesture nav). Device owner can only be
- *  established on a freshly provisioned device, so BYOD student phones only ever reach the
- *  degraded tier — which is why [Activity.lockTaskTier] reads back what was actually granted
- *  instead of trusting this call, and why the server-side app-switch lock remains the enforcement
- *  that can't be walked around. Swallows failures silently: some OEMs disable pinning outright,
- *  and the tier readout tells the student that far better than a mid-attempt error. */
+/** Best-effort: without a Device Policy Controller this degrades to screen pinning, so read the
+ *  result with [Activity.lockTaskTier]. Failures are swallowed because some OEMs disable pinning. */
 fun Activity.setAssessmentLockTask(enabled: Boolean) {
     try {
         if (enabled) startLockTask() else stopLockTask()
     } catch (_: IllegalArgumentException) {
-        // stopLockTask() called while not pinned (e.g. the OEM silently refused startLockTask).
     } catch (_: SecurityException) {
-        // Screen pinning disabled/unavailable on this device.
     }
 }
 
-/** What the system actually granted, as opposed to what [setAssessmentLockTask] asked for. */
 fun Activity.lockTaskTier(): LockTaskTier {
     val manager = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return LockTaskTier.NONE
     return lockTaskTierOf(manager.lockTaskModeState)
 }
 
-/** FLAG_SECURE: blocks screenshots and screen recording of this window specifically (also blacks
- *  it out in the Recents thumbnail and on non-secure displays/casting). This is a real, complete
- *  block — unlike fullscreen/lock task above, there's no user gesture that bypasses it. It cannot
- *  stop someone photographing the screen with a second device; no software fix exists for that. */
+/** FLAG_SECURE: no gesture bypasses it, but it cannot stop a second camera. */
 fun Activity.setAssessmentScreenCaptureBlocked(enabled: Boolean) {
     if (enabled) {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
@@ -99,37 +75,25 @@ fun Activity.setAssessmentScreenCaptureBlocked(enabled: Boolean) {
     }
 }
 
-/** Floating/overlay apps (chat heads, floating browsers) draw in a window type
- *  (TYPE_APPLICATION_OVERLAY) that a regular app has no authority to disable for other apps —
- *  that requires Device Owner + DevicePolicyManager, not feasible for BYOD student phones (same
- *  constraint as screen pinning above). The practical mitigation available to a normal app is
- *  rejecting touches while something else is drawn on top, so an overlay can't be used to
- *  tap-jack the UI beneath it — the floating bubble itself still shows, but interacting with our
- *  screen through it does nothing.
- *
- *  Kept as the pre-31 fallback for [setAssessmentHideOverlayWindows] below, which does better. */
+/** Pre-31 fallback for [setAssessmentHideOverlayWindows]: overlays still show, but touches through
+ *  them are ignored. */
 fun Activity.setAssessmentFilterObscuredTouches(enabled: Boolean) {
     window.decorView.filterTouchesWhenObscured = enabled
 }
 
-/** API 31+ finally lets an ordinary app hide other apps' overlay windows over its own, rather than
- *  only refusing touches through them (AND-65) — so the floating bubble that could relay a question
- *  to a helper isn't drawn at all while the attempt is live. Needs `HIDE_OVERLAY_WINDOWS`, declared
- *  in this module's manifest; below 31 [setAssessmentFilterObscuredTouches] remains all there is. */
+/** API 31+ only; needs `HIDE_OVERLAY_WINDOWS` in this module's manifest (AND-65). */
 fun Activity.setAssessmentHideOverlayWindows(enabled: Boolean) {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         window.setHideOverlayWindows(enabled)
     }
 }
 
-/** All five restrictions above, on or off together. */
 fun Activity.setAssessmentLockdown(enabled: Boolean) {
     setAssessmentWindowLockdown(enabled)
     setAssessmentLockTask(enabled)
 }
 
-/** The four that only change this window, so they can be applied early and taken back without the
- *  student ever noticing. Lock task is the odd one out: see [AssessmentLockdownEffect]. */
+/** Everything but lock task, which only [AssessmentLockdownEffect] may time. */
 private fun Activity.setAssessmentWindowLockdown(enabled: Boolean) {
     setAssessmentFullscreen(enabled)
     setAssessmentScreenCaptureBlocked(enabled)
@@ -137,44 +101,19 @@ private fun Activity.setAssessmentWindowLockdown(enabled: Boolean) {
     setAssessmentHideOverlayWindows(enabled)
 }
 
-/** `startLockTask()` resolves through the system — and on the pinning tier behind a user-facing
- *  confirmation — so the mode isn't readable the instant the call returns. Sample until it settles
- *  rather than reporting "no protection" that is merely early. */
+/** The tier is not readable the instant `startLockTask()` returns, so it is sampled until it settles. */
 private const val LOCK_TIER_PROBES = 6
 private const val LOCK_TIER_PROBE_DELAY_MS = 500L
 
 /**
- * Holds the lockdown (fullscreen, lock task, FLAG_SECURE, obscured-touch filtering, hidden
- * overlays) while [active], and releases it the moment [active] turns false or the caller leaves
- * composition. The screen itself stays put — only the window's mode changes.
+ * Holds the lockdown while [active] and releases it when [active] turns false or the caller leaves
+ * composition. The window half is re-applied on every return to the foreground.
  *
- * Re-applied on every return to the foreground: immersive mode and pinning are both things the
- * student can shed on the way out, and coming back to an attempt that quietly stopped enforcing
- * either of them would be the worst of both worlds.
- *
- * Lock task is the exception, asked for only when [active] or [lockTaskRequest] changes. On the
- * pinning tier `startLockTask()` puts up a system confirmation that `stopLockTask()` cannot take
- * back, so asking for it on every return pins a screen the leave's report may be about to lock: the
- * student is left facing "App is pinned" over the locked result. The caller knows when that report
- * has settled, and bumps [lockTaskRequest] then.
- *
- * Only what it switched on is ever switched off (see [LockdownHold]). Every quiz screen hosts
- * this effect, strict or not, and releasing a lockdown that was never held would call
- * `stopLockTask()` under a school's kiosk lock, or clear FLAG_SECURE someone else set.
- *
- * An activity recreation (SG-30) releases nothing: the new activity hosts the same attempt a moment
- * later. Dropping the pin there would lock the phone on a device that asks for the PIN to unpin, and
- * ask the student to pin again. The new window gets the window half again, and the new hold takes
- * over the pin that is still in force without asking for it.
- *
- * A release can also come too early (SG-278). When the attempt locks or ends while the student
- * still has the confirmation open, there is no pin yet for `stopLockTask()` to drop, and accepting
- * the confirmation afterwards pins the result screen and everything after it. The confirmation is a
- * system window that never takes this window's focus and tells the app nothing when it closes, so
- * while such a pin may still land and the screen is in view, the mode is read every half second
- * and a pin that landed late is released. It is released once more on the way out.
- *
- * [onLockTier] receives the tier the system actually granted, [LockTaskTier.NONE] while inactive.
+ * Lock task is requested only when [active] or [lockTaskRequest] changes: on the pinning tier the
+ * system confirmation cannot be taken back, so re-asking on resume could pin a screen that is about
+ * to lock. Only what this effect switched on is switched off ([LockdownHold]), so a school kiosk lock
+ * or someone else's FLAG_SECURE survives. A configuration change releases nothing (SG-30), and a pin
+ * accepted after release is released when it lands (SG-278).
  */
 @Composable
 fun AssessmentLockdownEffect(
@@ -218,26 +157,15 @@ fun AssessmentLockdownEffect(
 }
 
 /**
- * Which halves of the lockdown [AssessmentLockdownEffect] has actually switched on, so it only
- * ever switches off what it switched on. [takeWindow] and [takeLockTask] answer whether [active]
- * should be applied now — always while active, since a return to the app re-applies, and only
- * once on the way out — and record it.
- *
- * A lock task already [inForce] while active is taken over without being asked for again. After a
- * recreation, or a process restart, it is the pin the attempt already had, and re-asking on the
- * pinning tier can put the confirmation up over a pinned screen. It is released on the way out like
- * one this hold asked for.
- *
- * A lock task released while not yet [inForce] may still land: its confirmation was open, and the
- * student can accept it after the release (SG-278). [takeLateLockTask] answers, once, whether such
- * a pin has landed and is this hold's to release. Activating again forgets it.
+ * Which halves of the lockdown were switched on here, so only those are switched off. A lock task
+ * already [inForce] while active is adopted without asking again; one released before it was in
+ * force may still land, and [takeLateLockTask] answers once whether to release it (SG-278).
  */
 internal class LockdownHold {
     private var window = false
     private var lockTask = false
     private var lateLockTask = false
 
-    /** Whether a pin released before it was in force may still land and be this hold's to release. */
     val owesLateLockTask: Boolean get() = lateLockTask
 
     fun takeWindow(active: Boolean): Boolean = (active || window).also { if (it) window = active }
@@ -280,9 +208,7 @@ private suspend fun applyLockTask(
     }
 }
 
-/** Reads the mode until a late pin lands and is released. A confirmation the student declined
- *  leaves nothing to read, so on a screen nobody leaves this keeps reading: one cheap system call
- *  every half second, and only after an attempt that was released with its confirmation open. */
+/** Polls until a late pin lands and is released; a declined confirmation keeps it polling cheaply. */
 private suspend fun releaseLateLockTask(activity: Activity?, hold: LockdownHold) {
     if (activity == null) return
     while (hold.owesLateLockTask) {

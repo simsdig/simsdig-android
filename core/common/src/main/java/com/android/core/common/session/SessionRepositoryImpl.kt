@@ -34,12 +34,8 @@ class SessionRepositoryImpl(
     }
 
     /**
-     * Drops everything this device knows about the person who was signed in.
-     *
-     * The tokens go with it. They are the session since SG-4, and leaving them behind would let the
-     * next request mint a new access token for an account the app has just forgotten. The
-     * connection pool is evicted last so no socket carries the old credential's TLS session into
-     * the next sign-in.
+     * Drops everything including the tokens, or the next request could mint an access token for a forgotten account.
+     * The connection pool is evicted last so no socket carries the old TLS session into the next sign-in.
      */
     override suspend fun clearSession() {
         AuthTokenProvider.setToken(null)

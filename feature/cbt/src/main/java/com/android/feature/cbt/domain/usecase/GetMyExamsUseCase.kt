@@ -6,10 +6,6 @@ import com.android.feature.cbt.domain.repository.CbtRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/**
- * Emits the current student's exam roster, preceded by a [Resource.Loading] tick so the screen can
- * show its loading state.
- */
 class GetMyExamsUseCase(
     private val repository: CbtRepository,
 ) {

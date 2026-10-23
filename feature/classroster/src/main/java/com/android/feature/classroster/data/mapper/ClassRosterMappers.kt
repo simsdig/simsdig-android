@@ -11,8 +11,6 @@ import com.android.feature.classroster.domain.model.EnrollmentType
 import com.android.feature.classroster.domain.model.RosterStudent
 import com.android.feature.classroster.domain.model.SchoolClass
 
-/** DTO -> domain mappers for the class-roster endpoints. All nullability absorbed here. */
-
 fun ClassDto.toDomain(): SchoolClass = SchoolClass(
     id = id.orEmpty(),
     name = name.orEmpty(),

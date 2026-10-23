@@ -32,14 +32,6 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.classroster.domain.model.AvailableStudent
 
-/**
- * Bottom sheet to search + multi-select students eligible to be assigned into the current class.
- *
- * Everything — header, search bar, rows, footer — lives inside a single [LazyColumn] rather than a
- * [Column] wrapping a nested [LazyColumn]: two independently scrollable containers inside a
- * [ModalBottomSheet] fight over the same drag gesture and flicker/jump when the sheet is dragged
- * past its content height.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AssignStudentsSheet(

@@ -43,10 +43,6 @@ import com.android.feature.calendar.ui.components.MonthCalendarCard
 import com.android.feature.calendar.ui.components.TextAction
 import java.time.LocalDate
 
-/**
- * Figma `Calendar / Android` and its `View only` twin: the month, and the date modal a tap on a
- * date with entries opens. The FAB, and the pencil and trash in the modal, are a manager's only.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarContent(
@@ -109,7 +105,6 @@ fun CalendarContent(
         }
     }
 
-    // The delete question replaces the date modal while it is asked; Batal brings the modal back.
     val deletion = uiState.deletion
     val dialogDate = uiState.dialogDate
     when {
@@ -132,10 +127,6 @@ fun CalendarContent(
     }
 }
 
-/**
- * The month's own status, under it: a spinner while the first read is out, and the failure with a
- * retry when there is nothing to show. A month that loaded needs nothing here.
- */
 @Composable
 private fun LoadState(uiState: CalendarUiState, onRetry: () -> Unit) {
     when {
@@ -169,7 +160,6 @@ private fun LoadState(uiState: CalendarUiState, onRetry: () -> Unit) {
     }
 }
 
-/** Figma "FAB / Add": 56dp, radius 16, primaryContainer with a brand plus and the md shadow. */
 @Composable
 private fun AddFab(onClick: () -> Unit) {
     FloatingActionButton(
@@ -183,6 +173,5 @@ private fun AddFab(onClick: () -> Unit) {
     }
 }
 
-/** Room under the month so the FAB never covers it. */
 private val FAB_CLEARANCE = 88.dp
 private val LOAD_STATE_HEIGHT = 120.dp

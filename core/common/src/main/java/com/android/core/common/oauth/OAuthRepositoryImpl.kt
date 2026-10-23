@@ -15,13 +15,7 @@ class OAuthRepositoryImpl(
     private val now: () -> Long = System::currentTimeMillis,
 ) : OAuthRepository {
 
-    /**
-     * One document per school, kept for the life of the process.
-     *
-     * The endpoints of a running server do not move, and re-reading the document before every
-     * exchange would put a second round trip in front of every sign-in and every token refresh —
-     * including the refresh a queued request is already waiting behind.
-     */
+    /** One discovery document per school, kept for the life of the process. */
     private val cached = ConcurrentHashMap<String, OAuthEndpoints>()
 
     override suspend fun endpoints(baseUrl: String): Resource<OAuthEndpoints> {
@@ -41,10 +35,6 @@ class OAuthRepositoryImpl(
                 return Resource.Error(ApiErrorEnvelope.messageFor(response.code(), body))
             }
 
-            // Every address is checked against the school it came from. The document is read over
-            // that school's own connection, so this is not the main line of defence — but the token
-            // endpoint is where the authorization code is sent, and a one-time code is worth
-            // exactly one session.
             val authorization = document.authorizationEndpoint.on(school)
             val token = document.tokenEndpoint.on(school)
 
@@ -64,8 +54,6 @@ class OAuthRepositoryImpl(
         } catch (e: IOException) {
             Resource.Error(CONNECTION_ERROR)
         } catch (e: Exception) {
-            // A captive portal answering HTML, or a school whose document is not JSON yet. The
-            // parser's own words ("Use JsonReader.setLenient(true)...") are not for the reader.
             Log.w(TAG, "discovery threw on $documentUrl", e)
             Resource.Error(UNUSABLE_DOCUMENT)
         }
@@ -87,9 +75,6 @@ class OAuthRepositoryImpl(
                     "client_id" to OAuthAuthorization.CLIENT_ID,
                     "code" to code,
                     "code_verifier" to codeVerifier,
-                    // Sent back although it tells the server nothing it does not know: the grant is
-                    // only valid for the redirect URI the code was issued for, and a mismatch is
-                    // refused.
                     "redirect_uri" to OAuthAuthorization.REDIRECT_URI,
                 ),
             )
@@ -98,8 +83,6 @@ class OAuthRepositoryImpl(
             if (response.isSuccessful && tokens != null) return Resource.Success(tokens)
 
             if (response.isSuccessful) {
-                // A 200 with no refresh token means the grant came back without `offline_access`,
-                // and a session that cannot refresh dies in an hour with no way back.
                 Log.w(TAG, "token endpoint answered 200 without a usable pair")
                 return Resource.Error(INCOMPLETE_TOKENS)
             }
@@ -116,8 +99,6 @@ class OAuthRepositoryImpl(
     }
 
     override suspend fun refresh(baseUrl: String, refreshToken: String): RefreshOutcome {
-        // A document that could not be read is not a refusal: the session is still believed good,
-        // and the next request on a working connection reads it again.
         val endpoints = endpoints(baseUrl).data ?: return RefreshOutcome.Failed()
 
         return try {
@@ -141,8 +122,6 @@ class OAuthRepositoryImpl(
             val error = OAuthError.parse(runCatching { response.errorBody()?.string() }.getOrNull())
             Log.w(TAG, "refresh refused with ${response.code()}: ${error.error}")
 
-            // Only the server saying the credential itself is finished signs the user out. Better
-            // Auth's rate limiter and every 5xx leave the tokens exactly where they are.
             if (error.isTerminal) RefreshOutcome.Refused else RefreshOutcome.Failed()
         } catch (e: IOException) {
             RefreshOutcome.Failed(e)
@@ -164,8 +143,6 @@ class OAuthRepositoryImpl(
                 url = endpoint,
                 fields = mapOf(
                     "token" to refreshToken,
-                    // The hint is what makes the server look in the refresh-token table first. The
-                    // access token dies with the row either way.
                     "token_type_hint" to "refresh_token",
                     "client_id" to OAuthAuthorization.CLIENT_ID,
                 ),
@@ -173,7 +150,6 @@ class OAuthRepositoryImpl(
         }.onFailure { Log.w(TAG, "revocation did not reach $baseUrl", it) }
     }
 
-    /** The address as a string, or null when it does not name this very school. */
     private fun String?.on(school: HttpUrl): String? {
         val url = this?.toHttpUrlOrNull() ?: return null
         val sameServer = url.scheme == school.scheme &&
@@ -196,11 +172,6 @@ class OAuthRepositoryImpl(
         )
     }
 
-    /**
-     * What the reader is told when the exchange fails. An OAuth `error` is a developer's word, so
-     * the one case with a useful reading — a code already spent or expired — gets its own copy and
-     * everything else says the same thing the log line explains in full.
-     */
     private fun exchangeMessage(error: OAuthError): String = when (error.error) {
         "invalid_grant" -> EXPIRED_CODE
         else -> SIGN_IN_FAILED
@@ -209,10 +180,6 @@ class OAuthRepositoryImpl(
     private companion object {
         const val TAG = "OAuthRepository"
 
-        /**
-         * Relative to the school's base URL, and the one path this client hard-codes: it is where
-         * the document that names every other address lives.
-         */
         const val DISCOVERY_PATH = "api/auth/.well-known/openid-configuration"
 
         const val GRANT_AUTHORIZATION_CODE = "authorization_code"

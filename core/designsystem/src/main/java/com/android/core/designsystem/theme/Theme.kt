@@ -40,9 +40,6 @@ internal val LightColorScheme = lightColorScheme(
     onSurface = LightTextPrimary,
     surfaceVariant = LightActionSelected,
     onSurfaceVariant = LightTextSecondary,
-    // Tonal tiers from the neutral ramp; kept identical to LightAppColors.surfaceContainer*. Left
-    // unset, M3 components that default to a tier (dialogs, menus, sheets) fall back to the
-    // purple-tinted baseline.
     surfaceContainerLowest = White,
     surfaceContainerLow = LightGreyLight,
     surfaceContainer = LightActionHover,
@@ -73,8 +70,7 @@ internal val DarkColorScheme = darkColorScheme(
     errorContainer = Error800,
     onErrorContainer = Error100,
 
-    // Transparent so the app-root gradient (painted in MainActivity) shows through every screen;
-    // opaque body fills use BackgroundBodySolid instead. Light stays a flat LightBodyBg.
+    // Transparent so the app-root gradient shows through every screen.
     background = Color.Transparent,
     onBackground = DarkTextPrimary,
 
@@ -82,7 +78,6 @@ internal val DarkColorScheme = darkColorScheme(
     onSurface = DarkTextPrimary,
     surfaceVariant = DarkActionSelected,
     onSurfaceVariant = DarkTextSecondary,
-    // Kept identical to DarkAppColors.surfaceContainer*.
     surfaceContainerLowest = DarkBodyBg,
     surfaceContainerLow = DarkPaperBg,
     surfaceContainer = DarkTableHeader,

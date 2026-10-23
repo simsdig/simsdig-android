@@ -11,11 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
-/** Requests `RECORD_AUDIO` for exam microphone proctoring (AND-52) — same shape as
- *  [rememberCameraPermissionRequester]. Requested lazily, the first time the committee actually
- *  unmutes the student (see `ExamAudioCapture`), rather than up front for every exam: most
- *  students will never trigger it. A denial just leaves audio capture disabled; it never blocks
- *  the exam itself. */
 @Composable
 fun rememberMicrophonePermissionRequester(
     onPermissionGranted: () -> Unit,

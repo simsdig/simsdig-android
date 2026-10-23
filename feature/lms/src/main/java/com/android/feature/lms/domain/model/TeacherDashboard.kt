@@ -1,9 +1,6 @@
 package com.android.feature.lms.domain.model
 
-/**
- * Aggregated client-side from the teacher's course list `counts` — no dedicated overview endpoint is
- * used (GET /courses/overview/stats requires manage:course, which is admin-only).
- */
+// Built from the course list `counts`: GET /courses/overview/stats needs manage:course (admin-only).
 data class TeacherDashboard(
     val totalClasses: Int = 0,
     val totalStudents: Int = 0,

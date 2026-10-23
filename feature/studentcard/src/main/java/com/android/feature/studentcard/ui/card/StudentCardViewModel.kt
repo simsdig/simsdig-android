@@ -29,13 +29,6 @@ class StudentCardViewModel(
         load()
     }
 
-    /**
-     * Re-read on every entry, and never from a cache.
-     *
-     * The card is a live document — emptying one profile field locks it again silently — and the
-     * bytes belong to a request Core never stored, so there is nothing here worth keeping between
-     * visits.
-     */
     fun load() {
         viewModelScope.launch {
             _uiState.update {
@@ -71,11 +64,6 @@ class StudentCardViewModel(
         viewModelScope.launch { _effect.send(StudentCardEffect.NavigateBack) }
     }
 
-    /**
-     * Writes the card the screen is already showing to Downloads. No second request: the bytes that
-     * rendered the preview are the bytes that get written, so what the student saves is exactly what
-     * they just looked at.
-     */
     fun onDownloadClick(context: Context) {
         val document = _uiState.value.card ?: return
         if (_uiState.value.isDownloading) return
@@ -95,12 +83,6 @@ class StudentCardViewModel(
         }
     }
 
-    /**
-     * The request that actually decides. [getEligibility] can answer with a status this build has
-     * never seen, and Core refuses here with the specific reason — a missing letterhead line, an
-     * empty institution logo, a vacant signing position (Core CR-798) — so a refusal at this point
-     * is rendered, not treated as a failure to load.
-     */
     private suspend fun fetchCard() {
         when (val card = getCard()) {
             is StudentCardOutcome.Refused ->

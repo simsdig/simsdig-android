@@ -2,10 +2,7 @@ package com.android.core.common
 
 import java.util.concurrent.atomic.AtomicReference
 
-/**
- * Thread-safe provider for the currently selected school's base URL.
- * Used by DynamicBaseUrlInterceptor to dynamically route API requests.
- */
+/** Thread-safe holder of the selected school's base URL, read by DynamicBaseUrlInterceptor. */
 object SchoolProvider {
 
     private val currentBaseUrl = AtomicReference<String?>(null)

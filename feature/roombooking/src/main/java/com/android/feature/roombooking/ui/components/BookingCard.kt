@@ -29,7 +29,6 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.roombooking.domain.model.RoomBooking
 
-/** Compact card summarising one of the user's bookings, tapped to open the detail sheet. */
 @Composable
 fun BookingCard(
     booking: RoomBooking,
@@ -60,8 +59,6 @@ fun BookingCard(
             }
 
             Spacer(modifier = Modifier.size(10.dp))
-            // A multi-day booking's date range is already spelled out inside timeRange() below,
-            // so the standalone date line is only useful (and non-redundant) for a same-day one.
             if (booking.startAt.toLocalDate() == booking.endAt.toLocalDate()) {
                 InfoRow(icon = Icons.Outlined.CalendarMonth, text = BookingFormat.date(booking.startAt))
                 Spacer(modifier = Modifier.size(4.dp))

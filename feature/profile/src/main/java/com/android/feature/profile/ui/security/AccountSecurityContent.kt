@@ -72,7 +72,6 @@ import com.android.feature.profile.ui.components.SecurityRow
 import com.android.feature.profile.ui.components.TopBarGeneral
 import java.time.Instant
 
-/** Lambdas out of [AccountSecurityContent], one per intent on [AccountSecurityViewModel]. */
 data class AccountSecurityActions(
     val onBack: () -> Unit = {},
     val onRefresh: () -> Unit = {},
@@ -92,12 +91,6 @@ data class AccountSecurityActions(
     val onDismissDialog: () -> Unit = {},
 )
 
-/**
- * Keamanan Akun, stateless: four groups in the shape of Profil's own menu. Perangkat and Passkey
- * list things the user can end, Akun Terhubung and Riwayat Masuk lead somewhere else.
- *
- * [now] is a parameter so a preview renders the same words every time.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountSecurityContent(
@@ -289,7 +282,6 @@ private fun LinkedAccountsGroup(uiState: AccountSecurityUiState, onClick: () -> 
 private fun SecurityDialogs(uiState: AccountSecurityUiState, actions: AccountSecurityActions) {
     when (val dialog = uiState.dialog) {
         is SecurityDialog.RevokeSession -> ConfirmDialog(
-            // Ending the session you are holding is a sign-out, and the title has to say so.
             title = if (dialog.session.current) "Keluar dari akun?" else "Keluarkan perangkat ini?",
             text = if (dialog.session.current) {
                 "Kamu akan keluar dari aplikasi di perangkat ini."
@@ -422,7 +414,6 @@ private fun Chevron() {
     )
 }
 
-/** Says the row leaves the app for the browser, where a chevron would promise a screen in it. */
 @Composable
 private fun OpenInBrowserMark() {
     Icon(

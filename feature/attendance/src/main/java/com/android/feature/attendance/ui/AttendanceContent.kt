@@ -79,12 +79,6 @@ import com.android.feature.attendance.ui.components.TimelineCard
 import com.android.feature.attendance.ui.components.TimelineMarker
 import com.android.feature.attendance.ui.components.ValueRow
 
-/**
- * The Presensi screen, stateless: everything it draws is in [model], and every tap goes out through
- * a lambda. [AttendanceScreen] owns the ViewModel, the sheets and the dialogs on top of it.
- *
- * @param memo the note being typed into the "Catatan" card, sent with the next punch.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AttendanceContent(
@@ -115,8 +109,6 @@ fun AttendanceContent(
             onRefresh = onRefresh,
             state = refreshState,
             modifier = Modifier.fillMaxSize(),
-            // Below the see-through top bar, not under it: the indicator clips at its own top edge,
-            // so it slides out from the bar's bottom edge.
             indicator = {
                 PullToRefreshDefaults.Indicator(
                     state = refreshState,
@@ -133,9 +125,6 @@ fun AttendanceContent(
                     .verticalScroll(rememberScrollState())
                     .navigationBarsPadding()
             ) {
-                // The map grows by exactly as far as the spinner has come down, so the cards move with
-                // the spinner and stay held down while it spins (SG-202). While the first config
-                // loads, the same full-bleed shape pulses in grey, with no zone and no dot.
                 val pulse = rememberSkeletonPulse(isLoading)
                 FullBleedMap(
                     model = model,
@@ -167,8 +156,6 @@ fun AttendanceContent(
                             LeaveCard(body.leave, onOpenEvidence = { onOpenEvidence(body.leave) })
                             if (body.leave.canCancel) {
                                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                    // Figma "Leave": the outlined error button, Material's form of the
-                                    // iOS tinted destructive capsule.
                                     ButtonCustom(
                                         text = "Batalkan Laporan",
                                         onClick = onCancelLeave,
@@ -193,12 +180,9 @@ fun AttendanceContent(
     }
 }
 
-/** Figma "Map": edge to edge from the top of the screen, fading into the page where the cards start. */
 @Composable
 private fun FullBleedMap(model: AttendanceScreenModel, isDark: Boolean, stretch: Dp, skeletonAlpha: (() -> Float)?) {
     val height = MAP_HEIGHT + MAP_EXTRA_HEIGHT + TOP_BAR_CLEARANCE + stretch + WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    // The fade is a mask on the map, not a colour laid over it: in dark mode the page background is
-    // transparent (the app-root gradient shows through), so there is no colour to fade towards.
     val fade = Modifier
         .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
@@ -236,10 +220,7 @@ private fun FullBleedMap(model: AttendanceScreenModel, isDark: Boolean, stretch:
     )
 }
 
-/**
- * The alpha the loading skeleton breathes with, so a slow load reads as working, not frozen. Handed
- * out as a lambda read in the draw layer, so the pulse never recomposes the page.
- */
+/** Read as a lambda in the draw layer so the pulse never recomposes the page. */
 @Composable
 private fun rememberSkeletonPulse(active: Boolean): () -> Float {
     if (!active) return { 1f }
@@ -256,16 +237,12 @@ private fun rememberSkeletonPulse(active: Boolean): () -> Float {
 private const val SKELETON_PULSE_LOW = 0.45f
 private const val SKELETON_PULSE_MILLIS = 900
 
-/** What the full-bleed map adds to [MAP_HEIGHT], so it reads as tall as Figma's 406dp frame. */
 private val MAP_EXTRA_HEIGHT = 60.dp
 private val TOP_BAR_CLEARANCE = 64.dp
 private val MAP_FADE_HEIGHT = 120.dp
 
-/** An ease-in-out ramp, so the map melts into the page with no visible edge where the fade starts. */
-/** An ease-in-out ramp of how much of the map is hidden, so it melts into the page with no visible edge. */
 private val MAP_FADE_STOPS = listOf(0f to 0f, 0.2f to 0.08f, 0.4f to 0.3f, 0.6f to 0.6f, 0.8f to 0.88f, 1f to 1f)
 
-/** Figma "Card / Date": today, in Title/Medium. */
 @Composable
 private fun DateCard(label: String) {
     AttendanceCard {
@@ -278,10 +255,6 @@ private fun DateCard(label: String) {
     }
 }
 
-/**
- * Figma "Card / Note": the note sent with the next punch. The card is the field — no box inside a
- * box — with "Catatan" as its placeholder.
- */
 @Composable
 private fun NoteCard(memo: String, onMemoChanged: (String) -> Unit) {
     AttendanceCard {
@@ -318,7 +291,6 @@ private fun NoteCard(memo: String, onMemoChanged: (String) -> Unit) {
     }
 }
 
-/** Figma "Card / Periodic". Not a link yet: the periodic history has no server source to read. */
 @Composable
 private fun PeriodicCard(card: PeriodicCardUi) {
     AttendanceCard {
@@ -341,10 +313,6 @@ private fun PeriodicCard(card: PeriodicCardUi) {
     }
 }
 
-/**
- * The main button, the grey "Tidak Bisa Hadir" under it while the day can still be reported, and the
- * line under both that says why the button is off (Figma "Not open yet").
- */
 @Composable
 internal fun ActionBlock(action: ActionUi, onAction: (ActionIntent) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
@@ -356,7 +324,6 @@ internal fun ActionBlock(action: ActionUi, onAction: (ActionIntent) -> Unit) {
             backgroundColor = if (action.isReport) ActionOrange else Primary
         )
         if (action.offersReport) {
-            // Figma's Filled button on status/neutral-subtle: the Button set has no Tonal variant.
             ButtonCustom(
                 text = "Tidak Bisa Hadir",
                 onClick = { onAction(ActionIntent.REPORT_ABSENCE) },
@@ -374,7 +341,6 @@ private fun Helper(text: String) {
     Text(text = text, style = CustomTypography.rowCaption, color = TextSecondaryLight)
 }
 
-/** A title over a caption in one card: Figma "Row / Libur". */
 @Composable
 private fun StackedCaption(title: String, caption: String) {
     Column(
@@ -393,10 +359,6 @@ private fun StackedCaption(title: String, caption: String) {
     }
 }
 
-/**
- * Figma "Card / Leave": the declared status, its dates, the letter behind it, and what was filed
- * with it, in the iOS order. The attachment opens full screen on a tap.
- */
 @Composable
 private fun LeaveCard(leave: LeaveUi, onOpenEvidence: () -> Unit) {
     AttendanceCard {
@@ -420,7 +382,6 @@ private fun LeaveCard(leave: LeaveUi, onOpenEvidence: () -> Unit) {
     }
 }
 
-/** Figma "Loading": the cards' shapes in grey, pulsing with the map's place above them. */
 @Composable
 private fun LoadingBody(pulse: () -> Float) {
     Column(

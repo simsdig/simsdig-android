@@ -30,14 +30,6 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning
 import com.android.feature.extracurricular.ui.JoinState
 
-/**
- * Membership pill worn on top of a club poster.
- *
- * Only the states that report something get a pill — [JoinState.Idle] draws nothing, since a
- * badge on every untouched club would say the same thing over and over. The fill is the card
- * surface rather than a colour wash, so the label stays legible over any artwork; the status
- * colour is carried by the icon and text.
- */
 @Composable
 fun MembershipBadge(
     joinState: JoinState,

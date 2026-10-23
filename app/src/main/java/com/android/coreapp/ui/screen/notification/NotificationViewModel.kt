@@ -18,14 +18,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * Pure MVVM (no MVI Event/onEvent): immutable state, intents as public functions, one-off messages
- * on an effect channel.
- *
- * Opening a row does **not** navigate from here. It hands the row to [PushNavigationEvent], the same
- * channel a tapped system notification travels on, so both taps resolve through `PushRouteResolver`
- * and there is only ever one type-to-screen table in the app.
- */
 class NotificationViewModel(
     private val getNotifications: GetNotificationsUseCase,
     private val markRead: MarkNotificationReadUseCase,
@@ -43,7 +35,6 @@ class NotificationViewModel(
     private var loadedPages = 0
 
     init {
-        // The first page is fetched before anything is opened: it is what the badge is counted from.
         refresh()
 
         viewModelScope.launch {
@@ -51,7 +42,6 @@ class NotificationViewModel(
         }
     }
 
-    /** Reloads from page one. Called on open, on pull-to-refresh, and on a foreground push. */
     fun refresh() {
         loadedPages = 0
         _uiState.update { it.copy(isEndReached = false, error = null) }
@@ -64,11 +54,6 @@ class NotificationViewModel(
         loadPage(page = loadedPages + 1)
     }
 
-    /**
-     * Marks the row read and asks the nav graph to open it, in that order but without waiting: the
-     * read flag is bookkeeping and the user asked for a screen. A failed write leaves the row unread
-     * on the server and the next refresh puts the dot back, which is the honest outcome.
-     */
     fun open(notification: AppNotification) {
         PushNavigationEvent.emit(notification.toPushMessage())
         if (notification.isRead) return
@@ -96,8 +81,6 @@ class NotificationViewModel(
         }
         viewModelScope.launch {
             if (!markAllRead()) {
-                // Put the inbox back exactly as it was; a badge that clears on a failed write would
-                // hide unread rows until the next launch.
                 _uiState.update {
                     it.copy(notifications = previous.notifications, unreadCount = previous.unreadCount)
                 }
@@ -106,11 +89,7 @@ class NotificationViewModel(
         }
     }
 
-    /**
-     * Removes one row. Optimistic like the read flags, but with the restore that those do not need:
-     * a row that only disappeared on screen would return on the next refresh, which reads as the
-     * delete having been ignored rather than having failed.
-     */
+    /** Optimistic with a restore: a row only hidden on screen would return on refresh and read as an ignored delete. */
     fun delete(notification: AppNotification) {
         val previous = _uiState.value
         _uiState.update { state ->
@@ -134,7 +113,6 @@ class NotificationViewModel(
         }
     }
 
-    /** Empties the inbox. The caller is expected to have confirmed this — nothing here asks. */
     fun clearAll() {
         val previous = _uiState.value
         if (previous.notifications.isEmpty()) return
@@ -188,8 +166,6 @@ class NotificationViewModel(
                             it.copy(
                                 isLoading = false,
                                 isLoadingMore = false,
-                                // A failed page two keeps what page one already showed; only a
-                                // failed first page has nothing to render but the message.
                                 error = if (page == 1) resource.message else it.error,
                             )
                         }

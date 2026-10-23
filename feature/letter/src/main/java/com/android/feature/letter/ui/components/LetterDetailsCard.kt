@@ -79,7 +79,6 @@ fun LetterDetailsCard(
             
             HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
             
-            // Reason
             if (!reason.isNullOrEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
@@ -132,7 +131,6 @@ fun LetterDetailsCard(
         }
     }
     
-    // Preview Dialog
     if (showPreview) {
         AttachmentPreviewDialog(
             url = previewUrl,

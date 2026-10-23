@@ -20,17 +20,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/**
- * The "Rekap Presensi Perorangan" PDF of the caller's month, laid out as the web lays it out
- * (`IndividualDocument` in `src/client/modules/attendance/export/recapPdf.tsx`, `akhmadqasim/core`)
- * and as iOS draws it (`AttendanceExportPDF`): A4 portrait, the school header, the person and the
- * period, one table row per date, the totals, the legend, the head's signature block and "Halaman x
- * dari y" on every page (KB SG-A-12 rules 64 and 65).
- *
- * Drawn with [PdfDocument] and [StaticLayout], so no library is added. The measures are the web's
- * points, and the text is the file's own Indonesian. The system sans-serif stands in for Helvetica,
- * which Android does not ship.
- */
 class AttendanceExportPdf(private val export: AttendancePersonalExport, private val printedOn: Instant) {
 
     fun render(): ByteArray {
@@ -42,7 +31,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
                 val page = document.startPage(info)
                 val canvas = page.canvas
                 marks.forEach { draw(it, canvas) }
-                // `PageNumber`: right-aligned, 10pt off the bottom.
                 val number = "Halaman ${index + 1} dari ${pages.size}"
                 val height = PAGE_NUMBER.measure(number, CONTENT_WIDTH)
                 draw(Mark.Text(number, PAGE_NUMBER, RectF(PADDING, PAGE_HEIGHT - PAGE_NUMBER_BOTTOM - height, PADDING + CONTENT_WIDTH, PAGE_HEIGHT - PAGE_NUMBER_BOTTOM)), canvas)
@@ -54,9 +42,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
         }
     }
 
-    // ---- Layout -------------------------------------------------------------------------------
-
-    /** Every page's marks, the page numbers aside: those need the page count, known only at the end. */
     private fun layout(): List<List<Mark>> {
         val page = PageCursor()
         header(page)
@@ -68,7 +53,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
         return page.finished()
     }
 
-    /** The school name and address from Pengaturan, then the title, centred. */
     private fun header(page: PageCursor) {
         page.text(export.school.name, SCHOOL_NAME)
         export.school.address?.takeIf { it.isNotBlank() }?.let { address ->
@@ -80,7 +64,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
         page.y += HEADER_BOTTOM
     }
 
-    /** "Nama" and "Periode", each label in a 70pt column. */
     private fun identity(page: PageCursor) {
         val valueWidth = CONTENT_WIDTH - IDENTITY_LABEL_WIDTH
         val period = "${AttendanceExportValues.longDay(export.from)} s.d. ${AttendanceExportValues.longDay(export.to)}"
@@ -93,10 +76,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
         page.y += IDENTITY_BOTTOM
     }
 
-    /**
-     * One row per date. A row never splits: one that would cross the bottom moves whole to the next
-     * page, where the table opens again with its column heads.
-     */
     private fun dayTable(page: PageCursor) {
         val widths = DAY_COLUMNS.map { it.second * DAY_COLUMN_SCALE }
         val head = DAY_COLUMNS.map { it.first }
@@ -114,7 +93,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
         page.closeTable()
     }
 
-    /** The month's totals in one row under their codes, kept together 8pt under the days. */
     private fun summaryTable(page: PageCursor) {
         val widths = SUMMARY_COLUMNS.map { it.second }
         val head = SUMMARY_COLUMNS.map { it.first }
@@ -128,7 +106,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
         page.closeTable()
     }
 
-    /** Every status with its code, then what the other columns mean, each line 6pt under the last. */
     private fun legend(): Block = Block().apply {
         AttendanceExportValues.LEGEND_LINES.forEach { line ->
             y += LEGEND_LINE_TOP
@@ -136,7 +113,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
         }
     }
 
-    /** The printed-on date and "Kepala Sekolah" over a dotted line, in a 200pt column on the right. */
     private fun signature(): Block = Block().apply {
         val x = PADDING + CONTENT_WIDTH - SIGNATURE_WIDTH
         y += SIGNATURE_TOP
@@ -146,9 +122,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
         text("(..............................................)", SIGNATURE, x, SIGNATURE_WIDTH)
     }
 
-    // ---- Marks --------------------------------------------------------------------------------
-
-    /** Something placed on a page, in points from the page's top-left corner. */
     private sealed interface Mark {
         data class Fill(val rect: RectF, val gray: Float) : Mark
         data class Text(val text: String, val style: TextStyle, val rect: RectF) : Mark
@@ -171,7 +144,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
         }
     }
 
-    /** A group of lines that moves to the next page whole (react-pdf's `wrap={false}`). */
     private class Block {
         val lines = mutableListOf<Mark.Text>()
         var y = 0f
@@ -183,7 +155,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
         }
     }
 
-    /** The page being filled, the pages already full, and where the next mark goes. */
     private class PageCursor {
         private val pages = mutableListOf<List<Mark>>()
         var marks = mutableListOf<Mark>()
@@ -214,7 +185,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
             y += block.y
         }
 
-        /** The table's top rule and its shaded column heads; its left rule waits for [closeTable]. */
         fun openTable(head: List<String>, widths: List<Float>) {
             val width = widths.sum()
             tableTop = y
@@ -229,7 +199,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
             marks += Mark.Fill(RectF(PADDING, tableTop, PADDING + RULE, y), 0f)
         }
 
-        /** One row [height] tall: each cell padded 3pt by 2pt, with a 1pt rule on its right and bottom. */
         fun row(cells: List<String>, widths: List<Float>, style: TextStyle, height: Float) {
             var x = PADDING + RULE
             cells.zip(widths).forEach { (text, width) ->
@@ -246,7 +215,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
         }
     }
 
-    /** A font size, a weight and an alignment, laid out by [StaticLayout]. */
     private class TextStyle(size: Float, bold: Boolean, private val alignment: Layout.Alignment) {
         private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             textSize = size
@@ -266,7 +234,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
     }
 
     private companion object {
-        /** A4 as react-pdf sizes it, with its 24pt padding. */
         const val PAGE_WIDTH = 595.28f
         const val PAGE_HEIGHT = 841.89f
         const val PADDING = 24f
@@ -280,7 +247,6 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
         const val CELL_PADDING_Y = 3f
         const val HEAD_FILL = 0xEE / 255f
 
-        // The web's `styles` margins, named after the entry each one comes from.
         const val ADDRESS_TOP = 2f
         const val TITLE_TOP = 8f
         const val HEADER_BOTTOM = 10f
@@ -298,14 +264,9 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
             "Terlambat" to 50f, "Pulang Cepat" to 56f, "Keterangan" to 165f
         )
 
-        /** The status codes in the order the recap prints them, then the totals (`SUMMARY_COLUMNS`). */
         val SUMMARY_COLUMNS = listOf("H", "DL", "DP", "C", "I", "S", "A").map { it to 22f } +
             listOf("HW" to 26f, "Terlambat" to 50f, "Pulang Cepat" to 50f, "% Hadir" to 42f)
 
-        /**
-         * The day columns add up to 547pt, but a row has only the content width less the table's left
-         * rule, so flexbox shrinks every column by its share.
-         */
         val DAY_COLUMN_SCALE = (CONTENT_WIDTH - RULE) / DAY_COLUMNS.sumOf { it.second.toDouble() }.toFloat()
 
         val SCHOOL_NAME = TextStyle(12f, bold = true, Layout.Alignment.ALIGN_CENTER)
@@ -326,15 +287,12 @@ class AttendanceExportPdf(private val export: AttendancePersonalExport, private 
     }
 }
 
-/** The text the PDF prints, apart from how it is drawn, so it can be checked without a canvas. */
 internal object AttendanceExportValues {
 
     private val ID = Locale("id", "ID")
 
-    /** "Kamis, 1 Okt 2026". */
     private val DAY = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", ID)
 
-    /** "1 Oktober 2026". */
     private val LONG_DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", ID)
 
     val LEGEND_LINES = listOf(
@@ -359,19 +317,13 @@ internal object AttendanceExportValues {
             summary.sick, summary.absent, summary.obligedDays, summary.lateMinutes, summary.earlyLeaveMinutes
         ).map(Int::toString) + percent(summary.attendancePercent)
 
-    /** An ISO day as "1 Oktober 2026". */
     fun longDay(isoDay: String): String = runCatching { LocalDate.parse(isoDay).format(LONG_DATE) }.getOrDefault(isoDay)
 
-    /**
-     * The signature block's date in the school's zone. A zone this device does not know falls back
-     * to its own, rather than to UTC, which would date the block a day early every morning in WITA.
-     */
     fun printedOnLabel(printedOn: Instant, timeZone: String): String {
         val zone = runCatching { ZoneId.of(timeZone) }.getOrDefault(ZoneId.systemDefault())
         return printedOn.atZone(zone).format(LONG_DATE)
     }
 
-    /** `formatPercent`: up to two decimals with the Indonesian comma, or `-` when nothing was obliged. */
     fun percent(value: Double?): String {
         if (value == null) return "-"
         val format = NumberFormat.getNumberInstance(ID).apply { maximumFractionDigits = 2 }

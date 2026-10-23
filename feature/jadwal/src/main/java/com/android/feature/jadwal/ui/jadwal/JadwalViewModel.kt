@@ -75,7 +75,6 @@ class JadwalViewModel(
         }
     }
 
-    /** Keeps the current day if it still has entries, otherwise defaults to the first available day. */
     private fun pickDay(current: Int?, entries: List<ScheduleEntry>): Int? {
         val days = entries.map { it.dayOfWeek }.distinct().sortedBy { DayOfWeekLabels.orderIndex(it) }
         return current?.takeIf { it in days } ?: days.firstOrNull()

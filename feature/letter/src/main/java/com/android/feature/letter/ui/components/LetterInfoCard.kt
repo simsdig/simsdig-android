@@ -60,7 +60,6 @@ fun LetterInfoCard(
             
             HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
             
-            // Subject
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Subjek",
@@ -81,12 +80,10 @@ fun LetterInfoCard(
             
             HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
             
-            // Letter Number & Type
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Letter Number
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(6.dp)

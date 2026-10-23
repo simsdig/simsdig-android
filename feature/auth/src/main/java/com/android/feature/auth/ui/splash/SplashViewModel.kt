@@ -31,15 +31,6 @@ class SplashViewModel(
         checkSession()
     }
 
-    /**
-     * Decides where a launch goes: Home with a session that names a server, the school picker
-     * without one.
-     *
-     * Both flavors take the same route (AND-130). This used to send a development build straight to
-     * Login after seeding [SchoolProvider] with the staging host, which meant the picker was
-     * production-only and never exercised in the flavor it is developed in. The flavor now decides
-     * only *which* schools the picker lists, not whether it is shown.
-     */
     fun checkSession() {
         viewModelScope.launch {
             _splashState.value = SplashState.Loading
@@ -50,8 +41,7 @@ class SplashViewModel(
 
                 if (localToken.isNullOrEmpty()) {
                     Log.d(TAG, "No stored session, navigating to school selection")
-                    // Also clears what a pre-SG-4 build left in preferences — a plaintext session
-                    // token this app can no longer use, on the first launch after the update.
+                    // Also clears a plaintext token left by a pre-SG-4 build.
                     sessionRepository.clearSession()
                     _splashState.value = SplashState.NavigateToSchoolSelection
                     return@launch
@@ -66,9 +56,7 @@ class SplashViewModel(
                     return@launch
                 }
 
-                // Restore the host every request is rewritten to. The access token needs no
-                // restoring: AuthInterceptor asks the token store for it on the first request, and
-                // refreshes it there if the night was long enough for it to expire.
+                // AuthInterceptor fetches (and refreshes) the access token on the first request; only the host needs restoring.
                 SchoolProvider.setCurrentBaseUrl(savedBaseUrl)
 
                 try {
@@ -92,13 +80,8 @@ class SplashViewModel(
     }
 
     /**
-     * Re-registers this device on every relaunch, not only on a fresh login: the FCM token can be
-     * reissued while the app is closed, and registration is a delete-then-create on the session's
-     * own row, so repeating it costs one call and never leaves a second one behind.
-     *
-     * Fired on its own coroutine so the splash never waits on Firebase or the network for its first
-     * frame, and [NonCancellable] because this ViewModel is cleared the moment splash leaves the
-     * graph — well before the POST would have returned.
+     * Re-register on every relaunch: the FCM token can be reissued while closed; registration is delete-then-create.
+     * NonCancellable because the ViewModel is cleared when splash leaves the graph.
      */
     private fun registerPushToken() {
         viewModelScope.launch {

@@ -2,13 +2,7 @@ package com.android.core.common.oauth.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-/**
- * What `POST <school>/api/auth/oauth2/token` answers with, for both grants.
- *
- * The OAuth token shape, not Core's envelope — there is no `success` or `result` to unwrap. The
- * `id_token` the server also mints is deliberately not declared: the app reads no claims out of it,
- * and a field that is never read is a credential that gets stored by accident.
- */
+/** The OAuth token shape for both grants, not Core's envelope. `id_token` is deliberately not declared. */
 data class TokenResponseDto(
 
     @field:SerializedName("access_token")

@@ -12,15 +12,10 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-/**
- * "Facilities & Room Booking" endpoints. Paths carry the deployment `api/` prefix (the OpenAPI docs
- * declare bare `/facility/...` with empty `servers`, and every other service in this app is called
- * as `api/...`).
- */
+/** Paths carry the deployment `api/` prefix; the OpenAPI docs declare bare `/facility/...`. */
 interface RoomBookingApiService {
 
-    /** Bookable rooms. The nested `building`/`location` names are used instead of the admin-only
-     *  `/facility/locations` + `/facility/buildings` list endpoints. */
+    /** Uses the nested `building`/`location` names: the list endpoints are admin-only. */
     @GET("api/facility/rooms")
     suspend fun getRooms(
         @Query("bookable") bookable: Boolean = true,
@@ -29,7 +24,6 @@ interface RoomBookingApiService {
         @Query("sortOrder") sortOrder: String = "asc",
     ): Response<RoomListResponse>
 
-    /** The caller's own bookings (`mine=true`), newest first. */
     @GET("api/facility/room-bookings")
     suspend fun getMyBookings(
         @Query("mine") mine: Boolean = true,
@@ -38,11 +32,9 @@ interface RoomBookingApiService {
         @Query("sortOrder") sortOrder: String = "desc",
     ): Response<BookingListResponse>
 
-    /** Requests a booking. Returns the created (PENDING) bookings; 409 on overlap with an approved one. */
     @POST("api/facility/room-bookings")
     suspend fun createBooking(@Body request: CreateBookingRequest): Response<BookingListResponse>
 
-    /** Acts on a booking (booker use: `{ "action": "cancel" }` on an own PENDING booking). */
     @POST("api/facility/room-bookings/{bookingId}/actions")
     suspend fun performAction(
         @Path("bookingId") bookingId: String,

@@ -43,10 +43,6 @@ fun DirectoryPersonnelDto.toDomain(): DirectoryPerson = DirectoryPerson(
     employmentStatus = employmentStatus?.takeIf { it.isNotBlank() },
 )
 
-/**
- * Falls back to the requested page/limit when `meta` is missing, so a malformed envelope degrades
- * into "this is the last page" rather than an endless re-request of page 1.
- */
 fun <T> DirectoryListResponse<T>.toPage(
     requestedPage: Int,
     requestedLimit: Int,

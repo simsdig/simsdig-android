@@ -22,10 +22,6 @@ import com.android.feature.lms.ui.quizdetail.REFRESH_KEY
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * Hosts both quiz-session modes on one route pair: pass [quizId] to take (start or resume) a quiz,
- * or [attemptId] to review a finished attempt read-only.
- */
 @Composable
 fun QuizAttemptScreen(
     navController: NavController,
@@ -43,22 +39,18 @@ fun QuizAttemptScreen(
 
     fun leave() {
         viewModel.onLeavingScreen()
-        // Tell the detail screen its attempt list is stale — a resumed or just-submitted attempt
-        // changes the CTA it renders.
         navController.previousBackStackEntry?.savedStateHandle?.set(REFRESH_KEY, true)
         navController.popBackStack()
     }
 
-    // Leaving mid-attempt does not discard anything (autosave already persisted it and the attempt
-    // stays IN_PROGRESS server-side), but it is worth one confirmation — the clock keeps running.
+    // Leaving keeps the attempt IN_PROGRESS and the clock running, hence the confirmation.
     fun requestLeave() {
         if (uiState.isFinished || uiState.questions.isEmpty()) leave() else showLeaveConfirm = true
     }
 
     BackHandler(enabled = true) { requestLeave() }
 
-    // Strict quiz (SG-253): fullscreen, pinning, FLAG_SECURE and the overlay guard while the attempt
-    // is open, and every leave of the app reported — the same lockdown the exam runner holds.
+    // Strict quiz (SG-253): the same lockdown the exam runner holds.
     AssessmentLockdownEffect(active = uiState.integrityActive, lockTaskRequest = uiState.lockTaskRequest)
     AppLeaveObserver(onLeave = viewModel::onAppBackgrounded, onReturn = viewModel::onAppForegrounded)
 
@@ -67,7 +59,6 @@ fun QuizAttemptScreen(
             when (effect) {
                 QuizAttemptEffect.NavigateBack -> requestLeave()
                 is QuizAttemptEffect.ShowToast -> ToastManager.showToast(effect.message)
-                // Longer and with a buzz, like the exam's: it has to land while eyes are on a question.
                 is QuizAttemptEffect.ShowAppSwitchWarning -> ToastManager.showToast(
                     message = effect.message,
                     type = ToastType.WARNING,
@@ -78,7 +69,7 @@ fun QuizAttemptScreen(
         }
     }
 
-    // Split screen keeps the attempt started, so nothing above sees the other app (SG-272).
+    // Split screen keeps the attempt started, so the observers above never see the other app (SG-272).
     SplitScreenGuard(
         active = uiState.integrityActive,
         noun = "Kuis",

@@ -5,21 +5,8 @@ import com.android.feature.qrscan.domain.model.CourseAttendanceStatus
 import com.android.feature.qrscan.domain.model.QrScanResult
 import java.time.LocalDate
 
-/**
- * Server `result.type` values this build can render. This is a **renderer lookup, not a whitelist**:
- * nothing here gates what may be scanned or posted — a type that is missing falls through to
- * [QrScanResult.Unsupported] and the user is told to update, which is what lets Core roll out a new
- * QR feature to people still on an older build.
- */
 private const val TYPE_COURSE_ATTENDANCE = "ca"
 
-/**
- * Turns the server's dispatch result into a domain result.
- *
- * Everything nullable is absorbed here. A known type whose payload is missing or unusable is
- * reported as unsupported rather than as a half-built card — the same graceful degradation as an
- * unknown type, because from the screen's point of view they are the same problem.
- */
 fun QrScanResultDto?.toDomain(): QrScanResult {
     val type = this?.type?.trim().orEmpty()
 
@@ -40,10 +27,6 @@ fun QrScanResultDto?.toDomain(): QrScanResult {
     }
 }
 
-/**
- * The contract says `format: date` (`2026-08-02`), but a date-only column still serialises as a full
- * timestamp on some paths, so take the leading date and ignore whatever follows.
- */
 private fun String?.toLocalDateOrNull(): LocalDate? {
     val raw = this?.trim()?.takeIf { it.length >= 10 } ?: return null
     return try {

@@ -9,7 +9,6 @@ import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.directory.domain.model.DirectoryKind
 import com.android.feature.directory.domain.model.DirectoryUserDetail
 
-/** Which of the two country pickers the bottom sheet is currently serving. */
 enum class DirectoryCountryTarget { NATIONALITY, ADDRESS_COUNTRY }
 
 data class DirectoryEditUiState(
@@ -21,13 +20,7 @@ data class DirectoryEditUiState(
 
     val fields: List<EditProfileField> = emptyList(),
     val fieldsBySection: Map<FieldSection, List<EditProfileField>> = emptyMap(),
-    /**
-     * The field values as first built from the loaded record. Everything the request assembly does
-     * is a comparison against this map — without it a "partial edit" would be indistinguishable
-     * from a full rewrite.
-     */
     val baseline: Map<String, String> = emptyMap(),
-    /** Server-side rejections, keyed by field id. Cleared for a field as soon as it is re-edited. */
     val fieldErrors: Map<String, String> = emptyMap(),
 
     val activeFieldId: String? = null,
@@ -50,7 +43,8 @@ data class DirectoryEditUiState(
     val nationality: LocationItem? = null,
     /**
      * The ISO code the record arrived with, kept apart from [nationality] because the latter is
-     * null until the country list resolves it — and a save must not read that resolution as an edit.
+     * null until the country list resolves it — and a save must not read that resolution as an
+     * edit.
      */
     val nationalityBaselineCode: String? = null,
     val addressCountry: LocationItem? = null,
@@ -61,7 +55,6 @@ data class DirectoryEditUiState(
     val countriesError: String? = null,
     val countryQuery: String = "",
 
-    /** Null for guru/tendik: their record has no wali block to switch on. */
     val guardianEnabled: Boolean? = null,
     val guardianBaseline: Boolean? = null,
 
@@ -87,11 +80,6 @@ data class DirectoryEditUiState(
 }
 
 sealed interface DirectoryEditEffect {
-    /**
-     * [type] rides along rather than being inferred at the screen: a save that succeeded and one
-     * that was rejected must not both arrive as the same blue INFO bar, and only the ViewModel
-     * knows which happened.
-     */
     data class ShowToast(
         val message: String,
         val type: ToastType = ToastType.INFO,

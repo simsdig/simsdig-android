@@ -7,7 +7,6 @@ import com.android.feature.attendance.domain.repository.AttendanceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/** Files Izin for one day, or Sakit, Dinas Luar or Cuti over a range, as the caller's own status. */
 class SubmitAttendanceStatusUseCase(
     private val attendanceRepository: AttendanceRepository
 ) {

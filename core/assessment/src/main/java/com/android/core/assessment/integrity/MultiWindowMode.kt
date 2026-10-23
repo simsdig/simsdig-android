@@ -12,12 +12,8 @@ import androidx.core.app.OnMultiWindowModeChangedProvider
 import androidx.core.util.Consumer
 
 /**
- * Whether the hosting activity shares the screen with another app right now: split screen, a
- * floating window or a desktop window (SG-272). Another app beside the attempt never stops it, so
- * [AppLeaveObserver] sees nothing, and fullscreen does not apply there.
- *
- * Follows the activity's own multi-window callback, because entering or leaving split screen does
- * not always recreate the activity. When it does, the new activity is read afresh.
+ * Whether another app shares the screen (SG-272). Follows the multi-window callback, because entering
+ * or leaving split screen does not always recreate the activity.
  */
 @Composable
 fun rememberInMultiWindowMode(): Boolean {

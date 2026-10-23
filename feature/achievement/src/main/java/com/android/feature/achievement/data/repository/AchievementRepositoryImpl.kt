@@ -17,7 +17,7 @@ class AchievementRepositoryImpl(
     private val apiService: AchievementApiService,
 ) : AchievementRepository {
 
-    private val cachedAchievements = SessionScopedValue<List<Achievement>>(2 * 60 * 1000L) // 2 minutes
+    private val cachedAchievements = SessionScopedValue<List<Achievement>>(2 * 60 * 1000L)
 
     override suspend fun getMyAchievements(forceRefresh: Boolean): Resource<List<Achievement>> {
         if (!forceRefresh) {
@@ -91,8 +91,6 @@ class AchievementRepositoryImpl(
             val response = apiService.createAchievement(request)
 
             if (!response.isSuccessful) {
-                // Decomposed rather than flattened, same as the edit below: a 400 naming `photoKey`
-                // or `date` belongs under that field, not in a toast over the whole form.
                 val envelope = ApiErrorEnvelope.parse(response.errorBody()?.string())
                 return Resource.Error(
                     message = envelope.displayMessage(AchievementErrors.httpError(response.code())),
@@ -147,13 +145,6 @@ class AchievementRepositoryImpl(
         }
     }
 
-    /**
-     * The edit form's save. Unlike the other writes here, a failure is decomposed rather than
-     * flattened: Core answers a refused edit with `errors[]` entries that name the input at fault —
-     * `attachmentKey` for a certificate a participant may not clear (`E-120006`), `photoKey` or
-     * `attachmentKey` for a file key it never staged (`E-120010`), `date` for one outside the
-     * three-year window — and the form has a slot for each of them (CR-727).
-     */
     override suspend fun updateAchievement(req: UpdateAchievement): Resource<Achievement> {
         return try {
             val request = AchievementMapper.toUpdateRequest(req)

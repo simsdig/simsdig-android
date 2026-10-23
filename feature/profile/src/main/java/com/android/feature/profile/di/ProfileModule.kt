@@ -22,16 +22,7 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
 
-/**
- * Koin wiring for the profile feature. Aggregated by :app in
- * [com.android.coreapp.CoreApplication].
- *
- * Consumes the shared kernel (session/user/settings/upload and the wilayah stack in
- * `locationModule`) from :core:common — no compile dependency on :data / :domain / :core:network.
- * Preserves the exact constructor graph the two ViewModels had while registered in :app.
- */
 val profileModule = module {
-    // ViewModels — same dependency graph they had in :app's ViewModelModule.
     viewModel {
         ProfileViewModel(get(), get(), get())
     }
@@ -44,14 +35,10 @@ val profileModule = module {
         SettingsViewModel(get(), get())
     }
 
-    // Change-password ViewModel — uses the shared kernel's ChangePasswordUseCase. Nothing to store
-    // afterwards since SG-4: Core's route keeps the calling session alive.
     viewModel {
         ChangePasswordViewModel(get())
     }
 
-    // Keamanan Akun (SG-13) — Core's /api/users/me/... routes on the shared Retrofit, which carries the
-    // school's base URL and the OAuth access token.
     single { get<Retrofit>(qualifier = named("retrofit")).create(AccountSecurityApiService::class.java) }
 
     single<AccountSecurityRepository> { AccountSecurityRepositoryImpl(apiService = get()) }

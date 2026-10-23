@@ -5,19 +5,8 @@ import com.android.core.common.AuthTokenProvider
 import com.android.core.common.Resource
 
 /**
- * The one place the rest of the app asks about the OAuth session (SG-4).
- *
- * It owns three things that were previously spread across the ViewModels and the interceptors: what
- * the current access token is, what to do when the server refuses it, and what a sign-out has to
- * hand back. Everything above it — the sign-in screen, the splash, the sign-out — states an
- * intention and reads an outcome; nothing else touches [TokenStore] or the token endpoint.
- *
- * [AuthTokenProvider] is kept in step with the access token on every change. It is no longer what
- * authenticates a request — [com.android.core.network.AuthInterceptor] reads this manager — but it
- * is still the value [com.android.core.common.cache.SessionScopedCache] keys on, so a cache entry
- * cannot survive into another user's session. A refresh changes it too, which evicts the caches
- * once an hour; refilling a cache costs a request, whereas a cache that outlived a session leaks
- * the previous user's data.
+ * The one place the app asks about the OAuth session (SG-4); nothing else touches [TokenStore] or the token endpoint.
+ * [AuthTokenProvider] is kept in step with the access token because [SessionScopedCache] keys on it: a cache must not outlive a session.
  */
 class OAuthSessionManager(
     private val tokenStore: TokenStore,
@@ -25,21 +14,13 @@ class OAuthSessionManager(
     private val repository: OAuthRepository,
     /** The school the stored tokens belong to. Read at the moment of use, never captured. */
     private val currentBaseUrl: suspend () -> String?,
-    /** Records the school a new pair belongs to. [signIn] calls it before the pair is stored. */
     private val saveBaseUrl: suspend (String) -> Unit,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
 
     /**
-     * The token to send, refreshing first when the stored one has expired.
-     *
-     * Refreshing here rather than waiting for the 401 saves a round trip on the first request after
-     * an hour idle, which is the request the user is watching a spinner for. The 401 path stays
-     * because a token can also be revoked while it is still inside its hour.
-     *
-     * A refresh that could not be completed hands back the expired token deliberately: the server
-     * is the authority on whether it is really finished, and a request that fails with 401 goes
-     * down the retry path instead of the user being signed out over a dropped connection.
+     * The token to send, refreshing first when expired. A refresh that could not complete returns the expired token:
+     * the 401 retry path then decides, and a dropped connection does not sign the user out.
      */
     suspend fun accessToken(): String? {
         val stored = tokenStore.load() ?: return null.also { AuthTokenProvider.setToken(null) }
@@ -56,25 +37,10 @@ class OAuthSessionManager(
         }
     }
 
-    /**
-     * Renews the session after a request came back 401, for the token that request actually used.
-     *
-     * Passing that token is what lets the coordinator tell "my token is stale" from "the session is
-     * gone": a request that queued behind someone else's refresh is handed the new pair instead of
-     * rotating the refresh token a second time — which the server reads as a replay and answers by
-     * revoking every Android session the user has.
-     */
     suspend fun refreshAfterUnauthorized(staleAccessToken: String?): RefreshOutcome =
         refresh(staleAccessToken)
 
-    /**
-     * Exchanges the code the browser returned and stores the pair it buys.
-     *
-     * The three writes are ordered so that a process killed between any two of them never leaves a
-     * pair next to a school it does not belong to: whatever pair is left is dropped, then the school
-     * is recorded, and only then the new pair. Storing the pair first would let a relaunch send this
-     * school's tokens to the one signed into before it.
-     */
+    /** Write order matters: drop the old pair, record the school, then store the new pair, so a kill between steps never leaves a pair next to the wrong school. */
     suspend fun signIn(baseUrl: String, code: String, codeVerifier: String): Resource<Unit> {
         return when (val exchanged = repository.exchangeCode(baseUrl, code, codeVerifier)) {
             is Resource.Success -> {
@@ -90,14 +56,7 @@ class OAuthSessionManager(
         }
     }
 
-    /**
-     * Hands the refresh token back and forgets the session.
-     *
-     * The revocation is what ends the app's session row on the server, so the device stops being
-     * listed under Keamanan and the refresh token cannot be used again. It is attempted first and
-     * never allowed to fail the sign-out: the credentials are dropped from this device whatever the
-     * network did, because the alternative is a user held on a screen they asked to leave.
-     */
+    /** Revokes first, which ends the server-side session row, but never lets a failure block the local sign-out. */
     suspend fun signOut() {
         val stored = tokenStore.load()
         val baseUrl = runCatching { currentBaseUrl() }.getOrNull()
@@ -116,8 +75,6 @@ class OAuthSessionManager(
 
         when (outcome) {
             is RefreshOutcome.Refreshed -> AuthTokenProvider.setToken(outcome.tokens.accessToken)
-            // The coordinator has already dropped the stored pair; this is the in-memory copy that
-            // the caches key on going with it.
             RefreshOutcome.Refused, RefreshOutcome.NoSession -> AuthTokenProvider.setToken(null)
             is RefreshOutcome.Failed -> Unit
         }

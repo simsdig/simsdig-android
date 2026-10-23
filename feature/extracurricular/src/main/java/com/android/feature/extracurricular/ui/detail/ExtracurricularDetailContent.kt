@@ -246,7 +246,6 @@ private fun DetailBody(detail: ExtracurricularDetail, joinState: JoinState) {
             }
         }
 
-        // The advisor's record carries the review queue too; this page only ever shows the roster.
         val members = detail.approvedMembers
         if (members.isNotEmpty()) {
             item {
@@ -387,9 +386,6 @@ private fun BottomCtaBar(
                     text = "Menunggu Persetujuan",
                 )
 
-                // A rejection is no longer the end of it: the server revives the same row when a
-                // turned-down applicant applies again (CR-663 era), so the door reopens here. The
-                // advisor's note stays on screen — it is the reason to answer before re-applying.
                 JoinState.Rejected -> Column {
                     JoinStatusBanner(
                         color = Error,

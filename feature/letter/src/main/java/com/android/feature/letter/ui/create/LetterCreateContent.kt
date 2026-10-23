@@ -208,8 +208,6 @@ fun LetterCreateContent(
                     }
                 }
 
-                // Section 3: the names the letter carries — the applicant among them, locked in
-                // front, since they are one of them now (CR-741).
                 SectionCard(title = "Nama dalam Surat") {
                     MultiPickerField(
                         label = "Nama dalam Surat",
@@ -223,7 +221,6 @@ fun LetterCreateContent(
                     )
                 }
 
-                // Section 4: Lampiran
                 SectionCard(
                     title = "Lampiran Pendukung (${uiState.formState.attachments.size}/$MAX_LETTER_ATTACHMENTS)"
                 ) {
@@ -275,7 +272,6 @@ fun LetterCreateContent(
                     }
                 }
 
-                // Section 5: Ambil surat di tempat
                 SectionCard(title = "Opsi Cetak") {
                     Row(
                         modifier = Modifier

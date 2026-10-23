@@ -28,14 +28,7 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.coreapp.ui.components.ButtonCustom
 
-/**
- * The release note a user meets once, on the first launch after taking an update.
- *
- * Deliberately not dismissible by tapping outside or by back: it is shown at most once per release
- * and the seen-state is written when it closes, so a stray tap while the app is opening would
- * spend the one showing it gets. The single button is the only way out — there is no "don't show
- * again", which would need a switch in Pengaturan to undo and is its own feature.
- */
+/** Not dismissible outside or by back: the seen-state is written on close, so a stray tap while the app opens would spend the one showing. */
 @Composable
 fun WhatsNewDialog(
     release: WhatsNewRelease,
@@ -70,8 +63,6 @@ fun WhatsNewDialog(
             Spacer(modifier = Modifier.height(16.dp))
 
             Column(
-                // A long note still has to fit a small screen in landscape, and the button below
-                // must stay reachable — so the list scrolls rather than pushing it off.
                 modifier = Modifier
                     .weight(weight = 1f, fill = false)
                     .verticalScroll(rememberScrollState()),

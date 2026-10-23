@@ -24,7 +24,7 @@ class RoomBookingListViewModel(
     private val _uiState = MutableStateFlow(RoomBookingListUiState())
     val uiState = _uiState.asStateFlow()
 
-    // Buffered so trySend never silently drops an effect while no collector is suspended yet.
+    // Buffered so trySend never drops an effect while no collector is suspended.
     private val _effect = Channel<RoomBookingListEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
@@ -34,7 +34,6 @@ class RoomBookingListViewModel(
 
     fun selectTab(tab: RoomBookingTab) {
         _uiState.update { it.copy(selectedTab = tab) }
-        // Lazy-load bookings the first time (and pick up the invalidated cache after a create/cancel).
         if (tab == RoomBookingTab.MY_BOOKINGS) loadBookings(refresh = false)
     }
 
@@ -50,7 +49,6 @@ class RoomBookingListViewModel(
         _effect.trySend(RoomBookingListEffect.NavigateToCreate(roomId))
     }
 
-    /** Refreshes whichever tab is active. */
     fun refresh() {
         when (_uiState.value.selectedTab) {
             RoomBookingTab.ROOMS -> loadRooms(refresh = true)

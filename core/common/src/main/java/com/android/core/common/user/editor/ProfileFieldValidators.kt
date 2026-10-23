@@ -2,11 +2,6 @@ package com.android.core.common.user.editor
 
 import android.util.Patterns
 
-/**
- * The validators the profile field builder attaches to fields. Lifted verbatim from
- * `EditProfileViewModel` so the self-service and admin editors reject the same input for the same
- * reasons.
- */
 object ProfileFieldValidators {
 
     fun email(required: Boolean): (String) -> String? = { value ->
@@ -17,7 +12,6 @@ object ProfileFieldValidators {
         }
     }
 
-    /** Checks the length and the birth date encoded in digits 7-10, the way Dukcapil issues them. */
     fun nik(value: String): String? {
         if (value.isBlank()) return null
         if (!value.all { it.isDigit() }) return "NIK hanya boleh berisi angka"
@@ -36,14 +30,9 @@ object ProfileFieldValidators {
         else -> null
     }
 
-    /**
-     * The tendik variant of [phone]: the same 10–15 range, but a too-long number reports the
-     * "Minimal 10 digit" copy. Kept as its own function so the lift stays behaviour-preserving.
-     */
     fun staffPhone(value: String): String? =
         if (value.isBlank() || value.length in 10..15) null else "Minimal 10 digit"
 
-    /** Landline and parent phones accept a shorter number than a mobile one. */
     fun landline(value: String): String? = when {
         value.isBlank() -> null
         value.length < 7 -> "Minimal 7 digit"
@@ -63,7 +52,6 @@ object ProfileFieldValidators {
         }
     }
 
-    /** Numeric field bounded on both ends, e.g. tinggi badan 50–250 cm. */
     fun boundedNumber(min: Int, max: Int, invalidMessage: String): (String) -> String? = { value ->
         val parsed = value.toIntOrNull()
         when {
@@ -74,7 +62,6 @@ object ProfileFieldValidators {
         }
     }
 
-    /** Digits with an upper bound on length, e.g. RT/RW (1–3 digits) or NISN/NIPD (max 10). */
     fun digitsWithMaxLength(max: Int, invalidMessage: String): (String) -> String? = { value ->
         when {
             value.isBlank() -> null
@@ -84,7 +71,6 @@ object ProfileFieldValidators {
         }
     }
 
-    /** Digits with a fixed length, e.g. NIP (18) — the school-managed numbers the admin form owns. */
     fun digitsWithExactLength(length: Int, invalidMessage: String): (String) -> String? = { value ->
         when {
             value.isBlank() -> null
@@ -94,7 +80,6 @@ object ProfileFieldValidators {
         }
     }
 
-    /** Digits-only field with a caller-supplied message, e.g. RT/RW/kode pos. */
     fun digitsOnly(invalidMessage: String): (String) -> String? = { value ->
         when {
             value.isBlank() -> null

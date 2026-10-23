@@ -10,18 +10,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 
 /**
- * Calls [onLeave] on ON_STOP and [onReturn] on ON_START of the hosting lifecycle. Only meaningful on
- * a screen that is the sole foreground destination while an attempt is being sat, so an ON_STOP
- * there means the student actually left the app (AND-51) rather than navigated in-graph.
- *
- * Except when the activity is only being recreated (SG-30), for example by dark mode or by a
- * rotation on a large screen, where Android 16 ignores the portrait lock. The same attempt is back
- * at once in the new activity, so that stop is not reported. `isChangingConfigurations` is already
- * true when it arrives.
- *
- * That holds when the recreation lands in split screen or a floating window too, or moves between
- * them, as maximizing a desktop window does: the questions are hidden there until the attempt has
- * the screen to itself again (SG-272, [com.android.core.assessment.ui.SplitScreenGuard]).
+ * Calls [onLeave] on ON_STOP and [onReturn] on ON_START. Only meaningful on a screen that is the sole
+ * foreground destination of an attempt (AND-51). A stop during activity recreation is not a leave
+ * (SG-30): Android 16 ignores the portrait lock on large screens, and dark mode recreates too.
  */
 @Composable
 fun AppLeaveObserver(onLeave: () -> Unit, onReturn: () -> Unit) {

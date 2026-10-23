@@ -36,19 +36,9 @@ internal class UploadRepositoryImpl(
         }
     }
 
-    /**
-     * The server's own explanation, envelope message plus field-level detail.
-     *
-     * Reading only `message` hid which field /presigned objected to, and this endpoint rejects on
-     * exact enum values (`type`, `fileType`) and on `fileSize` — precisely the things a caller gets
-     * wrong. An upload refused for an unaccepted `type` reported nothing but "Terjadi kesalahan:
-     * 400", which is how the attendance photo went on failing silently.
-     */
     private fun httpErrorWithDetail(code: Int, detail: String?): String {
         val envelope = ApiErrorEnvelope.parse(detail)
         val fields = envelope.fieldErrors.mapNotNull { error ->
-            // The offending field is named here, unlike everywhere else: the caller of /presigned is
-            // the app itself, so "fileType: ..." is the only thing that says which argument was wrong.
             error.display()?.let { "${error.field}: $it" }
         }
         val shown = (envelope.rootErrors.mapNotNull { it.display() } + fields).distinct()

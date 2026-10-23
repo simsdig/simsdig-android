@@ -143,10 +143,6 @@ fun QuizDetailContent(
     }
 }
 
-/**
- * "Percobaan saya" reads from the attempt list once it lands, and from the quiz's own
- * `myAttemptCount` before that — the two agree, so the row never appears blank then jumps.
- */
 private val QuizDetailUiState.attemptCountLabel: Int?
     get() = if (!isStudent) null else if (attemptsLoaded) attempts.size else quiz?.myAttemptCount
 
@@ -177,8 +173,7 @@ private fun QuizHeader(quiz: Quiz) {
 @Composable
 private fun QuizStatusChip(status: QuizStatus, isLocked: Boolean) {
     val (label, color) = when {
-        // A published-but-not-yet-open quiz is the one case where the raw status would mislead:
-        // "Terbit" reads as "go ahead", while the server would refuse the attempt.
+        // "Terbit" would mislead here: the server refuses an attempt on a not-yet-open quiz.
         status == QuizStatus.PUBLISHED && isLocked -> "Belum dibuka" to LmsColors.Warning
         status == QuizStatus.PUBLISHED -> "Terbit" to LmsColors.Success
         status == QuizStatus.CLOSED -> "Ditutup" to LmsColors.Muted
@@ -264,7 +259,6 @@ private fun StrictModeCard(rules: List<String>) {
     }
 }
 
-/** The access code before a fresh start of a strict quiz; a wrong code keeps what was typed. */
 @Composable
 private fun PasscodeDialog(
     uiState: QuizDetailUiState,
@@ -402,8 +396,6 @@ private fun AttemptRow(
                     )
                 }
             }
-            // A finished attempt is only openable when the quiz reveals results — otherwise the
-            // review screen would have nothing to show but the questions again.
             if (isOpen || showResults) {
                 OutlinedButton(onClick = onOpen) {
                     Text(if (isOpen) "Lanjutkan" else "Lihat")

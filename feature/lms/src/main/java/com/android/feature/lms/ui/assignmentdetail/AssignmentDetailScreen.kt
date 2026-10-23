@@ -32,8 +32,7 @@ fun AssignmentDetailScreen(
         viewModel.load(assignmentId)
     }
 
-    // The answer autosaves on a debounce; leaving the app mid-sentence must not drop what is still
-    // waiting on that timer.
+    // Flush the autosave debounce so text typed just before leaving is not dropped.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.flushAnswer() }
 
     LaunchedEffect(Unit) {

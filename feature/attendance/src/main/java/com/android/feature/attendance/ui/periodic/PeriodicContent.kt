@@ -53,21 +53,12 @@ import com.android.feature.attendance.ui.components.THUMBNAIL_SIZE
 import com.android.feature.attendance.ui.components.TimeRow
 import com.android.feature.attendance.ui.components.ValueRow
 
-/*
- * Figma "Periodic history" and "Periodic detail". Built to the design and previewed, but not on a
- * route yet: the `/me` endpoints return how many periods were met, not the taps themselves, so there is no list
- * to fill these with. They are wired when that part of SG-108 lands (the SG-127 scope says so).
- */
-
-/** One period of the day: tapped, or missed. */
 data class PeriodicTapUi(
     val id: String,
-    /** "07.30". */
     val time: String,
     val isRecorded: Boolean,
     val photo: Any? = null,
     val note: String? = null,
-    /** "20/09/2026 08.00" and "-1.2654, 116.8312", the stamp burnt into the detail photo. */
     val stampTime: String? = null,
     val stampPlace: String? = null
 ) {
@@ -75,7 +66,6 @@ data class PeriodicTapUi(
         get() = if (isRecorded) StatusBadgeUi("Tercatat", StatusTone.SUCCESS) else StatusBadgeUi("Terlewat", StatusTone.ERROR)
 }
 
-/** Figma "Periodic history": the day's periods, a tapped one opening its detail. */
 @Composable
 fun PeriodicHistoryContent(taps: List<PeriodicTapUi>, onBack: () -> Unit, onOpen: (String) -> Unit) {
     Column(
@@ -147,7 +137,6 @@ private fun PeriodicRow(tap: PeriodicTapUi, onOpen: () -> Unit) {
     }
 }
 
-/** Figma "Periodic detail": the stamped photo, then the time, the status and the note. */
 @Composable
 fun PeriodicDetailContent(tap: PeriodicTapUi, onBack: () -> Unit) {
     Column(

@@ -12,11 +12,8 @@ val viewModelModule = module {
         HomeViewModel(get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get())
     }
 
-    // Notification tap → route (AND-97). Not a ViewModel, but it belongs to :app's navigation for
-    // the same reason [PushRouteResolver] does: only this module sees every feature's routes.
     single { PushRouteResolver(getMyExams = get()) }
 
-    // The bell. Scoped to Beranda, where both the badge and the sheet read it.
     viewModel {
         NotificationViewModel(
             getNotifications = get(),

@@ -17,10 +17,6 @@ import com.android.core.designsystem.theme.Success500
 import com.android.core.designsystem.theme.Warning700
 import com.android.feature.lms.domain.model.SubmissionStatus
 
-/**
- * Semantic status colors for the LMS feature, sourced from the shared design system so there is a
- * single source of truth (no duplicated hex). [Warning700] is the readable amber used for chip text.
- */
 internal object LmsColors {
     val Success = Success500
     val Warning = Warning700
@@ -35,7 +31,6 @@ internal fun SubmissionStatus.visual(): StatusVisual = when (this) {
     SubmissionStatus.NOT_SUBMITTED -> StatusVisual("Belum dikumpulkan", LmsColors.Warning)
     SubmissionStatus.DRAFT -> StatusVisual("Draf", LmsColors.Muted)
     SubmissionStatus.SUBMITTED -> StatusVisual("Dikumpulkan", LmsColors.Info)
-    // Accepted, but after the deadline (the assignment allowed late turn-ins).
     SubmissionStatus.LATE -> StatusVisual("Terlambat", LmsColors.Warning)
     SubmissionStatus.GRADED -> StatusVisual("Dinilai", LmsColors.Success)
     SubmissionStatus.RETURNED -> StatusVisual("Dikembalikan", LmsColors.Success)

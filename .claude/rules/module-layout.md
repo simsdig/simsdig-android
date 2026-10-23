@@ -58,4 +58,7 @@ every feature's routes and Koin modules.
 - **UI text is Indonesian**, kept the way the surrounding screen keeps it: inline in most features,
   `res/values/strings.xml` in `:feature:calendar`.
 
+Comments say why, never what or how it got here; what a comment may carry and where everything else
+goes is `CONTRIBUTING.md`, "Comments and docs".
+
 Registering a new module: `build-logic.md`.

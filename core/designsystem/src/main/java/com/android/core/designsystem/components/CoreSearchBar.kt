@@ -61,31 +61,14 @@ object CoreSearchBarDefaults {
     /** Tuned so a fast typist triggers one query per pause, not one per keystroke. */
     const val DEBOUNCE_MILLIS = 300L
     val Height = 48.dp
-    /** Height of the [CoreSearchBarStyle.Filled] pill, the M3 filled search bar. */
     val FilledHeight = 56.dp
 }
 
-/**
- * How the pill is drawn. [Outlined] is the historical rendering and the default: 48 dp, a hairline
- * stroke that turns [Primary] on focus, 14 sp. [Filled] is the M3 filled search bar: 56 dp, no stroke
- * in any state, [SurfaceContainerHigh] container, 16 sp, 24 dp leading icon, hint in
- * `onSurfaceVariant`.
- */
 enum class CoreSearchBarStyle { Outlined, Filled }
 
 /**
- * Pill-shaped search field shared across list screens and picker sheets.
- *
- * [query] remains the source of truth: changing it from outside — a reset, a restored
- * state — replaces what's in the field.
- *
- * [debounceMillis] defaults to 0, which suits in-memory filtering: the caller hears every
- * keystroke and the list reacts instantly. For a search that hits the network, pass
- * [CoreSearchBarDefaults.DEBOUNCE_MILLIS] so one pause costs one request instead of one
- * per character — the field still renders keystrokes immediately either way.
- *
- * [containerColor] left [Color.Unspecified] follows [style]: [BackgroundPaperLight] for
- * [CoreSearchBarStyle.Outlined], [SurfaceContainerHigh] for [CoreSearchBarStyle.Filled].
+ * [query] stays the source of truth: changing it from outside replaces the field's text.
+ * [debounceMillis] 0 suits in-memory filtering; use a pause for server queries.
  */
 @Composable
 fun CoreSearchBar(
@@ -99,9 +82,8 @@ fun CoreSearchBar(
     containerColor: Color = Color.Unspecified,
     onSearch: (() -> Unit)? = null,
 ) {
-    // Deliberately remember, not rememberSaveable: [query] is hoisted state the caller
-    // already persists. A saved second copy would restore independently of it, and the
-    // two effects below would then fight to overwrite each other.
+    // Deliberately remember, not rememberSaveable: [query] is hoisted state the caller persists, and a
+    // saved second copy would fight it.
     var text by remember { mutableStateOf(query) }
     val focusManager = LocalFocusManager.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -140,8 +122,6 @@ fun CoreSearchBar(
     val iconSize = if (filled) 24.dp else 20.dp
     val hintColor = if (filled) MaterialTheme.colorScheme.onSurfaceVariant else TextSecondaryLight.copy(alpha = 0.6f)
     val fill = containerColor.takeOrElse { if (filled) SurfaceContainerHigh else BackgroundPaperLight }
-    // Filled follows the M3 search bar grid: 16 dp to the icon, 16 dp to the text, the clear button
-    // centred in a 48 dp trailing zone. Outlined keeps its tighter historical spacing.
     val startPadding = if (filled) 16.dp else 14.dp
     val endPadding = if (filled) 12.dp else 6.dp
     val gap = if (filled) 16.dp else 10.dp

@@ -25,10 +25,6 @@ import com.android.feature.calendar.domain.model.CalendarEntry
 import com.android.feature.calendar.ui.util.CalendarFormat
 import java.time.LocalDate
 
-/**
- * Figma "Day dialog": what a tap on a date with entries opens, in its own window, 24dp in from the
- * screen's sides. It replaces the list under the month and the detail page.
- */
 @Composable
 internal fun DateDialog(
     date: LocalDate,
@@ -53,11 +49,6 @@ internal fun DateDialog(
     }
 }
 
-/**
- * The modal's card: the date as its title, every entry of the date with a divider between them,
- * and "Tutup". A manager gets the pencil on every entry, and the trash on each that can still be
- * deleted: a Libur that has started keeps only the pencil, which opens it locked to its title.
- */
 @Composable
 internal fun DateDialogCard(
     date: LocalDate,
@@ -90,7 +81,6 @@ internal fun DateDialogCard(
     }
 }
 
-/** One entry: the title, the kind badge with the range, and "Berlaku untuk" for a Libur. */
 @Composable
 private fun EntryItem(
     entry: CalendarEntry,
@@ -139,5 +129,4 @@ private fun EntryItem(
     }
 }
 
-/** M3's widest dialog; on a phone the 24dp side margins decide. */
 private val DATE_DIALOG_MAX_WIDTH = 560.dp

@@ -99,7 +99,6 @@ fun LocationPickerBottomSheet(
                 .fillMaxSize()
                 .statusBarsPadding()
         ) {
-            // Breadcrumb row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

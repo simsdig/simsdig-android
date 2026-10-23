@@ -28,17 +28,12 @@ object UpdateCurrentUserMapper {
                 UserRequest(
                     secondaryEmail = user.secondaryEmail.toPatchable(),
                     image = user.image
-                    // nickname sengaja TIDAK dikirim di sini: objek `user` PATCH /users/me hanya
-                    // menerima secondaryEmail & image; nickname dikirim di `profile` (lihat Student).
                 )
             },
             profile = if (domain.type == UserType.GENERAL) null else domain.profile?.toProfileRequest()
         )
     }
 
-    // GENERAL (role di luar STUDENT/TEACHER/STAFF, mis. admin) WAJIB kirim `type` sebagai literal
-    // JSON null -- backend menolak request yg field `type`-nya hilang sama sekali dgn "invalid type"
-    // (lihat komentar di `CurrentUserRequest.type`).
     private fun UserType?.toTypePatchable(): Patchable<String> {
         return when (this) {
             UserType.STUDENT -> Patchable.Value("STUDENT")

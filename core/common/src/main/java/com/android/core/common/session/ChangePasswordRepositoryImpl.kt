@@ -7,11 +7,6 @@ import com.android.core.common.session.remote.dto.request.ChangePasswordRequest
 import retrofit2.HttpException
 import java.io.IOException
 
-/**
- * Mirrors the other session repositories: a synchronous `Resource` with the server's own message,
- * code and all. Error strings are inlined (Indonesian) to keep :core:common free of a :data
- * dependency.
- */
 class ChangePasswordRepositoryImpl(
     private val apiService: ChangePasswordApiService
 ) : ChangePasswordRepository {
@@ -30,10 +25,6 @@ class ChangePasswordRepositoryImpl(
 
             if (!response.isSuccessful) {
                 val body = response.errorBody()?.string()
-                // A 400 here is "kata sandi lama salah" (E-200005) or "akun ini tidak punya kata
-                // sandi" (E-200006), both of which the envelope already words for the reader. A 401
-                // is a genuine session expiry on this route — Core's own, not Better Auth's — and
-                // is left to the authenticator rather than being re-worded as a wrong password.
                 return Resource.Error(ApiErrorEnvelope.messageFor(response.code(), body))
             }
 

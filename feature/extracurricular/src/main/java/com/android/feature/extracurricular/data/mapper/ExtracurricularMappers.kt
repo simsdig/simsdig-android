@@ -20,7 +20,6 @@ import com.android.feature.extracurricular.domain.model.ExtracurricularRole
 import com.android.feature.extracurricular.domain.model.ExtracurricularSchedule
 import com.android.feature.extracurricular.domain.model.MemberStatus
 
-/** Dto -> domain. All nullability is absorbed here so the domain stays null-free. */
 object ExtracurricularMappers {
 
     fun toDomainList(response: ExtracurricularListResponse): List<Extracurricular> =
@@ -30,7 +29,6 @@ object ExtracurricularMappers {
         response.result?.mapNotNull { it?.toDomain() } ?: emptyList()
 
     private fun MembershipItemDto.toDomain(): ExtracurricularMembership? {
-        // Keyed by club: a membership we cannot attach to a club tells the UI nothing.
         val clubId = extracurricular?.id ?: return null
         return ExtracurricularMembership(
             extracurricularId = clubId,
@@ -66,7 +64,6 @@ object ExtracurricularMappers {
             missionHtml = dto.missionHtml?.takeIf { it.isNotBlank() },
             imageUrl = dto.imageUrl.toAssetUrl(),
             imageKey = dto.imageUrl.toStorageKey(),
-            // Absent on the student projection, which only ever carries published clubs anyway.
             isPublished = !dto.status.equals("DRAFT", ignoreCase = true),
             registrationUrl = dto.registrationUrl?.takeIf { it.isNotBlank() },
             contactPhone = dto.contactPhone?.takeIf { it.isNotBlank() },
@@ -75,8 +72,6 @@ object ExtracurricularMappers {
             whatsappUrl = dto.whatsappUrl?.takeIf { it.isNotBlank() },
             youtubeUrl = dto.youtubeUrl?.takeIf { it.isNotBlank() },
             facebookUrl = dto.facebookUrl?.takeIf { it.isNotBlank() },
-            // `advisorId` is the record's own column; `advisor.id` is the joined row. Either one
-            // identifies the owner, and only the raw record carries them at all.
             advisorId = (dto.advisorId ?: dto.advisor?.id)?.takeIf { it.isNotBlank() },
             advisorName = dto.advisor?.name.orEmpty(),
             advisorPhotoUrl = dto.advisor?.photoUrl.toAssetUrl(),
@@ -87,15 +82,7 @@ object ExtracurricularMappers {
         )
 
     private fun MemberDto.toDomain(): ExtracurricularMember? {
-        // `name`/`photo` are the override columns an external member is described by; a member who
-        // applied through the app fills neither, and is named by the account behind the row. The
-        // browse projection has already collapsed the two, so reading both covers either shape.
-        //
-        // A row with neither is only droppable when there is nothing to act on either: in a review
-        // queue, silently losing an applicant is worse than showing one without a name.
-        // The account wins over the override columns, matching the server's own coalescing in
-        // `toPublicMember` — otherwise the same person would be labelled one way in the app and
-        // another on the web whenever a row carries both.
+        // The account wins over the override columns, matching the server's `toPublicMember`. A row with no name is kept: in a review queue, losing an applicant is worse.
         val safeName = (user?.name ?: name)?.takeIf { it.isNotBlank() }
             ?: if (id.isNullOrBlank()) return null else "Tanpa nama"
         return ExtracurricularMember(
@@ -105,9 +92,7 @@ object ExtracurricularMappers {
             role = ExtracurricularRole.fromApiKey(role),
             roleLabel = roleLabel?.takeIf { it.isNotBlank() },
             photoUrl = (user?.image ?: photoUrl).toAssetUrl(),
-            // Absent means the route already filtered to the approved ones — it never means
-            // "awaiting review", which is why this does not go through `fromApiKey`'s PENDING
-            // default.
+            // Absent means the route already filtered to approved; it never means awaiting review.
             status = status?.let { MemberStatus.fromApiKey(it) } ?: MemberStatus.APPROVED,
             rejectionNote = rejectionNote?.takeIf { it.isNotBlank() },
         )
@@ -143,11 +128,6 @@ object ExtracurricularMappers {
     private fun String?.toAssetUrl(): String? =
         this?.takeIf { it.isNotBlank() }?.let { Constant.getAssetUrl(it) }
 
-    /**
-     * The same field seen the other way round. One DTO property carries two shapes — the browse
-     * projection's resolved URL and the raw record's storage key — and only the key can be written
-     * back, so anything already absolute is not one.
-     */
     private fun String?.toStorageKey(): String? =
         this?.takeIf { it.isNotBlank() && !it.startsWith("http") }
 }

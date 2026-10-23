@@ -64,13 +64,9 @@ fun DatePickerField(
     helperText: String? = null,
     dateFormat: String = "yyyy-MM-dd",
     initialDate: String? = null,
-    /** Friendly text shown in the field instead of the raw [value] (the callback still returns [dateFormat]). */
     displayText: String? = null,
-    /** UTC millis of the earliest selectable day (inclusive); null = no lower bound. */
     minDateMillis: Long? = null,
-    /** UTC millis of the latest selectable day (inclusive); null = no upper bound. */
     maxDateMillis: Long? = null,
-    /** Years shown in the year picker; null = Material default (1900..2100). */
     yearRange: IntRange? = null,
 ) {
     var showDialog by remember { mutableStateOf(false) }
@@ -128,7 +124,6 @@ fun DatePickerField(
             enabled = false
         )
 
-        // Helper text (hidden while an error is showing).
         if (helperText != null && !isError) {
             Text(
                 text = helperText,
@@ -139,7 +134,6 @@ fun DatePickerField(
             )
         }
 
-        // Error message
         AnimatedVisibility(visible = isError && errorMessage != null) {
             Row(
                 modifier = Modifier.padding(top = 8.dp),
@@ -199,7 +193,6 @@ private fun DatePickerDialogComponent(
         null
     }
 
-    // Constrain which days/years the user can pick.
     val selectableDates = remember(minDateMillis, maxDateMillis, yearRange) {
         object : SelectableDates {
             override fun isSelectableDate(utcTimeMillis: Long): Boolean {

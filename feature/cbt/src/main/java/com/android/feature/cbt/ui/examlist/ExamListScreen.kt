@@ -22,8 +22,6 @@ fun ExamListScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Picks up a status change (e.g. finishing an exam elsewhere in the graph, which nulls the
-    // repository's cache) as soon as this screen is back on top — no manual pull-to-refresh needed.
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->

@@ -103,6 +103,28 @@ are a note, not a gate.
 
 ---
 
+## Comments and docs
+
+A comment says why the code is written this way, never what it does or how it got here. Everything
+else has a home of its own, or no home at all:
+
+| What it is | Where it goes |
+|---|---|
+| A non-obvious constraint, workaround or invariant | a short comment at the line, with the issue id when one exists |
+| The public API of a `core/*` module | a short KDoc on the declaration, one to three lines: the contract and the warning |
+| Feature behaviour and business rules | the feature's KB article (the children of [SG-A-5](https://reebel.youtrack.cloud/articles/SG-A-5)), "Perilaku per platform" |
+| Repository conventions: layers, Koin, `Resource`, error codes, build, tests | this file, or the matching `.claude/rules/*.md` |
+| Why a change was made, what it replaced, which bug it fixed | the commit message and the PR body, nowhere else |
+| Anything else | nowhere: it is not important, so it is deleted, not moved |
+
+So no comment restates the next line, narrates history ("used to", "before SG-xxx"), or repeats what
+an article or this file already says. A comment in `consumer-rules.pro` or `proguard-rules.pro` that
+explains why a keep rule exists stays. Conventions and best practice:
+[Kotlin documentation comments](https://kotlinlang.org/docs/coding-conventions.html#documentation-comments)
+and the [Android Kotlin style guide](https://developer.android.com/kotlin/style-guide).
+
+---
+
 ## Commit scopes already in use
 
 The format is [SG-A-3](https://reebel.youtrack.cloud/articles/SG-A-3); the vocabulary is this repo's:
