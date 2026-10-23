@@ -48,6 +48,15 @@ android {
     }
 
     signingConfigs {
+        // Every machine signs debug builds with this one committed key, so the OAuth callback App
+        // Link verifies for com.simsdig.app.dev everywhere: its SHA-256 is listed on the central
+        // host's assetlinks.json (SG-296). Debug only; release never falls back to it.
+        create("sharedDebug") {
+            storeFile = file("debug-shared.jks")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(releaseKeystoreFile.orEmpty())
@@ -59,6 +68,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("sharedDebug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

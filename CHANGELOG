@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 235
+Version Name : 2.2.2
+
+- SG-296 Debug builds are signed with one shared key committed to the repository, so sign-in returns to a development build installed from any developer's machine
+
+========================================================
+
 Version Code : 234
 Version Name : 2.2.2
 
