@@ -96,6 +96,21 @@ class AttendanceEvidenceStore(
         return decode(raw)
     }
 
+    /**
+     * Drops every row this build cannot read, which the next write then leaves out for good.
+     *
+     * Builds from before SG-163 saved this class under R8's renamed field names, so those rows come
+     * back with `null` in fields Kotlin declares non-null (Gson never checks). One of them reaching
+     * [day] crashed every punch on that phone. Its photo, if any, is no longer referenced and the
+     * photo sweep removes it.
+     */
     private fun decode(raw: String): List<AttendancePunchEvidence> =
-        runCatching { gson.fromJson<List<AttendancePunchEvidence>>(raw, LIST_TYPE) }.getOrDefault(emptyList())
+        runCatching { gson.fromJson<List<AttendancePunchEvidence?>>(raw, LIST_TYPE) }
+            .getOrNull()
+            .orEmpty()
+            .filterNotNull()
+            .filter { it.isReadable() }
+
+    @Suppress("SENSELESS_COMPARISON")
+    private fun AttendancePunchEvidence.isReadable(): Boolean = date != null && slotId != null
 }
