@@ -15,11 +15,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalLifecycleOwner
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
 /**
@@ -169,9 +169,10 @@ private const val LOCK_TIER_PROBE_DELAY_MS = 500L
  *
  * A release can also come too early (SG-278). When the attempt locks or ends while the student
  * still has the confirmation open, there is no pin yet for `stopLockTask()` to drop, and accepting
- * the confirmation afterwards pins the result screen and everything after it. So whenever the
- * window has its focus back while inactive, which is when the confirmation has closed, and once
- * more on the way out, a pin that landed late is released too.
+ * the confirmation afterwards pins the result screen and everything after it. The confirmation is a
+ * system window that never takes this window's focus and tells the app nothing when it closes, so
+ * while such a pin may still land and the screen is in view, the mode is read every half second
+ * and a pin that landed late is released. It is released once more on the way out.
  *
  * [onLockTier] receives the tier the system actually granted, [LockTaskTier.NONE] while inactive.
  */
@@ -201,9 +202,8 @@ fun AssessmentLockdownEffect(
     LaunchedEffect(active, lockTaskRequest) {
         applyLockTask(activity, active, hold, currentOnLockTier)
     }
-    val windowFocused = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(active, windowFocused) {
-        if (!active && windowFocused) releaseLateLockTask(activity, hold)
+    LaunchedEffect(active, lifecycleOwner) {
+        if (!active) lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { releaseLateLockTask(activity, hold) }
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -236,6 +236,9 @@ internal class LockdownHold {
     private var window = false
     private var lockTask = false
     private var lateLockTask = false
+
+    /** Whether a pin released before it was in force may still land and be this hold's to release. */
+    val owesLateLockTask: Boolean get() = lateLockTask
 
     fun takeWindow(active: Boolean): Boolean = (active || window).also { if (it) window = active }
 
@@ -277,15 +280,16 @@ private suspend fun applyLockTask(
     }
 }
 
-/** The confirmation's answer reaches the system a moment after the window has its focus back, so
- *  this samples like [applyLockTask] does rather than reading once. */
+/** Reads the mode until a late pin lands and is released. A confirmation the student declined
+ *  leaves nothing to read, so on a screen nobody leaves this keeps reading: one cheap system call
+ *  every half second, and only after an attempt that was released with its confirmation open. */
 private suspend fun releaseLateLockTask(activity: Activity?, hold: LockdownHold) {
     if (activity == null) return
-    for (probe in 0 until LOCK_TIER_PROBES) {
-        if (probe > 0) delay(LOCK_TIER_PROBE_DELAY_MS)
+    while (hold.owesLateLockTask) {
         if (hold.takeLateLockTask(activity.lockTaskTier() != LockTaskTier.NONE)) {
             activity.setAssessmentLockTask(false)
             return
         }
+        delay(LOCK_TIER_PROBE_DELAY_MS)
     }
 }

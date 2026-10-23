@@ -76,8 +76,11 @@ class LockdownHoldTest {
         hold.takeLockTask(true)
         assertTrue(hold.takeLockTask(false, inForce = false))
 
+        assertTrue(hold.owesLateLockTask)
         assertFalse("the confirmation is still open", hold.takeLateLockTask(inForce = false))
+        assertTrue(hold.owesLateLockTask)
         assertTrue(hold.takeLateLockTask(inForce = true))
+        assertFalse(hold.owesLateLockTask)
         assertFalse("already released", hold.takeLateLockTask(inForce = true))
     }
 
