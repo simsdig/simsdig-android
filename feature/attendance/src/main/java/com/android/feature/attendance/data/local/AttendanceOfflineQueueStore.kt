@@ -4,7 +4,6 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.first
 
 /**
@@ -22,10 +21,6 @@ class AttendanceOfflineQueueStore(
 ) {
     private val gson = Gson()
     private val queueKey = UserScopedKey("pending_punches", currentUserId)
-
-    private companion object {
-        val LIST_TYPE = object : TypeToken<List<AttendancePendingPunch>>() {}.type
-    }
 
     suspend fun getAll(): List<AttendancePendingPunch> {
         val key = queueKey.current()
@@ -81,7 +76,7 @@ class AttendanceOfflineQueueStore(
         }
     }
 
-    private fun decode(raw: String): List<AttendancePendingPunch> {
-        return runCatching { gson.fromJson<List<AttendancePendingPunch>>(raw, LIST_TYPE) }.getOrDefault(emptyList())
-    }
+    /** A row without a slot used to stop the worker on every run, and every punch queued behind it. */
+    private fun decode(raw: String): List<AttendancePendingPunch> =
+        gson.fromSavedList(raw, AttendancePendingPunch::class.java, "clientRequestId", "slotId")
 }

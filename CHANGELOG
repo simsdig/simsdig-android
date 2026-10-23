@@ -5,7 +5,7 @@ How to fill this in: CONTRIBUTING.md
 Version Code : 237
 Version Name : 2.2.2
 
-- SG-298 Punching in Presensi no longer closes the app on a phone that still holds punch evidence saved by a version before 2.2.0
+- SG-298 Presensi no longer closes the app, or stops sending offline punches, on a phone that still holds attendance data saved by a version before 2.2.0
 
 ========================================================
 

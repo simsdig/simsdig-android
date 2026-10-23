@@ -6,7 +6,6 @@ import androidx.datastore.preferences.core.edit
 import com.android.feature.attendance.util.AttendancePhotoFileStore
 import com.android.feature.attendance.util.DateUtils
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.first
 
 /**
@@ -28,10 +27,6 @@ class AttendanceEvidenceStore(
 ) {
     private val gson = Gson()
     private val evidenceKey = UserScopedKey("punch_evidence", currentUserId)
-
-    private companion object {
-        val LIST_TYPE = object : TypeToken<List<AttendancePunchEvidence>>() {}.type
-    }
 
     suspend fun getForDate(date: String): List<AttendancePunchEvidence> {
         val day = DateUtils.toCalendarDate(date)
@@ -96,21 +91,7 @@ class AttendanceEvidenceStore(
         return decode(raw)
     }
 
-    /**
-     * Drops every row this build cannot read, which the next write then leaves out for good.
-     *
-     * Builds from before SG-163 saved this class under R8's renamed field names, so those rows come
-     * back with `null` in fields Kotlin declares non-null (Gson never checks). One of them reaching
-     * [day] crashed every punch on that phone. Its photo, if any, is no longer referenced and the
-     * photo sweep removes it.
-     */
+    /** A row without a date used to reach [day] and crash the punch that saved after it (SG-298). */
     private fun decode(raw: String): List<AttendancePunchEvidence> =
-        runCatching { gson.fromJson<List<AttendancePunchEvidence?>>(raw, LIST_TYPE) }
-            .getOrNull()
-            .orEmpty()
-            .filterNotNull()
-            .filter { it.isReadable() }
-
-    @Suppress("SENSELESS_COMPARISON")
-    private fun AttendancePunchEvidence.isReadable(): Boolean = date != null && slotId != null
+        gson.fromSavedList(raw, AttendancePunchEvidence::class.java, "date", "slotId")
 }

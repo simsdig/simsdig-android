@@ -5,7 +5,6 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import com.android.feature.attendance.util.AttendancePhotoFileStore
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.first
 
 /**
@@ -28,10 +27,6 @@ class AttendanceFailedPunchStore(
 ) {
     private val gson = Gson()
     private val failuresKey = UserScopedKey("failed_punches", currentUserId)
-
-    private companion object {
-        val LIST_TYPE = object : TypeToken<List<AttendanceFailedPunch>>() {}.type
-    }
 
     suspend fun getAll(): List<AttendanceFailedPunch> {
         val key = failuresKey.current()
@@ -67,6 +62,7 @@ class AttendanceFailedPunchStore(
         }
     }
 
+    /** A row without an id used to crash the refusal dialog's OK, so it could never be dismissed. */
     private fun decode(raw: String): List<AttendanceFailedPunch> =
-        runCatching { gson.fromJson<List<AttendanceFailedPunch>>(raw, LIST_TYPE) }.getOrDefault(emptyList())
+        gson.fromSavedList(raw, AttendanceFailedPunch::class.java, "clientRequestId", "slotId")
 }
