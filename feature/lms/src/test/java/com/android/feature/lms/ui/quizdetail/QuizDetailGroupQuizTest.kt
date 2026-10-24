@@ -3,6 +3,7 @@ package com.android.feature.lms.ui.quizdetail
 import com.android.feature.lms.domain.model.Quiz
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.QuizAttemptSummary
+import com.android.feature.lms.domain.model.QuizLastAttempt
 import com.android.feature.lms.groupQuiz
 import com.android.feature.lms.quiz
 import com.android.feature.lms.quizAttemptSummary
@@ -59,7 +60,7 @@ class QuizDetailGroupQuizTest {
 
         assertTrue(state.limitReached)
         assertFalse(state.canStart)
-        assertEquals("Kelompok Anda sudah memakai semua percobaan", state.statusNotice)
+        assertEquals("Kelompokmu sudah memakai semua percobaan", state.statusNotice)
     }
 
     @Test
@@ -127,11 +128,86 @@ class QuizDetailGroupQuizTest {
         )
     }
 
+    // ---- the quiz's own `myLastAttempt` (a second read beside the list) ----
+
+    @Test
+    fun `a teammate's live attempt named by the quiz blocks a start the list has not caught up with`() {
+        val state = loaded(groupQuiz(myLastAttempt = liveAttempt(startedById = "student-a", startedByName = "Ani")))
+
+        assertFalse(state.canStart)
+        assertEquals("Sedang dikerjakan oleh Ani", state.teammateNotice)
+    }
+
+    @Test
+    fun `the student's own live attempt named by the quiz is no teammate's`() {
+        val state = loaded(groupQuiz(myLastAttempt = liveAttempt(startedById = ME)))
+
+        assertNull(state.teammateNotice)
+    }
+
+    @Test
+    fun `a handed-in attempt named by the quiz blocks nothing`() {
+        val state = loaded(
+            groupQuiz(myLastAttempt = liveAttempt(startedById = "student-a").copy(status = QuizAttemptStatus.GRADED)),
+        )
+
+        assertNull(state.teammateNotice)
+        assertTrue(state.canStart)
+    }
+
+    // ---- notices that would contradict each other ----
+
+    /** The live attempt already counts: "all used" over "being worked on" would read as finished. */
+    @Test
+    fun `a teammate working the group's last attempt hides the spent-allowance notice`() {
+        val state = loaded(
+            groupQuiz(maxAttempts = 1, usedAttemptCount = 1),
+            quizAttemptSummary(status = QuizAttemptStatus.IN_PROGRESS, startedByName = "Ani", isOwn = false),
+        )
+
+        assertTrue(state.limitReached)
+        assertNull(state.statusNotice)
+        assertEquals("Sedang dikerjakan oleh Ani", state.teammateNotice)
+    }
+
+    @Test
+    fun `the student's own live last attempt hides the spent-allowance notice`() {
+        val state = loaded(quiz(maxAttempts = 1), quizAttemptSummary(status = QuizAttemptStatus.IN_PROGRESS))
+
+        assertNull(state.statusNotice)
+    }
+
+    /** A failed quiz reload keeps an older `usedAttemptCount`; the fresh list must still end the allowance. */
+    @Test
+    fun `a stale used count does not reopen an allowance the attempt list shows is spent`() {
+        val state = loaded(
+            quiz(maxAttempts = 2, usedAttemptCount = 1),
+            quizAttemptSummary(id = "a-1", attemptNumber = 1),
+            quizAttemptSummary(id = "a-2", attemptNumber = 2),
+        )
+
+        assertTrue(state.limitReached)
+        assertFalse(state.canStart)
+    }
+
+    private fun liveAttempt(startedById: String?, startedByName: String? = null) = QuizLastAttempt(
+        id = "attempt-9",
+        status = QuizAttemptStatus.IN_PROGRESS,
+        totalScore = null,
+        startedById = startedById,
+        startedByName = startedByName,
+    )
+
     private fun loaded(quiz: Quiz, vararg attempts: QuizAttemptSummary) =
         QuizDetailUiState(
             quiz = quiz,
             attempts = attempts.toList(),
             attemptsLoaded = true,
             isStudent = true,
+            currentUserId = ME,
         )
+
+    private companion object {
+        const val ME = "student-b"
+    }
 }

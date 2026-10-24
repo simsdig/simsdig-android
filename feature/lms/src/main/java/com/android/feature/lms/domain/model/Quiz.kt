@@ -34,14 +34,13 @@ data class QuizLastAttempt(
     val status: QuizAttemptStatus,
     val totalScore: Int?,
     /** Who started a group attempt and alone may continue it; null on an individual one. */
+    val startedById: String? = null,
     val startedByName: String? = null,
-)
-
-data class QuizGroup(
-    val id: String,
-    val name: String,
-    val members: List<GroupMember>,
-)
+) {
+    // Unknown on either side reads as the caller's: before SG-251 every attempt was, and a wrong
+    // guess only costs the server's refusal, never a blocked start.
+    fun isStartedBy(userId: String?): Boolean = startedById == null || userId == null || startedById == userId
+}
 
 // [myAttemptCount] / [myLastAttempt] are student-only: null for staff, so not defaulted.
 data class Quiz(
@@ -72,7 +71,7 @@ data class Quiz(
     /** Null on an individual quiz. */
     val groupSetName: String? = null,
     /** The caller's group in the set; null when they are in none and take the quiz alone. */
-    val myGroup: QuizGroup? = null,
+    val myGroup: CourseGroup? = null,
     /** What the next start counts against [maxAttempts]; null for staff and on a backend before SG-251. */
     val usedAttemptCount: Int? = null,
 ) {

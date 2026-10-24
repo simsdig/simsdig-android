@@ -129,8 +129,7 @@ fun QuizDetailContent(
                     quiz.descriptionHtml?.let { InstructionCard(it) }
                     if (uiState.showsGroupSection) {
                         CourseGroupSection(
-                            groupName = quiz.myGroup?.name,
-                            members = quiz.myGroup?.members.orEmpty(),
+                            group = quiz.myGroup,
                             note = "Satu anggota mengerjakan kuis untuk kelompok, " +
                                 "dan nilainya berlaku untuk semua anggota kelompok.",
                             notInGroupText = "Kamu belum masuk kelompok, jadi kuis ini kamu kerjakan sendiri.",

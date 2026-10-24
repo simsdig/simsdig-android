@@ -32,7 +32,7 @@ data class QuizDto(
     // Null on an individual quiz, and absent on a backend from before SG-251.
     @SerializedName("groupSet") val groupSet: GroupSetDto? = null,
     // Null too for a member in no group of the set, who takes the quiz alone.
-    @SerializedName("myGroup") val myGroup: QuizGroupDto? = null,
+    @SerializedName("myGroup") val myGroup: CourseGroupDto? = null,
     // What the next start counts against `maxAttempts`: the group's attempts on a group quiz.
     @SerializedName("usedAttemptCount") val usedAttemptCount: Int? = null,
 )
@@ -41,19 +41,8 @@ data class QuizLastAttemptDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("status") val status: String? = null,
     @SerializedName("totalScore") val totalScore: Int? = null,
-    @SerializedName("startedBy") val startedBy: QuizPersonDto? = null,
-)
-
-// An attempt's `group` carries no `members`; `myGroup` lists who is in it now.
-data class QuizGroupDto(
-    @SerializedName("id") val id: String? = null,
-    @SerializedName("name") val name: String? = null,
-    @SerializedName("members") val members: List<QuizPersonDto>? = null,
-)
-
-data class QuizPersonDto(
-    @SerializedName("id") val id: String? = null,
-    @SerializedName("name") val name: String? = null,
+    // Null on an individual attempt. Its id against the signed-in user tells whose a live one is.
+    @SerializedName("startedBy") val startedBy: CourseOwnerDto? = null,
 )
 
 data class QuizAttemptDto(
@@ -65,10 +54,8 @@ data class QuizAttemptDto(
     @SerializedName("submittedAt") val submittedAt: String? = null,
     @SerializedName("totalScore") val totalScore: Int? = null,
     @SerializedName("appSwitchCount") val appSwitchCount: Int? = null,
-    // Group attempt fields (SG-251): `userId` is the starter, so a listed attempt may be a teammate's.
-    @SerializedName("group") val group: QuizGroupDto? = null,
-    @SerializedName("startedBy") val startedBy: QuizPersonDto? = null,
-    @SerializedName("creditedMembers") val creditedMembers: List<QuizPersonDto>? = null,
+    // Group attempt fields (SG-251): a listed attempt may be a teammate's.
+    @SerializedName("startedBy") val startedBy: CourseOwnerDto? = null,
     @SerializedName("isOwn") val isOwn: Boolean? = null,
 )
 

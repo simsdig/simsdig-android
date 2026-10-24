@@ -14,19 +14,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.android.feature.lms.domain.model.GroupMember
+import com.android.feature.lms.domain.model.CourseGroup
 import com.android.feature.lms.ui.teacher.components.MemberAvatar
 
-// [groupName] null on group work means the student is in no group of the set and works alone.
+// [group] null on group work means the student is in no group of the set and works alone.
 @Composable
 internal fun CourseGroupSection(
-    groupName: String?,
-    members: List<GroupMember>,
+    group: CourseGroup?,
     note: String,
     notInGroupText: String,
 ) {
     SectionContainer(title = "Kelompok") {
-        if (groupName == null) {
+        if (group == null) {
             Text(
                 text = notInGroupText,
                 style = MaterialTheme.typography.bodyMedium,
@@ -35,7 +34,7 @@ internal fun CourseGroupSection(
             return@SectionContainer
         }
         Text(
-            text = groupName.ifBlank { "Kelompok" },
+            text = group.name.ifBlank { "Kelompok" },
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
@@ -46,10 +45,10 @@ internal fun CourseGroupSection(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (members.isNotEmpty()) {
+        if (group.members.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                members.forEach { member ->
+                group.members.forEach { member ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MemberAvatar(imageUrl = member.imageUrl, size = 32.dp)
                         Spacer(Modifier.width(10.dp))

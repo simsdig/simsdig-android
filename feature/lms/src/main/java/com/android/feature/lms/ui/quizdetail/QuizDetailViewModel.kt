@@ -37,6 +37,7 @@ class QuizDetailViewModel(
         started = true
         this.quizId = quizId
         observeRole()
+        loadCurrentUser()
         loadQuiz()
         loadAttempts()
     }
@@ -47,6 +48,14 @@ class QuizDetailViewModel(
             sessionRepository.getAbilityFlow().collect { ability ->
                 _uiState.update { it.copy(isStudent = ability.canExactly(AccessCatalog.submitCoursework)) }
             }
+        }
+    }
+
+    // Tells a teammate's live group attempt in `myLastAttempt` from the student's own.
+    private fun loadCurrentUser() {
+        viewModelScope.launch {
+            val userId = sessionRepository.getCachedUserId()
+            _uiState.update { it.copy(currentUserId = userId) }
         }
     }
 

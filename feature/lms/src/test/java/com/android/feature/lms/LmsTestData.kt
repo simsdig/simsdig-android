@@ -14,7 +14,7 @@ import com.android.core.question.model.QuestionOption
 import com.android.core.question.model.QuestionType
 import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
 import com.android.feature.lms.data.remote.dto.AssignmentDto
-import com.android.feature.lms.data.remote.dto.AssignmentGroupDto
+import com.android.feature.lms.data.remote.dto.CourseGroupDto
 import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
 import com.android.feature.lms.data.remote.dto.AttachmentDto
 import com.android.feature.lms.data.remote.dto.CourseDto
@@ -26,11 +26,10 @@ import com.android.feature.lms.data.remote.dto.QuizAttemptDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptQuizDto
 import com.android.feature.lms.data.remote.dto.QuizDto
 import com.android.feature.lms.data.remote.dto.QuizLastAttemptDto
-import com.android.feature.lms.data.remote.dto.QuizPersonDto
 import com.android.feature.lms.data.remote.dto.SubmissionSummaryDto
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
-import com.android.feature.lms.domain.model.AssignmentGroup
+import com.android.feature.lms.domain.model.CourseGroup
 import com.android.feature.lms.domain.model.AttachmentKind
 import com.android.feature.lms.domain.model.Course
 import com.android.feature.lms.domain.model.CourseDetail
@@ -44,7 +43,6 @@ import com.android.feature.lms.domain.model.QuizAttemptDetail
 import com.android.feature.lms.domain.model.QuizAttemptQuizRef
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.QuizAttemptSummary
-import com.android.feature.lms.domain.model.QuizGroup
 import com.android.feature.lms.domain.model.QuizLastAttempt
 import com.android.feature.lms.domain.model.QuizStatus
 import com.android.feature.lms.domain.model.ReorderClassworkEntry
@@ -298,14 +296,14 @@ fun assignmentDetailDto(
 
 fun groupSetDto() = GroupSetDto(id = "set-1", name = "Kelompok Proyek")
 
-fun assignmentGroupDto(
+fun courseGroupDto(
     id: String? = "group-1",
     name: String? = "Kelompok 1",
     members: List<CourseOwnerDto>? = listOf(
         CourseOwnerDto(id = "student-a", name = "Ani"),
         CourseOwnerDto(id = "student-b", name = "Budi"),
     ),
-) = AssignmentGroupDto(id = id, name = name, members = members)
+) = CourseGroupDto(id = id, name = name, members = members)
 
 fun submissionSummaryDto(
     id: String? = "submission-1",
@@ -322,7 +320,7 @@ fun assignmentSubmissionDto(
     score: Double? = null,
     feedback: String? = null,
     attachments: List<AttachmentDto>? = listOf(attachmentDto()),
-    group: AssignmentGroupDto? = null,
+    group: CourseGroupDto? = null,
     submittedBy: CourseOwnerDto? = null,
 ) = AssignmentSubmissionDto(
     id = id,
@@ -366,7 +364,7 @@ fun quizAttemptDto(
     startedAt: String? = "2026-08-01T07:00:00Z",
     submittedAt: String? = "2026-08-01T07:20:00Z",
     totalScore: Int? = 80,
-    startedBy: QuizPersonDto? = null,
+    startedBy: CourseOwnerDto? = null,
     isOwn: Boolean? = null,
 ) = QuizAttemptDto(
     id = id,
@@ -481,7 +479,7 @@ fun submission(
     attachments: List<LmsAttachment> = emptyList(),
     submittedAt: String? = null,
     grade: Double? = null,
-    group: AssignmentGroup? = null,
+    group: CourseGroup? = null,
 ) = Submission(
     id = id,
     status = status,
@@ -495,7 +493,7 @@ fun submission(
 fun assignmentGroup(
     id: String = "group-1",
     memberNames: List<String> = listOf("Ani", "Budi"),
-) = AssignmentGroup(
+) = CourseGroup(
     id = id,
     name = "Kelompok 1",
     members = memberNames.map { GroupMember(id = it.lowercase(), name = it, imageUrl = "") },
@@ -508,7 +506,7 @@ fun assignmentDetail(
     attachments: List<LmsAttachment> = emptyList(),
     submission: Submission? = null,
     groupSetName: String? = null,
-    group: AssignmentGroup? = null,
+    group: CourseGroup? = null,
     hasOwnRosterRow: Boolean = false,
 ) = AssignmentDetail(
     id = id,
@@ -537,7 +535,7 @@ fun quiz(
     enforceIntegrity: Boolean = false,
     appSwitchLimit: Int = 0,
     groupSetName: String? = null,
-    myGroup: QuizGroup? = null,
+    myGroup: CourseGroup? = null,
     usedAttemptCount: Int? = null,
 ) = Quiz(
     id = id,
@@ -569,11 +567,17 @@ fun quiz(
 )
 
 /** A group quiz as a student in "Kelompok 1" sees it, the group having used [usedAttemptCount]. */
-fun groupQuiz(maxAttempts: Int = 2, usedAttemptCount: Int = 0, inGroup: Boolean = true) = quiz(
+fun groupQuiz(
+    maxAttempts: Int = 2,
+    usedAttemptCount: Int = 0,
+    inGroup: Boolean = true,
+    myLastAttempt: QuizLastAttempt? = null,
+) = quiz(
     maxAttempts = maxAttempts,
+    myLastAttempt = myLastAttempt,
     groupSetName = "Kelompok Proyek",
     myGroup = if (inGroup) {
-        QuizGroup(
+        CourseGroup(
             id = "group-1",
             name = "Kelompok 1",
             members = listOf(

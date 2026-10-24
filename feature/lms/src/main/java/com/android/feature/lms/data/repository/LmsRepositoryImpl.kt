@@ -57,6 +57,7 @@ import java.io.IOException
 class LmsRepositoryImpl(
     private val api: LmsApiService,
     private val uploadClient: OkHttpClient,
+    private val currentUserId: suspend () -> String? = { null },
 ) : LmsRepository {
 
     override fun getCourses(): Flow<Resource<List<Course>>> =
@@ -269,26 +270,14 @@ class LmsRepositoryImpl(
             if (!quizResponse.isSuccessful) {
                 emit(Resource.Error(httpError(quizResponse))); return@flow
             }
-            val quiz = quizResponse.body()?.result?.toDomainOrNull()
-
-            val resumeId = if (quiz?.isGroupQuiz == true) {
-                // `myLastAttempt` can be a teammate's live attempt, which the server refuses to open
-                // to anyone but its starter; only the attempt list says whose it is.
-                val attemptsResponse = api.getQuizAttempts(quizId)
-                if (!attemptsResponse.isSuccessful) {
-                    emit(Resource.Error(httpError(attemptsResponse))); return@flow
-                }
-                val live = attemptsResponse.body()?.result.orEmpty()
-                    .mapNotNull { it.toDomainOrNull() }
-                    .filter { it.status == QuizAttemptStatus.IN_PROGRESS }
-                val own = live.firstOrNull { it.isOwn }
-                if (own == null && live.isNotEmpty()) {
-                    emit(Resource.Error(teammateWorking(live.first().startedByName))); return@flow
-                }
-                own?.id
-            } else {
-                quiz?.myLastAttempt?.takeIf { it.status == QuizAttemptStatus.IN_PROGRESS }?.id
+            val live = quizResponse.body()?.result?.toDomainOrNull()
+                ?.myLastAttempt?.takeIf { it.status == QuizAttemptStatus.IN_PROGRESS }
+            // On a group quiz it can be a teammate's live attempt, which the server opens to its
+            // starter only and which blocks a new start with 409 E-370032.
+            if (live != null && !live.isStartedBy(currentUserId())) {
+                emit(Resource.Error(teammateWorking(live.startedByName))); return@flow
             }
+            val resumeId = live?.id
 
             val response = if (resumeId != null) {
                 api.getQuizAttempt(resumeId)

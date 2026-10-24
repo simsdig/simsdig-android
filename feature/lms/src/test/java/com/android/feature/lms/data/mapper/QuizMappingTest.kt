@@ -320,7 +320,7 @@ class QuizMappingTest {
               "myGroup": {
                 "id": "group-1",
                 "name": "Kelompok 1",
-                "members": [ { "id": "u-a", "name": "Ani" }, { "id": "u-b", "name": "Budi" } ]
+                "members": [ { "id": "u-a", "name": "Ani", "image": "users/ani.jpg" }, { "id": "u-b", "name": "Budi", "image": null } ]
               },
               "myAttemptCount": 1,
               "usedAttemptCount": 2,
@@ -339,8 +339,13 @@ class QuizMappingTest {
         assertEquals("Kelompok Proyek", quiz.groupSetName)
         assertEquals("Kelompok 1", quiz.myGroup?.name)
         assertEquals(listOf("Ani", "Budi"), quiz.myGroup?.members?.map { it.name })
+        assertTrue(quiz.myGroup!!.members[0].imageUrl.endsWith("users/ani.jpg"))
+        assertEquals("", quiz.myGroup!!.members[1].imageUrl)
         assertEquals(2, quiz.usedAttemptCount)
+        assertEquals("u-a", quiz.myLastAttempt?.startedById)
         assertEquals("Ani", quiz.myLastAttempt?.startedByName)
+        assertFalse(quiz.myLastAttempt!!.isStartedBy("u-b"))
+        assertTrue(quiz.myLastAttempt!!.isStartedBy("u-a"))
     }
 
     /** A member in no group of the set takes the quiz alone: the quiz is still a group one. */
@@ -406,5 +411,17 @@ class QuizMappingTest {
 
         assertTrue(attempt.isOwn)
         assertNull(attempt.startedByName)
+    }
+
+    /** An individual attempt has no starter, so it is always the caller's whoever is signed in. */
+    @Test
+    fun `a last attempt without a starter is the caller's`() {
+        val quiz = gson.fromJson(
+            """{"id":"q1","myLastAttempt":{"id":"att1","status":"IN_PROGRESS","startedBy":null}}""",
+            QuizDto::class.java,
+        ).toDomainOrNull()!!
+
+        assertNull(quiz.myLastAttempt?.startedById)
+        assertTrue(quiz.myLastAttempt!!.isStartedBy("u-b"))
     }
 }

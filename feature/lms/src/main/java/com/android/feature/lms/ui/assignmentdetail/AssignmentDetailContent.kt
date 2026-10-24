@@ -203,8 +203,7 @@ private fun AssignmentBody(
 
         if (uiState.showsGroupSection) {
             CourseGroupSection(
-                groupName = uiState.group?.name,
-                members = uiState.group?.members.orEmpty(),
+                group = uiState.group,
                 note = "Semua anggota mengerjakan, mengumpulkan dan menerima nilai yang sama.",
                 notInGroupText = "Kamu belum masuk kelompok, jadi tugas ini kamu kerjakan sendiri.",
             )

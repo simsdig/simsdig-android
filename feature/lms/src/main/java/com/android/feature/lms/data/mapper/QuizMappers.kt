@@ -7,15 +7,12 @@ import com.android.feature.lms.data.remote.dto.QuizAttemptDetailDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptQuizDto
 import com.android.feature.lms.data.remote.dto.QuizDto
-import com.android.feature.lms.data.remote.dto.QuizGroupDto
 import com.android.feature.lms.data.remote.dto.QuizLastAttemptDto
-import com.android.feature.lms.domain.model.GroupMember
 import com.android.feature.lms.domain.model.Quiz
 import com.android.feature.lms.domain.model.QuizAttemptDetail
 import com.android.feature.lms.domain.model.QuizAttemptQuizRef
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.QuizAttemptSummary
-import com.android.feature.lms.domain.model.QuizGroup
 import com.android.feature.lms.domain.model.QuizLastAttempt
 import com.android.feature.lms.domain.model.QuizStatus
 
@@ -59,15 +56,10 @@ private fun QuizLastAttemptDto.toDomainOrNull(): QuizLastAttempt? {
         id = attemptId,
         status = QuizAttemptStatus.fromString(status),
         totalScore = totalScore,
+        startedById = startedBy?.id?.takeIf { it.isNotBlank() },
         startedByName = startedBy?.name?.takeIf { it.isNotBlank() },
     )
 }
-
-private fun QuizGroupDto.toDomain(): QuizGroup = QuizGroup(
-    id = id.orEmpty(),
-    name = name.orEmpty(),
-    members = members.orEmpty().map { GroupMember(id = it.id.orEmpty(), name = it.name.orEmpty(), imageUrl = "") },
-)
 
 // An unknown status stays UNKNOWN, not dropped: the server counts the row toward the attempt limit.
 fun QuizAttemptDto.toDomainOrNull(): QuizAttemptSummary? {

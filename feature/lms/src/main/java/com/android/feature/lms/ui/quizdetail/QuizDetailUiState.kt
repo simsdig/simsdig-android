@@ -22,19 +22,30 @@ data class QuizDetailUiState(
     val passcode: String = "",
     val isStarting: Boolean = false,
     val startError: String? = null,
+    val currentUserId: String? = null,
 ) {
     // Own only: a teammate's live group attempt is theirs alone to continue (SG-251).
     val inProgressAttempt: QuizAttemptSummary?
         get() = attempts.firstOrNull { it.status == QuizAttemptStatus.IN_PROGRESS && it.isOwn }
 
-    /** While a teammate works the group's attempt, nobody else in the group may start one. */
-    val teammateAttempt: QuizAttemptSummary?
-        get() = attempts.firstOrNull { it.status == QuizAttemptStatus.IN_PROGRESS && !it.isOwn }
+    // While a teammate works the group's attempt nobody else in the group may start one. The list and
+    // `myLastAttempt` come from two reads, so either one showing it is enough.
+    private val teammateStarterName: String?
+        get() {
+            val listed = attempts.firstOrNull { it.status == QuizAttemptStatus.IN_PROGRESS && !it.isOwn }
+            val last = quiz?.myLastAttempt
+                ?.takeIf { it.status == QuizAttemptStatus.IN_PROGRESS && !it.isStartedBy(currentUserId) }
+            if (listed == null && last == null) return null
+            return listed?.startedByName ?: last?.startedByName ?: "anggota kelompokmu"
+        }
 
-    // On a group quiz the list holds what is credited to the student, not what the group used, so it
-    // is only the fallback for a backend that sends no `usedAttemptCount`.
+    private val teammateWorking: Boolean
+        get() = teammateStarterName != null
+
+    // `usedAttemptCount` is the group's count on a group quiz, where the list holds only what is
+    // credited to the student. The larger of the two survives a reload where only one read succeeds.
     val limitReached: Boolean
-        get() = quiz != null && (quiz.usedAttemptCount ?: attempts.size) >= quiz.maxAttempts
+        get() = quiz != null && maxOf(quiz.usedAttemptCount ?: 0, attempts.size) >= quiz.maxAttempts
 
     private val inGroup: Boolean
         get() = quiz?.myGroup != null
@@ -62,7 +73,7 @@ data class QuizDetailUiState(
         }
 
     val teammateNotice: String?
-        get() = teammateAttempt?.let { "Sedang dikerjakan oleh ${it.startedByName ?: "anggota kelompokmu"}" }
+        get() = teammateStarterName?.let { "Sedang dikerjakan oleh $it" }
 
     val pastDue: Boolean
         get() = quiz?.dueAt?.let { isPast(it) } == true
@@ -75,7 +86,7 @@ data class QuizDetailUiState(
             attemptsError == null &&
             quiz?.status == QuizStatus.PUBLISHED &&
             inProgressAttempt == null &&
-            teammateAttempt == null &&
+            !teammateWorking &&
             !limitReached &&
             !pastDue
 
@@ -97,9 +108,11 @@ data class QuizDetailUiState(
     val statusNotice: String?
         get() = when {
             !isStudent -> null
-            limitReached && inGroup -> "Kelompok Anda sudah memakai semua percobaan"
+            // A live attempt is counted already: "all used" would read as finished while it runs.
+            inProgressAttempt != null || teammateWorking -> null
+            limitReached && inGroup -> "Kelompokmu sudah memakai semua percobaan"
             limitReached -> "Batas percobaan telah tercapai"
-            pastDue && inProgressAttempt == null -> "Tenggat kuis telah berakhir"
+            pastDue -> "Tenggat kuis telah berakhir"
             else -> null
         }
 }
