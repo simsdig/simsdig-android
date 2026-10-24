@@ -29,6 +29,7 @@ data class QuizAttemptUiState(
     // Bumped only once a leave's report settled without locking: asking earlier puts the system's
     // pin confirmation over a screen the report then locks (SG-253).
     val lockTaskRequest: Int = 0,
+    val isLeaving: Boolean = false,
 ) {
     val isFinished: Boolean get() = status != null && status != QuizAttemptStatus.IN_PROGRESS
 
@@ -40,6 +41,13 @@ data class QuizAttemptUiState(
             !isLoading &&
             error == null &&
             !isSubmitting
+
+    // Null when backing out costs nothing; 0 means backing out locks the attempt (SG-273).
+    val warningsLeftAfterLeaving: Int?
+        get() {
+            val limit = quiz?.appSwitchLimit ?: return null
+            return if (integrityActive) (limit - appSwitchCount - 1).coerceAtLeast(0) else null
+        }
 
     val answeredCount: Int
         get() = questions.count { question -> answers[question.id]?.isAnswered(question) == true }
@@ -60,6 +68,7 @@ data class QuizAttemptUiState(
 
 sealed interface QuizAttemptEffect {
     data object NavigateBack : QuizAttemptEffect
+    data object Leave : QuizAttemptEffect
     data class ShowToast(val message: String) : QuizAttemptEffect
 
     data class ShowAppSwitchWarning(val message: String) : QuizAttemptEffect

@@ -278,8 +278,44 @@ class QuizAttemptViewModel(
         _effect.trySend(QuizAttemptEffect.NavigateBack)
     }
 
-    fun onLeavingScreen() {
+    // Backing out of a strict attempt lifts the lockdown and nothing watches the app from the quiz page,
+    // so it is a leave like any other (SG-273), and the screen goes only once the report is in.
+    fun leave() {
+        val state = _uiState.value
+        if (!state.integrityActive) {
+            leaveScreen()
+            return
+        }
+        if (isReportingAppSwitch) return
+
+        isReportingAppSwitch = true
+        _uiState.update { it.copy(isLeaving = true) }
+        viewModelScope.launch {
+            try {
+                when (val result = reportAppSwitch(state.attemptId)) {
+                    is Resource.Success -> {
+                        val data = result.data
+                        if (data != null) _uiState.update { it.copy(appSwitchCount = data.appSwitchCount) }
+                        if (data?.locked == true) lockOut() else leaveScreen()
+                    }
+
+                    // Leaving unreported would make airplane mode a free way out.
+                    is Resource.Error -> _effect.trySend(
+                        QuizAttemptEffect.ShowToast("Gagal keluar dari kuis. Periksa koneksi internet lalu coba lagi."),
+                    )
+
+                    else -> Unit
+                }
+            } finally {
+                isReportingAppSwitch = false
+                _uiState.update { it.copy(isLeaving = false) }
+            }
+        }
+    }
+
+    private fun leaveScreen() {
         leavingScreen = true
+        _effect.trySend(QuizAttemptEffect.Leave)
     }
 
     // Reported once per leave. An activity recreation's stop never gets here (SG-30, AppLeaveObserver).

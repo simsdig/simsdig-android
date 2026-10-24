@@ -124,16 +124,130 @@ class QuizAttemptIntegrityTest {
         assertEquals(0, reports())
     }
 
-    /** Popping the screen stops its lifecycle too; that is the student leaving the quiz, not the app. */
-    @Test
-    fun `leaving the screen on purpose is not a leave of the app`() = quizTest {
-        val vm = startedWith(strictAttempt())
+    // ---- backing out (SG-273) ----
 
-        vm.onLeavingScreen()
+    /** The pop that follows stops the screen's lifecycle too; that is the same leave, not a second. */
+    @Test
+    fun `backing out of a strict attempt is one leave, reported before the screen goes`() = quizTest {
+        val vm = startedWith(strictAttempt())
+        val effects = record(vm.effect)
+
+        vm.leave()
+        assertTrue(vm.uiState.value.isLeaving)
+        assertTrue("nothing leaves before the report is in", effects.isEmpty())
+        runCurrent()
+        vm.onAppBackgrounded()
+        runCurrent()
+
+        assertEquals(1, reports())
+        assertEquals(listOf<QuizAttemptEffect>(QuizAttemptEffect.Leave), effects)
+        assertEquals(1, vm.uiState.value.appSwitchCount)
+        assertFalse(vm.uiState.value.isLeaving)
+    }
+
+    @Test
+    fun `backing out of a loose quiz leaves without a report`() = quizTest {
+        val vm = startedWith(quizAttemptDetail(quiz = quizRef(dueAt = FAR_FUTURE)))
+        val effects = record(vm.effect)
+
+        vm.leave()
         vm.onAppBackgrounded()
         runCurrent()
 
         assertEquals(0, reports())
+        assertEquals(listOf<QuizAttemptEffect>(QuizAttemptEffect.Leave), effects)
+    }
+
+    @Test
+    fun `backing out of a finished attempt leaves without a report`() = quizTest {
+        val vm = startedWith(strictAttempt(status = QuizAttemptStatus.SUBMITTED))
+        val effects = record(vm.effect)
+
+        vm.leave()
+        runCurrent()
+
+        assertEquals(0, reports())
+        assertEquals(listOf<QuizAttemptEffect>(QuizAttemptEffect.Leave), effects)
+    }
+
+    /** The lock notice on the same screen tells the student why, as a lock from leaving the app does. */
+    @Test
+    fun `a back-out that reaches the limit locks the attempt and stays to show it`() = quizTest {
+        repository.appSwitchAnswer = {
+            Resource.Success(appSwitchResult(appSwitchCount = 3, remainingWarnings = 0, locked = true))
+        }
+        val vm = startedWith(strictAttempt(appSwitchCount = 2))
+        val effects = record(vm.effect)
+
+        vm.leave()
+        runCurrent()
+
+        assertTrue(effects.isEmpty())
+        assertEquals(QuizAttemptStatus.LOCKED, vm.uiState.value.status)
+        assertNull(vm.uiState.value.remainingSeconds)
+        assertFalse(vm.uiState.value.isLeaving)
+    }
+
+    /** Otherwise airplane mode, a back-out and the browser would be a free look-up. */
+    @Test
+    fun `a back-out whose report fails stays on the attempt`() = quizTest {
+        repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet") }
+        val vm = startedWith(strictAttempt())
+        val effects = record(vm.effect)
+
+        vm.leave()
+        runCurrent()
+
+        assertEquals(
+            listOf<QuizAttemptEffect>(
+                QuizAttemptEffect.ShowToast("Gagal keluar dari kuis. Periksa koneksi internet lalu coba lagi."),
+            ),
+            effects,
+        )
+        assertEquals(QuizAttemptStatus.IN_PROGRESS, vm.uiState.value.status)
+        assertFalse(vm.uiState.value.isLeaving)
+    }
+
+    @Test
+    fun `a failed back-out leaves the app watched as before`() = quizTest {
+        repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet") }
+        val vm = startedWith(strictAttempt())
+        vm.leave()
+        runCurrent()
+
+        repository.appSwitchAnswer = { Resource.Success(appSwitchResult()) }
+        vm.onAppBackgrounded()
+        runCurrent()
+
+        assertEquals(2, reports())
+    }
+
+    @Test
+    fun `a second tap while the back-out is being reported sends nothing more`() = quizTest {
+        repository.writeGate = CompletableDeferred()
+        val vm = startedWith(strictAttempt())
+
+        vm.leave()
+        runCurrent()
+        vm.leave()
+        runCurrent()
+
+        assertEquals(1, reports())
+    }
+
+    @Test
+    fun `the leave dialog counts down to the warnings left after backing out`() {
+        val open = QuizAttemptUiState(
+            quiz = quizRef(enforceIntegrity = true, appSwitchLimit = 3),
+            status = QuizAttemptStatus.IN_PROGRESS,
+        )
+
+        assertEquals(2, open.warningsLeftAfterLeaving)
+        assertEquals(1, open.copy(appSwitchCount = 1).warningsLeftAfterLeaving)
+        assertEquals("the back-out locks", 0, open.copy(appSwitchCount = 2).warningsLeftAfterLeaving)
+        assertEquals("a lowered limit locks too", 0, open.copy(appSwitchCount = 5).warningsLeftAfterLeaving)
+        assertNull("a loose quiz costs nothing", open.copy(quiz = quizRef()).warningsLeftAfterLeaving)
+        assertNull(open.copy(status = QuizAttemptStatus.LOCKED).warningsLeftAfterLeaving)
     }
 
     // ---- what the student is told ----

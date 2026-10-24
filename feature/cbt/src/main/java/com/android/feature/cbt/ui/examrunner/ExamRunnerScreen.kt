@@ -178,6 +178,11 @@ fun ExamRunnerScreen(
                             durationMs = 5000L,
                             vibrate = true,
                         )
+
+                    ExamRunnerEffect.Leave -> navController.popBackStack()
+
+                    is ExamRunnerEffect.ShowLeaveFailed ->
+                        ToastManager.showToast(message = effect.message, type = ToastType.ERROR)
                 }
             }
         }
@@ -185,21 +190,46 @@ fun ExamRunnerScreen(
         val guardExit = !uiState.isLoading && uiState.error == null && !uiState.isLocked
         BackHandler(enabled = guardExit) { showExitConfirm = true }
 
-        if (showExitConfirm) {
+        // Stays up while a strict back-out is being reported (SG-273).
+        if (showExitConfirm || uiState.isLeaving) {
+            val warningsLeft = uiState.warningsLeftAfterLeaving
             AlertDialog(
-                onDismissRequest = { showExitConfirm = false },
+                onDismissRequest = { if (!uiState.isLeaving) showExitConfirm = false },
                 containerColor = BackgroundPaperLight,
                 shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS),
                 title = { DialogTitle("Keluar dari ujian?") },
-                text = { DialogBody("Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.") },
+                text = {
+                    DialogBody(
+                        when (warningsLeft) {
+                            null -> "Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis."
+                            0 -> "Keluar dihitung sebagai pelanggaran dan ini kesempatan terakhirmu: " +
+                                "ujian akan langsung terkunci."
+                            else -> "Keluar dihitung sebagai pelanggaran. Sisa peringatan setelah ini: " +
+                                "$warningsLeft. Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis."
+                        },
+                    )
+                },
                 confirmButton = {
-                    TextButton(onClick = {
-                        showExitConfirm = false
-                        navController.popBackStack()
-                    }) { DialogAction(text = "Keluar", color = Error) }
+                    TextButton(
+                        onClick = {
+                            showExitConfirm = false
+                            viewModel.leave()
+                        },
+                        enabled = !uiState.isLeaving,
+                    ) {
+                        if (uiState.isLeaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = Error,
+                            )
+                        } else {
+                            DialogAction(text = "Keluar", color = Error)
+                        }
+                    }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showExitConfirm = false }) {
+                    TextButton(onClick = { showExitConfirm = false }, enabled = !uiState.isLeaving) {
                         DialogAction(text = "Batal", color = TextSecondaryLight)
                     }
                 },

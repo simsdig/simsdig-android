@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 241
+Version Name : 2.2.2
+
+- SG-273 Backing out of a strict quiz or exam now counts as leaving it, and the leave dialog says how many warnings are left
+
+========================================================
+
 Version Code : 240
 Version Name : 2.2.2
 

@@ -70,6 +70,9 @@ class ExamRunnerViewModel(
 
     private var isInForeground = true
 
+    // Popping the runner dispatches ON_STOP, which is not a leave of the app.
+    private var leavingScreen = false
+
     private var micPollJob: Job? = null
     private var isUploadingCameraFrame = false
     private var isUploadingAudioChunk = false
@@ -460,7 +463,7 @@ class ExamRunnerViewModel(
     fun onAppBackgrounded() {
         isInForeground = false
         val state = _uiState.value
-        if (state.isLoading || state.error != null || state.isLocked || isReportingAppSwitch) return
+        if (state.isLoading || state.error != null || state.isLocked || leavingScreen || isReportingAppSwitch) return
         if (!appLeaveGate.tryOpen()) return
 
         isReportingAppSwitch = true
@@ -473,16 +476,7 @@ class ExamRunnerViewModel(
                         _uiState.update { it.copy(appSwitchCount = data.appSwitchCount) }
 
                         when {
-                            data.locked -> {
-                                countdownJob?.cancel()
-                                micPollJob?.cancel()
-                                locationReportJob?.cancel()
-                                integrityJob?.cancel()
-                                _uiState.update { it.copy(isAppSwitchLocked = true) }
-                                _effect.trySend(
-                                    ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId, locked = true)
-                                )
-                            }
+                            data.locked -> lockOutOnAppSwitch(state)
                             data.appSwitchCount != previousCount -> {
                                 val message = if (data.remainingWarnings > 0) {
                                     "Pelanggaran terdeteksi! Sisa peringatan: ${data.remainingWarnings}."
@@ -502,6 +496,59 @@ class ExamRunnerViewModel(
                 if (isInForeground) requestLockTask()
             }
         }
+    }
+
+    // Backing out lifts the lockdown and nothing watches the app from the exam page, so it is a leave like
+    // any other (SG-273), and the runner goes only once the report is in.
+    fun leave() {
+        val state = _uiState.value
+        if (!state.integrityActive) {
+            leaveScreen()
+            return
+        }
+        if (isReportingAppSwitch) return
+
+        isReportingAppSwitch = true
+        _uiState.update { it.copy(isLeaving = true) }
+        viewModelScope.launch {
+            try {
+                when (val result = reportAppSwitch(state.attemptId)) {
+                    is Resource.Success -> {
+                        val data = result.data
+                        if (data != null) _uiState.update { it.copy(appSwitchCount = data.appSwitchCount) }
+                        if (data?.locked == true) lockOutOnAppSwitch(state) else leaveScreen()
+                    }
+
+                    // Leaving unreported would make airplane mode a free way out.
+                    is Resource.Error -> if (!handleIfAttemptUnreachable(result.message)) {
+                        _effect.trySend(
+                            ExamRunnerEffect.ShowLeaveFailed(
+                                "Gagal keluar dari ujian. Periksa koneksi internet lalu coba lagi.",
+                            ),
+                        )
+                    }
+
+                    else -> Unit
+                }
+            } finally {
+                isReportingAppSwitch = false
+                _uiState.update { it.copy(isLeaving = false) }
+            }
+        }
+    }
+
+    private fun leaveScreen() {
+        leavingScreen = true
+        _effect.trySend(ExamRunnerEffect.Leave)
+    }
+
+    private fun lockOutOnAppSwitch(state: ExamRunnerUiState) {
+        countdownJob?.cancel()
+        micPollJob?.cancel()
+        locationReportJob?.cancel()
+        integrityJob?.cancel()
+        _uiState.update { it.copy(isAppSwitchLocked = true) }
+        _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId, locked = true))
     }
 
     fun onAppForegrounded() {

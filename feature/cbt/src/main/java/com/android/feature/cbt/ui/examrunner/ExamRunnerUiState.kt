@@ -41,6 +41,7 @@ data class ExamRunnerUiState(
     val lockTaskRequest: Int = 0,
     val isMockLocationBlocked: Boolean = false,
     val integrityBlock: ExamIntegrityFinding? = null,
+    val isLeaving: Boolean = false,
 ) {
     val currentQuestion: Question? get() = questions.getOrNull(currentIndex)
     val isUnscheduled: Boolean get() = !isLoading && error == null && deadline == null
@@ -50,6 +51,9 @@ data class ExamRunnerUiState(
     val canFinish: Boolean
         get() = !isSubmitting && !isSubmitted && !isAppSwitchLocked && !attemptUnreachable
     val integrityActive: Boolean get() = enforceIntegrity && !isLoading && error == null && !isLocked
+    // Null when backing out costs nothing; 0 means backing out locks the attempt (SG-273).
+    val warningsLeftAfterLeaving: Int?
+        get() = if (integrityActive) (appSwitchLimit - appSwitchCount - 1).coerceAtLeast(0) else null
     val answeredCount: Int get() = questions.count { answers[it.id]?.isAnswered(it) == true }
     val unansweredCount: Int get() = questions.size - answeredCount
     val timerFraction: Float? get() {
@@ -67,6 +71,10 @@ sealed interface ExamRunnerEffect {
         ExamRunnerEffect
 
     data class ShowAppSwitchWarning(val message: String) : ExamRunnerEffect
+
+    data object Leave : ExamRunnerEffect
+
+    data class ShowLeaveFailed(val message: String) : ExamRunnerEffect
 
     data class ShowIntegrityBlocked(val message: String) : ExamRunnerEffect
 

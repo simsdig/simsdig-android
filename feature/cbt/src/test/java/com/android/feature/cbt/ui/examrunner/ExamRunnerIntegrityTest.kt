@@ -231,6 +231,88 @@ class ExamRunnerIntegrityTest {
             assertFalse(vm.uiState.value.isLocked)
         }
 
+    // ---- backing out (SG-273) ---------------------------------------------------------------------
+
+    /** The pop that follows stops the runner's lifecycle too; that is the same leave, not a second. */
+    @Test
+    fun `backing out of an integrity exam is one leave, reported before the runner goes`() =
+        harness.runnerTest {
+            val vm = integrityRunner()
+            val effects = record(vm.effect)
+
+            vm.leave()
+            assertTrue(vm.uiState.value.isLeaving)
+            assertTrue("nothing leaves before the report is in", effects.isEmpty())
+            settle()
+            vm.onAppBackgrounded()
+            settle()
+
+            assertEquals(listOf("attempt-1"), repository.appSwitchCalls)
+            assertEquals(listOf<ExamRunnerEffect>(ExamRunnerEffect.Leave), effects)
+            assertFalse(vm.uiState.value.isLeaving)
+        }
+
+    @Test
+    fun `backing out of an exam without integrity leaves without a report`() = harness.runnerTest {
+        val vm = loadedRunner()
+        val effects = record(vm.effect)
+
+        vm.leave()
+        vm.onAppBackgrounded()
+        settle()
+
+        assertTrue(repository.appSwitchCalls.isEmpty())
+        assertEquals(listOf<ExamRunnerEffect>(ExamRunnerEffect.Leave), effects)
+    }
+
+    @Test
+    fun `a back-out that reaches the limit routes to the locked result`() = harness.runnerTest {
+        repository.appSwitchAnswer = {
+            Resource.Success(appSwitchResult(appSwitchCount = 3, remainingWarnings = 0, locked = true))
+        }
+        val vm = integrityRunner()
+        val effects = record(vm.effect)
+
+        vm.leave()
+        settle()
+
+        assertEquals(
+            listOf<ExamRunnerEffect>(ExamRunnerEffect.NavigateToResult("exam-1", "attempt-1", locked = true)),
+            effects,
+        )
+        assertTrue(vm.uiState.value.isAppSwitchLocked)
+    }
+
+    /** Otherwise airplane mode, a back-out and the browser would be a free look-up. */
+    @Test
+    fun `a back-out whose report fails stays on the exam`() = harness.runnerTest {
+        repository.appSwitchAnswer = { Resource.Error("Terjadi kesalahan server") }
+        val vm = integrityRunner()
+        val effects = record(vm.effect)
+
+        vm.leave()
+        settle()
+
+        assertEquals(
+            listOf<ExamRunnerEffect>(
+                ExamRunnerEffect.ShowLeaveFailed("Gagal keluar dari ujian. Periksa koneksi internet lalu coba lagi."),
+            ),
+            effects,
+        )
+        assertTrue(vm.uiState.value.integrityActive)
+        assertFalse(vm.uiState.value.isLeaving)
+    }
+
+    @Test
+    fun `the leave dialog counts down to the warnings left after backing out`() {
+        val open = ExamRunnerUiState(isLoading = false, enforceIntegrity = true, appSwitchLimit = 3)
+
+        assertEquals(2, open.warningsLeftAfterLeaving)
+        assertEquals("the back-out locks", 0, open.copy(appSwitchCount = 2).warningsLeftAfterLeaving)
+        assertNull("no integrity costs nothing", open.copy(enforceIntegrity = false).warningsLeftAfterLeaving)
+        assertNull(open.copy(isSubmitted = true).warningsLeftAfterLeaving)
+    }
+
     // ---- asking for pinning again ----------------------------------------------------------------
 
     /**
