@@ -200,7 +200,11 @@ private fun AssignmentBody(
             EmptyAssignmentNote()
         }
 
-        SectionContainer(title = "Pekerjaan Saya") {
+        if (uiState.showsGroupSection) {
+            AssignmentGroupSection(group = uiState.group)
+        }
+
+        SectionContainer(title = uiState.workSectionTitle) {
             val submission = assignment.submission
             val status = submission?.status ?: SubmissionStatus.NOT_SUBMITTED
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -218,7 +222,8 @@ private fun AssignmentBody(
             submission?.submittedAt?.takeIf { it.isNotBlank() }?.let {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Dikumpulkan pada ${formatDate(it)}",
+                    text = "Dikumpulkan pada ${formatDate(it)}" +
+                        (submission?.submittedByName?.let { name -> " oleh $name" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

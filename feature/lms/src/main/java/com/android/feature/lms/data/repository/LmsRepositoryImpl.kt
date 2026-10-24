@@ -14,6 +14,7 @@ import com.android.feature.lms.data.mapper.toDomainOrNull
 import com.android.feature.lms.data.remote.LmsApiService
 import com.android.feature.lms.data.mapper.toDto
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
+import com.android.feature.lms.data.remote.dto.AssignmentRosterEntryDto
 import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
 import com.android.feature.lms.data.remote.dto.AttachmentDto
 import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
@@ -90,7 +91,8 @@ class LmsRepositoryImpl(
         actionFlow { api.reorderClasswork(courseId, ReorderClassworkRequestDto(items.map { it.toDto() })) }
 
     // `mySubmission` has no feedback or attachments, so the full row is merged in; that read is
-    // best-effort and the screen still renders from the summary if it fails.
+    // best-effort and the screen still renders from the summary if it fails. A group assignment
+    // reads it even before anybody started, because only the roster row names the caller's group.
     override fun getAssignmentDetail(assignmentId: String): Flow<Resource<AssignmentDetail>> = flow {
         emit(Resource.Loading())
         try {
@@ -101,8 +103,20 @@ class LmsRepositoryImpl(
             val detail = response.body()?.result?.toDomain()
                 ?: run { emit(Resource.Error(ERR_PARSE)); return@flow }
 
-            val full = detail.submission?.let { summary -> fetchOwnSubmission(assignmentId, summary.id) }
-            emit(Resource.Success(if (full != null) detail.copy(submission = full) else detail))
+            val row = if (detail.submission != null || detail.isGroupAssignment) {
+                fetchOwnRosterRow(assignmentId, detail.submission?.id)
+            } else {
+                null
+            }
+            emit(
+                Resource.Success(
+                    detail.copy(
+                        submission = row?.submission?.toDomain() ?: detail.submission,
+                        group = row?.group?.toDomain(),
+                        hasOwnRosterRow = row != null,
+                    ),
+                ),
+            )
         } catch (e: IOException) {
             emit(Resource.Error(ERR_CONNECTION))
         } catch (e: HttpException) {
@@ -112,15 +126,15 @@ class LmsRepositoryImpl(
         }
     }
 
-    private suspend fun fetchOwnSubmission(assignmentId: String, submissionId: String): Submission? =
+    private suspend fun fetchOwnRosterRow(assignmentId: String, submissionId: String?): AssignmentRosterEntryDto? =
         try {
             val response = api.getAssignmentSubmissions(assignmentId)
             if (!response.isSuccessful) {
                 Log.w(TAG, "submissions read failed code=${response.code()} — falling back to mySubmission")
                 null
             } else {
-                val rows = response.body()?.result.orEmpty().mapNotNull { it.submission }
-                (rows.firstOrNull { it.id == submissionId } ?: rows.singleOrNull())?.toDomain()
+                val rows = response.body()?.result.orEmpty()
+                rows.firstOrNull { submissionId != null && it.submission?.id == submissionId } ?: rows.singleOrNull()
             }
         } catch (e: Exception) {
             Log.w(TAG, "submissions read threw — falling back to mySubmission", e)

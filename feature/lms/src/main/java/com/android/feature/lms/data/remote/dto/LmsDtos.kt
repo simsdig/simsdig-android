@@ -138,6 +138,20 @@ data class AssignmentDetailDto(
     @SerializedName("attachments") val attachments: List<AttachmentDto>? = null,
     @SerializedName("mySubmission") val mySubmission: SubmissionSummaryDto? = null,
     @SerializedName("submission") val submission: SubmissionSummaryDto? = null,
+    // Null on an individual assignment, and absent on a backend from before SG-250.
+    @SerializedName("groupSet") val groupSet: GroupSetDto? = null,
+)
+
+data class GroupSetDto(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("name") val name: String? = null,
+)
+
+// `members` are who a handed-in submission credits, and the group's current members before that.
+data class AssignmentGroupDto(
+    @SerializedName("id") val id: String? = null,
+    @SerializedName("name") val name: String? = null,
+    @SerializedName("members") val members: List<CourseOwnerDto>? = null,
 )
 
 // Summary only; feedback and attachments live on [AssignmentSubmissionDto].
@@ -158,10 +172,15 @@ data class AssignmentSubmissionDto(
     @SerializedName("feedback") val feedback: String? = null,
     @SerializedName("gradedAt") val gradedAt: String? = null,
     @SerializedName("attachments") val attachments: List<AttachmentDto>? = null,
+    // Set on a group submission only; `submittedBy` only once it is handed in.
+    @SerializedName("group") val group: AssignmentGroupDto? = null,
+    @SerializedName("submittedBy") val submittedBy: CourseOwnerDto? = null,
 )
 
-// A student gets a single entry, their own, with `student` null.
+// A student gets a single entry, their own, with `member` null. On a group assignment it carries
+// their `group` even before anybody started, which is when `submission` is null.
 data class AssignmentRosterEntryDto(
     @SerializedName("student") val student: CourseOwnerDto? = null,
+    @SerializedName("group") val group: AssignmentGroupDto? = null,
     @SerializedName("submission") val submission: AssignmentSubmissionDto? = null,
 )

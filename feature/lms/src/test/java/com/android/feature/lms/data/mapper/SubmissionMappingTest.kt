@@ -149,6 +149,65 @@ class SubmissionMappingTest {
         assertEquals(true, submission.attachments.first().isPdf)
     }
 
+    // The SG-250 `assignment-submission` shape: `member` null, the group and its credited members.
+    @Test
+    fun `a group submission carries its group and who handed it in`() {
+        val json = """
+            {
+              "id": "s1",
+              "assignmentId": "a1",
+              "status": "SUBMITTED",
+              "textContent": "<p>Laporan kelompok</p>",
+              "submittedAt": "2026-10-20T09:12:00.000Z",
+              "score": null,
+              "feedback": null,
+              "gradedAt": null,
+              "member": null,
+              "group": {
+                "id": "g1",
+                "name": "Kelompok 1",
+                "members": [
+                  { "id": "u1", "name": "Ani", "nisn": "0012345678", "image": null },
+                  { "id": "u2", "name": "Budi", "nisn": null, "image": "" }
+                ]
+              },
+              "submittedBy": { "id": "u1", "name": "Ani" },
+              "attachments": []
+            }
+        """.trimIndent()
+
+        val submission = gson.fromJson(json, AssignmentSubmissionDto::class.java).toDomain()
+
+        assertEquals("g1", submission.group?.id)
+        assertEquals("Kelompok 1", submission.group?.name)
+        assertEquals(listOf("u1", "u2"), submission.group?.members?.map { it.id })
+        assertEquals("a blank image has no URL to load", "", submission.group?.members?.last()?.imageUrl)
+        assertEquals("Ani", submission.submittedByName)
+    }
+
+    @Test
+    fun `an individual submission and a backend from before groups both read as no group`() {
+        val withNulls = """{"id":"s1","status":"DRAFT","member":null,"group":null,"submittedBy":null,"attachments":[]}"""
+        val withoutKeys = """{"id":"s1","status":"DRAFT","attachments":[]}"""
+
+        listOf(withNulls, withoutKeys).forEach { json ->
+            val submission = gson.fromJson(json, AssignmentSubmissionDto::class.java).toDomain()
+            assertNull(submission.group)
+            assertNull(submission.submittedByName)
+        }
+    }
+
+    @Test
+    fun `assignment detail reads its group set`() {
+        val group = """{"id":"a1","title":"Tugas","attachments":[],"mySubmission":null,"groupSet":{"id":"gs1","name":"Kelompok Proyek"}}"""
+        val individual = """{"id":"a1","title":"Tugas","attachments":[],"mySubmission":null,"groupSet":null}"""
+        val legacy = """{"id":"a1","title":"Tugas","attachments":[],"mySubmission":null}"""
+
+        assertEquals("Kelompok Proyek", gson.fromJson(group, AssignmentDetailDto::class.java).toDomain().groupSetName)
+        assertEquals(false, gson.fromJson(individual, AssignmentDetailDto::class.java).toDomain().isGroupAssignment)
+        assertEquals(false, gson.fromJson(legacy, AssignmentDetailDto::class.java).toDomain().isGroupAssignment)
+    }
+
     @Test
     fun `only DRAFT, RETURNED and not-started submissions still accept work`() {
         assertEquals(true, SubmissionStatus.NOT_SUBMITTED.isEditable)

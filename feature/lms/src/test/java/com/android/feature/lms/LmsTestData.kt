@@ -14,9 +14,12 @@ import com.android.core.question.model.QuestionOption
 import com.android.core.question.model.QuestionType
 import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
 import com.android.feature.lms.data.remote.dto.AssignmentDto
+import com.android.feature.lms.data.remote.dto.AssignmentGroupDto
 import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
 import com.android.feature.lms.data.remote.dto.AttachmentDto
 import com.android.feature.lms.data.remote.dto.CourseDto
+import com.android.feature.lms.data.remote.dto.CourseOwnerDto
+import com.android.feature.lms.data.remote.dto.GroupSetDto
 import com.android.feature.lms.data.remote.dto.MaterialDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptDetailDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptDto
@@ -26,9 +29,11 @@ import com.android.feature.lms.data.remote.dto.QuizLastAttemptDto
 import com.android.feature.lms.data.remote.dto.SubmissionSummaryDto
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
+import com.android.feature.lms.domain.model.AssignmentGroup
 import com.android.feature.lms.domain.model.AttachmentKind
 import com.android.feature.lms.domain.model.Course
 import com.android.feature.lms.domain.model.CourseDetail
+import com.android.feature.lms.domain.model.GroupMember
 import com.android.feature.lms.domain.model.LmsAttachment
 import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.MaterialDetail
@@ -276,6 +281,7 @@ fun assignmentDetailDto(
     allowLate: Boolean? = false,
     attachments: List<AttachmentDto>? = null,
     mySubmission: SubmissionSummaryDto? = null,
+    groupSet: GroupSetDto? = null,
 ) = AssignmentDetailDto(
     id = id,
     title = title,
@@ -285,7 +291,19 @@ fun assignmentDetailDto(
     allowLate = allowLate,
     attachments = attachments,
     mySubmission = mySubmission,
+    groupSet = groupSet,
 )
+
+fun groupSetDto() = GroupSetDto(id = "set-1", name = "Kelompok Proyek")
+
+fun assignmentGroupDto(
+    id: String? = "group-1",
+    name: String? = "Kelompok 1",
+    members: List<CourseOwnerDto>? = listOf(
+        CourseOwnerDto(id = "student-a", name = "Ani"),
+        CourseOwnerDto(id = "student-b", name = "Budi"),
+    ),
+) = AssignmentGroupDto(id = id, name = name, members = members)
 
 fun submissionSummaryDto(
     id: String? = "submission-1",
@@ -302,6 +320,8 @@ fun assignmentSubmissionDto(
     score: Double? = null,
     feedback: String? = null,
     attachments: List<AttachmentDto>? = listOf(attachmentDto()),
+    group: AssignmentGroupDto? = null,
+    submittedBy: CourseOwnerDto? = null,
 ) = AssignmentSubmissionDto(
     id = id,
     status = status,
@@ -310,6 +330,8 @@ fun assignmentSubmissionDto(
     score = score,
     feedback = feedback,
     attachments = attachments,
+    group = group,
+    submittedBy = submittedBy,
 )
 
 fun quizDto(
@@ -451,6 +473,7 @@ fun submission(
     attachments: List<LmsAttachment> = emptyList(),
     submittedAt: String? = null,
     grade: Double? = null,
+    group: AssignmentGroup? = null,
 ) = Submission(
     id = id,
     status = status,
@@ -458,6 +481,16 @@ fun submission(
     submittedAt = submittedAt,
     textContent = textContent,
     attachments = attachments,
+    group = group,
+)
+
+fun assignmentGroup(
+    id: String = "group-1",
+    memberNames: List<String> = listOf("Ani", "Budi"),
+) = AssignmentGroup(
+    id = id,
+    name = "Kelompok 1",
+    members = memberNames.map { GroupMember(id = it.lowercase(), name = it, imageUrl = "") },
 )
 
 fun assignmentDetail(
@@ -466,6 +499,9 @@ fun assignmentDetail(
     allowLate: Boolean = false,
     attachments: List<LmsAttachment> = emptyList(),
     submission: Submission? = null,
+    groupSetName: String? = null,
+    group: AssignmentGroup? = null,
+    hasOwnRosterRow: Boolean = false,
 ) = AssignmentDetail(
     id = id,
     title = "Latihan Turunan",
@@ -475,6 +511,9 @@ fun assignmentDetail(
     allowLate = allowLate,
     attachments = attachments,
     submission = submission,
+    groupSetName = groupSetName,
+    group = group,
+    hasOwnRosterRow = hasOwnRosterRow,
 )
 
 fun quiz(

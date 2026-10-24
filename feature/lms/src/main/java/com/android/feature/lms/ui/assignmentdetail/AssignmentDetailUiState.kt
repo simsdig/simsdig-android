@@ -1,6 +1,7 @@
 package com.android.feature.lms.ui.assignmentdetail
 
 import com.android.feature.lms.domain.model.AssignmentDetail
+import com.android.feature.lms.domain.model.AssignmentGroup
 import com.android.feature.lms.domain.model.LmsAttachment
 import com.android.feature.lms.domain.model.SubmissionFileType
 import com.android.feature.lms.domain.model.SubmissionStatus
@@ -24,6 +25,15 @@ data class AssignmentDetailUiState(
 
     val attachments: List<LmsAttachment>
         get() = assignment?.submission?.attachments.orEmpty()
+
+    val group: AssignmentGroup?
+        get() = assignment?.ownGroup
+
+    val showsGroupSection: Boolean
+        get() = group != null || assignment?.isWorkingAlone == true
+
+    val workSectionTitle: String
+        get() = if (group != null) "Pekerjaan Kelompok" else "Pekerjaan Saya"
 
     // Status and window are separate server-side gates; a teacher's return keeps the window open.
     val isEditable: Boolean
