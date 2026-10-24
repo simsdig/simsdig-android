@@ -305,4 +305,123 @@ class QuizMappingTest {
             QuizAttemptStatus.entries.filter { it.isHandedIn },
         )
     }
+
+    // ---- group quizzes (SG-264) ----
+
+    @Test
+    fun `a group quiz reads its set, the caller's group and the group's used attempts`() {
+        val json = """
+            {
+              "id": "q1",
+              "title": "Kuis Kelompok",
+              "status": "PUBLISHED",
+              "maxAttempts": 2,
+              "groupSet": { "id": "set-1", "name": "Kelompok Proyek" },
+              "myGroup": {
+                "id": "group-1",
+                "name": "Kelompok 1",
+                "members": [ { "id": "u-a", "name": "Ani", "image": "users/ani.jpg" }, { "id": "u-b", "name": "Budi", "image": null } ]
+              },
+              "myAttemptCount": 1,
+              "usedAttemptCount": 2,
+              "myLastAttempt": {
+                "id": "att2",
+                "status": "IN_PROGRESS",
+                "totalScore": null,
+                "startedBy": { "id": "u-a", "name": "Ani" }
+              }
+            }
+        """.trimIndent()
+
+        val quiz = gson.fromJson(json, QuizDto::class.java).toDomainOrNull()!!
+
+        assertTrue(quiz.isGroupQuiz)
+        assertEquals("Kelompok Proyek", quiz.groupSetName)
+        assertEquals("Kelompok 1", quiz.myGroup?.name)
+        assertEquals(listOf("Ani", "Budi"), quiz.myGroup?.members?.map { it.name })
+        assertTrue(quiz.myGroup!!.members[0].imageUrl.endsWith("users/ani.jpg"))
+        assertEquals("", quiz.myGroup!!.members[1].imageUrl)
+        assertEquals(2, quiz.usedAttemptCount)
+        assertEquals("u-a", quiz.myLastAttempt?.startedById)
+        assertEquals("Ani", quiz.myLastAttempt?.startedByName)
+        assertFalse(quiz.myLastAttempt!!.isStartedBy("u-b"))
+        assertTrue(quiz.myLastAttempt!!.isStartedBy("u-a"))
+    }
+
+    /** A member in no group of the set takes the quiz alone: the quiz is still a group one. */
+    @Test
+    fun `a group quiz for a member in no group keeps the set and a null group`() {
+        val json = """{"id":"q1","groupSet":{"id":"set-1","name":"Kelompok Proyek"},"myGroup":null,"usedAttemptCount":0}"""
+
+        val quiz = gson.fromJson(json, QuizDto::class.java).toDomainOrNull()!!
+
+        assertTrue(quiz.isGroupQuiz)
+        assertNull(quiz.myGroup)
+    }
+
+    @Test
+    fun `an individual quiz or one from a backend before SG-251 reads as individual`() {
+        val quiz = gson.fromJson("""{"id":"q1","groupSet":null}""", QuizDto::class.java).toDomainOrNull()!!
+
+        assertFalse(quiz.isGroupQuiz)
+        assertNull(quiz.myGroup)
+        assertNull(quiz.usedAttemptCount)
+        assertNull(gson.fromJson("""{"id":"q1"}""", QuizDto::class.java).toDomainOrNull()!!.groupSetName)
+    }
+
+    @Test
+    fun `a teammate's group attempt reads as not the caller's, with its starter`() {
+        val json = """
+            {
+              "id": "att2",
+              "quizId": "q1",
+              "attemptNumber": 1,
+              "status": "SUBMITTED",
+              "startedAt": "2026-10-20T01:00:00.000Z",
+              "submittedAt": "2026-10-20T01:20:00.000Z",
+              "autoScore": 8,
+              "manualScore": null,
+              "totalScore": 80,
+              "gradedAt": null,
+              "member": null,
+              "group": { "id": "group-1", "name": "Kelompok 1" },
+              "startedBy": { "id": "u-a", "name": "Ani" },
+              "creditedMembers": [
+                { "id": "u-a", "name": "Ani", "nisn": null },
+                { "id": "u-b", "name": "Budi", "nisn": null }
+              ],
+              "isOwn": false
+            }
+        """.trimIndent()
+
+        val attempt = gson.fromJson(json, QuizAttemptDto::class.java).toDomainOrNull()!!
+
+        assertFalse(attempt.isOwn)
+        assertEquals("Ani", attempt.startedByName)
+        assertEquals(80, attempt.totalScore)
+    }
+
+    /** Before SG-251 every listed attempt was the caller's, so a missing `isOwn` must not hide "Lanjutkan". */
+    @Test
+    fun `an attempt without the group fields is the caller's own individual attempt`() {
+        val attempt = gson.fromJson(
+            """{"id":"att1","status":"IN_PROGRESS","attemptNumber":1}""",
+            QuizAttemptDto::class.java,
+        ).toDomainOrNull()!!
+
+        assertTrue(attempt.isOwn)
+        assertNull(attempt.startedByName)
+    }
+
+    /** An individual attempt has no starter, so it is always the caller's whoever is signed in. */
+    @Test
+    fun `a last attempt without a starter is the caller's`() {
+        val quiz = gson.fromJson(
+            """{"id":"q1","myLastAttempt":{"id":"att1","status":"IN_PROGRESS","startedBy":null}}""",
+            QuizDto::class.java,
+        ).toDomainOrNull()!!
+
+        assertNull(quiz.myLastAttempt?.startedById)
+        assertTrue(quiz.myLastAttempt!!.isStartedBy("u-b"))
+    }
 }

@@ -14,6 +14,7 @@ import com.android.feature.lms.quizAttemptSummary
 import com.android.feature.lms.record
 import com.android.feature.lms.silenceAndroidLog
 import com.android.feature.lms.strictQuiz
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -189,6 +190,7 @@ class QuizDetailPasscodeTest {
         repository.quizDetailAnswer = { Resource.Success(quiz) }
         val session = mockk<SessionRepository>()
         every { session.getAbilityFlow() } returns flowOf(Ability.from(listOf("submit:coursework")))
+        coEvery { session.getCachedUserId() } returns "student-b"
         return QuizDetailViewModel(
             GetQuizDetailUseCase(repository),
             GetQuizAttemptsUseCase(repository),

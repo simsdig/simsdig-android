@@ -147,8 +147,9 @@ data class GroupSetDto(
     @SerializedName("name") val name: String? = null,
 )
 
-// `members` are who a handed-in submission credits, and the group's current members before that.
-data class AssignmentGroupDto(
+// On a submission, `members` are who a handed-in one credits, and the group's current members before
+// that. A quiz's `myGroup` lists who is in the group now.
+data class CourseGroupDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("name") val name: String? = null,
     @SerializedName("members") val members: List<CourseOwnerDto>? = null,
@@ -173,7 +174,7 @@ data class AssignmentSubmissionDto(
     @SerializedName("gradedAt") val gradedAt: String? = null,
     @SerializedName("attachments") val attachments: List<AttachmentDto>? = null,
     // Set on a group submission only; `submittedBy` only once it is handed in.
-    @SerializedName("group") val group: AssignmentGroupDto? = null,
+    @SerializedName("group") val group: CourseGroupDto? = null,
     @SerializedName("submittedBy") val submittedBy: CourseOwnerDto? = null,
 )
 
@@ -181,6 +182,6 @@ data class AssignmentSubmissionDto(
 // their `group` even before anybody started, which is when `submission` is null.
 data class AssignmentRosterEntryDto(
     @SerializedName("student") val student: CourseOwnerDto? = null,
-    @SerializedName("group") val group: AssignmentGroupDto? = null,
+    @SerializedName("group") val group: CourseGroupDto? = null,
     @SerializedName("submission") val submission: AssignmentSubmissionDto? = null,
 )

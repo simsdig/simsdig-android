@@ -44,12 +44,21 @@ fun QuizDto.toDomainOrNull(): Quiz? {
         enforceIntegrity = enforceIntegrity ?: false,
         appSwitchLimit = appSwitchLimit ?: 0,
         isStrict = isStrict ?: false,
+        groupSetName = groupSet?.let { it.name.orEmpty() },
+        myGroup = myGroup?.toDomain(),
+        usedAttemptCount = usedAttemptCount,
     )
 }
 
 private fun QuizLastAttemptDto.toDomainOrNull(): QuizLastAttempt? {
     val attemptId = id ?: return null
-    return QuizLastAttempt(id = attemptId, status = QuizAttemptStatus.fromString(status), totalScore = totalScore)
+    return QuizLastAttempt(
+        id = attemptId,
+        status = QuizAttemptStatus.fromString(status),
+        totalScore = totalScore,
+        startedById = startedBy?.id?.takeIf { it.isNotBlank() },
+        startedByName = startedBy?.name?.takeIf { it.isNotBlank() },
+    )
 }
 
 // An unknown status stays UNKNOWN, not dropped: the server counts the row toward the attempt limit.
@@ -64,6 +73,9 @@ fun QuizAttemptDto.toDomainOrNull(): QuizAttemptSummary? {
         submittedAt = submittedAt,
         totalScore = totalScore,
         appSwitchCount = appSwitchCount ?: 0,
+        startedByName = startedBy?.name?.takeIf { it.isNotBlank() },
+        // A backend before SG-251 lists only the caller's own attempts.
+        isOwn = isOwn ?: true,
     )
 }
 

@@ -29,12 +29,20 @@ data class QuizDto(
     @SerializedName("enforceIntegrity") val enforceIntegrity: Boolean? = null,
     @SerializedName("appSwitchLimit") val appSwitchLimit: Int? = null,
     @SerializedName("isStrict") val isStrict: Boolean? = null,
+    // Null on an individual quiz, and absent on a backend from before SG-251.
+    @SerializedName("groupSet") val groupSet: GroupSetDto? = null,
+    // Null too for a member in no group of the set, who takes the quiz alone.
+    @SerializedName("myGroup") val myGroup: CourseGroupDto? = null,
+    // What the next start counts against `maxAttempts`: the group's attempts on a group quiz.
+    @SerializedName("usedAttemptCount") val usedAttemptCount: Int? = null,
 )
 
 data class QuizLastAttemptDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("status") val status: String? = null,
     @SerializedName("totalScore") val totalScore: Int? = null,
+    // Null on an individual attempt. Its id against the signed-in user tells whose a live one is.
+    @SerializedName("startedBy") val startedBy: CourseOwnerDto? = null,
 )
 
 data class QuizAttemptDto(
@@ -46,6 +54,9 @@ data class QuizAttemptDto(
     @SerializedName("submittedAt") val submittedAt: String? = null,
     @SerializedName("totalScore") val totalScore: Int? = null,
     @SerializedName("appSwitchCount") val appSwitchCount: Int? = null,
+    // Group attempt fields (SG-251): a listed attempt may be a teammate's.
+    @SerializedName("startedBy") val startedBy: CourseOwnerDto? = null,
+    @SerializedName("isOwn") val isOwn: Boolean? = null,
 )
 
 // Question/response payloads are the shared :core:question ones (CR-422).

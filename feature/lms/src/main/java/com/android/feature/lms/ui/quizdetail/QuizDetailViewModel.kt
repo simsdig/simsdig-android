@@ -37,6 +37,7 @@ class QuizDetailViewModel(
         started = true
         this.quizId = quizId
         observeRole()
+        loadCurrentUser()
         loadQuiz()
         loadAttempts()
     }
@@ -47,6 +48,14 @@ class QuizDetailViewModel(
             sessionRepository.getAbilityFlow().collect { ability ->
                 _uiState.update { it.copy(isStudent = ability.canExactly(AccessCatalog.submitCoursework)) }
             }
+        }
+    }
+
+    // Tells a teammate's live group attempt in `myLastAttempt` from the student's own.
+    private fun loadCurrentUser() {
+        viewModelScope.launch {
+            val userId = sessionRepository.getCachedUserId()
+            _uiState.update { it.copy(currentUserId = userId) }
         }
     }
 
@@ -113,6 +122,8 @@ class QuizDetailViewModel(
 
     fun openAttempt(attemptId: String) {
         val attempt = _uiState.value.attempts.firstOrNull { it.id == attemptId }
+        // The server opens a live group attempt to its starter only.
+        if (attempt?.status == QuizAttemptStatus.IN_PROGRESS && !attempt.isOwn) return
         if (attempt?.status == QuizAttemptStatus.IN_PROGRESS) {
             _effect.trySend(QuizDetailEffect.NavigateToTaking(quizId))
         } else {

@@ -57,6 +57,7 @@ import java.io.IOException
 class LmsRepositoryImpl(
     private val api: LmsApiService,
     private val uploadClient: OkHttpClient,
+    private val currentUserId: suspend () -> String? = { null },
 ) : LmsRepository {
 
     override fun getCourses(): Flow<Resource<List<Course>>> =
@@ -269,10 +270,17 @@ class LmsRepositoryImpl(
             if (!quizResponse.isSuccessful) {
                 emit(Resource.Error(httpError(quizResponse))); return@flow
             }
-            val lastAttempt = quizResponse.body()?.result?.toDomainOrNull()?.myLastAttempt
+            val live = quizResponse.body()?.result?.toDomainOrNull()
+                ?.myLastAttempt?.takeIf { it.status == QuizAttemptStatus.IN_PROGRESS }
+            // On a group quiz it can be a teammate's live attempt, which the server opens to its
+            // starter only and which blocks a new start with 409 E-370032.
+            if (live != null && !live.isStartedBy(currentUserId())) {
+                emit(Resource.Error(teammateWorking(live.startedByName))); return@flow
+            }
+            val resumeId = live?.id
 
-            val response = if (lastAttempt != null && lastAttempt.status == QuizAttemptStatus.IN_PROGRESS) {
-                api.getQuizAttempt(lastAttempt.id)
+            val response = if (resumeId != null) {
+                api.getQuizAttempt(resumeId)
             } else {
                 api.startQuizAttempt(quizId, QuizStartRequestDto(passcode = passcode))
             }
@@ -465,6 +473,10 @@ class LmsRepositoryImpl(
         val raw = runCatching { response.errorBody()?.string() }.getOrNull()
         return ApiErrorEnvelope.parse(raw).displayMessage(httpError(response.code()))
     }
+
+    private fun teammateWorking(name: String?): String =
+        "Kuis ini sedang dikerjakan oleh ${name ?: "anggota kelompokmu"}. " +
+            "Nilainya berlaku untuk seluruh kelompok setelah dikumpulkan."
 
     private fun httpError(code: Int): String = when (code) {
         401 -> "Sesi telah berakhir, silakan login kembali"

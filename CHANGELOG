@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 240
+Version Name : 2.2.2
+
+- SG-264 On a group quiz a student sees their group and who is working on the group's attempt, can continue only an attempt they started, and sees the group's score once it is submitted
+
+========================================================
+
 Version Code : 239
 Version Name : 2.2.2
 

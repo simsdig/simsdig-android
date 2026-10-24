@@ -3,7 +3,7 @@ package com.android.feature.lms.data.mapper
 import com.android.core.common.Constant
 import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
 import com.android.feature.lms.data.remote.dto.AssignmentDto
-import com.android.feature.lms.data.remote.dto.AssignmentGroupDto
+import com.android.feature.lms.data.remote.dto.CourseGroupDto
 import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
 import com.android.feature.lms.data.remote.dto.AttachmentDto
 import com.android.feature.lms.data.remote.dto.CourseDto
@@ -13,7 +13,7 @@ import com.android.feature.lms.data.remote.dto.SubmissionSummaryDto
 import com.android.feature.lms.data.remote.dto.TopicDto
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
-import com.android.feature.lms.domain.model.AssignmentGroup
+import com.android.feature.lms.domain.model.CourseGroup
 import com.android.feature.lms.domain.model.AttachmentKind
 import com.android.feature.lms.domain.model.ClassworkKind
 import com.android.feature.lms.domain.model.Course
@@ -155,7 +155,7 @@ fun AssignmentSubmissionDto.toDomain(): Submission = Submission(
     submittedByName = submittedBy?.name?.takeIf { it.isNotBlank() },
 )
 
-fun AssignmentGroupDto.toDomain(): AssignmentGroup = AssignmentGroup(
+fun CourseGroupDto.toDomain(): CourseGroup = CourseGroup(
     id = id.orEmpty(),
     name = name.orEmpty(),
     members = members.orEmpty().map { member ->

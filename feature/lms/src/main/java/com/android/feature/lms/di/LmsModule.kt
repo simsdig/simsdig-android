@@ -1,5 +1,6 @@
 package com.android.feature.lms.di
 
+import com.android.core.common.session.SessionRepository
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.feature.lms.data.remote.LmsApiService
 import com.android.feature.lms.data.remote.TeacherLmsApiService
@@ -60,9 +61,11 @@ val lmsModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(LmsApiService::class.java) }
 
     single<LmsRepository> {
+        val sessionRepository = get<SessionRepository>()
         LmsRepositoryImpl(
             api = get(),
             uploadClient = get(qualifier = named("uploadOkHttpClient")),
+            currentUserId = { sessionRepository.getCachedUserId() },
         )
     }
 

@@ -1,7 +1,7 @@
 package com.android.feature.lms.ui.assignmentdetail
 
 import com.android.feature.lms.domain.model.AssignmentDetail
-import com.android.feature.lms.domain.model.AssignmentGroup
+import com.android.feature.lms.domain.model.CourseGroup
 import com.android.feature.lms.domain.model.LmsAttachment
 import com.android.feature.lms.domain.model.SubmissionFileType
 import com.android.feature.lms.domain.model.SubmissionStatus
@@ -26,7 +26,7 @@ data class AssignmentDetailUiState(
     val attachments: List<LmsAttachment>
         get() = assignment?.submission?.attachments.orEmpty()
 
-    val group: AssignmentGroup?
+    val group: CourseGroup?
         get() = assignment?.ownGroup
 
     val showsGroupSection: Boolean

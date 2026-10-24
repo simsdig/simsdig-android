@@ -1,4 +1,4 @@
-package com.android.feature.lms.ui.assignmentdetail
+package com.android.feature.lms.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,17 +14,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.android.feature.lms.domain.model.AssignmentGroup
-import com.android.feature.lms.ui.components.SectionContainer
+import com.android.feature.lms.domain.model.CourseGroup
 import com.android.feature.lms.ui.teacher.components.MemberAvatar
 
-// [group] null on a group assignment means the student is in no group of the set and works alone.
+// [group] null on group work means the student is in no group of the set and works alone.
 @Composable
-internal fun AssignmentGroupSection(group: AssignmentGroup?) {
+internal fun CourseGroupSection(
+    group: CourseGroup?,
+    note: String,
+    notInGroupText: String,
+) {
     SectionContainer(title = "Kelompok") {
         if (group == null) {
             Text(
-                text = "Kamu belum masuk kelompok, jadi tugas ini kamu kerjakan sendiri.",
+                text = notInGroupText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -38,7 +41,7 @@ internal fun AssignmentGroupSection(group: AssignmentGroup?) {
         )
         Spacer(Modifier.height(4.dp))
         Text(
-            text = "Semua anggota mengerjakan, mengumpulkan dan menerima nilai yang sama.",
+            text = note,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

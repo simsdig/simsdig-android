@@ -33,7 +33,14 @@ data class QuizLastAttempt(
     val id: String,
     val status: QuizAttemptStatus,
     val totalScore: Int?,
-)
+    /** Who started a group attempt and alone may continue it; null on an individual one. */
+    val startedById: String? = null,
+    val startedByName: String? = null,
+) {
+    // Unknown on either side reads as the caller's: before SG-251 every attempt was, and a wrong
+    // guess only costs the server's refusal, never a blocked start.
+    fun isStartedBy(userId: String?): Boolean = startedById == null || userId == null || startedById == userId
+}
 
 // [myAttemptCount] / [myLastAttempt] are student-only: null for staff, so not defaulted.
 data class Quiz(
@@ -61,7 +68,16 @@ data class Quiz(
     val appSwitchLimit: Int = 0,
     /** A strict quiz refuses a start that names no `surface` (SG-245). */
     val isStrict: Boolean = false,
-)
+    /** Null on an individual quiz. */
+    val groupSetName: String? = null,
+    /** The caller's group in the set; null when they are in none and take the quiz alone. */
+    val myGroup: CourseGroup? = null,
+    /** What the next start counts against [maxAttempts]; null for staff and on a backend before SG-251. */
+    val usedAttemptCount: Int? = null,
+) {
+    val isGroupQuiz: Boolean
+        get() = groupSetName != null
+}
 
 data class QuizAttemptSummary(
     val id: String,
@@ -73,6 +89,10 @@ data class QuizAttemptSummary(
     /** Normalized 0-100; null until graded or while results are withheld. */
     val totalScore: Int?,
     val appSwitchCount: Int = 0,
+    /** Set on a group attempt only. */
+    val startedByName: String? = null,
+    /** False for a teammate's group attempt, which only its starter may continue. */
+    val isOwn: Boolean = true,
 ) {
     // A LOCKED score stays hidden: a teacher's reset clears it and the student resumes that attempt.
     val visibleScore: Int? get() = totalScore.takeIf { status != QuizAttemptStatus.LOCKED }
