@@ -631,7 +631,9 @@ class LmsRepositoryImplTest {
         assertEquals("Gagal memproses data", (repository.reportQuizAppSwitch("attempt-1") as Resource.Error).message)
 
         coEvery { api.reportQuizAppSwitch("attempt-1") } throws IOException("unreachable")
-        assertEquals("Masalah koneksi internet", (repository.reportQuizAppSwitch("attempt-1") as Resource.Error).message)
+        val offline = repository.reportQuizAppSwitch("attempt-1") as Resource.Error
+        assertEquals("Masalah koneksi internet", offline.message)
+        assertTrue("only a dropped connection keeps a back-out on the attempt (SG-273)", offline.isOffline)
     }
 
     /** Cancellation is the caller's scope going away, not a failed report to show. */

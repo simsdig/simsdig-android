@@ -1,6 +1,8 @@
 package com.android.feature.cbt.ui.examrunner
 
+import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.common.Resource
+import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.ExamRunnerHarness
 import com.android.feature.cbt.appSwitchResult
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
@@ -249,16 +251,36 @@ class ExamRunnerIntegrityTest {
 
             assertEquals(listOf("attempt-1"), repository.appSwitchCalls)
             assertEquals(listOf<ExamRunnerEffect>(ExamRunnerEffect.Leave), effects)
-            assertFalse(vm.uiState.value.isLeaving)
+        }
+
+    /**
+     * enforceIntegrity is false too when the exam detail failed to load, and the server alone knows
+     * whether the leave counts, so it is reported, but an offline report never holds the student here.
+     */
+    @Test
+    fun `backing out of an exam without integrity is reported, and offline it still leaves`() =
+        harness.runnerTest {
+            repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+            val vm = loadedRunner()
+            val effects = record(vm.effect)
+
+            vm.leave()
+            settle()
+            vm.onAppBackgrounded()
+            settle()
+
+            assertEquals(listOf("attempt-1"), repository.appSwitchCalls)
+            assertEquals(listOf<ExamRunnerEffect>(ExamRunnerEffect.Leave), effects)
         }
 
     @Test
-    fun `backing out of an exam without integrity leaves without a report`() = harness.runnerTest {
-        val vm = loadedRunner()
+    fun `backing out of a finished exam leaves without a report`() = harness.runnerTest {
+        repository.attemptAnswer = { Resource.Success(examAttemptDetail(status = ExamAttemptStatus.SUBMITTED)) }
+        val vm = harness.started()
+        settle()
         val effects = record(vm.effect)
 
         vm.leave()
-        vm.onAppBackgrounded()
         settle()
 
         assertTrue(repository.appSwitchCalls.isEmpty())
@@ -285,8 +307,8 @@ class ExamRunnerIntegrityTest {
 
     /** Otherwise airplane mode, a back-out and the browser would be a free look-up. */
     @Test
-    fun `a back-out whose report fails stays on the exam`() = harness.runnerTest {
-        repository.appSwitchAnswer = { Resource.Error("Terjadi kesalahan server") }
+    fun `an offline back-out stays on an integrity exam`() = harness.runnerTest {
+        repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
         val vm = integrityRunner()
         val effects = record(vm.effect)
 
@@ -301,16 +323,101 @@ class ExamRunnerIntegrityTest {
         )
         assertTrue(vm.uiState.value.integrityActive)
         assertFalse(vm.uiState.value.isLeaving)
+        assertEquals("pinning is asked for again", 1, vm.uiState.value.lockTaskRequest)
+    }
+
+    /** A closed attempt or a dead session would otherwise keep the student here until the timer runs out. */
+    @Test
+    fun `a back-out the server refuses still leaves`() = harness.runnerTest {
+        repository.appSwitchAnswer = { Resource.Error(CbtErrors.ATTEMPT_CLOSED) }
+        val vm = integrityRunner()
+        val effects = record(vm.effect)
+
+        vm.leave()
+        settle()
+
+        assertEquals(listOf<ExamRunnerEffect>(ExamRunnerEffect.Leave), effects)
     }
 
     @Test
-    fun `the leave dialog counts down to the warnings left after backing out`() {
+    fun `a leave of the app during an offline back-out is reported once the back-out fails`() =
+        harness.runnerTest {
+            repository.appSwitchAnswer = { call ->
+                if (call == 1) {
+                    Resource.Error("Masalah koneksi internet", isOffline = true)
+                } else {
+                    Resource.Success(appSwitchResult())
+                }
+            }
+            repository.appSwitchInFlight = CompletableDeferred()
+            val vm = integrityRunner()
+
+            vm.leave()
+            settle()
+            vm.onAppBackgrounded()
+            settle()
+            assertEquals("one report in flight", 1, repository.appSwitchCalls.size)
+
+            repository.appSwitchInFlight?.complete(Unit)
+            settle()
+
+            assertEquals(2, repository.appSwitchCalls.size)
+            assertEquals(1, vm.uiState.value.appSwitchCount)
+        }
+
+    @Test
+    fun `a back-out confirmed while a leave is being reported waits for it`() = harness.runnerTest {
+        repository.appSwitchInFlight = CompletableDeferred()
+        val vm = integrityRunner()
+        val effects = record(vm.effect)
+
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+        vm.leave()
+        settle()
+        assertTrue(vm.uiState.value.isLeaving)
+        assertEquals(1, repository.appSwitchCalls.size)
+
+        repository.appSwitchInFlight?.complete(Unit)
+        settle()
+
+        assertEquals(2, repository.appSwitchCalls.size)
+        assertEquals(ExamRunnerEffect.Leave, effects.last())
+        assertEquals(0, vm.uiState.value.lockTaskRequest)
+    }
+
+    @Test
+    fun `a waiting back-out is dropped when the leave before it locks the attempt`() = harness.runnerTest {
+        repository.appSwitchInFlight = CompletableDeferred()
+        repository.appSwitchAnswer = {
+            Resource.Success(appSwitchResult(appSwitchCount = 3, remainingWarnings = 0, locked = true))
+        }
+        val vm = integrityRunner()
+        val effects = record(vm.effect)
+
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+        vm.leave()
+        repository.appSwitchInFlight?.complete(Unit)
+        settle()
+
+        assertEquals(1, repository.appSwitchCalls.size)
+        assertEquals(
+            listOf<ExamRunnerEffect>(ExamRunnerEffect.NavigateToResult("exam-1", "attempt-1", locked = true)),
+            effects,
+        )
+    }
+
+    @Test
+    fun `the leave dialog prices the back-out from the attempt`() {
         val open = ExamRunnerUiState(isLoading = false, enforceIntegrity = true, appSwitchLimit = 3)
 
-        assertEquals(2, open.warningsLeftAfterLeaving)
-        assertEquals("the back-out locks", 0, open.copy(appSwitchCount = 2).warningsLeftAfterLeaving)
-        assertNull("no integrity costs nothing", open.copy(enforceIntegrity = false).warningsLeftAfterLeaving)
-        assertNull(open.copy(isSubmitted = true).warningsLeftAfterLeaving)
+        assertEquals(BackOutCost.Counted(warningsLeft = 2), open.backOutCost)
+        assertEquals(BackOutCost.Locks, open.copy(appSwitchCount = 2).backOutCost)
+        assertEquals(BackOutCost.Free, open.copy(enforceIntegrity = false).backOutCost)
+        assertEquals(BackOutCost.Free, open.copy(isSubmitted = true).backOutCost)
     }
 
     // ---- asking for pinning again ----------------------------------------------------------------

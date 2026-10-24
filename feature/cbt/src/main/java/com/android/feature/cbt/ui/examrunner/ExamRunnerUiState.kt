@@ -1,5 +1,6 @@
 package com.android.feature.cbt.ui.examrunner
 
+import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.assessment.integrity.LockTaskTier
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamCameraMode
@@ -51,9 +52,9 @@ data class ExamRunnerUiState(
     val canFinish: Boolean
         get() = !isSubmitting && !isSubmitted && !isAppSwitchLocked && !attemptUnreachable
     val integrityActive: Boolean get() = enforceIntegrity && !isLoading && error == null && !isLocked
-    // Null when backing out costs nothing; 0 means backing out locks the attempt (SG-273).
-    val warningsLeftAfterLeaving: Int?
-        get() = if (integrityActive) (appSwitchLimit - appSwitchCount - 1).coerceAtLeast(0) else null
+    /** Still being answered: leaves are reported and backing out asks first. */
+    val isLive: Boolean get() = !isLoading && error == null && !isLocked
+    val backOutCost: BackOutCost get() = BackOutCost.of(integrityActive, appSwitchLimit, appSwitchCount)
     val answeredCount: Int get() = questions.count { answers[it.id]?.isAnswered(it) == true }
     val unansweredCount: Int get() = questions.size - answeredCount
     val timerFraction: Float? get() {

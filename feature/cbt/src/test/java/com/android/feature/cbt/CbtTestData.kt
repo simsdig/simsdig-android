@@ -469,6 +469,7 @@ class FakeCbtRepository : CbtRepository {
     var submitAnswer: (Int) -> Resource<ExamAttemptSubmitResult> = { Resource.Success(submitResult()) }
 
     val appSwitchCalls = mutableListOf<String>()
+    var appSwitchInFlight: CompletableDeferred<Unit>? = null
     var appSwitchAnswer: (Int) -> Resource<ExamAppSwitchResult> = { Resource.Success(appSwitchResult()) }
 
     val cameraFrameCalls = mutableListOf<ByteArray>()
@@ -536,6 +537,7 @@ class FakeCbtRepository : CbtRepository {
 
     override suspend fun reportAppSwitch(attemptId: String): Resource<ExamAppSwitchResult> {
         appSwitchCalls += attemptId
+        appSwitchInFlight?.await()
         return appSwitchAnswer(appSwitchCalls.size)
     }
 

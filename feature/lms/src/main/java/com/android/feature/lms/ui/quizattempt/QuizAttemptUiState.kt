@@ -1,5 +1,6 @@
 package com.android.feature.lms.ui.quizattempt
 
+import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.question.model.AnswerGrading
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.Question
@@ -42,12 +43,8 @@ data class QuizAttemptUiState(
             error == null &&
             !isSubmitting
 
-    // Null when backing out costs nothing; 0 means backing out locks the attempt (SG-273).
-    val warningsLeftAfterLeaving: Int?
-        get() {
-            val limit = quiz?.appSwitchLimit ?: return null
-            return if (integrityActive) (limit - appSwitchCount - 1).coerceAtLeast(0) else null
-        }
+    val backOutCost: BackOutCost
+        get() = BackOutCost.of(integrityActive, quiz?.appSwitchLimit ?: 0, appSwitchCount)
 
     val answeredCount: Int
         get() = questions.count { question -> answers[question.id]?.isAnswered(question) == true }
@@ -72,4 +69,6 @@ sealed interface QuizAttemptEffect {
     data class ShowToast(val message: String) : QuizAttemptEffect
 
     data class ShowAppSwitchWarning(val message: String) : QuizAttemptEffect
+
+    data class ShowLeaveFailed(val message: String) : QuizAttemptEffect
 }

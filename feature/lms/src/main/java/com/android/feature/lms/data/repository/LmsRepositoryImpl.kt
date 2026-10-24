@@ -362,7 +362,8 @@ class LmsRepositoryImpl(
         // Sent from viewModelScope: a popped screen must stop the report, not turn it into an error.
         throw e
     } catch (e: IOException) {
-        Resource.Error(ERR_CONNECTION)
+        // A back-out stays on the attempt only when offline (SG-273).
+        Resource.Error(ERR_CONNECTION, isOffline = true)
     } catch (e: Exception) {
         Resource.Error(e.message ?: ERR_UNEXPECTED)
     }

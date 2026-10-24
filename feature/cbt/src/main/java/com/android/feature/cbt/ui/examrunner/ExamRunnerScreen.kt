@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.core.assessment.integrity.AppLeaveObserver
 import com.android.core.assessment.integrity.AssessmentLockdownEffect
+import com.android.core.assessment.integrity.dialogText
 import com.android.core.assessment.ui.SplitScreenGuard
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.components.toast.ToastManager
@@ -187,12 +188,13 @@ fun ExamRunnerScreen(
             }
         }
 
-        val guardExit = !uiState.isLoading && uiState.error == null && !uiState.isLocked
+        val guardExit = uiState.isLive
         BackHandler(enabled = guardExit) { showExitConfirm = true }
+        // Popping would cancel the submit in flight.
+        BackHandler(enabled = uiState.isSubmitting) {}
 
         // Stays up while a strict back-out is being reported (SG-273).
         if (showExitConfirm || uiState.isLeaving) {
-            val warningsLeft = uiState.warningsLeftAfterLeaving
             AlertDialog(
                 onDismissRequest = { if (!uiState.isLeaving) showExitConfirm = false },
                 containerColor = BackgroundPaperLight,
@@ -200,13 +202,10 @@ fun ExamRunnerScreen(
                 title = { DialogTitle("Keluar dari ujian?") },
                 text = {
                     DialogBody(
-                        when (warningsLeft) {
-                            null -> "Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis."
-                            0 -> "Keluar dihitung sebagai pelanggaran dan ini kesempatan terakhirmu: " +
-                                "ujian akan langsung terkunci."
-                            else -> "Keluar dihitung sebagai pelanggaran. Sisa peringatan setelah ini: " +
-                                "$warningsLeft. Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis."
-                        },
+                        uiState.backOutCost.dialogText(
+                            noun = "ujian",
+                            freeText = "Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.",
+                        ),
                     )
                 },
                 confirmButton = {
@@ -287,7 +286,12 @@ fun ExamRunnerScreen(
             )
         }
 
-        val onBack: () -> Unit = { if (guardExit) showExitConfirm = true else navController.popBackStack() }
+        val onBack: () -> Unit = {
+            when {
+                guardExit -> showExitConfirm = true
+                !uiState.isSubmitting -> navController.popBackStack()
+            }
+        }
         SplitScreenGuard(active = integrityActive, noun = "Ujian", onLeave = onBack, modifier = modifier) {
             ExamRunnerContent(
                 uiState = uiState,

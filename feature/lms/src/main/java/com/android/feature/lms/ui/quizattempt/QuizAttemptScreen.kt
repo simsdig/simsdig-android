@@ -18,6 +18,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.core.assessment.integrity.AppLeaveObserver
 import com.android.core.assessment.integrity.AssessmentLockdownEffect
+import com.android.core.assessment.integrity.BackOutCost
+import com.android.core.assessment.integrity.dialogText
 import com.android.core.assessment.ui.SplitScreenGuard
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.core.designsystem.components.toast.ToastType
@@ -40,9 +42,12 @@ fun QuizAttemptScreen(
         viewModel.start(quizId = quizId, attemptId = attemptId)
     }
 
-    // Leaving keeps the attempt IN_PROGRESS and the clock running, hence the confirmation.
+    // Leaving keeps the attempt IN_PROGRESS and the clock running, hence the confirmation. A back-out
+    // that costs a warning is always confirmed, even with no questions on screen (SG-273).
     fun requestLeave() {
-        if (uiState.isFinished || uiState.questions.isEmpty()) viewModel.leave() else showLeaveConfirm = true
+        if (uiState.isSubmitting) return
+        val nothingToLose = uiState.isFinished || uiState.questions.isEmpty()
+        if (nothingToLose && uiState.backOutCost == BackOutCost.Free) viewModel.leave() else showLeaveConfirm = true
     }
 
     BackHandler(enabled = true) { requestLeave() }
@@ -60,6 +65,7 @@ fun QuizAttemptScreen(
                     navController.popBackStack()
                 }
                 is QuizAttemptEffect.ShowToast -> ToastManager.showToast(effect.message)
+                is QuizAttemptEffect.ShowLeaveFailed -> ToastManager.showToast(effect.message, ToastType.ERROR)
                 is QuizAttemptEffect.ShowAppSwitchWarning -> ToastManager.showToast(
                     message = effect.message,
                     type = ToastType.WARNING,
@@ -89,20 +95,16 @@ fun QuizAttemptScreen(
 
     // Stays up while a strict back-out is being reported (SG-273).
     if (showLeaveConfirm || uiState.isLeaving) {
-        val warningsLeft = uiState.warningsLeftAfterLeaving
         AlertDialog(
             onDismissRequest = { if (!uiState.isLeaving) showLeaveConfirm = false },
             title = { Text("Keluar dari kuis?") },
             text = {
                 Text(
-                    when (warningsLeft) {
-                        null -> "Jawaban yang sudah tersimpan tidak hilang dan kamu bisa melanjutkan nanti, " +
-                            "tapi waktu pengerjaan tetap berjalan."
-                        0 -> "Keluar dihitung sebagai pelanggaran dan ini kesempatan terakhirmu: " +
-                            "kuis akan langsung terkunci."
-                        else -> "Keluar dihitung sebagai pelanggaran. Sisa peringatan setelah ini: $warningsLeft. " +
-                            "Jawaban yang sudah tersimpan tidak hilang, tapi waktu pengerjaan tetap berjalan."
-                    },
+                    uiState.backOutCost.dialogText(
+                        noun = "kuis",
+                        freeText = "Jawaban yang sudah tersimpan tidak hilang dan kamu bisa melanjutkan nanti, " +
+                            "tapi waktu pengerjaan tetap berjalan.",
+                    ),
                 )
             },
             confirmButton = {

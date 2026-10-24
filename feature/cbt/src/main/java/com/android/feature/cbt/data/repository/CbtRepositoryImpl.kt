@@ -261,7 +261,8 @@ class CbtRepositoryImpl(
 
             Resource.Success(result)
         } catch (e: IOException) {
-            Resource.Error(CbtErrors.CONNECTION_ERROR)
+            // A back-out stays on the attempt only when offline (SG-273).
+            Resource.Error(CbtErrors.CONNECTION_ERROR, isOffline = true)
         } catch (e: HttpException) {
             Resource.Error(CbtErrors.SERVER_ERROR)
         } catch (e: Exception) {

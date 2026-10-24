@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.assessment.integrity.AppLeaveReportGate
+import com.android.core.assessment.integrity.backOutFailedMessage
 import com.android.core.common.Resource
 import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.core.question.model.AnswerResponse
@@ -65,6 +66,13 @@ class ExamRunnerViewModel(
     private var isAutosaving = false
 
     private var isReportingAppSwitch = false
+
+    // A confirmed back-out's own report (SG-273). A leave of the app while it is in flight is held in
+    // [missedLeave] and reported if the back-out fails, and a back-out confirmed while a leave is
+    // being reported waits for it in [leaveAfterReport].
+    private var isReportingBackOut = false
+    private var missedLeave = false
+    private var leaveAfterReport = false
 
     private val appLeaveGate = AppLeaveReportGate()
 
@@ -460,12 +468,21 @@ class ExamRunnerViewModel(
         }
     }
 
+    // Every leave of a live attempt is reported, whatever enforceIntegrity says: the exam detail may
+    // have failed to load, and the server alone decides whether the leave counts.
     fun onAppBackgrounded() {
         isInForeground = false
         val state = _uiState.value
-        if (state.isLoading || state.error != null || state.isLocked || leavingScreen || isReportingAppSwitch) return
-        if (!appLeaveGate.tryOpen()) return
+        if (!state.isLive || leavingScreen) return
+        if (isReportingBackOut) {
+            missedLeave = true
+            return
+        }
+        if (isReportingAppSwitch || !appLeaveGate.tryOpen()) return
+        reportLeave(state)
+    }
 
+    private fun reportLeave(state: ExamRunnerUiState) {
         isReportingAppSwitch = true
         viewModelScope.launch {
             try {
@@ -493,53 +510,90 @@ class ExamRunnerViewModel(
                 }
             } finally {
                 isReportingAppSwitch = false
-                if (isInForeground) requestLockTask()
+                when {
+                    leaveAfterReport -> resumeLeave()
+                    isInForeground -> requestLockTask()
+                }
             }
         }
     }
 
-    // Backing out lifts the lockdown and nothing watches the app from the exam page, so it is a leave like
-    // any other (SG-273), and the runner goes only once the report is in.
+    // The runner goes only once the back-out is reported; see [BackOutCost] for why it counts. Reported
+    // on every live attempt, as [onAppBackgrounded] is, but only an integrity exam keeps the student here
+    // when the report cannot be sent.
     fun leave() {
         val state = _uiState.value
-        if (!state.integrityActive) {
+        // Popping cancels a submit in flight.
+        if (state.isSubmitting || isReportingBackOut || leaveAfterReport) return
+        if (!state.isLive) {
             leaveScreen()
             return
         }
-        if (isReportingAppSwitch) return
 
-        isReportingAppSwitch = true
         _uiState.update { it.copy(isLeaving = true) }
+        if (isReportingAppSwitch) {
+            leaveAfterReport = true
+            return
+        }
+
+        isReportingBackOut = true
         viewModelScope.launch {
+            var left = false
             try {
                 when (val result = reportAppSwitch(state.attemptId)) {
                     is Resource.Success -> {
                         val data = result.data
-                        if (data != null) _uiState.update { it.copy(appSwitchCount = data.appSwitchCount) }
-                        if (data?.locked == true) lockOutOnAppSwitch(state) else leaveScreen()
+                        if (data?.locked == true) {
+                            _uiState.update { it.copy(appSwitchCount = data.appSwitchCount, isLeaving = false) }
+                            lockOutOnAppSwitch(state)
+                        } else {
+                            left = true
+                        }
                     }
 
-                    // Leaving unreported would make airplane mode a free way out.
-                    is Resource.Error -> if (!handleIfAttemptUnreachable(result.message)) {
-                        _effect.trySend(
-                            ExamRunnerEffect.ShowLeaveFailed(
-                                "Gagal keluar dari ujian. Periksa koneksi internet lalu coba lagi.",
-                            ),
+                    // Any refusal (closed attempt, dead session) is not the student's doing.
+                    is Resource.Error -> when {
+                        handleIfAttemptUnreachable(result.message) -> Unit
+                        result.isOffline && state.integrityActive -> _effect.trySend(
+                            ExamRunnerEffect.ShowLeaveFailed(backOutFailedMessage("ujian")),
                         )
+                        else -> left = true
                     }
 
-                    else -> Unit
+                    else -> left = true
                 }
             } finally {
-                isReportingAppSwitch = false
-                _uiState.update { it.copy(isLeaving = false) }
+                isReportingBackOut = false
+                if (left) leaveScreen() else stayAfterBackOut()
             }
         }
     }
 
+    private fun stayAfterBackOut() {
+        _uiState.update { it.copy(isLeaving = false) }
+        val state = _uiState.value
+        when {
+            !state.isLive -> Unit
+            missedLeave -> {
+                missedLeave = false
+                reportLeave(state)
+            }
+            isInForeground -> requestLockTask()
+        }
+    }
+
+    // isLeaving stays set so the dialog holds its text until the runner is gone.
     private fun leaveScreen() {
         leavingScreen = true
         _effect.trySend(ExamRunnerEffect.Leave)
+    }
+
+    // A lock or an unreachable attempt in the meantime has already routed the student away.
+    private fun resumeLeave() {
+        leaveAfterReport = false
+        _uiState.update { it.copy(isLeaving = false) }
+        val state = _uiState.value
+        if (!state.isAppSwitchLocked && !state.attemptUnreachable) leave()
     }
 
     private fun lockOutOnAppSwitch(state: ExamRunnerUiState) {
@@ -551,10 +605,11 @@ class ExamRunnerViewModel(
         _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId, locked = true))
     }
 
+    // No re-pin while a report is in flight: it may yet lock the attempt, or the student is leaving.
     fun onAppForegrounded() {
         isInForeground = true
         appLeaveGate.onReturn()
-        if (!isReportingAppSwitch) requestLockTask()
+        if (!isReportingAppSwitch && !isReportingBackOut) requestLockTask()
     }
 
     private fun requestLockTask() {

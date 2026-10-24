@@ -282,6 +282,18 @@ class CbtRepositoryImplTest {
      * stale frame or position resent late is worse than the next tick's fresh one — but the
      * assertion is the same for all of them, so they are pinned as one table.
      */
+    /** Only a dropped connection keeps a back-out on the attempt (SG-273); a refusal never does. */
+    @Test
+    fun `an app-switch report flags a dropped connection as offline, and a refusal as not`() = runTest {
+        coEvery { api.reportAppSwitch(any()) } throws IOException("offline")
+        val offline = repository.reportAppSwitch("attempt-1") as Resource.Error
+        assertEquals(CbtErrors.CONNECTION_ERROR, offline.message)
+        assertTrue(offline.isOffline)
+
+        coEvery { api.reportAppSwitch(any()) } returns httpError(400, BARE_404_BODY)
+        assertFalse((repository.reportAppSwitch("attempt-1") as Resource.Error).isOffline)
+    }
+
     @Test
     fun `the eight non-retrying calls reach the API exactly once, even on an IOException`() = runTest {
         coEvery { api.startExamAttempt(any(), any()) } throws IOException("offline")
