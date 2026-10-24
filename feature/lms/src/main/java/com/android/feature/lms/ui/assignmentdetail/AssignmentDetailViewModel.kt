@@ -259,7 +259,9 @@ class AssignmentDetailViewModel(
             fail(result.message ?: "Gagal menyiapkan pengumpulan")
             return null
         }
-        applySubmission(draft, keepDraft = true)
+        // On a group assignment a teammate may have started it since the load, so the reply can
+        // already hold their answer: show it unless the student has typed over it.
+        applySubmission(draft, keepDraft = _uiState.value.answerDraft != syncedAnswer)
         return draft.id
     }
 

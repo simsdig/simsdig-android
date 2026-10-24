@@ -2,12 +2,14 @@ package com.android.feature.lms.ui.assignmentdetail
 
 import com.android.feature.lms.LONG_PAST
 import com.android.feature.lms.assignmentDetail
+import com.android.feature.lms.assignmentGroup
 import com.android.feature.lms.attachment
 import com.android.feature.lms.domain.model.SubmissionFileType
 import com.android.feature.lms.domain.model.SubmissionStatus
 import com.android.feature.lms.submission
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -338,6 +340,74 @@ class AssignmentDetailUiStateTest {
         )
 
         assertEquals(listOf("jawaban-1"), state.attachments.map { it.id })
+    }
+
+    // ---- group assignments ----
+
+    @Test
+    fun `an individual assignment keeps its own work section and shows no group`() {
+        val state = AssignmentDetailUiState(assignment = assignmentDetail(submission = submission()))
+
+        assertNull(state.group)
+        assertFalse(state.showsGroupSection)
+        assertEquals("Pekerjaan Saya", state.workSectionTitle)
+    }
+
+    /** A failed roster read must not tell a grouped student they are in no group. */
+    @Test
+    fun `a group assignment whose roster row did not load shows no group section`() {
+        val state = AssignmentDetailUiState(
+            assignment = assignmentDetail(submission = submission(), groupSetName = "Kelompok Proyek", hasOwnRosterRow = false),
+        )
+
+        assertFalse(state.assignment!!.isWorkingAlone)
+        assertFalse(state.showsGroupSection)
+    }
+
+    @Test
+    fun `a group assignment nobody started shows the group the roster names`() {
+        val state = AssignmentDetailUiState(
+            assignment = assignmentDetail(submission = null, groupSetName = "Kelompok Proyek", group = assignmentGroup()),
+        )
+
+        assertEquals("group-1", state.group?.id)
+        assertEquals("Pekerjaan Kelompok", state.workSectionTitle)
+        assertTrue("a group's shared work is edited like a student's own", state.isEditable)
+    }
+
+    /** Once handed in, the submission lists who it credits, which a later move does not change. */
+    @Test
+    fun `the submission's own group wins over the roster's`() {
+        val state = AssignmentDetailUiState(
+            assignment = assignmentDetail(
+                groupSetName = "Kelompok Proyek",
+                group = assignmentGroup(memberNames = listOf("Ani", "Budi", "Citra")),
+                submission = submission(
+                    status = SubmissionStatus.SUBMITTED,
+                    group = assignmentGroup(memberNames = listOf("Ani", "Budi")),
+                ),
+            ),
+        )
+
+        assertEquals(listOf("Ani", "Budi"), state.group?.members?.map { it.name })
+    }
+
+    @Test
+    fun `a member in no group of the set keeps the individual flow`() {
+        val state = AssignmentDetailUiState(
+            assignment = assignmentDetail(
+                submission = submission(),
+                groupSetName = "Kelompok Proyek",
+                group = null,
+                hasOwnRosterRow = true,
+            ),
+        )
+
+        assertNull(state.group)
+        assertTrue(state.assignment!!.isWorkingAlone)
+        assertTrue(state.showsGroupSection)
+        assertEquals("Pekerjaan Saya", state.workSectionTitle)
+        assertTrue(state.isEditable)
     }
 
     private companion object {

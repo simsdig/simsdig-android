@@ -159,6 +159,44 @@ class AssignmentDetailViewModelTest {
         assertEquals(1, repository.calls.count { it == "saveSubmissionText" })
     }
 
+    /** On a group assignment the draft the server returns can be a teammate's, started after the load. */
+    @Test
+    fun `a draft a teammate already started shows their answer when the student has typed nothing`() = runTest {
+        repository.assignmentDetailAnswer = { Resource.Success(assignmentDetail(submission = null)) }
+        repository.createDraftAnswer = {
+            Resource.Success(submission(textContent = "Jawaban teman", attachments = listOf(attachment(id = "theirs"))))
+        }
+        val vm = viewModel()
+        vm.load("assignment-1")
+        advanceUntilIdle()
+
+        vm.pickFile(ByteArray(8), "jawaban.jpg", "image/jpg")
+        advanceUntilIdle()
+
+        assertEquals("Jawaban teman", vm.uiState.value.answerDraft)
+        assertEquals(listOf("theirs", "attachment-1"), vm.uiState.value.attachments.map { it.id })
+        assertEquals(
+            "nothing was typed, so nothing is written over their text",
+            0,
+            repository.calls.count { it == "saveSubmissionText" },
+        )
+    }
+
+    @Test
+    fun `typing that created the draft is kept over a teammate's answer`() = runTest {
+        repository.assignmentDetailAnswer = { Resource.Success(assignmentDetail(submission = null)) }
+        repository.createDraftAnswer = { Resource.Success(submission(textContent = "Jawaban teman")) }
+        val vm = viewModel()
+        vm.load("assignment-1")
+        advanceUntilIdle()
+
+        vm.onAnswerChange("Jawaban saya")
+        advanceUntilIdle()
+
+        assertEquals("Jawaban saya", vm.uiState.value.answerDraft)
+        assertEquals(1, repository.calls.count { it == "saveSubmissionText" })
+    }
+
     // ---- the autosave debounce ----
 
     @Test

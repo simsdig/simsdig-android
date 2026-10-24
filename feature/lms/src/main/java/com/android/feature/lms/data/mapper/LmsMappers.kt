@@ -3,6 +3,7 @@ package com.android.feature.lms.data.mapper
 import com.android.core.common.Constant
 import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
 import com.android.feature.lms.data.remote.dto.AssignmentDto
+import com.android.feature.lms.data.remote.dto.AssignmentGroupDto
 import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
 import com.android.feature.lms.data.remote.dto.AttachmentDto
 import com.android.feature.lms.data.remote.dto.CourseDto
@@ -12,9 +13,11 @@ import com.android.feature.lms.data.remote.dto.SubmissionSummaryDto
 import com.android.feature.lms.data.remote.dto.TopicDto
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
+import com.android.feature.lms.domain.model.AssignmentGroup
 import com.android.feature.lms.domain.model.AttachmentKind
 import com.android.feature.lms.domain.model.ClassworkKind
 import com.android.feature.lms.domain.model.Course
+import com.android.feature.lms.domain.model.GroupMember
 import com.android.feature.lms.domain.model.LmsAttachment
 import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.MaterialDetail
@@ -130,6 +133,7 @@ fun AssignmentDetailDto.toDomain(): AssignmentDetail = AssignmentDetail(
     allowLate = allowLate ?: false,
     attachments = attachments?.map { it.toDomain() }.orEmpty(),
     submission = (mySubmission ?: submission)?.toDomain(),
+    groupSetName = groupSet?.let { it.name.orEmpty() },
 )
 
 fun SubmissionSummaryDto.toDomain(): Submission = Submission(
@@ -147,4 +151,18 @@ fun AssignmentSubmissionDto.toDomain(): Submission = Submission(
     textContent = textContent?.takeIf { it.isNotBlank() },
     feedback = feedback?.takeIf { it.isNotBlank() },
     attachments = attachments?.map { it.toDomain() }.orEmpty(),
+    group = group?.toDomain(),
+    submittedByName = submittedBy?.name?.takeIf { it.isNotBlank() },
+)
+
+fun AssignmentGroupDto.toDomain(): AssignmentGroup = AssignmentGroup(
+    id = id.orEmpty(),
+    name = name.orEmpty(),
+    members = members.orEmpty().map { member ->
+        GroupMember(
+            id = member.id.orEmpty(),
+            name = member.name.orEmpty(),
+            imageUrl = member.image?.takeIf { it.isNotBlank() }?.let { Constant.getAssetUrl(it) } ?: "",
+        )
+    },
 )

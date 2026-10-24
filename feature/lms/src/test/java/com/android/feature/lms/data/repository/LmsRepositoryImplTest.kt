@@ -5,12 +5,14 @@ import com.android.core.common.Resource
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.assignmentDetailDto
 import com.android.feature.lms.assignmentDto
+import com.android.feature.lms.assignmentGroupDto
 import com.android.feature.lms.assignmentSubmissionDto
 import com.android.feature.lms.attachmentDto
 import com.android.feature.lms.courseDto
 import com.android.feature.lms.data.remote.LmsApiService
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
 import com.android.feature.lms.data.remote.dto.AssignmentRosterEntryDto
+import com.android.feature.lms.data.remote.dto.CourseOwnerDto
 import com.android.feature.lms.data.remote.dto.LmsListResponse
 import com.android.feature.lms.data.remote.dto.LmsObjectResponse
 import com.android.feature.lms.data.remote.dto.PresignedResponseDto
@@ -26,6 +28,7 @@ import com.android.feature.lms.domain.model.ReorderClassworkEntry
 import com.android.feature.lms.domain.model.SubmissionStatus
 import com.android.feature.lms.errorEnvelope
 import com.android.feature.lms.errorResponse
+import com.android.feature.lms.groupSetDto
 import com.android.feature.lms.materialDto
 import com.android.feature.lms.quizAttemptDetailDto
 import com.android.feature.lms.quizAttemptDto
@@ -221,6 +224,108 @@ class LmsRepositoryImplTest {
 
         assertNull(repository.getAssignmentDetail("assignment-1").success().submission)
         coVerify(exactly = 0) { api.getAssignmentSubmissions(any()) }
+    }
+
+    @Test
+    fun `an individual assignment carries no group`() = runTest {
+        coEvery { api.getAssignmentDetail("assignment-1") } returns Response.success(
+            LmsObjectResponse(result = assignmentDetailDto(mySubmission = submissionSummaryDto())),
+        )
+        coEvery { api.getAssignmentSubmissions("assignment-1") } returns Response.success(
+            LmsListResponse(result = listOf(AssignmentRosterEntryDto(submission = assignmentSubmissionDto()))),
+        )
+
+        val detail = repository.getAssignmentDetail("assignment-1").success()
+
+        assertEquals(false, detail.isGroupAssignment)
+        assertNull(detail.ownGroup)
+        assertEquals(false, detail.isWorkingAlone)
+    }
+
+    /** Only the roster row names the group, so it is read even though nothing is there to merge. */
+    @Test
+    fun `a group assignment nobody has started still reads the caller's group`() = runTest {
+        coEvery { api.getAssignmentDetail("assignment-1") } returns Response.success(
+            LmsObjectResponse(result = assignmentDetailDto(mySubmission = null, groupSet = groupSetDto())),
+        )
+        coEvery { api.getAssignmentSubmissions("assignment-1") } returns Response.success(
+            LmsListResponse(result = listOf(AssignmentRosterEntryDto(group = assignmentGroupDto(), submission = null))),
+        )
+
+        val detail = repository.getAssignmentDetail("assignment-1").success()
+
+        assertNull(detail.submission)
+        assertEquals("Kelompok Proyek", detail.groupSetName)
+        assertEquals("Kelompok 1", detail.ownGroup?.name)
+        assertEquals(listOf("Ani", "Budi"), detail.ownGroup?.members?.map { it.name })
+        assertEquals(false, detail.isWorkingAlone)
+    }
+
+    @Test
+    fun `a group assignment loads the shared submission with who handed it in`() = runTest {
+        coEvery { api.getAssignmentDetail("assignment-1") } returns Response.success(
+            LmsObjectResponse(
+                result = assignmentDetailDto(
+                    mySubmission = submissionSummaryDto(status = "GRADED", score = 85.0),
+                    groupSet = groupSetDto(),
+                ),
+            ),
+        )
+        coEvery { api.getAssignmentSubmissions("assignment-1") } returns Response.success(
+            LmsListResponse(
+                result = listOf(
+                    AssignmentRosterEntryDto(
+                        group = assignmentGroupDto(),
+                        submission = assignmentSubmissionDto(
+                            status = "GRADED",
+                            score = 85.0,
+                            feedback = "Kerja sama yang bagus",
+                            group = assignmentGroupDto(),
+                            submittedBy = CourseOwnerDto(id = "student-a", name = "Ani"),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        val submission = repository.getAssignmentDetail("assignment-1").success().submission!!
+
+        assertEquals(85.0, submission.grade)
+        assertEquals("Kerja sama yang bagus", submission.feedback)
+        assertEquals("Ani", submission.submittedByName)
+        assertEquals("group-1", submission.group?.id)
+        assertEquals(listOf("attachment-1"), submission.attachments.map { it.id })
+    }
+
+    @Test
+    fun `a failed roster read on a group assignment does not read as working alone`() = runTest {
+        coEvery { api.getAssignmentDetail("assignment-1") } returns Response.success(
+            LmsObjectResponse(result = assignmentDetailDto(mySubmission = null, groupSet = groupSetDto())),
+        )
+        coEvery { api.getAssignmentSubmissions("assignment-1") } returns errorResponse(500, "")
+
+        val detail = repository.getAssignmentDetail("assignment-1").success()
+
+        assertEquals(true, detail.isGroupAssignment)
+        assertNull(detail.ownGroup)
+        assertEquals(false, detail.isWorkingAlone)
+    }
+
+    @Test
+    fun `a member in no group of the set works alone`() = runTest {
+        coEvery { api.getAssignmentDetail("assignment-1") } returns Response.success(
+            LmsObjectResponse(result = assignmentDetailDto(mySubmission = submissionSummaryDto(), groupSet = groupSetDto())),
+        )
+        coEvery { api.getAssignmentSubmissions("assignment-1") } returns Response.success(
+            LmsListResponse(result = listOf(AssignmentRosterEntryDto(group = null, submission = assignmentSubmissionDto()))),
+        )
+
+        val detail = repository.getAssignmentDetail("assignment-1").success()
+
+        assertEquals(true, detail.isGroupAssignment)
+        assertNull(detail.ownGroup)
+        assertEquals(true, detail.isWorkingAlone)
+        assertEquals("submission-1", detail.submission?.id)
     }
 
     // ---- resume vs start ----
