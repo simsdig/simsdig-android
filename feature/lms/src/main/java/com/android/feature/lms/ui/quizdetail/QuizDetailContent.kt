@@ -45,6 +45,7 @@ import com.android.feature.lms.domain.model.Quiz
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.QuizAttemptSummary
 import com.android.feature.lms.domain.model.QuizStatus
+import com.android.feature.lms.ui.components.CourseGroupSection
 import com.android.feature.lms.ui.components.HtmlText
 import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
@@ -123,9 +124,18 @@ fun QuizDetailContent(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     QuizHeader(quiz)
-                    QuizFactsCard(quiz = quiz, attemptCount = uiState.attemptCountLabel)
+                    QuizFactsCard(quiz = quiz, attemptCount = uiState.attemptCountFact)
                     if (uiState.strictRules.isNotEmpty()) StrictModeCard(uiState.strictRules)
                     quiz.descriptionHtml?.let { InstructionCard(it) }
+                    if (uiState.showsGroupSection) {
+                        CourseGroupSection(
+                            groupName = quiz.myGroup?.name,
+                            members = quiz.myGroup?.members.orEmpty(),
+                            note = "Satu anggota mengerjakan kuis untuk kelompok, " +
+                                "dan nilainya berlaku untuk semua anggota kelompok.",
+                            notInGroupText = "Kamu belum masuk kelompok, jadi kuis ini kamu kerjakan sendiri.",
+                        )
+                    }
                     if (uiState.isStudent) {
                         AttemptsSection(
                             uiState = uiState,
@@ -142,9 +152,6 @@ fun QuizDetailContent(
         }
     }
 }
-
-private val QuizDetailUiState.attemptCountLabel: Int?
-    get() = if (!isStudent) null else if (attemptsLoaded) attempts.size else quiz?.myAttemptCount
 
 @Composable
 private fun QuizHeader(quiz: Quiz) {
@@ -191,7 +198,7 @@ private fun QuizStatusChip(status: QuizStatus, isLocked: Boolean) {
 }
 
 @Composable
-private fun QuizFactsCard(quiz: Quiz, attemptCount: Int?) {
+private fun QuizFactsCard(quiz: Quiz, attemptCount: Pair<String, Int>?) {
     val facts = buildList {
         quiz.dueAt?.takeIf { it.isNotBlank() }?.let { add("Tenggat" to formatDateTime(it)) }
         quiz.openAt?.takeIf { it.isNotBlank() }?.let { add("Dibuka" to formatDateTime(it)) }
@@ -200,7 +207,7 @@ private fun QuizFactsCard(quiz: Quiz, attemptCount: Int?) {
         add("Total poin" to quiz.totalPoints.toString())
         quiz.passingScore?.let { add("Nilai lulus" to it.toString()) }
         add("Maks. percobaan" to quiz.maxAttempts.toString())
-        attemptCount?.let { add("Percobaan saya" to it.toString()) }
+        attemptCount?.let { (label, count) -> add(label to count.toString()) }
     }
 
     LmsCard(modifier = Modifier.fillMaxWidth()) {
@@ -321,7 +328,7 @@ private fun AttemptsSection(
     onRetry: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionTitle("Percobaan Saya")
+        SectionTitle(uiState.attemptsTitle)
 
         uiState.statusNotice?.let { NoticeBanner(it) }
 
@@ -336,7 +343,7 @@ private fun AttemptsSection(
             uiState.attemptsError != null -> LmsErrorState(message = uiState.attemptsError, onRetry = onRetry)
 
             uiState.attempts.isEmpty() -> Text(
-                text = "Kamu belum mengerjakan kuis ini.",
+                text = uiState.emptyAttemptsText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -349,6 +356,8 @@ private fun AttemptsSection(
                 )
             }
         }
+
+        uiState.teammateNotice?.let { NoticeBanner(it) }
 
         if (uiState.canStart) {
             Button(onClick = onStart, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -365,6 +374,8 @@ private fun AttemptRow(
     onOpen: () -> Unit,
 ) {
     val isOpen = attempt.status == QuizAttemptStatus.IN_PROGRESS
+    // A teammate's live attempt has neither: it is theirs to continue and has no result yet.
+    val canOpen = if (isOpen) attempt.isOwn else showResults
     LmsCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -388,6 +399,13 @@ private fun AttemptRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                attempt.startedByName?.let {
+                    Text(
+                        text = "Dikerjakan oleh $it",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 attempt.submittedAt?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         text = "Dikumpulkan ${formatDateTime(it)}",
@@ -396,7 +414,7 @@ private fun AttemptRow(
                     )
                 }
             }
-            if (isOpen || showResults) {
+            if (canOpen) {
                 OutlinedButton(onClick = onOpen) {
                     Text(if (isOpen) "Lanjutkan" else "Lihat")
                 }

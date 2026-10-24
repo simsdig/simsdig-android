@@ -19,6 +19,7 @@ import com.android.feature.lms.data.remote.dto.PresignedResponseDto
 import com.android.feature.lms.data.remote.dto.PresignedResultDto
 import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
 import com.android.feature.lms.data.remote.dto.QuizLastAttemptDto
+import com.android.feature.lms.data.remote.dto.QuizPersonDto
 import com.android.feature.lms.data.remote.dto.QuizStartRequestDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
 import com.android.feature.lms.data.remote.dto.TopicDto
@@ -406,6 +407,111 @@ class LmsRepositoryImplTest {
         assertEquals("Data tidak ditemukan", repository.startOrResumeQuizAttempt("quiz-1").error().message)
         coVerify(exactly = 0) { api.startQuizAttempt(any(), any()) }
         coVerify(exactly = 0) { api.getQuizAttempt(any()) }
+    }
+
+    // ---- group quizzes (SG-264) ----
+
+    /**
+     * `myLastAttempt` on a group quiz can be a teammate's live attempt, which the server opens to its
+     * starter only. Reading it would answer a bare 403 and starting would answer the 409; the attempt
+     * list says it is theirs, so the student is told who is working instead.
+     */
+    @Test
+    fun `a teammate's live group attempt is neither opened nor started over`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
+            LmsObjectResponse(
+                result = quizDto(
+                    groupSet = groupSetDto(),
+                    myLastAttempt = QuizLastAttemptDto(id = "attempt-9", status = "IN_PROGRESS"),
+                ),
+            ),
+        )
+        coEvery { api.getQuizAttempts("quiz-1") } returns Response.success(
+            LmsListResponse(
+                result = listOf(
+                    quizAttemptDto(
+                        id = "attempt-9",
+                        status = "IN_PROGRESS",
+                        startedBy = QuizPersonDto(name = "Ani"),
+                        isOwn = false,
+                    ),
+                ),
+            ),
+        )
+
+        val message = repository.startOrResumeQuizAttempt("quiz-1").error().message.orEmpty()
+
+        assertTrue(message, message.startsWith("Kuis ini sedang dikerjakan oleh Ani."))
+        coVerify(exactly = 0) { api.getQuizAttempt(any()) }
+        coVerify(exactly = 0) { api.startQuizAttempt(any(), any()) }
+    }
+
+    @Test
+    fun `the starter's own live group attempt is resumed`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(groupSet = groupSetDto())))
+        coEvery { api.getQuizAttempts("quiz-1") } returns Response.success(
+            LmsListResponse(result = listOf(quizAttemptDto(id = "attempt-9", status = "IN_PROGRESS", isOwn = true))),
+        )
+        coEvery { api.getQuizAttempt("attempt-9") } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto(id = "attempt-9")))
+
+        assertEquals("attempt-9", repository.startOrResumeQuizAttempt("quiz-1").success().id)
+        coVerify(exactly = 0) { api.startQuizAttempt(any(), any()) }
+    }
+
+    @Test
+    fun `a group quiz with only handed-in attempts starts the group's next one`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(groupSet = groupSetDto())))
+        coEvery { api.getQuizAttempts("quiz-1") } returns Response.success(
+            LmsListResponse(result = listOf(quizAttemptDto(id = "attempt-1", status = "GRADED", isOwn = false))),
+        )
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto(id = "attempt-2")))
+
+        assertEquals("attempt-2", repository.startOrResumeQuizAttempt("quiz-1").success().id)
+        coVerify(exactly = 0) { api.getQuizAttempt(any()) }
+    }
+
+    /** A teammate who started after this screen loaded: the server's sentence names them. */
+    @Test
+    fun `a group start refused because a teammate is working shows the server's sentence`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(groupSet = groupSetDto())))
+        coEvery { api.getQuizAttempts("quiz-1") } returns Response.success(LmsListResponse(result = emptyList()))
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
+            errorResponse(409, errorEnvelope(code = "E-370032", message = "Kuis sedang dikerjakan oleh Ani"))
+
+        assertEquals(
+            "Kuis sedang dikerjakan oleh Ani (quiz/start E-370032 409)",
+            repository.startOrResumeQuizAttempt("quiz-1").error().message,
+        )
+    }
+
+    @Test
+    fun `a group quiz whose attempt list cannot be read is not started`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(groupSet = groupSetDto())))
+        coEvery { api.getQuizAttempts("quiz-1") } returns errorResponse(500, "")
+
+        repository.startOrResumeQuizAttempt("quiz-1").error()
+
+        coVerify(exactly = 0) { api.startQuizAttempt(any(), any()) }
+        coVerify(exactly = 0) { api.getQuizAttempt(any()) }
+    }
+
+    /** "An individual quiz works exactly as before": no extra read on the way to a start. */
+    @Test
+    fun `an individual quiz never reads the attempt list to start`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(myLastAttempt = null)))
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto()))
+
+        repository.startOrResumeQuizAttempt("quiz-1").success()
+
+        coVerify(exactly = 0) { api.getQuizAttempts(any()) }
     }
 
     // ---- attempts list, autosave, submit ----

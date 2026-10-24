@@ -56,6 +56,7 @@ import com.android.core.designsystem.theme.Warning
 import com.android.feature.lms.domain.model.AssignmentDetail
 import com.android.feature.lms.domain.model.SubmissionFileType
 import com.android.feature.lms.domain.model.SubmissionStatus
+import com.android.feature.lms.ui.components.CourseGroupSection
 import com.android.feature.lms.ui.components.HtmlText
 import com.android.feature.lms.ui.components.LmsAttachmentList
 import com.android.feature.lms.ui.components.LmsAttachmentStyle
@@ -201,7 +202,12 @@ private fun AssignmentBody(
         }
 
         if (uiState.showsGroupSection) {
-            AssignmentGroupSection(group = uiState.group)
+            CourseGroupSection(
+                groupName = uiState.group?.name,
+                members = uiState.group?.members.orEmpty(),
+                note = "Semua anggota mengerjakan, mengumpulkan dan menerima nilai yang sama.",
+                notInGroupText = "Kamu belum masuk kelompok, jadi tugas ini kamu kerjakan sendiri.",
+            )
         }
 
         SectionContainer(title = uiState.workSectionTitle) {

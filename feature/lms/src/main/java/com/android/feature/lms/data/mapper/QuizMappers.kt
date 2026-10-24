@@ -7,12 +7,15 @@ import com.android.feature.lms.data.remote.dto.QuizAttemptDetailDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptQuizDto
 import com.android.feature.lms.data.remote.dto.QuizDto
+import com.android.feature.lms.data.remote.dto.QuizGroupDto
 import com.android.feature.lms.data.remote.dto.QuizLastAttemptDto
+import com.android.feature.lms.domain.model.GroupMember
 import com.android.feature.lms.domain.model.Quiz
 import com.android.feature.lms.domain.model.QuizAttemptDetail
 import com.android.feature.lms.domain.model.QuizAttemptQuizRef
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.QuizAttemptSummary
+import com.android.feature.lms.domain.model.QuizGroup
 import com.android.feature.lms.domain.model.QuizLastAttempt
 import com.android.feature.lms.domain.model.QuizStatus
 
@@ -44,13 +47,27 @@ fun QuizDto.toDomainOrNull(): Quiz? {
         enforceIntegrity = enforceIntegrity ?: false,
         appSwitchLimit = appSwitchLimit ?: 0,
         isStrict = isStrict ?: false,
+        groupSetName = groupSet?.let { it.name.orEmpty() },
+        myGroup = myGroup?.toDomain(),
+        usedAttemptCount = usedAttemptCount,
     )
 }
 
 private fun QuizLastAttemptDto.toDomainOrNull(): QuizLastAttempt? {
     val attemptId = id ?: return null
-    return QuizLastAttempt(id = attemptId, status = QuizAttemptStatus.fromString(status), totalScore = totalScore)
+    return QuizLastAttempt(
+        id = attemptId,
+        status = QuizAttemptStatus.fromString(status),
+        totalScore = totalScore,
+        startedByName = startedBy?.name?.takeIf { it.isNotBlank() },
+    )
 }
+
+private fun QuizGroupDto.toDomain(): QuizGroup = QuizGroup(
+    id = id.orEmpty(),
+    name = name.orEmpty(),
+    members = members.orEmpty().map { GroupMember(id = it.id.orEmpty(), name = it.name.orEmpty(), imageUrl = "") },
+)
 
 // An unknown status stays UNKNOWN, not dropped: the server counts the row toward the attempt limit.
 fun QuizAttemptDto.toDomainOrNull(): QuizAttemptSummary? {
@@ -64,6 +81,9 @@ fun QuizAttemptDto.toDomainOrNull(): QuizAttemptSummary? {
         submittedAt = submittedAt,
         totalScore = totalScore,
         appSwitchCount = appSwitchCount ?: 0,
+        startedByName = startedBy?.name?.takeIf { it.isNotBlank() },
+        // A backend before SG-251 lists only the caller's own attempts.
+        isOwn = isOwn ?: true,
     )
 }
 

@@ -113,6 +113,8 @@ class QuizDetailViewModel(
 
     fun openAttempt(attemptId: String) {
         val attempt = _uiState.value.attempts.firstOrNull { it.id == attemptId }
+        // The server opens a live group attempt to its starter only.
+        if (attempt?.status == QuizAttemptStatus.IN_PROGRESS && !attempt.isOwn) return
         if (attempt?.status == QuizAttemptStatus.IN_PROGRESS) {
             _effect.trySend(QuizDetailEffect.NavigateToTaking(quizId))
         } else {

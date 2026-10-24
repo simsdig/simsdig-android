@@ -26,6 +26,7 @@ import com.android.feature.lms.data.remote.dto.QuizAttemptDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptQuizDto
 import com.android.feature.lms.data.remote.dto.QuizDto
 import com.android.feature.lms.data.remote.dto.QuizLastAttemptDto
+import com.android.feature.lms.data.remote.dto.QuizPersonDto
 import com.android.feature.lms.data.remote.dto.SubmissionSummaryDto
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
@@ -43,6 +44,7 @@ import com.android.feature.lms.domain.model.QuizAttemptDetail
 import com.android.feature.lms.domain.model.QuizAttemptQuizRef
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.QuizAttemptSummary
+import com.android.feature.lms.domain.model.QuizGroup
 import com.android.feature.lms.domain.model.QuizLastAttempt
 import com.android.feature.lms.domain.model.QuizStatus
 import com.android.feature.lms.domain.model.ReorderClassworkEntry
@@ -343,6 +345,7 @@ fun quizDto(
     durationMinutes: Int? = 30,
     maxAttempts: Int? = 2,
     myLastAttempt: QuizLastAttemptDto? = null,
+    groupSet: GroupSetDto? = null,
 ) = QuizDto(
     id = id,
     courseId = courseId,
@@ -352,6 +355,7 @@ fun quizDto(
     durationMinutes = durationMinutes,
     maxAttempts = maxAttempts,
     myLastAttempt = myLastAttempt,
+    groupSet = groupSet,
 )
 
 fun quizAttemptDto(
@@ -362,6 +366,8 @@ fun quizAttemptDto(
     startedAt: String? = "2026-08-01T07:00:00Z",
     submittedAt: String? = "2026-08-01T07:20:00Z",
     totalScore: Int? = 80,
+    startedBy: QuizPersonDto? = null,
+    isOwn: Boolean? = null,
 ) = QuizAttemptDto(
     id = id,
     quizId = quizId,
@@ -370,6 +376,8 @@ fun quizAttemptDto(
     startedAt = startedAt,
     submittedAt = submittedAt,
     totalScore = totalScore,
+    startedBy = startedBy,
+    isOwn = isOwn,
 )
 
 fun quizAttemptDetailDto(
@@ -528,6 +536,9 @@ fun quiz(
     requiresPasscode: Boolean = false,
     enforceIntegrity: Boolean = false,
     appSwitchLimit: Int = 0,
+    groupSetName: String? = null,
+    myGroup: QuizGroup? = null,
+    usedAttemptCount: Int? = null,
 ) = Quiz(
     id = id,
     courseId = "course-1",
@@ -552,6 +563,28 @@ fun quiz(
     enforceIntegrity = enforceIntegrity,
     appSwitchLimit = appSwitchLimit,
     isStrict = requiresPasscode || enforceIntegrity,
+    groupSetName = groupSetName,
+    myGroup = myGroup,
+    usedAttemptCount = usedAttemptCount,
+)
+
+/** A group quiz as a student in "Kelompok 1" sees it, the group having used [usedAttemptCount]. */
+fun groupQuiz(maxAttempts: Int = 2, usedAttemptCount: Int = 0, inGroup: Boolean = true) = quiz(
+    maxAttempts = maxAttempts,
+    groupSetName = "Kelompok Proyek",
+    myGroup = if (inGroup) {
+        QuizGroup(
+            id = "group-1",
+            name = "Kelompok 1",
+            members = listOf(
+                GroupMember(id = "student-a", name = "Ani", imageUrl = ""),
+                GroupMember(id = "student-b", name = "Budi", imageUrl = ""),
+            ),
+        )
+    } else {
+        null
+    },
+    usedAttemptCount = usedAttemptCount,
 )
 
 /** The SG-245 "Ketat" preset as a student sees it: a code, integrity with 3 leaves, 1 attempt. */
@@ -571,6 +604,8 @@ fun quizAttemptSummary(
     attemptNumber: Int = 1,
     status: QuizAttemptStatus = QuizAttemptStatus.SUBMITTED,
     totalScore: Int? = 80,
+    startedByName: String? = null,
+    isOwn: Boolean = true,
 ) = QuizAttemptSummary(
     id = id,
     quizId = "quiz-1",
@@ -579,6 +614,8 @@ fun quizAttemptSummary(
     startedAt = "2026-08-01T07:00:00Z",
     submittedAt = "2026-08-01T07:20:00Z",
     totalScore = totalScore,
+    startedByName = startedByName,
+    isOwn = isOwn,
 )
 
 fun quizRef(

@@ -176,6 +176,40 @@ class QuizDetailViewModelTest {
         assertEquals(listOf(QuizDetailEffect.NavigateToTaking("quiz-1")), effects)
     }
 
+    /** A teammate's live group attempt opens to its starter only; the server refuses everyone else. */
+    @Test
+    fun `a teammate's in-progress group attempt opens nothing`() = runTest {
+        repository.quizAttemptsAnswer = {
+            Resource.Success(
+                listOf(quizAttemptSummary(id = "attempt-9", status = QuizAttemptStatus.IN_PROGRESS, isOwn = false)),
+            )
+        }
+        val vm = loaded()
+        val effects = record(vm.effect)
+
+        vm.openAttempt("attempt-9")
+        advanceUntilIdle()
+
+        assertTrue(effects.isEmpty())
+    }
+
+    /** After the group submits, a credited teammate opens the group's result like their own. */
+    @Test
+    fun `a teammate's handed-in group attempt is opened as its result`() = runTest {
+        repository.quizAttemptsAnswer = {
+            Resource.Success(
+                listOf(quizAttemptSummary(id = "attempt-9", status = QuizAttemptStatus.GRADED, isOwn = false)),
+            )
+        }
+        val vm = loaded()
+        val effects = record(vm.effect)
+
+        vm.openAttempt("attempt-9")
+        advanceUntilIdle()
+
+        assertEquals(listOf(QuizDetailEffect.NavigateToAttemptResult("attempt-9")), effects)
+    }
+
     @Test
     fun `a finished attempt is opened as its own result`() = runTest {
         repository.quizAttemptsAnswer = {

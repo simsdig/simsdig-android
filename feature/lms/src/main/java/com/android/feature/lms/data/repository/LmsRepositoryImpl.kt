@@ -269,10 +269,29 @@ class LmsRepositoryImpl(
             if (!quizResponse.isSuccessful) {
                 emit(Resource.Error(httpError(quizResponse))); return@flow
             }
-            val lastAttempt = quizResponse.body()?.result?.toDomainOrNull()?.myLastAttempt
+            val quiz = quizResponse.body()?.result?.toDomainOrNull()
 
-            val response = if (lastAttempt != null && lastAttempt.status == QuizAttemptStatus.IN_PROGRESS) {
-                api.getQuizAttempt(lastAttempt.id)
+            val resumeId = if (quiz?.isGroupQuiz == true) {
+                // `myLastAttempt` can be a teammate's live attempt, which the server refuses to open
+                // to anyone but its starter; only the attempt list says whose it is.
+                val attemptsResponse = api.getQuizAttempts(quizId)
+                if (!attemptsResponse.isSuccessful) {
+                    emit(Resource.Error(httpError(attemptsResponse))); return@flow
+                }
+                val live = attemptsResponse.body()?.result.orEmpty()
+                    .mapNotNull { it.toDomainOrNull() }
+                    .filter { it.status == QuizAttemptStatus.IN_PROGRESS }
+                val own = live.firstOrNull { it.isOwn }
+                if (own == null && live.isNotEmpty()) {
+                    emit(Resource.Error(teammateWorking(live.first().startedByName))); return@flow
+                }
+                own?.id
+            } else {
+                quiz?.myLastAttempt?.takeIf { it.status == QuizAttemptStatus.IN_PROGRESS }?.id
+            }
+
+            val response = if (resumeId != null) {
+                api.getQuizAttempt(resumeId)
             } else {
                 api.startQuizAttempt(quizId, QuizStartRequestDto(passcode = passcode))
             }
@@ -465,6 +484,10 @@ class LmsRepositoryImpl(
         val raw = runCatching { response.errorBody()?.string() }.getOrNull()
         return ApiErrorEnvelope.parse(raw).displayMessage(httpError(response.code()))
     }
+
+    private fun teammateWorking(name: String?): String =
+        "Kuis ini sedang dikerjakan oleh ${name ?: "anggota kelompokmu"}. " +
+            "Nilainya berlaku untuk seluruh kelompok setelah dikumpulkan."
 
     private fun httpError(code: Int): String = when (code) {
         401 -> "Sesi telah berakhir, silakan login kembali"
