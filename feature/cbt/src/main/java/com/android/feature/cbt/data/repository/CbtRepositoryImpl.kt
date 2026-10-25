@@ -1,7 +1,9 @@
 package com.android.feature.cbt.data.repository
 
+import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.common.Resource
 import com.android.core.common.cache.SessionScopedValue
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.feature.cbt.data.mapper.ExamMappers
 import com.android.feature.cbt.data.remote.CbtApiService
 import com.android.feature.cbt.data.remote.dto.ExamAnswerDto
@@ -21,6 +23,7 @@ import com.android.feature.cbt.domain.model.ExamIntegrityViolationResult
 import com.android.feature.cbt.domain.repository.CbtRepository
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.coroutines.CancellationException
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -240,14 +243,20 @@ class CbtRepositoryImpl(
         }
     }
 
-    override suspend fun reportAppSwitch(attemptId: String): Resource<ExamAppSwitchResult> {
+    override suspend fun reportAppSwitch(attemptId: String, reportId: String): Resource<ExamAppSwitchResult> {
         return try {
-            val response = apiService.reportAppSwitch(attemptId)
+            val response = apiService.reportAppSwitch(attemptId, AppSwitchReportBody(reportId))
 
             if (!response.isSuccessful) {
-                val message = CbtErrors.appSwitchErrorMessage(response.code(), response.errorBody()?.string())
+                val raw = response.errorBody()?.string()
+                val message = CbtErrors.appSwitchErrorMessage(response.code(), raw)
                 discardAttemptIdCacheIfUnreachable(message)
-                return Resource.Error(message = message, isUnauthorized = response.code() == 401)
+                return Resource.Error(
+                    message = message,
+                    isUnauthorized = response.code() == 401,
+                    // A closed attempt is final wherever the exam reads it, a submit included, envelope or not.
+                    isRefused = ApiErrorEnvelope.isRefusal(response.code(), raw) || CbtErrors.isAttemptClosed(message),
+                )
             }
 
             val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
@@ -260,8 +269,12 @@ class CbtRepositoryImpl(
                 ?: return Resource.Error(CbtErrors.UNEXPECTED_ERROR)
 
             Resource.Success(result)
+        } catch (e: CancellationException) {
+            // Sent from viewModelScope: a popped screen must stop the report, not turn it into an error.
+            throw e
         } catch (e: IOException) {
-            Resource.Error(CbtErrors.CONNECTION_ERROR)
+            // Tells a back-out's failure on the student's line from one on Core's side (SG-273).
+            Resource.Error(CbtErrors.CONNECTION_ERROR, isOffline = true)
         } catch (e: HttpException) {
             Resource.Error(CbtErrors.SERVER_ERROR)
         } catch (e: Exception) {

@@ -1,6 +1,7 @@
 package com.android.feature.lms.data.repository
 
 import android.util.Log
+import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.assessment.data.toDomainOrNull
 import com.android.core.assessment.model.AppSwitchResult
 import com.android.core.common.Resource
@@ -351,18 +352,23 @@ class LmsRepositoryImpl(
         }
     }
 
-    override suspend fun reportQuizAppSwitch(attemptId: String): Resource<AppSwitchResult> = try {
-        val response = api.reportQuizAppSwitch(attemptId)
+    override suspend fun reportQuizAppSwitch(attemptId: String, reportId: String): Resource<AppSwitchResult> = try {
+        val response = api.reportQuizAppSwitch(attemptId, AppSwitchReportBody(reportId))
         if (response.isSuccessful) {
             response.body()?.result?.toDomainOrNull()?.let { Resource.Success(it) } ?: Resource.Error(ERR_PARSE)
         } else {
-            Resource.Error(stepError("quiz/app-switch", response, ERR_QUIZ_APP_SWITCH))
+            val raw = response.errorBody()?.string()
+            Resource.Error(
+                stepError("quiz/app-switch", response.code(), raw, ERR_QUIZ_APP_SWITCH),
+                isRefused = ApiErrorEnvelope.isRefusal(response.code(), raw),
+            )
         }
     } catch (e: CancellationException) {
         // Sent from viewModelScope: a popped screen must stop the report, not turn it into an error.
         throw e
     } catch (e: IOException) {
-        Resource.Error(ERR_CONNECTION)
+        // Tells a back-out's failure on the student's line from one on Core's side (SG-273).
+        Resource.Error(ERR_CONNECTION, isOffline = true)
     } catch (e: Exception) {
         Resource.Error(e.message ?: ERR_UNEXPECTED)
     }
@@ -449,9 +455,10 @@ class LmsRepositoryImpl(
 
     // `errors[0]` carries the specific code and message, so it wins over the top-level `message`.
     // A closed deadline becomes [LmsErrors.DEADLINE_CLOSED] so the screen can lock on it.
-    private fun stepError(step: String, response: Response<*>, fallback: String): String {
-        val httpCode = response.code()
-        val raw = response.errorBody()?.string()
+    private fun stepError(step: String, response: Response<*>, fallback: String): String =
+        stepError(step, response.code(), response.errorBody()?.string(), fallback)
+
+    private fun stepError(step: String, httpCode: Int, raw: String?, fallback: String): String {
         Log.e(TAG, "$step FAILED code=$httpCode body=$raw")
 
         val envelope = ApiErrorEnvelope.parse(raw)

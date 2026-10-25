@@ -1,5 +1,6 @@
 package com.android.feature.cbt.ui.examrunner
 
+import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.assessment.integrity.LockTaskTier
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamCameraMode
@@ -41,6 +42,8 @@ data class ExamRunnerUiState(
     val lockTaskRequest: Int = 0,
     val isMockLocationBlocked: Boolean = false,
     val integrityBlock: ExamIntegrityFinding? = null,
+    // Set while a confirmed back-out is under way, so the dialog keeps saying what was confirmed.
+    val leavingCost: BackOutCost? = null,
 ) {
     val currentQuestion: Question? get() = questions.getOrNull(currentIndex)
     val isUnscheduled: Boolean get() = !isLoading && error == null && deadline == null
@@ -50,6 +53,11 @@ data class ExamRunnerUiState(
     val canFinish: Boolean
         get() = !isSubmitting && !isSubmitted && !isAppSwitchLocked && !attemptUnreachable
     val integrityActive: Boolean get() = enforceIntegrity && !isLoading && error == null && !isLocked
+    /** Still being answered: leaves are reported and backing out asks first. */
+    val isLive: Boolean get() = !isLoading && error == null && !isLocked
+    val backOutCost: BackOutCost get() = BackOutCost.of(integrityActive, appSwitchLimit, appSwitchCount)
+    val isLeaving: Boolean get() = leavingCost != null
+    val leaveDialogCost: BackOutCost get() = leavingCost ?: backOutCost
     val answeredCount: Int get() = questions.count { answers[it.id]?.isAnswered(it) == true }
     val unansweredCount: Int get() = questions.size - answeredCount
     val timerFraction: Float? get() {
@@ -67,6 +75,12 @@ sealed interface ExamRunnerEffect {
         ExamRunnerEffect
 
     data class ShowAppSwitchWarning(val message: String) : ExamRunnerEffect
+
+    data object Leave : ExamRunnerEffect
+
+    data object ConfirmLeave : ExamRunnerEffect
+
+    data class ShowLeaveFailed(val message: String) : ExamRunnerEffect
 
     data class ShowIntegrityBlocked(val message: String) : ExamRunnerEffect
 

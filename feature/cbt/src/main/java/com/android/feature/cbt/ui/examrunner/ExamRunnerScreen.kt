@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.core.assessment.integrity.AppLeaveObserver
 import com.android.core.assessment.integrity.AssessmentLockdownEffect
+import com.android.core.assessment.integrity.dialogText
 import com.android.core.assessment.ui.SplitScreenGuard
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.components.toast.ToastManager
@@ -178,28 +179,58 @@ fun ExamRunnerScreen(
                             durationMs = 5000L,
                             vibrate = true,
                         )
+
+                    ExamRunnerEffect.Leave -> navController.popBackStack()
+
+                    ExamRunnerEffect.ConfirmLeave -> showExitConfirm = true
+
+                    is ExamRunnerEffect.ShowLeaveFailed ->
+                        ToastManager.showToast(message = effect.message, type = ToastType.ERROR)
                 }
             }
         }
 
-        val guardExit = !uiState.isLoading && uiState.error == null && !uiState.isLocked
+        val guardExit = uiState.isLive
         BackHandler(enabled = guardExit) { showExitConfirm = true }
+        // Popping would cancel the submit in flight.
+        BackHandler(enabled = uiState.isSubmitting) {}
 
-        if (showExitConfirm) {
+        // Stays up while a strict back-out is being reported (SG-273).
+        if (showExitConfirm || uiState.isLeaving) {
             AlertDialog(
-                onDismissRequest = { showExitConfirm = false },
+                onDismissRequest = { if (!uiState.isLeaving) showExitConfirm = false },
                 containerColor = BackgroundPaperLight,
                 shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS),
                 title = { DialogTitle("Keluar dari ujian?") },
-                text = { DialogBody("Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.") },
+                text = {
+                    DialogBody(
+                        uiState.leaveDialogCost.dialogText(
+                            noun = "ujian",
+                            freeText = "Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.",
+                        ),
+                    )
+                },
                 confirmButton = {
-                    TextButton(onClick = {
-                        showExitConfirm = false
-                        navController.popBackStack()
-                    }) { DialogAction(text = "Keluar", color = Error) }
+                    TextButton(
+                        onClick = {
+                            showExitConfirm = false
+                            viewModel.leave()
+                        },
+                        enabled = !uiState.isLeaving,
+                    ) {
+                        if (uiState.isLeaving) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = Error,
+                            )
+                        } else {
+                            DialogAction(text = "Keluar", color = Error)
+                        }
+                    }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showExitConfirm = false }) {
+                    TextButton(onClick = { showExitConfirm = false }, enabled = !uiState.isLeaving) {
                         DialogAction(text = "Batal", color = TextSecondaryLight)
                     }
                 },
@@ -257,7 +288,12 @@ fun ExamRunnerScreen(
             )
         }
 
-        val onBack: () -> Unit = { if (guardExit) showExitConfirm = true else navController.popBackStack() }
+        val onBack: () -> Unit = {
+            when {
+                guardExit -> showExitConfirm = true
+                !uiState.isSubmitting -> navController.popBackStack()
+            }
+        }
         SplitScreenGuard(active = integrityActive, noun = "Ujian", onLeave = onBack, modifier = modifier) {
             ExamRunnerContent(
                 uiState = uiState,

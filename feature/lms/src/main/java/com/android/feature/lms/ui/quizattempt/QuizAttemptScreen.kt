@@ -1,7 +1,9 @@
 package com.android.feature.lms.ui.quizattempt
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -11,10 +13,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.core.assessment.integrity.AppLeaveObserver
 import com.android.core.assessment.integrity.AssessmentLockdownEffect
+import com.android.core.assessment.integrity.BackOutCost
+import com.android.core.assessment.integrity.dialogText
 import com.android.core.assessment.ui.SplitScreenGuard
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.core.designsystem.components.toast.ToastType
@@ -37,15 +42,12 @@ fun QuizAttemptScreen(
         viewModel.start(quizId = quizId, attemptId = attemptId)
     }
 
-    fun leave() {
-        viewModel.onLeavingScreen()
-        navController.previousBackStackEntry?.savedStateHandle?.set(REFRESH_KEY, true)
-        navController.popBackStack()
-    }
-
-    // Leaving keeps the attempt IN_PROGRESS and the clock running, hence the confirmation.
+    // Leaving keeps the attempt IN_PROGRESS and the clock running, hence the confirmation. A back-out
+    // that costs a warning is always confirmed, even with no questions on screen (SG-273).
     fun requestLeave() {
-        if (uiState.isFinished || uiState.questions.isEmpty()) leave() else showLeaveConfirm = true
+        if (uiState.isSubmitting) return
+        val nothingToLose = uiState.isFinished || uiState.questions.isEmpty()
+        if (nothingToLose && uiState.backOutCost == BackOutCost.Free) viewModel.leave() else showLeaveConfirm = true
     }
 
     BackHandler(enabled = true) { requestLeave() }
@@ -58,7 +60,12 @@ fun QuizAttemptScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 QuizAttemptEffect.NavigateBack -> requestLeave()
+                QuizAttemptEffect.Leave -> {
+                    navController.previousBackStackEntry?.savedStateHandle?.set(REFRESH_KEY, true)
+                    navController.popBackStack()
+                }
                 is QuizAttemptEffect.ShowToast -> ToastManager.showToast(effect.message)
+                is QuizAttemptEffect.ShowLeaveFailed -> ToastManager.showToast(effect.message, ToastType.ERROR)
                 is QuizAttemptEffect.ShowAppSwitchWarning -> ToastManager.showToast(
                     message = effect.message,
                     type = ToastType.WARNING,
@@ -86,25 +93,38 @@ fun QuizAttemptScreen(
         )
     }
 
-    if (showLeaveConfirm) {
+    // Stays up while a strict back-out is being reported (SG-273).
+    if (showLeaveConfirm || uiState.isLeaving) {
         AlertDialog(
-            onDismissRequest = { showLeaveConfirm = false },
+            onDismissRequest = { if (!uiState.isLeaving) showLeaveConfirm = false },
             title = { Text("Keluar dari kuis?") },
             text = {
                 Text(
-                    "Jawaban yang sudah tersimpan tidak hilang dan kamu bisa melanjutkan nanti, " +
-                        "tapi waktu pengerjaan tetap berjalan.",
+                    uiState.leaveDialogCost.dialogText(
+                        noun = "kuis",
+                        freeText = "Jawaban yang sudah tersimpan tidak hilang dan kamu bisa melanjutkan nanti, " +
+                            "tapi waktu pengerjaan tetap berjalan.",
+                    ),
                 )
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         showLeaveConfirm = false
-                        leave()
+                        viewModel.leave()
                     },
-                ) { Text("Keluar") }
+                    enabled = !uiState.isLeaving,
+                ) {
+                    if (uiState.isLeaving) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    } else {
+                        Text("Keluar")
+                    }
+                }
             },
-            dismissButton = { TextButton(onClick = { showLeaveConfirm = false }) { Text("Batal") } },
+            dismissButton = {
+                TextButton(onClick = { showLeaveConfirm = false }, enabled = !uiState.isLeaving) { Text("Batal") }
+            },
         )
     }
 }

@@ -75,5 +75,6 @@ interface LmsRepository {
 
     fun submitQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>>
 
-    suspend fun reportQuizAppSwitch(attemptId: String): Resource<AppSwitchResult>
+    /** [reportId] is made once per leave and sent again on its retry, which Core then counts once (SG-307). */
+    suspend fun reportQuizAppSwitch(attemptId: String, reportId: String): Resource<AppSwitchResult>
 }

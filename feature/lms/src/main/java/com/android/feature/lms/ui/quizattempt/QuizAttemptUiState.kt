@@ -1,5 +1,6 @@
 package com.android.feature.lms.ui.quizattempt
 
+import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.question.model.AnswerGrading
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.Question
@@ -29,6 +30,8 @@ data class QuizAttemptUiState(
     // Bumped only once a leave's report settled without locking: asking earlier puts the system's
     // pin confirmation over a screen the report then locks (SG-253).
     val lockTaskRequest: Int = 0,
+    // Set while a confirmed back-out is under way, so the dialog keeps saying what was confirmed.
+    val leavingCost: BackOutCost? = null,
 ) {
     val isFinished: Boolean get() = status != null && status != QuizAttemptStatus.IN_PROGRESS
 
@@ -40,6 +43,13 @@ data class QuizAttemptUiState(
             !isLoading &&
             error == null &&
             !isSubmitting
+
+    val backOutCost: BackOutCost
+        get() = BackOutCost.of(integrityActive, quiz?.appSwitchLimit ?: 0, appSwitchCount)
+
+    val isLeaving: Boolean get() = leavingCost != null
+
+    val leaveDialogCost: BackOutCost get() = leavingCost ?: backOutCost
 
     val answeredCount: Int
         get() = questions.count { question -> answers[question.id]?.isAnswered(question) == true }
@@ -60,7 +70,10 @@ data class QuizAttemptUiState(
 
 sealed interface QuizAttemptEffect {
     data object NavigateBack : QuizAttemptEffect
+    data object Leave : QuizAttemptEffect
     data class ShowToast(val message: String) : QuizAttemptEffect
 
     data class ShowAppSwitchWarning(val message: String) : QuizAttemptEffect
+
+    data class ShowLeaveFailed(val message: String) : QuizAttemptEffect
 }

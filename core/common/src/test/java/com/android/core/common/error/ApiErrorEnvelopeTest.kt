@@ -137,6 +137,19 @@ class ApiErrorEnvelopeTest {
     }
 
     @Test
+    fun `only Core's own 4xx envelope or a dead session is a refusal`() {
+        val envelope = body("""{ "code": "E-310021", "field": "_root", "message": "x" }""")
+
+        assertTrue(ApiErrorEnvelope.isRefusal(400, envelope))
+        assertTrue(ApiErrorEnvelope.isRefusal(403, envelope))
+        assertTrue(ApiErrorEnvelope.isRefusal(401, null))
+        assertFalse(ApiErrorEnvelope.isRefusal(403, "<html>Blocked</html>"))
+        assertFalse(ApiErrorEnvelope.isRefusal(404, null))
+        assertFalse(ApiErrorEnvelope.isRefusal(429, envelope))
+        assertFalse(ApiErrorEnvelope.isRefusal(503, envelope))
+    }
+
+    @Test
     fun `a code is never stamped twice when a message already quotes it`() {
         assertEquals("Sudah tercatat (E-520007)", ApiError.withCode("Sudah tercatat (E-520007)", "E-520007"))
     }

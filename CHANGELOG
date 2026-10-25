@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 241
+Version Name : 2.2.2
+
+- SG-273 Backing out of a strict quiz or exam now counts as leaving it, the leave dialog says how many warnings are left, a back-out retried after a failed report is not counted twice, and the warning before the lock says it is the last
+
+========================================================
+
 Version Code : 240
 Version Name : 2.2.2
 

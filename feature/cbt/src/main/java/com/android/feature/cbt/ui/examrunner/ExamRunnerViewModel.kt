@@ -3,10 +3,12 @@ package com.android.feature.cbt.ui.examrunner
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.android.core.assessment.integrity.AppLeaveReportGate
+import com.android.core.assessment.integrity.BackOutCost
+import com.android.core.assessment.integrity.LeaveReporter
 import com.android.core.common.Resource
 import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.core.question.model.AnswerResponse
+import com.android.feature.cbt.domain.model.ExamAppSwitchResult
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
@@ -64,11 +66,39 @@ class ExamRunnerViewModel(
     private var debounceJob: Job? = null
     private var isAutosaving = false
 
-    private var isReportingAppSwitch = false
-
-    private val appLeaveGate = AppLeaveReportGate()
-
-    private var isInForeground = true
+    private val leaveReporter = LeaveReporter(
+        scope = viewModelScope,
+        noun = "ujian",
+        host = object : LeaveReporter.Host {
+            // Every leave of a live attempt is reported, whatever enforceIntegrity says: the exam detail may
+            // have failed to load, and the server alone decides whether the leave counts.
+            override val reportsLeaves get() = _uiState.value.isLive
+            override val backOutCounts get() = _uiState.value.integrityActive
+            override val isSubmitting get() = _uiState.value.isSubmitting
+            override val appSwitchCount get() = _uiState.value.appSwitchCount
+            override val backOutCost get() = _uiState.value.backOutCost
+            override suspend fun sendReport(reportId: String) = reportAppSwitch(_uiState.value.attemptId, reportId)
+            override fun onCountChanged(count: Int) = _uiState.update { it.copy(appSwitchCount = count) }
+            override fun onLocked() = lockOutOnAppSwitch()
+            override fun onReportFailed(error: Resource.Error<ExamAppSwitchResult>) =
+                handleIfAttemptUnreachable(error.message)
+            override fun showWarning(message: String) {
+                _effect.trySend(ExamRunnerEffect.ShowAppSwitchWarning(message))
+            }
+            override fun showLeaveFailed(message: String) {
+                _effect.trySend(ExamRunnerEffect.ShowLeaveFailed(message))
+            }
+            override fun onLeavingChanged(confirmedCost: BackOutCost?) =
+                _uiState.update { it.copy(leavingCost = confirmedCost) }
+            override fun confirmLeaveAgain() {
+                _effect.trySend(ExamRunnerEffect.ConfirmLeave)
+            }
+            override fun leaveScreen() {
+                _effect.trySend(ExamRunnerEffect.Leave)
+            }
+            override fun requestLockTask() = this@ExamRunnerViewModel.requestLockTask()
+        },
+    )
 
     private var micPollJob: Job? = null
     private var isUploadingCameraFrame = false
@@ -457,57 +487,20 @@ class ExamRunnerViewModel(
         }
     }
 
-    fun onAppBackgrounded() {
-        isInForeground = false
+    fun leave() = leaveReporter.leave()
+
+    fun onAppBackgrounded() = leaveReporter.onAppBackgrounded()
+
+    fun onAppForegrounded() = leaveReporter.onAppForegrounded()
+
+    private fun lockOutOnAppSwitch() {
         val state = _uiState.value
-        if (state.isLoading || state.error != null || state.isLocked || isReportingAppSwitch) return
-        if (!appLeaveGate.tryOpen()) return
-
-        isReportingAppSwitch = true
-        viewModelScope.launch {
-            try {
-                when (val result = reportAppSwitch(state.attemptId)) {
-                    is Resource.Success -> {
-                        val data = result.data ?: return@launch
-                        val previousCount = _uiState.value.appSwitchCount
-                        _uiState.update { it.copy(appSwitchCount = data.appSwitchCount) }
-
-                        when {
-                            data.locked -> {
-                                countdownJob?.cancel()
-                                micPollJob?.cancel()
-                                locationReportJob?.cancel()
-                                integrityJob?.cancel()
-                                _uiState.update { it.copy(isAppSwitchLocked = true) }
-                                _effect.trySend(
-                                    ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId, locked = true)
-                                )
-                            }
-                            data.appSwitchCount != previousCount -> {
-                                val message = if (data.remainingWarnings > 0) {
-                                    "Pelanggaran terdeteksi! Sisa peringatan: ${data.remainingWarnings}."
-                                } else {
-                                    "Pelanggaran terakhir! Ujian otomatis terkunci jika terulang."
-                                }
-                                _effect.trySend(ExamRunnerEffect.ShowAppSwitchWarning(message))
-                            }
-                        }
-                    }
-                    is Resource.Error -> handleIfAttemptUnreachable(result.message)
-
-                    else -> Unit
-                }
-            } finally {
-                isReportingAppSwitch = false
-                if (isInForeground) requestLockTask()
-            }
-        }
-    }
-
-    fun onAppForegrounded() {
-        isInForeground = true
-        appLeaveGate.onReturn()
-        if (!isReportingAppSwitch) requestLockTask()
+        countdownJob?.cancel()
+        micPollJob?.cancel()
+        locationReportJob?.cancel()
+        integrityJob?.cancel()
+        _uiState.update { it.copy(isAppSwitchLocked = true) }
+        _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId, locked = true))
     }
 
     private fun requestLockTask() {

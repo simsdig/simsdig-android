@@ -3,6 +3,8 @@ package com.android.feature.lms.ui.quizattempt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.assessment.integrity.AppLeaveReportGate
+import com.android.core.assessment.integrity.BackOutCost
+import com.android.core.assessment.integrity.LeaveReporter
 import com.android.core.common.Resource
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.initialResponseFor
@@ -51,14 +53,37 @@ class QuizAttemptViewModel(
     private var debounceJob: Job? = null
     private var isAutosaving = false
 
-    // ON_STOP can fire again before the first report returns.
-    private var isReportingAppSwitch = false
-
-    // Popping the destination dispatches ON_STOP, which is not a leave of the app.
-    private var leavingScreen = false
-
-    // A report that settles while the student is still away leaves re-pinning to their return.
-    private var isInForeground = true
+    private val leaveReporter = LeaveReporter(
+        scope = viewModelScope,
+        noun = "kuis",
+        gate = appLeaveGate,
+        host = object : LeaveReporter.Host {
+            override val reportsLeaves get() = _uiState.value.integrityActive
+            override val backOutCounts get() = _uiState.value.integrityActive
+            override val isSubmitting get() = _uiState.value.isSubmitting
+            override val appSwitchCount get() = _uiState.value.appSwitchCount
+            override val backOutCost get() = _uiState.value.backOutCost
+            override suspend fun sendReport(reportId: String) = reportAppSwitch(_uiState.value.attemptId, reportId)
+            override fun onCountChanged(count: Int) = _uiState.update { it.copy(appSwitchCount = count) }
+            override fun onLocked() = lockOut()
+            override fun showWarning(message: String) {
+                _effect.trySend(QuizAttemptEffect.ShowAppSwitchWarning(message))
+            }
+            override fun showLeaveFailed(message: String) {
+                _effect.trySend(QuizAttemptEffect.ShowLeaveFailed(message))
+            }
+            override fun onLeavingChanged(confirmedCost: BackOutCost?) =
+                _uiState.update { it.copy(leavingCost = confirmedCost) }
+            // Asks again the way a back press does.
+            override fun confirmLeaveAgain() {
+                _effect.trySend(QuizAttemptEffect.NavigateBack)
+            }
+            override fun leaveScreen() {
+                _effect.trySend(QuizAttemptEffect.Leave)
+            }
+            override fun requestLockTask() = this@QuizAttemptViewModel.requestLockTask()
+        },
+    )
 
     // [attemptId] wins when both are present.
     fun start(quizId: String?, attemptId: String?) {
@@ -278,49 +303,11 @@ class QuizAttemptViewModel(
         _effect.trySend(QuizAttemptEffect.NavigateBack)
     }
 
-    fun onLeavingScreen() {
-        leavingScreen = true
-    }
+    fun leave() = leaveReporter.leave()
 
-    // Reported once per leave. An activity recreation's stop never gets here (SG-30, AppLeaveObserver).
-    fun onAppBackgrounded() {
-        isInForeground = false
-        val state = _uiState.value
-        if (!state.integrityActive || leavingScreen || isReportingAppSwitch) return
-        if (!appLeaveGate.tryOpen()) return
+    fun onAppBackgrounded() = leaveReporter.onAppBackgrounded()
 
-        isReportingAppSwitch = true
-        viewModelScope.launch {
-            try {
-                // A failure has nothing to act on: the next autosave or submit surfaces the state.
-                val result = reportAppSwitch(state.attemptId) as? Resource.Success ?: return@launch
-                val data = result.data ?: return@launch
-                val previousCount = _uiState.value.appSwitchCount
-                _uiState.update { it.copy(appSwitchCount = data.appSwitchCount) }
-                when {
-                    data.locked -> lockOut()
-                    data.appSwitchCount != previousCount -> {
-                        val message = if (data.remainingWarnings > 0) {
-                            "Pelanggaran terdeteksi! Sisa peringatan: ${data.remainingWarnings}."
-                        } else {
-                            "Pelanggaran terakhir! Kuis otomatis terkunci jika terulang."
-                        }
-                        _effect.trySend(QuizAttemptEffect.ShowAppSwitchWarning(message))
-                    }
-                }
-            } finally {
-                isReportingAppSwitch = false
-                if (isInForeground) requestLockTask()
-            }
-        }
-    }
-
-    // No re-pin while a report is in flight: it may yet lock the attempt.
-    fun onAppForegrounded() {
-        isInForeground = true
-        appLeaveGate.onReturn()
-        if (!isReportingAppSwitch) requestLockTask()
-    }
+    fun onAppForegrounded() = leaveReporter.onAppForegrounded()
 
     private fun requestLockTask() {
         if (!_uiState.value.integrityActive) return
