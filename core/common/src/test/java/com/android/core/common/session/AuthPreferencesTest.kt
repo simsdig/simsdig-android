@@ -257,6 +257,44 @@ class AuthPreferencesTest {
         }
     }
 
+    /** Crash reports are tagged from this flow, so a sign-out that left the id behind would keep tagging the old account. */
+    @Test
+    fun `the session identity follows sign-in, sign-out and a school switch`() = runTest {
+        preferences.saveBaseUrl("https://sims.sman1samarinda.sch.id/")
+
+        preferences.getSessionIdentityFlow().test {
+            assertEquals(SessionIdentity(userId = null, schoolBaseUrl = "https://sims.sman1samarinda.sch.id/"), awaitItem())
+
+            preferences.saveIdentity(userId = "u1", userName = "Budi")
+            assertEquals(SessionIdentity(userId = "u1", schoolBaseUrl = "https://sims.sman1samarinda.sch.id/"), awaitItem())
+
+            preferences.clear()
+            assertEquals(SessionIdentity(userId = null, schoolBaseUrl = "https://sims.sman1samarinda.sch.id/"), awaitItem())
+
+            preferences.clearBaseUrl()
+            assertEquals(SessionIdentity(userId = null, schoolBaseUrl = null), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the session identity stays quiet on writes that change neither the account nor the school`() = runTest {
+        preferences.saveIdentity(userId = "u1")
+
+        preferences.getSessionIdentityFlow().test {
+            assertEquals(SessionIdentity(userId = "u1", schoolBaseUrl = null), awaitItem())
+
+            preferences.saveThemeMode("dark")
+            preferences.savePermissions(listOf("manage:all"))
+            preferences.saveUserProfile("core/avatars/u1.jpg")
+            expectNoEvents()
+
+            preferences.saveBaseUrl("https://sims.sman1samarinda.sch.id/")
+            assertEquals(SessionIdentity(userId = "u1", schoolBaseUrl = "https://sims.sman1samarinda.sch.id/"), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
     // endregion
 
     @Test

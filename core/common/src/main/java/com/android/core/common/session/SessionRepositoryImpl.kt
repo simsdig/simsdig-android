@@ -68,6 +68,10 @@ class SessionRepositoryImpl(
         return authPreferences.getUserTypeFlow()
     }
 
+    override fun getSessionIdentityFlow(): Flow<SessionIdentity> {
+        return authPreferences.getSessionIdentityFlow()
+    }
+
     override suspend fun saveUserName(name: String) {
         authPreferences.saveUserName(name)
     }

@@ -1,8 +1,15 @@
 package com.android.coreapp.crash
 
+import com.android.core.common.session.SessionIdentity
+import com.android.coreapp.CRASH_SCHOOL_HOST
+import com.android.coreapp.CRASH_SCHOOL_URL
+import com.android.coreapp.CRASH_USER_ID
+import com.android.coreapp.RecordingCrashReportKeys
+import com.android.coreapp.RecordingCrashReportKeys.Sent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -12,77 +19,68 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class CrashReportIdentityTest {
 
-    private class RecordingKeys : CrashReportKeys {
-        val sent = mutableListOf<Pair<String, String>>()
-        private var userId = ""
+    private val identity = MutableStateFlow(SessionIdentity(userId = null, schoolBaseUrl = CRASH_SCHOOL_URL))
+    private val keys = RecordingCrashReportKeys()
 
-        override fun setUserId(id: String) {
-            userId = id
-        }
-
-        override fun setSchool(host: String) {
-            sent += userId to host
-        }
-    }
-
-    private val userId = MutableStateFlow<String?>(null)
-    private val baseUrl = MutableStateFlow<String?>(SCHOOL_URL)
-    private val keys = RecordingKeys()
-
-    private fun kotlinx.coroutines.test.TestScope.startFollowing() {
+    private fun TestScope.startFollowing() {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            CrashReportIdentity(userId, baseUrl, keys).follow()
+            CrashReportIdentity(identity, keys).follow()
         }
         runCurrent()
+    }
+
+    private fun signIn() {
+        identity.value = identity.value.copy(userId = CRASH_USER_ID)
     }
 
     @Test
     fun `a signed-in account tags reports with its id and the school host`() = runTest {
-        userId.value = USER_ID
+        signIn()
         startFollowing()
 
-        assertEquals(listOf(USER_ID to SCHOOL_HOST), keys.sent)
+        assertEquals(listOf(Sent.UserId(CRASH_USER_ID), Sent.School(CRASH_SCHOOL_HOST)), keys.sent)
     }
 
     @Test
     fun `signing out clears both keys although the school stays selected`() = runTest {
-        userId.value = USER_ID
+        signIn()
         startFollowing()
+        keys.sent.clear()
 
-        userId.value = null
+        identity.value = identity.value.copy(userId = null)
         runCurrent()
 
-        assertEquals(listOf(USER_ID to SCHOOL_HOST, "" to ""), keys.sent)
+        assertEquals(listOf(Sent.UserId(""), Sent.School("")), keys.sent)
     }
 
     @Test
     fun `no account sends blank keys, never the school alone`() = runTest {
         startFollowing()
 
-        assertEquals(listOf("" to ""), keys.sent)
+        assertEquals(listOf(Sent.UserId(""), Sent.School("")), keys.sent)
     }
 
     @Test
     fun `switching to another school re-tags the account`() = runTest {
-        userId.value = USER_ID
+        signIn()
         startFollowing()
+        keys.sent.clear()
 
-        baseUrl.value = "https://sims.sman2samarinda.sch.id/"
+        identity.value = identity.value.copy(schoolBaseUrl = "https://sims.sman2samarinda.sch.id/")
         runCurrent()
 
-        assertEquals(listOf(USER_ID to SCHOOL_HOST, USER_ID to "sims.sman2samarinda.sch.id"), keys.sent)
+        assertEquals(listOf(Sent.UserId(CRASH_USER_ID), Sent.School("sims.sman2samarinda.sch.id")), keys.sent)
     }
 
     @Test
-    fun `the school is cut to its host, and an unreadable base URL sends none`() {
-        assertEquals(SCHOOL_HOST, schoolHost("https://sims.sman1samarinda.sch.id/api/v1?q=name"))
-        assertEquals("", schoolHost("not a url"))
-        assertEquals("", schoolHost(null))
-    }
+    fun `a change that leaves the tags as they are sends nothing`() = runTest {
+        signIn()
+        startFollowing()
+        keys.sent.clear()
 
-    private companion object {
-        const val USER_ID = "user-7f3a"
-        const val SCHOOL_URL = "https://sims.sman1samarinda.sch.id/"
-        const val SCHOOL_HOST = "sims.sman1samarinda.sch.id"
+        identity.value = identity.value.copy(schoolBaseUrl = "$CRASH_SCHOOL_URL/api")
+        runCurrent()
+
+        assertEquals(emptyList<Sent>(), keys.sent)
     }
 }

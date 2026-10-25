@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -78,12 +79,6 @@ class AuthPreferences(
     suspend fun getUserId(): String? {
         val prefs = dataStore.data.first()
         return prefs[USER_ID_KEY]
-    }
-
-    fun getUserIdFlow(): Flow<String?> {
-        return dataStore.data.map { prefs ->
-            prefs[USER_ID_KEY]
-        }
     }
 
     suspend fun saveUserName(name: String) {
@@ -208,10 +203,11 @@ class AuthPreferences(
         return prefs[SCHOOL_BASE_URL_KEY]
     }
 
-    fun getBaseUrlFlow(): Flow<String?> {
+    /** Emits only when the account or the school changes, not on every other write to this store. */
+    fun getSessionIdentityFlow(): Flow<SessionIdentity> {
         return dataStore.data.map { prefs ->
-            prefs[SCHOOL_BASE_URL_KEY]
-        }
+            SessionIdentity(userId = prefs[USER_ID_KEY], schoolBaseUrl = prefs[SCHOOL_BASE_URL_KEY])
+        }.distinctUntilChanged()
     }
 
     suspend fun savePendingAuthorization(

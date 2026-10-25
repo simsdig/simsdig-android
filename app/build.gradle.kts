@@ -1,4 +1,5 @@
 import com.google.firebase.appdistribution.gradle.firebaseAppDistribution
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import java.util.Properties
 
 val localProperties = Properties().apply {
@@ -77,6 +78,12 @@ android {
         }
         release {
             manifestPlaceholders["crashlyticsCollectionEnabled"] = "true"
+            // Only a build that reaches phones needs its mapping in Crashlytics, so only the Jenkins stages that ship one
+            // set CRASHLYTICS_UPLOAD_MAPPING. Every other release build, the local gate and the PR gate included, stays
+            // offline and never fails on a Firebase outage.
+            configure<CrashlyticsExtension> {
+                mappingFileUploadEnabled = propertyOrEnv("CRASHLYTICS_UPLOAD_MAPPING") == "true"
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             if (hasReleaseSigning) {

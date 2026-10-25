@@ -1,11 +1,12 @@
 package com.android.coreapp
 
 import android.app.Application
+import android.util.Log
 import androidx.work.Configuration
 import com.android.coreapp.crash.CrashReportIdentity
 import com.android.coreapp.crash.CrashlyticsReportKeys
 import com.android.coreapp.di.viewModelModule
-import com.android.core.common.session.AuthPreferences
+import com.android.core.common.session.SessionRepository
 import com.android.feature.attendance.worker.AttendanceWorkerFactory
 import com.android.core.common.di.dataStoreModule
 import com.android.core.common.files.di.filesModule
@@ -35,6 +36,7 @@ import com.android.feature.profile.di.profileModule
 import com.android.feature.qrscan.di.qrScanModule
 import com.android.feature.roombooking.di.roomBookingModule
 import com.android.feature.studentcard.di.studentCardModule
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -46,7 +48,12 @@ import org.koin.core.context.startKoin
 
 class CoreApplication : Application(), Configuration.Provider {
 
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // Work the process starts for itself must never end it: an unreadable store or a missing FirebaseApp costs only the tags.
+    private val appScope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
+            Log.w(TAG, "Background start-up work failed", e)
+        }
+    )
 
     // Read lazily by WorkManager's on-demand init, after Koin has started; the androidx-startup initializer is removed from the manifest.
     override val workManagerConfiguration: Configuration
@@ -98,13 +105,16 @@ class CoreApplication : Application(), Configuration.Provider {
         PushNotificationChannel.ensure(this)
 
         // Follows the stored identity rather than the sign-out use case, so a session that expires on its own is untagged too.
-        val authPreferences = GlobalContext.get().get<AuthPreferences>()
+        // Resolved off the main thread: the repository pulls in the shared OkHttpClient.
         appScope.launch {
             CrashReportIdentity(
-                userId = authPreferences.getUserIdFlow(),
-                schoolBaseUrl = authPreferences.getBaseUrlFlow(),
+                identity = GlobalContext.get().get<SessionRepository>().getSessionIdentityFlow(),
                 keys = CrashlyticsReportKeys()
             ).follow()
         }
+    }
+
+    private companion object {
+        const val TAG = "CoreApplication"
     }
 }

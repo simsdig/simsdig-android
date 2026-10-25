@@ -13,6 +13,7 @@ import com.android.core.common.oauth.TokenStore
 import com.android.core.common.push.PushTokenLifecycle
 import com.android.core.common.schools.School
 import com.android.core.common.schools.SchoolDirectoryRepository
+import com.android.core.common.session.SessionIdentity
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.user.UserRepository
 import com.android.core.common.user.model.CurrentUser
@@ -186,6 +187,7 @@ class RecordingSessionRepository(private val journal: Journal) : SessionReposito
     override fun getUserProfileFlow(): Flow<String?> = unused("getUserProfileFlow")
     override suspend fun getCachedUserType(): String? = unused("getCachedUserType")
     override fun getUserTypeFlow(): Flow<String?> = unused("getUserTypeFlow")
+    override fun getSessionIdentityFlow(): Flow<SessionIdentity> = unused("getSessionIdentityFlow")
     override suspend fun saveUserName(name: String) = unused("saveUserName")
     override suspend fun saveUserProfile(profile: String) = unused("saveUserProfile")
     override suspend fun saveUserType(type: String) = unused("saveUserType")

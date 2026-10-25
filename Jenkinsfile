@@ -331,7 +331,9 @@ fi
                                 // ends.
                                 file(credentialsId: 'firebase-app-distribution-json', variable: 'FIREBASE_APP_DISTRIBUTION_CREDENTIALS'),
                             ]) {
-                                withEnv(["FIREBASE_RELEASE_NOTES=${notes}"]) {
+                                // This APK reaches QA, so its R8 mapping goes to Crashlytics
+                                // (SG-316). The gate stages above leave the upload off.
+                                withEnv(["FIREBASE_RELEASE_NOTES=${notes}", 'CRASHLYTICS_UPLOAD_MAPPING=true']) {
                                     // app/build.gradle.kts makes the upload depend on the
                                     // assemble, so the APK sent is always this build's.
                                     //
@@ -397,6 +399,8 @@ set -euo pipefail
 set -euo pipefail
 export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
 export PLAY_TRACK=alpha
+# The bundle main later promotes is this one, so its mapping is the one Crashlytics needs (SG-316).
+export CRASHLYTICS_UPLOAD_MAPPING=true
 ./gradlew publishProductionReleaseBundle
 '''
                         }
