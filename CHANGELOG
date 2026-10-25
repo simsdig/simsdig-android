@@ -2,6 +2,29 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 242
+Version Name : 2.3.0
+
+Release 2.3.0 — carrying versionCodes 223 to 241. Production had 2.2.2 (222). Left out: SG-116, SG-117, SG-296 and SG-300, which change nothing in the app.
+
+- SG-262 On a group assignment a student sees their group and its members, works on the group's shared submission with the rest of the group, and sees the group's grade
+- SG-264 On a group quiz a student sees their group and who is working on the group's attempt, can continue only an attempt they started, and sees the group's score once it is submitted
+- SG-253 Strict quizzes can be taken in the app: the access code is asked before starting, the quiz runs full screen with screenshots blocked, each time the student leaves the app a warning shows the chances left, and at the limit the quiz shows "Kuis Terkunci". A locked attempt reads "Terkunci", counts as done and toward the attempt limit, and a teacher's reset lets the student continue it
+- SG-273 Backing out of a strict quiz or exam now counts as leaving it, the leave dialog says how many warnings are left, a back-out retried after a failed report is not counted twice, and the warning before the lock says it is the last
+- SG-272 A strict quiz or exam opened in split screen or a floating window hides its questions until it has the screen to itself again, so another app can no longer sit beside them, and moving the attempt into, out of or between windows no longer costs a warning
+- SG-30 Switching dark mode from the quick settings or on a schedule, or rotating a tablet, during a strict exam or quiz no longer counts as leaving the app and no longer unpins the screen
+- SG-278 A strict quiz or exam that locks or ends while the "App is pinned" confirmation is still open no longer leaves the app pinned when the student accepts it afterwards
+- SG-255 A student can edit and resubmit an assignment the teacher returned, even after its deadline, and the app no longer calls it closed or late unless the returned hand-in was itself late
+- SG-260 The course gradebook marks a missed hand-in past its deadline as 0 in red with "Tidak mengumpulkan", and leads each item with its short label such as "Tugas 1"
+- SG-13 Profil has a Keamanan Akun menu: see every device signed in to your account and sign out one or all of the others, rename or delete your passkeys, see whether Google and Apple are linked, open the web page to add a passkey or link an account, and read your Riwayat Masuk
+- SG-274 Riwayat Masuk and Keamanan Akun name a sign-in from Chrome on Android by its system, "Android", instead of "K", and each Riwayat Masuk row shows the browser it came from
+- SG-275 Keamanan Akun shows "Sesi ini" beside the name of this phone, so its sign-in and last active times read in full
+- SG-191 Presensi matches iOS: "Tidak Bisa Hadir" sits under the punch button until you check in and turns orange in place of Masuk outside the school, every footnote reads as on iOS, "Batalkan Laporan" asks before cancelling, a report opens on today and can attach a PDF, and Riwayat Presensi shows today as "Belum Presensi", downloads the month as PDF, Excel or CSV, and lets you cancel your own report from its day
+- SG-298 Presensi no longer closes the app, or stops sending offline punches, on a phone that still holds attendance data saved by a version before 2.2.0
+- SG-257 A student on dispensation who scans a class attendance QR sees "Dispensasi" as the status instead of "Tercatat"
+
+========================================================
+
 Version Code : 241
 Version Name : 2.2.2
 

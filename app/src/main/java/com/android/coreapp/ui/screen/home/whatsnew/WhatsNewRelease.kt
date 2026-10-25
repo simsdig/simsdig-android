@@ -47,6 +47,18 @@ object WhatsNewContent {
                 "Kalender sekolah menampilkan libur dan kegiatan yang berlangsung beberapa hari; ketuk tanggal untuk melihat detailnya.",
                 "Ikon aplikasi dan halaman masuk tampil baru."
             )
+        ),
+        WhatsNewRelease(
+            versionCode = 242,
+            versionName = "2.3.0",
+            title = "Ada yang baru di SIMSDIG",
+            highlights = listOf(
+                "Tugas dan kuis kelompok: lihat anggota kelompok, kerjakan bersama, dan lihat nilai kelompok.",
+                "Kuis ketat kini bisa dikerjakan di aplikasi, layar penuh dengan peringatan setiap kali keluar.",
+                "Tugas yang dikembalikan guru bisa diperbaiki dan dikirim ulang, meski sudah lewat tenggat.",
+                "Menu Keamanan Akun di Profil: lihat perangkat yang masuk, kelola passkey, dan baca Riwayat Masuk.",
+                "Presensi: lampirkan PDF pada laporan Tidak Bisa Hadir dan unduh riwayat sebulan."
+            )
         )
     ).associateBy { it.versionCode }
 
