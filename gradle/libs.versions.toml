@@ -43,6 +43,7 @@ googleServices = "4.4.2"
 # Pull-request builds for QA, development flavor only (SG-116). Jenkinsfile reads the App Tester
 # link from this plugin's log line (testerLink, SG-117): check that line still prints on an upgrade.
 firebaseAppDistribution = "5.3.0"
+firebaseCrashlytics = "3.0.8"
 
 # Play Store publishing (pinned to 3.x: 4.x requires AGP 9)
 playPublisher = "3.13.0"
@@ -160,6 +161,7 @@ androidx-datastore-preferences = { module = "androidx.datastore:datastore-prefer
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging-ktx" }
 firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics-ktx" }
+firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
 
 # ===============================
 # Location
@@ -250,6 +252,9 @@ google-services = { id = "com.google.gms.google-services", version.ref = "google
 
 # Firebase App Distribution: the staging build of every pull request, for QA
 firebase-appdistribution = { id = "com.google.firebase.appdistribution", version.ref = "firebaseAppDistribution" }
+
+# Crashlytics: crashes and ANRs of both flavors, and the R8 mapping of every release build (SG-316)
+firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlytics" }
 
 # Play Store publishing
 play-publisher = { id = "com.github.triplet.play", version.ref = "playPublisher" }

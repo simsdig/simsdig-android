@@ -80,6 +80,12 @@ class AuthPreferences(
         return prefs[USER_ID_KEY]
     }
 
+    fun getUserIdFlow(): Flow<String?> {
+        return dataStore.data.map { prefs ->
+            prefs[USER_ID_KEY]
+        }
+    }
+
     suspend fun saveUserName(name: String) {
         dataStore.edit { prefs ->
             prefs[USER_NAME_KEY] = name
@@ -200,6 +206,12 @@ class AuthPreferences(
     suspend fun getBaseUrl(): String? {
         val prefs = dataStore.data.first()
         return prefs[SCHOOL_BASE_URL_KEY]
+    }
+
+    fun getBaseUrlFlow(): Flow<String?> {
+        return dataStore.data.map { prefs ->
+            prefs[SCHOOL_BASE_URL_KEY]
+        }
     }
 
     suspend fun savePendingAuthorization(

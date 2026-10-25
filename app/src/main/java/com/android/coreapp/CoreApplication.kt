@@ -2,7 +2,10 @@ package com.android.coreapp
 
 import android.app.Application
 import androidx.work.Configuration
+import com.android.coreapp.crash.CrashReportIdentity
+import com.android.coreapp.crash.CrashlyticsReportKeys
 import com.android.coreapp.di.viewModelModule
+import com.android.core.common.session.AuthPreferences
 import com.android.feature.attendance.worker.AttendanceWorkerFactory
 import com.android.core.common.di.dataStoreModule
 import com.android.core.common.files.di.filesModule
@@ -32,12 +35,18 @@ import com.android.feature.profile.di.profileModule
 import com.android.feature.qrscan.di.qrScanModule
 import com.android.feature.roombooking.di.roomBookingModule
 import com.android.feature.studentcard.di.studentCardModule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.GlobalContext
 import org.koin.core.context.startKoin
 
 class CoreApplication : Application(), Configuration.Provider {
+
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     // Read lazily by WorkManager's on-demand init, after Koin has started; the androidx-startup initializer is removed from the manifest.
     override val workManagerConfiguration: Configuration
@@ -87,5 +96,15 @@ class CoreApplication : Application(), Configuration.Provider {
 
         // Before the first push: a background delivery is drawn by the FCM SDK without entering this process, so the channel must already exist.
         PushNotificationChannel.ensure(this)
+
+        // Follows the stored identity rather than the sign-out use case, so a session that expires on its own is untagged too.
+        val authPreferences = GlobalContext.get().get<AuthPreferences>()
+        appScope.launch {
+            CrashReportIdentity(
+                userId = authPreferences.getUserIdFlow(),
+                schoolBaseUrl = authPreferences.getBaseUrlFlow(),
+                keys = CrashlyticsReportKeys()
+            ).follow()
+        }
     }
 }
