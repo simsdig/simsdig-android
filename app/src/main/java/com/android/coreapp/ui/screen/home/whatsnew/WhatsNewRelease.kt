@@ -53,7 +53,7 @@ object WhatsNewContent {
             versionName = "2.3.0",
             title = "Ada yang baru di SIMSDIG",
             highlights = listOf(
-                "Tugas dan kuis kelompok: lihat anggota kelompok, kerjakan bersama, dan lihat nilai kelompok.",
+                "Tugas dan kuis kelompok: lihat anggota kelompok, siapa yang sedang mengerjakan, dan nilai kelompok.",
                 "Kuis ketat kini bisa dikerjakan di aplikasi, layar penuh dengan peringatan setiap kali keluar.",
                 "Tugas yang dikembalikan guru bisa diperbaiki dan dikirim ulang, meski sudah lewat tenggat.",
                 "Menu Keamanan Akun di Profil: lihat perangkat yang masuk, kelola passkey, dan baca Riwayat Masuk.",
