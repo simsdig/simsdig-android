@@ -13,7 +13,8 @@ sealed interface BackOutCost {
     data object Locks : BackOutCost
 
     companion object {
-        // The server locks once the count reaches the limit, and answers remainingWarnings = limit - count.
+        // Core locks once the count reaches the limit and answers remainingWarnings = limit - count, 0 only
+        // with the lock (POST .../app-switch), so the count left after this back-out is limit - count - 1.
         fun of(strict: Boolean, appSwitchLimit: Int, appSwitchCount: Int): BackOutCost = when {
             !strict -> Free
             appSwitchLimit <= 0 -> Counted(warningsLeft = null)
@@ -23,7 +24,7 @@ sealed interface BackOutCost {
     }
 }
 
-/** The leave dialog's body; [noun] is "kuis" or "ujian", [freeText] what the screen said before SG-273. */
+/** The leave dialog's body; [noun] is "kuis" or "ujian", [freeText] the body when backing out is free. */
 fun BackOutCost.dialogText(noun: String, freeText: String): String = when (this) {
     BackOutCost.Free -> freeText
     BackOutCost.Locks ->
@@ -34,5 +35,5 @@ fun BackOutCost.dialogText(noun: String, freeText: String): String = when (this)
     }
 }
 
-/** Only a dropped connection keeps the student on the attempt: airplane mode must not be a free way out. */
+/** Only Core's refusal lets an unreported back-out go: airplane mode or a blocked endpoint is no way out. */
 fun backOutFailedMessage(noun: String): String = "Gagal keluar dari $noun. Periksa koneksi internet lalu coba lagi."

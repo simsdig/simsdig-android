@@ -253,25 +253,20 @@ class ExamRunnerIntegrityTest {
             assertEquals(listOf<ExamRunnerEffect>(ExamRunnerEffect.Leave), effects)
         }
 
-    /**
-     * enforceIntegrity is false too when the exam detail failed to load, and the server alone knows
-     * whether the leave counts, so it is reported, but an offline report never holds the student here.
-     */
+    /** The dialog said leaving is free, so no report on a slow line holds the student behind a spinner. */
     @Test
-    fun `backing out of an exam without integrity is reported, and offline it still leaves`() =
-        harness.runnerTest {
-            repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
-            val vm = loadedRunner()
-            val effects = record(vm.effect)
+    fun `backing out of an exam without integrity leaves without a report`() = harness.runnerTest {
+        val vm = loadedRunner()
+        val effects = record(vm.effect)
 
-            vm.leave()
-            settle()
-            vm.onAppBackgrounded()
-            settle()
+        vm.leave()
+        settle()
+        vm.onAppBackgrounded()
+        settle()
 
-            assertEquals(listOf("attempt-1"), repository.appSwitchCalls)
-            assertEquals(listOf<ExamRunnerEffect>(ExamRunnerEffect.Leave), effects)
-        }
+        assertTrue(repository.appSwitchCalls.isEmpty())
+        assertEquals(listOf<ExamRunnerEffect>(ExamRunnerEffect.Leave), effects)
+    }
 
     @Test
     fun `backing out of a finished exam leaves without a report`() = harness.runnerTest {
@@ -329,7 +324,7 @@ class ExamRunnerIntegrityTest {
     /** A closed attempt or a dead session would otherwise keep the student here until the timer runs out. */
     @Test
     fun `a back-out the server refuses still leaves`() = harness.runnerTest {
-        repository.appSwitchAnswer = { Resource.Error(CbtErrors.ATTEMPT_CLOSED) }
+        repository.appSwitchAnswer = { Resource.Error(CbtErrors.ATTEMPT_CLOSED, isRefused = true) }
         val vm = integrityRunner()
         val effects = record(vm.effect)
 
@@ -337,6 +332,96 @@ class ExamRunnerIntegrityTest {
         settle()
 
         assertEquals(listOf<ExamRunnerEffect>(ExamRunnerEffect.Leave), effects)
+    }
+
+    /** A 5xx, a captive portal's page or a blocked endpoint is no more a way out than airplane mode. */
+    @Test
+    fun `a back-out the server fails to answer stays on an integrity exam`() = harness.runnerTest {
+        repository.appSwitchAnswer = { Resource.Error(CbtErrors.SERVER_ERROR) }
+        val vm = integrityRunner()
+        val effects = record(vm.effect)
+
+        vm.leave()
+        settle()
+
+        assertEquals(
+            listOf<ExamRunnerEffect>(
+                ExamRunnerEffect.ShowLeaveFailed("Gagal keluar dari ujian. Periksa koneksi internet lalu coba lagi."),
+            ),
+            effects,
+        )
+        assertTrue(vm.uiState.value.integrityActive)
+    }
+
+    /** The timer ran out while the back-out was being reported: popping would cancel its submit. */
+    @Test
+    fun `a back-out that settles during a submit leaves the submit to finish`() = harness.runnerTest {
+        repository.appSwitchInFlight = CompletableDeferred()
+        val vm = integrityRunner()
+        val effects = record(vm.effect)
+
+        vm.leave()
+        settle()
+        repository.submitInFlight = CompletableDeferred()
+        vm.submit()
+        settle()
+        repository.appSwitchInFlight?.complete(Unit)
+        settle()
+
+        assertTrue(effects.none { it == ExamRunnerEffect.Leave })
+        assertTrue(vm.uiState.value.isSubmitting)
+        assertFalse(vm.uiState.value.isLeaving)
+    }
+
+    /** The leave held during the back-out passed the gate then, so a repeated stop of it is still one leave. */
+    @Test
+    fun `a leave held during a back-out is reported once, however many stops it dispatches`() =
+        harness.runnerTest {
+            repository.appSwitchAnswer = { call ->
+                if (call == 1) {
+                    Resource.Error("Masalah koneksi internet", isOffline = true)
+                } else {
+                    Resource.Success(appSwitchResult())
+                }
+            }
+            repository.appSwitchInFlight = CompletableDeferred()
+            val vm = integrityRunner()
+
+            vm.leave()
+            settle()
+            vm.onAppBackgrounded()
+            repository.appSwitchInFlight?.complete(Unit)
+            settle()
+            harness.elapsedRealtimeMs += 2_000
+            vm.onAppBackgrounded()
+            settle()
+
+            assertEquals(2, repository.appSwitchCalls.size)
+        }
+
+    /** The student came back, confirmed Keluar, then left again before the leave before it settled. */
+    @Test
+    fun `a leave of the app while a back-out waits is held for it`() = harness.runnerTest {
+        repository.appSwitchAnswer = { call ->
+            if (call == 2) {
+                Resource.Error("Masalah koneksi internet", isOffline = true)
+            } else {
+                Resource.Success(appSwitchResult())
+            }
+        }
+        repository.appSwitchInFlight = CompletableDeferred()
+        val vm = integrityRunner()
+
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+        vm.leave()
+        harness.elapsedRealtimeMs += 2_000
+        vm.onAppBackgrounded()
+        repository.appSwitchInFlight?.complete(Unit)
+        settle()
+
+        assertEquals("the leave, the failed back-out, then the leave held for it", 3, repository.appSwitchCalls.size)
     }
 
     @Test

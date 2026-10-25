@@ -622,6 +622,19 @@ class LmsRepositoryImplTest {
         val result = repository.reportQuizAppSwitch("attempt-1") as Resource.Error
 
         assertEquals("Percobaan sudah dikumpulkan (quiz/app-switch E-370014 400)", result.message)
+        assertTrue("Core's refusal lets a back-out go (SG-273)", result.isRefused)
+    }
+
+    /** A proxy's page or a 5xx is a failure to answer, which keeps a strict back-out on the attempt. */
+    @Test
+    fun `an app switch report the server fails to answer is not a refusal`() = runTest {
+        coEvery { api.reportQuizAppSwitch("attempt-1") } returns
+            errorResponse(403, "<html>Blocked</html>")
+        assertFalse((repository.reportQuizAppSwitch("attempt-1") as Resource.Error).isRefused)
+
+        coEvery { api.reportQuizAppSwitch("attempt-1") } returns
+            errorResponse(503, errorEnvelope(code = "E-000001", message = "Server error"))
+        assertFalse((repository.reportQuizAppSwitch("attempt-1") as Resource.Error).isRefused)
     }
 
     @Test

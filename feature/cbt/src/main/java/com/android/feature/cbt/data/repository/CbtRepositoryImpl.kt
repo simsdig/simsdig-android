@@ -2,6 +2,7 @@ package com.android.feature.cbt.data.repository
 
 import com.android.core.common.Resource
 import com.android.core.common.cache.SessionScopedValue
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.feature.cbt.data.mapper.ExamMappers
 import com.android.feature.cbt.data.remote.CbtApiService
 import com.android.feature.cbt.data.remote.dto.ExamAnswerDto
@@ -245,9 +246,14 @@ class CbtRepositoryImpl(
             val response = apiService.reportAppSwitch(attemptId)
 
             if (!response.isSuccessful) {
-                val message = CbtErrors.appSwitchErrorMessage(response.code(), response.errorBody()?.string())
+                val raw = response.errorBody()?.string()
+                val message = CbtErrors.appSwitchErrorMessage(response.code(), raw)
                 discardAttemptIdCacheIfUnreachable(message)
-                return Resource.Error(message = message, isUnauthorized = response.code() == 401)
+                return Resource.Error(
+                    message = message,
+                    isUnauthorized = response.code() == 401,
+                    isRefused = ApiErrorEnvelope.isRefusal(response.code(), raw),
+                )
             }
 
             val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)

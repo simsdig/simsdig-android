@@ -30,6 +30,8 @@ dependencies {
     // LocalActivity for the lockdown, LocalLifecycleOwner for the leave observer.
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
+    // LeaveReporter runs its reports in the caller's scope.
+    implementation(libs.kotlinx.coroutines.core)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.compose)

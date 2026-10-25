@@ -276,24 +276,33 @@ class CbtRepositoryImplTest {
         assertEquals(3_000L, testScheduler.currentTime - startedAt)
     }
 
+    /** A back-out leaves unreported only on Core's own refusal (SG-273); a proxy's page or a 5xx is not one. */
+    @Test
+    fun `an app-switch report tells Core's refusal from a failure to answer`() = runTest {
+        coEvery { api.reportAppSwitch(any()) } throws IOException("offline")
+        val offline = repository.reportAppSwitch("attempt-1") as Resource.Error
+        assertEquals(CbtErrors.CONNECTION_ERROR, offline.message)
+        assertTrue(offline.isOffline)
+        assertFalse(offline.isRefused)
+
+        coEvery { api.reportAppSwitch(any()) } returns httpError(400, errorBody("E-310021", message = "Ditutup"))
+        val refused = repository.reportAppSwitch("attempt-1") as Resource.Error
+        assertTrue(refused.isRefused)
+        assertFalse(refused.isOffline)
+
+        coEvery { api.reportAppSwitch(any()) } returns httpError(403, UNPARSEABLE_404_BODY)
+        assertFalse((repository.reportAppSwitch("attempt-1") as Resource.Error).isRefused)
+
+        coEvery { api.reportAppSwitch(any()) } returns httpError(503, errorBody("E-000001"))
+        assertFalse((repository.reportAppSwitch("attempt-1") as Resource.Error).isRefused)
+    }
+
     /**
      * The eight that must reach the API exactly once. Each has its own reason — a mutating POST
      * must not be blindly re-sent, a counter or an evidence row must not be double-written, and a
      * stale frame or position resent late is worse than the next tick's fresh one — but the
      * assertion is the same for all of them, so they are pinned as one table.
      */
-    /** Only a dropped connection keeps a back-out on the attempt (SG-273); a refusal never does. */
-    @Test
-    fun `an app-switch report flags a dropped connection as offline, and a refusal as not`() = runTest {
-        coEvery { api.reportAppSwitch(any()) } throws IOException("offline")
-        val offline = repository.reportAppSwitch("attempt-1") as Resource.Error
-        assertEquals(CbtErrors.CONNECTION_ERROR, offline.message)
-        assertTrue(offline.isOffline)
-
-        coEvery { api.reportAppSwitch(any()) } returns httpError(400, BARE_404_BODY)
-        assertFalse((repository.reportAppSwitch("attempt-1") as Resource.Error).isOffline)
-    }
-
     @Test
     fun `the eight non-retrying calls reach the API exactly once, even on an IOException`() = runTest {
         coEvery { api.startExamAttempt(any(), any()) } throws IOException("offline")

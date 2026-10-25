@@ -78,5 +78,17 @@ data class ApiErrorEnvelope(
 
         fun messageFor(httpCode: Int, body: String?): String =
             parse(body).displayMessage(httpError(httpCode))
+
+        /**
+         * True when Core itself turned the request down: a dead session, or a 4xx carrying Core's envelope.
+         * A bare 4xx may come from a captive portal or a filtering proxy, a 408 or 429 is worth retrying,
+         * and a 5xx is Core failing, not refusing.
+         */
+        fun isRefusal(httpCode: Int, body: String?): Boolean = when (httpCode) {
+            401 -> true
+            408, 429 -> false
+            in 400..499 -> parse(body).code != null
+            else -> false
+        }
     }
 }

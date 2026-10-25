@@ -213,7 +213,9 @@ class QuizAttemptIntegrityTest {
     /** A closed attempt or a dead session would otherwise keep the student here for good. */
     @Test
     fun `a back-out the server refuses still leaves`() = quizTest {
-        repository.appSwitchAnswer = { Resource.Error("Percobaan sudah dikumpulkan (quiz/app-switch E-370014 400)") }
+        repository.appSwitchAnswer = {
+            Resource.Error("Percobaan sudah dikumpulkan (quiz/app-switch E-370014 400)", isRefused = true)
+        }
         val vm = startedWith(strictAttempt())
         val effects = record(vm.effect)
 
@@ -221,6 +223,25 @@ class QuizAttemptIntegrityTest {
         runCurrent()
 
         assertEquals(listOf<QuizAttemptEffect>(QuizAttemptEffect.Leave), effects)
+    }
+
+    /** A 5xx, a captive portal's page or a blocked endpoint is no more a way out than airplane mode. */
+    @Test
+    fun `a back-out the server fails to answer stays on the attempt`() = quizTest {
+        repository.appSwitchAnswer = { Resource.Error("Terjadi kesalahan: 503") }
+        val vm = startedWith(strictAttempt())
+        val effects = record(vm.effect)
+
+        vm.leave()
+        runCurrent()
+
+        assertEquals(
+            listOf<QuizAttemptEffect>(
+                QuizAttemptEffect.ShowLeaveFailed("Gagal keluar dari kuis. Periksa koneksi internet lalu coba lagi."),
+            ),
+            effects,
+        )
+        assertFalse(vm.uiState.value.isLeaving)
     }
 
     @Test
@@ -258,6 +279,85 @@ class QuizAttemptIntegrityTest {
 
         assertEquals(2, reports())
         assertEquals(1, vm.uiState.value.appSwitchCount)
+    }
+
+    /** The leave held during the back-out passed the gate then, so a repeated stop of it is still one leave. */
+    @Test
+    fun `a leave held during a back-out is reported once, however many stops it dispatches`() = quizTest {
+        var sent = 0
+        repository.appSwitchAnswer = {
+            if (++sent == 1) {
+                Resource.Error("Masalah koneksi internet", isOffline = true)
+            } else {
+                Resource.Success(appSwitchResult())
+            }
+        }
+        repository.writeGate = CompletableDeferred()
+        val vm = startedWith(strictAttempt())
+
+        vm.leave()
+        runCurrent()
+        vm.onAppBackgrounded()
+        repository.writeGate?.complete(Unit)
+        runCurrent()
+        now += 2_000
+        vm.onAppBackgrounded()
+        runCurrent()
+
+        assertEquals(2, reports())
+    }
+
+    /** A submit in the meantime ends the attempt, so the held leave goes with it and is not sent later. */
+    @Test
+    fun `a leave held during a back-out does not outlive a submit`() = quizTest {
+        repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        repository.writeGate = CompletableDeferred()
+        repository.submitQuizAnswer = { Resource.Error("Gagal mengumpulkan") }
+        val vm = startedWith(strictAttempt())
+
+        vm.leave()
+        runCurrent()
+        vm.onAppBackgrounded()
+        repository.inFlight = CompletableDeferred()
+        vm.submit()
+        runCurrent()
+        repository.writeGate?.complete(Unit)
+        runCurrent()
+        assertEquals(1, reports())
+
+        repository.inFlight?.complete(Unit)
+        runCurrent()
+        vm.onAppForegrounded()
+        vm.leave()
+        runCurrent()
+
+        assertEquals("only the two back-outs", 2, reports())
+    }
+
+    /** The student came back, confirmed Keluar, then left again before the leave before it settled. */
+    @Test
+    fun `a leave of the app while a back-out waits is held for it`() = quizTest {
+        var sent = 0
+        repository.appSwitchAnswer = {
+            if (++sent == 2) {
+                Resource.Error("Masalah koneksi internet", isOffline = true)
+            } else {
+                Resource.Success(appSwitchResult())
+            }
+        }
+        repository.writeGate = CompletableDeferred()
+        val vm = startedWith(strictAttempt())
+
+        vm.onAppBackgrounded()
+        runCurrent()
+        vm.onAppForegrounded()
+        vm.leave()
+        now += 2_000
+        vm.onAppBackgrounded()
+        repository.writeGate?.complete(Unit)
+        runCurrent()
+
+        assertEquals("the leave, the failed back-out, then the leave held for it", 3, reports())
     }
 
     @Test
@@ -329,6 +429,26 @@ class QuizAttemptIntegrityTest {
         assertEquals(1, reports())
         assertTrue(effects.none { it == QuizAttemptEffect.Leave })
         assertEquals(QuizAttemptStatus.LOCKED, vm.uiState.value.status)
+        assertFalse(vm.uiState.value.isLeaving)
+    }
+
+    /** The timer ran out while the back-out was being reported: popping would cancel its submit. */
+    @Test
+    fun `a back-out that settles during a submit leaves the submit to finish`() = quizTest {
+        repository.writeGate = CompletableDeferred()
+        val vm = startedWith(strictAttempt())
+        val effects = record(vm.effect)
+
+        vm.leave()
+        runCurrent()
+        repository.inFlight = CompletableDeferred()
+        vm.submit()
+        runCurrent()
+        repository.writeGate?.complete(Unit)
+        runCurrent()
+
+        assertTrue(effects.none { it == QuizAttemptEffect.Leave })
+        assertTrue(vm.uiState.value.isSubmitting)
         assertFalse(vm.uiState.value.isLeaving)
     }
 

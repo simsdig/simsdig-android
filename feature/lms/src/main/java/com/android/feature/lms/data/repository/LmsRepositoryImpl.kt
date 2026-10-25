@@ -356,7 +356,11 @@ class LmsRepositoryImpl(
         if (response.isSuccessful) {
             response.body()?.result?.toDomainOrNull()?.let { Resource.Success(it) } ?: Resource.Error(ERR_PARSE)
         } else {
-            Resource.Error(stepError("quiz/app-switch", response, ERR_QUIZ_APP_SWITCH))
+            val raw = response.errorBody()?.string()
+            Resource.Error(
+                stepError("quiz/app-switch", response.code(), raw, ERR_QUIZ_APP_SWITCH),
+                isRefused = ApiErrorEnvelope.isRefusal(response.code(), raw),
+            )
         }
     } catch (e: CancellationException) {
         // Sent from viewModelScope: a popped screen must stop the report, not turn it into an error.
@@ -450,9 +454,10 @@ class LmsRepositoryImpl(
 
     // `errors[0]` carries the specific code and message, so it wins over the top-level `message`.
     // A closed deadline becomes [LmsErrors.DEADLINE_CLOSED] so the screen can lock on it.
-    private fun stepError(step: String, response: Response<*>, fallback: String): String {
-        val httpCode = response.code()
-        val raw = response.errorBody()?.string()
+    private fun stepError(step: String, response: Response<*>, fallback: String): String =
+        stepError(step, response.code(), response.errorBody()?.string(), fallback)
+
+    private fun stepError(step: String, httpCode: Int, raw: String?, fallback: String): String {
         Log.e(TAG, "$step FAILED code=$httpCode body=$raw")
 
         val envelope = ApiErrorEnvelope.parse(raw)
