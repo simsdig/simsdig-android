@@ -1,5 +1,6 @@
 package com.android.feature.lms.data.repository
 
+import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.assessment.data.dto.AppSwitchResultDto
 import com.android.core.common.Resource
 import com.android.core.question.model.AnswerResponse
@@ -602,12 +603,12 @@ class LmsRepositoryImplTest {
     }
 
     @Test
-    fun `an app switch report maps the count, the warnings left and the lock`() = runTest {
-        coEvery { api.reportQuizAppSwitch("attempt-1") } returns Response.success(
+    fun `an app switch report sends its reportId and maps the count, the warnings left and the lock`() = runTest {
+        coEvery { api.reportQuizAppSwitch("attempt-1", AppSwitchReportBody("report-1")) } returns Response.success(
             LmsObjectResponse(result = AppSwitchResultDto(appSwitchCount = 3, remainingWarnings = 0, locked = true)),
         )
 
-        val result = repository.reportQuizAppSwitch("attempt-1") as Resource.Success
+        val result = repository.reportQuizAppSwitch("attempt-1", "report-1") as Resource.Success
 
         assertEquals(3, result.data?.appSwitchCount)
         assertEquals(0, result.data?.remainingWarnings)
@@ -616,10 +617,10 @@ class LmsRepositoryImplTest {
 
     @Test
     fun `an app switch report on a closed attempt quotes the refusal`() = runTest {
-        coEvery { api.reportQuizAppSwitch("attempt-1") } returns
+        coEvery { api.reportQuizAppSwitch("attempt-1", any()) } returns
             errorResponse(400, errorEnvelope(code = "E-370014", message = "Percobaan sudah dikumpulkan"))
 
-        val result = repository.reportQuizAppSwitch("attempt-1") as Resource.Error
+        val result = repository.reportQuizAppSwitch("attempt-1", "report-1") as Resource.Error
 
         assertEquals("Percobaan sudah dikumpulkan (quiz/app-switch E-370014 400)", result.message)
         assertTrue("Core's refusal lets a back-out go (SG-273)", result.isRefused)
@@ -628,34 +629,37 @@ class LmsRepositoryImplTest {
     /** A proxy's page or a 5xx is a failure to answer, which keeps a strict back-out on the attempt. */
     @Test
     fun `an app switch report the server fails to answer is not a refusal`() = runTest {
-        coEvery { api.reportQuizAppSwitch("attempt-1") } returns
+        coEvery { api.reportQuizAppSwitch("attempt-1", any()) } returns
             errorResponse(403, "<html>Blocked</html>")
-        assertFalse((repository.reportQuizAppSwitch("attempt-1") as Resource.Error).isRefused)
+        assertFalse((repository.reportQuizAppSwitch("attempt-1", "report-1") as Resource.Error).isRefused)
 
-        coEvery { api.reportQuizAppSwitch("attempt-1") } returns
+        coEvery { api.reportQuizAppSwitch("attempt-1", any()) } returns
             errorResponse(503, errorEnvelope(code = "E-000001", message = "Server error"))
-        assertFalse((repository.reportQuizAppSwitch("attempt-1") as Resource.Error).isRefused)
+        assertFalse((repository.reportQuizAppSwitch("attempt-1", "report-1") as Resource.Error).isRefused)
     }
 
     @Test
     fun `an app switch report with no count is a parse failure, and offline is not blamed on it`() = runTest {
-        coEvery { api.reportQuizAppSwitch("attempt-1") } returns
+        coEvery { api.reportQuizAppSwitch("attempt-1", any()) } returns
             Response.success(LmsObjectResponse(result = AppSwitchResultDto(appSwitchCount = null)))
-        assertEquals("Gagal memproses data", (repository.reportQuizAppSwitch("attempt-1") as Resource.Error).message)
+        assertEquals(
+            "Gagal memproses data",
+            (repository.reportQuizAppSwitch("attempt-1", "report-1") as Resource.Error).message,
+        )
 
-        coEvery { api.reportQuizAppSwitch("attempt-1") } throws IOException("unreachable")
-        val offline = repository.reportQuizAppSwitch("attempt-1") as Resource.Error
+        coEvery { api.reportQuizAppSwitch("attempt-1", any()) } throws IOException("unreachable")
+        val offline = repository.reportQuizAppSwitch("attempt-1", "report-1") as Resource.Error
         assertEquals("Masalah koneksi internet", offline.message)
-        assertTrue("only a dropped connection keeps a back-out on the attempt (SG-273)", offline.isOffline)
+        assertTrue("a dropped connection is told from Core's failure (SG-273)", offline.isOffline)
     }
 
     /** Cancellation is the caller's scope going away, not a failed report to show. */
     @Test
     fun `a cancelled app switch report is rethrown, not turned into an error`() = runTest {
-        coEvery { api.reportQuizAppSwitch("attempt-1") } throws CancellationException("screen popped")
+        coEvery { api.reportQuizAppSwitch("attempt-1", any()) } throws CancellationException("screen popped")
 
         val thrown = try {
-            repository.reportQuizAppSwitch("attempt-1")
+            repository.reportQuizAppSwitch("attempt-1", "report-1")
             null
         } catch (e: CancellationException) {
             e

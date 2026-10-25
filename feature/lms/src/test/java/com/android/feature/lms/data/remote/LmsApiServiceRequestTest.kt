@@ -1,5 +1,6 @@
 package com.android.feature.lms.data.remote
 
+import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.question.data.QuestionMappers
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
@@ -243,15 +244,15 @@ class LmsApiServiceRequestTest {
         )
     }
 
-    /** Submit and the app-switch report declare no requestBody (AND-81, SG-245). */
+    /** Submit declares no requestBody (AND-81); the app-switch report carries only its reportId (SG-307). */
     @Test
-    fun `submitQuizAttempt and reportQuizAppSwitch stay bodiless`() = runTest {
+    fun `submitQuizAttempt stays bodiless and reportQuizAppSwitch sends only its reportId`() = runTest {
         val switchCapture = CapturingInterceptor()
-        serviceWith(switchCapture).reportQuizAppSwitch("attempt-1")
+        serviceWith(switchCapture).reportQuizAppSwitch("attempt-1", AppSwitchReportBody("report-1"))
         val switch = requireNotNull(switchCapture.request)
         assertEquals("POST", switch.method)
         assertEquals("https://example.test/api/quiz-attempts/attempt-1/app-switch", switch.url.toString())
-        assertEquals(0L, switch.body?.contentLength())
+        assertEquals("""{"reportId":"report-1"}""", switch.bodyAsString())
 
         val submitCapture = CapturingInterceptor()
         serviceWith(submitCapture).submitQuizAttempt("attempt-1")

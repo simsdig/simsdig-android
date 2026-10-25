@@ -168,11 +168,12 @@ class ExamRunnerIntegrityTest {
         assertEquals(1, vm.uiState.value.appSwitchCount)
     }
 
+    /** Core locks once the count reaches the limit, so one warning left means the next leave locks. */
     @Test
-    fun `the last warning before the lock says so instead of counting down to zero`() =
+    fun `the last warning before the lock says so instead of counting down to one`() =
         harness.runnerTest {
             repository.appSwitchAnswer = {
-                Resource.Success(appSwitchResult(appSwitchCount = 2, remainingWarnings = 0))
+                Resource.Success(appSwitchResult(appSwitchCount = 2, remainingWarnings = 1))
             }
             val vm = loadedRunner()
             val effects = record(vm.effect)
@@ -251,6 +252,12 @@ class ExamRunnerIntegrityTest {
 
             assertEquals(listOf("attempt-1"), repository.appSwitchCalls)
             assertEquals(listOf<ExamRunnerEffect>(ExamRunnerEffect.Leave), effects)
+            assertEquals(1, vm.uiState.value.appSwitchCount)
+            assertEquals(
+                "the dialog keeps the cost that was confirmed",
+                BackOutCost.Counted(warningsLeft = 2),
+                vm.uiState.value.leaveDialogCost,
+            )
         }
 
     /** The dialog said leaving is free, so no report on a slow line holds the student behind a spinner. */
@@ -345,9 +352,8 @@ class ExamRunnerIntegrityTest {
         settle()
 
         assertEquals(
-            listOf<ExamRunnerEffect>(
-                ExamRunnerEffect.ShowLeaveFailed("Gagal keluar dari ujian. Periksa koneksi internet lalu coba lagi."),
-            ),
+            "the student's line is not blamed for Core's failure",
+            listOf<ExamRunnerEffect>(ExamRunnerEffect.ShowLeaveFailed("Gagal keluar dari ujian karena belum tercatat. Coba lagi sebentar lagi.")),
             effects,
         )
         assertTrue(vm.uiState.value.integrityActive)
@@ -371,6 +377,7 @@ class ExamRunnerIntegrityTest {
         assertTrue(effects.none { it == ExamRunnerEffect.Leave })
         assertTrue(vm.uiState.value.isSubmitting)
         assertFalse(vm.uiState.value.isLeaving)
+        assertEquals("the back-out was counted all the same", 1, vm.uiState.value.appSwitchCount)
     }
 
     /** The leave held during the back-out passed the gate then, so a repeated stop of it is still one leave. */
@@ -403,10 +410,10 @@ class ExamRunnerIntegrityTest {
     @Test
     fun `a leave of the app while a back-out waits is held for it`() = harness.runnerTest {
         repository.appSwitchAnswer = { call ->
-            if (call == 2) {
-                Resource.Error("Masalah koneksi internet", isOffline = true)
-            } else {
-                Resource.Success(appSwitchResult())
+            when (call) {
+                1 -> Resource.Success(uncounted())
+                2 -> Resource.Error("Masalah koneksi internet", isOffline = true)
+                else -> Resource.Success(appSwitchResult())
             }
         }
         repository.appSwitchInFlight = CompletableDeferred()
@@ -453,6 +460,7 @@ class ExamRunnerIntegrityTest {
     @Test
     fun `a back-out confirmed while a leave is being reported waits for it`() = harness.runnerTest {
         repository.appSwitchInFlight = CompletableDeferred()
+        repository.appSwitchAnswer = { Resource.Success(uncounted()) }
         val vm = integrityRunner()
         val effects = record(vm.effect)
 
@@ -471,6 +479,46 @@ class ExamRunnerIntegrityTest {
         assertEquals(ExamRunnerEffect.Leave, effects.last())
         assertEquals(0, vm.uiState.value.lockTaskRequest)
     }
+
+    /** The dialog priced the back-out before that leave counted: the new price needs the student's word. */
+    @Test
+    fun `a waiting back-out asks again when the leave before it changed its cost`() = harness.runnerTest {
+        repository.appSwitchInFlight = CompletableDeferred()
+        val vm = integrityRunner()
+        val effects = record(vm.effect)
+
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+        vm.leave()
+        repository.appSwitchInFlight?.complete(Unit)
+        settle()
+
+        assertEquals("only the leave", 1, repository.appSwitchCalls.size)
+        assertEquals(ExamRunnerEffect.ConfirmLeave, effects.last())
+        assertFalse(vm.uiState.value.isLeaving)
+        assertEquals(BackOutCost.Counted(warningsLeft = 1), vm.uiState.value.leaveDialogCost)
+    }
+
+    /** Core counts a reportId once (SG-307), so a back-out whose reply was lost is not counted twice. */
+    @Test
+    fun `a retried back-out resends its report, and a leave of the app between is a report of its own`() =
+        harness.runnerTest {
+            repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+            val vm = integrityRunner()
+
+            vm.leave()
+            settle()
+            vm.onAppBackgrounded()
+            settle()
+            vm.onAppForegrounded()
+            vm.leave()
+            settle()
+
+            val (backOut, leave, retry) = repository.appSwitchReportIds
+            assertEquals(backOut, retry)
+            assertTrue(leave != backOut)
+        }
 
     @Test
     fun `a waiting back-out is dropped when the leave before it locks the attempt`() = harness.runnerTest {
@@ -806,4 +854,7 @@ class ExamRunnerIntegrityTest {
         repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
         return loadedRunner().also { assertTrue(it.uiState.value.integrityActive) }
     }
+
+    // A leave that counted nothing leaves the back-out's cost as the dialog showed it.
+    private fun uncounted() = appSwitchResult(appSwitchCount = 0, remainingWarnings = 3)
 }

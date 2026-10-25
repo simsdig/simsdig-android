@@ -59,4 +59,21 @@ class BackOutCostTest {
             BackOutCost.Locks.dialogText("ujian", free),
         )
     }
+
+    /** With one warning left the next leave reaches the limit, and Core never answers 0 without the lock. */
+    @Test
+    fun `the warning after a leave says when the next one locks`() {
+        assertEquals("Pelanggaran terdeteksi! Sisa peringatan: 2.", appSwitchWarningText("kuis", 2))
+        assertEquals("Pelanggaran terakhir! Kuis otomatis terkunci jika terulang.", appSwitchWarningText("kuis", 1))
+        assertEquals("Pelanggaran terakhir! Ujian otomatis terkunci jika terulang.", appSwitchWarningText("ujian", 0))
+    }
+
+    @Test
+    fun `a failed back-out blames the connection only when it dropped`() {
+        assertEquals("Gagal keluar dari kuis. Periksa koneksi internet lalu coba lagi.", backOutFailedMessage("kuis", true))
+        assertEquals(
+            "Gagal keluar dari ujian karena belum tercatat. Coba lagi sebentar lagi.",
+            backOutFailedMessage("ujian", false),
+        )
+    }
 }

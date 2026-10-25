@@ -30,7 +30,8 @@ data class QuizAttemptUiState(
     // Bumped only once a leave's report settled without locking: asking earlier puts the system's
     // pin confirmation over a screen the report then locks (SG-253).
     val lockTaskRequest: Int = 0,
-    val isLeaving: Boolean = false,
+    // Set while a confirmed back-out is under way, so the dialog keeps saying what was confirmed.
+    val leavingCost: BackOutCost? = null,
 ) {
     val isFinished: Boolean get() = status != null && status != QuizAttemptStatus.IN_PROGRESS
 
@@ -45,6 +46,10 @@ data class QuizAttemptUiState(
 
     val backOutCost: BackOutCost
         get() = BackOutCost.of(integrityActive, quiz?.appSwitchLimit ?: 0, appSwitchCount)
+
+    val isLeaving: Boolean get() = leavingCost != null
+
+    val leaveDialogCost: BackOutCost get() = leavingCost ?: backOutCost
 
     val answeredCount: Int
         get() = questions.count { question -> answers[question.id]?.isAnswered(question) == true }

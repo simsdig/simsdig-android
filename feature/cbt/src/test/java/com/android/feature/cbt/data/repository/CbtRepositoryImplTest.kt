@@ -1,5 +1,6 @@
 package com.android.feature.cbt.data.repository
 
+import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.common.Resource
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.BARE_404_BODY
@@ -102,12 +103,12 @@ class CbtRepositoryImplTest {
             coEvery { api.getExamAttempt(any()) } returns httpError(404, body)
             coEvery { api.saveExamAnswers(any(), any()) } returns httpError(404, body)
             coEvery { api.submitExamAttempt(any()) } returns httpError(404, body)
-            coEvery { api.reportAppSwitch(any()) } returns httpError(404, body)
+            coEvery { api.reportAppSwitch(any(), any()) } returns httpError(404, body)
 
             assertEquals(CbtErrors.ATTEMPT_GONE, repository.getExamAttempt("attempt-1").errorMessage())
             assertEquals(CbtErrors.ATTEMPT_GONE, repository.saveExamAnswers("attempt-1", oneAnswer()).errorMessage())
             assertEquals(CbtErrors.ATTEMPT_GONE, repository.submitExamAttempt("attempt-1").errorMessage())
-            assertEquals(CbtErrors.ATTEMPT_GONE, repository.reportAppSwitch("attempt-1").errorMessage())
+            assertEquals(CbtErrors.ATTEMPT_GONE, repository.reportAppSwitch("attempt-1", "report-1").errorMessage())
         }
     }
 
@@ -148,7 +149,7 @@ class CbtRepositoryImplTest {
         coEvery { api.getExamAttempt(any()) } returns httpError(404, body)
         coEvery { api.saveExamAnswers(any(), any()) } returns httpError(404, body)
         coEvery { api.submitExamAttempt(any()) } returns httpError(404, body)
-        coEvery { api.reportAppSwitch(any()) } returns httpError(404, body)
+        coEvery { api.reportAppSwitch(any(), any()) } returns httpError(404, body)
         coEvery { api.getMicrophoneState(any()) } returns httpError(404, body)
         coEvery { api.uploadCameraFrame(any(), any()) } returns httpError(404, body)
         coEvery { api.uploadAudioChunk(any(), any()) } returns httpError(404, body)
@@ -159,7 +160,7 @@ class CbtRepositoryImplTest {
             "get" to repository.getExamAttempt("attempt-1").errorMessage(),
             "autosave" to repository.saveExamAnswers("attempt-1", oneAnswer()).errorMessage(),
             "submit" to repository.submitExamAttempt("attempt-1").errorMessage(),
-            "app-switch" to repository.reportAppSwitch("attempt-1").errorMessage(),
+            "app-switch" to repository.reportAppSwitch("attempt-1", "report-1").errorMessage(),
             "mic" to repository.getMicrophoneState("attempt-1").errorMessage(),
             "camera" to repository.uploadCameraFrame("attempt-1", ByteArray(1)).errorMessage(),
             "audio" to repository.uploadAudioChunk("attempt-1", ByteArray(1)).errorMessage(),
@@ -279,22 +280,41 @@ class CbtRepositoryImplTest {
     /** A back-out leaves unreported only on Core's own refusal (SG-273); a proxy's page or a 5xx is not one. */
     @Test
     fun `an app-switch report tells Core's refusal from a failure to answer`() = runTest {
-        coEvery { api.reportAppSwitch(any()) } throws IOException("offline")
-        val offline = repository.reportAppSwitch("attempt-1") as Resource.Error
+        coEvery { api.reportAppSwitch(any(), any()) } throws IOException("offline")
+        val offline = repository.reportAppSwitch("attempt-1", "report-1") as Resource.Error
         assertEquals(CbtErrors.CONNECTION_ERROR, offline.message)
         assertTrue(offline.isOffline)
         assertFalse(offline.isRefused)
 
-        coEvery { api.reportAppSwitch(any()) } returns httpError(400, errorBody("E-310021", message = "Ditutup"))
-        val refused = repository.reportAppSwitch("attempt-1") as Resource.Error
+        coEvery { api.reportAppSwitch(any(), any()) } returns httpError(400, errorBody("E-310021", message = "Ditutup"))
+        val refused = repository.reportAppSwitch("attempt-1", "report-1") as Resource.Error
         assertTrue(refused.isRefused)
         assertFalse(refused.isOffline)
 
-        coEvery { api.reportAppSwitch(any()) } returns httpError(403, UNPARSEABLE_404_BODY)
-        assertFalse((repository.reportAppSwitch("attempt-1") as Resource.Error).isRefused)
+        coEvery { api.reportAppSwitch(any(), any()) } returns httpError(400, BARE_404_BODY)
+        assertTrue(
+            "a closed attempt is final, as a submit reads it",
+            (repository.reportAppSwitch("attempt-1", "report-1") as Resource.Error).isRefused,
+        )
 
-        coEvery { api.reportAppSwitch(any()) } returns httpError(503, errorBody("E-000001"))
-        assertFalse((repository.reportAppSwitch("attempt-1") as Resource.Error).isRefused)
+        coEvery { api.reportAppSwitch(any(), any()) } returns httpError(403, UNPARSEABLE_404_BODY)
+        assertFalse((repository.reportAppSwitch("attempt-1", "report-1") as Resource.Error).isRefused)
+
+        coEvery { api.reportAppSwitch(any(), any()) } returns httpError(503, errorBody("E-000001"))
+        assertFalse((repository.reportAppSwitch("attempt-1", "report-1") as Resource.Error).isRefused)
+    }
+
+    /** The id goes out unchanged, so Core counts a resent back-out once (SG-307). */
+    @Test
+    fun `an app-switch report carries its reportId`() = runTest {
+        val body = slot<AppSwitchReportBody>()
+        coEvery { api.reportAppSwitch("attempt-1", capture(body)) } returns Response.success(
+            CbtObjectResponse(success = true, result = appSwitchResultDto()),
+        )
+
+        repository.reportAppSwitch("attempt-1", "report-1")
+
+        assertEquals(AppSwitchReportBody("report-1"), body.captured)
     }
 
     /**
@@ -307,7 +327,7 @@ class CbtRepositoryImplTest {
     fun `the eight non-retrying calls reach the API exactly once, even on an IOException`() = runTest {
         coEvery { api.startExamAttempt(any(), any()) } throws IOException("offline")
         coEvery { api.submitExamAttempt(any()) } throws IOException("offline")
-        coEvery { api.reportAppSwitch(any()) } throws IOException("offline")
+        coEvery { api.reportAppSwitch(any(), any()) } throws IOException("offline")
         coEvery { api.uploadCameraFrame(any(), any()) } throws IOException("offline")
         coEvery { api.getMicrophoneState(any()) } throws IOException("offline")
         coEvery { api.uploadAudioChunk(any(), any()) } throws IOException("offline")
@@ -316,7 +336,7 @@ class CbtRepositoryImplTest {
 
         startAttempt()
         repository.submitExamAttempt("attempt-1")
-        repository.reportAppSwitch("attempt-1")
+        repository.reportAppSwitch("attempt-1", "report-1")
         repository.uploadCameraFrame("attempt-1", ByteArray(1))
         repository.getMicrophoneState("attempt-1")
         repository.uploadAudioChunk("attempt-1", ByteArray(1))
@@ -325,7 +345,7 @@ class CbtRepositoryImplTest {
 
         coVerify(exactly = 1) { api.startExamAttempt(any(), any()) }
         coVerify(exactly = 1) { api.submitExamAttempt(any()) }
-        coVerify(exactly = 1) { api.reportAppSwitch(any()) }
+        coVerify(exactly = 1) { api.reportAppSwitch(any(), any()) }
         coVerify(exactly = 1) { api.uploadCameraFrame(any(), any()) }
         coVerify(exactly = 1) { api.getMicrophoneState(any()) }
         coVerify(exactly = 1) { api.uploadAudioChunk(any(), any()) }
@@ -535,13 +555,13 @@ class CbtRepositoryImplTest {
             coEvery { api.startExamAttempt(any(), any()) } returns Response.success(
                 CbtObjectResponse(success = true, result = examAttemptDto(status = "ABANDONED")),
             )
-            coEvery { api.reportAppSwitch(any()) } returns Response.success(
+            coEvery { api.reportAppSwitch(any(), any()) } returns Response.success(
                 CbtObjectResponse(success = true, result = ExamAppSwitchResultDto(appSwitchCount = null)),
             )
 
             assertEquals(CbtErrors.UNEXPECTED_ERROR, repository.getExamAttempt("attempt-1").errorMessage())
             assertEquals(CbtErrors.UNEXPECTED_ERROR, startAttempt().errorMessage())
-            assertEquals(CbtErrors.UNEXPECTED_ERROR, repository.reportAppSwitch("attempt-1").errorMessage())
+            assertEquals(CbtErrors.UNEXPECTED_ERROR, repository.reportAppSwitch("attempt-1", "report-1").errorMessage())
         }
 
     // ---- what actually goes out on the wire ----------------------------------------------------
@@ -644,7 +664,7 @@ class CbtRepositoryImplTest {
         coEvery { api.reportIntegrityViolation(any(), any()) } returns Response.success(
             CbtObjectResponse(success = true, result = integrityViolationResultDto(violationCount = 4)),
         )
-        coEvery { api.reportAppSwitch(any()) } returns Response.success(
+        coEvery { api.reportAppSwitch(any(), any()) } returns Response.success(
             CbtObjectResponse(success = true, result = appSwitchResultDto(appSwitchCount = 3, locked = true)),
         )
         coEvery { api.uploadCameraFrame(any(), any()) } returns Response.success(Unit)
@@ -655,7 +675,7 @@ class CbtRepositoryImplTest {
         assertEquals(2, repository.getExamAttempt("attempt-1").data!!.appSwitchCount)
         assertEquals(true, repository.getMicrophoneState("attempt-1").data)
         assertEquals(4, repository.reportIntegrityViolation("attempt-1", "ROOT").data!!.violationCount)
-        assertEquals(true, repository.reportAppSwitch("attempt-1").data!!.locked)
+        assertEquals(true, repository.reportAppSwitch("attempt-1", "report-1").data!!.locked)
         assertTrue(repository.uploadCameraFrame("attempt-1", ByteArray(1)) is Resource.Success)
         assertTrue(repository.reportExamLocation("attempt-1", -0.5, 117.1) is Resource.Success)
     }
@@ -676,7 +696,7 @@ class CbtRepositoryImplTest {
         coEvery { api.getExamAttempt(any()) } throws failure
         coEvery { api.saveExamAnswers(any(), any()) } throws failure
         coEvery { api.submitExamAttempt(any()) } throws failure
-        coEvery { api.reportAppSwitch(any()) } throws failure
+        coEvery { api.reportAppSwitch(any(), any()) } throws failure
         coEvery { api.uploadCameraFrame(any(), any()) } throws failure
         coEvery { api.getMicrophoneState(any()) } throws failure
         coEvery { api.uploadAudioChunk(any(), any()) } throws failure
@@ -692,7 +712,7 @@ class CbtRepositoryImplTest {
         "getExamAttempt" to repository.getExamAttempt("attempt-1"),
         "saveExamAnswers" to repository.saveExamAnswers("attempt-1", oneAnswer()),
         "submitExamAttempt" to repository.submitExamAttempt("attempt-1"),
-        "reportAppSwitch" to repository.reportAppSwitch("attempt-1"),
+        "reportAppSwitch" to repository.reportAppSwitch("attempt-1", "report-1"),
         "uploadCameraFrame" to repository.uploadCameraFrame("attempt-1", ByteArray(1)),
         "getMicrophoneState" to repository.getMicrophoneState("attempt-1"),
         "uploadAudioChunk" to repository.uploadAudioChunk("attempt-1", ByteArray(1)),

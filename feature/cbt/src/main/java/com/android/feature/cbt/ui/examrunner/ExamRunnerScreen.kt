@@ -182,6 +182,8 @@ fun ExamRunnerScreen(
 
                     ExamRunnerEffect.Leave -> navController.popBackStack()
 
+                    ExamRunnerEffect.ConfirmLeave -> showExitConfirm = true
+
                     is ExamRunnerEffect.ShowLeaveFailed ->
                         ToastManager.showToast(message = effect.message, type = ToastType.ERROR)
                 }
@@ -202,7 +204,7 @@ fun ExamRunnerScreen(
                 title = { DialogTitle("Keluar dari ujian?") },
                 text = {
                     DialogBody(
-                        uiState.backOutCost.dialogText(
+                        uiState.leaveDialogCost.dialogText(
                             noun = "ujian",
                             freeText = "Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.",
                         ),

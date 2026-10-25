@@ -1,18 +1,25 @@
 package com.android.core.assessment.integrity
 
+import com.android.core.assessment.model.AppSwitchResult
+import com.android.core.common.Resource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 /**
- * Orders an attempt's two leave reports (SG-273): a leave of the app, seen as ON_STOP, and a confirmed
- * back-out, which lifts the lockdown and so is reported before the screen goes (see [BackOutCost]).
+ * Sends and orders an attempt's two leave reports (SG-273): a leave of the app, seen as ON_STOP, and a
+ * confirmed back-out, which lifts the lockdown and so is reported before the screen goes (see [BackOutCost]).
  * One report is in flight at a time. A leave of the app meanwhile is held and sent once it settles, and
  * a back-out confirmed meanwhile waits for it, so neither is lost to the other.
+ *
+ * [noun] is "kuis" or "ujian", for the messages.
  */
 class LeaveReporter(
     private val scope: CoroutineScope,
+    private val noun: String,
     private val host: Host,
     private val gate: AppLeaveReportGate = AppLeaveReportGate(),
+    private val newReportId: () -> String = { UUID.randomUUID().toString() },
 ) {
 
     interface Host {
@@ -25,16 +32,29 @@ class LeaveReporter(
         /** Popping the screen would cancel the submit and leave the attempt open. */
         val isSubmitting: Boolean
 
-        /** Sends one leave report and acts on its answer (a warning, a lock). */
-        suspend fun reportLeave()
+        val appSwitchCount: Int
 
-        /**
-         * Sends the back-out's report and acts on its answer. True when the screen may go; false keeps the
-         * student, after the host has said why or routed them on (a lock, a closed attempt).
-         */
-        suspend fun reportBackOut(): Boolean
+        /** What the leave dialog says a back-out costs right now. */
+        val backOutCost: BackOutCost
 
-        fun onLeavingChanged(leaving: Boolean)
+        suspend fun sendReport(reportId: String): Resource<AppSwitchResult>
+
+        fun onCountChanged(count: Int)
+
+        fun onLocked()
+
+        /** A failure the host routes on itself (an exam attempt that is gone); true when it did. */
+        fun onReportFailed(error: Resource.Error<AppSwitchResult>): Boolean = false
+
+        fun showWarning(message: String)
+
+        fun showLeaveFailed(message: String)
+
+        /** The cost the student confirmed while their back-out is under way, null once it is not. */
+        fun onLeavingChanged(confirmedCost: BackOutCost?)
+
+        /** The back-out waited behind a leave that changed its cost, so the student is asked again. */
+        fun confirmLeaveAgain()
 
         fun leaveScreen()
 
@@ -51,6 +71,11 @@ class LeaveReporter(
     private var isReportingBackOut = false
     private var missedLeave = false
     private var leaveAfterReport = false
+    private var confirmedCost: BackOutCost? = null
+
+    // Kept until a back-out goes through: a retry after a reply that never arrived resends the same report,
+    // which Core counts once (SG-307).
+    private var backOutReportId: String? = null
 
     // Reported once per leave: the gate drops a repeated ON_STOP. An activity recreation's stop never gets
     // here (SG-30, AppLeaveObserver).
@@ -74,24 +99,28 @@ class LeaveReporter(
             return
         }
 
-        host.onLeavingChanged(true)
+        val cost = host.backOutCost
+        confirmedCost = cost
+        host.onLeavingChanged(cost)
         if (isReportingLeave) {
             leaveAfterReport = true
             return
         }
 
         isReportingBackOut = true
+        val reportId = backOutReportId ?: newReportId().also { backOutReportId = it }
         scope.launch {
             var mayGo = false
             try {
-                mayGo = host.reportBackOut()
+                mayGo = sendBackOut(reportId)
             } finally {
                 isReportingBackOut = false
+                if (mayGo) backOutReportId = null
                 // A submit started meanwhile (the timer ran out) must finish, not be popped away.
                 if (mayGo && !host.isSubmitting) {
                     leaveScreen()
                 } else {
-                    host.onLeavingChanged(false)
+                    host.onLeavingChanged(null)
                     settle()
                 }
             }
@@ -102,7 +131,7 @@ class LeaveReporter(
         isReportingLeave = true
         scope.launch {
             try {
-                host.reportLeave()
+                sendLeave()
             } finally {
                 isReportingLeave = false
                 if (leaveAfterReport) resumeLeave() else settle()
@@ -110,11 +139,62 @@ class LeaveReporter(
         }
     }
 
-    // A lock or a submit in the meantime keeps the student where that put them.
+    // A failure has nothing to act on: the next autosave or submit surfaces the state.
+    private suspend fun sendLeave() {
+        when (val result = host.sendReport(newReportId())) {
+            is Resource.Success -> {
+                val data = result.data ?: return
+                val previousCount = host.appSwitchCount
+                host.onCountChanged(data.appSwitchCount)
+                when {
+                    data.locked -> host.onLocked()
+                    data.appSwitchCount != previousCount ->
+                        host.showWarning(appSwitchWarningText(noun, data.remainingWarnings))
+                }
+            }
+
+            is Resource.Error -> host.onReportFailed(result)
+
+            else -> Unit
+        }
+    }
+
+    // The screen goes once the back-out is counted, or Core refused it (a closed attempt, a dead session),
+    // which is not the student's doing. Any other failure keeps them on the attempt.
+    private suspend fun sendBackOut(reportId: String): Boolean {
+        when (val result = host.sendReport(reportId)) {
+            is Resource.Success -> {
+                val data = result.data ?: return true
+                host.onCountChanged(data.appSwitchCount)
+                if (!data.locked) return true
+                host.onLocked()
+                return false
+            }
+
+            is Resource.Error -> {
+                if (host.onReportFailed(result)) return false
+                if (result.isRefused) return true
+                host.showLeaveFailed(backOutFailedMessage(noun, result.isOffline))
+                return false
+            }
+
+            else -> return true
+        }
+    }
+
+    // A lock or a submit in the meantime keeps the student where that put them, and a leave that changed
+    // the cost needs the student's word on the new one.
     private fun resumeLeave() {
         leaveAfterReport = false
-        host.onLeavingChanged(false)
-        if (host.reportsLeaves && !host.isSubmitting) leave() else settle()
+        host.onLeavingChanged(null)
+        when {
+            !host.reportsLeaves || host.isSubmitting -> settle()
+            host.backOutCost != confirmedCost -> {
+                settle()
+                host.confirmLeaveAgain()
+            }
+            else -> leave()
+        }
     }
 
     // The gate already opened for the held leave, so it is sent without asking again.
@@ -129,7 +209,7 @@ class LeaveReporter(
         }
     }
 
-    // onLeavingChanged stays true so the dialog holds its text until the screen is gone.
+    // onLeavingChanged keeps the confirmed cost so the dialog holds its text until the screen is gone.
     private fun leaveScreen() {
         leavingScreen = true
         host.leaveScreen()

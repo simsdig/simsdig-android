@@ -1,5 +1,6 @@
 package com.android.feature.lms.data.remote
 
+import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.assessment.data.dto.AppSwitchResultDto
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
 import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
@@ -148,10 +149,12 @@ interface LmsApiService {
         @Path("attemptId") attemptId: String,
     ): Response<LmsObjectResponse<QuizAttemptDetailDto>>
 
-    // One leave of a strict quiz (SG-245). Bodiless; counts only while the quiz enforces integrity,
-    // locks (scored like a submit) at appSwitchLimit, and answers 400 once the attempt is not open.
+    // One leave of a strict quiz (SG-245). Counts only while the quiz enforces integrity, locks (scored
+    // like a submit) at appSwitchLimit, and answers 400 once the attempt is not open, except to a resend
+    // of a reportId it has seen, which counts nothing and answers the current state (SG-307).
     @POST("api/quiz-attempts/{attemptId}/app-switch")
     suspend fun reportQuizAppSwitch(
         @Path("attemptId") attemptId: String,
+        @Body body: AppSwitchReportBody,
     ): Response<LmsObjectResponse<AppSwitchResultDto>>
 }

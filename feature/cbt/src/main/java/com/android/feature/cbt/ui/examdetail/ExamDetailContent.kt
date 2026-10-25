@@ -257,7 +257,7 @@ private fun ExamDetailBody(
                     DetailInfoRow(
                         icon = Icons.Filled.Info,
                         label = "Keluar aplikasi",
-                        value = "Maksimal ${exam.appSwitchLimit} kali, lalu ujian terkunci",
+                        value = "Ujian terkunci saat keluar yang ke-${exam.appSwitchLimit}",
                     )
                     DetailInfoRow(
                         icon = Icons.Filled.PhoneAndroid,

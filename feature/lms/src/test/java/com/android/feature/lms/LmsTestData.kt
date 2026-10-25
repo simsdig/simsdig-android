@@ -760,6 +760,7 @@ class FakeLmsRepository : LmsRepository {
     var submitQuizAnswer: () -> Resource<QuizAttemptDetail> =
         { Resource.Success(quizAttemptDetail(status = QuizAttemptStatus.SUBMITTED, totalScore = 80)) }
     var appSwitchAnswer: () -> Resource<AppSwitchResult> = { Resource.Success(appSwitchResult()) }
+    val appSwitchReportIds = mutableListOf<String>()
 
     /** The passcode each start carried, in order (null for a start without one). */
     val startPasscodes = mutableListOf<String?>()
@@ -876,8 +877,9 @@ class FakeLmsRepository : LmsRepository {
     override fun submitQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>> =
         stream("submitQuizAttempt", submitQuizAnswer)
 
-    override suspend fun reportQuizAppSwitch(attemptId: String): Resource<AppSwitchResult> {
+    override suspend fun reportQuizAppSwitch(attemptId: String, reportId: String): Resource<AppSwitchResult> {
         calls += "reportQuizAppSwitch:$attemptId"
+        appSwitchReportIds += reportId
         writeGate?.await()
         return appSwitchAnswer()
     }

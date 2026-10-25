@@ -1,5 +1,6 @@
 package com.android.feature.cbt.data.remote
 
+import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.feature.cbt.data.remote.dto.CbtListResponse
 import com.android.feature.cbt.data.remote.dto.CbtObjectResponse
 import com.android.feature.cbt.data.remote.dto.ExamAppSwitchResultDto
@@ -61,6 +62,7 @@ interface CbtApiService {
     @POST("api/exam-attempts/{attemptId}/app-switch")
     suspend fun reportAppSwitch(
         @Path("attemptId") attemptId: String,
+        @Body body: AppSwitchReportBody,
     ): Response<CbtObjectResponse<ExamAppSwitchResultDto>>
 
     /** Raw JPEG, max 4MB. 403 means `cameraMode` is OFF: capture disabled, not an error. */

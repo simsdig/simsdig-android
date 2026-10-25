@@ -142,8 +142,13 @@ class QuizAttemptIntegrityTest {
 
         assertEquals(1, reports())
         assertEquals(listOf<QuizAttemptEffect>(QuizAttemptEffect.Leave), effects)
-        assertTrue("the dialog holds its text until the screen is gone", vm.uiState.value.isLeaving)
-        assertEquals(0, vm.uiState.value.appSwitchCount)
+        assertTrue("the dialog stays up until the screen is gone", vm.uiState.value.isLeaving)
+        assertEquals(1, vm.uiState.value.appSwitchCount)
+        assertEquals(
+            "the dialog keeps the cost that was confirmed",
+            BackOutCost.Counted(warningsLeft = 2),
+            vm.uiState.value.leaveDialogCost,
+        )
     }
 
     @Test
@@ -236,9 +241,8 @@ class QuizAttemptIntegrityTest {
         runCurrent()
 
         assertEquals(
-            listOf<QuizAttemptEffect>(
-                QuizAttemptEffect.ShowLeaveFailed("Gagal keluar dari kuis. Periksa koneksi internet lalu coba lagi."),
-            ),
+            "the student's line is not blamed for Core's failure",
+            listOf<QuizAttemptEffect>(QuizAttemptEffect.ShowLeaveFailed("Gagal keluar dari kuis karena belum tercatat. Coba lagi sebentar lagi.")),
             effects,
         )
         assertFalse(vm.uiState.value.isLeaving)
@@ -339,10 +343,10 @@ class QuizAttemptIntegrityTest {
     fun `a leave of the app while a back-out waits is held for it`() = quizTest {
         var sent = 0
         repository.appSwitchAnswer = {
-            if (++sent == 2) {
-                Resource.Error("Masalah koneksi internet", isOffline = true)
-            } else {
-                Resource.Success(appSwitchResult())
+            when (++sent) {
+                1 -> Resource.Success(uncounted())
+                2 -> Resource.Error("Masalah koneksi internet", isOffline = true)
+                else -> Resource.Success(appSwitchResult())
             }
         }
         repository.writeGate = CompletableDeferred()
@@ -391,6 +395,7 @@ class QuizAttemptIntegrityTest {
     @Test
     fun `a back-out confirmed while a leave is being reported waits for it`() = quizTest {
         repository.writeGate = CompletableDeferred()
+        repository.appSwitchAnswer = { Resource.Success(uncounted()) }
         val vm = startedWith(strictAttempt())
         val effects = record(vm.effect)
 
@@ -409,6 +414,46 @@ class QuizAttemptIntegrityTest {
         assertEquals(QuizAttemptEffect.Leave, effects.last())
         assertEquals("no pin prompt over a screen that is going", 0, vm.uiState.value.lockTaskRequest)
     }
+
+    /** The dialog priced the back-out before that leave counted: the new price needs the student's word. */
+    @Test
+    fun `a waiting back-out asks again when the leave before it changed its cost`() = quizTest {
+        repository.writeGate = CompletableDeferred()
+        val vm = startedWith(strictAttempt())
+        val effects = record(vm.effect)
+
+        vm.onAppBackgrounded()
+        runCurrent()
+        vm.onAppForegrounded()
+        vm.leave()
+        repository.writeGate?.complete(Unit)
+        runCurrent()
+
+        assertEquals("only the leave", 1, reports())
+        assertEquals(QuizAttemptEffect.NavigateBack, effects.last())
+        assertFalse(vm.uiState.value.isLeaving)
+        assertEquals(BackOutCost.Counted(warningsLeft = 1), vm.uiState.value.leaveDialogCost)
+    }
+
+    /** Core counts a reportId once (SG-307), so a back-out whose reply was lost is not counted twice. */
+    @Test
+    fun `a retried back-out resends its report, and a leave of the app between is a report of its own`() =
+        quizTest {
+            repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+            val vm = startedWith(strictAttempt())
+
+            vm.leave()
+            runCurrent()
+            vm.onAppBackgrounded()
+            runCurrent()
+            vm.onAppForegrounded()
+            vm.leave()
+            runCurrent()
+
+            val (backOut, leave, retry) = repository.appSwitchReportIds
+            assertEquals(backOut, retry)
+            assertTrue(leave != backOut)
+        }
 
     @Test
     fun `a waiting back-out is dropped when the leave before it locks the attempt`() = quizTest {
@@ -450,6 +495,7 @@ class QuizAttemptIntegrityTest {
         assertTrue(effects.none { it == QuizAttemptEffect.Leave })
         assertTrue(vm.uiState.value.isSubmitting)
         assertFalse(vm.uiState.value.isLeaving)
+        assertEquals("the back-out was counted all the same", 1, vm.uiState.value.appSwitchCount)
     }
 
     /** Popping would cancel the submit and leave the attempt open, with the leave unreported. */
@@ -502,7 +548,7 @@ class QuizAttemptIntegrityTest {
 
     @Test
     fun `the leave before the lock says it is the last`() = quizTest {
-        repository.appSwitchAnswer = { Resource.Success(appSwitchResult(appSwitchCount = 2, remainingWarnings = 0)) }
+        repository.appSwitchAnswer = { Resource.Success(appSwitchResult(appSwitchCount = 2, remainingWarnings = 1)) }
         val vm = startedWith(strictAttempt(appSwitchCount = 1))
         val effects = record(vm.effect)
 
@@ -710,6 +756,9 @@ class QuizAttemptIntegrityTest {
     )
 
     private fun reports() = repository.calls.count { it.startsWith("reportQuizAppSwitch") }
+
+    // A leave that counted nothing leaves the back-out's cost as the dialog showed it.
+    private fun uncounted() = appSwitchResult(appSwitchCount = 0, remainingWarnings = 3)
 
     private fun TestScope.startedWith(attempt: QuizAttemptDetail): QuizAttemptViewModel {
         repository.startAttemptAnswer = { Resource.Success(attempt) }

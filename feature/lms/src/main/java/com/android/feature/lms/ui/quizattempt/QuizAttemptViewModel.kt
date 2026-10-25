@@ -3,8 +3,8 @@ package com.android.feature.lms.ui.quizattempt
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.assessment.integrity.AppLeaveReportGate
+import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.assessment.integrity.LeaveReporter
-import com.android.core.assessment.integrity.backOutFailedMessage
 import com.android.core.common.Resource
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.initialResponseFor
@@ -55,14 +55,29 @@ class QuizAttemptViewModel(
 
     private val leaveReporter = LeaveReporter(
         scope = viewModelScope,
+        noun = "kuis",
         gate = appLeaveGate,
         host = object : LeaveReporter.Host {
             override val reportsLeaves get() = _uiState.value.integrityActive
             override val backOutCounts get() = _uiState.value.integrityActive
             override val isSubmitting get() = _uiState.value.isSubmitting
-            override suspend fun reportLeave() = reportLeaveOfApp()
-            override suspend fun reportBackOut() = reportBackOutOfQuiz()
-            override fun onLeavingChanged(leaving: Boolean) = _uiState.update { it.copy(isLeaving = leaving) }
+            override val appSwitchCount get() = _uiState.value.appSwitchCount
+            override val backOutCost get() = _uiState.value.backOutCost
+            override suspend fun sendReport(reportId: String) = reportAppSwitch(_uiState.value.attemptId, reportId)
+            override fun onCountChanged(count: Int) = _uiState.update { it.copy(appSwitchCount = count) }
+            override fun onLocked() = lockOut()
+            override fun showWarning(message: String) {
+                _effect.trySend(QuizAttemptEffect.ShowAppSwitchWarning(message))
+            }
+            override fun showLeaveFailed(message: String) {
+                _effect.trySend(QuizAttemptEffect.ShowLeaveFailed(message))
+            }
+            override fun onLeavingChanged(confirmedCost: BackOutCost?) =
+                _uiState.update { it.copy(leavingCost = confirmedCost) }
+            // Asks again the way a back press does.
+            override fun confirmLeaveAgain() {
+                _effect.trySend(QuizAttemptEffect.NavigateBack)
+            }
             override fun leaveScreen() {
                 _effect.trySend(QuizAttemptEffect.Leave)
             }
@@ -293,45 +308,6 @@ class QuizAttemptViewModel(
     fun onAppBackgrounded() = leaveReporter.onAppBackgrounded()
 
     fun onAppForegrounded() = leaveReporter.onAppForegrounded()
-
-    // A failure has nothing to act on: the next autosave or submit surfaces the state.
-    private suspend fun reportLeaveOfApp() {
-        val result = reportAppSwitch(_uiState.value.attemptId) as? Resource.Success ?: return
-        val data = result.data ?: return
-        val previousCount = _uiState.value.appSwitchCount
-        _uiState.update { it.copy(appSwitchCount = data.appSwitchCount) }
-        when {
-            data.locked -> lockOut()
-            data.appSwitchCount != previousCount -> {
-                val message = if (data.remainingWarnings > 0) {
-                    "Pelanggaran terdeteksi! Sisa peringatan: ${data.remainingWarnings}."
-                } else {
-                    "Pelanggaran terakhir! Kuis otomatis terkunci jika terulang."
-                }
-                _effect.trySend(QuizAttemptEffect.ShowAppSwitchWarning(message))
-            }
-        }
-    }
-
-    // The screen goes once the back-out is counted, or Core refused it (a closed attempt, a dead session),
-    // which is not the student's doing. Any other failure keeps them on the attempt.
-    private suspend fun reportBackOutOfQuiz(): Boolean {
-        when (val result = reportAppSwitch(_uiState.value.attemptId)) {
-            is Resource.Success -> {
-                val data = result.data
-                if (data?.locked != true) return true
-                _uiState.update { it.copy(appSwitchCount = data.appSwitchCount) }
-                lockOut()
-                return false
-            }
-
-            is Resource.Error -> if (result.isRefused) return true
-
-            else -> return true
-        }
-        _effect.trySend(QuizAttemptEffect.ShowLeaveFailed(backOutFailedMessage("kuis")))
-        return false
-    }
 
     private fun requestLockTask() {
         if (!_uiState.value.integrityActive) return

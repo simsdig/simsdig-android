@@ -1,6 +1,7 @@
 package com.android.feature.lms.data.repository
 
 import android.util.Log
+import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.assessment.data.toDomainOrNull
 import com.android.core.assessment.model.AppSwitchResult
 import com.android.core.common.Resource
@@ -351,8 +352,8 @@ class LmsRepositoryImpl(
         }
     }
 
-    override suspend fun reportQuizAppSwitch(attemptId: String): Resource<AppSwitchResult> = try {
-        val response = api.reportQuizAppSwitch(attemptId)
+    override suspend fun reportQuizAppSwitch(attemptId: String, reportId: String): Resource<AppSwitchResult> = try {
+        val response = api.reportQuizAppSwitch(attemptId, AppSwitchReportBody(reportId))
         if (response.isSuccessful) {
             response.body()?.result?.toDomainOrNull()?.let { Resource.Success(it) } ?: Resource.Error(ERR_PARSE)
         } else {
@@ -366,7 +367,7 @@ class LmsRepositoryImpl(
         // Sent from viewModelScope: a popped screen must stop the report, not turn it into an error.
         throw e
     } catch (e: IOException) {
-        // A back-out stays on the attempt only when offline (SG-273).
+        // Tells a back-out's failure on the student's line from one on Core's side (SG-273).
         Resource.Error(ERR_CONNECTION, isOffline = true)
     } catch (e: Exception) {
         Resource.Error(e.message ?: ERR_UNEXPECTED)

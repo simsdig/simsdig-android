@@ -100,7 +100,7 @@ fun QuizAttemptScreen(
             title = { Text("Keluar dari kuis?") },
             text = {
                 Text(
-                    uiState.backOutCost.dialogText(
+                    uiState.leaveDialogCost.dialogText(
                         noun = "kuis",
                         freeText = "Jawaban yang sudah tersimpan tidak hilang dan kamu bisa melanjutkan nanti, " +
                             "tapi waktu pengerjaan tetap berjalan.",
