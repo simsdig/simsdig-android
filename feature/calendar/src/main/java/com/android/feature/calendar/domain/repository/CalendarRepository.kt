@@ -13,10 +13,6 @@ import java.time.LocalDate
 
 interface CalendarRepository {
 
-    /**
-     * Every entry with a date inside [from]..[to]. Cached per range for a short window and dropped
-     * on any write; [forceRefresh] bypasses the cache.
-     */
     fun getEntries(from: LocalDate, to: LocalDate, forceRefresh: Boolean = false): Flow<Resource<List<CalendarEntry>>>
 
     fun getEntry(entryId: String): Flow<Resource<CalendarEntry>>

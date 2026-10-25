@@ -26,6 +26,7 @@ import com.android.feature.attendance.data.repository.AttendanceRepositoryImpl
 import com.android.feature.attendance.domain.model.AttendanceConfig
 import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceOutcome
+import com.android.feature.attendance.domain.model.AttendancePersonalExport
 import com.android.feature.attendance.domain.model.AttendancePunchRequest
 import com.android.feature.attendance.domain.model.AttendanceRecap
 import com.android.feature.attendance.domain.model.AttendanceRecord
@@ -489,6 +490,14 @@ class FakeAttendanceRepository : AttendanceRepository {
 
     var cancelAnswer: (String) -> Resource<Unit> = { Resource.Success(Unit) }
     val cancelledDates = mutableListOf<String>()
+
+    var exportAnswer: (YearMonth) -> Resource<AttendancePersonalExport> = { Resource.Error("Belum diatur") }
+    val exportMonths = mutableListOf<YearMonth>()
+
+    override suspend fun getExportRows(month: YearMonth): Resource<AttendancePersonalExport> {
+        exportMonths += month
+        return exportAnswer(month)
+    }
 
     override suspend fun getConfig(): Resource<AttendanceConfig> {
         val call = ++configCalls

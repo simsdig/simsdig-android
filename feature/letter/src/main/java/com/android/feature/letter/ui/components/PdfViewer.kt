@@ -39,10 +39,8 @@ import java.io.File
 import java.io.FileOutputStream
 
 /**
- * @param cacheKey what the on-disk cache is named after. Defaults to [url], but a presigned URL is
- *   different on every resolve (it carries a fresh signature and expiry), so a caller loading a
- *   private object should pass the stable object key instead — otherwise every open re-downloads
- *   the same file under a new name.
+ * A presigned [url] changes on every resolve, so pass the stable object key as [cacheKey] or every
+ * open re-downloads the file.
  */
 @Composable
 fun PdfViewer(
@@ -63,7 +61,6 @@ fun PdfViewer(
 
         withContext(Dispatchers.IO) {
             try {
-                // Pastikan URL memiliki scheme (http/https)
                 val fullUrl = Constant.getAssetUrl(url)
                 
                 val fileName = "temp_pdf_${cacheKey.hashCode()}.pdf"
@@ -71,9 +68,7 @@ fun PdfViewer(
 
                 if (!file.exists() || file.length() == 0L) {
                     val client = OkHttpClient()
-                    // Its own client, so it needs its own header: nothing built outside
-                    // NetworkModule inherits UserAgentInterceptor, and a download left on OkHttp's
-                    // default token is one more request the origin sees as a library (AND-101).
+                    // Built outside NetworkModule, so it needs its own User-Agent (AND-101).
                     val request = Request.Builder()
                         .url(fullUrl)
                         .header("User-Agent", AppUserAgent.forOkHttp(context))
@@ -115,8 +110,7 @@ fun PdfViewer(
 private fun PdfRendererView(file: File) {
     var pdfRenderer by remember { mutableStateOf<PdfRenderer?>(null) }
     var pageCount by remember { mutableStateOf(0) }
-    // One lock shared by the renders and by disposal. Not the renderer itself: it is nulled on the
-    // way out, and a monitor that can disappear is no monitor at all.
+    // Not the renderer itself as the monitor: it is nulled on dispose.
     val renderLock = remember { Any() }
 
     DisposableEffect(file) {
@@ -132,13 +126,10 @@ private fun PdfRendererView(file: File) {
         pageCount = renderer?.pageCount ?: 0
 
         onDispose {
-            // Disposal races an in-flight render. Cancelling the page coroutine does not interrupt a
-            // thread already inside the synchronized block below, so without taking the same monitor
-            // close() can run while a page is still open - which throws (AND-144).
+            // Races an in-flight render: close() with a page open throws (AND-144).
             synchronized(renderLock) {
                 runCatching { renderer?.close() }
             }
-            // Runs whichever way close() went, so a failure there cannot leak the descriptor.
             runCatching { fileDescriptor.close() }
         }
     }
@@ -165,16 +156,12 @@ private fun PdfPage(pdfRenderer: PdfRenderer, renderLock: Any, pageIndex: Int) {
             synchronized(renderLock) {
                 try {
                     val page = pdfRenderer.openPage(pageIndex)
-                    // close() in a finally: createBitmap can fail with OutOfMemoryError, which is an
-                    // Error and slips past the catch below. A page left open makes every later
-                    // openPage throw, and turns closing the viewer into a guaranteed crash (AND-144).
+                    // finally: OutOfMemoryError slips past the catch, and a page left open crashes later (AND-144).
                     val bmp = try {
-                        // Skala 2x untuk kejernihan teks (API 29+ handles memory well)
                         val width = page.width * 2
                         val height = page.height * 2
 
                         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
-                            // Bersihkan background dengan warna putih sebelum render
                             eraseColor(android.graphics.Color.WHITE)
                             page.render(this, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         }

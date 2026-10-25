@@ -37,13 +37,6 @@ import com.android.feature.profile.R
 
 private val AVATAR_SIZE = 90.dp
 
-/**
- * Profile identity card floating over the blue header: avatar, name, [identityLine] subtitle, and
- * the edit CTA.
- *
- * The blue behind the card is painted by the gradient header in `ProfileContent`; this card is meant
- * to be pulled up so it overlaps that gradient.
- */
 @Composable
 fun ProfileHeader(
     name: String?,

@@ -53,8 +53,6 @@ fun AchievementDetailScreen(
         }
     }
 
-    // The form signals a successful save on this entry's handle before popping, so the record the
-    // reader returns to is the one they just changed rather than the cached one they left.
     val savedStateHandle = navController.currentBackStackEntry?.savedStateHandle
     val savedEdit by savedStateHandle
         ?.getStateFlow("refresh", false)
@@ -74,8 +72,6 @@ fun AchievementDetailScreen(
         }
     }
 
-    // The certificate opens in a dialog over this screen rather than in a browser: it is one field
-    // of the record being read, so leaving the app to see it loses the record.
     var previewedCertificate by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
@@ -103,8 +99,6 @@ fun AchievementDetailScreen(
             title = uiState.achievement?.name ?: "Sertifikat",
             heading = "Sertifikat Prestasi",
             onDismiss = { previewedCertificate = null },
-            // Downloading is the way out for a file the dialog cannot render (and for keeping a
-            // copy). The name comes off the reference, since the achievement name is not a filename.
             onDownload = { resolvedUrl ->
                 downloadFile(
                     context = context,

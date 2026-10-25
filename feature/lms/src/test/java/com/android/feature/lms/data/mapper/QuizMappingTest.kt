@@ -3,6 +3,7 @@ package com.android.feature.lms.data.mapper
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.QuestionType
 import com.android.feature.lms.data.remote.dto.QuizAttemptDetailDto
+import com.android.feature.lms.data.remote.dto.QuizAttemptDto
 import com.android.feature.lms.data.remote.dto.QuizDto
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.QuizStatus
@@ -192,5 +193,235 @@ class QuizMappingTest {
         val json = """{"id":"att1","quizId":"q1","status":"IN_PROGRESS","questions":[],"answers":[]}"""
 
         assertNull(gson.fromJson(json, QuizAttemptDetailDto::class.java).toDomainOrNull())
+    }
+
+    // ---- strict quizzes (SG-245 / SG-253) ----
+
+    /** The student's view of a "Ketat" quiz: the code itself is withheld, the requirement is not. */
+    @Test
+    fun `quiz reads the strict-mode switches`() {
+        val json = """
+            {
+              "id": "q1",
+              "title": "Kuis Ketat",
+              "status": "PUBLISHED",
+              "maxAttempts": 1,
+              "passcode": null,
+              "requiresPasscode": true,
+              "enforceIntegrity": true,
+              "appSwitchLimit": 3,
+              "isStrict": true,
+              "myAttemptCount": 1,
+              "myLastAttempt": { "id": "att1", "status": "LOCKED", "totalScore": null }
+            }
+        """.trimIndent()
+
+        val quiz = gson.fromJson(json, QuizDto::class.java).toDomainOrNull()!!
+
+        assertTrue(quiz.requiresPasscode)
+        assertTrue(quiz.enforceIntegrity)
+        assertEquals(3, quiz.appSwitchLimit)
+        assertTrue(quiz.isStrict)
+        assertEquals(QuizAttemptStatus.LOCKED, quiz.myLastAttempt?.status)
+        assertNull(quiz.myLastAttempt?.totalScore)
+    }
+
+    /** A server from before strict mode sends none of the switches: the quiz is loose. */
+    @Test
+    fun `quiz without the strict fields reads as loose`() {
+        val json = """{"id":"q1","title":"Kuis","status":"PUBLISHED"}"""
+
+        val quiz = gson.fromJson(json, QuizDto::class.java).toDomainOrNull()!!
+
+        assertFalse(quiz.requiresPasscode)
+        assertFalse(quiz.enforceIntegrity)
+        assertEquals(0, quiz.appSwitchLimit)
+        assertFalse(quiz.isStrict)
+    }
+
+    @Test
+    fun `a locked attempt row keeps its status and its app-switch count`() {
+        val json = """
+            {"id":"att1","quizId":"q1","attemptNumber":1,"status":"LOCKED","startedAt":"2026-10-14T01:00:00.000Z",
+             "submittedAt":"2026-10-14T01:12:00.000Z","autoScore":null,"manualScore":null,"totalScore":null,
+             "gradedAt":null,"appSwitchCount":3,"member":null}
+        """.trimIndent()
+
+        val row = gson.fromJson(json, QuizAttemptDto::class.java).toDomainOrNull()!!
+
+        assertEquals(QuizAttemptStatus.LOCKED, row.status)
+        assertEquals(3, row.appSwitchCount)
+        assertNull(row.totalScore)
+    }
+
+    /** A LOCKED attempt used to fail to open with a parse error; it now opens on its locked result. */
+    @Test
+    fun `a locked attempt detail opens, with the integrity switches of its quiz`() {
+        val json = """
+            {
+              "id": "att1",
+              "quizId": "q1",
+              "attemptNumber": 1,
+              "status": "LOCKED",
+              "totalScore": null,
+              "appSwitchCount": 3,
+              "quiz": {"id":"q1","title":"Kuis Ketat","showResults":false,"showPoints":false,"totalPoints":10,
+                       "enforceIntegrity":true,"appSwitchLimit":3},
+              "questions": [],
+              "answers": []
+            }
+        """.trimIndent()
+
+        val attempt = gson.fromJson(json, QuizAttemptDetailDto::class.java).toDomainOrNull()!!
+
+        assertEquals(QuizAttemptStatus.LOCKED, attempt.status)
+        assertEquals(3, attempt.appSwitchCount)
+        assertTrue(attempt.quiz.enforceIntegrity)
+        assertEquals(3, attempt.quiz.appSwitchLimit)
+    }
+
+    /** The next status the server adds must not make a row vanish the way LOCKED once did. */
+    @Test
+    fun `an unknown status is kept as UNKNOWN on the row, the detail and the last attempt`() {
+        val row = gson.fromJson("""{"id":"att1","status":"ARCHIVED"}""", QuizAttemptDto::class.java)
+        val detail = gson.fromJson(
+            """{"id":"att1","status":"ARCHIVED","quiz":{"id":"q1"}}""",
+            QuizAttemptDetailDto::class.java,
+        )
+        val quiz = gson.fromJson(
+            """{"id":"q1","myLastAttempt":{"id":"att1","status":"ARCHIVED"}}""",
+            QuizDto::class.java,
+        )
+
+        assertEquals(QuizAttemptStatus.UNKNOWN, row.toDomainOrNull()?.status)
+        assertEquals(QuizAttemptStatus.UNKNOWN, detail.toDomainOrNull()?.status)
+        assertEquals(QuizAttemptStatus.UNKNOWN, quiz.toDomainOrNull()?.myLastAttempt?.status)
+    }
+
+    @Test
+    fun `handed in means submitted, graded or locked, never in progress or unknown`() {
+        assertEquals(
+            listOf(QuizAttemptStatus.SUBMITTED, QuizAttemptStatus.GRADED, QuizAttemptStatus.LOCKED),
+            QuizAttemptStatus.entries.filter { it.isHandedIn },
+        )
+    }
+
+    // ---- group quizzes (SG-264) ----
+
+    @Test
+    fun `a group quiz reads its set, the caller's group and the group's used attempts`() {
+        val json = """
+            {
+              "id": "q1",
+              "title": "Kuis Kelompok",
+              "status": "PUBLISHED",
+              "maxAttempts": 2,
+              "groupSet": { "id": "set-1", "name": "Kelompok Proyek" },
+              "myGroup": {
+                "id": "group-1",
+                "name": "Kelompok 1",
+                "members": [ { "id": "u-a", "name": "Ani", "image": "users/ani.jpg" }, { "id": "u-b", "name": "Budi", "image": null } ]
+              },
+              "myAttemptCount": 1,
+              "usedAttemptCount": 2,
+              "myLastAttempt": {
+                "id": "att2",
+                "status": "IN_PROGRESS",
+                "totalScore": null,
+                "startedBy": { "id": "u-a", "name": "Ani" }
+              }
+            }
+        """.trimIndent()
+
+        val quiz = gson.fromJson(json, QuizDto::class.java).toDomainOrNull()!!
+
+        assertTrue(quiz.isGroupQuiz)
+        assertEquals("Kelompok Proyek", quiz.groupSetName)
+        assertEquals("Kelompok 1", quiz.myGroup?.name)
+        assertEquals(listOf("Ani", "Budi"), quiz.myGroup?.members?.map { it.name })
+        assertTrue(quiz.myGroup!!.members[0].imageUrl.endsWith("users/ani.jpg"))
+        assertEquals("", quiz.myGroup!!.members[1].imageUrl)
+        assertEquals(2, quiz.usedAttemptCount)
+        assertEquals("u-a", quiz.myLastAttempt?.startedById)
+        assertEquals("Ani", quiz.myLastAttempt?.startedByName)
+        assertFalse(quiz.myLastAttempt!!.isStartedBy("u-b"))
+        assertTrue(quiz.myLastAttempt!!.isStartedBy("u-a"))
+    }
+
+    /** A member in no group of the set takes the quiz alone: the quiz is still a group one. */
+    @Test
+    fun `a group quiz for a member in no group keeps the set and a null group`() {
+        val json = """{"id":"q1","groupSet":{"id":"set-1","name":"Kelompok Proyek"},"myGroup":null,"usedAttemptCount":0}"""
+
+        val quiz = gson.fromJson(json, QuizDto::class.java).toDomainOrNull()!!
+
+        assertTrue(quiz.isGroupQuiz)
+        assertNull(quiz.myGroup)
+    }
+
+    @Test
+    fun `an individual quiz or one from a backend before SG-251 reads as individual`() {
+        val quiz = gson.fromJson("""{"id":"q1","groupSet":null}""", QuizDto::class.java).toDomainOrNull()!!
+
+        assertFalse(quiz.isGroupQuiz)
+        assertNull(quiz.myGroup)
+        assertNull(quiz.usedAttemptCount)
+        assertNull(gson.fromJson("""{"id":"q1"}""", QuizDto::class.java).toDomainOrNull()!!.groupSetName)
+    }
+
+    @Test
+    fun `a teammate's group attempt reads as not the caller's, with its starter`() {
+        val json = """
+            {
+              "id": "att2",
+              "quizId": "q1",
+              "attemptNumber": 1,
+              "status": "SUBMITTED",
+              "startedAt": "2026-10-20T01:00:00.000Z",
+              "submittedAt": "2026-10-20T01:20:00.000Z",
+              "autoScore": 8,
+              "manualScore": null,
+              "totalScore": 80,
+              "gradedAt": null,
+              "member": null,
+              "group": { "id": "group-1", "name": "Kelompok 1" },
+              "startedBy": { "id": "u-a", "name": "Ani" },
+              "creditedMembers": [
+                { "id": "u-a", "name": "Ani", "nisn": null },
+                { "id": "u-b", "name": "Budi", "nisn": null }
+              ],
+              "isOwn": false
+            }
+        """.trimIndent()
+
+        val attempt = gson.fromJson(json, QuizAttemptDto::class.java).toDomainOrNull()!!
+
+        assertFalse(attempt.isOwn)
+        assertEquals("Ani", attempt.startedByName)
+        assertEquals(80, attempt.totalScore)
+    }
+
+    /** Before SG-251 every listed attempt was the caller's, so a missing `isOwn` must not hide "Lanjutkan". */
+    @Test
+    fun `an attempt without the group fields is the caller's own individual attempt`() {
+        val attempt = gson.fromJson(
+            """{"id":"att1","status":"IN_PROGRESS","attemptNumber":1}""",
+            QuizAttemptDto::class.java,
+        ).toDomainOrNull()!!
+
+        assertTrue(attempt.isOwn)
+        assertNull(attempt.startedByName)
+    }
+
+    /** An individual attempt has no starter, so it is always the caller's whoever is signed in. */
+    @Test
+    fun `a last attempt without a starter is the caller's`() {
+        val quiz = gson.fromJson(
+            """{"id":"q1","myLastAttempt":{"id":"att1","status":"IN_PROGRESS","startedBy":null}}""",
+            QuizDto::class.java,
+        ).toDomainOrNull()!!
+
+        assertNull(quiz.myLastAttempt?.startedById)
+        assertTrue(quiz.myLastAttempt!!.isStartedBy("u-b"))
     }
 }

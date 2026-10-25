@@ -4,13 +4,18 @@ import com.android.core.common.Resource
 import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
 import com.android.feature.lms.FakeLmsRepository
+import com.android.feature.lms.groupQuiz
+import com.android.feature.lms.domain.model.Quiz
 import com.android.feature.lms.domain.model.QuizAttemptStatus
+import com.android.feature.lms.domain.model.QuizLastAttempt
 import com.android.feature.lms.domain.usecase.GetQuizAttemptsUseCase
 import com.android.feature.lms.domain.usecase.GetQuizDetailUseCase
+import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
 import com.android.feature.lms.quiz
 import com.android.feature.lms.quizAttemptSummary
 import com.android.feature.lms.record
 import com.android.feature.lms.silenceAndroidLog
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -175,6 +180,60 @@ class QuizDetailViewModelTest {
         assertEquals(listOf(QuizDetailEffect.NavigateToTaking("quiz-1")), effects)
     }
 
+    /** A teammate's live group attempt opens to its starter only; the server refuses everyone else. */
+    @Test
+    fun `a teammate's in-progress group attempt opens nothing`() = runTest {
+        repository.quizAttemptsAnswer = {
+            Resource.Success(
+                listOf(quizAttemptSummary(id = "attempt-9", status = QuizAttemptStatus.IN_PROGRESS, isOwn = false)),
+            )
+        }
+        val vm = loaded()
+        val effects = record(vm.effect)
+
+        vm.openAttempt("attempt-9")
+        advanceUntilIdle()
+
+        assertTrue(effects.isEmpty())
+    }
+
+    /** The quiz names who started its live attempt; the screen tells it from the signed-in student. */
+    @Test
+    fun `a teammate's live attempt on the quiz blocks the start once the student is known`() = runTest {
+        val vm = loaded(
+            quiz = groupQuiz(
+                myLastAttempt = QuizLastAttempt(
+                    id = "attempt-9",
+                    status = QuizAttemptStatus.IN_PROGRESS,
+                    totalScore = null,
+                    startedById = "student-a",
+                    startedByName = "Ani",
+                ),
+            ),
+        )
+
+        assertEquals("student-b", vm.uiState.value.currentUserId)
+        assertFalse(vm.uiState.value.canStart)
+        assertEquals("Sedang dikerjakan oleh Ani", vm.uiState.value.teammateNotice)
+    }
+
+    /** After the group submits, a credited teammate opens the group's result like their own. */
+    @Test
+    fun `a teammate's handed-in group attempt is opened as its result`() = runTest {
+        repository.quizAttemptsAnswer = {
+            Resource.Success(
+                listOf(quizAttemptSummary(id = "attempt-9", status = QuizAttemptStatus.GRADED, isOwn = false)),
+            )
+        }
+        val vm = loaded()
+        val effects = record(vm.effect)
+
+        vm.openAttempt("attempt-9")
+        advanceUntilIdle()
+
+        assertEquals(listOf(QuizDetailEffect.NavigateToAttemptResult("attempt-9")), effects)
+    }
+
     @Test
     fun `a finished attempt is opened as its own result`() = runTest {
         repository.quizAttemptsAnswer = {
@@ -221,15 +280,20 @@ class QuizDetailViewModelTest {
     private fun viewModel(permissions: List<String> = listOf("submit:coursework")): QuizDetailViewModel {
         val session = mockk<SessionRepository>()
         every { session.getAbilityFlow() } returns flowOf(Ability.from(permissions))
+        coEvery { session.getCachedUserId() } returns "student-b"
         return QuizDetailViewModel(
             GetQuizDetailUseCase(repository),
             GetQuizAttemptsUseCase(repository),
             session,
+            StartQuizAttemptUseCase(repository),
         )
     }
 
-    private fun TestScope.loaded(permissions: List<String> = listOf("submit:coursework")): QuizDetailViewModel {
-        repository.quizDetailAnswer = { Resource.Success(quiz()) }
+    private fun TestScope.loaded(
+        permissions: List<String> = listOf("submit:coursework"),
+        quiz: Quiz = quiz(),
+    ): QuizDetailViewModel {
+        repository.quizDetailAnswer = { Resource.Success(quiz) }
         return viewModel(permissions).also {
             it.load("quiz-1")
             advanceUntilIdle()

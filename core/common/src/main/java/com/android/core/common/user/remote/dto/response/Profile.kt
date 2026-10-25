@@ -80,7 +80,6 @@ data class ProfileStudent(
 	@field:SerializedName("userId")
 	val userId: String? = null,
 
-	/** The rombel the student is currently assigned to; null until an admin places them in one. */
 	@field:SerializedName("classId")
 	val classId: String? = null,
 
@@ -231,8 +230,6 @@ data class ProfileTeacher(
     @field:SerializedName("employmentStatus")
     val employmentStatus: String? = null,
 
-    // Pangkat/golongan. Free-form here on purpose: Core enumerates it server-side, but neither this
-    // app nor iOS has ever carried the option table, so the value is passed through as stored.
     @field:SerializedName("rank")
     val rank: String? = null,
 
@@ -329,8 +326,6 @@ data class ProfileStaff(
     @field:SerializedName("employmentStatus")
     val employmentStatus: String? = null,
 
-    // Pangkat/golongan. Free-form here on purpose: Core enumerates it server-side, but neither this
-    // app nor iOS has ever carried the option table, so the value is passed through as stored.
     @field:SerializedName("rank")
     val rank: String? = null,
 

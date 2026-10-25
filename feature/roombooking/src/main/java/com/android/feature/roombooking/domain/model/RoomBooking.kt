@@ -2,13 +2,6 @@ package com.android.feature.roombooking.domain.model
 
 import java.time.LocalDateTime
 
-/**
- * A single room booking (one time window). Created bookings start [BookingStatus.PENDING]; the
- * requester can only cancel while still pending.
- *
- * [status] is the underlying state (also what the list-filter query accepts); [displayStatus] is the
- * richer derived label for the UI (adds ONGOING/COMPLETED/EXPIRED).
- */
 data class RoomBooking(
     val id: String,
     val roomId: String,
@@ -21,11 +14,9 @@ data class RoomBooking(
     val reviewNote: String?,
     val requestedByName: String?,
 ) {
-    /** A booker may cancel only their own still-pending request. */
     val canCancel: Boolean get() = status == BookingStatus.PENDING
 }
 
-/** Underlying booking state. Sent verbatim as the `status` list-filter query value. */
 enum class BookingStatus {
     PENDING,
     APPROVED,
@@ -44,7 +35,6 @@ enum class BookingStatus {
     }
 }
 
-/** Derived, user-facing status used for pills/labels. */
 enum class BookingDisplayStatus {
     PENDING,
     APPROVED,

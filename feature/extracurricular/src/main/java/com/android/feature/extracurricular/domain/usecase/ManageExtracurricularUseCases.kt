@@ -18,13 +18,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/**
- * The advisor's writes. Grouped in one file rather than split one-per-class like the read use
- * cases: each is a single call, they are only ever used together by one screen, and the screen
- * refetches the club after every one of them, so none of them has a result worth naming.
- */
-
-/** The club as its advisor sees it — the review queue included. */
 class GetManagedClubUseCase(
     private val repository: ExtracurricularRepository,
 ) {
@@ -37,7 +30,6 @@ class GetManagedClubUseCase(
 class ReviewMemberUseCase(
     private val repository: ExtracurricularRepository,
 ) {
-    /** [note] is what the applicant will be told, and the server insists on one to reject. */
     suspend operator fun invoke(
         clubId: String,
         memberId: String,
@@ -78,7 +70,6 @@ class AddExternalMemberUseCase(
 class UpdateClubUseCase(
     private val repository: ExtracurricularRepository,
 ) {
-    /** [original] is the record the draft was built from; only the difference is sent. */
     suspend operator fun invoke(
         clubId: String,
         original: ExtracurricularDetail,
@@ -86,14 +77,7 @@ class UpdateClubUseCase(
     ): Resource<Unit> = repository.updateClub(clubId, original, draft)
 }
 
-/**
- * Uploads one image and hands back the storage key the club record should carry.
- *
- * Two steps, and the app never touches the bucket's credentials: `POST api/presigned` names the
- * destination (`EXTRACURRICULAR`, public-read, 5 MB ceiling) and returns a one-shot URL, then the
- * bytes go straight there. The key lands in the staging prefix, which a lifecycle rule expires
- * after a day — saving the club is what makes it permanent, so an abandoned form cleans itself up.
- */
+/** Presigned PUT into the staging prefix (expires after a day); saving the club makes the key permanent. */
 class UploadExtracurricularImageUseCase(
     private val createPresignedUrl: CreatePresignedUrlUseCase,
     private val uploadClient: OkHttpClient,
@@ -130,8 +114,7 @@ class UploadExtracurricularImageUseCase(
         val target = presigned ?: return Resource.Error(failure ?: "Gagal menyiapkan unggahan")
         val url = target.uploadUrl?.takeIf { it.isNotBlank() }
             ?: return Resource.Error("Gagal menyiapkan unggahan")
-        // The staging key, not the preview URL: this is what the club record stores, and what the
-        // server looks for when it promotes the upload on save.
+        // The staging key, not the preview URL: the server promotes the upload by it on save.
         val key = target.key?.takeIf { it.isNotBlank() }
             ?: return Resource.Error("Gagal menyiapkan unggahan")
 

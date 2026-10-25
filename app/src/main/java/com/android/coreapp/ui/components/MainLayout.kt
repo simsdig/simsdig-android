@@ -42,8 +42,6 @@ fun BottomBarLayout(
             if (shouldShowBottomBar) {
                 BottomBar(
                     navController = navController,
-                    // The scanner is a full-screen destination outside the tab host, so it goes
-                    // on the root controller — the tab bar stays behind it, not under it.
                     onScanClick = { rootNavController.navigate(Screen.QrScan.route) }
                 )
             }
@@ -53,8 +51,6 @@ fun BottomBarLayout(
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            // Bottom-bar tabs are siblings, not a stack: they carry no direction, so
-            // switching is instant. Any animation here only delays the tap.
             enterTransition = { EnterTransition.None },
             exitTransition = { ExitTransition.None },
             popEnterTransition = { EnterTransition.None },

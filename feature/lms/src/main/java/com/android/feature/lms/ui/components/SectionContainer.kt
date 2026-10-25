@@ -13,10 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
-/**
- * A titled, rounded surface that groups related content on the detail screens
- * (e.g. "Instruksi", "Lampiran", "Pekerjaan Saya").
- */
 @Composable
 fun SectionContainer(
     title: String,

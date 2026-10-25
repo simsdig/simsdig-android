@@ -16,10 +16,8 @@ import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning
 
-/** Shared by the course card and detail overview so the same lifecycle status always reads the same. */
 data class CourseStatusStyle(val label: String, val color: Color)
 
-/** Maps a course lifecycle status to a chip label + functional Status-token color. */
 @Composable
 fun courseStatusStyle(status: String): CourseStatusStyle? = when (status.uppercase()) {
     "ACTIVE" -> CourseStatusStyle("Aktif", Success)

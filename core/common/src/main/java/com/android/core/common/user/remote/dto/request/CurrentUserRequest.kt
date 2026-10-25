@@ -7,12 +7,6 @@ data class CurrentUserRequest(
 	@field:SerializedName("profile")
 	val profile: ProfileRequest? = null,
 
-	// PATCH /users/me's request schema is a `type`-discriminated oneOf across 4 branches
-	// (STUDENT/TEACHER/STAFF/Basic) and marks `type` `required` in EVERY branch -- the Basic
-	// (non-student/teacher/staff account) branch requires it present as literal JSON `null`, not
-	// omitted. Plain `String?` would get silently omitted when null (see
-	// `PatchableTypeAdapterFactory`'s "omit non-Patchable null" rule), which matches no oneOf
-	// branch and the backend rejects the request. Patchable lets us always send the key.
 	@field:SerializedName("type")
 	val type: Patchable<String> = Patchable.Unset,
 
@@ -22,7 +16,6 @@ data class CurrentUserRequest(
 
 data class ProfileRequest(
 
-	// Backend menerima nickname di objek `profile`, bukan `user` (PATCH /users/me).
 	@field:SerializedName("nickname")
 	val nickname: Patchable<String> = Patchable.Unset,
 
@@ -176,7 +169,6 @@ data class ProfileRequest(
 	@field:SerializedName("employmentStatus")
 	val employmentStatus: Patchable<String> = Patchable.Unset,
 
-	// Pangkat/golongan; sent as stored, see the note on ProfileTeacher.rank.
 	@field:SerializedName("rank")
 	val rank: Patchable<String> = Patchable.Unset,
 
@@ -207,9 +199,6 @@ data class ProfileRequest(
 	@field:SerializedName("pip")
 	val pip: Patchable<Boolean> = Patchable.Unset,
 
-	// Core's `validatePipConsistency` rejects a reason that contradicts `pip`, so these two travel
-	// with it. A caller without `manage:all` has the whole KPS/KIP/PIP group stripped by
-	// `stripKpsKipPipFields` before validation ever runs -- see ProfileFieldPolicy.
 	@field:SerializedName("pipEligibilityReason")
 	val pipEligibilityReason: Patchable<String> = Patchable.Unset,
 

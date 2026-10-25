@@ -53,11 +53,6 @@ import com.android.feature.calendar.ui.components.labelRes
 import com.android.feature.calendar.ui.util.CalendarFormat
 import java.time.LocalDate
 
-/**
- * Figma `Form` and `Edit`: a full screen on bg/surface with a close button and "Simpan" in the top
- * bar, then the kind, the title, the dates and, for a Libur, "Berlaku untuk". The `Confirm` dialog
- * rides on top when the save needs the manager's yes.
- */
 @Composable
 fun EntryFormContent(
     uiState: EntryFormUiState,
@@ -180,7 +175,6 @@ private fun FormFields(
     }
 }
 
-/** Figma "Segmented button / Jenis": Libur | Kegiatan, the chosen one tinted with a check. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun KindSelector(selected: EntryKind, enabled: Boolean, onSelect: (EntryKind) -> Unit) {
@@ -215,11 +209,7 @@ private fun KindSelector(selected: EntryKind, enabled: Boolean, onSelect: (Entry
     }
 }
 
-/**
- * Figma "Date field": the shared [DatePickerField], showing "Rabu, 16 Desember 2026". The picker
- * answers in the device locale's digits, which [parsePickedDate] reads back. A started Libur shows
- * its dates without opening the picker.
- */
+/** The picker answers in the device locale's digits, which [parsePickedDate] reads back. */
 @Composable
 private fun DateField(
     label: String,
@@ -238,17 +228,13 @@ private fun DateField(
     )
 }
 
-/**
- * `yyyy-MM-dd` from [DatePickerField], which formats with the device locale: an Arabic or Persian
- * locale writes its own digits there, so each digit is read by its value before parsing.
- */
+/** An Arabic or Persian locale writes its own digits, so each digit is read by its value before parsing. */
 internal fun parsePickedDate(picked: String): LocalDate? {
     val ascii = picked.map { char -> if (Character.isDigit(char)) Character.forDigit(Character.digit(char, 10), 10) else char }
         .joinToString("")
     return runCatching { LocalDate.parse(ascii) }.getOrNull()
 }
 
-/** Figma "Chip group / Berlaku untuk": Semua, then every targetable group, then the hint. */
 @Composable
 private fun TargetSection(
     uiState: EntryFormUiState,
@@ -316,7 +302,6 @@ private fun TargetSection(
     }
 }
 
-/** One 48dp option: the Material 3 checkbox and its label, the whole row toggling it. */
 @Composable
 private fun CheckOption(label: String, checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(

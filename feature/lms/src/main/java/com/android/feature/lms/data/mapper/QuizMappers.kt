@@ -16,9 +16,6 @@ import com.android.feature.lms.domain.model.QuizAttemptSummary
 import com.android.feature.lms.domain.model.QuizLastAttempt
 import com.android.feature.lms.domain.model.QuizStatus
 
-/** Wire → domain for the quiz endpoints. All server nullability is absorbed here. */
-
-/** Drops a quiz without a parseable id — nothing downstream can open or render it. */
 fun QuizDto.toDomainOrNull(): Quiz? {
     val quizId = id ?: return null
     return Quiz(
@@ -42,38 +39,51 @@ fun QuizDto.toDomainOrNull(): Quiz? {
         totalPoints = totalPoints ?: 0,
         myAttemptCount = myAttemptCount,
         myLastAttempt = myLastAttempt?.toDomainOrNull(),
+        // An older server sends none of the strict fields: the quiz is loose.
+        requiresPasscode = requiresPasscode ?: false,
+        enforceIntegrity = enforceIntegrity ?: false,
+        appSwitchLimit = appSwitchLimit ?: 0,
+        isStrict = isStrict ?: false,
+        groupSetName = groupSet?.let { it.name.orEmpty() },
+        myGroup = myGroup?.toDomain(),
+        usedAttemptCount = usedAttemptCount,
     )
 }
 
 private fun QuizLastAttemptDto.toDomainOrNull(): QuizLastAttempt? {
     val attemptId = id ?: return null
-    val attemptStatus = QuizAttemptStatus.fromStringOrNull(status) ?: return null
-    return QuizLastAttempt(id = attemptId, status = attemptStatus, totalScore = totalScore)
+    return QuizLastAttempt(
+        id = attemptId,
+        status = QuizAttemptStatus.fromString(status),
+        totalScore = totalScore,
+        startedById = startedBy?.id?.takeIf { it.isNotBlank() },
+        startedByName = startedBy?.name?.takeIf { it.isNotBlank() },
+    )
 }
 
-/** Drops an attempt row missing its id or an unrecognized status — neither is renderable. */
+// An unknown status stays UNKNOWN, not dropped: the server counts the row toward the attempt limit.
 fun QuizAttemptDto.toDomainOrNull(): QuizAttemptSummary? {
     val attemptId = id ?: return null
-    val attemptStatus = QuizAttemptStatus.fromStringOrNull(status) ?: return null
     return QuizAttemptSummary(
         id = attemptId,
         quizId = quizId.orEmpty(),
         attemptNumber = attemptNumber ?: 0,
-        status = attemptStatus,
+        status = QuizAttemptStatus.fromString(status),
         startedAt = startedAt,
         submittedAt = submittedAt,
         totalScore = totalScore,
+        appSwitchCount = appSwitchCount ?: 0,
+        startedByName = startedBy?.name?.takeIf { it.isNotBlank() },
+        // A backend before SG-251 lists only the caller's own attempts.
+        isOwn = isOwn ?: true,
     )
 }
 
-/**
- * Drops an attempt missing its id, status or parent-quiz slice — the taking screen needs all three
- * (the quiz slice carries the deadline and the reveal flags). Questions missing id/type/text are
- * dropped individually by [QuestionMappers]; answers for a dropped question are dropped with it.
- */
+// The quiz slice carries the deadline and reveal flags, so an attempt without it is dropped.
+// UNKNOWN status is shown as finished rather than failing to open.
 fun QuizAttemptDetailDto.toDomainOrNull(): QuizAttemptDetail? {
     val attemptId = id ?: return null
-    val attemptStatus = QuizAttemptStatus.fromStringOrNull(status) ?: return null
+    val attemptStatus = QuizAttemptStatus.fromString(status)
     val quizRef = quiz?.toDomainOrNull() ?: return null
 
     val questions = questions.orEmpty().mapNotNull(QuestionMappers::toQuestionOrNull)
@@ -109,6 +119,7 @@ fun QuizAttemptDetailDto.toDomainOrNull(): QuizAttemptDetail? {
         answers = answers,
         flagged = flagged,
         grading = grading,
+        appSwitchCount = appSwitchCount ?: 0,
     )
 }
 
@@ -123,5 +134,7 @@ private fun QuizAttemptQuizDto.toDomainOrNull(): QuizAttemptQuizRef? {
         showPoints = showPoints ?: true,
         passingScore = passingScore,
         totalPoints = totalPoints ?: 0,
+        enforceIntegrity = enforceIntegrity ?: false,
+        appSwitchLimit = appSwitchLimit ?: 0,
     )
 }

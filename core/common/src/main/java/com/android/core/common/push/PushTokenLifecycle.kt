@@ -1,25 +1,13 @@
 package com.android.core.common.push
 
 /**
- * Ties the FCM device token to the **session** rather than to the app install (CR-673): a token
- * left registered after logout keeps delivering the previous user's notifications to a device that
- * is no longer authenticated as them.
- *
- * Declared here, in the module that owns the session, so [com.android.core.common.session.SignOutUseCase]
- * and the auth ViewModels can call it without depending on `:core:notification` — which depends on
- * this module, and which supplies the only real implementation.
- *
- * Both calls are best-effort and must never throw: push is the optional surface, and neither
- * signing in nor signing out may fail because Firebase or the network did.
+ * Ties the FCM token to the session (CR-673), so a logged-out device stops receiving the previous user's pushes.
+ * Declared here so :core:common need not depend on :core:notification. Both calls are best-effort and must never throw.
  */
 interface PushTokenLifecycle {
 
-    /** Called once a session is confirmed live — a fresh login, or a restored one on relaunch. */
     suspend fun onSignedIn()
 
-    /**
-     * Called **before** the local session is cleared. Once the bearer is gone the request is
-     * unauthenticated and the row would survive on the backend, so ordering is the whole point.
-     */
+    /** Called before the local session is cleared: once the bearer is gone the request is unauthenticated and the row survives. */
     suspend fun onSignedOut()
 }

@@ -25,17 +25,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.util.concurrent.Executors
 
-/**
- * Live back-camera feed with continuous QR decoding.
- *
- * The decode runs on every analysed frame and hands the raw string straight up, so a code that
- * rotates every 3 seconds is read and posted well inside its window — the reason the app scans
- * in-process instead of handing off to the stock camera.
- *
- * @param isPaused stops *reporting* decodes, not the preview. The camera stays live through a
- *   refusal so the student can re-aim at the next rotation without the screen flickering.
- * @param zoom shared with the on-screen chips, so pinching and tapping move the same ratio.
- */
 @Composable
 internal fun QrCameraPreview(
     torchOn: Boolean,
@@ -62,8 +51,6 @@ internal fun QrCameraPreview(
         if (bound.cameraInfo.hasFlashUnit()) bound.cameraControl.enableTorch(torchOn)
     }
 
-    // Collected rather than keyed on, because a pinch moves the ratio on every frame it travels —
-    // as an effect key that would tear down and restart the effect sixty times a second.
     LaunchedEffect(camera) {
         val control = camera?.cameraControl ?: return@LaunchedEffect
         snapshotFlow { zoom.ratio }.collect { control.setZoomRatio(it) }
@@ -84,8 +71,6 @@ internal fun QrCameraPreview(
                     }
 
                     val analysis = ImageAnalysis.Builder()
-                        // Only the newest frame matters: an older one holds a code that has already
-                        // rotated out, so queueing them would just post stale strings.
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                         .build()
                         .also { imageAnalysis ->
@@ -105,8 +90,6 @@ internal fun QrCameraPreview(
                         analysis,
                     ).also { bound ->
                         onFlashAvailableState.value(bound.cameraInfo.hasFlashUnit())
-                        // What this camera can actually do, rather than a guessed range: the
-                        // chips and the pinch clamp both follow whatever it reports.
                         bound.cameraInfo.zoomState.value?.let {
                             zoom.onRangeChanged(it.minZoomRatio, it.maxZoomRatio)
                         }
@@ -117,9 +100,7 @@ internal fun QrCameraPreview(
             },
         )
 
-        // The pinch is caught on a layer of our own rather than on the preview: the camera view is
-        // an Android view inside Compose, and whether it swallows a touch is its business, not
-        // something the gesture should depend on.
+        // Pinch is caught on our own layer: the camera view may swallow touches.
         Box(
             modifier = Modifier
                 .matchParentSize()

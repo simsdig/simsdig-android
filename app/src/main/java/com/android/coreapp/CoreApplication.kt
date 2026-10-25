@@ -39,9 +39,7 @@ import org.koin.core.context.startKoin
 
 class CoreApplication : Application(), Configuration.Provider {
 
-    // Read lazily by WorkManager's on-demand init — only triggered by the first
-    // WorkManager.getInstance(context) call, which happens well after onCreate() has started
-    // Koin, since the default androidx-startup initializer is removed from the manifest.
+    // Read lazily by WorkManager's on-demand init, after Koin has started; the androidx-startup initializer is removed from the manifest.
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder()
             .setWorkerFactory(GlobalContext.get().get<AttendanceWorkerFactory>())
@@ -87,8 +85,7 @@ class CoreApplication : Application(), Configuration.Provider {
             )
         }
 
-        // Before the first push can arrive: a background delivery is drawn by the FCM SDK without
-        // ever entering this process, so the channel its payload names has to already exist.
+        // Before the first push: a background delivery is drawn by the FCM SDK without entering this process, so the channel must already exist.
         PushNotificationChannel.ensure(this)
     }
 }

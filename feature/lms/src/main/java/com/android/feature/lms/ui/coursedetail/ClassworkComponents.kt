@@ -81,23 +81,6 @@ private fun MaterialType.rowIcon(): ImageVector = when (this) {
     MaterialType.MEET_LINK -> Icons.Filled.VideoCall
 }
 
-/**
- * One Pembelajaran section: a collapsible "<topic>, x/n selesai" header over every item's row,
- * dividers between rows, all inside ONE solid card — iOS's `ClassworkSectionView`. The header used
- * to sit outside the card, transparent over the screen's (non-white) body background, so a topic
- * with several items visually read as two mismatched pieces; header and items now share a single
- * [LmsCard] so the whole topic is one uniform card in both themes. Collapse state is
- * local/ephemeral (resets on tab switch), matching iOS.
- *
- * [isTeacher] suppresses the student-relative completion dot and deadline urgency (iOS:
- * `ClassworkRow.isTeacher`). [canReorder] additionally enables long-press drag reordering within
- * the section — teacher-only, gated by the same course-teacher check iOS uses
- * (`CourseDetailView.canManageCourse`). [sectionDragHandle], when supplied, renders a drag handle
- * in the header itself so the whole topic can be reordered — see [ClassworkSectionList].
- * [onMoveItemUp]/[onMoveItemDown], when supplied, let an item dragged past this section's
- * top/bottom edge hand itself off to the neighboring topic — see [ClassworkSectionList].
- * [onRequestMove], when supplied, renders the explicit "pindah ke topik lain" action on every row.
- */
 @Composable
 internal fun ClassworkSectionCard(
     section: ClassworkSection,
@@ -193,40 +176,10 @@ private val SettleAnimationSpec = tween<Float>(220)
 private val DragLiftAnimationSpec = tween<Float>(120)
 
 /**
- * Long-press drag-to-reorder for a plain (non-lazy) `Column` of [items] — shared by
- * classwork-row reordering within one topic ([ReorderableClassworkRows]) and by topic reordering
- * across the whole Pembelajaran list ([ClassworkSectionList]), so both get the identical
- * lift/haptics/reflow feel instead of two subtly different implementations. Not a `LazyColumn`
- * because there's no built-in `Modifier.animateItem()` to reflow a handful of items on a plain
- * `Column` — this hand-rolls the equivalent.
- *
- * A dragged item's handle tracks the accumulated vertical drag 1:1 (no animation — a dragged item
- * must feel directly attached to the finger); crossing half of a neighboring item's measured
- * height swaps the two in the working order and rebases the live offset so the dragged item
- * doesn't jump. A short haptic tick fires on drag start and on every swap, mirroring the tactile
- * feedback of native drag-reorder lists (e.g. iOS's UICollectionView reordering).
- *
- * Every OTHER item that gets displaced by that swap would otherwise just teleport to its new slot
- * the instant Compose relayouts the `Column` — so each item runs a small FLIP animation (First,
- * Last, Invert, Play): when [onGloballyPositioned] reports its position jumped without it being
- * the dragged item, it counter-offsets by exactly that jump and animates the counter-offset back
- * to zero, turning the teleport into a slide. The just-released item gets the same treatment on
- * `onDragEnd` — it settles from wherever the finger left it down to its slot instead of snapping.
- *
- * [itemContent] renders one item and is handed [DragScope] carrying: whether this item is
- * currently the one being dragged (drive a lift/elevation effect from it), the modifier that must
- * be applied to the item's root (drag offset + FLIP reflow — required), and the modifier that
- * must be applied to whatever the drag handle is (the actual long-press-drag detector).
- *
- * [onReorder] fires once per completed drag with the final order — the caller persists it and
- * reverts the working order on failure (optimistic, like iOS).
- *
- * [onDragPastTopEdge]/[onDragPastBottomEdge], when supplied, turn the first/last item's top/bottom
- * edge into a hand-off point instead of a dead stop: dragging past it invokes the callback with
- * that item and immediately ends this drag session (the item is expected to reappear, if at all,
- * in a DIFFERENT `DragReorderColumn` that the caller re-seeds via its own `items` — see
- * [ClassworkSectionList]'s cross-topic item move). Left `null` (the default) this edge is just a
- * dead stop, matching the original within-one-list-only behavior.
+ * Long-press drag-to-reorder for a plain `Column` (no `animateItem()` there, so displaced items
+ * reflow with a hand-rolled FLIP animation). [onReorder] fires once per completed drag; the caller
+ * persists it and reverts on failure. The edge callbacks end the drag session and hand the item to
+ * a different column.
  */
 @Composable
 internal fun <T : Any> DragReorderColumn(
@@ -240,8 +193,7 @@ internal fun <T : Any> DragReorderColumn(
 ) {
     var order by remember(items.map(keySelector)) { mutableStateOf(items) }
     LaunchedEffect(items) {
-        // Re-seed only when the item *set* changes (refresh/add/remove) — an in-flight drag or a
-        // just-applied reorder must not be stomped by this recomposition.
+        // Re-seed only when the item set changes, so an in-flight drag is not stomped.
         if (items.map(keySelector).toSet() != order.map(keySelector).toSet()) order = items
     }
 
@@ -255,20 +207,11 @@ internal fun <T : Any> DragReorderColumn(
         order.forEachIndexed { index, item ->
             val itemKey = keySelector(item)
             val isDragged = itemKey == draggedKey
-            // Keyed by the item's own key, not loop position — a plain Column/forEachIndexed
-            // otherwise rebinds each slot by index on every reorder, so the dragged item's slot
-            // would suddenly hold a DIFFERENT item mid-swap. Since pointerInput below is keyed on
-            // itemKey, that rebind would look like "the key changed" and cancel the in-progress
-            // drag gesture coroutine right after the first swap. Keying the whole item by its key
-            // keeps its composition (and the running gesture-detector) alive across the reorder,
-            // only repositioned.
+            // Keyed by item, not index: otherwise the first swap rebinds the slot and cancels the running drag gesture.
             key(itemKey) {
                 val settleOffset = remember { Animatable(0f) }
                 var lastPositionY by remember { mutableFloatStateOf(Float.NaN) }
-                // Guards a past-edge hand-off from firing more than once: the callback ends this
-                // drag session by clearing draggedKey, but the gesture's own coroutine only dies
-                // once recomposition drops this item from `order` (via the caller re-seeding
-                // `items`) — a stray onDrag tick can still land in the gap before that happens.
+                // Stops a past-edge hand-off firing twice: a stray onDrag can land before this item leaves `order`.
                 var edgeHandled by remember { mutableStateOf(false) }
 
                 val rootModifier = Modifier
@@ -298,10 +241,7 @@ internal fun <T : Any> DragReorderColumn(
                             edgeHandled = false
                         },
                         onDragEnd = {
-                            // Already handed off to another section via onDragPastTopEdge/
-                            // BottomEdge — that path fires its own commit; this one must NOT also
-                            // call onReorder(order), which still holds this item and would
-                            // re-persist the stale pre-move order for this section.
+                            // Handed off already: onReorder(order) would re-persist the stale pre-move order.
                             if (edgeHandled) return@detectDragGesturesAfterLongPress
                             val released = liveDragOffset.floatValue
                             draggedKey = null
@@ -363,20 +303,12 @@ internal fun <T : Any> DragReorderColumn(
     }
 }
 
-/** Per-item state/modifiers handed to a [DragReorderColumn] item — see that composable for details. */
 internal class DragScope(
     val isDragged: Boolean,
     val rootModifier: Modifier,
     val dragHandleModifier: Modifier,
 )
 
-/**
- * Drag-to-reorder within one section, on top of [DragReorderColumn]: adds the lifted-card look
- * (rounded surface + shadow) to whichever row is being dragged, and a bigger 44dp touch target
- * around the small drag glyph — the glyph alone is well under Android's recommended minimum
- * touch-target size. [onMoveItemUp]/[onMoveItemDown] wire this section's top/bottom edge hand-off
- * to whatever the caller decides "the neighboring topic" means — see [ClassworkSectionList].
- */
 @Composable
 private fun ReorderableClassworkRows(
     items: List<ClassworkItem>,
@@ -431,28 +363,11 @@ private fun ReorderableClassworkRows(
 }
 
 /**
- * The full Pembelajaran section list: the ungrouped "Tanpa topik" bucket (if any) pinned first and
- * never draggable — it isn't a real topic, so there is nothing for the backend to reorder — then
- * every real topic. When [canReorderSections] (teacher/owner only, same gate as [canReorderItems]),
- * topics themselves become long-press drag-to-reorder, using the exact same lift/haptics/reflow as
- * reordering items within a topic.
- *
- * Items can ALSO move between topics: dragging the first/last item of a section past its top/bottom
- * edge hands it off to the adjacent section (previous/next in display order — [neighborsOf]) via
- * [moveItem], which delegates to [onMoveItemToSection] — a single callback carrying both the source
- * (item removed) and destination (item appended, retagged with the destination's topicId) so the
- * ViewModel can persist the whole move as ONE atomic state update and ONE PATCH request. This used
- * to fire two independent [onReorderItems] calls (one per section) — each with its own optimistic
- * state and its own revert-on-error snapshot, so an error on the "remove from source" call reverted
- * the move even after the "add to destination" call had already succeeded, and a source topic left
- * with zero items sent an empty entries list that some backends reject outright. Only adjacent-topic
- * hand-off is supported (not an arbitrary jump across N topics) — matches the natural gesture of
- * dragging an item to the edge of its card into the card touching it.
- *
- * The drag hand-off above turned out to rarely fire correctly on-device (each topic's drag gesture
- * is a separate, isolated `pointerInput`, so Compose has no way to hand a live drag off into a
- * neighboring topic's card), so [onRequestMoveToTopic] offers the same "move to another topic" outcome
- * as an explicit, reliable per-row action instead — see the row's move button in [ClassworkRow].
+ * The ungrouped "Tanpa topik" bucket is pinned first and never draggable: it is not a real topic.
+ * A cross-topic move is ONE [onMoveItemToSection] call so the ViewModel persists it as one atomic
+ * update and one PATCH (two calls reverted a finished move on error and could send an empty entries
+ * list). The drag hand-off rarely fires on-device (each topic has an isolated `pointerInput`), so
+ * [onRequestMoveToTopic] is the reliable path.
  */
 @Composable
 internal fun ClassworkSectionList(
@@ -471,9 +386,7 @@ internal fun ClassworkSectionList(
 ) {
     val untopiced = sections.firstOrNull { it.id == "untopiced" }
     val topicSections = sections.filter { it.id != "untopiced" }
-    // Display order used only to find a section's neighbors for cross-topic item hand-off — a
-    // snapshot of the CURRENT prop order, not whatever the topic-drag below is mid-reordering to
-    // (the two gestures are never in flight at once on a single-touch screen, so this is exact).
+    // Snapshot of the prop order: the item and topic drags never run at once on a single-touch screen.
     val orderedSections = listOfNotNull(untopiced) + topicSections
 
     fun neighborsOf(section: ClassworkSection): Pair<ClassworkSection?, ClassworkSection?> {
@@ -574,15 +487,6 @@ private fun HorizontalHairline() {
     Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }
 
-/**
- * One classwork row: completion dot (students only), type icon, numbered title with the deadline
- * (assignments only) on its own line underneath — a trailing deadline squeezed onto the title's
- * row left too little width for the title itself, especially on narrower screens or longer topic
- * titles. Teachers never see the completion dot or urgency-tinted deadline (lateness is a
- * per-student fact, not a property of the assignment), and get a drag handle instead when
- * [dragHandle] is supplied. [onMoveClick], when supplied, renders a "pindah ke topik lain" button —
- * the reliable, explicit alternative to the drag-past-edge hand-off (see [ClassworkSectionList]).
- */
 @Composable
 private fun ClassworkRow(
     item: ClassworkItem,
@@ -632,8 +536,10 @@ private fun ClassworkRow(
                 is ClassworkItem.QuizWork -> item.quiz.dueAt
                 is ClassworkItem.MaterialWork -> null
             }
+            // A returned tugas the teacher reopened is not overdue.
+            val isOverdue = (item as? ClassworkItem.AssignmentWork)?.assignment?.isOverdue ?: true
             dueDate?.takeIf { it.isNotBlank() }?.let {
-                val deadline = deadlineLabel(it, isTeacher = isTeacher)
+                val deadline = deadlineLabel(it, isTeacher = isTeacher, isOverdue = isOverdue)
                 Text(
                     text = deadline.text,
                     style = MaterialTheme.typography.labelSmall,
@@ -664,20 +570,15 @@ private fun ClassworkRow(
 
 private data class DeadlineLabel(val text: String, val color: Color)
 
-/**
- * Deadline reading — mirrors iOS's `ClassworkRow.deadline(_:)`/`neutralDeadline(_:)`: a student
- * gets an urgency-tinted relative label (overdue red, today/tomorrow amber, a few days out
- * neutral, then an absolute date once far enough away). A teacher always gets the neutral absolute
- * date — lateness is a per-student fact, never "Terlambat", never urgency-tinted for them.
- */
 @Composable
-private fun deadlineLabel(rawDueDate: String, isTeacher: Boolean): DeadlineLabel {
+private fun deadlineLabel(rawDueDate: String, isTeacher: Boolean, isOverdue: Boolean): DeadlineLabel {
     val neutral = DeadlineLabel("Tenggat ${formatDate(rawDueDate)}", MaterialTheme.colorScheme.onSurfaceVariant)
     if (isTeacher) return neutral
     val due = parseLocalDate(rawDueDate) ?: return neutral
     val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), due)
     return when {
-        days < 0 -> DeadlineLabel("Terlambat", Error)
+        days < 0 && isOverdue -> DeadlineLabel("Terlambat", Error)
+        days < 0 -> neutral
         days == 0L -> DeadlineLabel("Tenggat: hari ini", Warning)
         days == 1L -> DeadlineLabel("Tenggat: besok", Warning)
         days in 2..6 -> DeadlineLabel("Tenggat: $days hari lagi", MaterialTheme.colorScheme.onSurfaceVariant)

@@ -35,6 +35,24 @@ class AttendanceHistoryRowsTest {
         assertEquals("07.32 – 11.30 · Telat 32 menit", row.subtitle)
     }
 
+    /** iOS `subtitle(for:)`: a missing time is one en dash, as the day with no punches is. */
+    @Test
+    fun `a missing time on either side reads a dash`() {
+        assertEquals("07.14 – –", record(checkInAt = "2026-09-20T23:14:00Z", checkOutAt = null).toRowUi(zone).subtitle)
+        assertEquals("– – 15.30", record(checkInAt = null, checkOutAt = "2026-09-21T07:30:00Z").toRowUi(zone).subtitle)
+    }
+
+    @Test
+    fun `evidence is a PDF by its key, and only an own filing not yet passed may be withdrawn`() {
+        val own = record(AttendanceOutcome.SICK, date = "2026-09-21").copy(statusSource = StatusSource.SELF)
+
+        assertTrue(own.copy(evidenceKey = "core/attendance/ab/surat.PDF").isEvidencePdf)
+        assertFalse(own.copy(evidenceKey = "core/attendance/ab/foto.jpg").isEvidencePdf)
+        assertTrue(own.isCancellable(today = "2026-09-21"))
+        assertFalse(own.isCancellable(today = "2026-09-22"))
+        assertFalse(own.copy(statusSource = StatusSource.LETTER).isCancellable(today = "2026-09-20"))
+    }
+
     @Test
     fun `a day without punches reads a dash`() {
         assertEquals("–", record(AttendanceOutcome.SICK).toRowUi(zone).subtitle)
@@ -104,9 +122,9 @@ class AttendanceHistoryRowsTest {
         fun label(from: String, to: String) =
             AttendanceViewModel.leaveRangeLabel(LocalDate.parse(from), LocalDate.parse(to))
 
-        assertEquals("20 September 2026", label("2026-09-20", "2026-09-20"))
+        assertEquals("Minggu, 20 September 2026", label("2026-09-20", "2026-09-20"))
         assertEquals("20 – 22 September 2026", label("2026-09-20", "2026-09-22"))
-        assertEquals("30 September – 2 Oktober 2026", label("2026-09-30", "2026-10-02"))
+        assertEquals("30 September 2026 – 2 Oktober 2026", label("2026-09-30", "2026-10-02"))
         assertEquals("30 Desember 2026 – 2 Januari 2027", label("2026-12-30", "2027-01-02"))
     }
 

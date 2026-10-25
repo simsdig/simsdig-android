@@ -9,12 +9,7 @@ import com.android.feature.lms.domain.model.ReportDownload
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/**
- * Saves an exported report to the public Downloads collection via MediaStore and shares it as a
- * content:// URI. minSdk is 29, so MediaStore.Downloads is always available — no legacy fallback and
- * no WRITE_EXTERNAL_STORAGE needed. Do NOT use FileProvider here: :app's file_paths.xml only maps the
- * cache dir, not Downloads.
- */
+// Do not use FileProvider here: :app's file_paths.xml only maps the cache dir, not Downloads.
 object ReportExporter {
 
     suspend fun saveToDownloads(context: Context, report: ReportDownload): Uri = withContext(Dispatchers.IO) {

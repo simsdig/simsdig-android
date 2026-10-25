@@ -1,7 +1,9 @@
 package com.android.feature.cbt.data.repository
 
+import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.common.Resource
 import com.android.core.common.cache.SessionScopedValue
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.feature.cbt.data.mapper.ExamMappers
 import com.android.feature.cbt.data.remote.CbtApiService
 import com.android.feature.cbt.data.remote.dto.ExamAnswerDto
@@ -21,6 +23,7 @@ import com.android.feature.cbt.domain.model.ExamIntegrityViolationResult
 import com.android.feature.cbt.domain.repository.CbtRepository
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
+import kotlinx.coroutines.CancellationException
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -28,7 +31,6 @@ class CbtRepositoryImpl(
     private val apiService: CbtApiService,
 ) : CbtRepository {
 
-    // Short-lived cache so returning to the list right after leaving an exam doesn't refetch.
     private val cache = SessionScopedValue<List<Exam>>(2 * 60 * 1000L) // 2 minutes
 
     override suspend fun getMyExams(forceRefresh: Boolean): Resource<List<Exam>> {
@@ -74,10 +76,6 @@ class CbtRepositoryImpl(
         integrityToken: String?,
         integritySignals: List<String>?,
     ): Resource<ExamAttemptStart> {
-        // No retry: a mutating POST must not be blindly re-sent (would risk re-submitting a wrong
-        // passcode, or hitting the device-binding guard repeatedly on a transient hiccup). AND-66
-        // adds a third reason — the integrity token is single-use, so a resend would arrive with a
-        // token whose verdicts Play Integrity has already cleared.
         return try {
             val response = apiService.startExamAttempt(
                 examId = examId,
@@ -87,8 +85,6 @@ class CbtRepositoryImpl(
                     latitude = latitude,
                     longitude = longitude,
                     integrityToken = integrityToken,
-                    // Passed through as-is, empty list included: "[]" and "absent" mean different
-                    // things to CR-539 (see the DTO).
                     integritySignals = integritySignals,
                 ),
             )
@@ -109,7 +105,6 @@ class CbtRepositoryImpl(
             val attempt = ExamMappers.toAttemptStartOrNull(dto)
                 ?: return Resource.Error(CbtErrors.UNEXPECTED_ERROR)
 
-            // The list's cached attempt summary is now stale (was null, or still IN_PROGRESS pre-resume).
             cache.clear()
 
             Resource.Success(attempt)
@@ -187,8 +182,6 @@ class CbtRepositoryImpl(
         if (answers.isEmpty()) return Resource.Success(Unit)
 
         return try {
-            // Unlike attempt-start, the docs guarantee this upserts per examQuestionId and is safe to
-            // resend, so a transient failure gets the same retry treatment as a GET.
             val response = retryWithBackoff {
                 apiService.saveExamAnswers(
                     attemptId = attemptId,
@@ -220,8 +213,6 @@ class CbtRepositoryImpl(
     }
 
     override suspend fun submitExamAttempt(attemptId: String): Resource<ExamAttemptSubmitResult> {
-        // No retry: submit isn't the safe upsert saveExamAnswers is. The duplicate-submit guard is
-        // client-side (ViewModel) plus the server's own 400 on an attempt that's already closed.
         return try {
             val response = apiService.submitExamAttempt(attemptId)
 
@@ -240,7 +231,6 @@ class CbtRepositoryImpl(
             val result = ExamMappers.toSubmitResultOrNull(dto)
                 ?: return Resource.Error(CbtErrors.UNEXPECTED_ERROR)
 
-            // The list's cached attempt summary is now stale (status/score just changed).
             cache.clear()
 
             Resource.Success(result)
@@ -253,16 +243,20 @@ class CbtRepositoryImpl(
         }
     }
 
-    override suspend fun reportAppSwitch(attemptId: String): Resource<ExamAppSwitchResult> {
-        // No retry: unlike saveExamAnswers, each call increments a counter server-side, so
-        // resending a timed-out request would over-report a single real app switch.
+    override suspend fun reportAppSwitch(attemptId: String, reportId: String): Resource<ExamAppSwitchResult> {
         return try {
-            val response = apiService.reportAppSwitch(attemptId)
+            val response = apiService.reportAppSwitch(attemptId, AppSwitchReportBody(reportId))
 
             if (!response.isSuccessful) {
-                val message = CbtErrors.appSwitchErrorMessage(response.code(), response.errorBody()?.string())
+                val raw = response.errorBody()?.string()
+                val message = CbtErrors.appSwitchErrorMessage(response.code(), raw)
                 discardAttemptIdCacheIfUnreachable(message)
-                return Resource.Error(message = message, isUnauthorized = response.code() == 401)
+                return Resource.Error(
+                    message = message,
+                    isUnauthorized = response.code() == 401,
+                    // A closed attempt is final wherever the exam reads it, a submit included, envelope or not.
+                    isRefused = ApiErrorEnvelope.isRefusal(response.code(), raw) || CbtErrors.isAttemptClosed(message),
+                )
             }
 
             val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)
@@ -275,8 +269,12 @@ class CbtRepositoryImpl(
                 ?: return Resource.Error(CbtErrors.UNEXPECTED_ERROR)
 
             Resource.Success(result)
+        } catch (e: CancellationException) {
+            // Sent from viewModelScope: a popped screen must stop the report, not turn it into an error.
+            throw e
         } catch (e: IOException) {
-            Resource.Error(CbtErrors.CONNECTION_ERROR)
+            // Tells a back-out's failure on the student's line from one on Core's side (SG-273).
+            Resource.Error(CbtErrors.CONNECTION_ERROR, isOffline = true)
         } catch (e: HttpException) {
             Resource.Error(CbtErrors.SERVER_ERROR)
         } catch (e: Exception) {
@@ -285,8 +283,6 @@ class CbtRepositoryImpl(
     }
 
     override suspend fun uploadCameraFrame(attemptId: String, jpegBytes: ByteArray): Resource<Unit> {
-        // No retry: a stale frame resent late is worse than just letting the next ~15s tick post a
-        // fresh one — same reasoning as reportAppSwitch, for a different (time-sensitivity) reason.
         return try {
             val response = apiService.uploadCameraFrame(
                 attemptId = attemptId,
@@ -310,7 +306,6 @@ class CbtRepositoryImpl(
     }
 
     override suspend fun getMicrophoneState(attemptId: String): Resource<Boolean> {
-        // No retry: polled on its own short interval, so a transient miss self-heals next tick.
         return try {
             val response = apiService.getMicrophoneState(attemptId)
 
@@ -337,8 +332,6 @@ class CbtRepositoryImpl(
     }
 
     override suspend fun uploadAudioChunk(attemptId: String, webmBytes: ByteArray): Resource<Unit> {
-        // No retry: the client only records while its own poll says unmuted, so a 403 here is a
-        // mute-state race, not a failure worth re-sending a stale chunk for.
         return try {
             val response = apiService.uploadAudioChunk(
                 attemptId = attemptId,
@@ -366,8 +359,7 @@ class CbtRepositoryImpl(
         latitude: Double,
         longitude: Double,
     ): Resource<Unit> {
-        // No retry: periodic and self-healing like the mic/camera calls above — a stale position
-        // resent late is worse than just waiting for the next 5-minute tick to report a fresh one.
+        // No retry: a stale position resent late is worse than the next 5-minute tick.
         return try {
             val response = apiService.reportExamLocation(
                 attemptId = attemptId,
@@ -395,8 +387,6 @@ class CbtRepositoryImpl(
         reason: String,
         detail: String?,
     ): Resource<ExamIntegrityViolationResult> {
-        // No retry, same contract as reportAppSwitch: each call appends an evidence row, so
-        // resending a timed-out request would double-count one real violation.
         return try {
             val response = apiService.reportIntegrityViolation(
                 attemptId = attemptId,
@@ -433,15 +423,8 @@ class CbtRepositoryImpl(
 
 
     /**
-     * The one place the app keeps an attempt id across screens is the cached exam list, whose
-     * `attempt` summary is what the list hands the detail screen and the runner. A terminal refusal
-     * from any attempt-scoped call means that id will never resolve again — deleted by CR-646's
-     * reset or by a roster removal (CR-650), or no longer this student's — so the cache is holding
-     * an id that can only lead back into the same refusal. Drop it and let the next visit refetch.
-     *
-     * Keyed on the mapped message rather than the status code on purpose: the capture endpoints
-     * answer a routine "not enabled" with 403, and throwing the list cache away every fifteen
-     * seconds of a camera-off exam would leave the cache doing nothing at all.
+     * Drops the cached attempt id after a terminal refusal. Keyed on the mapped message, not status:
+     * capture endpoints answer a routine 403 that must not clear the cache.
      */
     private fun discardAttemptIdCacheIfUnreachable(message: String) {
         if (CbtErrors.isAttemptUnreachable(message)) cache.clear()
@@ -452,8 +435,6 @@ class CbtRepositoryImpl(
         const val IMAGE_JPEG = "image/jpeg"
         const val AUDIO_WEBM = "audio/webm"
 
-        /** CR-539 caps the violation `detail` at 200 chars and 400s past it — a package name never
-         *  gets near that, but a joined debugging-switch list shouldn't cost an evidence row. */
         const val MAX_VIOLATION_DETAIL = 200
     }
 }

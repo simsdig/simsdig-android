@@ -33,23 +33,12 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
-/**
- * Files Izin, Sakit, Dinas Luar or Cuti as the reader's own status (KB SG-A-12 rules 26 to 30), and
- * withdraws one before its date arrives (rule 80).
- *
- * Every rule that decides whether a submission stands is the server's: which statuses the reader
- * may use (already narrowed in `/me/config`), the Izin limit, the days without an obligation that a
- * range skips. The form only keeps the reader from asking for what the server is certain to refuse
- * — a date before today, a range for Izin, a range over 92 days, a missing photo the policy demands
- * — and reports the server's own words for everything else.
- */
 class AttendanceSubmissionViewModel(
     private val getAttendanceConfigUseCase: GetAttendanceConfigUseCase,
     private val getAttendanceRecordsUseCase: GetAttendanceRecordsUseCase,
     private val submitAttendanceStatusUseCase: SubmitAttendanceStatusUseCase,
     private val cancelAttendanceSubmissionUseCase: CancelAttendanceSubmissionUseCase,
     private val evidenceUploader: AttendanceEvidenceUploader,
-    /** Re-encodes a picked photo as JPEG, or null when it cannot be read. Swapped in tests, which have no BitmapFactory. */
     private val prepareEvidence: (ByteArray) -> ByteArray? = AttendancePhoto::evidenceForUpload
 ) : ViewModel() {
 
@@ -59,7 +48,6 @@ class AttendanceSubmissionViewModel(
     private val _effect = Channel<AttendanceSubmissionEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
-    /** The evidence photo, downscaled and ready to stage. Kept out of the UI state: it is bytes. */
     private var evidenceBytes: ByteArray? = null
 
     init {
@@ -73,7 +61,6 @@ class AttendanceSubmissionViewModel(
             val option = state.statuses.firstOrNull { it.status == status } ?: return@update state
             state.copy(
                 selectedStatus = status,
-                // Izin is one day (rule 26): the range collapses onto its start.
                 toDate = if (option.allowsRange) state.toDate else state.fromDate,
                 dateError = null,
                 evidenceError = null
@@ -90,7 +77,6 @@ class AttendanceSubmissionViewModel(
         _uiState.update {
             it.copy(
                 fromDate = date,
-                // A range never runs backwards, and Izin never runs at all.
                 toDate = if (!it.allowsRange || it.toDate.isBlank() || it.toDate < date) date else it.toDate,
                 dateError = null
             )
@@ -101,7 +87,7 @@ class AttendanceSubmissionViewModel(
         val state = _uiState.value
         val message = when {
             isBeforeToday(date, state.today) -> PAST_DATE_MESSAGE
-            state.fromDate.isNotBlank() && date < state.fromDate -> "Tanggal akhir tidak boleh sebelum tanggal mulai."
+            state.fromDate.isNotBlank() && date < state.fromDate -> END_BEFORE_START_MESSAGE
             exceedsMaxRange(state.fromDate, date) -> RANGE_TOO_LONG_MESSAGE
             else -> null
         }
@@ -112,13 +98,17 @@ class AttendanceSubmissionViewModel(
         _uiState.update { it.copy(note = note.take(MAX_NOTE_LENGTH)) }
     }
 
-    /**
-     * The picked photo, re-encoded as the JPEG it is uploaded as and downscaled to fit `/presigned`
-     * before it is kept. Not stamped: the stamp is the punch photo's (rule 35), and a doctor's note
-     * is evidence of something else entirely. A photo that cannot be read leaves any earlier one in
-     * place.
-     */
-    fun onEvidenceSelected(uri: Uri, bytes: ByteArray) {
+    /** A photo is re-encoded as JPEG and downscaled to fit /presigned; a PDF is sent as is, up to [MAX_PDF_BYTES]. */
+    fun onEvidenceSelected(uri: Uri, bytes: ByteArray, mimeType: String? = null) {
+        if (mimeType == PDF_MIME_TYPE) {
+            if (bytes.size > MAX_PDF_BYTES) {
+                _uiState.update { it.copy(evidenceError = PDF_TOO_LARGE_MESSAGE) }
+                return
+            }
+            evidenceBytes = bytes
+            _uiState.update { it.copy(evidenceUri = uri, isEvidencePdf = true, evidenceError = null) }
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isPreparingEvidence = true) }
             val prepared = withContext(Dispatchers.IO) { prepareEvidence(bytes) }
@@ -127,13 +117,15 @@ class AttendanceSubmissionViewModel(
                 return@launch
             }
             evidenceBytes = prepared
-            _uiState.update { it.copy(isPreparingEvidence = false, evidenceUri = uri, evidenceError = null) }
+            _uiState.update {
+                it.copy(isPreparingEvidence = false, evidenceUri = uri, isEvidencePdf = false, evidenceError = null)
+            }
         }
     }
 
     fun removeEvidence() {
         evidenceBytes = null
-        _uiState.update { it.copy(evidenceUri = null) }
+        _uiState.update { it.copy(evidenceUri = null, isEvidencePdf = false) }
     }
 
     fun submit() {
@@ -149,13 +141,12 @@ class AttendanceSubmissionViewModel(
             from.isBlank() -> "Pilih tanggal terlebih dahulu."
             to.isBlank() -> "Pilih tanggal akhir terlebih dahulu."
             isBeforeToday(from, state.today) -> PAST_DATE_MESSAGE
-            to < from -> "Tanggal akhir tidak boleh sebelum tanggal mulai."
-            // Checked before the evidence is staged, which the server would refuse the range after.
+            to < from -> END_BEFORE_START_MESSAGE
             exceedsMaxRange(from, to) -> RANGE_TOO_LONG_MESSAGE
             else -> null
         }
         val evidenceError = if (selected.requiresEvidence && evidenceBytes == null) {
-            "Foto bukti wajib untuk ${selected.label}."
+            "Lampiran wajib untuk ${selected.label}."
         } else {
             null
         }
@@ -168,7 +159,12 @@ class AttendanceSubmissionViewModel(
             _uiState.update { it.copy(isSubmitting = true, dateError = null, evidenceError = null) }
 
             val photoKey = evidenceBytes?.let { bytes ->
-                when (val staged = evidenceUploader.upload(bytes, "bukti_${System.currentTimeMillis()}.jpg")) {
+                val staged = if (state.isEvidencePdf) {
+                    evidenceUploader.upload(bytes, "bukti_${System.currentTimeMillis()}.pdf", PDF_MIME_TYPE)
+                } else {
+                    evidenceUploader.upload(bytes, "bukti_${System.currentTimeMillis()}.jpg")
+                }
+                when (staged) {
                     is EvidenceUpload.Staged -> staged.key
                     EvidenceUpload.Offline -> {
                         _uiState.update { it.copy(isSubmitting = false) }
@@ -198,11 +194,12 @@ class AttendanceSubmissionViewModel(
                         _uiState.update {
                             it.copy(
                                 isSubmitting = false,
-                                selectedStatus = null,
-                                fromDate = "",
-                                toDate = "",
+                                selectedStatus = it.statuses.firstOrNull()?.status,
+                                fromDate = it.today.orEmpty(),
+                                toDate = it.today.orEmpty(),
                                 note = "",
-                                evidenceUri = null
+                                evidenceUri = null,
+                                isEvidencePdf = false
                             )
                         }
                         toast(submittedMessage(selected.label, from, to, written), ToastType.SUCCESS)
@@ -252,7 +249,6 @@ class AttendanceSubmissionViewModel(
                             if (resource.isOffline) OFFLINE_MESSAGE else resource.message ?: "Pengajuan gagal dibatalkan",
                             ToastType.ERROR
                         )
-                        // A cancel that timed out may still have landed; the list says which.
                         loadUpcoming()
                     }
                     else -> {}
@@ -272,12 +268,17 @@ class AttendanceSubmissionViewModel(
                             _uiState.update { it.copy(isLoading = false, loadError = "Gagal memuat data presensi") }
                             return@collect
                         }
+                        val today = schoolToday(config)
                         _uiState.update {
+                            val keepsStatus = config.submittableStatuses.any { option -> option.status == it.selectedStatus }
                             it.copy(
                                 isLoading = false,
                                 loadError = null,
                                 statuses = config.submittableStatuses,
-                                today = schoolToday(config)
+                                today = today,
+                                selectedStatus = if (keepsStatus) it.selectedStatus else config.submittableStatuses.firstOrNull()?.status,
+                                fromDate = it.fromDate.ifBlank { today.orEmpty() },
+                                toDate = it.toDate.ifBlank { today.orEmpty() }
                             )
                         }
                         loadUpcoming()
@@ -291,11 +292,6 @@ class AttendanceSubmissionViewModel(
         }
     }
 
-    /**
-     * The reader's own submissions from today on — the ones they may still withdraw (rule 80). A
-     * submission reaches at most 92 days ahead, so one page of 100 holds every day it could have
-     * written; the route refuses a larger page outright.
-     */
     private fun loadUpcoming() {
         val today = _uiState.value.today ?: return
         val until = runCatching { LocalDate.parse(today).plusDays(UPCOMING_WINDOW_DAYS).toString() }.getOrNull() ?: return
@@ -329,18 +325,23 @@ class AttendanceSubmissionViewModel(
     companion object {
         private const val TAG = "AttendanceSubmissionVM"
 
-        /** The longest reach of one submission is 92 days; the list looks one day past it. */
         private const val UPCOMING_WINDOW_DAYS = 93L
 
-        /** `/me/history` refuses a `limit` above 100. */
         private const val UPCOMING_PAGE_SIZE = 100
 
         private const val MAX_NOTE_LENGTH = 300
 
-        /** Core's `SELF_SUBMISSION_MAX_DAYS`: calendar days from start to end, both included (E-170053). */
         private const val MAX_RANGE_DAYS = 92L
 
         private const val RANGE_TOO_LONG_MESSAGE = "Rentang pengajuan maksimal $MAX_RANGE_DAYS hari."
+
+        private const val END_BEFORE_START_MESSAGE = "Tanggal selesai tidak boleh sebelum tanggal mulai."
+
+        internal const val PDF_MIME_TYPE = "application/pdf"
+
+        private const val MAX_PDF_BYTES = 10 * 1024 * 1024
+
+        private const val PDF_TOO_LARGE_MESSAGE = "PDF terlalu besar. Maksimal 10 MB."
 
         private const val PAST_DATE_MESSAGE =
             "Pengajuan hanya untuk hari ini dan tanggal ke depan. Tanggal yang sudah lewat diisi admin."
@@ -353,16 +354,13 @@ class AttendanceSubmissionViewModel(
 
         private val DISPLAY_DATE = DateTimeFormatter.ofPattern("EEEE, d MMM yyyy", Locale("id", "ID"))
 
-        /** The school's today, off the server's own clock — a phone set to another date cannot move it. */
         internal fun schoolToday(config: AttendanceConfig): String? = runCatching {
             Instant.parse(config.serverTime).atZone(ZoneId.of(config.timeZone)).toLocalDate().toString()
         }.getOrNull()
 
-        /** `yyyy-MM-dd` compares correctly as text, so no parsing is needed to order two dates. */
         internal fun isBeforeToday(date: String, today: String?): Boolean =
             today != null && date.isNotBlank() && date < today
 
-        /** Only the reader's own filings, from today on, earliest first — a letter's or an admin's day is not theirs to cancel. */
         internal fun ownUpcoming(records: List<AttendanceRecord>, today: String): List<AttendanceRecord> =
             records
                 .filter { it.statusSource == StatusSource.SELF && it.date >= today }
@@ -375,11 +373,6 @@ class AttendanceSubmissionViewModel(
         internal fun displayDate(date: String): String =
             runCatching { LocalDate.parse(date).format(DISPLAY_DATE) }.getOrDefault(date)
 
-        /**
-         * What the server actually filed, not merely what was asked: a range skips the days that owe
-         * nothing and the days a letter or an admin already set (rule 56), so "3 hari" is counted off
-         * the rows it answered with.
-         */
         internal fun submittedMessage(
             label: String,
             from: String,

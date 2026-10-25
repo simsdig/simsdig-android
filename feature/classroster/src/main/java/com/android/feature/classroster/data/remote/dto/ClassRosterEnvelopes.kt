@@ -2,9 +2,6 @@ package com.android.feature.classroster.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-/**
- * Shared response envelope used across the whole backend: { success, result, meta, message, errors }.
- */
 data class ClassRosterListResponse<T>(
     @SerializedName("success") val success: Boolean? = null,
     @SerializedName("result") val result: List<T>? = null,

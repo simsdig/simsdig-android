@@ -26,20 +26,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.time.Instant
 
-/**
- * Replays queued day-attendance punches once the device is back online (enqueued with a
- * NETWORK_CONNECTED constraint by [AttendanceOfflineScheduler], survives process death). Each
- * entry keeps its original idempotency key, so a punch that actually landed server-side during a
- * prior partial attempt just returns the same record again instead of duplicating.
- *
- * A replay is sent as an offline punch (KB SG-A-12 rule 86): `isOffline` with the phone's time at
- * the tap as `occurredAt`, so the server judges the window by when the reader tapped rather than
- * when the network came back, and `isClockChanged` when the app saw the phone clock moved. The
- * server still refuses one that arrives after its day has ended (E-170080). That refusal is a real
- * outcome for the reader, not an implementation detail, so it is recorded in
- * [AttendanceFailedPunchStore] and announced through [AttendancePunchNotifier] instead of being
- * swallowed.
- */
 class AttendancePunchWorker(
     context: Context,
     params: WorkerParameters,
@@ -69,22 +55,17 @@ class AttendancePunchWorker(
         return if (allResolved) Result.success() else Result.retry()
     }
 
-    /** Returns true if this entry is resolved (either succeeded or was rejected for a non-connectivity reason) and can be dropped from the queue. */
     private suspend fun replay(entry: AttendancePendingPunch): Boolean {
         val file = entry.localPhotoFilePath?.let(::File)?.takeIf { it.exists() }
         val photoKey = when (val staged = file?.let { stagePhoto(it) }) {
             null -> null // no photo on this entry
             is PhotoStaging.Staged -> staged.key
-            // Unreachable, not refused — the whole point of the queue. Leave it for the next attempt.
+            // Unreachable, not refused: leave it for the next attempt.
             PhotoStaging.Unreachable -> return false
-            // Refused, and a refusal replays identically, so retrying forever would just pin this
-            // entry in the queue for good. Let the punch go without the key and let the server
-            // decide: if it owed evidence, the rejection below resolves the entry honestly.
+            // A refusal replays identically: send without the key and let the server answer, or the entry would stay queued forever.
             PhotoStaging.Refused -> null
         }
 
-        // The flag is sticky once set (at the tap, or by AttendanceClockChangeReceiver); this last
-        // look covers a change the receiver missed, such as one made while the app was force-stopped.
         val clockMovedSinceTap = entry.tapReading?.let { tap -> ClockIntegrity.hasMoved(tap, deviceClock.read()) } ?: false
 
         val request = AttendancePunchRequest(
@@ -108,11 +89,7 @@ class AttendancePunchWorker(
 
         return when (result) {
             is Resource.Success -> {
-                // A punch that replayed from the queue leaves the same evidence a live one does, so
-                // the screen shows the photo it held all along instead of dropping it on delivery.
-                // The record's own `date` is the only date this worker can trust — it has no config
-                // and so no school timezone; without one there is nowhere to file the photo, and
-                // keeping it would just orphan a file the store would never prune.
+                // Only the record's own date is trusted here (no config, no school timezone); without it the photo would be orphaned.
                 val date = result.data?.date?.takeIf { it.isNotBlank() }
                 if (date != null) {
                     evidenceStore.save(
@@ -134,14 +111,6 @@ class AttendancePunchWorker(
                 if (result.isOffline) {
                     false // still offline — leave queued, WorkManager will retry
                 } else {
-                    // Any other rejection is resolved as far as the queue is concerned — retrying
-                    // blindly would reproduce it — but it is NOT resolved for the reader, who was
-                    // told this punch would be sent automatically. The commonest case is one they
-                    // may still act on: the day ended before the network came back (E-170080), and
-                    // an Izin or Sakit filed now is the difference between a declared day and an
-                    // Alfa. So the entry is handed to the failure store with its photo intact —
-                    // deleting it here is what made the whole event unprovable — and the tray is
-                    // what actually reaches them, since this runs with the app closed.
                     recordFailure(entry, result.message)
                     true
                 }
@@ -150,13 +119,6 @@ class AttendancePunchWorker(
         }
     }
 
-    /**
-     * Files a refused replay where the reader can find it: on the attendance screen, and — because
-     * the app is closed while this runs — in the notification tray.
-     *
-     * The photo is not deleted here. It moves from the queue's ownership to the failure record's,
-     * and is only removed once the failure has been acknowledged on screen.
-     */
     private suspend fun recordFailure(entry: AttendancePendingPunch, message: String?) {
         val failure = AttendanceFailedPunch(
             clientRequestId = entry.clientRequestId,
@@ -172,11 +134,6 @@ class AttendancePunchWorker(
         notifier.notifyFailure(failure)
     }
 
-    /**
-     * Whether a queued photo made it to staging — and, when it didn't, whether waiting could ever
-     * help. Collapsing both failures into one null is what let a permanently refused upload keep
-     * this entry in the queue on an endless retry.
-     */
     private sealed interface PhotoStaging {
         data class Staged(val key: String) : PhotoStaging
         data object Unreachable : PhotoStaging
@@ -184,9 +141,6 @@ class AttendancePunchWorker(
     }
 
     private suspend fun stagePhoto(file: File): PhotoStaging {
-        // Downscaled again here, not only where it was captured: a punch queued by an older build
-        // left a full-resolution frame on disk, and that file outlives the upgrade.
-        // `prepareForUpload` is a size check and nothing more once the bytes already fit.
         val bytes = runCatching { file.readBytes() }
             .getOrNull()
             ?.let(AttendancePhoto::prepareForUpload)
@@ -213,8 +167,7 @@ class AttendancePunchWorker(
             .addHeader("Content-Type", AttendancePhoto.MIME_TYPE)
             .build()
 
-        // A failed PUT to S3 is treated as worth waiting on: unlike a refused presign it's usually
-        // the connection, and the staged key stays valid for hours.
+        // A failed PUT is usually the connection and the staged key stays valid for hours, so wait rather than fail.
         val uploadSucceeded = runCatching {
             uploadOkHttpClient.newCall(putRequest).execute().use { it.isSuccessful }
         }.getOrDefault(false)

@@ -64,9 +64,6 @@ class ClassRosterRepositoryImpl(
             require = { Unit },
         )
 
-    // ---- helpers ----
-
-    /** List/collection reads: map the whole envelope body to domain. */
     private fun <Dto, Domain> apiFlow(
         call: suspend () -> Response<Dto>,
         map: (Dto) -> Domain,
@@ -88,7 +85,6 @@ class ClassRosterRepositoryImpl(
         }
     }
 
-    /** Object reads/mutations where a null mapped result is an error. */
     private fun <Dto, Domain> apiObjectFlow(
         call: suspend () -> Response<Dto>,
         require: (Dto) -> Domain?,
@@ -111,22 +107,12 @@ class ClassRosterRepositoryImpl(
         }
     }
 
-    /**
-     * Prefers the backend's own validation detail (`errors[].message`, falling back to the
-     * envelope's top-level `message`) over a generic string, so a 400 surfaces exactly what was
-     * wrong (e.g. "targetClassId sama dengan kelas asal") instead of a vague "terjadi kesalahan".
-     */
     private fun errorMessageFrom(response: Response<*>): String {
         val detail = runCatching { response.errorBody()?.string() }.getOrNull()?.let(::parseErrorDetail)
         if (!detail.isNullOrBlank()) return detail
         return httpError(response.code())
     }
 
-    /**
-     * Each entry carries a human-readable `message` and its registry code (AND-95); field-less
-     * (envelope-level) errors use field "_root" but still have a meaningful message, so no field
-     * filtering is needed.
-     */
     private fun parseErrorDetail(rawJson: String): String? {
         val envelope = ApiErrorEnvelope.parse(rawJson)
         val messages = envelope.errors.mapNotNull { it.display() }.distinct()

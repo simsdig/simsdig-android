@@ -5,7 +5,6 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Indonesian date/time formatting for booking cards and the detail sheet. */
 internal object BookingFormat {
     private val locale = Locale("id", "ID")
     private val dateFmt = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy", locale)
@@ -14,7 +13,6 @@ internal object BookingFormat {
 
     fun date(dt: LocalDateTime): String = dt.format(dateFmt)
 
-    /** "2026-07-25" -> "Sab, 25 Jul 2026"; returns the input unchanged if it can't be parsed. */
     fun friendlyDate(isoDate: String): String =
         if (isoDate.isBlank()) {
             ""
@@ -26,7 +24,6 @@ internal object BookingFormat {
             }
         }
 
-    /** "2026-07-25" -> "25 Jul 2026" (no weekday) — compact enough for a two-column date field. */
     fun friendlyDateCompact(isoDate: String): String =
         if (isoDate.isBlank()) {
             ""
@@ -40,7 +37,6 @@ internal object BookingFormat {
 
     fun time(dt: LocalDateTime): String = dt.format(timeFmt)
 
-    /** "08:00 – 10:00" (same day) or "21 Jul 08:00 – 22 Jul 06:00" (spans days). */
     fun timeRange(start: LocalDateTime, end: LocalDateTime): String =
         if (start.toLocalDate() == end.toLocalDate()) {
             "${time(start)} – ${time(end)}"

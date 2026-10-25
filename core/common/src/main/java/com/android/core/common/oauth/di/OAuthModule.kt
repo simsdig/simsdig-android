@@ -21,23 +21,12 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
 
-/**
- * The OAuth2 sign-in the app is built on (SG-4).
- *
- * The Retrofit is `named("oauthRetrofit")`, whose client carries no session and no cookie: these
- * are the calls that create a session, and the school being signed into must never be handed the
- * credential of the one before it. See :core:network's NetworkModule.
- *
- * Everything here is a `single`. The token store holds an in-memory copy of the pair, and the
- * coordinator holds the lock that keeps a hundred queued requests to one refresh — a second
- * instance of either would quietly undo both.
- */
+/** Everything here is a `single`: the token store holds an in-memory copy and the coordinator holds the refresh lock; a second instance undoes both. */
 val oauthModule = module {
     single { get<Retrofit>(qualifier = named("oauthRetrofit")).create(OAuthApiService::class.java) }
 
     single<OAuthRepository> { OAuthRepositoryImpl(get()) }
 
-    // The Activity writes to the object; whoever waits for the browser reads this.
     single<OAuthCallbackSource> { OAuthCallbackEvent }
 
     single<TokenStore> { CachedTokenStore(EncryptedTokenStore(androidContext())) }
@@ -49,14 +38,10 @@ val oauthModule = module {
         val preferences = get<AuthPreferences>()
 
         TokenRefreshCoordinator(get()) { refreshToken ->
-            // The school is read at the moment of the refresh rather than captured: this runs from
-            // an OkHttp thread long after sign-in, and it has to name the school the stored tokens
-            // actually belong to.
+            // Read the school at refresh time, not at construction: this runs on an OkHttp thread long after sign-in.
             val baseUrl = preferences.getBaseUrl()
 
             if (baseUrl.isNullOrBlank()) {
-                // Nothing to refresh against. Not a refusal — the tokens are kept, and a relaunch
-                // reads the school back from disk.
                 RefreshOutcome.Failed(IllegalStateException("no school stored to refresh against"))
             } else {
                 repository.refresh(baseUrl, refreshToken)

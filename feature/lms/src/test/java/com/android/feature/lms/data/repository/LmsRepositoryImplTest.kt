@@ -1,28 +1,35 @@
 package com.android.feature.lms.data.repository
 
+import com.android.core.assessment.data.dto.AppSwitchReportBody
+import com.android.core.assessment.data.dto.AppSwitchResultDto
 import com.android.core.common.Resource
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.assignmentDetailDto
 import com.android.feature.lms.assignmentDto
+import com.android.feature.lms.courseGroupDto
 import com.android.feature.lms.assignmentSubmissionDto
 import com.android.feature.lms.attachmentDto
 import com.android.feature.lms.courseDto
 import com.android.feature.lms.data.remote.LmsApiService
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
 import com.android.feature.lms.data.remote.dto.AssignmentRosterEntryDto
+import com.android.feature.lms.data.remote.dto.CourseOwnerDto
 import com.android.feature.lms.data.remote.dto.LmsListResponse
 import com.android.feature.lms.data.remote.dto.LmsObjectResponse
 import com.android.feature.lms.data.remote.dto.PresignedResponseDto
 import com.android.feature.lms.data.remote.dto.PresignedResultDto
 import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
 import com.android.feature.lms.data.remote.dto.QuizLastAttemptDto
+import com.android.feature.lms.data.remote.dto.QuizStartRequestDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
 import com.android.feature.lms.data.remote.dto.TopicDto
 import com.android.feature.lms.domain.model.ClassworkKind
+import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.ReorderClassworkEntry
 import com.android.feature.lms.domain.model.SubmissionStatus
 import com.android.feature.lms.errorEnvelope
 import com.android.feature.lms.errorResponse
+import com.android.feature.lms.groupSetDto
 import com.android.feature.lms.materialDto
 import com.android.feature.lms.quizAttemptDetailDto
 import com.android.feature.lms.quizAttemptDto
@@ -35,6 +42,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.toList
@@ -71,7 +79,7 @@ class LmsRepositoryImplTest {
 
     private val api = mockk<LmsApiService>()
     private val uploadClient = mockk<OkHttpClient>()
-    private val repository = LmsRepositoryImpl(api, uploadClient)
+    private val repository = LmsRepositoryImpl(api, uploadClient, currentUserId = { ME })
 
     @Before
     fun setUp() = silenceAndroidLog()
@@ -219,6 +227,108 @@ class LmsRepositoryImplTest {
         coVerify(exactly = 0) { api.getAssignmentSubmissions(any()) }
     }
 
+    @Test
+    fun `an individual assignment carries no group`() = runTest {
+        coEvery { api.getAssignmentDetail("assignment-1") } returns Response.success(
+            LmsObjectResponse(result = assignmentDetailDto(mySubmission = submissionSummaryDto())),
+        )
+        coEvery { api.getAssignmentSubmissions("assignment-1") } returns Response.success(
+            LmsListResponse(result = listOf(AssignmentRosterEntryDto(submission = assignmentSubmissionDto()))),
+        )
+
+        val detail = repository.getAssignmentDetail("assignment-1").success()
+
+        assertEquals(false, detail.isGroupAssignment)
+        assertNull(detail.ownGroup)
+        assertEquals(false, detail.isWorkingAlone)
+    }
+
+    /** Only the roster row names the group, so it is read even though nothing is there to merge. */
+    @Test
+    fun `a group assignment nobody has started still reads the caller's group`() = runTest {
+        coEvery { api.getAssignmentDetail("assignment-1") } returns Response.success(
+            LmsObjectResponse(result = assignmentDetailDto(mySubmission = null, groupSet = groupSetDto())),
+        )
+        coEvery { api.getAssignmentSubmissions("assignment-1") } returns Response.success(
+            LmsListResponse(result = listOf(AssignmentRosterEntryDto(group = courseGroupDto(), submission = null))),
+        )
+
+        val detail = repository.getAssignmentDetail("assignment-1").success()
+
+        assertNull(detail.submission)
+        assertEquals("Kelompok Proyek", detail.groupSetName)
+        assertEquals("Kelompok 1", detail.ownGroup?.name)
+        assertEquals(listOf("Ani", "Budi"), detail.ownGroup?.members?.map { it.name })
+        assertEquals(false, detail.isWorkingAlone)
+    }
+
+    @Test
+    fun `a group assignment loads the shared submission with who handed it in`() = runTest {
+        coEvery { api.getAssignmentDetail("assignment-1") } returns Response.success(
+            LmsObjectResponse(
+                result = assignmentDetailDto(
+                    mySubmission = submissionSummaryDto(status = "GRADED", score = 85.0),
+                    groupSet = groupSetDto(),
+                ),
+            ),
+        )
+        coEvery { api.getAssignmentSubmissions("assignment-1") } returns Response.success(
+            LmsListResponse(
+                result = listOf(
+                    AssignmentRosterEntryDto(
+                        group = courseGroupDto(),
+                        submission = assignmentSubmissionDto(
+                            status = "GRADED",
+                            score = 85.0,
+                            feedback = "Kerja sama yang bagus",
+                            group = courseGroupDto(),
+                            submittedBy = CourseOwnerDto(id = "student-a", name = "Ani"),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        val submission = repository.getAssignmentDetail("assignment-1").success().submission!!
+
+        assertEquals(85.0, submission.grade)
+        assertEquals("Kerja sama yang bagus", submission.feedback)
+        assertEquals("Ani", submission.submittedByName)
+        assertEquals("group-1", submission.group?.id)
+        assertEquals(listOf("attachment-1"), submission.attachments.map { it.id })
+    }
+
+    @Test
+    fun `a failed roster read on a group assignment does not read as working alone`() = runTest {
+        coEvery { api.getAssignmentDetail("assignment-1") } returns Response.success(
+            LmsObjectResponse(result = assignmentDetailDto(mySubmission = null, groupSet = groupSetDto())),
+        )
+        coEvery { api.getAssignmentSubmissions("assignment-1") } returns errorResponse(500, "")
+
+        val detail = repository.getAssignmentDetail("assignment-1").success()
+
+        assertEquals(true, detail.isGroupAssignment)
+        assertNull(detail.ownGroup)
+        assertEquals(false, detail.isWorkingAlone)
+    }
+
+    @Test
+    fun `a member in no group of the set works alone`() = runTest {
+        coEvery { api.getAssignmentDetail("assignment-1") } returns Response.success(
+            LmsObjectResponse(result = assignmentDetailDto(mySubmission = submissionSummaryDto(), groupSet = groupSetDto())),
+        )
+        coEvery { api.getAssignmentSubmissions("assignment-1") } returns Response.success(
+            LmsListResponse(result = listOf(AssignmentRosterEntryDto(group = null, submission = assignmentSubmissionDto()))),
+        )
+
+        val detail = repository.getAssignmentDetail("assignment-1").success()
+
+        assertEquals(true, detail.isGroupAssignment)
+        assertNull(detail.ownGroup)
+        assertEquals(true, detail.isWorkingAlone)
+        assertEquals("submission-1", detail.submission?.id)
+    }
+
     // ---- resume vs start ----
 
     /**
@@ -239,19 +349,19 @@ class LmsRepositoryImplTest {
         assertEquals("attempt-9", repository.startOrResumeQuizAttempt("quiz-1").success().id)
 
         coVerify(exactly = 1) { api.getQuizAttempt("attempt-9") }
-        coVerify(exactly = 0) { api.startQuizAttempt(any()) }
+        coVerify(exactly = 0) { api.startQuizAttempt(any(), any()) }
     }
 
     @Test
     fun `a quiz with no attempt yet starts a fresh one`() = runTest {
         coEvery { api.getQuizDetail("quiz-1") } returns
             Response.success(LmsObjectResponse(result = quizDto(myLastAttempt = null)))
-        coEvery { api.startQuizAttempt("quiz-1") } returns
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
             Response.success(LmsObjectResponse(result = quizAttemptDetailDto()))
 
         assertEquals("attempt-1", repository.startOrResumeQuizAttempt("quiz-1").success().id)
 
-        coVerify(exactly = 1) { api.startQuizAttempt("quiz-1") }
+        coVerify(exactly = 1) { api.startQuizAttempt("quiz-1", any()) }
         coVerify(exactly = 0) { api.getQuizAttempt(any()) }
     }
 
@@ -262,7 +372,7 @@ class LmsRepositoryImplTest {
                 result = quizDto(myLastAttempt = QuizLastAttemptDto(id = "attempt-1", status = "GRADED")),
             ),
         )
-        coEvery { api.startQuizAttempt("quiz-1") } returns
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
             Response.success(LmsObjectResponse(result = quizAttemptDetailDto(id = "attempt-2")))
 
         assertEquals("attempt-2", repository.startOrResumeQuizAttempt("quiz-1").success().id)
@@ -270,29 +380,24 @@ class LmsRepositoryImplTest {
     }
 
     /**
-     * The sharp edge, pinned as it behaves today rather than as it reads.
-     *
-     * `QuizAttemptStatus.fromStringOrNull` matches `entries` by exact name and
-     * `QuizLastAttemptDto.toDomainOrNull()` returns null for anything else — so one unrecognised
-     * status erases `myLastAttempt` entirely, the resume branch is skipped and the student meets the
-     * server's 409 instead of their half-finished quiz. Nothing between here and the screen can tell
-     * that apart from "no attempt yet", which is why it is worth a test of its own: the day a new
-     * `AttemptStatus` ships server-side, this is the line that has to change with it.
+     * A status this build does not know is kept as UNKNOWN rather than erasing `myLastAttempt`
+     * (SG-253). Only IN_PROGRESS resumes, so the start goes ahead and the server, which does know the
+     * status, decides — the same call it made before, now without losing the row on the way.
      */
     @Test
-    fun `an unrecognised last-attempt status erases the resume and falls through to a new attempt`() = runTest {
+    fun `an unrecognised last-attempt status is not resumed and falls through to a start`() = runTest {
         coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
             LmsObjectResponse(
                 result = quizDto(myLastAttempt = QuizLastAttemptDto(id = "attempt-9", status = "ABANDONED")),
             ),
         )
-        coEvery { api.startQuizAttempt("quiz-1") } returns
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
             Response.success(LmsObjectResponse(result = quizAttemptDetailDto()))
 
         repository.startOrResumeQuizAttempt("quiz-1").success()
 
         coVerify(exactly = 0) { api.getQuizAttempt(any()) }
-        coVerify(exactly = 1) { api.startQuizAttempt("quiz-1") }
+        coVerify(exactly = 1) { api.startQuizAttempt("quiz-1", any()) }
     }
 
     @Test
@@ -300,15 +405,117 @@ class LmsRepositoryImplTest {
         coEvery { api.getQuizDetail("quiz-1") } returns errorResponse(404, "")
 
         assertEquals("Data tidak ditemukan", repository.startOrResumeQuizAttempt("quiz-1").error().message)
-        coVerify(exactly = 0) { api.startQuizAttempt(any()) }
+        coVerify(exactly = 0) { api.startQuizAttempt(any(), any()) }
         coVerify(exactly = 0) { api.getQuizAttempt(any()) }
     }
 
+    // ---- group quizzes (SG-264) ----
+
+    /**
+     * `myLastAttempt` on a group quiz can be a teammate's live attempt, which the server opens to its
+     * starter only. Reading it would answer a bare 403 and starting would answer the 409, so the
+     * student is told who is working instead.
+     */
+    @Test
+    fun `a teammate's live group attempt is neither opened nor started over`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
+            LmsObjectResponse(result = groupQuizDto(liveAttemptStartedBy = CourseOwnerDto(id = "student-a", name = "Ani"))),
+        )
+
+        val message = repository.startOrResumeQuizAttempt("quiz-1").error().message.orEmpty()
+
+        assertTrue(message, message.startsWith("Kuis ini sedang dikerjakan oleh Ani."))
+        coVerify(exactly = 0) { api.getQuizAttempt(any()) }
+        coVerify(exactly = 0) { api.startQuizAttempt(any(), any()) }
+    }
+
+    @Test
+    fun `the starter's own live group attempt is resumed`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
+            LmsObjectResponse(result = groupQuizDto(liveAttemptStartedBy = CourseOwnerDto(id = ME, name = "Budi"))),
+        )
+        coEvery { api.getQuizAttempt("attempt-9") } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto(id = "attempt-9")))
+
+        assertEquals("attempt-9", repository.startOrResumeQuizAttempt("quiz-1").success().id)
+        coVerify(exactly = 0) { api.startQuizAttempt(any(), any()) }
+    }
+
+    /** Before the session knows who is signed in, the attempt is taken as the student's: the server decides. */
+    @Test
+    fun `a live group attempt is resumed when the signed-in user is not known`() = runTest {
+        val repository = LmsRepositoryImpl(api, uploadClient, currentUserId = { null })
+        coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
+            LmsObjectResponse(result = groupQuizDto(liveAttemptStartedBy = CourseOwnerDto(id = "student-a", name = "Ani"))),
+        )
+        coEvery { api.getQuizAttempt("attempt-9") } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto(id = "attempt-9")))
+
+        assertEquals("attempt-9", repository.startOrResumeQuizAttempt("quiz-1").success().id)
+    }
+
+    @Test
+    fun `a group quiz whose last attempt is handed in starts the group's next one`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
+            LmsObjectResponse(
+                result = quizDto(
+                    groupSet = groupSetDto(),
+                    myLastAttempt = QuizLastAttemptDto(
+                        id = "attempt-1",
+                        status = "GRADED",
+                        startedBy = CourseOwnerDto(id = "student-a", name = "Ani"),
+                    ),
+                ),
+            ),
+        )
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto(id = "attempt-2")))
+
+        assertEquals("attempt-2", repository.startOrResumeQuizAttempt("quiz-1").success().id)
+        coVerify(exactly = 0) { api.getQuizAttempt(any()) }
+    }
+
+    /** A teammate who started after this screen loaded: the server's sentence names them. */
+    @Test
+    fun `a group start refused because a teammate is working shows the server's sentence`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(groupSet = groupSetDto())))
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
+            errorResponse(409, errorEnvelope(code = "E-370032", message = "Kuis sedang dikerjakan oleh Ani"))
+
+        assertEquals(
+            "Kuis sedang dikerjakan oleh Ani (quiz/start E-370032 409)",
+            repository.startOrResumeQuizAttempt("quiz-1").error().message,
+        )
+    }
+
+    /** Whose attempt it is comes with the quiz: no extra round trip on the way to a start. */
+    @Test
+    fun `a start never reads the attempt list`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(groupSet = groupSetDto(), myLastAttempt = null)))
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto()))
+
+        repository.startOrResumeQuizAttempt("quiz-1").success()
+
+        coVerify(exactly = 0) { api.getQuizAttempts(any()) }
+    }
+
+    private fun groupQuizDto(liveAttemptStartedBy: CourseOwnerDto) = quizDto(
+        groupSet = groupSetDto(),
+        myLastAttempt = QuizLastAttemptDto(id = "attempt-9", status = "IN_PROGRESS", startedBy = liveAttemptStartedBy),
+    )
+
     // ---- attempts list, autosave, submit ----
 
-    /** Oldest first, so "Percobaan #1" reads top-down like the paper attempt log it replaces. */
+    /**
+     * Oldest first, so "Percobaan #1" reads top-down like the paper attempt log it replaces. Only a
+     * row with no id is dropped: one with a status this build does not know still counts toward the
+     * attempt limit server-side, so it stays (SG-253).
+     */
     @Test
-    fun `the attempt history is ordered oldest first and drops rows it cannot decode`() = runTest {
+    fun `the attempt history is ordered oldest first and drops only rows with no id`() = runTest {
         coEvery { api.getQuizAttempts("quiz-1") } returns Response.success(
             LmsListResponse(
                 result = listOf(
@@ -322,7 +529,143 @@ class LmsRepositoryImplTest {
 
         val attempts = repository.getQuizAttempts("quiz-1").success()
 
-        assertEquals(listOf("attempt-1", "attempt-3"), attempts.map { it.id })
+        assertEquals(listOf("attempt-1", "attempt-x", "attempt-3"), attempts.map { it.id })
+        assertEquals(QuizAttemptStatus.UNKNOWN, attempts[1].status)
+    }
+
+    @Test
+    fun `a locked attempt stays in the history`() = runTest {
+        coEvery { api.getQuizAttempts("quiz-1") } returns Response.success(
+            LmsListResponse(result = listOf(quizAttemptDto(status = "LOCKED", totalScore = null))),
+        )
+
+        val attempts = repository.getQuizAttempts("quiz-1").success()
+
+        assertEquals(listOf(QuizAttemptStatus.LOCKED), attempts.map { it.status })
+    }
+
+    // ---- strict quizzes (SG-253) ----
+
+    /** A strict quiz refuses a start that names no surface; a loose one ignores the body. */
+    @Test
+    fun `a fresh start names the mobile surface and carries the code it was given`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(myLastAttempt = null)))
+        val body = slot<QuizStartRequestDto>()
+        coEvery { api.startQuizAttempt("quiz-1", capture(body)) } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto()))
+
+        repository.startOrResumeQuizAttempt("quiz-1", passcode = "ABCDEF").success()
+
+        assertEquals(QuizStartRequestDto(surface = "MOBILE", passcode = "ABCDEF"), body.captured)
+    }
+
+    @Test
+    fun `a start without a code still names the surface`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(myLastAttempt = null)))
+        val body = slot<QuizStartRequestDto>()
+        coEvery { api.startQuizAttempt("quiz-1", capture(body)) } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto()))
+
+        repository.startOrResumeQuizAttempt("quiz-1").success()
+
+        assertEquals(QuizStartRequestDto(surface = "MOBILE", passcode = null), body.captured)
+    }
+
+    /** A code rotated mid-attempt must never lock the student out of the attempt they already hold. */
+    @Test
+    fun `a resume never posts a start, code or not`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
+            LmsObjectResponse(
+                result = quizDto(myLastAttempt = QuizLastAttemptDto(id = "attempt-9", status = "IN_PROGRESS")),
+            ),
+        )
+        coEvery { api.getQuizAttempt("attempt-9") } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto(id = "attempt-9")))
+
+        repository.startOrResumeQuizAttempt("quiz-1", passcode = "ABCDEF").success()
+
+        coVerify(exactly = 0) { api.startQuizAttempt(any(), any()) }
+    }
+
+    @Test
+    fun `a wrong code is refused with the server's own sentence`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(myLastAttempt = null)))
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
+            errorResponse(400, errorEnvelope(code = "E-370025", field = "passcode", message = "Kode akses salah"))
+
+        assertEquals(
+            "Kode akses salah (quiz/start E-370025 400)",
+            repository.startOrResumeQuizAttempt("quiz-1", passcode = "WRONG").error().message,
+        )
+    }
+
+    @Test
+    fun `an app switch report sends its reportId and maps the count, the warnings left and the lock`() = runTest {
+        coEvery { api.reportQuizAppSwitch("attempt-1", AppSwitchReportBody("report-1")) } returns Response.success(
+            LmsObjectResponse(result = AppSwitchResultDto(appSwitchCount = 3, remainingWarnings = 0, locked = true)),
+        )
+
+        val result = repository.reportQuizAppSwitch("attempt-1", "report-1") as Resource.Success
+
+        assertEquals(3, result.data?.appSwitchCount)
+        assertEquals(0, result.data?.remainingWarnings)
+        assertEquals(true, result.data?.locked)
+    }
+
+    @Test
+    fun `an app switch report on a closed attempt quotes the refusal`() = runTest {
+        coEvery { api.reportQuizAppSwitch("attempt-1", any()) } returns
+            errorResponse(400, errorEnvelope(code = "E-370014", message = "Percobaan sudah dikumpulkan"))
+
+        val result = repository.reportQuizAppSwitch("attempt-1", "report-1") as Resource.Error
+
+        assertEquals("Percobaan sudah dikumpulkan (quiz/app-switch E-370014 400)", result.message)
+        assertTrue("Core's refusal lets a back-out go (SG-273)", result.isRefused)
+    }
+
+    /** A proxy's page or a 5xx is a failure to answer, which keeps a strict back-out on the attempt. */
+    @Test
+    fun `an app switch report the server fails to answer is not a refusal`() = runTest {
+        coEvery { api.reportQuizAppSwitch("attempt-1", any()) } returns
+            errorResponse(403, "<html>Blocked</html>")
+        assertFalse((repository.reportQuizAppSwitch("attempt-1", "report-1") as Resource.Error).isRefused)
+
+        coEvery { api.reportQuizAppSwitch("attempt-1", any()) } returns
+            errorResponse(503, errorEnvelope(code = "E-000001", message = "Server error"))
+        assertFalse((repository.reportQuizAppSwitch("attempt-1", "report-1") as Resource.Error).isRefused)
+    }
+
+    @Test
+    fun `an app switch report with no count is a parse failure, and offline is not blamed on it`() = runTest {
+        coEvery { api.reportQuizAppSwitch("attempt-1", any()) } returns
+            Response.success(LmsObjectResponse(result = AppSwitchResultDto(appSwitchCount = null)))
+        assertEquals(
+            "Gagal memproses data",
+            (repository.reportQuizAppSwitch("attempt-1", "report-1") as Resource.Error).message,
+        )
+
+        coEvery { api.reportQuizAppSwitch("attempt-1", any()) } throws IOException("unreachable")
+        val offline = repository.reportQuizAppSwitch("attempt-1", "report-1") as Resource.Error
+        assertEquals("Masalah koneksi internet", offline.message)
+        assertTrue("a dropped connection is told from Core's failure (SG-273)", offline.isOffline)
+    }
+
+    /** Cancellation is the caller's scope going away, not a failed report to show. */
+    @Test
+    fun `a cancelled app switch report is rethrown, not turned into an error`() = runTest {
+        coEvery { api.reportQuizAppSwitch("attempt-1", any()) } throws CancellationException("screen popped")
+
+        val thrown = try {
+            repository.reportQuizAppSwitch("attempt-1", "report-1")
+            null
+        } catch (e: CancellationException) {
+            e
+        }
+
+        assertEquals("screen popped", thrown?.message)
     }
 
     /** Nothing dirty means nothing to send — the autosave must not spend a round trip on it. */
@@ -416,11 +759,38 @@ class LmsRepositoryImplTest {
     @Test
     fun `a refused turn-in quotes the specific error and traces the step`() = runTest {
         coEvery { api.submitSubmission("submission-1") } returns
-            errorResponse(400, errorEnvelope(code = "E-160004", message = "Tenggat tugas sudah lewat"))
+            errorResponse(400, errorEnvelope(code = "E-160003", message = "Tugas tidak dapat diubah"))
 
         val result = repository.submitSubmission("submission-1")
 
-        assertEquals("Tenggat tugas sudah lewat (submit E-160004 400)", (result as Resource.Error).message)
+        assertEquals("Tugas tidak dapat diubah (submit E-160003 400)", (result as Resource.Error).message)
+    }
+
+    /**
+     * E-160004 is the one refusal the screen acts on: a backend older than SG-237 still closes a
+     * returned submission at the deadline. It reaches the ViewModel as the fixed message it can
+     * recognise, with the usual trace kept for triage.
+     */
+    @Test
+    fun `a write refused for a closed deadline reads as the fixed deadline message`() = runTest {
+        coEvery { api.updateSubmission("submission-1", any()) } returns
+            errorResponse(400, errorEnvelope(code = "E-160004", message = "Tenggat telah berakhir"))
+
+        val result = repository.saveSubmissionText("submission-1", "<p>Jawaban</p>")
+
+        val message = (result as Resource.Error).message
+        assertEquals("${LmsErrors.DEADLINE_CLOSED} (saveText E-160004 400)", message)
+        assertTrue(LmsErrors.isDeadlineClosed(message))
+    }
+
+    @Test
+    fun `a closed deadline is recognised in the CR-prefixed form too`() = runTest {
+        coEvery { api.addSubmissionAttachment("submission-1", any()) } returns
+            errorResponse(400, errorEnvelope(code = "CR-160004", message = "Tenggat telah berakhir"))
+
+        val result = repository.addSubmissionLink("submission-1", "https://drive.test/x")
+
+        assertTrue(LmsErrors.isDeadlineClosed((result as Resource.Error).message))
     }
 
     /** A read goes through `ApiErrorEnvelope.displayMessage` instead — same envelope, no step trace. */
@@ -618,7 +988,7 @@ class LmsRepositoryImplTest {
     fun `a refused start says which of the two refusals it was`() = runTest {
         coEvery { api.getQuizDetail("quiz-1") } returns
             Response.success(LmsObjectResponse(result = quizDto(myLastAttempt = null)))
-        coEvery { api.startQuizAttempt("quiz-1") } returns
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
             errorResponse(409, errorEnvelope(code = "E-170005", message = "Batas percobaan telah tercapai"))
 
         assertEquals(
@@ -631,7 +1001,7 @@ class LmsRepositoryImplTest {
     fun `an attempt the mapper cannot decode is a parse failure, not a start failure`() = runTest {
         coEvery { api.getQuizDetail("quiz-1") } returns
             Response.success(LmsObjectResponse(result = quizDto(myLastAttempt = null)))
-        coEvery { api.startQuizAttempt("quiz-1") } returns
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
             Response.success(LmsObjectResponse(result = quizAttemptDetailDto(quiz = null)))
 
         assertEquals("Gagal memproses data", repository.startOrResumeQuizAttempt("quiz-1").error().message)
@@ -818,4 +1188,8 @@ class LmsRepositoryImplTest {
     private suspend fun <T> Flow<Resource<T>>.success(): T = (emissions().last() as Resource.Success).data!!
 
     private suspend fun <T> Flow<Resource<T>>.error(): Resource.Error<T> = emissions().last() as Resource.Error<T>
+
+    private companion object {
+        const val ME = "student-b"
+    }
 }

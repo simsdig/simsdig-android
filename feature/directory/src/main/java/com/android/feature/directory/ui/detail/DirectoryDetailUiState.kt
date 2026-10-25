@@ -8,7 +8,6 @@ data class DirectoryDetailUiState(
     val refreshing: Boolean = false,
     val detail: DirectoryUserDetail? = null,
     val error: String? = null,
-    /** `manage:user` — the permission behind `PATCH /api/users/{userId}`, not behind this read. */
     val canEdit: Boolean = false,
 ) {
     val showError: Boolean get() = !loading && error != null && detail == null

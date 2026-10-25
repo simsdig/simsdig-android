@@ -45,13 +45,6 @@ private fun ThemeMode.displayLabel(): String = when (this) {
     ThemeMode.SYSTEM -> "Ikuti Sistem"
 }
 
-/**
- * Clickable "Tema" settings row that opens a bottom sheet to pick a [ThemeMode].
- *
- * Stateless: the selected mode + the setter are driven from outside (a feature-side ViewModel using
- * the core `GetThemeModeUseCase`/`SetThemeModeUseCase`); only the ephemeral sheet-visibility is
- * local UI state.
- */
 @Composable
 fun ThemeSettingItem(
     currentMode: ThemeMode,

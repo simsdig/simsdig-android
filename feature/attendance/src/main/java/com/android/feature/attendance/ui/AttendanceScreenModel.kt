@@ -10,27 +10,18 @@ import com.android.feature.attendance.ui.components.StatusTone
 import com.android.feature.attendance.ui.components.TimeTone
 import com.android.feature.attendance.ui.components.TimelineRowUi
 
-/**
- * What the Presensi screen draws, decided in one place from [AttendanceUiState] — so which of the
- * design's states is on screen is a pure function a test can pin, rather than a chain of `if`s
- * spread through the composables.
- */
 data class AttendanceScreenModel(
     val dateLabel: String,
     val body: AttendanceBody,
-    /** The reader's last fix, the dot on the map. */
     val position: MapPoint?,
-    /** Where the map sits before there is a fix: the school's first zone. */
     val mapFallback: MapPoint?,
-    /** The school's zones, each outlined on the map as the area a punch has to be made in. */
-    val zones: List<List<MapPoint>> = emptyList()
+    val zones: List<List<MapPoint>> = emptyList(),
+    val hasSchedule: Boolean = true
 )
 
 sealed interface AttendanceBody {
-    /** Figma "Loading": the skeleton. Also what sits under the "Gagal memuat" dialog. */
     data object Loading : AttendanceBody
 
-    /** The punch flow: the normal states, and every exception that still has a gate to show. */
     data class Punch(
         val timeline: List<TimelineRowUi>,
         val periodic: PeriodicCardUi?,
@@ -38,48 +29,36 @@ sealed interface AttendanceBody {
         val action: ActionUi
     ) : AttendanceBody
 
-    /** Figma "Holiday": a day that owes nothing, named. Also a day with no schedule at all. */
     data class DayOff(val title: String, val subtitle: String) : AttendanceBody
 
-    /** Figma "Leave" and "Leave (from letter)": a status somebody declared for today. */
     data class Leave(val leave: LeaveUi) : AttendanceBody
 }
 
-/** Figma "Card / Periodic": the periodic tap, and when the next one is owed. */
 data class PeriodicCardUi(val subtitle: String)
 
-/** What the main button does. */
 enum class ActionIntent { CHECK_IN, CHECK_OUT, PERIODIC_TAP, REPORT_ABSENCE, RETRY_LOCATION, REQUEST_LOCATION, NONE }
 
-/**
- * The button under the cards and the helper line under it (Figma "Not open yet"). [isReport] is the
- * orange "Tidak bisa hadir" of Figma "Outside zone".
- */
 data class ActionUi(
     val label: String,
     val intent: ActionIntent,
     val enabled: Boolean,
     val helper: String? = null,
-    val isReport: Boolean = false
+    val isReport: Boolean = false,
+    val offersReport: Boolean = false
 )
 
-/** A status declared for today, as Figma "Card / Leave" lists it. */
 data class LeaveUi(
     val status: String,
     val dateRange: String,
-    /** Only a status the reader filed carries a photo (Izin, Sakit, …). */
     val photo: Any? = null,
+    val isPdf: Boolean = false,
     val note: String? = null,
-    /** The letter behind a Dinas Luar or Dispensasi the school approved. */
     val letterNumber: String? = null,
-    /** Only the reader's own filing, and only while today has not passed, may be withdrawn. */
     val canCancel: Boolean = false,
     val isCancelling: Boolean = false
 )
 
-/** A punch tapped offline, still in the queue, as the timeline shows it. */
 data class QueuedPunchUi(
-    /** "HH.mm", in the school's timezone. */
     val time: String,
     val note: String?,
     val photoPath: String?
@@ -87,8 +66,9 @@ data class QueuedPunchUi(
 
 internal object AttendancePresenter {
 
-    /** Fewer than three points enclose nothing, so there is no area to outline. */
     private const val MIN_ZONE_POINTS = 3
+
+    private const val QUEUED_HELPER = "Presensi tersimpan di perangkat dan akan dikirim saat koneksi kembali."
 
     fun present(state: AttendanceUiState): AttendanceScreenModel = AttendanceScreenModel(
         dateLabel = state.currentDate,
@@ -103,7 +83,8 @@ internal object AttendancePresenter {
         },
         zones = state.config?.zones.orEmpty()
             .filter { it.points.size >= MIN_ZONE_POINTS }
-            .map { zone -> zone.points.map { MapPoint(it.lat, it.lng) } }
+            .map { zone -> zone.points.map { MapPoint(it.lat, it.lng) } },
+        hasSchedule = state.activeSlot != null || state.week?.days.orEmpty().any { it.schedules.isNotEmpty() }
     )
 
     private fun body(state: AttendanceUiState): AttendanceBody {
@@ -113,7 +94,7 @@ internal object AttendancePresenter {
             return AttendanceBody.DayOff(title = "Libur", subtitle = holiday.title)
         }
         if (state.hasNoObligationToday) {
-            return AttendanceBody.DayOff(title = "Tidak ada jadwal", subtitle = "Hari ini tidak ada presensi untuk kamu.")
+            return AttendanceBody.DayOff(title = "Tidak ada presensi", subtitle = "Tidak ada jadwal presensi hari ini.")
         }
         state.leave?.let { leave ->
             if (state.todayRecord?.outcome?.isDeclared == true) return AttendanceBody.Leave(leave)
@@ -121,12 +102,10 @@ internal object AttendancePresenter {
         return AttendanceBody.Punch(
             timeline = timeline(state),
             periodic = periodicCard(state),
-            showNote = !state.isDayComplete,
+            showNote = canPunch(state),
             action = action(state)
         )
     }
-
-    // ---- Timeline ------------------------------------------------------------------------
 
     private fun timeline(state: AttendanceUiState): List<TimelineRowUi> {
         val slot = state.activeSlot
@@ -135,8 +114,6 @@ internal object AttendancePresenter {
         val record = state.todayRecord
         val hasArrival = state.hasClockedIn || queuedIn != null
         val hasDeparture = state.hasClockedOut || queuedOut != null
-        // The arrival is past once the day has moved on to the departure without one (Figma
-        // "Missed check-in"): its marker greys out even though no time was recorded.
         val arrivalPast = hasArrival || slot?.state == SlotState.CHECK_OUT || slot?.state == SlotState.DONE ||
             (slot?.state == SlotState.CLOSED && state.hasEnteredClockOutPeriod) || state.isDepartureWithoutArrival
 
@@ -183,7 +160,6 @@ internal object AttendancePresenter {
         if (state.todayRecord?.outcome?.isDeclared == true) return null
         val minute = state.nowSecondOfDay.takeIf { it >= 0 }?.div(60) ?: return null
         val next = schedule.nextPeriodAfter(minute)
-        // The button already says when a tap is owed now; the card says when the next one will be.
         val subtitle = when {
             next != null -> "berikutnya ${PeriodicTapSchedule.formatMinutes(next.startMinute)}"
             state.periodicMet != null && state.periodicRequired != null ->
@@ -193,24 +169,37 @@ internal object AttendancePresenter {
         return PeriodicCardUi(subtitle)
     }
 
-    // ---- The button ----------------------------------------------------------------------
+    private fun canPunch(state: AttendanceUiState): Boolean {
+        if (state.isDayComplete || state.queuedCheckOut != null) return false
+        val slotState = state.activeSlot?.state
+        return slotState == SlotState.CHECK_IN || slotState == SlotState.CHECK_OUT
+    }
 
     private fun action(state: AttendanceUiState): ActionUi {
         val slot = state.activeSlot
-        if (state.isDayComplete) return ActionUi("Selesai", ActionIntent.NONE, enabled = false)
+        if (state.isDayComplete || state.queuedCheckOut != null) {
+            return ActionUi(
+                label = "Selesai",
+                intent = ActionIntent.NONE,
+                enabled = false,
+                helper = QUEUED_HELPER.takeIf { state.queuedCheckOut != null }
+            )
+        }
 
         val hasArrival = state.hasClockedIn || state.queuedCheckIn != null
         val busy = state.isSubmitting || state.isPeriodicSubmitting
         val arrivalGate = !hasArrival && slot?.state != SlotState.CHECK_OUT && !state.isDepartureWithoutArrival
         val gateLabel = if (arrivalGate) "Masuk" else "Pulang"
         val gateIntent = if (arrivalGate) ActionIntent.CHECK_IN else ActionIntent.CHECK_OUT
+        val offersReport = state.canReportAbsence && state.holiday == null && slot != null && !hasArrival
 
         if (state.isLocationPermissionMissing) {
             return ActionUi(
                 label = gateLabel,
                 intent = ActionIntent.REQUEST_LOCATION,
                 enabled = true,
-                helper = "Presensi butuh akses lokasi."
+                helper = "Presensi butuh akses lokasi.",
+                offersReport = offersReport
             )
         }
         if (state.locationState == LocationFetchState.Error && !state.isMockLocationDetected) {
@@ -218,28 +207,31 @@ internal object AttendancePresenter {
                 label = "Muat ulang lokasi",
                 intent = ActionIntent.RETRY_LOCATION,
                 enabled = true,
-                helper = state.locationErrorMessage
+                helper = state.locationErrorMessage,
+                offersReport = offersReport
             )
         }
 
-        // Someone who is not at school and has not arrived is offered the one thing they can do
-        // (Figma "Outside zone"): file Izin, Sakit, Dinas Luar or Cuti instead.
         val knowsPosition = state.locationState == LocationFetchState.Success
-        if (knowsPosition && !state.isUserInsideZone && !hasArrival && state.canReportAbsence) {
-            return ActionUi("Tidak bisa hadir", ActionIntent.REPORT_ABSENCE, enabled = true, isReport = true)
+        if (offersReport && knowsPosition && !state.isUserInsideZone && arrivalGate && slot?.state == SlotState.CHECK_IN) {
+            return ActionUi(
+                label = "Tidak Bisa Hadir",
+                intent = ActionIntent.REPORT_ABSENCE,
+                enabled = !busy,
+                helper = "Kamu di luar area sekolah. Laporkan kalau tidak bisa hadir hari ini.",
+                isReport = true
+            )
         }
 
         val periodicDue = state.currentPeriod != null && !state.isCurrentPeriodTapped && state.hasClockedIn &&
             slot?.state != SlotState.CHECK_OUT
         if (periodicDue) {
-            return ActionUi("Konfirmasi hadir", ActionIntent.PERIODIC_TAP, enabled = !busy && knowsPosition)
+            return ActionUi("Konfirmasi Hadir", ActionIntent.PERIODIC_TAP, enabled = !busy && knowsPosition)
         }
 
         val window = slot?.window
-        return when (slot?.state) {
+        val gate = when (slot?.state) {
             SlotState.CHECK_IN, SlotState.CHECK_OUT -> {
-                // The window open now is the other gate's: an arrival already made while the
-                // check-in window still runs (Figma "Between windows").
                 val open = (slot.state == SlotState.CHECK_IN) == arrivalGate
                 when {
                     !open -> ActionUi(gateLabel, gateIntent, enabled = false, helper = opensAt(arrivalGate, window?.checkOutOpenAt))
@@ -248,7 +240,15 @@ internal object AttendancePresenter {
                         gateLabel,
                         gateIntent,
                         enabled = false,
-                        helper = "Presensi ${if (arrivalGate) "masuk" else "pulang"} harus dilakukan dari dalam area sekolah."
+                        helper = "Presensi ini hanya bisa dilakukan di area sekolah."
+                    )
+                    state.queuedCheckIn != null -> ActionUi(gateLabel, gateIntent, enabled = !busy, helper = QUEUED_HELPER)
+                    !arrivalGate && !state.hasClockedIn -> ActionUi(
+                        gateLabel,
+                        gateIntent,
+                        enabled = !busy,
+                        helper = "Kamu belum melakukan presensi masuk hari ini. Kepulangan tetap tercatat, " +
+                            "tetapi hari ini tersimpan tanpa jam masuk."
                     )
                     else -> ActionUi(gateLabel, gateIntent, enabled = !busy)
                 }
@@ -259,25 +259,17 @@ internal object AttendancePresenter {
                 enabled = false,
                 helper = opensAt(arrivalGate, if (arrivalGate) window?.checkInOpenAt else window?.checkOutOpenAt)
             )
-            SlotState.CLOSED -> ActionUi(
-                gateLabel,
-                gateIntent,
-                enabled = false,
-                helper = "Presensi ${if (arrivalGate) "masuk" else "pulang"} sudah ditutup."
-            )
-            SlotState.DONE, null -> ActionUi("Selesai", ActionIntent.NONE, enabled = false)
+            SlotState.CLOSED -> ActionUi(gateLabel, gateIntent, enabled = false, helper = "Waktu presensi sudah lewat.")
+            SlotState.DONE, null -> return ActionUi("Selesai", ActionIntent.NONE, enabled = false)
         }
+        return gate.copy(offersReport = offersReport)
     }
 
     private fun opensAt(arrival: Boolean, time: String?): String? =
         time?.let { "Presensi ${if (arrival) "masuk" else "pulang"} dibuka pukul ${it.asDisplayTime()}." }
 
-    // ---- Wording shared with the other screens -------------------------------------------
-
-    /** "HH:mm" as the design writes a time, "HH.mm". */
     fun String.asDisplayTime(): String = replace(':', '.')
 
-    /** "32 menit", "1 jam 51 menit", "2 jam". */
     fun durationLabel(minutes: Int): String {
         val hours = minutes / 60
         val rest = minutes % 60
@@ -289,10 +281,6 @@ internal object AttendancePresenter {
     }
 }
 
-/**
- * The Figma "Status badge" tone of a day's status: Hadir is success, Sakit warning, Alfa error, the
- * statuses somebody declared info, and a day still running neutral.
- */
 fun AttendanceOutcome.badge(): StatusBadgeUi = StatusBadgeUi(
     label = label,
     tone = when (this) {

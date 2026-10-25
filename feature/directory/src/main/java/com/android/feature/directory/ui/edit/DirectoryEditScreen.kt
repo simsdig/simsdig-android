@@ -14,10 +14,6 @@ import com.android.feature.directory.domain.model.DirectoryKind
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * The ViewModel's intents, bundled so [DirectoryEditContent] takes one parameter instead of
- * seventeen and stays previewable without a ViewModel.
- */
 data class DirectoryEditActions(
     val onRetry: () -> Unit,
     val onSave: () -> Unit,
@@ -60,9 +56,6 @@ fun DirectoryEditScreen(
                 is DirectoryEditEffect.ShowToast ->
                     ToastManager.showToast(message = effect.message, type = effect.type)
 
-                // Popping back is the whole "refresh the detail screen" story: the detail
-                // ViewModel is listening to DirectoryChangeSignal and refetches on its own. The
-                // success toast outlives the pop — GlobalToast is mounted at the app root, not here.
                 DirectoryEditEffect.Saved -> navController.popBackStack()
             }
         }

@@ -21,9 +21,6 @@ class StudentCardRepositoryImpl(
         val response = apiService.getEligibility()
         if (!response.isSuccessful) return@guard refused(response)
 
-        // A body that parsed to nothing is not a failure here. Core answers this route with a
-        // status the app may not know yet, and the mapper's job is to land every one of those
-        // somewhere renderable — see StudentCardMappers.
         StudentCardOutcome.Success(response.body()?.result.toDomain())
     }
 
@@ -45,11 +42,6 @@ class StudentCardRepositoryImpl(
         )
     }
 
-    /**
-     * The refusal as the server explained it. `errors[0]` carries the stable `E-57xxxx` code and the
-     * sentence naming the missing item, so it is what reaches the screen — the generic envelope
-     * message and the bare HTTP status are only the last resort.
-     */
     private fun <T> refused(response: Response<*>): StudentCardOutcome<T> {
         val httpCode = response.code()
         val raw = runCatching { response.errorBody()?.string() }.getOrNull()
@@ -60,10 +52,6 @@ class StudentCardRepositoryImpl(
         return StudentCardOutcome.Refused(refusal)
     }
 
-    /**
-     * Nothing this feature does is allowed to reach the UI as a thrown exception: the screen has one
-     * job, which is to always show either a card or a reason.
-     */
     private suspend fun <T> guard(
         what: String,
         block: suspend () -> StudentCardOutcome<T>,
@@ -80,10 +68,6 @@ class StudentCardRepositoryImpl(
         StudentCardOutcome.Refused(StudentCardErrors.transportRefusal(StudentCardErrors.UNEXPECTED_MESSAGE))
     }
 
-    /**
-     * The name Core put on the download, so the file in Downloads is the one the school named. The
-     * fallback is only reached when the header is absent or unparseable.
-     */
     private fun fileNameFrom(response: Response<*>): String? {
         val header = response.headers()["Content-Disposition"] ?: return null
         return Regex("filename\\*?=\"?([^\";]+)\"?").find(header)

@@ -18,6 +18,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Quiz
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -27,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -37,10 +40,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.core.assessment.ui.PasscodeField
 import com.android.feature.lms.domain.model.Quiz
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.QuizAttemptSummary
 import com.android.feature.lms.domain.model.QuizStatus
+import com.android.feature.lms.ui.components.CourseGroupSection
 import com.android.feature.lms.ui.components.HtmlText
 import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
@@ -57,8 +62,20 @@ fun QuizDetailContent(
     onOpenAttempt: (String) -> Unit,
     onRetry: () -> Unit,
     onRefresh: () -> Unit,
+    onPasscodeChange: (String) -> Unit,
+    onSubmitPasscode: () -> Unit,
+    onDismissPasscode: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (uiState.passcodePromptVisible) {
+        PasscodeDialog(
+            uiState = uiState,
+            onPasscodeChange = onPasscodeChange,
+            onSubmit = onSubmitPasscode,
+            onDismiss = onDismissPasscode,
+        )
+    }
+
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
@@ -107,8 +124,17 @@ fun QuizDetailContent(
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     QuizHeader(quiz)
-                    QuizFactsCard(quiz = quiz, attemptCount = uiState.attemptCountLabel)
+                    QuizFactsCard(quiz = quiz, attemptCount = uiState.attemptCountFact)
+                    if (uiState.strictRules.isNotEmpty()) StrictModeCard(uiState.strictRules)
                     quiz.descriptionHtml?.let { InstructionCard(it) }
+                    if (uiState.showsGroupSection) {
+                        CourseGroupSection(
+                            group = quiz.myGroup,
+                            note = "Satu anggota mengerjakan kuis untuk kelompok, " +
+                                "dan nilainya berlaku untuk semua anggota kelompok.",
+                            notInGroupText = "Kamu belum masuk kelompok, jadi kuis ini kamu kerjakan sendiri.",
+                        )
+                    }
                     if (uiState.isStudent) {
                         AttemptsSection(
                             uiState = uiState,
@@ -125,13 +151,6 @@ fun QuizDetailContent(
         }
     }
 }
-
-/**
- * "Percobaan saya" reads from the attempt list once it lands, and from the quiz's own
- * `myAttemptCount` before that — the two agree, so the row never appears blank then jumps.
- */
-private val QuizDetailUiState.attemptCountLabel: Int?
-    get() = if (!isStudent) null else if (attemptsLoaded) attempts.size else quiz?.myAttemptCount
 
 @Composable
 private fun QuizHeader(quiz: Quiz) {
@@ -160,8 +179,7 @@ private fun QuizHeader(quiz: Quiz) {
 @Composable
 private fun QuizStatusChip(status: QuizStatus, isLocked: Boolean) {
     val (label, color) = when {
-        // A published-but-not-yet-open quiz is the one case where the raw status would mislead:
-        // "Terbit" reads as "go ahead", while the server would refuse the attempt.
+        // "Terbit" would mislead here: the server refuses an attempt on a not-yet-open quiz.
         status == QuizStatus.PUBLISHED && isLocked -> "Belum dibuka" to LmsColors.Warning
         status == QuizStatus.PUBLISHED -> "Terbit" to LmsColors.Success
         status == QuizStatus.CLOSED -> "Ditutup" to LmsColors.Muted
@@ -179,7 +197,7 @@ private fun QuizStatusChip(status: QuizStatus, isLocked: Boolean) {
 }
 
 @Composable
-private fun QuizFactsCard(quiz: Quiz, attemptCount: Int?) {
+private fun QuizFactsCard(quiz: Quiz, attemptCount: Pair<String, Int>?) {
     val facts = buildList {
         quiz.dueAt?.takeIf { it.isNotBlank() }?.let { add("Tenggat" to formatDateTime(it)) }
         quiz.openAt?.takeIf { it.isNotBlank() }?.let { add("Dibuka" to formatDateTime(it)) }
@@ -188,7 +206,7 @@ private fun QuizFactsCard(quiz: Quiz, attemptCount: Int?) {
         add("Total poin" to quiz.totalPoints.toString())
         quiz.passingScore?.let { add("Nilai lulus" to it.toString()) }
         add("Maks. percobaan" to quiz.maxAttempts.toString())
-        attemptCount?.let { add("Percobaan saya" to it.toString()) }
+        attemptCount?.let { (label, count) -> add(label to count.toString()) }
     }
 
     LmsCard(modifier = Modifier.fillMaxWidth()) {
@@ -218,6 +236,80 @@ private fun QuizFactsCard(quiz: Quiz, attemptCount: Int?) {
 }
 
 @Composable
+private fun StrictModeCard(rules: List<String>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Filled.Shield,
+                contentDescription = null,
+                tint = LmsColors.Warning,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.size(6.dp))
+            SectionTitle("Kuis Ketat")
+        }
+        LmsCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                rules.forEach { rule ->
+                    Text(
+                        text = "• $rule",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PasscodeDialog(
+    uiState: QuizDetailUiState,
+    onPasscodeChange: (String) -> Unit,
+    onSubmit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text("Masukkan Kode Akses", fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Text(
+                    text = "Minta kode akses kuis ke guru sebelum memulai.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                PasscodeField(
+                    value = uiState.passcode,
+                    onValueChange = onPasscodeChange,
+                    placeholder = "Kode akses kuis",
+                    isError = uiState.startError != null,
+                    errorMessage = uiState.startError,
+                    enabled = !uiState.isStarting,
+                    onSubmit = onSubmit,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onSubmit, enabled = !uiState.isStarting) {
+                if (uiState.isStarting) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("Mulai", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !uiState.isStarting) { Text("Batal") }
+        },
+    )
+}
+
+@Composable
 private fun InstructionCard(html: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Instruksi")
@@ -235,7 +327,7 @@ private fun AttemptsSection(
     onRetry: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionTitle("Percobaan Saya")
+        SectionTitle(uiState.attemptsTitle)
 
         uiState.statusNotice?.let { NoticeBanner(it) }
 
@@ -250,7 +342,7 @@ private fun AttemptsSection(
             uiState.attemptsError != null -> LmsErrorState(message = uiState.attemptsError, onRetry = onRetry)
 
             uiState.attempts.isEmpty() -> Text(
-                text = "Kamu belum mengerjakan kuis ini.",
+                text = uiState.emptyAttemptsText,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -263,6 +355,8 @@ private fun AttemptsSection(
                 )
             }
         }
+
+        uiState.teammateNotice?.let { NoticeBanner(it) }
 
         if (uiState.canStart) {
             Button(onClick = onStart, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
@@ -279,6 +373,8 @@ private fun AttemptRow(
     onOpen: () -> Unit,
 ) {
     val isOpen = attempt.status == QuizAttemptStatus.IN_PROGRESS
+    // A teammate's live attempt has neither: it is theirs to continue and has no result yet.
+    val canOpen = if (isOpen) attempt.isOwn else showResults
     LmsCard(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -295,10 +391,17 @@ private fun AttemptRow(
                     Spacer(Modifier.size(8.dp))
                     AttemptStatusChip(attempt.status)
                 }
-                attempt.totalScore?.let {
+                attempt.visibleScore?.let {
                     Text(
                         text = "Nilai: $it",
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                attempt.startedByName?.let {
+                    Text(
+                        text = "Dikerjakan oleh $it",
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -310,9 +413,7 @@ private fun AttemptRow(
                     )
                 }
             }
-            // A finished attempt is only openable when the quiz reveals results — otherwise the
-            // review screen would have nothing to show but the questions again.
-            if (isOpen || showResults) {
+            if (canOpen) {
                 OutlinedButton(onClick = onOpen) {
                     Text(if (isOpen) "Lanjutkan" else "Lihat")
                 }
@@ -327,6 +428,8 @@ private fun AttemptStatusChip(status: QuizAttemptStatus) {
         QuizAttemptStatus.IN_PROGRESS -> "Sedang dikerjakan" to LmsColors.Warning
         QuizAttemptStatus.SUBMITTED -> "Menunggu nilai" to LmsColors.Info
         QuizAttemptStatus.GRADED -> "Dinilai" to LmsColors.Success
+        QuizAttemptStatus.LOCKED -> "Terkunci" to LmsColors.Danger
+        QuizAttemptStatus.UNKNOWN -> "Status lain" to LmsColors.Muted
     }
     Text(
         text = label,

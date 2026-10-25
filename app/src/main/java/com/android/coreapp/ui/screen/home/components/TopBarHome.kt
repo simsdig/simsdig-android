@@ -19,14 +19,6 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 
-/**
- * Beranda header (Figma): avatar (with account/logout dropdown) + greeting + name
- * on the left, a notification bell with an unread dot on the right. Sits on the
- * sky gradient, which is near-white in light mode and dark in dark mode, so
- * foreground content uses theme-aware text colors (not a fixed white). Tombol avatar
- * & lonceng diambil dari [HomeProfileButton] / [HomeNotificationButton] yang juga
- * dipakai [StickyBarHome].
- */
 @Composable
 fun TopBarHome(
     userName: String,
@@ -42,7 +34,6 @@ fun TopBarHome(
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Avatar — tap opens the account/logout dropdown
         HomeProfileButton(
             userName = userName,
             userProfile = userProfile,
@@ -52,7 +43,6 @@ fun TopBarHome(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        // Greeting + name
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "${greetings()},",
@@ -74,7 +64,6 @@ fun TopBarHome(
 
         Spacer(modifier = Modifier.width(12.dp))
 
-        // Notification bell + unread dot
         HomeNotificationButton(
             unreadCount = unreadCount,
             onClick = onNotificationClick,

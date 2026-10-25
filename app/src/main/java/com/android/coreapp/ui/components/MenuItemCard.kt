@@ -54,7 +54,6 @@ fun MenuItemCard(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                // Outer circle for the icon background
                 Box(
                     modifier = Modifier
                         .size(48.dp)

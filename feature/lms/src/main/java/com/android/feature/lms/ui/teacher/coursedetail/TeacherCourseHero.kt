@@ -36,19 +36,8 @@ import com.android.feature.lms.ui.components.formatDate
 import com.android.feature.lms.ui.teacher.components.SegmentedTabs
 import com.android.feature.lms.ui.teacher.components.StatTile
 
-/**
- * Shared header emitted at the top of every tab's own [androidx.compose.foundation.lazy.LazyColumn]:
- * the cover photo scrolls away as normal content, then the tab bar pins to the top via [stickyHeader]
- * — the class's photo scrolls with the rest of the page, but Detail/Anggota/Progres/Nilai stays
- * reachable at all times. The sticky tab bar is backed by [BackgroundBodySolid] (opaque in both
- * themes, unlike `background` which is transparent in dark mode) so scrolled content never shows
- * through it while it's pinned.
- *
- * [stickyExtra] lets a tab (only Nilai uses this today, for its search+filter row) stack more content
- * directly beneath the tab bar inside the SAME sticky block, so both stay pinned together rather than
- * the second one replacing the first once scrolled to — Compose only keeps one `stickyHeader` pinned
- * at a time, so anything meant to stay visible alongside the tab bar has to live in this one block.
- */
+// Compose pins one stickyHeader at a time, so [stickyExtra] must live in the tab bar's block.
+// BackgroundBodySolid, not `background`: that is transparent in dark mode and content shows through.
 @OptIn(ExperimentalFoundationApi::class)
 fun LazyListScope.teacherCourseHeader(
     course: TeacherCourseDetail?,
@@ -58,7 +47,6 @@ fun LazyListScope.teacherCourseHeader(
 ) {
     if (course != null) {
         item(key = "cover") {
-            // Same banner the student side renders — full-bleed photo, status pill, no scrim.
             CourseCoverBanner(coverImage = course.course.coverImage, status = course.course.status)
         }
     }
@@ -76,12 +64,6 @@ fun LazyListScope.teacherCourseHeader(
     }
 }
 
-/**
- * Detail tab's text content: title, meta, description, status note, and the Siswa/Materi/Kuis/Tugas
- * count grid. The cover photo itself is [CourseCoverBanner], emitted once above the tab bar — the
- * class's identity (photo + lifecycle status) shouldn't disappear or re-render when switching
- * Detail / Anggota / Progres / Nilai, the way it would if it were nested inside just one tab.
- */
 @Composable
 internal fun TeacherCourseHero(course: TeacherCourseDetail, modifier: Modifier = Modifier) {
     val info = course.course
@@ -123,7 +105,6 @@ internal fun TeacherCourseHero(course: TeacherCourseDetail, modifier: Modifier =
     }
 }
 
-/** A quiet, status-driven line surfacing why a class is rejected/archived — fetched data the layout previously dropped on the floor. */
 @Composable
 private fun StatusNote(status: String, rejectionReason: String?, archivedAt: String?) {
     when {

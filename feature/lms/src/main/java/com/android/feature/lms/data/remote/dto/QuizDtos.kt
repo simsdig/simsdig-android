@@ -4,7 +4,6 @@ import com.android.core.question.data.dto.AnswerResponseDto
 import com.android.core.question.data.dto.QuestionDto
 import com.google.gson.annotations.SerializedName
 
-/** `quiz` schema — the same shape for the course list and the single-quiz GET. */
 data class QuizDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("courseId") val courseId: String? = null,
@@ -23,18 +22,29 @@ data class QuizDto(
     @SerializedName("order") val order: Int? = null,
     @SerializedName("questionCount") val questionCount: Int? = null,
     @SerializedName("totalPoints") val totalPoints: Int? = null,
-    // Student-only: null for staff callers, which is why this is not defaulted to 0 downstream.
+    // Student-only: null for staff, so not defaulted to 0 downstream.
     @SerializedName("myAttemptCount") val myAttemptCount: Int? = null,
     @SerializedName("myLastAttempt") val myLastAttempt: QuizLastAttemptDto? = null,
+    @SerializedName("requiresPasscode") val requiresPasscode: Boolean? = null,
+    @SerializedName("enforceIntegrity") val enforceIntegrity: Boolean? = null,
+    @SerializedName("appSwitchLimit") val appSwitchLimit: Int? = null,
+    @SerializedName("isStrict") val isStrict: Boolean? = null,
+    // Null on an individual quiz, and absent on a backend from before SG-251.
+    @SerializedName("groupSet") val groupSet: GroupSetDto? = null,
+    // Null too for a member in no group of the set, who takes the quiz alone.
+    @SerializedName("myGroup") val myGroup: CourseGroupDto? = null,
+    // What the next start counts against `maxAttempts`: the group's attempts on a group quiz.
+    @SerializedName("usedAttemptCount") val usedAttemptCount: Int? = null,
 )
 
 data class QuizLastAttemptDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("status") val status: String? = null,
     @SerializedName("totalScore") val totalScore: Int? = null,
+    // Null on an individual attempt. Its id against the signed-in user tells whose a live one is.
+    @SerializedName("startedBy") val startedBy: CourseOwnerDto? = null,
 )
 
-/** `quiz-attempt` schema — one row of the attempt history. */
 data class QuizAttemptDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("quizId") val quizId: String? = null,
@@ -43,13 +53,13 @@ data class QuizAttemptDto(
     @SerializedName("startedAt") val startedAt: String? = null,
     @SerializedName("submittedAt") val submittedAt: String? = null,
     @SerializedName("totalScore") val totalScore: Int? = null,
+    @SerializedName("appSwitchCount") val appSwitchCount: Int? = null,
+    // Group attempt fields (SG-251): a listed attempt may be a teammate's.
+    @SerializedName("startedBy") val startedBy: CourseOwnerDto? = null,
+    @SerializedName("isOwn") val isOwn: Boolean? = null,
 )
 
-/**
- * `quiz-attempt-detail` — a flattened `quiz-attempt` plus the parent quiz slice, the questions to
- * answer and the answers saved so far. Question/response payloads are the app-wide shared ones in
- * :core:question; quizzes and exams speak the same Question JSON contract (CR-422).
- */
+// Question/response payloads are the shared :core:question ones (CR-422).
 data class QuizAttemptDetailDto(
     @SerializedName("id") val id: String? = null,
     @SerializedName("quizId") val quizId: String? = null,
@@ -58,6 +68,7 @@ data class QuizAttemptDetailDto(
     @SerializedName("startedAt") val startedAt: String? = null,
     @SerializedName("submittedAt") val submittedAt: String? = null,
     @SerializedName("totalScore") val totalScore: Int? = null,
+    @SerializedName("appSwitchCount") val appSwitchCount: Int? = null,
     @SerializedName("quiz") val quiz: QuizAttemptQuizDto? = null,
     @SerializedName("questions") val questions: List<QuestionDto>? = null,
     @SerializedName("answers") val answers: List<QuizAnswerDto>? = null,
@@ -72,13 +83,22 @@ data class QuizAttemptQuizDto(
     @SerializedName("showPoints") val showPoints: Boolean? = null,
     @SerializedName("passingScore") val passingScore: Int? = null,
     @SerializedName("totalPoints") val totalPoints: Int? = null,
+    @SerializedName("enforceIntegrity") val enforceIntegrity: Boolean? = null,
+    @SerializedName("appSwitchLimit") val appSwitchLimit: Int? = null,
 )
 
-/**
- * `quiz-answer` schema. [isCorrect]/[earnedPoints]/[feedback] stay null for a student until the
- * attempt is GRADED and the quiz's `showResults` is enabled — the server withholds them itself,
- * this DTO just carries whatever it sends.
- */
+// [surface] is always sent: a strict quiz refuses a start without it (SG-245).
+// A null [passcode] is omitted by Gson, which is what a quiz without a code expects.
+data class QuizStartRequestDto(
+    @SerializedName("surface") val surface: String = SURFACE_MOBILE,
+    @SerializedName("passcode") val passcode: String? = null,
+) {
+    companion object {
+        const val SURFACE_MOBILE = "MOBILE"
+    }
+}
+
+// [isCorrect]/[earnedPoints]/[feedback] are withheld by the server until GRADED and `showResults`.
 data class QuizAnswerDto(
     @SerializedName("quizQuestionId") val quizQuestionId: String? = null,
     @SerializedName("response") val response: AnswerResponseDto? = null,
@@ -88,12 +108,8 @@ data class QuizAnswerDto(
     @SerializedName("feedback") val feedback: String? = null,
 )
 
-/**
- * Body for `PATCH /quiz-attempts/{attemptId}` (autosave). Answers are upserted per
- * [QuizAnswerSaveDto.quizQuestionId] — send only what changed since the last save; omitted questions
- * are left untouched server-side. `isFlagged` is always sent so clearing a mark actually persists
- * (omitting it means "leave the stored flag unchanged").
- */
+// Answers are upserted per question; omitted ones stay untouched. `isFlagged` is always sent,
+// since omitting it keeps the stored flag.
 data class QuizAutosaveRequestDto(
     @SerializedName("answers") val answers: List<QuizAnswerSaveDto>,
 )

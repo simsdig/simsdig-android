@@ -38,15 +38,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * The admin edit form.
- *
- * It is the self-service editor's engine under a different policy and pointed at a different
- * endpoint: [ProfileFieldBuilder] builds the same field list, `:core:designsystem` renders the same
- * sheets and pickers, and what this class adds is the two things only an admin form needs — the
- * baseline that makes a save a *partial* one, and the `manage:all` check that decides whether the
- * KPS/KIP/PIP group is an input or a read-out.
- */
 class DirectoryEditViewModel(
     private val getPersonDetail: GetDirectoryPersonDetailUseCase,
     private val updatePerson: UpdateDirectoryPersonUseCase,
@@ -81,8 +72,6 @@ class DirectoryEditViewModel(
         fetch()
         ensureCountriesLoaded()
     }
-
-    // === Field editing ===
 
     fun selectField(fieldId: String) {
         val field = _uiState.value.fields.firstOrNull { it.id == fieldId } ?: return
@@ -152,8 +141,6 @@ class DirectoryEditViewModel(
             state.copy(guardianEnabled = next).withRecomputedChanges()
         }
     }
-
-    // === Location cascade ===
 
     fun openLocationPicker(level: LocationLevel) {
         _uiState.update {
@@ -227,8 +214,6 @@ class DirectoryEditViewModel(
         }
     }
 
-    // === Country pickers ===
-
     fun openCountryPicker(target: DirectoryCountryTarget) {
         _uiState.update {
             it.copy(
@@ -264,8 +249,6 @@ class DirectoryEditViewModel(
         }
     }
 
-    // === Save ===
-
     fun save() {
         val state = _uiState.value
         val detail = state.detail ?: return
@@ -288,7 +271,6 @@ class DirectoryEditViewModel(
         }
 
         if (!factory.hasChanges()) {
-            // Neither a success nor a failure — nothing was sent, so neither colour would be true.
             _effect.trySend(
                 DirectoryEditEffect.ShowToast("Tidak ada perubahan untuk disimpan", ToastType.INFO),
             )
@@ -324,14 +306,10 @@ class DirectoryEditViewModel(
                         _uiState.update { it.copy(fieldErrors = mapped) }
                         _effect.trySend(
                             DirectoryEditEffect.ShowToast(
-                                // Core's own message, which on a duplicate NISN/NIPD/NIK says which
-                                // one clashed — worth more than a generic "gagal menyimpan".
                                 result.message ?: "Gagal menyimpan perubahan",
                                 ToastType.ERROR,
                             ),
                         )
-                        // Land on the first rejected input rather than leaving the operator to hunt
-                        // for it across nine tabs.
                         mapped.keys.firstOrNull()?.let { selectField(it) }
                     }
 
@@ -340,8 +318,6 @@ class DirectoryEditViewModel(
             }
         }
     }
-
-    // === Internals ===
 
     private fun fetch() {
         val current = args ?: return
@@ -353,9 +329,6 @@ class DirectoryEditViewModel(
                 kind = current.kind,
                 profileId = current.profileId,
                 userId = current.userId,
-                // The account fields this form writes (`name`, `email`, `emailVerified`) only come
-                // back from `GET /api/users/{id}`, and it shares `manage:user` with the PATCH — a
-                // session that may write them may read them.
                 withAccount = true,
             ).collect { result ->
                 when (result) {
@@ -384,7 +357,6 @@ class DirectoryEditViewModel(
         }
     }
 
-    /** First build: the field list, and the baseline every later comparison is made against. */
     private fun DirectoryEditUiState.seededFrom(detail: DirectoryUserDetail): DirectoryEditUiState {
         val address = detail.profile.address()
         val nationalityCode = detail.profile.nationality()
@@ -430,10 +402,6 @@ class DirectoryEditViewModel(
         }
     }
 
-    /**
-     * Rebuilds the field list after a picker changed the address or a country, keeping whatever the
-     * operator has typed elsewhere — the builder reads `currentValues` for exactly this.
-     */
     private fun DirectoryEditUiState.rebuiltFields(): DirectoryEditUiState {
         val detail = detail ?: return this
         val rebuilt = builder(canManageAll).build(
@@ -461,8 +429,6 @@ class DirectoryEditViewModel(
 
     private fun DirectoryEditUiState.requestFactory(detail: DirectoryUserDetail) =
         DirectoryEditRequestFactory(
-            // The derived type from the account read wins over the route argument: the route says
-            // which list was browsed, `GET /api/users/{id}` says which profile row actually exists.
             kind = detail.type ?: kind,
             fields = fields,
             baseline = baseline,
@@ -580,10 +546,6 @@ class DirectoryEditViewModel(
         UserProfile.General -> null
     }
 
-    /**
-     * The field builder speaks `UserInfo` — the shape `GET /api/users/me` returns — and the detail
-     * screen carries the same record as [DirectoryAccount]. One adapter beats a second builder.
-     */
     private fun DirectoryAccount.toUserInfo() = UserInfo(
         id = id,
         name = name,

@@ -9,6 +9,8 @@
 // develop  → build and test, then upload the bundle to Play track alpha (closed testing)
 // main     → build and test, then PROMOTE that same alpha artifact to production, then
 //            tag + GitHub Release. main uploads nothing; see the note above the promote stage.
+// PR       → build and test, then upload the staging APK to Firebase App Distribution for QA,
+//            as does any build started with DISTRIBUTE. See the Distribute stage.
 //
 // Each branch compiles its own flavor and nothing else: develop builds development (staging),
 // main builds production. See the "Context" stage.
@@ -39,6 +41,17 @@ pipeline {
         disableConcurrentBuilds()
         buildDiscarder(logRotator(numToKeepStr: '30', artifactNumToKeepStr: '10'))
         timeout(time: 90, unit: 'MINUTES')
+    }
+
+    // A Multibranch job learns its parameters from the Jenkinsfile, so a branch shows
+    // "Build with Parameters" only after it has been built once. That first build reads
+    // DISTRIBUTE as null, which the Distribute stage treats as false.
+    parameters {
+        booleanParam(
+            name: 'DISTRIBUTE',
+            defaultValue: false,
+            description: 'Upload the developmentRelease APK to Firebase App Distribution, group qa. A pull request uploads on every push without it.',
+        )
     }
 
     environment {
@@ -261,6 +274,85 @@ fi
                             post { failure { noteFailedStage() } }
                         }
                     }
+                }
+
+                // The build QA tests before a pull request is merged (SG-A-7, Waiting for Test).
+                // Play alpha only ever sees a build after the merge, and it carries production,
+                // so the staging flavor reaches QA through App Distribution instead. It is the
+                // DEVELOPMENT flavor whatever the target branch is: com.simsdig.app.dev is the
+                // app that talks to staging, and one flavor per channel keeps App Tester and
+                // Play from ever offering the same app.
+                //
+                // Signed with the release keystore so every distributed build carries the same
+                // certificate and installs over the previous one. Without it Gradle would produce
+                // an unsigned APK that no phone can install. On a pull request into develop the
+                // release APK stage above already ran R8 on this variant, and signing is not an
+                // input of R8, so assembleDevelopmentRelease here only repackages.
+                //
+                // A branch build uploads only when started with DISTRIBUTE, through "Build with
+                // Parameters". develop and main never upload, not even with
+                // the parameter: their builds publish to Play in the stages below, and a failed
+                // Firebase upload here would skip that publish for the commit.
+                stage('Distribute to Firebase App Distribution') {
+
+                    when {
+                        anyOf {
+                            expression { env.IS_PR == 'true' }
+                            allOf {
+                                expression { params.DISTRIBUTE == true }
+                                not { anyOf { branch 'develop'; branch 'main' } }
+                            }
+                        }
+                    }
+
+                    steps {
+                        script {
+                            // Built in Groovy and handed over through the environment, never
+                            // pasted into the shell script: the PR title is free text anyone with
+                            // a pull request can write, and a backtick in it must stay a backtick.
+                            def changes = changelogLines()
+                            def notes = distributionNotes(changes)
+                            echo "Release notes:\n${notes}"
+                            env.DISTRIBUTION_CHANGES = changes
+
+                            // Read before the upload, in the same environment as the stages
+                            // above, so it reuses their configuration cache. Assigned only after
+                            // the upload succeeded, so a failed upload never claims a version.
+                            def version = describeVersion('', '-dev')
+
+                            withCredentials([
+                                file(credentialsId: 'android-release-keystore', variable: 'KEYSTORE_FILE'),
+                                string(credentialsId: 'android-keystore-password', variable: 'KEYSTORE_PASSWORD'),
+                                string(credentialsId: 'android-key-alias', variable: 'KEY_ALIAS'),
+                                string(credentialsId: 'android-key-password', variable: 'KEY_PASSWORD'),
+                                // A file credential: Gradle receives the PATH of a temporary copy
+                                // of the key, so the key itself is never in a variable that a
+                                // failing task could print. The copy is deleted when this block
+                                // ends.
+                                file(credentialsId: 'firebase-app-distribution-json', variable: 'FIREBASE_APP_DISTRIBUTION_CREDENTIALS'),
+                            ]) {
+                                withEnv(["FIREBASE_RELEASE_NOTES=${notes}"]) {
+                                    // app/build.gradle.kts makes the upload depend on the
+                                    // assemble, so the APK sent is always this build's.
+                                    //
+                                    // The output is also kept in a file, because the link QA opens
+                                    // exists only there (SG-117). It is the same text the build
+                                    // log shows, so the file exposes nothing new, and cleanWs()
+                                    // deletes it with the workspace.
+                                    sh '''#!/usr/bin/env bash
+set -euo pipefail
+./gradlew appDistributionUploadDevelopmentRelease 2>&1 \\
+  | tee .appdistribution-upload.log
+'''
+                                }
+                            }
+                            env.DISTRIBUTED_VERSION = version
+                            env.DISTRIBUTED = "${distributionSubject()} - ${version}"
+                            env.DISTRIBUTED_LINK = testerLink('.appdistribution-upload.log')
+                        }
+                    }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // ---------------------------------------------------------------------------
@@ -612,6 +704,13 @@ fi
                 // build record — announcing a build about to stop existing would leave a
                 // message pointing at a 404.
                 notifyDiscord('discord-webhook-core-android')
+
+                // The QA channel hears about one thing only: a build it can install (SG-117).
+                // Every upload is a new build with a new link, so this sends on every one, and
+                // the channel above keeps its quiet-when-green rule.
+                if (env.DISTRIBUTED) {
+                    notifyDistribution('discord-qa-android-webhook')
+                }
             }
         }
 
@@ -664,7 +763,8 @@ def notifyDiscord(String credentialsId) {
         // them builds. Announcing all of them is how a channel gets muted, and a muted
         // channel cannot report the failure it exists to report. A branch build always
         // sends — develop and main are what the team watches — while a pull request sends
-        // only when it breaks, or when it stops being broken.
+        // only when it breaks, or when it stops being broken. The App Tester link of every
+        // upload goes to the QA channel instead, through notifyDistribution.
         if (env.IS_PR == 'true' && result == 'SUCCESS' && previous == 'SUCCESS') {
             echo "[discord] ${env.BRANCH_NAME} was already green; no message sent."
             return
@@ -712,10 +812,13 @@ def notifyDiscord(String credentialsId) {
         if (env.PUBLISHED) {
             fields << '{"name":"Published","value":' + jsonString(env.PUBLISHED) + ',"inline":true}'
         }
+        if (env.DISTRIBUTED) {
+            fields << '{"name":"Distributed to App Tester, group qa","value":' + jsonString(env.DISTRIBUTED + '\n' + installLine()) + ',"inline":false}'
+        }
         fields << '{"name":"Commit","value":' + jsonString(discordSafe(sha) + ' - ' + clip(discordSafe(subject), 200)) + ',"inline":false}'
         fields << '{"name":"Author","value":' + jsonString(discordSafe(author)) + ',"inline":true}'
         if (env.CHANGE_URL) {
-            fields << '{"name":"Pull request","value":' + jsonString('[' + clip(env.CHANGE_TITLE ?: 'open on GitHub', 120) + '](' + env.CHANGE_URL + ')') + ',"inline":false}'
+            fields << pullRequestField()
         }
 
         def payload = '{"username":"Jenkins","embeds":[{' +
@@ -726,21 +829,67 @@ def notifyDiscord(String credentialsId) {
             ',"footer":{"text":' + jsonString('Jenkins - ' + (env.NODE_NAME ?: 'built-in')) + '}' +
             '}]}'
 
-        withCredentials([string(credentialsId: credentialsId, variable: 'DISCORD_WEBHOOK')]) {
-            writeFile file: '.discord-payload.json', text: payload, encoding: 'UTF-8'
-
-            // Single quotes on purpose: the secret must be expanded by the shell, not
-            // interpolated into the command string by Groovy — the latter is what puts a
-            // webhook URL in the build log and trips the "insecure interpolation" warning.
-            // `set +x` for the same reason, since Jenkins runs sh with -xe and would
-            // otherwise echo the expanded command.
-            sh 'set +x; curl -sS -f -X POST -H "Content-Type: application/json" --data-binary @.discord-payload.json "$DISCORD_WEBHOOK" >/dev/null'
-            echo "[discord] ${result} announced."
-        }
+        postDiscord(credentialsId, payload)
+        echo "[discord] ${result} announced."
     } catch (err) {
         // Reporting only, never a gate — the same rule the rest of post{} follows. A
         // Discord outage or a mistyped credential ID must not colour the build.
         echo "WARNING: could not send the Discord notification: ${err}"
+    }
+}
+
+// The message QA acts on: which ticket, which version, and the link that installs it. No
+// build status, no duration, nobody mentioned — SG-A-7 keeps tagging QA with the developer,
+// who now has a link to send.
+def notifyDistribution(String credentialsId) {
+    try {
+        def fields = []
+        fields << '{"name":"Install","value":' + jsonString(installLine()) + ',"inline":false}'
+        if (env.CHANGE_URL) {
+            fields << pullRequestField()
+        }
+
+        // The same heading and "What changed" lines App Tester shows, so the message and the
+        // build it links to read alike.
+        def payload = '{"username":"Jenkins","embeds":[{' +
+            '"title":' + jsonString(clip(distributionHeading(), 250)) +
+            ',"url":' + jsonString(env.DISTRIBUTED_LINK ?: (env.BUILD_URL ?: '')) +
+            ',"description":' + jsonString(clip("SIMSDIG Dev ${env.DISTRIBUTED_VERSION}\n\n**What changed**\n${discordSafe(env.DISTRIBUTION_CHANGES)}", 4000)) +
+            ',"color":3066993' +
+            ',"fields":[' + fields.join(',') + ']' +
+            ',"footer":{"text":' + jsonString('Firebase App Distribution - group qa') + '}' +
+            '}]}'
+
+        postDiscord(credentialsId, payload)
+        echo '[discord] distribution announced to QA.'
+    } catch (err) {
+        echo "WARNING: could not send the QA Discord notification: ${err}"
+    }
+}
+
+// A masked link to the pull request. The title is free text, and a `[` or `)` in it would end
+// Discord's link early, so those are escaped.
+def pullRequestField() {
+    def title = clip(env.CHANGE_TITLE ?: 'open on GitHub', 120).replaceAll(/([\[\]()])/, '\\\\$1')
+    return '{"name":"Pull request","value":' + jsonString('[' + title + '](' + env.CHANGE_URL + ')') + ',"inline":false}'
+}
+
+def installLine() {
+    return env.DISTRIBUTED_LINK ?
+        "[Install from App Tester](${env.DISTRIBUTED_LINK})" :
+        'Uploaded, but the App Tester link could not be read. Open App Tester to install.'
+}
+
+def postDiscord(String credentialsId, String payload) {
+    withCredentials([string(credentialsId: credentialsId, variable: 'DISCORD_WEBHOOK')]) {
+        writeFile file: '.discord-payload.json', text: payload, encoding: 'UTF-8'
+
+        // Single quotes on purpose: the secret must be expanded by the shell, not
+        // interpolated into the command string by Groovy — the latter is what puts a
+        // webhook URL in the build log and trips the "insecure interpolation" warning.
+        // `set +x` for the same reason, since Jenkins runs sh with -xe and would
+        // otherwise echo the expanded command.
+        sh 'set +x; curl -sS -f -X POST -H "Content-Type: application/json" --data-binary @.discord-payload.json "$DISCORD_WEBHOOK" >/dev/null'
     }
 }
 
@@ -757,9 +906,120 @@ def noteFailedStage() {
 // promoted: "Play alpha 2.1.2 (185)", or "Play production, tag v2.1.2 (185)". Called only
 // after the Gradle task succeeded, so a failed upload never claims a version.
 def notePublished(String where) {
+    env.PUBLISHED = describeVersion(where, '')
+}
+
+// printAppVersion prints the defaultConfig version, so a flavor's versionNameSuffix is
+// added by the caller: "2.2.2-dev (224)".
+def describeVersion(String where, String nameSuffix) {
     def version = sh(returnStdout: true, script: './gradlew -q printAppVersion | tail -n 1').trim()
     def parts = version.split(' ')
-    env.PUBLISHED = parts.size() >= 2 ? "${where}${parts[0]} (${parts[1]})" : "${where}${version}"
+    return parts.size() >= 2 ? "${where}${parts[0]}${nameSuffix} (${parts[1]})" : "${where}${version}"
+}
+
+// The notes App Tester shows above the install button, written for the person about to test
+// the build rather than for a developer. On a pull request:
+//
+//     SG-117 Post the App Tester link to Discord
+//
+//     What changed
+//     - SG-117 Every staging build sent to Firebase App Tester is announced ...
+//
+//     Server: staging (STAGING - SMAN 1 Samarinda)
+//     Commit 1a2b3c4, PR #195 into develop
+//     https://github.com/akhmadqasim/core-android/pull/195
+//
+// The ticket comes first because it is what QA searches by. The PR title loses its
+// `type(scope): ` prefix and its `#SG-xxx`, which say nothing to a tester. "What changed" is the
+// CHANGELOG block of this versionCode, the same outcome-first lines the GitHub Release is made
+// of (SG-117). A manual build has no PR, so its heading is the branch and its last line the
+// commit alone.
+def distributionNotes(String changes) {
+    def sha = sh(returnStdout: true, script: 'git rev-parse --short HEAD').trim()
+    def lines = [distributionHeading(), '', 'What changed', changes, '',
+                 'Server: staging (STAGING - SMAN 1 Samarinda)']
+    if (env.IS_PR == 'true') {
+        lines << "Commit ${sha}, PR #${env.CHANGE_ID} into ${env.TARGET_BRANCH}"
+        lines << env.CHANGE_URL
+    } else {
+        lines << "Commit ${sha} on ${env.BRANCH_NAME}"
+    }
+    return lines.join('\n')
+}
+
+// "SG-117 Post the App Tester link to Discord" on a pull request, "Branch SG-117" otherwise.
+def distributionHeading() {
+    if (env.IS_PR != 'true') {
+        return "Branch ${env.BRANCH_NAME}"
+    }
+    def title = plainTitle(splitTicket(env.CHANGE_TITLE ?: '', env.CHANGE_BRANCH ?: '')[1])
+    return "${distributionSubject()} ${title}".trim()
+}
+
+// "ci(build): post the App Tester link" → "Post the App Tester link". A title that does not
+// follow SG-A-3 is returned as it is.
+@NonCPS
+def plainTitle(String title) {
+    def text = title.replaceFirst(/^[a-z]+(\([^)]*\))?!?:\s*/, '')
+    return text ? text[0].toUpperCase() + text.substring(1) : text
+}
+
+// The CHANGELOG block of this versionCode, one "- SG-xxx ..." line per ticket. A branch built
+// by hand may not have its block yet, and that must not stop the upload, so the notes then say
+// so instead.
+def changelogLines() {
+    try {
+        def text = sh(returnStdout: true, script: './gradlew -q printChangelogSection').replace('\r', '').trim()
+        return text ?: '- No CHANGELOG lines for this version.'
+    } catch (err) {
+        echo "WARNING: could not read the CHANGELOG block: ${err}"
+        return '- No CHANGELOG block for this version yet.'
+    }
+}
+
+// The App Tester link of the release just uploaded, which the plugin prints as
+//
+//     Share this release with testers who have access: https://appdistribution.firebase...
+//
+// It is the only place the link exists: the upload task writes no output file. Empty when the
+// line is missing, because a plugin that rewords its log must not turn a finished upload red;
+// the Discord message then says the link could not be read.
+def testerLink(String logFile) {
+    try {
+        return sh(returnStdout: true, script: """
+            grep -oE 'Share this release with testers who have access: https://[^[:space:]]+' '${logFile}' \\
+              | tail -n 1 | sed 's/.*: //' || true
+        """).trim()
+    } catch (err) {
+        echo "WARNING: could not read the App Tester link: ${err}"
+        return ''
+    }
+}
+
+// What a distributed build is for, in the words QA searches by: the ticket on a pull
+// request, or the PR number when there is none, and the branch on a manual build.
+def distributionSubject() {
+    if (env.IS_PR != 'true') {
+        return env.BRANCH_NAME
+    }
+    return splitTicket(env.CHANGE_TITLE ?: '', env.CHANGE_BRANCH ?: '')[0] ?: "#${env.CHANGE_ID}"
+}
+
+// The ticket from the end of the PR title (`... #SG-116`), else from the branch name
+// (`SG-116`), else null. A release branch has neither, and the caller falls back to the PR
+// number, the way a CHANGELOG line with no ticket does. @NonCPS because a regex Matcher
+// cannot be serialised between pipeline steps.
+@NonCPS
+def splitTicket(String title, String branch) {
+    def inTitle = title.trim() =~ /^(.*?)\s*#([A-Z]+-\d+)$/
+    if (inTitle.matches()) {
+        return [inTitle.group(2), inTitle.group(1)]
+    }
+    def inBranch = branch =~ /^([A-Z]+-\d+)/
+    if (inBranch.find()) {
+        return [inBranch.group(1), title.trim()]
+    }
+    return [null, title.trim()]
 }
 
 // Discord rejects an embed field whose value is the empty string, so everything that

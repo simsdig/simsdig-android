@@ -5,9 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
-/**
- * Clickable TextField - TextField yang bisa diklik (untuk date picker, dropdown, dll)
- */
 @Composable
 fun CoreClickableTextField(
     value: String,

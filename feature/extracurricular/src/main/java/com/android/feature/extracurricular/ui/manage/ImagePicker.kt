@@ -17,32 +17,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** What the picker hands back once the bytes are in hand. */
 data class PickedImage(
     val fileName: String,
     val mimeType: String,
     val bytes: ByteArray,
-    /** The local file, shown as the preview until the saved record answers with a CDN URL. */
     val previewUri: String,
 ) {
-    // ByteArray gives this class reference equality by default, which would make two reads of the
-    // same file compare unequal. Nothing here is used as a key, so the pair is defined explicitly
-    // rather than left to surprise a later caller.
     override fun equals(other: Any?): Boolean =
         this === other || (other is PickedImage && previewUri == other.previewUri)
 
     override fun hashCode(): Int = previewUri.hashCode()
 }
 
-/**
- * The system photo picker, wired to hand back the bytes rather than a Uri.
- *
- * The read happens off the main thread: an image can be several megabytes, and the upload that
- * follows needs the bytes in memory anyway — the presigned PUT is a plain body, not a stream from
- * a content provider the upload client has no permission to reopen later.
- *
- * Returns a launcher: call it with the target the picked image belongs to.
- */
+/** Bytes are read off the main thread and returned: the presigned PUT is a plain body, and the upload client cannot reopen a content provider. */
 @Composable
 fun rememberImagePicker(
     onPicked: (ImageTarget, PickedImage) -> Unit,
@@ -73,8 +60,7 @@ private fun Context.readImage(uri: Uri): PickedImage? = runCatching {
     val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
     PickedImage(
         fileName = displayName(uri) ?: "gambar.jpg",
-        // The server validates the MIME against its own allowlist, so a provider that will not say
-        // gets the safest guess rather than an empty string it would reject outright.
+        // The server validates MIME against an allowlist, so fall back to a safe guess rather than an empty string.
         mimeType = contentResolver.getType(uri) ?: "image/jpeg",
         bytes = bytes,
         previewUri = uri.toString(),

@@ -1,5 +1,6 @@
 package com.android.feature.lms.ui.quizattempt
 
+import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.question.model.AnswerGrading
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.Question
@@ -14,7 +15,6 @@ data class QuizAttemptUiState(
     val quiz: QuizAttemptQuizRef? = null,
     val status: QuizAttemptStatus? = null,
     val questions: List<Question> = emptyList(),
-    /** Editable answers keyed by question id; seeded for every question on load. */
     val answers: Map<String, AnswerResponse> = emptyMap(),
     val flagged: Set<String> = emptySet(),
     val grading: Map<String, AnswerGrading> = emptyMap(),
@@ -24,19 +24,38 @@ data class QuizAttemptUiState(
     val saveError: String? = null,
     val isSubmitting: Boolean = false,
     val submitError: String? = null,
-    /** Null when the attempt is untimed and the quiz has no deadline. */
     val remainingSeconds: Long? = null,
     val isTimeUp: Boolean = false,
+    val appSwitchCount: Int = 0,
+    // Bumped only once a leave's report settled without locking: asking earlier puts the system's
+    // pin confirmation over a screen the report then locks (SG-253).
+    val lockTaskRequest: Int = 0,
+    // Set while a confirmed back-out is under way, so the dialog keeps saying what was confirmed.
+    val leavingCost: BackOutCost? = null,
 ) {
-    /** True once the attempt is no longer editable — the screen then shows the result instead. */
     val isFinished: Boolean get() = status != null && status != QuizAttemptStatus.IN_PROGRESS
+
+    val isLockedOut: Boolean get() = status == QuizAttemptStatus.LOCKED
+
+    val integrityActive: Boolean
+        get() = quiz?.enforceIntegrity == true &&
+            status == QuizAttemptStatus.IN_PROGRESS &&
+            !isLoading &&
+            error == null &&
+            !isSubmitting
+
+    val backOutCost: BackOutCost
+        get() = BackOutCost.of(integrityActive, quiz?.appSwitchLimit ?: 0, appSwitchCount)
+
+    val isLeaving: Boolean get() = leavingCost != null
+
+    val leaveDialogCost: BackOutCost get() = leavingCost ?: backOutCost
 
     val answeredCount: Int
         get() = questions.count { question -> answers[question.id]?.isAnswered(question) == true }
 
     val unansweredCount: Int get() = questions.size - answeredCount
 
-    /** Results are only ever shown when the quiz opts in; otherwise the review section is omitted. */
     val showResults: Boolean get() = quiz?.showResults == true
 
     val showPoints: Boolean get() = quiz?.showPoints == true
@@ -51,5 +70,10 @@ data class QuizAttemptUiState(
 
 sealed interface QuizAttemptEffect {
     data object NavigateBack : QuizAttemptEffect
+    data object Leave : QuizAttemptEffect
     data class ShowToast(val message: String) : QuizAttemptEffect
+
+    data class ShowAppSwitchWarning(val message: String) : QuizAttemptEffect
+
+    data class ShowLeaveFailed(val message: String) : QuizAttemptEffect
 }

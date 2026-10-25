@@ -13,10 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.BackgroundPaperLight
 
-/**
- * Shared 1:1 container for the Home widget pair (Presensi + Jadwal): rounded 28dp corners,
- * 16dp inner padding, subtle shadow, content pinned top-start. Mirrors iOS's SquareCard.
- */
 @Composable
 fun SquareCard(
     modifier: Modifier = Modifier,

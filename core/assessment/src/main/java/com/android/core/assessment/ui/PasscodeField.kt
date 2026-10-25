@@ -1,4 +1,4 @@
-package com.android.feature.cbt.ui.components
+package com.android.core.assessment.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Column
@@ -35,11 +35,11 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 
-/** Single-field passcode entry: centered, letter-spaced monospacing to read as a code, not prose. */
 @Composable
 fun PasscodeField(
     value: String,
     onValueChange: (String) -> Unit,
+    placeholder: String,
     modifier: Modifier = Modifier,
     isError: Boolean = false,
     errorMessage: String? = null,
@@ -53,7 +53,7 @@ fun PasscodeField(
             modifier = Modifier.fillMaxWidth(),
             placeholder = {
                 Text(
-                    text = "Kode akses ujian",
+                    text = placeholder,
                     fontFamily = CustomFontFamily,
                     fontSize = 16.sp,
                     color = TextSecondaryLight.copy(alpha = 0.6f),
@@ -71,9 +71,8 @@ fun PasscodeField(
                 textAlign = TextAlign.Center,
                 letterSpacing = 4.sp,
             ),
-            // Capitalization only shapes the on-screen keyboard, so the caller still uppercases the
-            // value itself — this just spares the student the shift key. Autocorrect off: a six-letter
-            // code looks like a typo to the IME, which would otherwise "fix" it into a word.
+            // Capitalization only shapes the keyboard, so the caller still uppercases. Autocorrect
+            // would "fix" a code into a word.
             keyboardOptions = KeyboardOptions(
                 capitalization = KeyboardCapitalization.Characters,
                 autoCorrectEnabled = false,

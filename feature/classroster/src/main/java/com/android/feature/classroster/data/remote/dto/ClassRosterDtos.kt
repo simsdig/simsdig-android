@@ -42,8 +42,6 @@ data class AvailableStudentDto(
     @SerializedName("nipd") val nipd: String? = null,
 )
 
-// ---- Mutation request/result payloads (POST /classes/{classId}/students[/move|/unassign]) ----
-
 data class AssignStudentsRequestDto(
     @SerializedName("studentIds") val studentIds: List<String>,
 )
@@ -62,7 +60,6 @@ data class MoveStudentsResultDto(
     @SerializedName("moved") val moved: Int? = null,
 )
 
-/** [studentStatus] is optional — omitted keeps the student's enrollment status ACTIVE. */
 data class UnassignStudentsRequestDto(
     @SerializedName("studentIds") val studentIds: List<String>,
     @SerializedName("studentStatus") val studentStatus: String? = null,

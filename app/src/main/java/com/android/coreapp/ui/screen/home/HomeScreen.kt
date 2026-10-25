@@ -47,9 +47,6 @@ fun HomeScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 viewModel.onResume()
-                // The badge has to survive what the Notifikasi screen did to the inbox: that screen
-                // holds its own NotificationViewModel, so this instance only learns about a row
-                // read, deleted or cleared there by re-reading when Beranda is shown again.
                 notificationViewModel.refresh()
             }
         }
@@ -66,8 +63,6 @@ fun HomeScreen(
                     }
                 }
                 is HomeEffect.NavigateToTab -> {
-                    // Same options the bottom bar uses, so the tab lands in the
-                    // identical state whether it was reached by tap or from here.
                     tabNavController?.navigate(effect.route) {
                         popUpTo(tabNavController.graph.startDestinationId) { saveState = true }
                         launchSingleTop = true
@@ -108,9 +103,6 @@ fun HomeScreen(
         HomeContent(
             uiState = uiState,
             onEvent = viewModel::onEvent,
-            // Beranda holds a NotificationViewModel only for this count; every action on the inbox
-            // now belongs to the Notifikasi screen, which opens on the root controller so it covers
-            // the bottom bar.
             unreadCount = notificationState.unreadCount,
             onNotificationClick = { navController.navigate(Screen.NotificationList.route) },
             modifier = Modifier
@@ -140,8 +132,6 @@ fun HomeScreen(
                 .padding(top = 80.dp)
         )
 
-        // Beranda is behind sign-in, so reaching here is already the "never before signed in"
-        // rule. Nothing else on this screen opens a dialog, so there is nothing to stack on.
         uiState.whatsNew?.let { release ->
             WhatsNewDialog(
                 release = release,

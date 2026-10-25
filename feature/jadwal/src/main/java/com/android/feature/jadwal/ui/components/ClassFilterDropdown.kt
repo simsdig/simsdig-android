@@ -35,7 +35,6 @@ import com.android.feature.jadwal.ui.jadwal.ClassOption
 
 private const val ALL_CLASSES_LABEL = "Semua Kelas"
 
-/** Pill-style class filter. Options come from the data; the first item resets to all classes. */
 @Composable
 fun ClassFilterDropdown(
     classes: List<ClassOption>,

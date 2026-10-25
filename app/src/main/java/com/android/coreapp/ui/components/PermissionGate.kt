@@ -8,12 +8,6 @@ import com.android.core.common.access.Access
 import com.android.core.common.session.SessionRepository
 import org.koin.compose.koinInject
 
-/**
- * Shows [content] only if the signed-in user's [com.android.core.common.access.Ability] grants
- * [access] (`manage`/`all` wildcards included, e.g. `manage:all` or `manage:letter` both satisfy
- * `submit:letter`) — mirrors iOS/web's CASL-style gating. Falls back to [fallback] (or nothing)
- * otherwise.
- */
 @Composable
 fun PermissionGate(
     access: Access,
@@ -31,10 +25,6 @@ fun PermissionGate(
     }
 }
 
-/**
- * Shows [content] if the user's ability grants [requireAll] (every access) or any one of
- * [accesses] (default: any).
- */
 @Composable
 fun PermissionGate(
     accesses: List<Access>,

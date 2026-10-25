@@ -56,7 +56,6 @@ fun PdfViewer(
 
         withContext(Dispatchers.IO) {
             try {
-                // Pastikan URL memiliki scheme (http/https)
                 val fullUrl = Constant.getAssetUrl(url)
                 
                 val fileName = "temp_pdf_${fullUrl.hashCode()}.pdf"
@@ -64,9 +63,7 @@ fun PdfViewer(
 
                 if (!file.exists() || file.length() == 0L) {
                     val client = OkHttpClient()
-                    // Its own client, so it needs its own header: nothing built outside
-                    // NetworkModule inherits UserAgentInterceptor, and a download left on OkHttp's
-                    // default token is one more request the origin sees as a library (AND-101).
+                    // Own client: nothing built outside NetworkModule inherits UserAgentInterceptor (AND-101).
                     val request = Request.Builder()
                         .url(fullUrl)
                         .header("User-Agent", AppUserAgent.forOkHttp(context))
@@ -108,8 +105,6 @@ fun PdfViewer(
 private fun PdfRendererView(file: File) {
     var pdfRenderer by remember { mutableStateOf<PdfRenderer?>(null) }
     var pageCount by remember { mutableStateOf(0) }
-    // One lock shared by the renders and by disposal. Not the renderer itself: it is nulled on the
-    // way out, and a monitor that can disappear is no monitor at all.
     val renderLock = remember { Any() }
 
     DisposableEffect(file) {
@@ -125,13 +120,10 @@ private fun PdfRendererView(file: File) {
         pageCount = renderer?.pageCount ?: 0
 
         onDispose {
-            // Disposal races an in-flight render. Cancelling the page coroutine does not interrupt a
-            // thread already inside the synchronized block below, so without taking the same monitor
-            // close() can run while a page is still open - which throws (AND-144).
+            // Disposal races an in-flight render: take the same monitor, or close() throws while a page is open (AND-144).
             synchronized(renderLock) {
                 runCatching { renderer?.close() }
             }
-            // Runs whichever way close() went, so a failure there cannot leak the descriptor.
             runCatching { fileDescriptor.close() }
         }
     }
@@ -158,16 +150,12 @@ private fun PdfPage(pdfRenderer: PdfRenderer, renderLock: Any, pageIndex: Int) {
             synchronized(renderLock) {
                 try {
                     val page = pdfRenderer.openPage(pageIndex)
-                    // close() in a finally: createBitmap can fail with OutOfMemoryError, which is an
-                    // Error and slips past the catch below. A page left open makes every later
-                    // openPage throw, and turns closing the viewer into a guaranteed crash (AND-144).
+                    // close() in a finally: createBitmap can throw OutOfMemoryError, and a page left open makes later openPage throw (AND-144).
                     val bmp = try {
-                        // Skala 2x untuk kejernihan teks (API 29+ handles memory well)
                         val width = page.width * 2
                         val height = page.height * 2
 
                         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply {
-                            // Bersihkan background dengan warna putih sebelum render
                             eraseColor(android.graphics.Color.WHITE)
                             page.render(this, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         }

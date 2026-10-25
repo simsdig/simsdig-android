@@ -2,13 +2,6 @@ package com.android.core.designsystem.theme
 
 import androidx.compose.ui.unit.dp
 
-// ============================================
-// DESIGN SYSTEM DIMENSIONS - Core Project
-// ============================================
-
-/**
- * Border Radius values from Design System
- */
 object BorderRadius {
     val none = 0.dp
     val xs = 4.dp       // M3 extra small — list thumbnails
@@ -22,9 +15,6 @@ object BorderRadius {
     val full = 9999.dp
 }
 
-/**
- * Elevation values from Design System
- */
 object Elevation {
     val sm = 1.dp
     val md = 3.dp
@@ -32,9 +22,6 @@ object Elevation {
     val xl = 8.dp
 }
 
-/**
- * Spacing values from Design System
- */
 object Spacing {
     val xxxs = 2.dp     // between a row's title and its caption
     val xxs = 4.dp

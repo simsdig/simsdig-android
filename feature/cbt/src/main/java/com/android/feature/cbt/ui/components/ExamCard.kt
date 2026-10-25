@@ -36,15 +36,6 @@ import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.ui.util.ExamDateUtils
 import java.time.LocalDateTime
 
-/**
- * An exam tile in the student's roster list, laid out like the exam schedule pinned outside the
- * office: a date block on the left, the exam itself on the right.
- *
- * The date block is the point. Two exams differ by *when* far more often than by anything else, and
- * a student opening this screen is nearly always asking that question — so the date is set as a
- * numeral the eye can run down the list, not buried in a grey sentence. The block is tinted with
- * the same status color as the card's pill, which lets it double as the legend.
- */
 @Composable
 internal fun ExamCard(
     exam: Exam,
@@ -65,9 +56,6 @@ internal fun ExamCard(
         border = BorderStroke(1.dp, DividerLight),
     ) {
         Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-            // The date block is the accent, rather than a separate rule beside it: one element
-            // instead of two, and the ~15dp it gives back all goes to the text, which is the part
-            // that was running out of room.
             ExamDateColumn(exam = exam, accent = accent)
 
             Column(modifier = Modifier.weight(1f).padding(horizontal = 14.dp, vertical = 14.dp)) {
@@ -96,9 +84,6 @@ internal fun ExamCard(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                // The countdown takes a line of its own rather than sharing the footer with the
-                // status pill: both are longest on exactly the card where both appear, and one of
-                // them getting cut off there would be the worst possible place for it.
                 if (countdown != null) {
                     Spacer(Modifier.height(8.dp))
                     Text(
@@ -125,12 +110,6 @@ internal fun ExamCard(
     }
 }
 
-/**
- * Date as a stack — weekday, day numeral, month — on a tint of the card's status color, which is
- * what makes a bucket recognizable while scrolling. An exam with no window has no date to set, so
- * the block holds its bucket's icon instead of an em dash: same width either way, so the column
- * runs straight down the list.
- */
 @Composable
 private fun ExamDateColumn(exam: Exam, accent: Color, modifier: Modifier = Modifier) {
     val date = exam.openAt ?: exam.dueAt
@@ -183,7 +162,6 @@ private fun ExamDateColumn(exam: Exam, accent: Color, modifier: Modifier = Modif
     }
 }
 
-/** Window, question count and duration on one line — the facts that fit in a glance. */
 private fun Exam.metaLine(): String = listOfNotNull(
     ExamDateUtils.window(openAt, dueAt),
     "$questionCount soal",
@@ -192,11 +170,6 @@ private fun Exam.metaLine(): String = listOfNotNull(
 
 private data class ExamCountdown(val label: String, val color: Color)
 
-/**
- * The one line that changes while the student is looking at the screen: how long until this exam
- * opens, or until the one they still owe closes. Kept to the last 24 hours and to exams they can
- * still act on — anywhere else it would be a number nobody is waiting on.
- */
 private fun Exam.countdown(now: LocalDateTime): ExamCountdown? {
     if (listSection() == ExamListSection.DONE) return null
 
@@ -216,7 +189,6 @@ private fun Exam.countdown(now: LocalDateTime): ExamCountdown? {
     }
 }
 
-/** A "graded paper stamp": the score in a colored badge, echoing [StatusPill]'s treatment. */
 @Composable
 private fun ScoreBadge(score: Int?, modifier: Modifier = Modifier) {
     Text(

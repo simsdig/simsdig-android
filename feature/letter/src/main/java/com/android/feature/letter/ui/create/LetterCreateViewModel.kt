@@ -243,8 +243,7 @@ class LetterCreateViewModel(
 
                     is Resource.Success -> {
                         val uploadUrl = resource.data?.uploadUrl
-                        // Staged key (CR-498) sent back to the letter create/resubmit request so
-                        // the server can promote it — reverses AND-55's previewUrl-only contract.
+                        // The staged key (CR-498), not previewUrl, goes back so the server can promote it.
                         val key = resource.data?.key
                         if (uploadUrl != null && key != null) {
                             val uploadSuccess = uploadFileToUrl(uploadUrl, file, mimeType)
@@ -291,8 +290,6 @@ class LetterCreateViewModel(
                     } else {
                         null
                     }
-                    // The applicant is already the locked first name — offering them here would
-                    // only let the same person be named twice.
                 }.filter { it.value != applicantId }
 
                 _uiState.update {
@@ -307,13 +304,7 @@ class LetterCreateViewModel(
         }
     }
 
-    /**
-     * Reads whoever is signed in — they are the applicant, and the letter's first name.
-     *
-     * A read that fails leaves [LetterCreateUiState.applicant] null: the form then shows no locked
-     * chip and sends only the other names, which the server still accepts (it writes the applicant
-     * in itself).
-     */
+    // A failed read leaves applicant null; the server still adds the applicant itself.
     private suspend fun loadApplicant() {
         getCurrentUserUseCase().collect { resource ->
             if (resource is Resource.Success) {
@@ -365,8 +356,7 @@ class LetterCreateViewModel(
                 )
             }
 
-            // Who the applicant is has to be known before the picker is built — the options are
-            // the candidate list with them taken out of it.
+            // The applicant must be known first: the picker options exclude them.
             loadApplicant()
             getListRecipients()
         }
@@ -530,13 +520,7 @@ class LetterCreateViewModel(
         }
     }
 
-    /**
-     * The names the letter carries, applicant first (CR-741).
-     *
-     * The server strips the applicant's id out of whatever arrives and writes them in front anyway,
-     * so sending them is not what makes the row correct — sending them is what keeps the array the
-     * form validates and the array it submits the same list.
-     */
+    // Applicant first (CR-741); the server re-adds them anyway, this keeps validated and submitted lists equal.
     private fun recipientIdsFor(formState: LetterFormState): List<String> =
         (listOfNotNull(_uiState.value.applicant?.id) + formState.ccList).distinct()
 

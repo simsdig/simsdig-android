@@ -37,8 +37,6 @@ class CourseDetailViewModel(
         started = true
         this.courseId = courseId
         loadHeader()
-        // Both tabs read the same merged classwork (topics + materials + assignments + quizzes), so
-        // all four load up front rather than per-tab.
         loadTopics(force = false)
         loadMaterials(force = false)
         loadAssignments(force = false)
@@ -66,7 +64,6 @@ class CourseDetailViewModel(
         refreshLists()
     }
 
-    /** Pull-to-refresh: reload the header and all three lists from scratch. */
     fun refresh() {
         _uiState.update { it.copy(isRefreshing = true) }
         loadHeader()
@@ -154,7 +151,6 @@ class CourseDetailViewModel(
         }
     }
 
-    /** Also refreshed on the way back from a quiz, so a just-finished attempt flips the row's dot. */
     private fun loadQuizzes(force: Boolean) {
         if (_uiState.value.quizzes.loaded && !force) return
         viewModelScope.launch {

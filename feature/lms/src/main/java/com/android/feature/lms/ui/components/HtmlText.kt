@@ -35,19 +35,9 @@ import com.android.core.question.ui.QuestionRichContent
 import com.android.core.question.ui.RichNode
 
 /**
- * Renders authored HTML — a material body, an assignment's instructions, a submitted answer.
- *
- * These strings come out of the web's rich-text editor, which has an image button and a math button
- * next to the formatting ones, so the markup holds more than text: an `<img>` pointing at storage,
- * and an **empty** `<span data-latex="…">`. A TextView drew neither. `HtmlCompat.fromHtml` has no
- * image getter, so a picture became blank space, and a formula span has no body to print at all —
- * in both cases the page simply lost the thing the teacher put there, with nothing to show that
- * anything was missing.
- *
- * The markup is therefore split into nodes by the shared question parser — the same contract the
- * exam and quiz engines already read — and each kind is drawn by what fits it. Text runs stay on
- * TextView rather than moving to Compose's `AnnotatedString.fromHtml`: a material body is a
- * document, and the platform renderer is the one that keeps its bullets and headings.
+ * Authored HTML holds `<img>` and empty `<span data-latex>` nodes that a TextView drops silently, so
+ * the markup is split by the shared question parser. Text runs stay on TextView: it keeps bullets and
+ * headings, which `AnnotatedString.fromHtml` does not.
  */
 @Composable
 fun HtmlText(
@@ -68,7 +58,6 @@ fun HtmlText(
     }
 }
 
-/** A run of ordinary markup: paragraphs, emphasis, lists, headings. */
 @Composable
 private fun HtmlBlock(html: String) {
     val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
@@ -77,7 +66,6 @@ private fun HtmlBlock(html: String) {
         factory = { context -> TextView(context) },
         update = { tv ->
             tv.setTextColor(textColor)
-            // Larger body + roomier line spacing for comfortable reading of material content.
             tv.textSize = 16f
             tv.setLineSpacing(0f, 1.55f)
             tv.text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
@@ -85,14 +73,7 @@ private fun HtmlBlock(html: String) {
     )
 }
 
-/**
- * An image embedded in the body. It keeps its own aspect ratio across the full width — this is a
- * figure in a document, not a thumbnail, so nothing is cropped to a fixed box.
- *
- * The `src` is resolved before Coil sees it: an editor image can be an absolute CDN URL, a bare
- * object key, or the same-origin `/api/files/…` route a private object is promoted to, and Coil can
- * fetch only the first of those.
- */
+// The src is resolved first: it can be a bare object key or an `/api/files/…` route, which Coil cannot fetch.
 @Composable
 private fun ContentImage(src: String, alt: String?) {
     when (val source = rememberMediaSource(src)) {
@@ -108,14 +89,11 @@ private fun ContentImage(src: String, alt: String?) {
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp)),
             loading = { ImageNotice(text = null, isLoading = true) },
-            // A picture that will not load says so, rather than collapsing to nothing the way the
-            // dropped `<img>` used to.
             error = { ImageNotice(text = alt?.takeIf { it.isNotBlank() } ?: "Gambar gagal dimuat") },
         )
     }
 }
 
-/** Placeholder occupying an image's slot while it loads, or explaining why it never will. */
 @Composable
 private fun ImageNotice(text: String?, isLoading: Boolean = false) {
     Row(
@@ -147,11 +125,7 @@ private fun ImageNotice(text: String?, isLoading: Boolean = false) {
     }
 }
 
-/**
- * A `data-latex` formula. There is no KaTeX pass on Android, so the source is read into Unicode as
- * far as it goes and shown as itself beyond that — legible either way, and never the blank the
- * empty span would otherwise leave behind.
- */
+// No KaTeX on Android: the source is shown as Unicode where possible, raw otherwise.
 @Composable
 private fun FormulaChip(latex: String) {
     val text = remember(latex) { LatexPlainText.render(latex) }

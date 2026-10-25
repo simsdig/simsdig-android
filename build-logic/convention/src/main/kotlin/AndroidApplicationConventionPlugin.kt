@@ -5,10 +5,6 @@ import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.configure
 
-/**
- * `coreapp.android.application` — base convention for the app module.
- * Applies AGP application + Kotlin Android, the shared config, targetSdk, and Kover.
- */
 class AndroidApplicationConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) {
         with(target) {

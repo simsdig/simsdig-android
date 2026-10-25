@@ -2,11 +2,7 @@ package com.android.feature.attendance.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-/**
- * The shared Gson has `serializeNulls` off, so every null here is left out of the body — which is
- * what the server's schema wants: `isOffline`, `occurredAt` and `isClockChanged` are optional, and
- * an explicit `null` would be refused as "not a boolean".
- */
+/** The shared Gson has serializeNulls off; keep optional fields nullable, as an explicit null is refused as "not a boolean". */
 data class AttendancePunchRequestDto(
     @field:SerializedName("slotId") val slotId: String,
     @field:SerializedName("latitude") val latitude: Double? = null,
@@ -52,13 +48,6 @@ data class AttendanceRecordDto(
     @field:SerializedName("missingCheckOut") val missingCheckOut: Boolean? = null,
     @field:SerializedName("workMinutes") val workMinutes: Int? = null,
     @field:SerializedName("note") val note: String? = null,
-    /**
-     * A check-in that found the day already established (CR-612).
-     *
-     * The punch succeeded and deliberately wrote nothing: the arrival was already on record, whether
-     * the phone or the fingerprint machine put it there. Only `/me/check-in` and `/me/check-out` send
-     * this field — `/me/history` rows have nothing to say about it.
-     */
     @field:SerializedName("alreadyPresent") val alreadyPresent: Boolean? = null
 )
 

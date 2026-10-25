@@ -70,9 +70,10 @@
                  check this package against the certificate that signed it; when it matches, the
                  link opens here with no disambiguation dialog.
 
-                 The central host currently lists com.simsdig.app only, so a development or debug
-                 build fails verification and will not receive the callback until its package and
-                 certificate are added there (repo akhmadqasim/simsdig-core).
+                 The central host (repo akhmadqasim/simsdig-core) lists com.simsdig.app with the
+                 release certificate, and com.simsdig.app.dev with, among others, the shared debug
+                 key every debug build is signed with (app/debug-shared.jks, SG-296). A build signed
+                 by an unlisted key fails verification and never receives the callback.
             -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

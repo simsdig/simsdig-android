@@ -4,15 +4,6 @@ import com.android.feature.achievement.domain.model.AchievementLevel
 import com.android.feature.achievement.domain.model.AchievementType
 import com.android.feature.achievement.domain.model.ParticipantType
 
-/**
- * Immutable holder of the public callbacks the stateless [AchievementCreateContent] invokes. Keeping
- * the (action-heavy) create form's lambdas in one previewable data class — instead of threading many
- * parameters — is the blueprint-recommended pattern for form screens (mirrors profile's
- * `EditProfileActions`). Each member maps 1:1 to a public function on [AchievementCreateViewModel].
- *
- * The file/photo picker launchers live in the stateful [AchievementCreateScreen], so the pick
- * triggers ([onPickPhoto] / [onPickAttachment]) are supplied to the content separately.
- */
 data class AchievementCreateActions(
     val onUpdateParticipantType: (ParticipantType) -> Unit,
     val onUpdateMembers: (List<String>) -> Unit,

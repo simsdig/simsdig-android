@@ -56,6 +56,7 @@ import com.android.core.designsystem.theme.Warning
 import com.android.feature.lms.domain.model.AssignmentDetail
 import com.android.feature.lms.domain.model.SubmissionFileType
 import com.android.feature.lms.domain.model.SubmissionStatus
+import com.android.feature.lms.ui.components.CourseGroupSection
 import com.android.feature.lms.ui.components.HtmlText
 import com.android.feature.lms.ui.components.LmsAttachmentList
 import com.android.feature.lms.ui.components.LmsAttachmentStyle
@@ -176,6 +177,7 @@ private fun AssignmentBody(
         AssignmentHeaderCard(
             title = assignment.title,
             dueDate = assignment.dueDate,
+            isOverdue = assignment.isOverdue,
             points = assignment.points,
             status = assignment.submission?.status ?: SubmissionStatus.NOT_SUBMITTED,
         )
@@ -199,7 +201,15 @@ private fun AssignmentBody(
             EmptyAssignmentNote()
         }
 
-        SectionContainer(title = "Pekerjaan Saya") {
+        if (uiState.showsGroupSection) {
+            CourseGroupSection(
+                group = uiState.group,
+                note = "Semua anggota mengerjakan, mengumpulkan dan menerima nilai yang sama.",
+                notInGroupText = "Kamu belum masuk kelompok, jadi tugas ini kamu kerjakan sendiri.",
+            )
+        }
+
+        SectionContainer(title = uiState.workSectionTitle) {
             val submission = assignment.submission
             val status = submission?.status ?: SubmissionStatus.NOT_SUBMITTED
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -217,7 +227,8 @@ private fun AssignmentBody(
             submission?.submittedAt?.takeIf { it.isNotBlank() }?.let {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "Dikumpulkan pada ${formatDate(it)}",
+                    text = "Dikumpulkan pada ${formatDate(it)}" +
+                        (submission?.submittedByName?.let { name -> " oleh $name" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -244,15 +255,11 @@ private fun AssignmentBody(
     }
 }
 
-/**
- * Identity header for a Tugas: an accent icon tile, an eyebrow label, the title, an urgency-tinted
- * due date + points meta row, and a status pill — mirrors `MaterialHeaderCard`'s card language so
- * the two detail screens read as one family (Tugas was previously left in a flatter, older style).
- */
 @Composable
 private fun AssignmentHeaderCard(
     title: String,
     dueDate: String?,
+    isOverdue: Boolean,
     points: Int?,
     status: SubmissionStatus,
 ) {
@@ -299,7 +306,7 @@ private fun AssignmentHeaderCard(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val (deadlineText, deadlineColor, deadlineUrgent) = deadlineMeta(dueDate)
+                val (deadlineText, deadlineColor, deadlineUrgent) = deadlineMeta(dueDate, isOverdue)
                 MetaItem(Icons.Filled.Schedule, deadlineText, deadlineColor, emphasize = deadlineUrgent)
                 points?.let { MetaItem(Icons.Filled.Star, "$it poin") }
             }
@@ -360,7 +367,6 @@ private fun StatusPill(status: SubmissionStatus) {
     }
 }
 
-/** The teacher's note on a graded or returned submission — the student's only reply channel here. */
 @Composable
 private fun TeacherFeedback(feedback: String) {
     Surface(
@@ -387,15 +393,16 @@ private fun TeacherFeedback(feedback: String) {
 
 private data class DeadlineMeta(val text: String, val color: Color, val urgent: Boolean)
 
-/** Due-date reading: overdue red, today/tomorrow amber, a few days out neutral, then an absolute date. */
+// "Terlambat" only when [isOverdue] agrees: a reopened returned submission shows its plain date.
 @Composable
-private fun deadlineMeta(rawDueDate: String?): DeadlineMeta {
+private fun deadlineMeta(rawDueDate: String?, isOverdue: Boolean): DeadlineMeta {
     val neutral = MaterialTheme.colorScheme.onSurfaceVariant
     val raw = rawDueDate?.takeIf { it.isNotBlank() } ?: return DeadlineMeta("Tanpa tenggat", neutral, false)
     val due = parseLocalDate(raw) ?: return DeadlineMeta("Tenggat ${formatDate(raw)}", neutral, false)
     val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.now(), due)
     return when {
-        days < 0 -> DeadlineMeta("Terlambat", Error, true)
+        days < 0 && isOverdue -> DeadlineMeta("Terlambat", Error, true)
+        days < 0 -> DeadlineMeta("Tenggat ${formatDate(raw)}", neutral, false)
         days == 0L -> DeadlineMeta("Tenggat hari ini", Warning, true)
         days == 1L -> DeadlineMeta("Tenggat besok", Warning, true)
         else -> DeadlineMeta("Tenggat ${formatDate(raw)}", neutral, false)

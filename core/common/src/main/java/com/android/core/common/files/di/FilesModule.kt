@@ -8,11 +8,7 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
 
-/**
- * Shared private-file wiring. Reuses the redirect-less Retrofit built by :core:network via the
- * runtime qualifier `named("privateFileRetrofit")` — the default `named("retrofit")` follows the
- * `307`, which is exactly what this resolver must not do.
- */
+/** Uses the redirect-less `named("privateFileRetrofit")`: the default client follows the 307, which this resolver must not do. */
 val filesModule = module {
     single {
         get<Retrofit>(qualifier = named("privateFileRetrofit")).create(PrivateFileApiService::class.java)

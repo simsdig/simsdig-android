@@ -24,7 +24,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-/** Friendly, consistent empty state used across the Direktori Pengguna screens. */
 @Composable
 fun DirectoryEmptyState(
     icon: ImageVector,
@@ -73,7 +72,6 @@ fun DirectoryEmptyState(
     }
 }
 
-/** Friendly error state with a retry affordance. */
 @Composable
 fun DirectoryErrorState(
     message: String,

@@ -4,7 +4,8 @@ import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceRecord
 import com.android.feature.attendance.ui.badge
 import com.android.feature.attendance.ui.components.StatusBadgeUi
-import com.android.feature.attendance.ui.components.TimelineRowUi
+import com.android.feature.attendance.util.export.AttendanceExportFormat
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -14,35 +15,57 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 data class AttendanceHistoryUiState(
-    /** The month on screen, picked in Figma "History (month picker)". */
     val month: YearMonth = YearMonth.now(),
-    /** Every row of [month], newest first. The filter narrows what is shown, not what is loaded. */
     val records: List<AttendanceRecord> = emptyList(),
-    /** Figma "History (filter)": one status, or null for "Semua". */
     val filter: AttendanceOutcome? = null,
     val isLoading: Boolean = false,
     val error: String? = null,
-    /**
-     * The school's timezone, so a punch reads the same here as on the attendance screen. Null until
-     * config lands (or if it fails), and the formatter falls back to the device's zone.
-     */
-    val timeZoneId: String? = null
+    val timeZoneId: String? = null,
+    val today: String? = null,
+    val owesToday: Boolean = false,
+    val export: ExportProgressUi? = null,
+    val exportError: String? = null
 ) {
     val rows: List<HistoryRowUi>
-        get() = records
-            .filter { filter == null || it.outcome == filter }
-            .map { it.toRowUi(timeZoneId) }
+        get() {
+            val loaded = records
+                .filter { filter == null || it.outcome == filter }
+                .map { it.toRowUi(timeZoneId) }
+            return listOfNotNull(todayRow) + loaded
+        }
 
-    /** Figma "History (empty)", in its own words. */
+    private val todayRow: HistoryRowUi?
+        get() {
+            val date = today ?: return null
+            if (filter != null || !owesToday || records.any { it.date == date }) return null
+            val day = runCatching { LocalDate.parse(date) }.getOrNull() ?: return null
+            if (YearMonth.from(day) != month) return null
+            return HistoryRowUi(
+                date = date,
+                title = day.format(DAY_TITLE),
+                subtitle = NO_VALUE,
+                badge = AttendanceOutcome.PENDING.badge(),
+                isOpenable = false
+            )
+        }
+
+    val isFiltered: Boolean
+        get() = filter != null
+
+    val isExporting: Boolean
+        get() = export != null
+
+    val monthLabel: String
+        get() = month.format(MONTH_YEAR)
+
     val emptyMessage: String
         get() {
-            val period = month.format(MONTH_YEAR)
+            val period = monthLabel
             return filter?.let { "Tidak ada status “${it.label}” pada bulan $period." }
                 ?: "Tidak ada presensi pada bulan $period."
         }
 
     companion object {
-        /** The statuses Figma "History (filter)" lists, in its order, after "Semua". */
         val FILTERS = listOf(
             AttendanceOutcome.PRESENT,
             AttendanceOutcome.OFFICIAL_DUTY,
@@ -55,16 +78,17 @@ data class AttendanceHistoryUiState(
     }
 }
 
-/** One row of the Figma "Card / History". */
+data class ExportProgressUi(val format: AttendanceExportFormat, val progress: Float)
+
+sealed interface AttendanceHistoryEffect {
+    data class Share(val file: File, val format: AttendanceExportFormat) : AttendanceHistoryEffect
+}
+
 data class HistoryRowUi(
-    /** `yyyy-MM-dd`, what the detail page is opened with. */
     val date: String,
-    /** "Senin, 21 September". */
     val title: String,
-    /** "07.14 – 15.30", "07.32 – 11.30 · Telat 32 menit", or "–". */
     val subtitle: String,
     val badge: StatusBadgeUi,
-    /** A day still running with nothing on it has nothing to open. */
     val isOpenable: Boolean
 )
 
@@ -79,18 +103,16 @@ internal fun AttendanceRecord.toRowUi(zoneId: String?): HistoryRowUi {
     val zone = zoneId.asZoneId()
     val arrival = checkInAt?.displayTime(zone)
     val departure = checkOutAt?.displayTime(zone)
-    val span = when {
-        arrival != null && departure != null -> "$arrival – $departure"
-        arrival != null -> arrival
-        // The timeline's own placeholder, so the missing arrival reads as a time that is not there.
-        departure != null -> "${TimelineRowUi.EMPTY_TIME} – $departure"
-        else -> NO_VALUE
+    val subtitle = if (arrival == null && departure == null) {
+        NO_VALUE
+    } else {
+        val times = "${arrival ?: NO_VALUE} – ${departure ?: NO_VALUE}"
+        if (isLate && lateMinutes > 0) "$times · Telat $lateMinutes menit" else times
     }
-    val late = if (isLate && lateMinutes > 0 && arrival != null) " · Telat $lateMinutes menit" else ""
     return HistoryRowUi(
         date = date,
         title = runCatching { LocalDate.parse(date).format(DAY_TITLE) }.getOrDefault(date),
-        subtitle = span + late,
+        subtitle = subtitle,
         badge = outcome.badge(),
         isOpenable = outcome != AttendanceOutcome.PENDING
     )
@@ -99,7 +121,6 @@ internal fun AttendanceRecord.toRowUi(zoneId: String?): HistoryRowUi {
 internal fun String?.asZoneId(): ZoneId =
     this?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
 
-/** An ISO stamp as "HH.mm" in [zone]. */
 internal fun String.displayTime(zone: ZoneId): String? = runCatching {
     OffsetDateTime.parse(this).atZoneSameInstant(zone)
 }.recoverCatching {

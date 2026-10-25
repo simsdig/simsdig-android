@@ -8,31 +8,8 @@ import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import java.time.ZonedDateTime
 
-/**
- * Today as Presensi draws it offline when the saved `/me/config` answer is from another day (KB
- * SG-A-12 rules 99, 100 and 103): the saved week says which windows today's weekday has, and the saved
- * holidays whether today is off.
- *
- * Everything else — the zones, what may be filed, the clock the answer arrived on — is the saved
- * config's, since none of it changes with the day. The day's slot is built the way `/me/config`
- * builds it (Core `attendanceSelfService.getConfig`): no slot on a holiday or a weekday with no
- * schedule, otherwise the group's slot on the schedule in force.
- *
- * The slot's `state` is the one piece `/me/config` decides on the server. Offline nobody can ask, so
- * it is worked out here with the server's own rules ([stateOf] mirrors Core's `resolveSlotState`,
- * [scheduleForNow] its namesake), from the windows and the punches still waiting in the queue. It
- * only decides which button the screen offers: a punch tapped from it is queued, replayed with the
- * time it was tapped, and judged by the server (KB SG-A-12 rules 85 and 86).
- */
 object OfflineDay {
 
-    /**
-     * @param saved the last `/me/config` answer, of another day.
-     * @param week the last `/me/schedule` answer.
-     * @param now this moment in the school's time zone — the saved config's (KB SG-A-12 rule 73).
-     * @param queuedCheckInMinute the minute of day today's queued check-in was tapped, or null.
-     * @param hasQueuedCheckOut whether today's check-out is queued too.
-     */
     fun config(
         saved: AttendanceConfig,
         week: AttendanceWeek,
@@ -49,8 +26,6 @@ object OfflineDay {
 
         val nowMinute = now.toLocalTime().let { it.hour * 60 + it.minute }
         val inForce = scheduleForNow(schedules, queuedCheckInMinute, nowMinute)
-        // The slot the saved answer had for this group keeps its code and label; a group that changed
-        // since is named as the server names it.
         val known = saved.slots.firstOrNull { it.groupId == groupId || it.slotId == groupId }
         val slot = AttendanceSlot(
             slotId = groupId,
@@ -78,10 +53,6 @@ object OfflineDay {
         return saved.copy(holiday = null, slots = listOf(slot))
     }
 
-    /**
-     * The schedule the screen shows now: the one the first tap fell in, else the one whose range
-     * holds the minute, else the next to open, else the last of the day — Core's `scheduleForNow`.
-     */
     internal fun scheduleForNow(
         schedules: List<AttendanceSchedule>,
         firstTapMinute: Int?,
@@ -93,7 +64,6 @@ object OfflineDay {
             ?: schedules.last()
     }
 
-    /** The schedule whose punch range holds [minute]: check-in open to its closing minute, both included. */
     private fun scheduleAt(schedules: List<AttendanceSchedule>, minute: Int): AttendanceSchedule? =
         schedules.firstOrNull { schedule ->
             val opens = schedule.window.checkInOpenAt.minutes() ?: return@firstOrNull false
@@ -101,7 +71,6 @@ object OfflineDay {
             minute in opens..closes
         }
 
-    /** The check-out close when a check-out is owed, else the check-in close (Core `closingMinutes`). */
     private fun closingMinute(schedule: AttendanceSchedule): Int? {
         val window = schedule.window
         return if (schedule.requiresCheckOut) {
@@ -111,7 +80,7 @@ object OfflineDay {
         }
     }
 
-    /** Core's `resolveSlotState`, on what the phone knows offline. */
+    // Mirrors Core's resolveSlotState; must stay in step with it, as offline nobody can ask the server.
     internal fun stateOf(
         schedule: AttendanceSchedule,
         checkedIn: Boolean,
@@ -139,10 +108,8 @@ object OfflineDay {
         return SlotState.CHECK_IN
     }
 
-    /** [time] ("HH:mm") as minutes since midnight, or null when it is missing or does not read as a time. */
     internal fun minutesOf(time: String?): Int? = time.minutes()
 
-    /** "HH:mm" as minutes since midnight, or null when it is missing or does not read as a time. */
     private fun String?.minutes(): Int? {
         val parts = this?.split(':')?.takeIf { it.size == 2 } ?: return null
         val hours = parts[0].toIntOrNull()?.takeIf { it in 0..23 } ?: return null

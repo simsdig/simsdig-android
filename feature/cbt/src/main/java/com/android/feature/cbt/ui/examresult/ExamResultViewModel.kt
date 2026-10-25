@@ -11,13 +11,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * Loads the submitted attempt (AND-54) via the same [GetExamAttemptUseCase] the runner uses — the
- * server already strips `isCorrect`/`earnedPoints`/`feedback` for a student until GRADED+showResults,
- * this just renders whatever it sends. `showResults`/`showPoints`/`passingScore` live on the exam
- * itself, not the attempt, so they're fetched independently via [GetExamDetailUseCase] — same
- * two-fetch shape as `ExamRunnerViewModel.start()`'s attempt+cameraMode split.
- */
 class ExamResultViewModel(
     private val getExamAttempt: GetExamAttemptUseCase,
     private val getExamDetail: GetExamDetailUseCase,
@@ -41,14 +34,11 @@ class ExamResultViewModel(
     }
 
     fun retry() {
-        // A reset attempt was deleted server-side (AND-96) — refetching can only 404 again.
         if (_uiState.value.attemptUnreachable) return
         loadExamConfig()
         loadAttempt()
     }
 
-    /** Independent of [loadAttempt] — a failure here just leaves showResults/showPoints at their
-     *  safe-default false, which reads as "results withheld" instead of breaking the screen. */
     private fun loadExamConfig() {
         viewModelScope.launch {
             getExamDetail(examId).collect { result ->

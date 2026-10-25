@@ -9,10 +9,8 @@ object RoomBookingRoutes {
     fun create(roomId: String) = "room-booking/create/$roomId"
 
     /**
-     * [androidx.navigation.NavBackStackEntry.savedStateHandle] key the create screen sets (on its
-     * *previous* — i.e. the list screen's — entry) right before popping back after a successful
-     * booking, so the list screen knows to land on the "Peminjaman Saya" tab instead of whichever
-     * tab was showing before.
+     * Key the create screen sets on the list entry before popping back, so the list lands on
+     * "Peminjaman Saya".
      */
     const val RESULT_SHOW_MY_BOOKINGS = "roomBooking_showMyBookings"
 }

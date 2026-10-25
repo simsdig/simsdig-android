@@ -3,13 +3,11 @@ package com.android.feature.calendar.domain.model
 import java.time.LocalDate
 import java.time.YearMonth
 
-/*
- * Turning ranges into dates. The server answers every entry that overlaps the asked range, so a
- * Libur from 21 December to 2 January arrives with both months and has to mark each of its dates
- * in whichever month is on screen.
+/**
+ * The server answers every entry overlapping the range, so a Libur spanning two months must mark its
+ * dates in whichever month is on screen.
  */
 
-/** The kinds present on each date of [month], for the grid's dots. A date with no entry is absent. */
 fun kindsByDate(entries: List<CalendarEntry>, month: YearMonth): Map<LocalDate, Set<EntryKind>> {
     val first = month.atDay(1)
     val last = month.atEndOfMonth()
@@ -25,9 +23,5 @@ fun kindsByDate(entries: List<CalendarEntry>, month: YearMonth): Map<LocalDate, 
     return kinds
 }
 
-/**
- * The entries covering [date], in the order the server sent them (by start date, then creation),
- * which is the order the list under the month shows.
- */
 fun entriesOn(entries: List<CalendarEntry>, date: LocalDate): List<CalendarEntry> =
     entries.filter { it.covers(date) }

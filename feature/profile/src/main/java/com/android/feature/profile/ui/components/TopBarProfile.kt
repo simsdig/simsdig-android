@@ -16,10 +16,7 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.feature.profile.R
 
-/**
- * Blue header for the profile tab. [ProfileHeader] extends the same [Primary] fill downwards so its
- * card can overlap the boundary seamlessly — keep the two container colors in sync.
- */
+/** [ProfileHeader] extends this Primary fill so its card overlaps seamlessly: keep the two colors in sync. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TopBarProfile(

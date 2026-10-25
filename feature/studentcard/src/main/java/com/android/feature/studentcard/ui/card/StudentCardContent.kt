@@ -39,18 +39,8 @@ import com.android.feature.studentcard.ui.card.components.CardBlockerCard
 import com.android.feature.studentcard.ui.card.components.CardPreview
 import com.android.feature.studentcard.ui.card.components.CardStatusBadge
 
-/** Inset the page keeps from the screen edge. Kept small: the card is what the width is for. */
 private val CONTENT_INSET = 16.dp
 
-/**
- * Stateless body of the Kartu Pelajar screen.
- *
- * One rule shapes it: there is always something here. Either the card, or the exact reasons there is
- * none — never a spinner that ends in nothing, and never a bare error. That is also why the tile on
- * Beranda is never disabled for a student: an incomplete profile is something this screen *answers*,
- * with the server's own list of what is missing and the way to go and fill it in. A greyed-out tile
- * would have thrown that answer away and left the student with nowhere to ask.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudentCardContent(
@@ -127,9 +117,6 @@ fun StudentCardContent(
                 )
             }
 
-            // The refusal comes first when there is one. It answers the question the reader is
-            // actually asking — why am I not looking at my card — and the checklist under it is the
-            // detail behind that answer.
             uiState.refusal?.let { refusal ->
                 ReasonCard(message = refusal.message)
             }
@@ -164,7 +151,6 @@ fun StudentCardContent(
     }
 }
 
-/** A refusal, shown as the sentence the server wrote. */
 @Composable
 private fun ReasonCard(message: String, modifier: Modifier = Modifier) {
     Column(

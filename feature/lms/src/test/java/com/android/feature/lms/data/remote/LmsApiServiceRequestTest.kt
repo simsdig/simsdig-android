@@ -1,11 +1,13 @@
 package com.android.feature.lms.data.remote
 
+import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.question.data.QuestionMappers
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
 import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
 import com.android.feature.lms.data.remote.dto.QuizAnswerSaveDto
 import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
+import com.android.feature.lms.data.remote.dto.QuizStartRequestDto
 import com.android.feature.lms.data.remote.dto.UpdateSubmissionRequestDto
 import com.google.gson.JsonParser
 import okhttp3.Interceptor
@@ -221,15 +223,36 @@ class LmsApiServiceRequestTest {
         assertEquals("https://example.test/api/submission-attachments/attachment-1", request.url.toString())
     }
 
-    /** Both quiz-attempt POSTs declare no requestBody, unlike the assignment one above (AND-81). */
+    /**
+     * A start always names its surface (SG-253): a strict quiz refuses one that does not, and a loose
+     * quiz ignores it. The code goes only when one was entered — a null is left out, not sent.
+     */
     @Test
-    fun `startQuizAttempt and submitQuizAttempt stay bodiless`() = runTest {
-        val startCapture = CapturingInterceptor()
-        serviceWith(startCapture).startQuizAttempt("quiz-1")
-        val start = requireNotNull(startCapture.request)
-        assertEquals("POST", start.method)
-        assertEquals("https://example.test/api/quizzes/quiz-1/attempts", start.url.toString())
-        assertEquals(0L, start.body?.contentLength())
+    fun `startQuizAttempt names the mobile surface and sends the code only when given`() = runTest {
+        val plainCapture = CapturingInterceptor()
+        serviceWith(plainCapture).startQuizAttempt("quiz-1", QuizStartRequestDto())
+        val plain = requireNotNull(plainCapture.request)
+        assertEquals("POST", plain.method)
+        assertEquals("https://example.test/api/quizzes/quiz-1/attempts", plain.url.toString())
+        assertEquals("""{"surface":"MOBILE"}""", plain.bodyAsString())
+
+        val codeCapture = CapturingInterceptor()
+        serviceWith(codeCapture).startQuizAttempt("quiz-1", QuizStartRequestDto(passcode = "ABCDEF"))
+        assertEquals(
+            """{"surface":"MOBILE","passcode":"ABCDEF"}""",
+            requireNotNull(codeCapture.request).bodyAsString(),
+        )
+    }
+
+    /** Submit declares no requestBody (AND-81); the app-switch report carries only its reportId (SG-307). */
+    @Test
+    fun `submitQuizAttempt stays bodiless and reportQuizAppSwitch sends only its reportId`() = runTest {
+        val switchCapture = CapturingInterceptor()
+        serviceWith(switchCapture).reportQuizAppSwitch("attempt-1", AppSwitchReportBody("report-1"))
+        val switch = requireNotNull(switchCapture.request)
+        assertEquals("POST", switch.method)
+        assertEquals("https://example.test/api/quiz-attempts/attempt-1/app-switch", switch.url.toString())
+        assertEquals("""{"reportId":"report-1"}""", switch.bodyAsString())
 
         val submitCapture = CapturingInterceptor()
         serviceWith(submitCapture).submitQuizAttempt("attempt-1")

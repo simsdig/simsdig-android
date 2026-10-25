@@ -157,9 +157,8 @@ fun RoomBookingCreateContent(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // Booking window: today .. one year ahead (matches the API's 1-year limit). The
-                // range can span more than one day — end date only needs to be on/after start —
-                // and each of its days is submitted as its own booking for the same clock window.
+                // Today .. one year ahead (the API's 1-year limit); each day of the range is its own
+                // booking.
                 val today = remember { LocalDate.now() }
                 val maxDate = remember(today) { today.plusYears(1) }
                 val todayMillis = remember(today) {
@@ -254,8 +253,6 @@ fun RoomBookingCreateContent(
                     )
                 }
 
-                // Spells out what a multi-day range actually submits, so the separate rows that
-                // show up afterwards in "Peminjaman Saya" aren't a surprise.
                 if (dayCount > 1 && uiState.startTime.isNotBlank() && uiState.endTime.isNotBlank()) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(

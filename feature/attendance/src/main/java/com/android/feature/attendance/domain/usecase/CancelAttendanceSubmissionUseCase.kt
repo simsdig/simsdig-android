@@ -5,7 +5,6 @@ import com.android.feature.attendance.domain.repository.AttendanceRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/** Withdraws the caller's own submission on one date that has not passed yet. */
 class CancelAttendanceSubmissionUseCase(
     private val attendanceRepository: AttendanceRepository
 ) {

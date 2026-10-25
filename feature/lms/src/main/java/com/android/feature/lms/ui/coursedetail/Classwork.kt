@@ -3,15 +3,9 @@ package com.android.feature.lms.ui.coursedetail
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.Quiz
-import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.SubmissionStatus
 import com.android.feature.lms.domain.model.Topic
 
-/**
- * One entry in a topic's classwork list — a material, an assignment or a quiz, merged so the
- * Pembelajaran tab can render one topic-grouped list instead of separate Materi/Tugas/Kuis tabs
- * (mirrors iOS's `CourseDetailModel.sections`).
- */
 sealed interface ClassworkItem {
     val id: String
     val topicId: String?
@@ -33,7 +27,7 @@ sealed interface ClassworkItem {
         override val order get() = assignment.order
         override val title get() = assignment.title
 
-        // "Done" means the student has turned something in — a DRAFT is still outstanding.
+        // A DRAFT is still outstanding.
         override val isCompleted
             get() = assignment.status != SubmissionStatus.NOT_SUBMITTED && assignment.status != SubmissionStatus.DRAFT
     }
@@ -44,14 +38,12 @@ sealed interface ClassworkItem {
         override val order get() = quiz.order
         override val title get() = quiz.title
 
-        // "Done" means an attempt was actually handed in — an IN_PROGRESS one is still outstanding,
-        // exactly as a DRAFT submission is for an assignment.
+        // IN_PROGRESS is still outstanding; LOCKED counts as handed in.
         override val isCompleted
-            get() = quiz.myLastAttempt?.status?.let { it != QuizAttemptStatus.IN_PROGRESS } == true
+            get() = quiz.myLastAttempt?.status?.isHandedIn == true
     }
 }
 
-/** A rendered classwork section: a topic (or the ungrouped "#" feed) plus its order-sorted items. */
 data class ClassworkSection(
     val id: String,
     val title: String,
@@ -60,15 +52,7 @@ data class ClassworkSection(
     val completedCount: Int get() = items.count { it.isCompleted }
 }
 
-/**
- * Merge materials + assignments + quizzes into topic-grouped, order-sorted sections — mirrors iOS's
- * `CourseDetailModel.sections`. `order` is scoped per group (per topic, or per ungrouped feed), not a
- * single course-wide sequence (confirmed against the backend), so items are only ever sorted within
- * the group they already belong to.
- *
- * [quizzes] defaults to empty so a caller that has no quiz list yet (or is still loading it) renders
- * the rest of the feed rather than nothing.
- */
+// `order` is scoped per topic (or per ungrouped feed), not course-wide: sort only within a group.
 fun buildClassworkSections(
     topics: List<Topic>,
     materials: List<Material>,

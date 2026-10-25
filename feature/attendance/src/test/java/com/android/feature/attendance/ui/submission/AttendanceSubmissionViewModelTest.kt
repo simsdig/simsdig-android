@@ -129,6 +129,46 @@ class AttendanceSubmissionViewModelTest {
         assertEquals(listOf(AttendanceOutcome.EXCUSED, AttendanceOutcome.SICK), state.statuses.map { it.status })
     }
 
+    /** iOS opens the sheet ready to send: the first status on offer, from today to today. */
+    @Test
+    fun `the form opens on the first status and today`() = runTest {
+        val state = started().uiState.value
+
+        assertEquals(AttendanceOutcome.EXCUSED, state.selectedStatus)
+        assertEquals(TODAY, state.fromDate)
+        assertEquals(TODAY, state.toDate)
+        // No error greets the reader: the missing attachment is said once Kirim is tapped.
+        assertNull(state.evidenceError)
+        assertTrue(state.canSubmit)
+    }
+
+    @Test
+    fun `a PDF is kept as it was picked and staged as a PDF`() = runTest {
+        val vm = started()
+        val pdf = "%PDF-1.4".toByteArray()
+        prepareEvidence = { error("A PDF is never re-encoded") }
+
+        vm.onEvidenceSelected(mockk<Uri>(), pdf, "application/pdf")
+        assertTrue(vm.uiState.value.isEvidencePdf)
+        vm.submit()
+        settleUntil { !vm.uiState.value.isSubmitting && repository.submitRequests.isNotEmpty() }
+
+        val staged = uploadRepository.requests.single()
+        assertEquals("application/pdf", staged.fileType)
+        assertTrue(staged.fileName, staged.fileName.orEmpty().endsWith(".pdf"))
+        assertEquals(pdf.size.toLong(), staged.fileSize)
+    }
+
+    @Test
+    fun `a PDF over 10 MB is not taken`() = runTest {
+        val vm = started()
+
+        vm.onEvidenceSelected(mockk<Uri>(), ByteArray(10 * 1024 * 1024 + 1), "application/pdf")
+
+        assertFalse(vm.uiState.value.hasEvidence)
+        assertEquals("PDF terlalu besar. Maksimal 10 MB.", vm.uiState.value.evidenceError)
+    }
+
     @Test
     fun `a config that fails to load is said in place, and a retry loads it`() = runTest {
         var fail = true
@@ -197,7 +237,8 @@ class AttendanceSubmissionViewModelTest {
 
         vm.onFromDateChanged("2026-07-30")
 
-        assertEquals("", vm.uiState.value.fromDate)
+        // The form keeps the school's today it opened on.
+        assertEquals("2026-07-31", vm.uiState.value.fromDate)
         assertTrue(vm.uiState.value.dateError!!.contains("sudah lewat"))
     }
 
@@ -210,7 +251,7 @@ class AttendanceSubmissionViewModelTest {
         vm.onToDateChanged("2026-08-02")
 
         assertEquals("2026-08-04", vm.uiState.value.toDate)
-        assertEquals("Tanggal akhir tidak boleh sebelum tanggal mulai.", vm.uiState.value.dateError)
+        assertEquals("Tanggal selesai tidak boleh sebelum tanggal mulai.", vm.uiState.value.dateError)
     }
 
     @Test
@@ -277,7 +318,7 @@ class AttendanceSubmissionViewModelTest {
         vm.submit()
         settle()
 
-        assertEquals("Foto bukti wajib untuk Sakit.", vm.uiState.value.evidenceError)
+        assertEquals("Lampiran wajib untuk Sakit.", vm.uiState.value.evidenceError)
         assertTrue(repository.submitRequests.isEmpty())
     }
 
@@ -313,8 +354,9 @@ class AttendanceSubmissionViewModelTest {
         val toast = effects.toasts().last()
         assertEquals(ToastType.SUCCESS, toast.type)
         assertTrue(toast.message, toast.message.startsWith("Sakit tercatat untuk 3 hari"))
-        // The form is cleared for the next one, and the list is read again.
-        assertNull(vm.uiState.value.selectedStatus)
+        // The form is back to how it opened for the next one, and the list is read again.
+        assertEquals(vm.uiState.value.statuses.first().status, vm.uiState.value.selectedStatus)
+        assertEquals("2026-07-31", vm.uiState.value.fromDate)
         assertFalse(vm.uiState.value.hasEvidence)
         assertEquals(2, repository.historyQueries.size)
     }

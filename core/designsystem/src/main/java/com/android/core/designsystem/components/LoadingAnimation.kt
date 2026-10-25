@@ -24,7 +24,6 @@ fun LoadingAnimation(
         LottieCompositionSpec.RawRes(R.raw.loading_animation)
     )
 
-    // Fade out animation
     val fadeOutAlpha by animateFloatAsState(
         targetValue = if (shouldFadeOut) 0f else 1f,
         animationSpec = tween(durationMillis = 500),

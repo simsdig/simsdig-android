@@ -10,7 +10,6 @@ import com.android.feature.directory.ui.detail.DirectoryDetailScreen
 import com.android.feature.directory.ui.edit.DirectoryEditScreen
 import com.android.feature.directory.ui.list.DirectoryListScreen
 
-/** Transitions are inherited from the outer NavHost (see :app NavigationGraph). */
 fun NavGraphBuilder.directoryNavGraph(navController: NavController) {
     composable(
         route = DirectoryRoutes.LIST,

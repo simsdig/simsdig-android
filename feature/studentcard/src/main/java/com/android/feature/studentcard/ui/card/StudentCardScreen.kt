@@ -14,10 +14,6 @@ import com.android.feature.studentcard.util.StudentCardExporter
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * Stateful half of the Kartu Pelajar screen: collects the state, runs the effects, and owns the one
- * thing the ViewModel cannot — handing the saved file to another app.
- */
 @Composable
 fun StudentCardScreen(
     navController: NavController,
@@ -34,10 +30,6 @@ fun StudentCardScreen(
                     navController.popBackStack()
 
                 is StudentCardEffect.NavigateToEditProfile -> {
-                    // Leave first, rather than stacking the form on top of the card. The card is
-                    // never cached and is only re-read when the screen is entered, so a card left
-                    // underneath would still be showing the old list of missing fields when the
-                    // student came back from filling them in.
                     navController.popBackStack()
                     navController.navigate(StudentCardRoutes.EXTERNAL_PROFILE_EDIT) {
                         launchSingleTop = true
@@ -45,9 +37,6 @@ fun StudentCardScreen(
                 }
 
                 is StudentCardEffect.CardSaved -> {
-                    // The file is already in Downloads at this point, so a phone with no PDF reader
-                    // is not a failure — it just means the student opens it from their file manager
-                    // instead. Saying so beats an "opening failed" they cannot act on.
                     val opened = StudentCardExporter.open(context, effect.uri, effect.mimeType)
                     ToastManager.showToast(
                         message = if (opened) {

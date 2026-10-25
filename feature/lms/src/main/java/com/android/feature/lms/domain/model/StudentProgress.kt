@@ -1,6 +1,5 @@
 package com.android.feature.lms.domain.model
 
-/** Minimal student identity, shared by the Progres and Nilai tabs. */
 data class MemberRef(
     val id: String,
     val name: String,
@@ -19,10 +18,10 @@ data class StudentProgress(
     val materialsCompleted: Int = 0,
     val quizzesCompleted: Int = 0,
     val assignmentsSubmitted: Int = 0,
-    val progress: Int = 0, // 0..100, server-computed
+    val progress: Int = 0,
 )
 
-/** GET /courses/{id}/progress result. Named "Report" to avoid clashing with the student progress-bar composable. */
+// Named "Report" to avoid clashing with the student progress-bar composable.
 data class CourseProgressReport(
     val totals: ProgressTotals = ProgressTotals(),
     val rows: List<StudentProgress> = emptyList(),

@@ -26,7 +26,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.BorderRadius
 
-/** Back button on teacher drill-down app bars (Ringkasan, Detail Kelas) — plain icon, no background, matching the student LMS's back button. */
 @Composable
 fun TeacherBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(onClick = onClick, modifier = modifier) {
@@ -38,12 +37,6 @@ fun TeacherBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Pill segmented control — same shape/track/selection treatment as the student Detail Kelas tab bar
- * (`CourseTabBar`): `surfaceVariant` track, Primary-filled selection. `surfaceVariant` already
- * resolves through the same light/dark-aware [com.android.core.designsystem.theme.AppColors] tokens
- * as the rest of the design system, so it adapts correctly between themes on its own.
- */
 @Composable
 fun <T> SegmentedTabs(
     tabs: List<T>,
@@ -58,10 +51,7 @@ fun <T> SegmentedTabs(
             .clip(RoundedCornerShape(BorderRadius.full))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(4.dp),
-        // Tabs size to their own label instead of splitting the row equally — with labels this
-        // uneven in length ("Nilai" vs "Pembelajaran"), equal-weight squeezes the longest one and
-        // wastes space around the shortest. SpaceBetween keeps the track filled edge-to-edge while
-        // letting each pill breathe.
+        // Tabs size to their label: equal weight would squeeze "Pembelajaran".
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         tabs.forEach { tab ->

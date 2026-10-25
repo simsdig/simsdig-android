@@ -15,7 +15,6 @@ import org.koin.dsl.module
 import retrofit2.Retrofit
 
 val roomBookingModule = module {
-    // Reuse the shared Retrofit (built in :core:network) via the named qualifier.
     single { get<Retrofit>(qualifier = named("retrofit")).create(RoomBookingApiService::class.java) }
 
     single<RoomBookingRepository> { RoomBookingRepositoryImpl(apiService = get()) }
@@ -25,8 +24,6 @@ val roomBookingModule = module {
     factory { CreateRoomBookingUseCase(get()) }
     factory { CancelRoomBookingUseCase(get()) }
 
-    // Args: getBookableRooms, getMyBookings, cancelBooking
     viewModel { RoomBookingListViewModel(get(), get(), get()) }
-    // Args: getBookableRooms, createBooking
     viewModel { RoomBookingCreateViewModel(get(), get()) }
 }

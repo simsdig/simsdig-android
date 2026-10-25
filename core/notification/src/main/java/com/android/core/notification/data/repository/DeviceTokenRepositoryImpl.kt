@@ -16,8 +16,7 @@ class DeviceTokenRepositoryImpl(
         }
         response.isSuccessful
     }.getOrElse { error ->
-        // Every caller is best-effort: an offline logout or a Firebase outage must not take the
-        // sign-out (or the sign-in) down with it.
+        // Best-effort: an offline logout or a Firebase outage must not take the sign-out (or sign-in) down with it.
         Log.w(TAG, "Register device token failed", error)
         false
     }

@@ -2,7 +2,6 @@ package com.android.feature.lms.domain.model
 
 enum class ReportKind { PROGRESS, GRADEBOOK }
 
-/** A downloaded export, ready to be written to Downloads and shared. */
 data class ReportDownload(
     val bytes: ByteArray,
     val fileName: String,

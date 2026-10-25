@@ -9,10 +9,6 @@ import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
-/**
- * Feature-local copy of the permission helpers (same as `:feature:attendance`'s), so the module
- * keeps depending on `:core:*` only.
- */
 enum class PermissionState {
     GRANTED,
     DENIED,

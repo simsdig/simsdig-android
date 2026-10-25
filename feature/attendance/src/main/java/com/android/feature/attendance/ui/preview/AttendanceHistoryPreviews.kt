@@ -1,7 +1,11 @@
 package com.android.feature.attendance.ui.preview
 
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import com.android.core.designsystem.theme.BackgroundPaperLight
+import com.android.core.designsystem.theme.Spacing
 import com.android.core.designsystem.theme.DarkAppColors
 import com.android.core.designsystem.theme.LocalAppColors
 import com.android.feature.attendance.data.local.AttendancePunchEvidence
@@ -12,11 +16,10 @@ import com.android.feature.attendance.ui.history.AttendanceHistoryDetailContent
 import com.android.feature.attendance.ui.history.AttendanceHistoryDetailUiState
 import com.android.feature.attendance.ui.history.AttendanceHistoryDetailViewModel
 import com.android.feature.attendance.ui.history.AttendanceHistoryUiState
+import com.android.feature.attendance.ui.history.ExportProgressCard
 import com.android.feature.attendance.ui.history.MonthPickerContent
 import com.android.feature.attendance.ui.preview.AttendancePreviewData.record
 import java.time.YearMonth
-
-/* Figma "Attendance History / Android", light and dark. "History (download)" is not built (SG-127). */
 
 private fun stamp(date: String, time: String) = "${date}T$time:00+08:00"
 
@@ -39,7 +42,11 @@ private val historyState = AttendanceHistoryUiState(
 )
 
 @Composable
-private fun HistoryPreview(state: AttendanceHistoryUiState, filterOpen: Boolean = false) = PreviewFrame {
+private fun HistoryPreview(
+    state: AttendanceHistoryUiState,
+    filterOpen: Boolean = false,
+    downloadOpen: Boolean = false
+) = PreviewFrame {
     AttendanceHistoryContent(
         uiState = state,
         onBack = {},
@@ -47,9 +54,40 @@ private fun HistoryPreview(state: AttendanceHistoryUiState, filterOpen: Boolean 
         onSelectFilter = {},
         onOpenDay = {},
         onRefresh = {},
-        initialFilterOpen = filterOpen
+        initialFilterOpen = filterOpen,
+        initialDownloadOpen = downloadOpen
     )
 }
+
+@StatePreviews @Composable
+private fun HistoryDownloadPreview() = HistoryPreview(historyState, downloadOpen = true)
+
+@StatePreviews @Composable
+private fun HistoryPreparingPreview() = PreviewFrame {
+    AttendanceHistoryContent(
+        uiState = historyState,
+        onBack = {},
+        onSelectMonth = {},
+        onSelectFilter = {},
+        onOpenDay = {},
+        onRefresh = {}
+    )
+    Scrim {
+        ExportProgressCard(
+            monthLabel = historyState.monthLabel,
+            progress = 0.6f,
+            onCancel = {},
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = Spacing.xxxxl)
+        )
+    }
+}
+
+@StatePreviews @Composable
+private fun HistoryErrorPreview() = HistoryPreview(
+    historyState.copy(records = emptyList(), error = "Masalah koneksi internet")
+)
 
 @StatePreviews @Composable
 private fun HistoryListPreview() = HistoryPreview(historyState)

@@ -2,14 +2,7 @@ package com.android.core.common.oauth
 
 import com.android.core.common.Resource
 
-/**
- * Prepares one sign-in: reads the school's endpoints, mints a PKCE pair and a `state`, remembers
- * both, and answers with the URL to open in the browser (SG-4).
- *
- * The pair is written down before the caller is given the URL, deliberately. The browser can hand
- * the callback back at any moment after that — including to a process Android restarted in the
- * meantime — and a code that arrives before its verifier was stored could not be exchanged at all.
- */
+/** The pair is stored before the URL is returned: the callback can arrive at once, even in a restarted process. */
 class StartSignInUseCase(
     private val repository: OAuthRepository,
     private val pendingAuthorizations: PendingAuthorizationStore,

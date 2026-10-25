@@ -27,14 +27,13 @@ class RoomBookingCreateViewModel(
     private val _uiState = MutableStateFlow(RoomBookingCreateUiState())
     val uiState = _uiState.asStateFlow()
 
-    // Buffered so a same-frame ShowToast + NavigateToBookings pair is never dropped waiting for a
-    // receiver (a rendezvous Channel silently drops trySend calls with no receiver suspended yet).
+    // Buffered so a same-frame ShowToast + NavigateToBookings pair is not dropped: a rendezvous
+    // Channel drops trySend with no receiver.
     private val _effect = Channel<RoomBookingCreateEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
     private var started = false
 
-    /** Called once with the room tapped on the list; pre-selects it in the dropdown. */
     fun start(roomId: String) {
         if (started) return
         started = true
@@ -43,11 +42,6 @@ class RoomBookingCreateViewModel(
 
     fun onRoomChange(room: Room) = _uiState.update { it.copy(selectedRoom = room, roomError = null) }
 
-    /**
-     * Changing the start date also pulls the end date forward when it would otherwise land before
-     * the new start (including the common case where it was still blank) — so a same-day booking
-     * needs no extra taps, while a multi-day one still works by pushing the end date out further.
-     */
     fun onStartDateChange(value: String) {
         _uiState.update {
             val endDate = if (it.endDate.isBlank() || it.endDate < value) value else it.endDate
@@ -74,7 +68,7 @@ class RoomBookingCreateViewModel(
         val endDate = parseDate(state.endDate)
         val startTime = parseTime(state.startTime)
         val endTime = parseTime(state.endTime)
-        // Only the first day can be in the past — every later slot starts a full day further out.
+        // Only the first day can be in the past: every later slot starts a full day further out.
         val firstStart = if (startDate != null && startTime != null) {
             LocalDateTime.of(startDate, startTime)
         } else {
@@ -89,7 +83,6 @@ class RoomBookingCreateViewModel(
             0L
         }
 
-        // Per-field validation, decoupled so the message lands on the field it's about.
         val roomError = if (room == null) "Pilih ruangan" else null
         val startDateError = when {
             state.startDate.isBlank() -> "Pilih tanggal mulai"
@@ -109,8 +102,8 @@ class RoomBookingCreateViewModel(
             dayCount > MAX_BOOKING_SLOTS -> "Maksimal $MAX_BOOKING_SLOTS hari sekali ajukan"
             else -> null
         }
-        // Every day in the range reuses this same clock window, so the end time has to be later than
-        // the start time even when the booking spans several days — it is never an overnight span.
+        // The end time must be later than the start even for several days: the window repeats per day,
+        // never overnight.
         val endTimeError = when {
             state.endTime.isBlank() -> "Pilih jam selesai"
             startTime != null && endTime != null && !endTime.isAfter(startTime) -> "Harus setelah jam mulai"
@@ -136,9 +129,8 @@ class RoomBookingCreateViewModel(
             return
         }
 
-        // The API takes one slot per booking, so the inclusive range is expanded into a slot per day
-        // (as web and iOS do). Sending a single (startDate → endDate) window would instead reserve
-        // the room continuously through every night in between, and produce one uncancellable row.
+        // One slot per day: a single start-to-end window would hold the room through every night in
+        // between.
         val slots = buildBookingSlots(startDate, endDate, startTime, endTime)
         if (slots.isEmpty()) return
 
@@ -210,7 +202,6 @@ class RoomBookingCreateViewModel(
         }
     }
 
-    /** Parses a `yyyy-MM-dd` date, or null if blank/invalid. */
     private fun parseDate(date: String): LocalDate? =
         if (date.isBlank()) null else try {
             LocalDate.parse(date)
@@ -218,7 +209,6 @@ class RoomBookingCreateViewModel(
             null
         }
 
-    /** Parses an `HH:mm` time, or null if blank/invalid. */
     private fun parseTime(time: String): LocalTime? =
         if (time.isBlank()) null else try {
             LocalTime.parse(time)

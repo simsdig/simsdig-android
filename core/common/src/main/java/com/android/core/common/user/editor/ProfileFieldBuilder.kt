@@ -8,28 +8,11 @@ import com.android.core.common.user.model.UserAddress
 import com.android.core.common.user.model.UserInfo
 import com.android.core.common.user.model.UserProfile
 
-/**
- * Turns a profile into the list of fields an editor renders.
- *
- * This is the field-construction half of the editor engine, lifted out of
- * `:feature:profile`'s `EditProfileViewModel` so the self-service form and the admin form in
- * `:feature:directory` build the *same* list. What differs between them is a [ProfileFieldPolicy],
- * not a second copy of the list: the admin policy unlocks the school-managed identity numbers and
- * the account fields, and nothing else changes.
- *
- * The output is data — no Compose, no Android UI — so a field list can be built and asserted in a
- * plain unit test. `:core:designsystem` maps [FieldIcon] and [FieldKeyboard] when it renders.
- */
 class ProfileFieldBuilder(
     private val policy: ProfileFieldPolicy = ProfileFieldPolicy.SelfService,
 ) {
 
-    /**
-     * @param currentValues the values already on screen, keyed by field id. Only the free-text
-     *   address inputs read this: rebuilding the list after a cascade step (provinsi → kabupaten →
-     *   …) must not wipe a street or postal code the user has typed but not yet saved. Blank and
-     *   `"-"` count as absent, matching how the editor reads its own fields.
-     */
+    /** @param currentValues values on screen by field id; the free-text address inputs keep what the user typed across a cascade rebuild. Blank and `"-"` count as absent. */
     fun build(
         user: UserInfo,
         profile: UserProfile,
@@ -70,10 +53,8 @@ class ProfileFieldBuilder(
             placeholder = "Tambahkan email sekunder",
             validator = ProfileFieldValidators.email(required = false),
         )
-        // Only the admin variant of `PATCH /api/users/{id}` accepts `emailVerified`; the
-        // self-service body has no such key, so the field is not merely locked there, it is absent.
-        // `active` is deliberately not a field: deactivation is a confirmed action with a stated
-        // consequence (a teacher's LMS courses get flagged), which AND-77 owns.
+        // Only the admin PATCH accepts `emailVerified`, so the field is absent, not locked, in the self-service body.
+        // `active` is deliberately not a field: deactivation is a confirmed action (AND-77).
         if (policy.accountFieldsEditable) {
             fields += dropdown(
                 id = "emailVerified",
@@ -114,8 +95,6 @@ class ProfileFieldBuilder(
 
         return fields
     }
-
-    // === Siswa ===
 
     private fun MutableList<EditProfileField>.addStudentFields(
         profile: UserProfile.Student,
@@ -436,7 +415,6 @@ class ProfileFieldBuilder(
             )
         )
 
-        // === FAMILY_INFO — Data Keluarga ===
         add(
             dropdown(
                 id = "familyStatus",
@@ -588,13 +566,6 @@ class ProfileFieldBuilder(
         if (policy.welfareFieldsVisible) addWelfareFields(profile)
     }
 
-    /**
-     * KPS/PKH, KIP, PIP and the two PIP reasons.
-     *
-     * Editable only for a `manage:all` holder: `stripKpsKipPipFields` removes all five from a
-     * `PATCH /api/users/{userId}` raised by anyone else, so for an operator these are a display of
-     * what the school's data says, not an input.
-     */
     private fun MutableList<EditProfileField>.addWelfareFields(profile: UserProfile.Student) {
         val editable = policy.welfareFieldsEditable
         add(
@@ -657,7 +628,6 @@ class ProfileFieldBuilder(
         )
     }
 
-    /** Ayah, ibu and wali share one shape; [prefix] is `father`, `mother` or `guardian`. */
     private fun MutableList<EditProfileField>.addParentFields(
         prefix: String,
         parent: ParentInfo?,
@@ -780,8 +750,6 @@ class ProfileFieldBuilder(
             },
         )
     }
-
-    // === Guru ===
 
     private fun MutableList<EditProfileField>.addTeacherFields(
         profile: UserProfile.Teacher,
@@ -957,8 +925,6 @@ class ProfileFieldBuilder(
         addAddressFields(address, selectedAddressCountry, currentValues)
     }
 
-    // === Tendik ===
-
     private fun MutableList<EditProfileField>.addStaffFields(
         profile: UserProfile.Staff,
         address: UserAddress?,
@@ -1128,11 +1094,6 @@ class ProfileFieldBuilder(
         addAddressFields(address, selectedAddressCountry, currentValues)
     }
 
-    /**
-     * `familyCardNumber` plus the parent block, which `CreateTeacherSchema` and `CreateStaffSchema`
-     * both carry and Edit Profil has never rendered. Admin-only, so lifting the engine stayed the
-     * pure refactor AND-75 promised.
-     */
     private fun MutableList<EditProfileField>.addGtkSchoolRecordFields(
         familyCardNumber: String?,
         rank: String?,
@@ -1140,8 +1101,6 @@ class ProfileFieldBuilder(
         mother: ParentInfo?,
     ) {
         if (!policy.schoolRecordFieldsVisible) return
-        // A picklist, not free text: Core validates the column against the `Rank` enum, and the
-        // 34 keys it accepts are nothing anyone would type — "III/a" is a fragment of a label.
         add(
             dropdown(
                 id = "rank",
@@ -1167,14 +1126,11 @@ class ProfileFieldBuilder(
                 validator = ProfileFieldValidators::familyCardNumber,
             )
         )
-        // Into MARITAL_INFO rather than FAMILY_INFO: both enum entries are titled "Data Keluarga",
-        // and a GTK record with parents *and* spouse would otherwise grow two tabs with the same
-        // name. The section card still splits ayah/ibu out by field-id prefix.
+        // Into MARITAL_INFO: both enum entries are titled "Data Keluarga", and a record with parents and spouse would otherwise grow two same-named tabs.
         addParentFields("father", father, FieldSection.MARITAL_INFO)
         addParentFields("mother", mother, FieldSection.MARITAL_INFO)
     }
 
-    /** Guru and tendik carry the identical "Data Keluarga" block. */
     private fun MutableList<EditProfileField>.addMaritalFields(
         maritalStatus: String?,
         spouseName: String?,
@@ -1224,8 +1180,6 @@ class ProfileFieldBuilder(
             )
         )
     }
-
-    // === Alamat ===
 
     private fun MutableList<EditProfileField>.addAddressFields(
         address: UserAddress?,
@@ -1359,10 +1313,6 @@ class ProfileFieldBuilder(
     }
 
     private companion object {
-        /**
-         * Guru and tendik pick from the six state-recognised religions; only the student form
-         * offers "Lainnya" (kepercayaan).
-         */
         val STAFF_RELIGION = ProfileOptions.religion.filterNot { it.value == "OTHERS" }
 
         fun dropdown(
@@ -1375,13 +1325,7 @@ class ProfileFieldBuilder(
             placeholder: String = "Belum diisi",
             isEditable: Boolean = true,
             fieldType: FieldType = FieldType.DROPDOWN,
-            /**
-             * Label of a leading entry that stands for "no value". A dropdown otherwise has no way
-             * back to empty once something is picked, and a nullable column — `rank`, where honorer
-             * hold neither a pangkat nor a golongan — has to keep that way open. The entry carries
-             * the empty string, which the request assembly already reads as "clear this column";
-             * the option table itself stays exactly the server's enum.
-             */
+            /** Label of a leading "no value" entry, carrying the empty string that request assembly reads as "clear this column". */
             emptyOptionLabel: String? = null,
         ): EditProfileField {
             val entries = listOfNotNull(emptyOptionLabel?.let { ProfileOption("", it) }) + options
@@ -1399,14 +1343,9 @@ class ProfileFieldBuilder(
             )
         }
 
-        /** The editor treats blank and `"-"` as "no value"; keep that reading in one place. */
         fun Map<String, String>.filled(id: String): String? =
             this[id]?.takeIf { it.isNotBlank() && it != "-" }
 
-        /**
-         * A nullable boolean column as a [ProfileOptions.yesNo] value. `null` stays empty rather
-         * than collapsing to "Tidak" — "not recorded" and "recorded as no" are different answers.
-         */
         fun Boolean?.toOptionValue(): String = this?.toString() ?: ""
     }
 }

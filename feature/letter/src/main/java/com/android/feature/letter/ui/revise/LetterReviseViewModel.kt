@@ -55,12 +55,7 @@ class LetterReviseViewModel(
 
     private var currentLetterId: String? = null
 
-    /**
-     * The candidate list exactly as the server sent it, kept because the applicant is only known
-     * once the letter itself has loaded — and these two reads race. Whichever lands second
-     * re-derives [LetterReviseUiState.studentOptions] from this, so the picker never offers the
-     * applicant no matter which order they arrived in.
-     */
+    // The letter and candidate reads race; whichever lands second re-derives studentOptions from this.
     private var allRecipientOptions: List<DropdownOption<String>> = emptyList()
 
     init {
@@ -234,10 +229,7 @@ class LetterReviseViewModel(
                         val (endDate, endTime) = splitDateTime(letter.endDate)
                         val letterType = mapLetterType(letter.letterType)
 
-                        // The applicant is one of the names the letter carries now, and older
-                        // letters were backfilled the same way (CR-741) — so they arrive inside
-                        // `recipients` and are lifted back out into the locked chip. Matched by id,
-                        // never by position, because an un-backfilled row need not lead with them.
+                        // The applicant arrives inside `recipients` (CR-741); match by id, not position.
                         val applicant = letter.applicant?.id?.let { id ->
                             LetterApplicant(id = id, name = letter.applicant?.name.orEmpty())
                         }
@@ -272,8 +264,6 @@ class LetterReviseViewModel(
                                 letterTypeOptions = listOf(DropdownOption(letterType, getLetterTypeLabel(letterType)))
                             )
                         }
-                        // The candidate list may already be in hand — re-derive so the applicant
-                        // is dropped from it whichever read finished first.
                         applyRecipientOptions()
                     } else {
                         _uiState.update { it.copy(isLoading = false, error = "Data surat tidak ditemukan") }
@@ -305,9 +295,6 @@ class LetterReviseViewModel(
         }
     }
 
-    /**
-     * The names the letter carries, applicant first (CR-741) — the same list create submits.
-     */
     private fun recipientIdsFor(formState: LetterFormState): List<String> =
         (listOfNotNull(_uiState.value.applicant?.id) + formState.ccList).distinct()
 
@@ -333,8 +320,7 @@ class LetterReviseViewModel(
 
                     is Resource.Success -> {
                         val uploadUrl = resource.data?.uploadUrl
-                        // Staged key (CR-498) sent back to the letter create/resubmit request so
-                        // the server can promote it — reverses AND-55's previewUrl-only contract.
+                        // The staged key (CR-498), not previewUrl, goes back so the server can promote it.
                         val key = resource.data?.key
                         if (uploadUrl != null && key != null) {
                             val uploadSuccess = uploadFileToUrl(uploadUrl, file, mimeType)
@@ -393,10 +379,6 @@ class LetterReviseViewModel(
         }
     }
 
-    /**
-     * The picker's options: every candidate but the applicant, who is already the locked first
-     * name and must not be offered a second time.
-     */
     private fun applyRecipientOptions() {
         _uiState.update { state ->
             val applicantId = state.applicant?.id
@@ -531,9 +513,7 @@ class LetterReviseViewModel(
             return
         }
 
-        // Set sinkron (bukan di dalam coroutine) supaya tombol langsung nonaktif di tap
-        // pertama — coroutine baru mulai jalan setelah launch, ada jeda yang bisa
-        // "diselip" tap ganda kalau isSubmitting baru di-set di dalamnya.
+        // Set synchronously, outside the coroutine, so a double tap cannot slip in before launch.
         _uiState.update { it.copy(isSubmitting = true, error = null) }
 
         viewModelScope.launch {

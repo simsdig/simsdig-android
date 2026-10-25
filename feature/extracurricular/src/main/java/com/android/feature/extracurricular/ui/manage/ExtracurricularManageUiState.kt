@@ -15,7 +15,6 @@ enum class ManageTab(val label: String) {
     PROFILE("Profil"),
 }
 
-/** Which image an upload is for, so one progress flag can serve both pickers. */
 enum class ImageTarget { BANNER, PROGRAM }
 
 data class ExtracurricularManageUiState(
@@ -24,16 +23,8 @@ data class ExtracurricularManageUiState(
     val error: String? = null,
     val tab: ManageTab = ManageTab.MEMBERS,
 
-    /**
-     * The membership row a write is in flight for. Row-scoped rather than screen-scoped so
-     * approving one applicant does not freeze the buttons next to all the others.
-     */
     val busyMemberId: String? = null,
 
-    /**
-     * The club as it is being edited. Held apart from [club] because it is edited for a while and
-     * only then sent: [club] stays the server's answer, and this is the draft laid over it.
-     */
     val draft: ExtracurricularDraft? = null,
     val isSaving: Boolean = false,
     val uploading: ImageTarget? = null,
@@ -47,11 +38,6 @@ data class ExtracurricularManageUiState(
     val approvedMembers: List<ExtracurricularMember>
         get() = club?.members.orEmpty().filter { it.status == MemberStatus.APPROVED }
 
-    /**
-     * Turned-down applicants. Shown because the advisor is the only one who can see why each was
-     * refused — the applicants themselves may re-apply whenever they like, so this is a record
-     * rather than a gate.
-     */
     val rejectedMembers: List<ExtracurricularMember>
         get() = club?.members.orEmpty().filter { it.status == MemberStatus.REJECTED }
 
@@ -59,20 +45,14 @@ data class ExtracurricularManageUiState(
     val programs: List<ExtracurricularProgram> get() = draft?.programs.orEmpty()
     val faqs: List<ExtracurricularFaq> get() = draft?.faqs.orEmpty()
 
-    /** True once the draft has drifted from the record it was built from. */
     val hasUnsavedChanges: Boolean
         get() = club != null && draft != null && draft != ExtracurricularDraft.from(club)
 
     val showError: Boolean get() = !isLoading && club == null && error != null
 
-    /** No edit may start while a save is in flight — the request already carries a snapshot. */
     val isEditable: Boolean get() = !isSaving && uploading == null
 }
 
-/**
- * One at a time — this screen never has two of these open at once, so the form each one is
- * carrying can live in the state beside it rather than in the composable that draws it.
- */
 sealed interface ManageDialog {
     data class Reject(val member: ExtracurricularMember, val note: String = "", val error: String? = null) :
         ManageDialog
@@ -81,16 +61,10 @@ sealed interface ManageDialog {
     data class EditRole(val member: ExtracurricularMember, val draft: MemberDraft) : ManageDialog
     data class AddMember(val draft: MemberDraft = MemberDraft()) : ManageDialog
 
-    /** [index] null = a new entry; otherwise the position being rewritten. */
     data class EditSchedule(val index: Int?, val draft: ScheduleDraft) : ManageDialog
     data class EditProgram(val index: Int?, val draft: ProgramDraft) : ManageDialog
     data class EditFaq(val index: Int?, val draft: FaqDraft) : ManageDialog
 
-    /**
-     * Whether this dialog still has something to act on after a reload. A member-shaped dialog
-     * whose row has left the record — settled by another pembina, or removed — can only fail from
-     * here, so it is dismissed rather than left to 404 on every attempt.
-     */
     fun survives(club: ExtracurricularDetail): Boolean {
         val memberId = when (this) {
             is Reject -> member.id
@@ -102,10 +76,7 @@ sealed interface ManageDialog {
     }
 }
 
-/**
- * The server's own length caps, mirrored so an overrun is caught in the sheet the user is looking
- * at. Left unchecked they come back as a 400 whose top-level message is English boilerplate.
- */
+/** Mirrors the server's length caps; overruns otherwise return a 400 with English boilerplate. */
 object FieldLimits {
     const val TITLE_MIN = 3
     const val TITLE = 255
@@ -133,7 +104,7 @@ data class ScheduleDraft(
     fun validate(): ScheduleDraft = copy(
         error = when {
             startTime.isBlank() || endTime.isBlank() -> "Jam mulai dan jam selesai wajib diisi"
-            // "HH:mm" compares lexically, which is the same check the server makes.
+            // "HH:mm" compares lexically, like the server.
             endTime <= startTime -> "Jam selesai harus setelah jam mulai"
             location.trim().length > FieldLimits.LOCATION ->
                 "Lokasi maksimal ${FieldLimits.LOCATION} karakter"
@@ -162,9 +133,7 @@ data class ScheduleDraft(
 data class ProgramDraft(
     val title: String = "",
     val description: String = "",
-    /** Storage key of the program's picture, carried through untouched unless a new one is picked. */
     val imageKey: String? = null,
-    /** What to render as the picture: the CDN URL from the record, or a just-picked local file. */
     val imageUrl: String? = null,
     val error: String? = null,
 ) {
@@ -223,7 +192,6 @@ data class FaqDraft(
     }
 }
 
-/** The form behind both "Tambah Anggota" and "Ubah Peran". */
 data class MemberDraft(
     val name: String = "",
     val role: ExtracurricularRole = ExtracurricularRole.MEMBER,

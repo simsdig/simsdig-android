@@ -25,13 +25,6 @@ import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 
-/**
- * Shared icon+value+label mini stat card — bordered, 12dp radius, centered — used across the
- * dashboard KPI grid and the course-detail Detail/Progres tabs' count rows. The icon sits in the
- * app's established icon-badge recipe (40dp box, 10dp radius, 12%-alpha tint, matching the student
- * LMS's IconTile in LmsRows.kt), reused here instead of three near-identical one-off tiles so every
- * "how many" moment in the teacher surface reads as one component.
- */
 @Composable
 fun StatTile(
     icon: ImageVector,

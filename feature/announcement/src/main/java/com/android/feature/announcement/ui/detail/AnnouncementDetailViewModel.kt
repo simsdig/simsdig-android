@@ -11,10 +11,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * Pure MVVM. Public entry [load] fetches once per screen (guarded), matching the :feature:lms
- * detail pattern. Back navigation is a one-off [effect].
- */
 class AnnouncementDetailViewModel(
     private val getAnnouncementBySlugUseCase: GetAnnouncementBySlugUseCase
 ) : ViewModel() {

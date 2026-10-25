@@ -5,13 +5,7 @@ import com.google.gson.JsonDeserializer
 import com.google.gson.JsonElement
 import java.lang.reflect.Type
 
-/**
- * The `subject` field arrives from the API either as a plain string OR as a nested object
- * ({ id, name }, matching this backend's master-data convention — see AchievementMemberDto).
- * Plain Gson throws "Expected a string but was BEGIN_OBJECT" on the object form, so this adapter
- * tolerates both shapes and always yields a display string. Wired via @JsonAdapter on
- * [CourseDto.subject]; returns null when nothing usable is present so LmsMappers' fallbacks apply.
- */
+// `subject` is either a string or `{ id, name }`; plain Gson throws on the object form.
 class SubjectNameDeserializer : JsonDeserializer<String> {
 
     private val nameKeys = listOf("name", "subjectName", "title", "label", "code")

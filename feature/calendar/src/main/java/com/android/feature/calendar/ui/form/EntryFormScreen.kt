@@ -46,7 +46,7 @@ fun EntryFormScreen(
     }
 
     // A save in flight, or one already done and closing, keeps the form: leaving would drop its
-    // answer, or pop twice. The close button waits the same way.
+    // answer, or pop twice.
     BackHandler(enabled = uiState.isSaving) {}
 
     EntryFormContent(

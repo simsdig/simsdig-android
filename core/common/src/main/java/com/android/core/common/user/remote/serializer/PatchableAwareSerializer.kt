@@ -17,8 +17,6 @@ class PatchableTypeAdapterFactory : TypeAdapterFactory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : Any?> create(gson: Gson, type: TypeToken<T>): TypeAdapter<T>? {
         val rawType = type.rawType
-        // The current-user request DTOs, recognised by package because they predate the marker,
-        // plus anything anywhere that opts in by implementing PatchableBody.
         val name = rawType.name
         val optedIn = name.startsWith("com.android.core.common.user.remote.dto.request") ||
             PatchableBody::class.java.isAssignableFrom(rawType)
@@ -78,11 +76,8 @@ class PatchableTypeAdapterFactory : TypeAdapterFactory {
 }
 
 /**
- * [JsonWriter.nullValue] silently drops the preceding [JsonWriter.name] too when the writer's
- * `serializeNulls` is off (the app's shared production Gson has it off by default so unrelated
- * request bodies don't grow stray `"field":null` noise) -- so a plain `out.nullValue()` here would
- * never actually reach the wire, defeating the whole point of the explicit [Patchable.Null] /
- * `Value(null)` sentinels. Flip the writer's own flag just for this one write.
+ * [JsonWriter.nullValue] silently drops the preceding name when `serializeNulls` is off (the shared Gson default),
+ * so a plain `out.nullValue()` would never reach the wire. Flip the writer's flag for this one write.
  */
 private fun JsonWriter.writeExplicitNull() {
     val original = serializeNulls

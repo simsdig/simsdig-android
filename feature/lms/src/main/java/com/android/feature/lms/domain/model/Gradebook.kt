@@ -11,21 +11,23 @@ enum class GradebookItemKind {
     }
 }
 
-/** One scoreable column in the gradebook matrix — an existing quiz or assignment. Read-only here. */
 data class GradebookItem(
     val id: String,
     val kind: GradebookItemKind,
     val title: String,
     val maxScore: Int = 100,
-)
+    val label: String? = null,
+) {
+    val shortTitle: String get() = label ?: title
+}
 
 data class GradebookRow(
     val student: MemberRef,
-    val scores: Map<String, Int?> = emptyMap(), // itemId -> score (0..100), null = not yet scored
+    val scores: Map<String, Int?> = emptyMap(), // itemId to score; null = not yet scored
     val average: Double? = null,
+    val missing: Set<String> = emptySet(), // itemIds whose 0 is an auto-zero
 )
 
-/** GET /courses/{id}/gradebook result. */
 data class Gradebook(
     val items: List<GradebookItem> = emptyList(),
     val rows: List<GradebookRow> = emptyList(),

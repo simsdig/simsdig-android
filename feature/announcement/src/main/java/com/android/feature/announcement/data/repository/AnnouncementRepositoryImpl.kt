@@ -17,7 +17,7 @@ class AnnouncementRepositoryImpl(
 ) : AnnouncementRepository {
 
     private val cachedAnnouncements =
-        SessionScopedCache<String, List<Announcement>>(3 * 60 * 1000L) // 3 minutes
+        SessionScopedCache<String, List<Announcement>>(3 * 60 * 1000L)
 
     override fun getAnnouncements(page: Int, limit: Int): Flow<Resource<List<Announcement>>> = flow {
         val cacheKey = "$page-$limit"

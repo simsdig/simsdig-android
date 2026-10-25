@@ -52,11 +52,6 @@ import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
 import com.android.feature.lms.ui.components.LmsErrorState
 
-/**
- * The quiz-taking engine: every question with a type-appropriate input, a live answered-count and
- * countdown, and one submit that ends the attempt. Once the attempt is no longer IN_PROGRESS the
- * same screen shows [QuizResultBody] instead — submitting is a state flip, not a navigation.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuizAttemptContent(
@@ -307,7 +302,6 @@ private fun QuestionCard(
     }
 }
 
-/** Monospaced-feel `mm:ss` (or `h:mm:ss`) countdown; turns red under a minute. */
 @Composable
 private fun CountdownLabel(remainingSeconds: Long) {
     val total = remainingSeconds.coerceAtLeast(0)
@@ -339,10 +333,6 @@ private fun CountdownLabel(remainingSeconds: Long) {
     }
 }
 
-/**
- * Pre-submit reminders — unanswered and still-flagged questions — ahead of the "can't change it
- * afterwards" warning, mirroring the web dialog.
- */
 @Composable
 private fun SubmitConfirmDialog(
     unanswered: Int,

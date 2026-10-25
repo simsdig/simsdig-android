@@ -118,7 +118,7 @@ class AttendanceViewModelDayTest {
 
         val leave = vm.uiState.value.leave!!
         assertEquals("Sakit", leave.status)
-        assertEquals("31 Juli – 2 Agustus 2026", leave.dateRange)
+        assertEquals("31 Juli 2026 – 2 Agustus 2026", leave.dateRange)
         assertTrue(leave.canCancel)
         assertNull(leave.letterNumber)
     }
@@ -188,7 +188,7 @@ class AttendanceViewModelDayTest {
         val leave = vm.uiState.value.leave!!
         assertEquals("ST/041/IX/2026", leave.letterNumber)
         assertFalse(leave.canCancel)
-        assertEquals("31 Juli 2026", leave.dateRange)
+        assertEquals("Jumat, 31 Juli 2026", leave.dateRange)
 
         vm.cancelLeave()
         settle()

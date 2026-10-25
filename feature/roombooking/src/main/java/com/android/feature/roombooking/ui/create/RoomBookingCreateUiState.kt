@@ -7,8 +7,6 @@ data class RoomBookingCreateUiState(
     val rooms: List<Room> = emptyList(),
     val selectedRoom: Room? = null,
 
-    // The date range is inclusive and the clock window repeats on each of its days: one separate
-    // booking per day, so the room is never held overnight between them.
     val startDate: String = "",  // yyyy-MM-dd
     val startTime: String = "",  // HH:mm
     val endDate: String = "",    // yyyy-MM-dd
@@ -17,7 +15,6 @@ data class RoomBookingCreateUiState(
 
     val submitting: Boolean = false,
 
-    // Per-field validation messages (null = valid).
     val roomError: String? = null,
     val startDateError: String? = null,
     val startTimeError: String? = null,
@@ -25,7 +22,6 @@ data class RoomBookingCreateUiState(
     val endTimeError: String? = null,
     val purposeError: String? = null,
 
-    /** Blocking error when the room list couldn't load (no rooms to pick). */
     val loadError: String? = null,
 ) {
     val canSubmit: Boolean
@@ -38,9 +34,7 @@ data class RoomBookingCreateUiState(
             purpose.isNotBlank()
 }
 
-/** One-off UI effects. User intents are plain public functions on the ViewModel. */
 sealed interface RoomBookingCreateEffect {
-    /** Booking created: pop back to the list and land on the "Peminjaman Saya" tab. */
     data object NavigateToBookings : RoomBookingCreateEffect
     data class ShowToast(val message: String) : RoomBookingCreateEffect
 }

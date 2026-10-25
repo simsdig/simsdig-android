@@ -40,8 +40,6 @@ data class HistoryItem(
 	@field:SerializedName("note")
 	val note: String? = null,
 
-	// Legacy single-key field, present on entries written before letters supported multiple
-	// attachments (and for the published letter attached on approval).
 	@field:SerializedName("attachment")
 	val attachment: String? = null,
 
@@ -147,7 +145,6 @@ data class ResultLetter(
 	@field:SerializedName("updatedAt")
 	val updatedAt: String? = null,
 
-	// Top-level di `result` (bukan di dalam `meta` — itu cuma metadata pagination di envelope).
 	@field:SerializedName("beginDate")
 	val beginDate: String? = null,
 

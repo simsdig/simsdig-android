@@ -22,12 +22,6 @@ import com.android.feature.qrscan.domain.model.QrScanResult
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/**
- * The `ca` (course attendance) result: which class, which meeting, and what got recorded.
- *
- * Lives here rather than in the scanner so the screen itself stays feature-agnostic — this file is
- * the whole of what the app knows about attendance QR codes.
- */
 @Composable
 internal fun CourseAttendanceResult(
     result: QrScanResult.CourseAttendance,

@@ -2,10 +2,6 @@ package com.android.feature.lms.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-/**
- * Shared response envelope used across the whole backend: { success, result, meta, message, errors }.
- * (Confirmed from the app's existing DTOs; only the per-resource `result` fields are best-effort.)
- */
 data class LmsListResponse<T>(
     @SerializedName("success") val success: Boolean? = null,
     @SerializedName("result") val result: List<T>? = null,
@@ -26,8 +22,6 @@ data class LmsMeta(
     @SerializedName("totalPages") val totalPages: Int? = null,
 )
 
-// ---- Presigned upload (POST api/presigned → PUT uploadUrl on S3). Mirrors the app's letter/achievement flow. ----
-
 data class PresignedRequestDto(
     @SerializedName("fileName") val fileName: String,
     @SerializedName("fileSize") val fileSize: Long,
@@ -43,41 +37,24 @@ data class PresignedResponseDto(
 
 data class PresignedResultDto(
     @SerializedName("uploadUrl") val uploadUrl: String? = null,
-    // Same-origin authenticated route (/api/files/<key>) for a still-staged object (CR-485) — not a
-    // durable public URL. Sent straight through as `fileUrl` below so the server can promote it.
+    // Authenticated route of a still-staged object (CR-485), not a durable URL: send as-is so the server can promote it.
     @SerializedName("previewUrl") val previewUrl: String? = null,
     @SerializedName("key") val key: String? = null,
 )
 
-// ---- Submission write payloads ----
-
-/**
- * Body for `POST /assignments/{assignmentId}/submissions`. The endpoint declares an
- * `application/json` requestBody, so it must be sent even when empty: a bodiless Retrofit `@POST`
- * emits `Content-Length: 0` with no `Content-Type`, which the server-side JSON validator rejects.
- * [textContent] stays null for a file-only turn-in (Gson omits nulls → `{}`, a valid JSON object).
- */
+// Must be sent even when empty: a bodiless @POST has no Content-Type, which the server rejects.
+// A null [textContent] is omitted by Gson, giving a valid `{}`.
 data class CreateSubmissionRequestDto(
     @SerializedName("textContent") val textContent: String? = null,
 )
 
-/**
- * Body for `PATCH /assignment-submissions/{id}` — the written answer. `textContent` is the only
- * patchable field, and it is `v.optional(string)` server-side: a JSON `null` fails validation where
- * an absent key passes, which is exactly what the shared Gson does with a null (no `serializeNulls`).
- * Clearing the answer therefore sends `""`, never null.
- */
+// A JSON `null` fails server validation, so clearing the answer sends `""`, never null.
 data class UpdateSubmissionRequestDto(
     @SerializedName("textContent") val textContent: String,
 )
 
-// (matches POST /assignment-submissions/{id}/attachments)
-
-// `kind` is REQUIRED by the backend (enum FILE|LINK); omitting it → 400. The schema is a variant on
-// it: a FILE carries fileUrl/fileName (+ optional size/mime), a LINK carries linkUrl and nothing
-// else — hence one nullable-field DTO for both, with Gson dropping the null halves. `key` is not part
-// of the attachment schema (backend ignores it), so file identity travels via fileUrl — which
-// post-CR-485 must carry the staged `previewUrl`, not a permanent CDN URL, so the server can promote it.
+// `kind` is required (FILE|LINK); omitting it is a 400. Gson drops the null half of each variant.
+// A FILE's fileUrl must be the staged `previewUrl` (CR-485) so the server can promote it.
 data class AddAttachmentRequestDto(
     @SerializedName("kind") val kind: String,
     @SerializedName("fileUrl") val fileUrl: String? = null,

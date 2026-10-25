@@ -23,13 +23,6 @@ import com.android.feature.calendar.ui.components.SaveConfirmCard
 import com.android.feature.calendar.ui.form.EntryFormContent
 import com.android.feature.calendar.ui.form.EntryFormUiState
 
-/*
- * One preview per Figma frame of `Calendar / Android` and `Calendar / Android / View only`, plus the
- * states the design leaves to the code, each in light and dark. Dialogs live in windows of their
- * own, which a preview does not draw, so they are laid over the screen in place: the same card
- * composables, over the same 32 % scrim.
- */
-
 @Preview(name = "Light", widthDp = 412, heightDp = 915, showBackground = true)
 @Preview(
     name = "Dark",
@@ -40,7 +33,6 @@ import com.android.feature.calendar.ui.form.EntryFormUiState
 )
 internal annotation class StatePreviews
 
-/** The app's theme over the body colour the root paints, as the running app has it. */
 @Composable
 private fun PreviewFrame(content: @Composable BoxScope.() -> Unit) {
     CoreAppTheme {
@@ -53,7 +45,6 @@ private fun PreviewFrame(content: @Composable BoxScope.() -> Unit) {
     }
 }
 
-/** The screen with its date modal or delete question drawn in place, as the state asks. */
 @Composable
 private fun CalendarPreview(state: CalendarUiState) {
     PreviewFrame {
@@ -148,8 +139,6 @@ private fun Scrim(content: @Composable BoxScope.() -> Unit) {
     )
 }
 
-// ---- Calendar / Android ------------------------------------------------------------------------
-
 @StatePreviews @Composable
 private fun DefaultPreview() = CalendarPreview(CalendarPreviewData.default)
 
@@ -171,8 +160,6 @@ private fun ConfirmPreview() = FormPreview(CalendarPreviewData.confirming(Calend
 @StatePreviews @Composable
 private fun DeleteConfirmPreview() = CalendarPreview(CalendarPreviewData.deleteConfirm)
 
-// ---- Calendar / Android / View only ------------------------------------------------------------
-
 @StatePreviews @Composable
 private fun ViewDefaultPreview() = CalendarPreview(CalendarPreviewData.viewDefault)
 
@@ -181,8 +168,6 @@ private fun ViewDateDialogPreview() = CalendarPreview(CalendarPreviewData.viewDa
 
 @StatePreviews @Composable
 private fun ViewDateDialogStartedPreview() = CalendarPreview(CalendarPreviewData.viewDateDialogStarted)
-
-// ---- States the design leaves to the code ------------------------------------------------------
 
 @StatePreviews @Composable
 private fun LoadingPreview() = CalendarPreview(CalendarPreviewData.loading)

@@ -1,7 +1,11 @@
 package com.android.feature.lms.data.repository
 
 import android.util.Log
+import com.android.core.assessment.data.dto.AppSwitchReportBody
+import com.android.core.assessment.data.toDomainOrNull
+import com.android.core.assessment.model.AppSwitchResult
 import com.android.core.common.Resource
+import com.android.core.common.error.ApiErrorCode
 import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.question.data.QuestionMappers
 import com.android.core.question.model.AnswerResponse
@@ -11,6 +15,7 @@ import com.android.feature.lms.data.mapper.toDomainOrNull
 import com.android.feature.lms.data.remote.LmsApiService
 import com.android.feature.lms.data.mapper.toDto
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
+import com.android.feature.lms.data.remote.dto.AssignmentRosterEntryDto
 import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
 import com.android.feature.lms.data.remote.dto.AttachmentDto
 import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
@@ -18,6 +23,7 @@ import com.android.feature.lms.data.remote.dto.LmsObjectResponse
 import com.android.feature.lms.data.remote.dto.PresignedRequestDto
 import com.android.feature.lms.data.remote.dto.QuizAnswerSaveDto
 import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
+import com.android.feature.lms.data.remote.dto.QuizStartRequestDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
 import com.android.feature.lms.data.remote.dto.UpdateSubmissionRequestDto
 import com.android.feature.lms.domain.model.Assignment
@@ -36,6 +42,7 @@ import com.android.feature.lms.domain.model.Submission
 import com.android.feature.lms.domain.model.Topic
 import com.android.feature.lms.domain.model.UploadFile
 import com.android.feature.lms.domain.repository.LmsRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -51,6 +58,7 @@ import java.io.IOException
 class LmsRepositoryImpl(
     private val api: LmsApiService,
     private val uploadClient: OkHttpClient,
+    private val currentUserId: suspend () -> String? = { null },
 ) : LmsRepository {
 
     override fun getCourses(): Flow<Resource<List<Course>>> =
@@ -65,8 +73,7 @@ class LmsRepositoryImpl(
     override fun getCourseMaterials(courseId: String): Flow<Resource<List<Material>>> =
         apiFlow({ api.getCourseMaterials(courseId) }) { body -> body.result?.map { it.toDomain() }.orEmpty() }
 
-    // No single-material GET exists on the backend (/materials/{id} is PATCH/DELETE only), so the
-    // detail is sourced from the course materials list — the only endpoint that returns material content.
+    // No single-material GET (/materials/{id} is PATCH/DELETE only): the list is the only source.
     override fun getMaterialDetail(courseId: String, materialId: String): Flow<Resource<MaterialDetail>> =
         apiObjectFlow(
             call = { api.getCourseMaterials(courseId) },
@@ -85,13 +92,9 @@ class LmsRepositoryImpl(
     override fun reorderClasswork(courseId: String, items: List<ReorderClassworkEntry>): Flow<Resource<Unit>> =
         actionFlow { api.reorderClasswork(courseId, ReorderClassworkRequestDto(items.map { it.toDto() })) }
 
-    /**
-     * The assignment plus the student's own submission. `assignment.mySubmission` is a summary
-     * ({id,status,score,submittedAt}) with no feedback or attachments, so once a submission exists
-     * this also reads `GET /assignments/{id}/submissions` — where a student gets exactly one row,
-     * their own — and merges the full shape in. That read is best-effort: if it fails the screen
-     * still renders from the summary rather than erroring out.
-     */
+    // `mySubmission` has no feedback or attachments, so the full row is merged in; that read is
+    // best-effort and the screen still renders from the summary if it fails. A group assignment
+    // reads it even before anybody started, because only the roster row names the caller's group.
     override fun getAssignmentDetail(assignmentId: String): Flow<Resource<AssignmentDetail>> = flow {
         emit(Resource.Loading())
         try {
@@ -102,8 +105,20 @@ class LmsRepositoryImpl(
             val detail = response.body()?.result?.toDomain()
                 ?: run { emit(Resource.Error(ERR_PARSE)); return@flow }
 
-            val full = detail.submission?.let { summary -> fetchOwnSubmission(assignmentId, summary.id) }
-            emit(Resource.Success(if (full != null) detail.copy(submission = full) else detail))
+            val row = if (detail.submission != null || detail.isGroupAssignment) {
+                fetchOwnRosterRow(assignmentId, detail.submission?.id)
+            } else {
+                null
+            }
+            emit(
+                Resource.Success(
+                    detail.copy(
+                        submission = row?.submission?.toDomain() ?: detail.submission,
+                        group = row?.group?.toDomain(),
+                        hasOwnRosterRow = row != null,
+                    ),
+                ),
+            )
         } catch (e: IOException) {
             emit(Resource.Error(ERR_CONNECTION))
         } catch (e: HttpException) {
@@ -113,28 +128,24 @@ class LmsRepositoryImpl(
         }
     }
 
-    /** The caller's own roster row, matched by id (a student's list holds only that one entry). */
-    private suspend fun fetchOwnSubmission(assignmentId: String, submissionId: String): Submission? =
+    private suspend fun fetchOwnRosterRow(assignmentId: String, submissionId: String?): AssignmentRosterEntryDto? =
         try {
             val response = api.getAssignmentSubmissions(assignmentId)
             if (!response.isSuccessful) {
                 Log.w(TAG, "submissions read failed code=${response.code()} — falling back to mySubmission")
                 null
             } else {
-                val rows = response.body()?.result.orEmpty().mapNotNull { it.submission }
-                (rows.firstOrNull { it.id == submissionId } ?: rows.singleOrNull())?.toDomain()
+                val rows = response.body()?.result.orEmpty()
+                rows.firstOrNull { submissionId != null && it.submission?.id == submissionId } ?: rows.singleOrNull()
             }
         } catch (e: Exception) {
             Log.w(TAG, "submissions read threw — falling back to mySubmission", e)
             null
         }
 
-    // ---- Submission write flow ----
-
     override suspend fun createSubmissionDraft(assignmentId: String): Resource<Submission> =
         submissionCall("createSubmission", ERR_SUBMIT) {
-            // The endpoint is idempotent (it hands back an existing DRAFT), but it declares an
-            // application/json requestBody — hence the explicit, empty body.
+            // The explicit empty body is required: the endpoint declares an application/json requestBody.
             api.createSubmission(assignmentId, CreateSubmissionRequestDto())
         }
 
@@ -145,7 +156,6 @@ class LmsRepositoryImpl(
 
     override suspend fun addSubmissionFile(submissionId: String, file: UploadFile): Resource<LmsAttachment> =
         try {
-            // 1. Request a presigned URL.
             val presignedResp = api.createPresigned(
                 PresignedRequestDto(
                     fileName = file.fileName,
@@ -160,15 +170,12 @@ class LmsRepositoryImpl(
                 !presignedResp.isSuccessful || presigned?.uploadUrl.isNullOrEmpty() ->
                     Resource.Error(stepError("presigned", presignedResp, ERR_UPLOAD))
 
-                // 2. PUT the bytes straight to storage using the auth-stripped upload client.
                 !uploadToStorage(presigned.uploadUrl!!, file) -> Resource.Error("$ERR_UPLOAD (storage)")
 
                 else -> {
-                    // 3. Attach the uploaded object to the submission.
                     val body = AddAttachmentRequestDto.file(
-                        // Staged/authenticated route (CR-485), not a durable CDN URL — sent as-is so
-                        // the server can promote it; do NOT wrap with Constant.getAssetUrl (that
-                        // assumes a public CDN-relative path, which this no longer is).
+                        // Staged route (CR-485): sent as-is so the server can promote it, never
+                        // wrapped with Constant.getAssetUrl.
                         fileUrl = presigned.previewUrl.orEmpty(),
                         fileName = file.fileName,
                         fileSize = file.bytes.size.toLong(),
@@ -206,7 +213,6 @@ class LmsRepositoryImpl(
     override suspend fun unsubmitSubmission(submissionId: String): Resource<Submission> =
         submissionCall("unsubmit", ERR_UNSUBMIT) { api.unsubmitSubmission(submissionId) }
 
-    /** One submission-shaped write: map the fresh server state back, or the envelope's own error. */
     private suspend fun submissionCall(
         step: String,
         fallback: String,
@@ -242,8 +248,6 @@ class LmsRepositoryImpl(
         Resource.Error(e.message ?: ERR_UNEXPECTED)
     }
 
-    // ---- Quiz (kuis) ----
-
     override fun getCourseQuizzes(courseId: String): Flow<Resource<List<Quiz>>> =
         apiFlow({ api.getCourseQuizzes(courseId) }) { body -> body.result?.mapNotNull { it.toDomainOrNull() }.orEmpty() }
 
@@ -255,32 +259,34 @@ class LmsRepositoryImpl(
 
     override fun getQuizAttempts(quizId: String): Flow<Resource<List<QuizAttemptSummary>>> =
         apiFlow({ api.getQuizAttempts(quizId) }) { body ->
-            // Oldest first: "Percobaan #1" reads top-down like the paper attempt log it replaces.
             body.result?.mapNotNull { it.toDomainOrNull() }.orEmpty().sortedBy { it.attemptNumber }
         }
 
-    /**
-     * Reading the quiz first is what makes reopening the screen safe: `POST /attempts` answers 409
-     * once an attempt is IN_PROGRESS (and again once maxAttempts is spent), so an unconditional POST
-     * would turn a resume into an error. Only when there is no open attempt is a new one started.
-     */
-    override fun startOrResumeQuizAttempt(quizId: String): Flow<Resource<QuizAttemptDetail>> = flow {
+    // Read first: `POST /attempts` answers 409 while an attempt is IN_PROGRESS, so an unconditional
+    // POST would turn a resume into an error. Only a new start carries the passcode (SG-253).
+    override fun startOrResumeQuizAttempt(quizId: String, passcode: String?): Flow<Resource<QuizAttemptDetail>> = flow {
         emit(Resource.Loading())
         try {
             val quizResponse = api.getQuizDetail(quizId)
             if (!quizResponse.isSuccessful) {
                 emit(Resource.Error(httpError(quizResponse))); return@flow
             }
-            val lastAttempt = quizResponse.body()?.result?.toDomainOrNull()?.myLastAttempt
+            val live = quizResponse.body()?.result?.toDomainOrNull()
+                ?.myLastAttempt?.takeIf { it.status == QuizAttemptStatus.IN_PROGRESS }
+            // On a group quiz it can be a teammate's live attempt, which the server opens to its
+            // starter only and which blocks a new start with 409 E-370032.
+            if (live != null && !live.isStartedBy(currentUserId())) {
+                emit(Resource.Error(teammateWorking(live.startedByName))); return@flow
+            }
+            val resumeId = live?.id
 
-            val response = if (lastAttempt != null && lastAttempt.status == QuizAttemptStatus.IN_PROGRESS) {
-                api.getQuizAttempt(lastAttempt.id)
+            val response = if (resumeId != null) {
+                api.getQuizAttempt(resumeId)
             } else {
-                api.startQuizAttempt(quizId)
+                api.startQuizAttempt(quizId, QuizStartRequestDto(passcode = passcode))
             }
             if (!response.isSuccessful) {
-                // The envelope's own message is the only thing that distinguishes "belum dibuka"
-                // from "batas percobaan habis" — both arrive as a plain 400/409.
+                // Only the envelope message tells "belum dibuka" from "batas percobaan habis" (both 400/409).
                 emit(Resource.Error(stepError("quiz/start", response, ERR_QUIZ_START))); return@flow
             }
             val detail = response.body()?.result?.toDomainOrNull()
@@ -346,7 +352,26 @@ class LmsRepositoryImpl(
         }
     }
 
-    // ---- helpers ----
+    override suspend fun reportQuizAppSwitch(attemptId: String, reportId: String): Resource<AppSwitchResult> = try {
+        val response = api.reportQuizAppSwitch(attemptId, AppSwitchReportBody(reportId))
+        if (response.isSuccessful) {
+            response.body()?.result?.toDomainOrNull()?.let { Resource.Success(it) } ?: Resource.Error(ERR_PARSE)
+        } else {
+            val raw = response.errorBody()?.string()
+            Resource.Error(
+                stepError("quiz/app-switch", response.code(), raw, ERR_QUIZ_APP_SWITCH),
+                isRefused = ApiErrorEnvelope.isRefusal(response.code(), raw),
+            )
+        }
+    } catch (e: CancellationException) {
+        // Sent from viewModelScope: a popped screen must stop the report, not turn it into an error.
+        throw e
+    } catch (e: IOException) {
+        // Tells a back-out's failure on the student's line from one on Core's side (SG-273).
+        Resource.Error(ERR_CONNECTION, isOffline = true)
+    } catch (e: Exception) {
+        Resource.Error(e.message ?: ERR_UNEXPECTED)
+    }
 
     private suspend fun uploadToStorage(url: String, file: UploadFile): Boolean =
         withContext(Dispatchers.IO) {
@@ -370,7 +395,6 @@ class LmsRepositoryImpl(
             }
         }
 
-    /** List/collection reads: map the whole envelope body to domain. */
     private fun <Dto, Domain> apiFlow(
         call: suspend () -> Response<Dto>,
         map: (Dto) -> Domain,
@@ -392,7 +416,6 @@ class LmsRepositoryImpl(
         }
     }
 
-    /** Object reads where a null mapped result is an error (e.g. detail endpoints). */
     private fun <Dto, Domain> apiObjectFlow(
         call: suspend () -> Response<Dto>,
         require: (Dto) -> Domain?,
@@ -430,36 +453,37 @@ class LmsRepositoryImpl(
         }
     }
 
-    /**
-     * Log the failed step (HTTP code + raw body) and build a user message. The envelope's
-     * `errors[0]` is the specific one — it carries the stable `E-<dd><nnnn>` code (assignment
-     * domain block is `E-16xxxx`) and the field-level message — so it wins over the generic
-     * top-level `message`. The failing [step] and both codes are appended for triage.
-     */
-    private fun stepError(step: String, response: Response<*>, fallback: String): String {
-        val httpCode = response.code()
-        val raw = response.errorBody()?.string()
+    // `errors[0]` carries the specific code and message, so it wins over the top-level `message`.
+    // A closed deadline becomes [LmsErrors.DEADLINE_CLOSED] so the screen can lock on it.
+    private fun stepError(step: String, response: Response<*>, fallback: String): String =
+        stepError(step, response.code(), response.errorBody()?.string(), fallback)
+
+    private fun stepError(step: String, httpCode: Int, raw: String?, fallback: String): String {
         Log.e(TAG, "$step FAILED code=$httpCode body=$raw")
 
         val envelope = ApiErrorEnvelope.parse(raw)
         val firstError = envelope.errors.firstOrNull()
         val errorCode = firstError?.code
-        val serverMsg = firstError?.message ?: envelope.message
+        val serverMsg = if (ApiErrorCode.matches(errorCode, LmsErrors.DEADLINE_CLOSED_CODE)) {
+            LmsErrors.DEADLINE_CLOSED
+        } else {
+            firstError?.message ?: envelope.message
+        }
 
         if (errorCode != null) Log.e(TAG, "$step error code=$errorCode message=$serverMsg")
         val trace = listOfNotNull(step, errorCode, httpCode.toString()).joinToString(" ")
         return "${serverMsg ?: fallback} ($trace)"
     }
 
-    /**
-     * The refusal as the server explained it, with its registry code appended (AND-95). Reading the
-     * body matters here: without it a 400 on a quiz or a submission reached the reader as a generic
-     * "terjadi kesalahan" that named neither the reason nor the code to report.
-     */
+    // The body is read so a 400 shows the server's reason and code, not a generic error (AND-95).
     private fun httpError(response: Response<*>): String {
         val raw = runCatching { response.errorBody()?.string() }.getOrNull()
         return ApiErrorEnvelope.parse(raw).displayMessage(httpError(response.code()))
     }
+
+    private fun teammateWorking(name: String?): String =
+        "Kuis ini sedang dikerjakan oleh ${name ?: "anggota kelompokmu"}. " +
+            "Nilainya berlaku untuk seluruh kelompok setelah dikumpulkan."
 
     private fun httpError(code: Int): String = when (code) {
         401 -> "Sesi telah berakhir, silakan login kembali"
@@ -485,5 +509,6 @@ class LmsRepositoryImpl(
         const val ERR_QUIZ_START = "Kuis tidak dapat dimulai"
         const val ERR_QUIZ_SAVE = "Gagal menyimpan jawaban"
         const val ERR_QUIZ_SUBMIT = "Gagal mengumpulkan kuis"
+        const val ERR_QUIZ_APP_SWITCH = "Gagal mencatat keluar aplikasi"
     }
 }

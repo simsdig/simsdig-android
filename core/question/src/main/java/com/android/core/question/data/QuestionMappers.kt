@@ -13,10 +13,8 @@ import com.android.core.question.model.QuestionType
 import com.google.gson.JsonArray
 import com.google.gson.JsonPrimitive
 
-/** Wire ⇄ domain translation for the shared Question JSON contract. */
 object QuestionMappers {
 
-    /** Drops a question missing its id, an unrecognized [QuestionDto.type], or blank text. */
     fun toQuestionOrNull(dto: QuestionDto): Question? {
         val questionId = dto.id ?: return null
         val questionType = QuestionType.entries.find { it.name == dto.type } ?: return null
@@ -45,11 +43,7 @@ object QuestionMappers {
             QuestionOption(id = optionId, text = optionText)
         }
 
-    /**
-     * Interprets [dto] against [type] since the JSON field a response lives in ("selected", "value")
-     * is shared by more than one type — only the paired question's type disambiguates it (see
-     * [AnswerResponseDto]). Returns null when [dto] itself is null (no saved answer yet).
-     */
+    /** Needs [type]: "selected"/"value" are shared JSON fields only the paired question disambiguates. */
     fun toAnswerResponse(type: QuestionType, dto: AnswerResponseDto?): AnswerResponse? {
         if (dto == null) return null
         return when (type) {
@@ -94,11 +88,6 @@ object QuestionMappers {
         }
     }
 
-    /**
-     * Reverse of [toAnswerResponse]: serializes a domain answer back to the wire shape for autosave.
-     * The sealed subtype alone determines which field is populated, so unlike the read direction this
-     * needs no [QuestionType] to disambiguate.
-     */
     fun toAnswerResponseDto(response: AnswerResponse): AnswerResponseDto = when (response) {
         is AnswerResponse.SingleChoice -> AnswerResponseDto(
             selected = response.selectedOptionId?.let { JsonPrimitive(it) },

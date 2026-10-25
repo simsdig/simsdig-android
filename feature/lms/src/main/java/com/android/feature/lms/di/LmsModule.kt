@@ -1,5 +1,6 @@
 package com.android.feature.lms.di
 
+import com.android.core.common.session.SessionRepository
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.feature.lms.data.remote.LmsApiService
 import com.android.feature.lms.data.remote.TeacherLmsApiService
@@ -32,6 +33,7 @@ import com.android.feature.lms.domain.usecase.MarkMaterialCompleteUseCase
 import com.android.feature.lms.domain.usecase.PerformCourseActionUseCase
 import com.android.feature.lms.domain.usecase.RemoveSubmissionAttachmentUseCase
 import com.android.feature.lms.domain.usecase.ReorderClassworkUseCase
+import com.android.feature.lms.domain.usecase.ReportQuizAppSwitchUseCase
 import com.android.feature.lms.domain.usecase.SaveQuizAnswersUseCase
 import com.android.feature.lms.domain.usecase.SaveSubmissionTextUseCase
 import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
@@ -55,20 +57,15 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import retrofit2.Retrofit
 
-/**
- * Koin wiring for the LMS feature. Aggregated by :app in [com.android.coreapp.CoreApplication].
- *
- * Reuses the shared network beans provided by :core:network's networkModule via runtime qualifiers —
- * `named("retrofit")` and `named("uploadOkHttpClient")` — so the feature never builds its own
- * Retrofit/OkHttp and inherits dynamic base-URL routing + bearer auth for free.
- */
 val lmsModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(LmsApiService::class.java) }
 
     single<LmsRepository> {
+        val sessionRepository = get<SessionRepository>()
         LmsRepositoryImpl(
             api = get(),
             uploadClient = get(qualifier = named("uploadOkHttpClient")),
+            currentUserId = { sessionRepository.getCachedUserId() },
         )
     }
 
@@ -95,6 +92,7 @@ val lmsModule = module {
     factory { GetQuizAttemptUseCase(get()) }
     factory { SaveQuizAnswersUseCase(get()) }
     factory { SubmitQuizAttemptUseCase(get()) }
+    factory { ReportQuizAppSwitchUseCase(get()) }
 
     viewModel { CoursesViewModel(get()) }
     viewModel { CourseDetailViewModel(get(), get(), get(), get(), get()) }
@@ -116,6 +114,7 @@ val lmsModule = module {
             getQuizDetailUseCase = get(),
             getQuizAttemptsUseCase = get(),
             sessionRepository = get(),
+            startQuizAttempt = get(),
         )
     }
     viewModel {
@@ -124,10 +123,9 @@ val lmsModule = module {
             getQuizAttempt = get(),
             saveQuizAnswers = get(),
             submitQuizAttempt = get(),
+            reportAppSwitch = get(),
         )
     }
-
-    // ---- Teacher monitoring (Milestone 1) ----
 
     single { get<Retrofit>(qualifier = named("retrofit")).create(TeacherLmsApiService::class.java) }
 

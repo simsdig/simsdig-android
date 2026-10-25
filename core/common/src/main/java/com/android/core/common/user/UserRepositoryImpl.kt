@@ -30,7 +30,6 @@ class UserRepositoryImpl(
 ) : UserRepository {
     private companion object {
         const val TAG = "UserRepositoryImpl"
-        // Inlined from :data's ErrorMessages so :core:common stays free of a :data dependency.
         const val PARSE_ERROR = "Gagal memproses data"
         const val UNEXPECTED_ERROR = "Terjadi kesalahan tidak terduga"
         const val UPLOAD_FAILED = "Gagal mengunggah gambar"
@@ -79,11 +78,7 @@ class UserRepositoryImpl(
         }
     }
 
-    /**
-     * Not cached on purpose. The profile above is served from memory for five minutes because it
-     * changes rarely and is read from many screens; this list is read by [SyncSessionUseCase]
-     * alone, and what it wants is exactly the copy the server holds now (SG-65).
-     */
+    /** Not cached on purpose: [SyncSessionUseCase] wants exactly the copy the server holds now (SG-65). */
     override suspend fun getSessionAccess(): Resource<SessionAccess> {
         return try {
             val response = retryWithBackoff { apiService.getSessionAccess() }
@@ -160,7 +155,6 @@ class UserRepositoryImpl(
             if (response.success == true) {
                 val uploadImage = UploadImageMapper.toDomain(response)
                 if (uploadImage != null) {
-                    // Clear cache to force fresh data fetch with new image
                     cachedUser.clear()
                     Log.d("UserRepositoryImpl", "Image uploaded successfully, cache cleared")
 
@@ -187,13 +181,6 @@ class UserRepositoryImpl(
         }
     }
 
-    /**
-     * The envelope's top-level `message` is a generic parse-failure string (e.g. "invalid
-     * request parameters or request body"); the actual field(s) that failed live in `errors[]`
-     * (`{code, field, message}`) as dot-paths (e.g. `profile.father.nik`). Parse all of them so
-     * the caller can highlight the offending input, and prefer the first field message (already
-     * user-facing Indonesian text) over the generic top-level one for display.
-     */
     private fun parseBackendError(raw: String?): Pair<String?, List<FieldError>> {
         val envelope = ApiErrorEnvelope.parse(raw)
         val fieldErrors = envelope.toFieldErrors()
@@ -216,11 +203,6 @@ class UserRepositoryImpl(
     }
 }
 
-/**
- * Retries a suspend block with exponential backoff on IOException (network errors).
- * Non-network exceptions are thrown immediately. Inlined from :data's RetryUtils so
- * :core:common stays free of a :data dependency.
- */
 private suspend fun <T> retryWithBackoff(
     times: Int = 3,
     initialDelayMs: Long = 1000,

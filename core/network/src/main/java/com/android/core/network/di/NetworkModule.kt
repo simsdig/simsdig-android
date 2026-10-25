@@ -21,18 +21,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import java.util.concurrent.TimeUnit
 
-/**
- * Shared network infrastructure consumed by every module.
- *
- * The shared [Gson] (with the response deserializers) is provided by this module and consumed by
- * the `named("retrofit")` Retrofit's converter factory.
- * Feature modules reuse the shared beans through runtime qualifiers instead of a compile
- * dependency: `get<Retrofit>(named("retrofit"))` for the authenticated client and
- * `get(named("uploadOkHttpClient"))` for the auth-stripped S3 upload client.
- *
- * Every client built here installs [UserAgentInterceptor] (AND-101), so no request is left on
- * OkHttp's default library product token.
- */
+/** Shared network infrastructure. Feature modules reuse it through runtime qualifiers, e.g. `get<Retrofit>(named("retrofit"))`. */
 val networkModule = module {
 
     single {
@@ -44,9 +33,7 @@ val networkModule = module {
             }
         }
 
-        // No CookieJar since SG-4. The credential is the OAuth bearer AuthInterceptor attaches;
-        // the WebView cookie it used to carry alongside belonged to a login screen that no longer
-        // exists, and sending both is what the backend's origin check kept refusing.
+        // No CookieJar: the credential is the OAuth bearer, and sending a cookie alongside it is what the backend's origin check refused.
         OkHttpClient.Builder()
             .addInterceptor(get<UserAgentInterceptor>())
             .addInterceptor(get<DynamicBaseUrlInterceptor>())
@@ -60,13 +47,6 @@ val networkModule = module {
             .build()
     }
 
-    // OkHttpClient for S3 uploads (strips auth headers)
-    //
-    // Carries the app's User-Agent too. The presigned PUT is a SigV4 *query-string* signature minted
-    // by Core (`client.file(key).presign(...)`) before the device ever speaks, so it cannot sign a
-    // header whose value it does not know — and OkHttp has been sending its own `okhttp/4.x` on
-    // these uploads all along without breaking the signature, which settles it: `User-Agent` is not
-    // among the signed headers, and changing its value cannot invalidate the URL.
     single(named("uploadOkHttpClient")) {
         OkHttpClient.Builder()
             .addInterceptor(get<UserAgentInterceptor>())
@@ -85,16 +65,8 @@ val networkModule = module {
             .build()
     }
 
-    // Client for the authenticated private-file route (GET api/files/<key>), which serves letters,
-    // assignment submissions, alumni diplomas and staged temp/ uploads — objects written with a
-    // private ACL whose CDN URL answers 403.
-    //
-    // Deliberately does NOT follow the 307: the whole point of the call is the presigned URL in
-    // `Location`, which carries its own SigV4 signature and is rejected by the storage host if a
-    // request also presents an Authorization header. Not following it also means the session never
-    // leaves this school's host. It no longer adds an Origin header: that was there for the session
-    // cookie this client used to send, and the origin check the backend answered with 403 only ever
-    // applied to a cookie-bearing request.
+    // Authenticated private-file route (GET api/files/<key>). Deliberately does NOT follow the 307: the presigned URL in
+    // `Location` is rejected by the storage host if a request also carries an Authorization header.
     single(named("privateFileOkHttpClient")) {
         get<OkHttpClient>().newBuilder()
             .followRedirects(false)
@@ -110,19 +82,12 @@ val networkModule = module {
             .build()
     }
 
-    // Client for the central host that lists the schools (SG-4), the one address in the app that is
-    // not a school server. It carries the app's User-Agent and nothing else: no
-    // DynamicBaseUrlInterceptor, because this host is fixed and must not be rewritten to whichever
-    // school is selected; no AuthInterceptor and no CookieJar, because the list is read before
-    // anyone has signed in and a school's session must never travel to a third host; no
-    // ApiErrorInterceptor and no TokenAuthenticator, because the error codes and the 401 those two
-    // act on are Core's, and a failure here is a list that could not be loaded, not a dead session.
+    // Central school-list host (SG-4): fixed host, so no DynamicBaseUrlInterceptor; read before sign-in, so no AuthInterceptor;
+    // its failures are not a dead session, so no ApiErrorInterceptor or TokenAuthenticator.
     single(named("schoolDirectoryOkHttpClient")) {
         schoolDirectoryOkHttpClient(userAgent = get())
     }
 
-    // Bound to the central host itself rather than to BuildConfig.BASE_URL: this is the one Retrofit
-    // whose baseUrl is the address that is actually called.
     single(named("schoolDirectoryRetrofit")) {
         Retrofit.Builder()
             .baseUrl(BuildConfig.SCHOOL_DIRECTORY_URL)
@@ -131,18 +96,11 @@ val networkModule = module {
             .build()
     }
 
-    // Client for a school's own OAuth2 endpoints (SG-4): discovery, the code exchange, the token
-    // refresh and the revocation a sign-out sends. It carries the app's User-Agent — which is what
-    // names the device in the account security menu, because the server reads the session row's
-    // device name off it — and nothing else. No AuthInterceptor and no CookieJar: these are the
-    // calls that CREATE the session, so handing them the previous one would send one school's
-    // credential to another. No TokenAuthenticator either, or a refused refresh would answer its
-    // own 401 by refreshing again.
+    // A school's OAuth2 endpoints (SG-4). These calls CREATE the session, so no AuthInterceptor (it would send the previous
+    // school's credential), and no TokenAuthenticator (a refused refresh would refresh again).
     single(named("oauthOkHttpClient")) {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
-            // BASIC rather than BODY, unlike every other client here: the body of a token response
-            // is a refresh token good for 30 days, and a debug build must not write one into
-            // logcat.
+            // BASIC, not BODY: a token response carries a 30-day refresh token that must not reach logcat.
             level = if (BuildConfig.DEBUG) {
                 HttpLoggingInterceptor.Level.BASIC
             } else {
@@ -159,8 +117,6 @@ val networkModule = module {
             .build()
     }
 
-    // The base URL is a formality: every call on OAuthApiService carries a full @Url, taken from
-    // the school's own discovery document. Retrofit still requires one to be set.
     single(named("oauthRetrofit")) {
         Retrofit.Builder()
             .baseUrl(BuildConfig.BASE_URL)
@@ -171,14 +127,8 @@ val networkModule = module {
 
     single { AuthInterceptor(session = get()) }
 
-    // Added to every client built above (privateFileOkHttpClient inherits it from the default one),
-    // so no request leaves the device introducing itself as okhttp. The app token is built in
-    // :core:common — the login WebView appends the same one to the browser's UA, which is what makes
-    // a WebView login and a native login attributable to one client in login history.
     single { UserAgentInterceptor(userAgent = AppUserAgent.forOkHttp(androidContext())) }
 
-    // Shared by every client below: it restores the school host from disk when SchoolProvider is
-    // empty (process death), so one restore serves all of them.
     single { DynamicBaseUrlInterceptor(authPreferences = get()) }
 
     single { ApiErrorInterceptor(authPreferences = get(), tokenStore = get()) }
@@ -202,26 +152,11 @@ val networkModule = module {
 }
 
 /**
- * Connect budget of [schoolDirectoryOkHttpClient] for each address of the central host (SG-223).
- *
- * The central host is behind Cloudflare, which answers its name with two IPv4 and two IPv6
- * addresses. OkHttp 4 tries a host's addresses one after the other in the order DNS gave them, and
- * gives each the whole connect timeout, so a network that could not reach the first one kept the
- * picker on its spinner for the full 30 seconds before the next address was tried. A connect to
- * Cloudflare takes about 100 ms, and 5 seconds still leaves a slow mobile network three SYNs, so
- * this is what each unreachable address costs now: 5 seconds for one, 10 for a broken IPv6 path
- * that puts both AAAA addresses first.
- *
- * The price is a TCP handshake slower than 5 seconds, on a very poor 2G signal, which now fails
- * every address and shows the picker's connection error with its retry, where 30 seconds might
- * still have got through.
+ * Connect budget per address of the central host (SG-223). OkHttp 4 gives each address the full connect timeout,
+ * so an unreachable first address would keep the picker on its spinner for 30 seconds.
  */
 private const val SCHOOL_DIRECTORY_CONNECT_TIMEOUT_SECONDS = 5L
 
-/**
- * The client for the central host that lists the schools (SG-4). Built here rather than inside the
- * module so a test can try the same client against an address that never answers.
- */
 internal fun schoolDirectoryOkHttpClient(userAgent: UserAgentInterceptor): OkHttpClient {
     val loggingInterceptor = HttpLoggingInterceptor().apply {
         level = if (BuildConfig.DEBUG) {

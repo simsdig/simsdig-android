@@ -40,7 +40,6 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.roombooking.domain.model.Room
 
-/** Photo card for a bookable room: cover image (or fallback icon), name, location and quick metrics. */
 @Composable
 fun RoomCard(
     room: Room,
@@ -55,7 +54,6 @@ fun RoomCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Column {
-            // Cover
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -79,7 +77,6 @@ fun RoomCard(
                     )
                 }
 
-                // Type badge, top-start
                 TypeBadge(
                     label = room.type.label,
                     modifier = Modifier

@@ -53,15 +53,6 @@ import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.directory.domain.model.DirectoryRole
 import com.android.feature.directory.domain.model.DirectoryUserDetail
 
-/**
- * The identity block: who this is, which numbers the school files them under, and the two things a
- * reader usually wants to do with a directory record — call or email them.
- *
- * A school record is its numbers, so NISN/NIPD (or NIP/NUPTK) sit directly under the name in a
- * letter-spaced line rather than being buried eight rows into a section. The soft wash of primary
- * behind it is the only tinted surface on the screen: it anchors the top and lets the record below
- * stay plain.
- */
 @Composable
 fun DirectoryDetailHero(detail: DirectoryUserDetail, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -152,7 +143,6 @@ private fun HeroAvatar(imageUrl: String?, name: String) {
                 modifier = Modifier.fillMaxSize(),
             )
         } else {
-            // Initials identify the person; a generic silhouette at this size only says "no photo".
             Text(
                 text = initialsOf(name),
                 fontFamily = CustomFontFamily,
@@ -187,10 +177,6 @@ private fun ContactAction(label: String, icon: ImageVector, onClick: () -> Unit)
     }
 }
 
-/**
- * A state that changes what the record *means* — the account cannot sign in, or there is no profile
- * behind it. Loud enough to be read before the data, quiet enough not to compete with the name.
- */
 @Composable
 fun DirectoryDetailNotice(
     title: String,
@@ -260,10 +246,6 @@ fun NoProfileNotice(modifier: Modifier = Modifier) = DirectoryDetailNotice(
     modifier = modifier,
 )
 
-/**
- * Read-only. Membership is written on the role resource under `manage:role`, which stays on the
- * web, so there is deliberately no affordance here.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DirectoryRolesBlock(roles: List<DirectoryRole>, modifier: Modifier = Modifier) {
@@ -311,10 +293,6 @@ private fun RoleChip(role: DirectoryRole) {
     }
 }
 
-/**
- * Roles carry the web's colour token (a hex string, or a name like "primary"). Only hex is
- * meaningful on Android; anything else falls back to the app's primary.
- */
 private fun roleColor(raw: String?): Color? {
     val hex = raw?.trim()?.removePrefix("#")?.takeIf { it.length == 6 || it.length == 8 } ?: return null
     return runCatching {
@@ -323,13 +301,11 @@ private fun roleColor(raw: String?): Color? {
     }.getOrNull()
 }
 
-/** "SISWA · XII IPA 2", "GURU", or "TANPA PROFIL" — the one line that places the person. */
 private fun DirectoryUserDetail.headline(): String = listOfNotNull(
     type?.title ?: "Tanpa profil",
     schoolClass?.name,
 ).joinToString(" · ").uppercase()
 
-/** The numbers the school files this person under, in the order an operator reads them out. */
 private fun UserProfile.identifierLine(): String? = when (this) {
     is UserProfile.Student -> listOfNotNull(
         nisn?.takeIf { it.isNotBlank() }?.let { "NISN $it" },
@@ -356,7 +332,6 @@ private fun UserProfile.phoneNumber(): String? = when (this) {
     UserProfile.General -> null
 }?.takeIf { it.isNotBlank() }
 
-/** `tel:` accepts digits and a leading plus; strip the spaces and dashes people type. */
 private fun String.dialable(): String = filter { it.isDigit() || it == '+' }
 
 private fun initialsOf(name: String): String = name.trim()
@@ -370,6 +345,5 @@ private fun android.content.Context.launchOrIgnore(intent: Intent) {
     try {
         startActivity(intent)
     } catch (e: ActivityNotFoundException) {
-        // No dialer or mail client on the device — nothing useful to say, so stay put.
     }
 }

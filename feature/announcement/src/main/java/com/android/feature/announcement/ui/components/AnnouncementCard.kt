@@ -37,7 +37,6 @@ fun AnnouncementCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column {
-            // Cover image with a bottom scrim so the overlaid date/badges stay readable.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

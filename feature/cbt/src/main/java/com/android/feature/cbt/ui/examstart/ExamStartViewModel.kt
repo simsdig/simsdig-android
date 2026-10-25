@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Fresh-start-only: reached from the detail screen when the exam requires a passcode. */
 class ExamStartViewModel(
     private val startExamAttempt: StartExamAttemptUseCase,
     private val devicePreferences: CbtDevicePreferences,
@@ -26,14 +25,12 @@ class ExamStartViewModel(
     private val _uiState = MutableStateFlow(ExamStartUiState())
     val uiState = _uiState.asStateFlow()
 
-    // Buffered so a same-frame result + navigate pair is never dropped (see roombooking precedent).
     private val _effect = Channel<ExamStartEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
     private var examId: String = ""
     private var started = false
 
-    // Carried over via nav args from the detail screen's already-loaded ExamDetail (AND-53/AND-64).
     private var requireLocation: Boolean = false
     private var enforceIntegrity: Boolean = false
 
@@ -45,13 +42,6 @@ class ExamStartViewModel(
         this.enforceIntegrity = enforceIntegrity
     }
 
-    /**
-     * Uppercased here, not left to the keyboard. Server codes are always uppercase letters and the
-     * start check is a strict string compare, but `KeyboardCapitalization.Characters` only shapes
-     * the on-screen keyboard — a paste, dictation, a hardware keyboard or an IME that ignores the
-     * hint all still deliver lowercase and would read as "kode akses salah". iOS uppercases on the
-     * same grounds.
-     */
     fun onPasscodeChange(value: String) = _uiState.update {
         it.copy(passcode = value.uppercase().take(MAX_PASSCODE_LENGTH), submitError = null)
     }
@@ -78,9 +68,6 @@ class ExamStartViewModel(
         }
 
         viewModelScope.launch {
-            // One short best-effort lookup, sent if it lands — never waited on further and never a
-            // reason to refuse. See ExamDetailViewModel.beginStart for the whole reasoning (CR-706);
-            // the two ways into an attempt must not drift apart on this either.
             val location = if (requireLocation) {
                 locationService.getCurrentLocation(LocationService.START_TIMEOUT_MS)
             } else {
@@ -90,8 +77,6 @@ class ExamStartViewModel(
         }
     }
 
-    /** "Cek ulang" after a recoverable device-integrity refusal (AND-64) — the passcode is still in
-     *  the field, so this is just [submit] with a fresh check. */
     fun recheckIntegrity() = submit()
 
     private fun beginStart(latitude: Double?, longitude: Double?) {
@@ -99,8 +84,6 @@ class ExamStartViewModel(
         viewModelScope.launch {
             val deviceId = devicePreferences.getOrCreateDeviceId()
 
-            // The same device-integrity gate the detail screen's direct-start path runs (AND-64
-            // action 6), so the two ways into an attempt cannot drift apart.
             when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
                 is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
                     it.copy(
@@ -155,8 +138,6 @@ class ExamStartViewModel(
                 }
 
                 is Resource.Error ->
-                    // A malformed/expired token is recoverable, but only with a freshly minted one:
-                    // Play Integrity clears the verdicts of a token decoded twice. Once only.
                     if (allowTokenRetry && result.message == CbtErrors.INTEGRITY_TOKEN_INVALID) {
                         val retry = integrityGate.clear(examId, deviceId, enforceIntegrity)
                         if (retry is ExamStartIntegrityGate.Clearance.Cleared) {

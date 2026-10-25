@@ -6,7 +6,6 @@ import com.android.feature.roombooking.domain.repository.RoomBookingRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
-/** Emits the bookable rooms, preceded by a [Resource.Loading] tick. */
 class GetBookableRoomsUseCase(
     private val repository: RoomBookingRepository,
 ) {

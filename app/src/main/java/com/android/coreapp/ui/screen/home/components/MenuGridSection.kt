@@ -62,37 +62,15 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import org.koin.compose.koinInject
 
-/** Grid geometry shared across pages of the services carousel. */
 private const val GRID_COLUMNS = 4
 private const val GRID_ROWS = 2
 
-/** Services per page; once the list overflows one page, it pages instead of opening a sheet. */
 private const val PAGE_SIZE = GRID_COLUMNS * GRID_ROWS
 
-/**
- * Tile geometry, shared by [ServiceTile] and the blank [EmptyServiceTile] that pads a page.
- *
- * Every number here is iOS's, read off `Core/Features/Home/Components/MenuTile.swift` rather than
- * measured off a screenshot: the mockup this was built from *is* an iOS screenshot, so the source
- * is what actually produces it. `TILE_ICON_SIZE` is iOS's `iconSize / 4` inset expressed as the
- * glyph box it leaves behind (56 - 14 - 14), and the radius is their `.radiusL`.
- */
 private val TILE_SIZE = 56.dp
 private val TILE_RADIUS = 16.dp
 private val TILE_ICON_SIZE = 28.dp
 
-/**
- * Layanan grid: a 4-column grid of service icons, up to two rows per page.
- *
- * When the service list overflows a single page, it splits into multiple pages the user swipes
- * through (with a dot indicator) instead of opening a "Lainnya" bottom sheet. Every page is padded
- * to a fixed 2-row height, so the grid never resizes — whether there's one page or several.
- *
- * Every service is gated on a permission the backend itself checks — never on `user.type` — so the
- * grid stays in lock-step with iOS/web and with what the API will actually serve. The exceptions are
- * Kalender and Jadwal, whose routes carry no permission at all server-side, and Kartu Pelajar,
- * which the server gates on the account type rather than on a permission (see below).
- */
 @Composable
 fun MenuGridSection(
     modifier: Modifier = Modifier,
@@ -100,10 +78,7 @@ fun MenuGridSection(
     onFeatureComingSoon: () -> Unit,
     sessionRepository: SessionRepository = koinInject()
 ) {
-    // Kartu Pelajar is the one tile with no permission to hang on: Core answers a card request
-    // from a non-student with `E-570001` regardless of what the account is granted, so the
-    // account type *is* the gate here. Read from the cached session, so the tile settles
-    // without waiting on /api/users/me.
+    // Kartu Pelajar has no permission: Core answers non-students with E-570001, so the account type is the gate.
     val userType by sessionRepository.getUserTypeFlow()
         .collectAsState(initial = null)
     val isStudent = UserType.fromString(userType) == UserType.STUDENT
@@ -118,10 +93,6 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.submitLetter
             )
         )
-        // School calendar (Libur + Kegiatan): the only ungated tile, by design — everybody signed in
-        // reads the whole calendar (KB SG-A-17 rule 10), so GET api/calendar/entries checks no
-        // permission. Only adding, changing and deleting need manage:school-calendar, which the
-        // calendar screen gates itself.
         add(
             MenuItem(
                 icon = R.drawable.ic_calendar_blank_fill_24,
@@ -130,14 +101,9 @@ fun MenuGridSection(
                 route = Screen.Calendar.route
             )
         )
-        // Attendance (presensi): gated on the literal submit:attendance (self clock-in/out). KB
-        // SG-A-12's Pelaku table keeps manage:attendance and manage:all out of it on purpose — an
-        // admin runs attendance on the web without owing any themselves — so the wildcard that
-        // Ability.can honours must not open this tile.
+        // Literal submit:attendance: manage:attendance and manage:all must not open this tile (KB SG-A-12).
         add(
             MenuItem(
-                // Fingerprint, not the QR glyph: QR stopped being the only way to check in,
-                // and the QR mark is already spoken for as its own action in the bottom bar.
                 icon = R.drawable.ic_fingerprint_fill_24,
                 title = "Presensi",
                 iconTint = ServiceBlue,
@@ -146,8 +112,6 @@ fun MenuGridSection(
                 exactAccess = true
             )
         )
-        // Achievements (Prestasi): gated on the derived access:achievement — the backend admits
-        // either submit:achievement or verify:achievement on GET/POST /api/achievements.
         add(
             MenuItem(
                 icon = R.drawable.ic_trophy_fill_24,
@@ -157,9 +121,6 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.accessAchievement
             )
         )
-        // Class timetable (Jadwal Pelajaran): ungated like Kalender, and for the same reason —
-        // GET /api/schedules is an authenticated read with no ability gate, and the old
-        // `read:schedule` permission was pruned from every role server-side.
         add(
             MenuItem(
                 icon = R.drawable.ic_clock_fill_24,
@@ -168,8 +129,6 @@ fun MenuGridSection(
                 route = Screen.Jadwal.route
             )
         )
-        // Extracurricular (Ekskul): gated on the derived access:extracurricular, so the one tile
-        // covers the student browse list and the advisor's clubs alike.
         add(
             MenuItem(
                 icon = R.drawable.ic_basketball_fill_24,
@@ -179,14 +138,8 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.accessExtracurricular
             )
         )
-        // Room booking (Peminjaman Ruangan): gated on the create:room-booking permission
-        // itself (not user.type) — matches iOS/web, and lets facility managers (who get it
-        // as a derived rule off manage:facility) submit bookings too.
         add(
             MenuItem(
-                // Both from iOS: the calendar-check glyph, because booking a room is an act of
-                // scheduling rather than of opening a door, and the full title - "Ruangan" alone
-                // is already the name of their facility-room tile, so it cannot mean this one.
                 icon = R.drawable.ic_calendar_check_fill_24,
                 title = "Peminjaman Ruang",
                 iconTint = ServiceGreen,
@@ -194,9 +147,7 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.createRoomBooking
             )
         )
-        // Exam (Ujian / CBT): gated on take:exam. Students only — an admin holding `manage:all`
-        // runs exams on the web but never sits one, so the wildcard must not surface this tile
-        // for them; hence the literal match rather than Ability.can.
+        // Literal take:exam: an admin with `manage:all` never sits an exam, so the wildcard must not show the tile.
         add(
             MenuItem(
                 icon = R.drawable.ic_exam_24,
@@ -207,7 +158,6 @@ fun MenuGridSection(
                 exactAccess = true
             )
         )
-        // Kartu Pelajar: student-only, and by account type rather than permission — see above.
         if (isStudent) {
             add(
                 MenuItem(
@@ -218,7 +168,6 @@ fun MenuGridSection(
                 )
             )
         }
-        // Class roster admin (Kelola Kelas / Rombel): gated on manage:class.
         add(
             MenuItem(
                 icon = R.drawable.ic_users_three_fill_24,
@@ -228,10 +177,6 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.manageClass
             )
         )
-        // Direktori Pengguna (AND-72): three separate tiles rather than one, because the three
-        // populations are three independent permissions server-side — an operator who only holds
-        // `manage:student` must see Siswa alone, not a combined directory they're half locked out
-        // of. All three land on the same :feature:directory list screen, parameterised by kind.
         add(
             MenuItem(
                 icon = R.drawable.ic_student_fill_24,
@@ -275,9 +220,6 @@ fun MenuGridSection(
         if (item.route.isNotEmpty()) onMenuClick(item) else onFeatureComingSoon()
     }
 
-    // Once the services overflow one page, split into PAGE_SIZE-sized pages the user swipes
-    // through. Every page — including a lone first page with few items — is padded to a full
-    // page so the grid's height stays fixed regardless of item count or page count.
     val pages = remember(menuItems) {
         menuItems.chunked(PAGE_SIZE).map { page -> page + List(PAGE_SIZE - page.size) { null } }
     }
@@ -304,7 +246,6 @@ fun MenuGridSection(
     }
 }
 
-/** Renders [items] as a static grid of [GRID_COLUMNS] equal-width columns; `null` pads empty cells. */
 @Composable
 private fun ServiceGrid(
     items: List<MenuItem?>,
@@ -333,14 +274,10 @@ private fun ServiceGrid(
                             modifier = Modifier.weight(1f)
                         )
                     } else {
-                        // A same-sized blank tile, not a bare Spacer — an all-padding row must
-                        // still claim a real tile's height, or it collapses to 0 and the page
-                        // ends up shorter than the others (icons drift to mid-pager instead of
-                        // sitting at the top).
+                        // A blank tile of real height, not a Spacer: an all-padding row would collapse and shorten the page.
                         EmptyServiceTile(modifier = Modifier.weight(1f))
                     }
                 }
-                // Pad the final row so the remaining columns keep their width.
                 repeat(GRID_COLUMNS - rowItems.size) {
                     Spacer(modifier = Modifier.weight(1f))
                 }
@@ -349,7 +286,6 @@ private fun ServiceGrid(
     }
 }
 
-/** Dot indicator for the services pager: the active dot stretches into a pill. */
 @Composable
 private fun PageIndicator(
     pageCount: Int,
@@ -397,10 +333,6 @@ private fun ServiceTile(
         Box(
             modifier = Modifier
                 .size(TILE_SIZE)
-                // No shadow, matching iOS, which draws the plate as a flat card surface. Dark is
-                // the one place Android has to add something of its own: our body is a
-                // #161B22 -> #0D1117 gradient, so a #1C2128 card dissolves into it and leaves a
-                // floating icon. A lighter surface and a hairline stroke carry it instead.
                 .then(
                     if (isDark) Modifier.border(1.dp, MenuTileStrokeDark, tileShape)
                     else Modifier
@@ -429,10 +361,6 @@ private fun ServiceTile(
             fontWeight = FontWeight.Medium,
             color = TextPrimaryLight,
             textAlign = TextAlign.Center,
-            // Two reserved lines, as iOS does. Not a formatting preference: they tried one line
-            // first and it clipped the leading glyph off long titles, because a centred single
-            // line scaled wider than its cell overflows the clip on both sides. Wrapping removes
-            // the overflow, and it keeps every tile the same height whatever the title.
             minLines = 2,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -440,10 +368,6 @@ private fun ServiceTile(
     }
 }
 
-/**
- * Blank stand-in for a padded grid cell — same icon-box + label footprint as [ServiceTile] so a
- * row of only padding cells still claims a real row's height instead of collapsing to 0.
- */
 @Composable
 private fun EmptyServiceTile(modifier: Modifier = Modifier) {
     Column(

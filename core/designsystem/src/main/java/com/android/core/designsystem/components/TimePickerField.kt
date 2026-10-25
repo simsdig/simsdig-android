@@ -66,20 +66,12 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import java.util.Calendar
 
-/** Total wheel height and the height of its centered ("selected") row — 3 rows visible at once. */
 private val WHEEL_HEIGHT = 168.dp
 private val WHEEL_ROW_HEIGHT = WHEEL_HEIGHT / 3
 
-/** Digit size for the wheel — large enough to read at a glance while scrolling. */
 private const val WHEEL_TEXT_SIZE_SP = 24f
 
-/**
- * Shared 24-hour time field. Tapping it opens a scroll-wheel dialog (hour : minute) built on the
- * native [NumberPicker] — the same widget the system time picker uses — polished with a highlight
- * pill, edge fade, haptic ticks and a large live preview. Value in/out is a `"HH:mm"` string.
- *
- * Kept as the single source of truth in :core:designsystem; feature modules must not fork it.
- */
+/** Shared 24-hour time field. Value in/out is an `"HH:mm"` string. */
 @Composable
 fun TimePickerField(
     label: String,
@@ -198,9 +190,7 @@ private fun TimePickerDialog(
 
     val selectedColor = Primary.toArgb()
     val wheelColor = TextSecondaryLight.toArgb()
-    // Opaque body fill: stays solid in dark mode (where the theme's default background is transparent
-    // to let the root gradient show through). Both the dialog surface and the edge-fade use this so
-    // the wheel's top/bottom neighbours dissolve cleanly into the card instead of a mismatched tint.
+    // Opaque fill: stays solid in dark mode, where the theme background is transparent.
     val surfaceColor = BackgroundBodySolid
 
     Dialog(
@@ -209,9 +199,8 @@ private fun TimePickerDialog(
     ) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
-            // tonalElevation washes a translucent tint of the theme's primary over the WHOLE surface
-            // (Material3's tonal-elevation mechanic); with color set below that muddies every colour
-            // on top of it. shadowElevation gives the drop shadow without touching the fill.
+            // tonalElevation washes a primary tint over the whole surface and muddies the colors on
+            // top; shadowElevation gives the shadow only.
             tonalElevation = 0.dp,
             shadowElevation = 8.dp,
             color = surfaceColor,
@@ -253,8 +242,6 @@ private fun TimePickerDialog(
                     }
                 }
 
-                // Large live preview of the current selection — the clearest confirmation of what the
-                // wheels are set to, updated as the user scrolls (guards against overshoot going unnoticed).
                 Text(
                     text = String.format("%02d:%02d", hour, minute),
                     fontFamily = CustomFontFamily,
@@ -265,7 +252,6 @@ private fun TimePickerDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Column captions so the two identical-looking wheels can't be confused.
                 Row(modifier = Modifier.fillMaxWidth()) {
                     WheelCaption(text = "Jam", modifier = Modifier.weight(1f))
                     Spacer(modifier = Modifier.width(30.dp))
@@ -279,9 +265,6 @@ private fun TimePickerDialog(
                         .fillMaxWidth()
                         .height(WHEEL_HEIGHT)
                 ) {
-                    // Highlight pill behind the centered row, spanning hour + ":" + minute. Soft fill,
-                    // no border — a bordered box plus the EditText's own background produced the old
-                    // "box in a box" clutter.
                     Box(
                         modifier = Modifier
                             .align(Alignment.Center)
@@ -328,8 +311,6 @@ private fun TimePickerDialog(
                         )
                     }
 
-                    // Fade the partially-visible neighbour rows into the dialog surface, mimicking the
-                    // soft top/bottom edge fade seen on most reference wheel pickers.
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -407,10 +388,8 @@ private fun WheelCaption(text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * Wraps the native [NumberPicker] — the same battle-tested scroll widget the system time picker has
- * always used — instead of a hand-rolled Compose wheel. Typing is disabled (scroll / tap-step only);
- * a haptic tick fires on each value change; colours are pushed in to match the app's Compose theme,
- * since the widget otherwise follows the app's fixed (non-day/night) Android theme.
+ * Wraps the native [NumberPicker]; its colors are pushed in because the widget does not follow the
+ * Compose theme.
  */
 @Composable
 private fun NumberPickerView(
@@ -432,11 +411,9 @@ private fun NumberPickerView(
                 this.maxValue = maxValue
                 this.value = value
                 wrapSelectorWheel = true
-                // Blocks the built-in tap-to-type keyboard entry; drag-scroll + tap-to-step still work.
                 descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 setFormatter { v -> v.toString().padStart(2, '0') }
                 setOnValueChangedListener { view, _, newValue ->
-                    // Physical feedback per step — the antidote to slot-machine overshoot.
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     currentOnValueChange.value(newValue)
                 }
@@ -451,10 +428,8 @@ private fun NumberPickerView(
 }
 
 /**
- * [selectedColor] tints (and bolds) the centered (currently selected) row — a real child view, no
- * reflection. [wheelColor] tints the surrounding rows via a private paint field; best-effort
- * (silently no-ops if the field is absent on some OEM build), since there is no public API for it.
- * Background is forced transparent so the Compose highlight pill drawn behind it shows through.
+ * [wheelColor] tints the surrounding rows via a private paint field: best-effort, no-ops if the field
+ * is absent on some OEM build.
  */
 @Suppress("SoonBlockedPrivateApi")
 private fun NumberPicker.applyPickerColors(selectedColor: Int, wheelColor: Int) {
@@ -464,8 +439,7 @@ private fun NumberPicker.applyPickerColors(selectedColor: Int, wheelColor: Int) 
             setTextColor(selectedColor)
             setTypeface(typeface, Typeface.BOLD)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, WHEEL_TEXT_SIZE_SP)
-            // The platform EditText ships its own boxed/underline background — left alone it draws a
-            // second, narrower outline hugging the digits on top of the Compose pill behind it.
+            // The platform EditText background would draw a second outline over the Compose pill.
             background = null
         }
     }
@@ -474,17 +448,15 @@ private fun NumberPicker.applyPickerColors(selectedColor: Int, wheelColor: Int) 
         field.isAccessible = true
         (field.get(this) as? Paint)?.apply {
             color = wheelColor
-            // Paint.textSize is raw px, unlike EditText.setTextSize which takes a unit — convert the
-            // same SP value by hand so the neighbouring (Paint-drawn) rows match the center.
+            // Paint.textSize is raw px, unlike EditText.setTextSize: convert by hand so the Paint-
+            // drawn rows match.
             textSize = TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_SP, WHEEL_TEXT_SIZE_SP, resources.displayMetrics
             )
         }
         invalidate()
     }
-    // The widget draws its own pair of horizontal divider lines above/below the centered row by
-    // default — those clash with the rounded Compose pill (straight system lines vs. a rounded box).
-    // Null out the drawable so ours is the only framing. No public setter exists, so reflection.
+    // The widget's own divider lines clash with the Compose pill; no public setter, so reflection.
     runCatching {
         val field = NumberPicker::class.java.getDeclaredField("mSelectionDivider")
         field.isAccessible = true

@@ -73,7 +73,6 @@ fun LetterTimePeriodCard(
             
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (isSingleDate) {
-                    // Single Date Display (e.g. for Exit Permit)
                     TimeItem(
                         label = "Tanggal Izin",
                         value = formatDate(startDate),
@@ -85,7 +84,6 @@ fun LetterTimePeriodCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Start Date
                         TimeItem(
                             label = "Tanggal Mulai",
                             value = formatDate(startDate),
@@ -93,7 +91,6 @@ fun LetterTimePeriodCard(
                             modifier = Modifier.weight(1f)
                         )
                         
-                        // End Date
                         TimeItem(
                             label = "Tanggal Akhir",
                             value = formatDate(endDate),
@@ -108,7 +105,6 @@ fun LetterTimePeriodCard(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        // Start Time
                         TimeItem(
                             label = "Waktu Mulai",
                             value = startTime ?: "-",
@@ -116,7 +112,6 @@ fun LetterTimePeriodCard(
                             modifier = Modifier.weight(1f)
                         )
                         
-                        // End Time
                         TimeItem(
                             label = "Waktu Akhir",
                             value = endTime ?: "-",

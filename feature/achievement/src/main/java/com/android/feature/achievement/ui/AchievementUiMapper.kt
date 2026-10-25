@@ -52,10 +52,9 @@ object AchievementUiMapper {
     }
 
     /**
-     * `2026-08-12T00:00:00.000Z` → `12 Agustus 2026`.
-     *
-     * Rendered in UTC on purpose: the server stores an achievement date at UTC midnight, so
-     * formatting it in the device's zone would show the day before for anyone west of Greenwich.
+     * `2026-08-12T00:00:00.000Z` → `12 Agustus 2026`. Rendered in UTC on purpose: the server stores
+     * an achievement date at UTC midnight, so formatting it in the device's zone would show the day
+     * before for anyone west of Greenwich.
      */
     private fun formatFullDate(date: String?): String {
         val raw = date?.takeIf { it.isNotBlank() } ?: return "-"

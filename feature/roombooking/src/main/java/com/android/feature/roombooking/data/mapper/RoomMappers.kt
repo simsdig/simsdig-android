@@ -19,12 +19,9 @@ import java.time.format.DateTimeFormatter
 
 object RoomMappers {
 
-    // ---------- Rooms ----------
-
     fun toRoomList(response: RoomListResponse): List<Room> =
         response.result.orEmpty().mapNotNull { it.toDomainOrNull() }
 
-    /** Drops rows without an id or name — everything downstream can assume both exist. */
     private fun RoomDto.toDomainOrNull(): Room? {
         val roomId = id ?: return null
         val roomName = name?.takeIf { it.isNotBlank() } ?: return null
@@ -41,14 +38,11 @@ object RoomMappers {
         )
     }
 
-    // ---------- Bookings ----------
-
     fun toBookingList(response: BookingListResponse): List<RoomBooking> =
         response.result.orEmpty().mapNotNull { it.toDomainOrNull() }
 
     fun toBooking(dto: BookingDto): RoomBooking? = dto.toDomainOrNull()
 
-    /** Serialises a requested slot as ISO-8601 with the device's offset (`2026-08-03T08:00:00+08:00`). */
     fun toSlotDto(slot: BookingSlot): BookingSlotDto = BookingSlotDto(
         startAt = toIsoOffset(slot.startAt),
         endAt = toIsoOffset(slot.endAt),
@@ -59,7 +53,6 @@ object RoomMappers {
             .toOffsetDateTime()
             .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)
 
-    /** Drops rows without an id or parseable start/end. */
     private fun BookingDto.toDomainOrNull(): RoomBooking? {
         val bookingId = id ?: return null
         val start = parseDateTime(startAt) ?: return null
@@ -78,10 +71,6 @@ object RoomMappers {
         )
     }
 
-    /**
-     * Accepts an ISO date-time with offset/zone (`2026-07-21T08:00:00Z` / `+07:00`) — converted to
-     * the device's local time — or a plain local date-time; returns null on anything unparseable.
-     */
     private fun parseDateTime(raw: String?): LocalDateTime? {
         val trimmed = raw?.trim().orEmpty()
         if (trimmed.length < 16) return null

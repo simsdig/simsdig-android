@@ -11,10 +11,6 @@ object ScheduleMappers {
             .mapNotNull { it.toDomainOrNull() }
             .sortedWith(compareBy({ it.dayOfWeek }, { it.order }))
 
-    /**
-     * Drops rows missing the essentials (id, dayOfWeek, class, subject, timeSlot) —
-     * everything downstream can assume those exist.
-     */
     private fun ScheduleDto.toDomainOrNull(): ScheduleEntry? {
         val entryId = id ?: return null
         val day = dayOfWeek ?: return null

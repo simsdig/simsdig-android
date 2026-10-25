@@ -34,17 +34,11 @@ fun Context.openAppSettings() {
     startActivity(intent)
 }
 
-/** Whether the device's location toggle (GPS/network provider) is on — independent of whether
- *  this app holds the runtime permission. A `requireLocation` exam needs both: permission granted
- *  AND this true, since a fix can't be obtained with location services off even if permission is
- *  granted (AND-53). */
 fun Context.isLocationEnabled(): Boolean {
     val locationManager = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return false
     return LocationManagerCompat.isLocationEnabled(locationManager)
 }
 
-/** Opens the device's location toggle screen (not this app's own settings page) so the student
- *  can turn GPS/location services back on (AND-53). */
 fun Context.openLocationSettings() {
     val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

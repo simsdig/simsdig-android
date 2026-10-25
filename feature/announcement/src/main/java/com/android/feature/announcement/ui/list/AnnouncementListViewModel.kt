@@ -11,11 +11,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * Pure MVVM: immutable [uiState] + one-off [effect] channel, with intents exposed as public
- * functions (no MVI Event/onEvent). Search is applied client-side over the loaded pages — the API
- * is page+limit only.
- */
+// Search runs client-side over the loaded pages: the API is page+limit only.
 class AnnouncementListViewModel(
     private val getAnnouncementsUseCase: GetAnnouncementsUseCase
 ) : ViewModel() {

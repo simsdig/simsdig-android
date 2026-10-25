@@ -269,7 +269,6 @@ fun EditProfileContent(
                             .fillMaxSize()
                             .padding(innerPadding)
                     ) {
-                        // Student record header — ID-card layout + completeness meter
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -327,7 +326,6 @@ fun EditProfileContent(
 
                         HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
 
-                        // Material 3 Secondary Tab Row
                         if (visibleSections.isNotEmpty()) {
                             ScrollableTabRow(
                                 selectedTabIndex = safeTabIndex,
@@ -388,9 +386,6 @@ fun EditProfileContent(
                             HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
                         }
 
-                        // Active section content — only one section shown at a time.
-                        // Pull-to-refresh hanya membungkus daftar field; header & tab tetap diam
-                        // agar indikator refresh terlihat (tidak tertutup header) & gestur tertangkap.
                         PullToRefreshBox(
                             isRefreshing = uiState.isRefreshing,
                             onRefresh = { actions.onRefresh() },
@@ -451,7 +446,6 @@ fun EditProfileContent(
             )
         }
 
-        // Sheet for editable fields
         if (uiState.isSheetVisible && uiState.activeField != null) {
             ModalBottomSheet(
                 onDismissRequest = { actions.onDismissSheet() },
@@ -487,7 +481,6 @@ fun EditProfileContent(
             }
         }
 
-        // Location picker
         if (uiState.isLocationPickerVisible && uiState.activeLocationLevel != null) {
             val level = uiState.activeLocationLevel
             val items = when (level) {
@@ -512,7 +505,6 @@ fun EditProfileContent(
             )
         }
 
-        // Country picker
         if (uiState.isCountryPickerVisible) {
             val selectedCountry = when (uiState.activeCountryPickerTarget) {
                 CountryPickerTarget.NATIONALITY -> uiState.selectedNationality
@@ -536,13 +528,11 @@ fun EditProfileContent(
             )
         }
 
-        // Crop dialog
         if (uiState.isCropDialogVisible && uiState.tempCropBitmap != null) {
             ImageCropDialog(
                 bitmap = uiState.tempCropBitmap,
                 onDismiss = { actions.onDismissCropDialog() },
                 onCropComplete = { croppedBitmap ->
-                    // JPEG re-encoding is CPU-bound; the ViewModel does it off the main thread.
                     actions.onImageCropped(croppedBitmap, uiState.tempFileName)
                 }
             )

@@ -2,9 +2,6 @@ package com.android.feature.jadwal.data.remote.dto
 
 import com.google.gson.annotations.SerializedName
 
-// ---------- Envelope ----------
-
-/** Standard SIMSDIG envelope: { success, message, meta, result }. */
 data class ScheduleListResponse(
     @field:SerializedName("success") val success: Boolean? = null,
     @field:SerializedName("message") val message: String? = null,
@@ -18,12 +15,6 @@ data class ScheduleMetaDto(
     @field:SerializedName("total") val total: Int? = null,
 )
 
-// ---------- Entry ----------
-
-/**
- * One timetable entry. Every field is nullable — the mapper is the single place that
- * validates and drops bad rows.
- */
 data class ScheduleDto(
     @field:SerializedName("id") val id: String? = null,
     @field:SerializedName("dayOfWeek") val dayOfWeek: Int? = null,

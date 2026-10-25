@@ -18,14 +18,8 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 import retrofit2.http.Streaming
 
-/**
- * Teacher-facing LMS monitoring endpoints (Milestone 1: read + export, scope `own:course`). The
- * backend scopes `GET /courses` per-role server-side — a teacher only receives courses they own or
- * co-teach, so the client never models the teacher<->course relation itself.
- */
 interface TeacherLmsApiService {
 
-    // `limit` is explicit for the same reason as the student list — see [MAX_PAGE_LIMIT].
     @GET("api/courses")
     suspend fun getCourses(
         @Query("page") page: Int = 1,
@@ -35,14 +29,13 @@ interface TeacherLmsApiService {
     @GET("api/courses/{courseId}")
     suspend fun getCourseDetail(@Path("courseId") courseId: String): Response<LmsObjectResponse<TeacherCourseDto>>
 
-    // Settings screen: edit description / cover image. 400 if the course is REQUESTED or REJECTED.
+    // 400 if the course is REQUESTED or REJECTED.
     @PATCH("api/courses/{courseId}")
     suspend fun updateCourse(
         @Path("courseId") courseId: String,
         @Body body: UpdateCourseRequestDto,
     ): Response<LmsObjectResponse<TeacherCourseDto>>
 
-    // Settings screen: ARCHIVE/RESTORE toggle. Discriminated on `action`; this client only sends those two.
     @POST("api/courses/{courseId}/actions")
     suspend fun performCourseAction(
         @Path("courseId") courseId: String,

@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.core.text.HtmlCompat
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.core.assessment.model.AppSwitchResult
 import com.android.core.common.Resource
 import com.android.core.question.model.AnswerGrading
 import com.android.core.question.model.AnswerResponse
@@ -13,9 +14,12 @@ import com.android.core.question.model.QuestionOption
 import com.android.core.question.model.QuestionType
 import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
 import com.android.feature.lms.data.remote.dto.AssignmentDto
+import com.android.feature.lms.data.remote.dto.CourseGroupDto
 import com.android.feature.lms.data.remote.dto.AssignmentSubmissionDto
 import com.android.feature.lms.data.remote.dto.AttachmentDto
 import com.android.feature.lms.data.remote.dto.CourseDto
+import com.android.feature.lms.data.remote.dto.CourseOwnerDto
+import com.android.feature.lms.data.remote.dto.GroupSetDto
 import com.android.feature.lms.data.remote.dto.MaterialDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptDetailDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptDto
@@ -25,9 +29,11 @@ import com.android.feature.lms.data.remote.dto.QuizLastAttemptDto
 import com.android.feature.lms.data.remote.dto.SubmissionSummaryDto
 import com.android.feature.lms.domain.model.Assignment
 import com.android.feature.lms.domain.model.AssignmentDetail
+import com.android.feature.lms.domain.model.CourseGroup
 import com.android.feature.lms.domain.model.AttachmentKind
 import com.android.feature.lms.domain.model.Course
 import com.android.feature.lms.domain.model.CourseDetail
+import com.android.feature.lms.domain.model.GroupMember
 import com.android.feature.lms.domain.model.LmsAttachment
 import com.android.feature.lms.domain.model.Material
 import com.android.feature.lms.domain.model.MaterialDetail
@@ -275,6 +281,7 @@ fun assignmentDetailDto(
     allowLate: Boolean? = false,
     attachments: List<AttachmentDto>? = null,
     mySubmission: SubmissionSummaryDto? = null,
+    groupSet: GroupSetDto? = null,
 ) = AssignmentDetailDto(
     id = id,
     title = title,
@@ -284,7 +291,19 @@ fun assignmentDetailDto(
     allowLate = allowLate,
     attachments = attachments,
     mySubmission = mySubmission,
+    groupSet = groupSet,
 )
+
+fun groupSetDto() = GroupSetDto(id = "set-1", name = "Kelompok Proyek")
+
+fun courseGroupDto(
+    id: String? = "group-1",
+    name: String? = "Kelompok 1",
+    members: List<CourseOwnerDto>? = listOf(
+        CourseOwnerDto(id = "student-a", name = "Ani"),
+        CourseOwnerDto(id = "student-b", name = "Budi"),
+    ),
+) = CourseGroupDto(id = id, name = name, members = members)
 
 fun submissionSummaryDto(
     id: String? = "submission-1",
@@ -301,6 +320,8 @@ fun assignmentSubmissionDto(
     score: Double? = null,
     feedback: String? = null,
     attachments: List<AttachmentDto>? = listOf(attachmentDto()),
+    group: CourseGroupDto? = null,
+    submittedBy: CourseOwnerDto? = null,
 ) = AssignmentSubmissionDto(
     id = id,
     status = status,
@@ -309,6 +330,8 @@ fun assignmentSubmissionDto(
     score = score,
     feedback = feedback,
     attachments = attachments,
+    group = group,
+    submittedBy = submittedBy,
 )
 
 fun quizDto(
@@ -320,6 +343,7 @@ fun quizDto(
     durationMinutes: Int? = 30,
     maxAttempts: Int? = 2,
     myLastAttempt: QuizLastAttemptDto? = null,
+    groupSet: GroupSetDto? = null,
 ) = QuizDto(
     id = id,
     courseId = courseId,
@@ -329,6 +353,7 @@ fun quizDto(
     durationMinutes = durationMinutes,
     maxAttempts = maxAttempts,
     myLastAttempt = myLastAttempt,
+    groupSet = groupSet,
 )
 
 fun quizAttemptDto(
@@ -339,6 +364,8 @@ fun quizAttemptDto(
     startedAt: String? = "2026-08-01T07:00:00Z",
     submittedAt: String? = "2026-08-01T07:20:00Z",
     totalScore: Int? = 80,
+    startedBy: CourseOwnerDto? = null,
+    isOwn: Boolean? = null,
 ) = QuizAttemptDto(
     id = id,
     quizId = quizId,
@@ -347,6 +374,8 @@ fun quizAttemptDto(
     startedAt = startedAt,
     submittedAt = submittedAt,
     totalScore = totalScore,
+    startedBy = startedBy,
+    isOwn = isOwn,
 )
 
 fun quizAttemptDetailDto(
@@ -450,6 +479,7 @@ fun submission(
     attachments: List<LmsAttachment> = emptyList(),
     submittedAt: String? = null,
     grade: Double? = null,
+    group: CourseGroup? = null,
 ) = Submission(
     id = id,
     status = status,
@@ -457,6 +487,16 @@ fun submission(
     submittedAt = submittedAt,
     textContent = textContent,
     attachments = attachments,
+    group = group,
+)
+
+fun assignmentGroup(
+    id: String = "group-1",
+    memberNames: List<String> = listOf("Ani", "Budi"),
+) = CourseGroup(
+    id = id,
+    name = "Kelompok 1",
+    members = memberNames.map { GroupMember(id = it.lowercase(), name = it, imageUrl = "") },
 )
 
 fun assignmentDetail(
@@ -465,6 +505,9 @@ fun assignmentDetail(
     allowLate: Boolean = false,
     attachments: List<LmsAttachment> = emptyList(),
     submission: Submission? = null,
+    groupSetName: String? = null,
+    group: CourseGroup? = null,
+    hasOwnRosterRow: Boolean = false,
 ) = AssignmentDetail(
     id = id,
     title = "Latihan Turunan",
@@ -474,6 +517,9 @@ fun assignmentDetail(
     allowLate = allowLate,
     attachments = attachments,
     submission = submission,
+    groupSetName = groupSetName,
+    group = group,
+    hasOwnRosterRow = hasOwnRosterRow,
 )
 
 fun quiz(
@@ -485,6 +531,12 @@ fun quiz(
     passingScore: Int? = 70,
     durationMinutes: Int? = 30,
     myLastAttempt: QuizLastAttempt? = null,
+    requiresPasscode: Boolean = false,
+    enforceIntegrity: Boolean = false,
+    appSwitchLimit: Int = 0,
+    groupSetName: String? = null,
+    myGroup: CourseGroup? = null,
+    usedAttemptCount: Int? = null,
 ) = Quiz(
     id = id,
     courseId = "course-1",
@@ -505,6 +557,50 @@ fun quiz(
     totalPoints = 100,
     myAttemptCount = 0,
     myLastAttempt = myLastAttempt,
+    requiresPasscode = requiresPasscode,
+    enforceIntegrity = enforceIntegrity,
+    appSwitchLimit = appSwitchLimit,
+    isStrict = requiresPasscode || enforceIntegrity,
+    groupSetName = groupSetName,
+    myGroup = myGroup,
+    usedAttemptCount = usedAttemptCount,
+)
+
+/** A group quiz as a student in "Kelompok 1" sees it, the group having used [usedAttemptCount]. */
+fun groupQuiz(
+    maxAttempts: Int = 2,
+    usedAttemptCount: Int = 0,
+    inGroup: Boolean = true,
+    myLastAttempt: QuizLastAttempt? = null,
+) = quiz(
+    maxAttempts = maxAttempts,
+    myLastAttempt = myLastAttempt,
+    groupSetName = "Kelompok Proyek",
+    myGroup = if (inGroup) {
+        CourseGroup(
+            id = "group-1",
+            name = "Kelompok 1",
+            members = listOf(
+                GroupMember(id = "student-a", name = "Ani", imageUrl = ""),
+                GroupMember(id = "student-b", name = "Budi", imageUrl = ""),
+            ),
+        )
+    } else {
+        null
+    },
+    usedAttemptCount = usedAttemptCount,
+)
+
+/** The SG-245 "Ketat" preset as a student sees it: a code, integrity with 3 leaves, 1 attempt. */
+fun strictQuiz(
+    requiresPasscode: Boolean = true,
+    enforceIntegrity: Boolean = true,
+    appSwitchLimit: Int = 3,
+) = quiz(
+    maxAttempts = 1,
+    requiresPasscode = requiresPasscode,
+    enforceIntegrity = enforceIntegrity,
+    appSwitchLimit = appSwitchLimit,
 )
 
 fun quizAttemptSummary(
@@ -512,6 +608,8 @@ fun quizAttemptSummary(
     attemptNumber: Int = 1,
     status: QuizAttemptStatus = QuizAttemptStatus.SUBMITTED,
     totalScore: Int? = 80,
+    startedByName: String? = null,
+    isOwn: Boolean = true,
 ) = QuizAttemptSummary(
     id = id,
     quizId = "quiz-1",
@@ -520,6 +618,8 @@ fun quizAttemptSummary(
     startedAt = "2026-08-01T07:00:00Z",
     submittedAt = "2026-08-01T07:20:00Z",
     totalScore = totalScore,
+    startedByName = startedByName,
+    isOwn = isOwn,
 )
 
 fun quizRef(
@@ -528,6 +628,8 @@ fun quizRef(
     showResults: Boolean = true,
     showPoints: Boolean = true,
     passingScore: Int? = 70,
+    enforceIntegrity: Boolean = false,
+    appSwitchLimit: Int = 0,
 ) = QuizAttemptQuizRef(
     id = "quiz-1",
     title = "Ulangan Harian 1",
@@ -537,6 +639,8 @@ fun quizRef(
     showPoints = showPoints,
     passingScore = passingScore,
     totalPoints = 100,
+    enforceIntegrity = enforceIntegrity,
+    appSwitchLimit = appSwitchLimit,
 )
 
 fun quizAttemptDetail(
@@ -549,6 +653,7 @@ fun quizAttemptDetail(
     answers: Map<String, AnswerResponse> = emptyMap(),
     flagged: Set<String> = emptySet(),
     grading: Map<String, AnswerGrading> = emptyMap(),
+    appSwitchCount: Int = 0,
 ) = QuizAttemptDetail(
     id = id,
     quizId = "quiz-1",
@@ -562,7 +667,11 @@ fun quizAttemptDetail(
     answers = answers,
     flagged = flagged,
     grading = grading,
+    appSwitchCount = appSwitchCount,
 )
+
+fun appSwitchResult(appSwitchCount: Int = 1, remainingWarnings: Int = 2, locked: Boolean = false) =
+    AppSwitchResult(appSwitchCount, remainingWarnings, locked)
 
 fun essayQuestion(id: String = "question-1", order: Int = 1) =
     Question(id = id, order = order, type = QuestionType.ESSAY, text = "Jelaskan turunan.", points = 10)
@@ -650,6 +759,11 @@ class FakeLmsRepository : LmsRepository {
     var saveQuizAnswersAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
     var submitQuizAnswer: () -> Resource<QuizAttemptDetail> =
         { Resource.Success(quizAttemptDetail(status = QuizAttemptStatus.SUBMITTED, totalScore = 80)) }
+    var appSwitchAnswer: () -> Resource<AppSwitchResult> = { Resource.Success(appSwitchResult()) }
+    val appSwitchReportIds = mutableListOf<String>()
+
+    /** The passcode each start carried, in order (null for a start without one). */
+    val startPasscodes = mutableListOf<String?>()
 
     /** The answer text as the ViewModel sent it, in order — what the autosave assertions read. */
     val savedTexts = mutableListOf<String>()
@@ -741,8 +855,10 @@ class FakeLmsRepository : LmsRepository {
     override fun getQuizAttempts(quizId: String): Flow<Resource<List<QuizAttemptSummary>>> =
         stream("getQuizAttempts", quizAttemptsAnswer)
 
-    override fun startOrResumeQuizAttempt(quizId: String): Flow<Resource<QuizAttemptDetail>> =
-        stream("startOrResumeQuizAttempt", startAttemptAnswer)
+    override fun startOrResumeQuizAttempt(quizId: String, passcode: String?): Flow<Resource<QuizAttemptDetail>> {
+        startPasscodes += passcode
+        return stream("startOrResumeQuizAttempt", startAttemptAnswer)
+    }
 
     override fun getQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>> =
         stream("getQuizAttempt:$attemptId", getAttemptAnswer)
@@ -760,4 +876,11 @@ class FakeLmsRepository : LmsRepository {
 
     override fun submitQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>> =
         stream("submitQuizAttempt", submitQuizAnswer)
+
+    override suspend fun reportQuizAppSwitch(attemptId: String, reportId: String): Resource<AppSwitchResult> {
+        calls += "reportQuizAppSwitch:$attemptId"
+        appSwitchReportIds += reportId
+        writeGate?.await()
+        return appSwitchAnswer()
+    }
 }

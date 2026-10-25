@@ -8,6 +8,7 @@ import com.android.core.common.session.SessionRepository
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.usecase.GetQuizAttemptsUseCase
 import com.android.feature.lms.domain.usecase.GetQuizDetailUseCase
+import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,14 +16,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/**
- * The student's quiz overview: the quiz itself plus their own attempt history, which together decide
- * whether the CTA reads "Mulai Mengerjakan", "Lanjutkan" or nothing at all.
- */
 class QuizDetailViewModel(
     private val getQuizDetailUseCase: GetQuizDetailUseCase,
     private val getQuizAttemptsUseCase: GetQuizAttemptsUseCase,
     private val sessionRepository: SessionRepository,
+    private val startQuizAttempt: StartQuizAttemptUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(QuizDetailUiState())
@@ -39,15 +37,12 @@ class QuizDetailViewModel(
         started = true
         this.quizId = quizId
         observeRole()
+        loadCurrentUser()
         loadQuiz()
         loadAttempts()
     }
 
-    /**
-     * `canExactly` rather than `can`: an admin holding `manage:all` administers the course without
-     * being one of its candidates, so they get the read-only view instead of a start button they
-     * could not use (the server would reject the attempt as "not enrolled" anyway).
-     */
+    // `canExactly`, not `can`: an admin with `manage:all` is not a candidate and must not get a start button.
     private fun observeRole() {
         viewModelScope.launch {
             sessionRepository.getAbilityFlow().collect { ability ->
@@ -56,7 +51,14 @@ class QuizDetailViewModel(
         }
     }
 
-    /** Reloads both halves — called on pull-to-refresh and on returning from the taking flow. */
+    // Tells a teammate's live group attempt in `myLastAttempt` from the student's own.
+    private fun loadCurrentUser() {
+        viewModelScope.launch {
+            val userId = sessionRepository.getCachedUserId()
+            _uiState.update { it.copy(currentUserId = userId) }
+        }
+    }
+
     fun refresh() {
         _uiState.update { it.copy(isRefreshing = true) }
         loadQuiz()
@@ -69,13 +71,59 @@ class QuizDetailViewModel(
         _effect.trySend(QuizDetailEffect.NavigateBack)
     }
 
-    /** One CTA for both cases: the repository decides between resuming and starting. */
+    // The code is asked only for a fresh start: a code rotated mid-attempt must not lock the student out.
     fun startOrResume() {
+        val state = _uiState.value
+        if (state.quiz?.requiresPasscode == true && state.inProgressAttempt == null) {
+            _uiState.update { it.copy(passcodePromptVisible = true, startError = null) }
+            return
+        }
         _effect.trySend(QuizDetailEffect.NavigateToTaking(quizId))
+    }
+
+    fun onPasscodeChange(value: String) {
+        _uiState.update { it.copy(passcode = value.uppercase().take(MAX_PASSCODE_LENGTH), startError = null) }
+    }
+
+    fun dismissPasscodePrompt() {
+        if (_uiState.value.isStarting) return
+        _uiState.update { it.copy(passcodePromptVisible = false, startError = null) }
+    }
+
+    // Started here, not on the taking screen, so a wrong code returns to this dialog with the code intact.
+    fun submitPasscode() {
+        val state = _uiState.value
+        if (state.isStarting) return
+        val code = state.passcode.trim()
+        if (code.isEmpty()) {
+            _uiState.update { it.copy(startError = ERR_PASSCODE_BLANK) }
+            return
+        }
+        _uiState.update { it.copy(isStarting = true, startError = null) }
+        viewModelScope.launch {
+            startQuizAttempt(quizId, code).collect { resource ->
+                when (resource) {
+                    is Resource.Success -> {
+                        _uiState.update {
+                            it.copy(isStarting = false, passcodePromptVisible = false, passcode = "")
+                        }
+                        _effect.send(QuizDetailEffect.NavigateToTaking(quizId))
+                    }
+
+                    is Resource.Error -> _uiState.update {
+                        it.copy(isStarting = false, startError = resource.message)
+                    }
+
+                    else -> Unit
+                }
+            }
+        }
     }
 
     fun openAttempt(attemptId: String) {
         val attempt = _uiState.value.attempts.firstOrNull { it.id == attemptId }
+        // The server opens a live group attempt to its starter only.
+        if (attempt?.status == QuizAttemptStatus.IN_PROGRESS && !attempt.isOwn) return
         if (attempt?.status == QuizAttemptStatus.IN_PROGRESS) {
             _effect.trySend(QuizDetailEffect.NavigateToTaking(quizId))
         } else {
@@ -90,8 +138,7 @@ class QuizDetailViewModel(
                     when (resource) {
                         is Resource.Loading -> state.copy(isLoadingQuiz = state.quiz == null, quizError = null)
                         is Resource.Success -> state.copy(isLoadingQuiz = false, quiz = resource.data, quizError = null)
-                        // A failed *re*load keeps the quiz on screen — an error page would throw away
-                        // facts the student can still read.
+                        // A failed reload keeps the quiz on screen.
                         is Resource.Error -> state.copy(
                             isLoadingQuiz = false,
                             isRefreshing = false,
@@ -123,9 +170,7 @@ class QuizDetailViewModel(
                             attemptsLoaded = true,
                         )
 
-                        // Same reasoning as loadQuiz: only surface the error when there is nothing
-                        // to show. `attemptsLoaded` stays false so the start button isn't offered
-                        // from a list we could not confirm (it gates `canStart`).
+                        // `attemptsLoaded` stays false so `canStart` is not offered from an unconfirmed list.
                         is Resource.Error -> state.copy(
                             isLoadingAttempts = false,
                             isRefreshing = false,
@@ -137,5 +182,10 @@ class QuizDetailViewModel(
                 }
             }
         }
+    }
+
+    private companion object {
+        const val MAX_PASSCODE_LENGTH = 64
+        const val ERR_PASSCODE_BLANK = "Masukkan kode akses kuis"
     }
 }

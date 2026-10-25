@@ -1,6 +1,7 @@
 package com.android.feature.attendance.ui.components
 
 import android.content.Context
+import android.graphics.Paint
 import android.graphics.drawable.GradientDrawable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -37,19 +38,9 @@ import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.TilesOverlay
 import java.io.File
 
-/** A point to centre the map card on. */
 data class MapPoint(val latitude: Double, val longitude: Double)
 
-/**
- * Figma "Card / Map": 240dp of OpenStreetMap, radius 16, with the reader's position as a brand dot.
- *
- * Read-only on purpose — it answers "where does the phone think I am", and panning it away would
- * only hide that. With no fix yet it shows the school's first zone, and with neither it is an
- * empty tile of the same size, so the cards under it never jump.
- *
- * In a preview there is no map engine to draw with, so the card is its own placeholder block.
- * In dark mode the tiles are inverted, which is what the dark Figma frame's map reads as.
- */
+/** Read-only on purpose; with no fix it shows the school's first zone, else an empty tile of the same size. */
 @Composable
 internal fun AttendanceMapCard(
     position: MapPoint?,
@@ -103,13 +94,18 @@ internal fun AttendanceMapCard(
             update = { view ->
                 view.overlayManager.tilesOverlay.setColorFilter(if (isDark) TilesOverlay.INVERT_COLORS else null)
                 view.overlays.removeAll { it is Marker || it is Polygon }
-                zones.forEach { zone -> view.overlays.add(zoneOverlay(zone, zoneColor)) }
-                val centre = position ?: fallbackCentre
-                if (centre != null) {
-                    val point = GeoPoint(centre.latitude, centre.longitude)
-                    view.controller.setZoom(if (position != null) POSITION_ZOOM else ZONE_ZOOM)
-                    view.controller.setCenter(point)
-                }
+                val strokeWidth = ZONE_STROKE_WIDTH_DP * view.context.resources.displayMetrics.density
+                zones.forEach { zone -> view.overlays.add(zoneOverlay(zone, zoneColor, strokeWidth)) }
+                // The fix, else the school's first zone, else the country, so the map never sits on an empty tile.
+                val centre = position ?: fallbackCentre ?: INDONESIA
+                view.controller.setZoom(
+                    when {
+                        position != null -> POSITION_ZOOM
+                        fallbackCentre != null -> ZONE_ZOOM
+                        else -> COUNTRY_ZOOM
+                    }
+                )
+                view.controller.setCenter(GeoPoint(centre.latitude, centre.longitude))
                 if (position != null) {
                     view.overlays.add(
                         Marker(view).apply {
@@ -124,8 +120,6 @@ internal fun AttendanceMapCard(
                 view.invalidate()
             }
         )
-        // Read-only: this layer takes every touch before the map can, without consuming it, so a drag
-        // that starts on the map still scrolls the page instead of panning the map away.
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -134,17 +128,16 @@ internal fun AttendanceMapCard(
     }
 }
 
-/** Figma "Zone": the allowed area, a brand-coloured outline over a faint brand fill. */
-private fun zoneOverlay(zone: List<MapPoint>, color: Int): Polygon = Polygon().apply {
+private fun zoneOverlay(zone: List<MapPoint>, color: Int, strokeWidth: Float): Polygon = Polygon().apply {
     points = zone.map { GeoPoint(it.latitude, it.longitude) }
     fillPaint.color = (color and 0x00FFFFFF) or (ZONE_FILL_ALPHA shl 24)
     outlinePaint.color = color
-    outlinePaint.strokeWidth = ZONE_STROKE_WIDTH
+    outlinePaint.strokeWidth = strokeWidth
+    outlinePaint.strokeJoin = Paint.Join.ROUND
     setOnClickListener { _, _, _ -> true }
 }
 
 private fun createMapView(context: Context): MapView {
-    // OSM's tile policy asks every client to identify itself; the package name is what it wants.
     Configuration.getInstance().apply {
         userAgentValue = context.packageName
         osmdroidBasePath = File(context.cacheDir, "osmdroid")
@@ -158,7 +151,6 @@ private fun createMapView(context: Context): MapView {
     }
 }
 
-/** The brand dot with a surface ring, the same dot the Figma map bitmap carries. */
 private fun locationDot(context: Context, fill: Int, ring: Int): GradientDrawable {
     val density = context.resources.displayMetrics.density
     return GradientDrawable().apply {
@@ -171,6 +163,8 @@ private fun locationDot(context: Context, fill: Int, ring: Int): GradientDrawabl
 
 private const val POSITION_ZOOM = 17.0
 private const val ZONE_ZOOM = 16.0
-private const val ZONE_FILL_ALPHA = 0x33
-private const val ZONE_STROKE_WIDTH = 4f
+private const val COUNTRY_ZOOM = 4.5
+private val INDONESIA = MapPoint(-2.5, 118.0)
+private const val ZONE_FILL_ALPHA = 0x26
+private const val ZONE_STROKE_WIDTH_DP = 2f
 private const val DOT_SIZE_DP = 12

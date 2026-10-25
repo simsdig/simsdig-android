@@ -91,6 +91,8 @@ class ScreenTest {
         assertEquals(ProfileRoutes.PRIVACY_POLICY, Screen.PrivacyPolicy.route)
         assertEquals(ProfileRoutes.TERMS_CONDITIONS, Screen.TermsConditions.route)
         assertEquals(ProfileRoutes.SETTINGS, Screen.Settings.route)
+        assertEquals(ProfileRoutes.ACCOUNT_SECURITY, Screen.AccountSecurity.route)
+        assertEquals(ProfileRoutes.LOGIN_HISTORY, Screen.LoginHistory.route)
     }
 
     /** The other direction: destinations `:app` owns and the profile tab pushes onto the root. */
@@ -114,6 +116,7 @@ class ScreenTest {
         val routes = listOf(
             Screen.Splash, Screen.SchoolSelection, Screen.Home, Screen.Kelas,
             Screen.Profile, Screen.EditProfile, Screen.PrivacyPolicy, Screen.TermsConditions,
+            Screen.AccountSecurity, Screen.LoginHistory,
             Screen.LetterList, Screen.LetterDetail, Screen.LetterCreate, Screen.LetterRevise,
             Screen.AnnouncementList, Screen.AnnouncementDetail,
             Screen.Attendance, Screen.AttendanceHistory,

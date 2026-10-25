@@ -20,18 +20,12 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 
-/**
- * Today's periodic tap, as the attendance screen last read it: which school day, in which zone, cut
- * into which periods, and for which group. Everything the reminder needs to run with the app closed.
- */
 data class PeriodicReminderPlan(
     val date: LocalDate,
     val zoneId: ZoneId,
     val schedule: PeriodicTapSchedule,
     val groupId: String,
-    /** The account the plan was made for. A reminder that finds anyone else signed in stays silent. */
     val userId: String,
-    /** Server time minus device time when the plan was made, so "now" here is the school's now. */
     val serverOffsetMillis: Long
 ) {
     fun now(): ZonedDateTime =
@@ -76,18 +70,8 @@ data class PeriodicReminderPlan(
     }
 }
 
-/**
- * Asks for the periodic tap while the school day runs (KB SG-A-12 rules 17 and 90), even with the app
- * closed: one reminder at the start of every period, each run scheduling the next.
- *
- * Planned from the day's config whenever the attendance screen loads it, since the interval exists
- * nowhere else on the device; a day the screen is never opened gets no reminder, which is also a day
- * nobody checked in. A new plan replaces the old one, and a schedule that asks for no periodic tap
- * cancels it.
- */
 class AttendancePeriodicReminderScheduler(private val context: Context) {
 
-    /** Schedules the reminder for the first period that starts after now, or clears it when none is left. */
     fun schedule(plan: PeriodicReminderPlan) {
         val now = plan.now()
         if (now.toLocalDate() != plan.date) {
@@ -119,14 +103,8 @@ class AttendancePeriodicReminderScheduler(private val context: Context) {
 }
 
 /**
- * Posts the reminder for the period it fires in, then plans the next one.
- *
- * Posted as an [PushNotificationType.ATTENDANCE_PUNCH_REMINDER] through the same presenter a Core push
- * takes, so it looks like the server's punch reminder and a tap on it opens the attendance screen the
- * same way. A run that fires on another day, or after the school day ended, posts nothing — WorkManager
- * may hold a delayed run back well past its time while the phone dozes. Nor does one that finds
- * another account signed in, or none: the chain is device-wide and a sign-out does not reach it, so
- * it ends itself here instead of reminding the next person of somebody else's group.
+ * Posts nothing on another day, after the school day, or when another account (or none) is signed in:
+ * the chain is device-wide and sign-out does not reach it, so it ends itself here.
  */
 class AttendancePeriodicReminderWorker(
     context: Context,
@@ -152,7 +130,6 @@ class AttendancePeriodicReminderWorker(
         val range = "${PeriodicTapSchedule.formatMinutes(period.startMinute)}–" +
             PeriodicTapSchedule.formatMinutes(period.endMinute)
         return PushMessage(
-            // One row per period, so the next reminder replaces nothing and is not replaced.
             notificationId = "attendance-periodic:${plan.date}:${period.index}",
             type = PushNotificationType.ATTENDANCE_PUNCH_REMINDER,
             entityId = plan.groupId,

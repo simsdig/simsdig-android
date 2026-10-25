@@ -65,13 +65,6 @@ import com.android.feature.qrscan.ui.components.permission.hasPermission
 import com.android.feature.qrscan.ui.components.permission.openAppSettings
 import com.android.feature.qrscan.ui.result.QrResultSheet
 
-/**
- * The scanner surface: a camera, a viewfinder and a result.
- *
- * There is deliberately nothing here about *what* is being scanned — no feature name, no wording
- * about attendance, no list of code types. It reads a code, hands the string to the ViewModel and
- * renders whatever came back, which is what lets Core add a QR feature without an app release.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QrScannerContent(
@@ -247,11 +240,6 @@ fun QrScannerContent(
     }
 }
 
-/**
- * The line under the viewfinder: the standing instruction, or the last refusal while it matters.
- * A recoverable refusal is said here rather than in a dialog, because the camera is still running
- * and the fix is usually to keep pointing.
- */
 @Composable
 private fun ScannerCaption(
     uiState: QrScannerUiState,
@@ -260,7 +248,6 @@ private fun ScannerCaption(
     val hint = uiState.hint
     val countdown = uiState.cooldownSeconds
 
-    // Held past the point the hint clears, so the text does not blank out mid-fade.
     var lastHint by remember { mutableStateOf("") }
     LaunchedEffect(hint) { if (hint != null) lastHint = hint }
 
@@ -309,7 +296,6 @@ private fun ScannerCaption(
     }
 }
 
-/** Shown instead of the camera when the permission is missing — never a blank screen. */
 @Composable
 private fun CameraBlockedState(
     permanentlyDenied: Boolean,

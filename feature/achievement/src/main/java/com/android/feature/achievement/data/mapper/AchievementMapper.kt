@@ -16,10 +16,6 @@ import com.android.feature.achievement.domain.model.UpdateAchievement
 
 object AchievementMapper {
 
-    /**
-     * The submission form's body. Only the file keys travel — `photoUrl` and `attachmentUrl` left
-     * the write schema in CR-745, and the response derives both from the stored key.
-     */
     fun toRequest(create: CreateAchievement): AchievementRequest {
         return AchievementRequest(
             participantType = create.participantType,
@@ -58,7 +54,6 @@ object AchievementMapper {
         )
     }
 
-    // DTO to Domain (Response)
     fun toDomainList(response: AchievementsResponse): List<Achievement> {
         return response.result?.map { it.toAchievement() } ?: emptyList()
     }
@@ -88,10 +83,6 @@ object AchievementMapper {
         )
     }
 
-    /**
-     * A member with no `user` payload is dropped rather than rendered nameless: the participant list
-     * is the achievement's claim about who won, and a blank row makes a weaker claim than no row.
-     */
     private fun AchievementMemberDto.toMember(): AchievementMember? {
         val account = user ?: return null
         val name = account.name?.takeIf { it.isNotBlank() } ?: return null

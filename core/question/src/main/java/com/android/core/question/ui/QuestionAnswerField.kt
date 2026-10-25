@@ -59,7 +59,6 @@ import com.android.core.question.model.Question
 import com.android.core.question.model.QuestionOption
 import com.android.core.question.model.QuestionType
 
-/** Dispatches to the type-specific renderer for [question], round-tripping through [AnswerResponse]. */
 @Composable
 fun QuestionAnswerField(
     question: Question,
@@ -153,7 +152,6 @@ fun QuestionAnswerField(
     }
 }
 
-/** A/B/C/D… badge for option N — the answer-sheet vocabulary students already know from paper exams. */
 private fun optionLetter(index: Int): String = ('A' + index).toString()
 
 @Composable

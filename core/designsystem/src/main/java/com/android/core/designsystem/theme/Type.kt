@@ -23,12 +23,9 @@ val Inter = FontFamily(
     Font(R.font.inter_regular, FontWeight.Normal),
 )
 
-// Fallback/body font per DESIGN_SYSTEM.md §8.4 — kept as alias so existing screen
-// imports of CustomFontFamily automatically pick up Plus Jakarta Sans.
 val CustomFontFamily = PlusJakartaSans
 
 val Typography = Typography(
-    // Display styles - Largest text
     displayLarge = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.ExtraBold,
@@ -51,7 +48,6 @@ val Typography = Typography(
         letterSpacing = 0.sp
     ),
 
-    // Headline styles - Section headers
     headlineLarge = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Bold,
@@ -74,7 +70,6 @@ val Typography = Typography(
         letterSpacing = 0.sp
     ),
 
-    // Title styles - Card/Dialog headers
     titleLarge = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.SemiBold,
@@ -97,7 +92,6 @@ val Typography = Typography(
         letterSpacing = 0.1.sp
     ),
 
-    // Body styles - Main content
     bodyLarge = TextStyle(
         fontFamily = Inter,
         fontWeight = FontWeight.Normal,
@@ -120,7 +114,6 @@ val Typography = Typography(
         letterSpacing = 0.4.sp
     ),
 
-    // Label styles - Buttons, tabs
     labelLarge = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Medium,
@@ -144,9 +137,7 @@ val Typography = Typography(
     )
 )
 
-// Custom Typography Extensions untuk use cases khusus
 object CustomTypography {
-    // Untuk button besar (CTA)
     val buttonLarge = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.SemiBold,
@@ -155,7 +146,6 @@ object CustomTypography {
         letterSpacing = 0.5.sp
     )
 
-    // Subtitle under a headline (onboarding copy) — sits between bodySmall and bodyMedium
     val subtitle = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Normal,
@@ -164,7 +154,6 @@ object CustomTypography {
         letterSpacing = 0.sp
     )
 
-    // Select value / list row title — a step above titleMedium, same tracking
     val rowTitle = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Medium,
@@ -173,9 +162,8 @@ object CustomTypography {
         letterSpacing = 0.15.sp
     )
 
-    // Figma "Body/Medium": list-row text in Plus Jakarta Sans. The M3 body slots above are Inter at
-    // 16sp and would change the look of every screen already using them, so the Jakarta body text
-    // the newer designs draw lives here instead.
+    // The M3 body slots are Inter at 16sp; changing them would alter every screen, so the Jakarta body
+    // text lives here.
     val rowBody = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Normal,
@@ -184,8 +172,6 @@ object CustomTypography {
         letterSpacing = 0.25.sp
     )
 
-    // Figma "Body/Large" in Plus Jakarta Sans, for the same reason as rowBody: the day numbers of
-    // the calendar's month grid
     val rowBodyLarge = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Normal,
@@ -194,7 +180,6 @@ object CustomTypography {
         letterSpacing = 0.5.sp
     )
 
-    // Figma "Body/Small" and "Component/Helper Text": the secondary line under a row, helper text
     val rowCaption = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Normal,
@@ -203,7 +188,6 @@ object CustomTypography {
         letterSpacing = 0.4.sp
     )
 
-    // Figma "Number/Base": a time or count at the end of a row
     val numberBase = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.SemiBold,
@@ -212,7 +196,6 @@ object CustomTypography {
         letterSpacing = 0.sp
     )
 
-    // Figma "Number/Medium": the Masuk and Pulang clock times on the Beranda "Card / Hari ini"
     val numberMedium = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.SemiBold,
@@ -221,8 +204,6 @@ object CustomTypography {
         letterSpacing = (-0.25).sp
     )
 
-    // Figma "Label/Small" in Plus Jakarta Sans: the category and date under a Beranda announcement.
-    // The M3 labelSmall slot is Inter at 12sp, so the Jakarta one lives here, as rowBody does.
     val rowMeta = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Medium,
@@ -231,7 +212,6 @@ object CustomTypography {
         letterSpacing = 0.5.sp
     )
 
-    // Untuk caption dengan emphasis
     val captionBold = TextStyle(
         fontFamily = CustomFontFamily,
         fontWeight = FontWeight.SemiBold,
@@ -240,7 +220,6 @@ object CustomTypography {
         letterSpacing = 0.4.sp
     )
 
-    // Untuk overline text (label di atas content)
     val overline = TextStyle(
         fontFamily = CustomFontFamily,
         fontWeight = FontWeight.Medium,
@@ -249,7 +228,6 @@ object CustomTypography {
         letterSpacing = 1.5.sp
     )
 
-    // Untuk input field text
     val input = TextStyle(
         fontFamily = Inter,
         fontWeight = FontWeight.Normal,
@@ -258,7 +236,6 @@ object CustomTypography {
         letterSpacing = 0.15.sp
     )
 
-    // Untuk error messages
     val error = TextStyle(
         fontFamily = Inter,
         fontWeight = FontWeight.Normal,
@@ -267,7 +244,6 @@ object CustomTypography {
         letterSpacing = 0.4.sp
     )
 
-    // Untuk badge/chip text
     val badge = TextStyle(
         fontFamily = PlusJakartaSans,
         fontWeight = FontWeight.Medium,

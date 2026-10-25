@@ -10,6 +10,7 @@ import com.android.feature.lms.choiceQuestion
 import com.android.feature.lms.domain.model.QuizAttemptDetail
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.usecase.GetQuizAttemptUseCase
+import com.android.feature.lms.domain.usecase.ReportQuizAppSwitchUseCase
 import com.android.feature.lms.domain.usecase.SaveQuizAnswersUseCase
 import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
 import com.android.feature.lms.domain.usecase.SubmitQuizAttemptUseCase
@@ -464,6 +465,7 @@ class QuizAttemptViewModelTest {
         GetQuizAttemptUseCase(repository),
         SaveQuizAnswersUseCase(repository),
         SubmitQuizAttemptUseCase(repository),
+        ReportQuizAppSwitchUseCase(repository),
     ).also { built += it }
 
     /**

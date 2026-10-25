@@ -49,11 +49,7 @@ import com.android.feature.lms.ui.components.LmsEmptyState
 import com.android.feature.lms.ui.components.LmsErrorState
 import com.android.feature.lms.ui.components.LmsRowsShimmer
 
-/**
- * Number of items [overviewTabBody]/the header emit before the classwork sections start in the
- * Pembelajaran tab's LazyColumn — must stay in sync with [ClassworkTab] below, since the topic
- * jump menu scrolls to `CLASSWORK_HEADER_ITEMS + sectionIndex`.
- */
+// Must match the items ClassworkTab emits before the sections: the topic jump scrolls to this + sectionIndex.
 private const val CLASSWORK_HEADER_ITEMS = 3 // hero + sticky tab bar + "Materi Kelas" title
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,10 +65,7 @@ fun CourseDetailContent(
     modifier: Modifier = Modifier,
 ) {
     val accent = MaterialTheme.colorScheme.primary
-    // Shared across both tabs (not re-created per tab) so switching tabs keeps whatever scroll
-    // position was active, and the shared hero's scroll-linked zoom stays consistent either way.
     val listState = rememberLazyListState()
-    // Set by a topic-menu tap on Ringkasan; consumed by ClassworkTab once it's on screen.
     var pendingTopicScroll by remember { mutableStateOf<String?>(null) }
 
     Scaffold(
@@ -145,11 +138,6 @@ fun CourseDetailContent(
     }
 }
 
-/**
- * Hero + tab pill, prepended to whichever tab's `LazyColumn` is on screen so the cover scrolls
- * away with the rest of the content instead of staying fixed. The tab bar is a sticky header: it
- * scrolls off with the hero, then pins to the top once it reaches it.
- */
 private fun LazyListScope.courseOverviewHeader(
     coverImage: String,
     status: String,
@@ -178,7 +166,6 @@ private fun LazyListScope.courseOverviewHeader(
     }
 }
 
-/** Segmented pill tab selector: Ringkasan | Pembelajaran (iOS parity — no Forum). */
 @Composable
 private fun CourseTabBar(
     selected: CourseTab,
@@ -224,7 +211,6 @@ private fun CourseTabBar(
     }
 }
 
-/** Ringkasan: title/status/"Diampu oleh", about, stat row, and the Topik jump menu. */
 @Composable
 private fun OverviewTab(
     uiState: CourseDetailUiState,
@@ -277,7 +263,6 @@ private fun OverviewTab(
     }
 }
 
-/** Pembelajaran: Materi + Tugas merged into one topic-grouped list — iOS's classwork tab. */
 @Composable
 private fun ClassworkTab(
     uiState: CourseDetailUiState,

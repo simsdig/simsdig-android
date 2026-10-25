@@ -19,6 +19,7 @@ class AssignmentWindowTest {
         dueDate: String?,
         allowLate: Boolean,
         status: SubmissionStatus? = null,
+        submittedAt: String? = null,
     ) = AssignmentDetail(
         id = "a1",
         title = "Tugas",
@@ -27,7 +28,7 @@ class AssignmentWindowTest {
         points = 100,
         allowLate = allowLate,
         attachments = emptyList(),
-        submission = status?.let { Submission(id = "s1", status = it, grade = null, submittedAt = null) },
+        submission = status?.let { Submission(id = "s1", status = it, grade = null, submittedAt = submittedAt) },
     )
 
     private fun isoIn(days: Long): String =
@@ -41,20 +42,75 @@ class AssignmentWindowTest {
         val open = assignment(dueDate = null, allowLate = false)
 
         assertEquals(false, open.isPastDue)
-        assertEquals(true, open.isWindowOpen)
+        assertEquals(true, open.isOpenForSubmission)
     }
 
     @Test
     fun `a future deadline keeps the window open regardless of allowLate`() {
-        assertEquals(true, assignment(isoIn(2), allowLate = false).isWindowOpen)
+        assertEquals(true, assignment(isoIn(2), allowLate = false).isOpenForSubmission)
         assertEquals(false, assignment(isoIn(2), allowLate = false).isPastDue)
     }
 
     @Test
     fun `past the deadline only an assignment accepting late work stays editable`() {
-        assertEquals(false, assignment(isoAgo(1), allowLate = false).isWindowOpen)
-        assertEquals(true, assignment(isoAgo(1), allowLate = true).isWindowOpen)
+        assertEquals(false, assignment(isoAgo(1), allowLate = false).isOpenForSubmission)
+        assertEquals(false, assignment(isoAgo(1), allowLate = false, status = SubmissionStatus.DRAFT).isOpenForSubmission)
+        assertEquals(true, assignment(isoAgo(1), allowLate = true).isOpenForSubmission)
         assertEquals(true, assignment(isoAgo(1), allowLate = true).isPastDue)
+    }
+
+    /** SG-237: a teacher's return reopens that one submission, so the deadline no longer closes it. */
+    @Test
+    fun `a returned submission stays open past the deadline with late work off`() {
+        val returned = assignment(isoAgo(3), allowLate = false, status = SubmissionStatus.RETURNED)
+
+        assertEquals(true, returned.isPastDue)
+        assertEquals(true, returned.isOpenForSubmission)
+    }
+
+    // ---- isOverdue: what a hand-in made now is stored as ----
+
+    @Test
+    fun `work still to be handed in is overdue once the deadline has passed`() {
+        assertEquals(true, assignment(isoAgo(1), allowLate = true, status = SubmissionStatus.DRAFT).isOverdue)
+        assertEquals(true, assignment(isoAgo(1), allowLate = true).isOverdue)
+        assertEquals(false, assignment(isoIn(1), allowLate = true, status = SubmissionStatus.DRAFT).isOverdue)
+        assertEquals(false, assignment(dueDate = null, allowLate = false).isOverdue)
+    }
+
+    /**
+     * The server stores a resubmit LATE only when the hand-in the teacher returned was itself late,
+     * and a return leaves that hand-in's time in `submittedAt`.
+     */
+    @Test
+    fun `a returned submission is overdue only when the returned hand-in was late`() {
+        val late = assignment(isoAgo(3), allowLate = false, status = SubmissionStatus.RETURNED, submittedAt = isoAgo(2))
+        val onTime = assignment(isoAgo(3), allowLate = false, status = SubmissionStatus.RETURNED, submittedAt = isoAgo(4))
+
+        assertEquals(true, late.isOverdue)
+        assertEquals(false, onTime.isOverdue)
+    }
+
+    @Test
+    fun `a returned submission with no hand-in time is not overdue`() {
+        assertEquals(false, assignment(isoAgo(3), allowLate = false, status = SubmissionStatus.RETURNED).isOverdue)
+        assertEquals(
+            "an unreadable time leaves the server the final say",
+            false,
+            assignment(isoAgo(3), allowLate = false, status = SubmissionStatus.RETURNED, submittedAt = "kemarin").isOverdue,
+        )
+    }
+
+    @Test
+    fun `a list item reads overdue by the same rule`() {
+        fun item(status: SubmissionStatus, submittedAt: String?) = Assignment(
+            id = "a1", title = "Tugas", dueDate = isoAgo(3), points = 100,
+            status = status, topicId = null, order = 0, submittedAt = submittedAt,
+        )
+
+        assertEquals(true, item(SubmissionStatus.NOT_SUBMITTED, null).isOverdue)
+        assertEquals(false, item(SubmissionStatus.RETURNED, isoAgo(4)).isOverdue)
+        assertEquals(true, item(SubmissionStatus.RETURNED, isoAgo(2)).isOverdue)
     }
 
     @Test
@@ -90,7 +146,8 @@ class AssignmentWindowTest {
         val broken = assignment(dueDate = "besok siang", allowLate = false)
 
         assertEquals(false, broken.isPastDue)
-        assertEquals(true, broken.isWindowOpen)
+        assertEquals(true, broken.isOpenForSubmission)
+        assertEquals(false, broken.isOverdue)
     }
 
     @Test

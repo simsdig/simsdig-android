@@ -21,10 +21,8 @@ import com.android.feature.calendar.domain.model.TargetGroup
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-/** DTO ↔ domain. Every nullable the server could send is absorbed here; the domain is null-free. */
 object CalendarMappers {
 
-    /** Drops what cannot be drawn: no id, no kind, or no readable dates. */
     fun CalendarEntryDto.toDomainOrNull(): CalendarEntry? {
         val entryId = id?.takeIf { it.isNotBlank() } ?: return null
         val entryKind = kind.toKindOrNull() ?: return null
@@ -54,7 +52,6 @@ object CalendarMappers {
         requiresConfirmation = requiresConfirmation == true,
     )
 
-    /** Non-zero counts in [AttendanceStatus] order; a status this build does not know is skipped. */
     private fun Map<String, Int?>?.toCounts(): List<StatusCount> {
         val byStatus = orEmpty().entries.mapNotNull { (raw, count) ->
             AttendanceStatus.from(raw)?.let { it to (count ?: 0) }
@@ -94,10 +91,7 @@ object CalendarMappers {
 
     fun LocalDate.toApiDate(): String = format(ISO_DATE)
 
-    /**
-     * Read as sent. A Libur always names its target, so an empty one (no Semua, no group) is left
-     * empty rather than guessed as Semua; the screens show it as having no target.
-     */
+    /** A Libur always names its target: an empty one is left empty rather than guessed as Semua. */
     private fun CalendarTargetDto?.toDomain(): EntryTarget {
         val all = this?.allGroups == true
         val groups = if (all) emptyList() else this?.groups.orEmpty().mapNotNull { it?.toDomainOrNull() }
@@ -111,7 +105,7 @@ object CalendarMappers {
 
     private fun String?.toKindOrNull(): EntryKind? = EntryKind.entries.find { it.name.equals(this?.trim(), ignoreCase = true) }
 
-    /** `yyyy-MM-dd`; a full instant is read by its date part, which is the school-zone date. */
+    /** A full instant is read by its date part, which is the school-zone date. */
     private fun parseDate(raw: String?): LocalDate? {
         val trimmed = raw?.trim().orEmpty()
         if (trimmed.length < ISO_DATE_LENGTH) return null

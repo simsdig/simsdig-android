@@ -8,13 +8,6 @@ import androidx.navigation.navArgument
 import com.android.feature.auth.ui.school.SchoolSelectionScreen
 import com.android.feature.auth.ui.splash.SplashScreen
 
-/**
- * Registers the auth entry destinations on :app's OUTER NavHost: [AuthRoutes.SPLASH] (the app's
- * start destination) and [AuthRoutes.SCHOOL_SELECTION], which accepts an optional `?message=` used
- * e.g. by the session-expiry redirect.
- *
- * Transitions are inherited from the outer NavHost (see :app NavigationGraph).
- */
 fun NavGraphBuilder.authNavGraph(navController: NavController) {
     composable(route = AuthRoutes.SPLASH) {
         SplashScreen(navController = navController)

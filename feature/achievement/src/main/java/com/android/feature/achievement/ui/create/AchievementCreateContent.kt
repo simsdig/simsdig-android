@@ -96,8 +96,6 @@ fun AchievementCreateContent(
         containerColor = BackgroundDefaultLight
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize()) {
-            // An edit that could not read its record has nothing to correct, so the refusal
-            // replaces the form rather than sitting over an empty one the user could still submit.
             val loadError = uiState.loadError
             if (loadError != null) {
                 Text(
@@ -137,8 +135,6 @@ fun AchievementCreateContent(
                         placeholder = "Pilih jenis prestasi"
                     )
 
-                    // A school award belongs to the school, not to anyone in it, so the member
-                    // picker is replaced by the note explaining why there is nothing to pick.
                     if (form.participantType == ParticipantType.SCHOOL) {
                         Spacer(modifier = Modifier.height(8.dp))
 
@@ -237,8 +233,6 @@ fun AchievementCreateContent(
 
                     Spacer(modifier = Modifier.height(4.dp))
 
-                    // Checkbox and field are one value: ticking it types the 0, and typing a 0
-                    // ticks it. Nothing is disabled — the 0 has to stay visible and editable.
                     val isNoRank = AchievementRank.parse(form.rank) == AchievementRank.NONE
 
                     Row(
@@ -286,9 +280,6 @@ fun AchievementCreateContent(
                         uploadTitle = "Upload Foto",
                         uploadSubtitle = "Format PNG, JPG (Maks. 5MB)",
                         onPick = onPickPhoto,
-                        // Absent while editing: the photo of a filed achievement may be swapped but
-                        // never taken away, so there is no control to press (CR-727). Replacing it
-                        // goes through "Ganti", below.
                         onRemove = actions.onRemovePhoto.takeIf { uiState.canClearPhoto },
                         replaceLabel = "Ganti Foto"
                     )
@@ -312,8 +303,6 @@ fun AchievementCreateContent(
                         uploadTitle = "Upload Dokumen",
                         uploadSubtitle = "Format PDF, PNG, JPG (Maks. 5MB)",
                         onPick = onPickAttachment,
-                        // The certificate is evidence: a participant may attach or replace one, but
-                        // only a verifier may wipe one the record already holds (`E-120006`).
                         onRemove = actions.onRemoveAttachment.takeIf { uiState.canClearAttachment },
                         replaceLabel = "Ganti Berkas"
                     )
@@ -328,8 +317,6 @@ fun AchievementCreateContent(
                         else -> "Kirim Pengajuan"
                     },
                     onClick = actions.onSubmit,
-                    // Blocked until a photo is attached while creating, so a submission that the
-                    // server would refuse for a missing photo never leaves the device (CR-727).
                     enabled = !uiState.isSubmitting &&
                         !uiState.isUploadingPhoto &&
                         !uiState.isUploadingAttachment &&
@@ -349,13 +336,6 @@ fun AchievementCreateContent(
     }
 }
 
-/**
- * One file field, in whichever of its three states applies: uploading, holding a file, or empty.
- *
- * [onRemove] is nullable because "may this file be taken away?" is a permission question this
- * screen answers differently per field and per mode (CR-727) — a null hides the clear control while
- * leaving [onPick] available, so a file that cannot be removed can still be replaced.
- */
 @Composable
 private fun UploadSlot(
     isUploading: Boolean,
@@ -405,9 +385,6 @@ private fun UploadSlot(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // The only way back to the picker once a file is held. It matters most where the
-                // clear control is deliberately absent, which would otherwise leave the field
-                // frozen on the file it already has.
                 TextButton(onClick = onPick) {
                     Text(
                         text = replaceLabel,

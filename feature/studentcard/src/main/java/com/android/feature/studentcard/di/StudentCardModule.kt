@@ -12,7 +12,6 @@ import org.koin.dsl.module
 import retrofit2.Retrofit
 
 val studentCardModule = module {
-    // Reuse the shared Retrofit (built in :core:network) via the named qualifier.
     single { get<Retrofit>(qualifier = named("retrofit")).create(StudentCardApiService::class.java) }
 
     single<StudentCardRepository> { StudentCardRepositoryImpl(apiService = get()) }

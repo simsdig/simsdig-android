@@ -36,11 +36,6 @@ class ClassRosterListViewModel(
         loadClasses(refresh = false)
     }
 
-    /**
-     * 1-2 characters are too broad to be worth a server round trip (and the backend rejects a
-     * too-short search), so we hold off until there's a real query — same threshold the sheets
-     * use — and only then debounce so a fast typist costs one request per pause, not per key.
-     */
     fun onQueryChange(query: String) {
         _uiState.update { it.copy(query = query) }
         val trimmed = query.trim()

@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.play.publisher) apply false
     alias(libs.plugins.google.services) apply false
+    alias(libs.plugins.firebase.appdistribution) apply false
     alias(libs.plugins.kotlinx.kover)
 }
 
@@ -41,6 +42,7 @@ dependencies {
     kover(project(":core:network"))
     kover(project(":core:designsystem"))
     kover(project(":core:question"))
+    kover(project(":core:assessment"))
     kover(project(":core:notification"))
     kover(project(":feature:auth"))
     kover(project(":feature:lms"))

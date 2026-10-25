@@ -1,17 +1,5 @@
 package com.android.core.common.user.editor
 
-/**
- * The bounded-number validators whose limits differ between the two editors.
- *
- * Everything else in [ProfileFieldValidators] is a format check — a NIK is sixteen digits wherever
- * it is typed — but the numeric ranges are not: Edit Profil has always used tighter, human ranges
- * (tinggi 50–250 cm) while Core accepts a wider one (30–500). Using the self-service range in the
- * admin form would reject a value the server would have stored, so the range travels on the policy
- * instead of being hard-coded in [ProfileFieldBuilder].
- *
- * [SelfService] reproduces what Edit Profil validated before the engine was lifted, down to the
- * fields it left unvalidated; [Server] is Core's own schema.
- */
 class ProfileFieldRules(
     val height: (String) -> String?,
     val weight: (String) -> String?,
@@ -35,7 +23,6 @@ class ProfileFieldRules(
             rtRw = ProfileFieldValidators.digitsOnly("Hanya boleh angka"),
         )
 
-        /** Mirrors the ranges `CreateStudentSchema` enforces server-side. */
         val Server = ProfileFieldRules(
             height = ProfileFieldValidators.boundedNumber(30, 500, "Tinggi harus 30–500 cm"),
             weight = ProfileFieldValidators.boundedNumber(3, 500, "Berat harus 3–500 kg"),

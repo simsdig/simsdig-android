@@ -137,8 +137,6 @@ fun ExtracurricularListContent(
                     )
 
                     else -> {
-                        // One entrance per club, not per appearance: ids already shown stay put
-                        // when the row scrolls back into view.
                         val entered = remember { mutableSetOf<String>() }
                         val reducedMotion = rememberReducedMotion()
 
@@ -176,10 +174,6 @@ fun ExtracurricularListContent(
     }
 }
 
-/**
- * Standing head-count above the wall of posters. While a search is running it reports the cut
- * ("3 dari 12 klub"), which is the one thing the filtered list itself cannot say.
- */
 @Composable
 private fun ResultCount(shown: Int, total: Int, isFiltered: Boolean) {
     val label = when {
@@ -197,11 +191,6 @@ private fun ResultCount(shown: Int, total: Int, isFiltered: Boolean) {
     )
 }
 
-/**
- * Cards rise into place one after another on first load — a single orchestrated moment that gives
- * the posters an arrival, rather than scattering animation across the screen. Capped at the first
- * handful so a long catalogue never feels like it is dealing itself out.
- */
 @Composable
 private fun StaggeredEntrance(
     index: Int,

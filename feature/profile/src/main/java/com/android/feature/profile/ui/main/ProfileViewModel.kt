@@ -36,7 +36,6 @@ class ProfileViewModel(
         loadCurrentUser()
     }
 
-    /** Follows the permission list, so a grant revoked on the web takes the row with it. */
     private fun observeAbility() {
         viewModelScope.launch {
             sessionRepository.getAbilityFlow().collect { ability ->
@@ -46,9 +45,8 @@ class ProfileViewModel(
     }
 
     /**
-     * Same reason as home's observer: the edit form writes the new photo's URL after its upload
-     * returns, which can be after this screen has already read it. Sole writer of
-     * `userProfileImage`.
+     * The edit form writes the new photo URL after its upload returns, possibly after this screen read
+     * it. Sole writer of `userProfileImage`.
      */
     private fun observeUserProfile() {
         viewModelScope.launch {
@@ -74,7 +72,10 @@ class ProfileViewModel(
         viewModelScope.launch { _effect.trySend(ProfileEffect.NavigateToChangePassword) }
     }
 
-    /** No notifications screen or API exists yet; the row is rendered per the design regardless. */
+    fun onAccountSecurityClick() {
+        viewModelScope.launch { _effect.trySend(ProfileEffect.NavigateToAccountSecurity) }
+    }
+
     fun onNotificationClick() {
         viewModelScope.launch { _effect.trySend(ProfileEffect.ShowToast(COMING_SOON)) }
     }
@@ -109,12 +110,8 @@ class ProfileViewModel(
     }
 
     /**
-     * Signs out and returns to the picker, keeping the school this device signed into.
-     *
-     * The stored `school_base_url` is deliberately left behind (SG-4): the picker preselects the
-     * school it names, so the next person to use this phone does not have to find it in the list
-     * again. It is an address, not a credential — [SchoolProvider] is cleared here and every
-     * request is rewritten from disk only after someone signs in again.
+     * The stored `school_base_url` is deliberately left behind (SG-4): the picker preselects it. It is
+     * an address, not a credential.
      */
     private fun performLogout() {
         viewModelScope.launch {
@@ -166,13 +163,7 @@ class ProfileViewModel(
         }
     }
 
-    /**
-     * Fills the NISN/NIP subtitle from the user API.
-     *
-     * Deliberately separate from the cached-session read above: the header is already on screen by
-     * now, so a failure here leaves it intact and just drops the subtitle rather than replacing the
-     * whole screen with an error.
-     */
+    /** Separate from the cached-session read: a failure here only drops the subtitle. */
     private suspend fun loadIdentityLine(forceRefresh: Boolean) {
         getCurrentUserUseCase(forceRefresh)
             .catch { /* keep the cached header; the subtitle stays empty */ }

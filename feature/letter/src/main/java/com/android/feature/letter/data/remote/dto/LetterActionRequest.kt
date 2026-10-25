@@ -13,9 +13,7 @@ data class LetterActionRequest(
 	@field:SerializedName("recipientIds")
 	val recipientIds: List<String?>? = null,
 
-	// Optional on RESUBMIT (min 1 item if present) — null omits the key entirely (NetworkModule's
-	// Gson has no serializeNulls, so an unset field is simply absent from the JSON body), leaving
-	// the letter's existing attachments untouched server-side.
+	// null omits the key (Gson has no serializeNulls), leaving existing attachments untouched.
 	@field:SerializedName("attachments")
 	val attachments: List<LetterAttachmentDto>? = null,
 

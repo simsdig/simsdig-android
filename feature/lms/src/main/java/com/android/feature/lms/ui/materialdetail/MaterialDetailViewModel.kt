@@ -37,7 +37,6 @@ class MaterialDetailViewModel(
 
     fun retry() = fetch()
 
-    /** Pull-to-refresh: re-fetch this material. */
     fun refresh() {
         _uiState.update { it.copy(isRefreshing = true) }
         fetch()

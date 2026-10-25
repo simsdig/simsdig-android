@@ -4,13 +4,6 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 
-/**
- * Value formatting shared by the profile editors. Lifted verbatim from `:feature:profile`'s
- * `ProfileUtils` so the field renderer (`:core:designsystem`) and the field builder agree on how an
- * ISO date or an E.164 phone number is shown and stored.
- */
-
-/** `2008-05-17T00:00:00.000Z` (or `2008-05-17`) → `17 Mei 2008`. Returns the input on failure. */
 fun parseIsoToDisplay(isoDate: String): String {
     if (isoDate.isBlank()) return ""
     return try {
@@ -37,7 +30,6 @@ fun parseIsoToDisplay(isoDate: String): String {
     }
 }
 
-/** `17 Mei 2008` → `2008-05-17T00:00:00.000Z`. Returns the input on failure. */
 fun parseDisplayToIso(displayDate: String): String {
     if (displayDate.isBlank()) return ""
     return try {
@@ -56,7 +48,6 @@ fun parseDisplayToIso(displayDate: String): String {
     }
 }
 
-/** `628123…` → `08123…`; anything else is returned unchanged. */
 fun formatPhoneForDisplay(phone: String): String {
     if (phone.isBlank()) return ""
     val cleanPhone = phone.removePrefix("+")

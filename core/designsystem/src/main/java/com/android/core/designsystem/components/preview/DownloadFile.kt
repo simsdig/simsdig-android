@@ -7,13 +7,7 @@ import androidx.core.net.toUri
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.core.designsystem.components.toast.ToastType
 
-/**
- * Hands a resolved URL to the system download manager, which writes it to the public Downloads
- * folder and shows its own progress notification.
- *
- * [url] must already be directly fetchable — `DownloadManager` runs outside the app and carries no
- * session, so a private object has to have been exchanged for a presigned URL first.
- */
+/** [url] must be directly fetchable: DownloadManager runs outside the app and carries no session. */
 fun downloadFile(context: Context, url: String, fileName: String) {
     if (url.isBlank()) return
 

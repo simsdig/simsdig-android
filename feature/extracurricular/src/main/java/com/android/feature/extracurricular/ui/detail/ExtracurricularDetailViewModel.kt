@@ -41,7 +41,6 @@ class ExtracurricularDetailViewModel(
     private var currentClubId: String? = null
     private var currentUserId: String? = null
 
-    /** Cached so [refreshAccess] can be re-run when either half of the answer arrives. */
     private var canJoin = false
     private var isAdvisorSomewhere = false
     private var managesEveryClub = false
@@ -51,10 +50,6 @@ class ExtracurricularDetailViewModel(
         observeAccess()
     }
 
-    /**
-     * [id] comes from the list the reader tapped, and only matters for an advisor: the student
-     * route is keyed by slug, the advisor's by id. Absent when the screen was opened without it.
-     */
     fun load(slug: String, id: String? = null) {
         if (slug.isBlank()) return
         currentSlug = slug
@@ -89,8 +84,7 @@ class ExtracurricularDetailViewModel(
 
     fun confirmApply() {
         val id = _uiState.value.detail?.id
-        // `canJoin` is rechecked here and not only at the button: the sheet outlives the tap, and
-        // a permission that narrowed underneath it would otherwise send a request the server 403s.
+        // `canJoin` is rechecked: the sheet outlives the tap, and a narrowed permission would send a request the server 403s.
         if (id.isNullOrBlank() || _uiState.value.isJoining || !_uiState.value.canJoin) {
             _uiState.update { it.copy(showConfirm = false) }
             return
@@ -105,9 +99,6 @@ class ExtracurricularDetailViewModel(
                         val outcome = result.data
                         val status = when (outcome) {
                             is JoinOutcome.Applied -> outcome.status
-                            // 409: a member row already exists — pending, approved or rejected,
-                            // the API doesn't say which. PENDING is only a placeholder until
-                            // the `me` refetch below replaces it with the real status.
                             JoinOutcome.AlreadyApplied -> MemberStatus.PENDING
                             null -> null
                         }
@@ -120,11 +111,8 @@ class ExtracurricularDetailViewModel(
                             null -> "Terjadi kesalahan"
                         }
                         _uiState.update { it.copy(isJoining = false, joinState = newState) }
-                        // Record it — this is the only trace of the request that outlives
-                        // the screen, so without it the button resets on the next visit.
                         if (status != null) rememberStatus(id, status)
                         _effect.trySend(ExtracurricularDetailEffect.ShowToast(message, isError = outcome == null))
-                        // Re-read `me` so a 409 settles on the status the server actually holds.
                         if (outcome != null) refreshMembership(id)
                     }
 
@@ -149,25 +137,13 @@ class ExtracurricularDetailViewModel(
             getCurrentUser().collect { resource ->
                 if (resource is Resource.Success) {
                     currentUserId = resource.data?.user?.id
-                    // Ownership is half identity, half permission — this is the identity half.
                     refreshAccess()
                 }
             }
         }
     }
 
-    /**
-     * Who this reader is to this club.
-     *
-     * Applying is gated on `submit:extracurricular` **exactly**: the server tests it with a literal
-     * `checkPermission`, not through CASL, so an admin holding `manage:all` is refused by
-     * `POST .../join` all the same and must not be shown a button that 403s.
-     *
-     * Managing is the reverse — it goes through CASL, so `manage:extracurricular` (and `manage:all`
-     * above it) reaches every club, while a plain `own:extracurricular` holder reaches only the
-     * clubs they advise. The server checks that second half itself; the app checks it too so the
-     * action does not appear on a club it would be refused for.
-     */
+    /** Applying needs `submit:extracurricular` exactly (literal check, not CASL): `manage:all` is refused. Managing goes through CASL; the server also checks the advised club. */
     private fun observeAccess() {
         viewModelScope.launch {
             sessionRepository.getAbilityFlow().collect { ability ->
@@ -181,8 +157,6 @@ class ExtracurricularDetailViewModel(
 
     private fun refreshAccess() {
         _uiState.update { state ->
-            // A null advisorId is the student projection saying nothing about ownership, which is
-            // not the same as saying nobody owns it — so it closes the door rather than opening it.
             val advisorId = state.detail?.advisorId
             val isThisClubsAdvisor = advisorId != null && advisorId == currentUserId
             state.copy(
@@ -193,22 +167,10 @@ class ExtracurricularDetailViewModel(
         }
     }
 
-    /**
-     * Resolve the current student's membership so the button shows "Sudah Bergabung" /
-     * "Menunggu Persetujuan" / "Pengajuan Ditolak" instead of inviting a duplicate request.
-     *
-     * Two sources, weakest first:
-     *  1. the locally recorded join outcome — instant, and all that is left when the network
-     *     is gone;
-     *  2. `GET api/extracurriculars/me` — authoritative, and readable by every user who can
-     *     join at all, since it is gated on the same `submit:extracurricular`.
-     */
     private fun refreshMembership(extracurricularId: String) {
         viewModelScope.launch {
             val userId = awaitUserId() ?: return@launch
 
-            // Replay what we recorded, applied before the network call so the right
-            // state is on screen immediately rather than flashing "Ajukan Bergabung".
             joinPreferences.getStatus(userId, extracurricularId)
                 ?.toJoinState()
                 ?.let { remembered -> _uiState.update { it.copy(joinState = remembered) } }
@@ -225,13 +187,10 @@ class ExtracurricularDetailViewModel(
                         }
                         joinPreferences.setStatus(userId, extracurricularId, membership.status)
                     } else {
-                        // Authoritative "not a member at all" — drop a stale local record
-                        // (e.g. the advisor removed the row after a rejection).
                         joinPreferences.clearStatus(userId, extracurricularId)
                         _uiState.update { it.copy(joinState = JoinState.Idle, rejectionNote = null) }
                     }
                 }
-                // Error (403 for a pembina, or no connection) → the recorded value stands.
             }
         }
     }

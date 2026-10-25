@@ -1,7 +1,9 @@
-Pembaruan v2.2.2
+Pembaruan v2.3.0
 
-• Foto selfie Presensi kini tersimpan tegak, juga di HP lipat seperti Galaxy Z Fold
-• Surat Dispensasi, Rekomendasi, dan Keterangan Aktif bisa diajukan dengan nama pemohon saja
-• Surat Izin Keluar tidak lagi tersedia di Ajukan Surat, surat Izin Keluar yang sudah ada tetap bisa dibuka
+• Tugas dan kuis kelompok: lihat anggota kelompok, siapa yang mengerjakan, dan nilainya
+• Kuis ketat bisa dikerjakan di aplikasi, layar penuh dengan peringatan saat keluar
+• Menu Keamanan Akun di Profil: kelola perangkat yang masuk, passkey, dan Riwayat Masuk
+• Presensi: lampirkan PDF pada laporan Tidak Bisa Hadir dan unduh riwayat sebulan
+• Tugas yang dikembalikan guru bisa diperbaiki dan dikirim ulang
 
 Terima kasih sudah memakai SIMSDIG!

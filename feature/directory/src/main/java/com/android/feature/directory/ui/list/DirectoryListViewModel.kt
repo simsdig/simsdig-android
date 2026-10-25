@@ -25,9 +25,6 @@ class DirectoryListViewModel(
 ) : ViewModel() {
 
     init {
-        // A save two screens away invalidates the page this list is holding — a renamed person
-        // would otherwise keep their old name here until the operator pulled to refresh. Guarded on
-        // [started] so the signal cannot fetch before the screen has said which kind it wants.
         viewModelScope.launch {
             changes.changes.collect { if (started) loadFirstPage(refresh = true) }
         }
@@ -40,11 +37,6 @@ class DirectoryListViewModel(
     private val _effect = Channel<DirectoryListEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
-    /**
-     * One cancellable job for every first-page load, so a fast typist's earlier in-flight request
-     * never lands after (and clobbers) a newer one. Appends run on their own job: cancelling a
-     * pending append when the filters change is handled by [loadFirstPage] resetting the page.
-     */
     private var loadJob: Job? = null
     private var appendJob: Job? = null
 
@@ -62,11 +54,6 @@ class DirectoryListViewModel(
         loadFirstPage(refresh = false)
     }
 
-    /**
-     * 1-2 characters are too broad to be worth a server round trip, and Core rejects a search
-     * shorter than 3 characters with a 400 — so we hold off until there's a real query and only
-     * then debounce, costing one request per pause rather than one per keystroke.
-     */
     fun onQueryChange(query: String) {
         _uiState.update { it.copy(query = query) }
         val trimmed = query.trim()
@@ -101,10 +88,6 @@ class DirectoryListViewModel(
 
     fun retry() = loadFirstPage(refresh = false)
 
-    /**
-     * Appends the next page. Guarded on [DirectoryListUiState.hasMore] and on no append being in
-     * flight, so the scroll listener firing on every frame near the bottom still costs one request.
-     */
     fun loadMore() {
         val state = _uiState.value
         if (!state.hasMore || state.loadingMore || state.loading || state.refreshing) return
@@ -151,8 +134,8 @@ class DirectoryListViewModel(
                     nextPage = (data?.page ?: page) + 1
                     _uiState.update {
                         // De-duplicate on id: a record inserted server-side between two page
-                        // requests shifts the offset window and can repeat a row, which would
-                        // crash the LazyColumn on its duplicate key.
+                        // requests shifts the offset window and can repeat a row, which would crash
+                        // the LazyColumn on its duplicate key.
                         val merged = if (append) {
                             val seen = it.people.mapTo(mutableSetOf()) { person -> person.id }
                             it.people + incoming.filter { person -> seen.add(person.id) }
@@ -177,8 +160,6 @@ class DirectoryListViewModel(
                             loading = false,
                             refreshing = false,
                             loadingMore = false,
-                            // An append failing must not blank the rows already on screen; only a
-                            // first-page failure becomes the full-screen error state.
                             error = if (append) it.error else result.message,
                         )
                     }
@@ -199,13 +180,8 @@ class DirectoryListViewModel(
         const val MIN_SEARCH_LENGTH = 3
         const val SEARCH_DEBOUNCE_MILLIS = 300L
 
-        /**
-         * Core's default is 10 and its cap is 1000. 25 fills more than a screen, so reaching the
-         * bottom is a deliberate scroll rather than something that happens on first paint.
-         */
         const val PAGE_SIZE = 25
 
-        /** Rows from the end at which the next page is requested. */
         const val PREFETCH_DISTANCE = 5
     }
 }

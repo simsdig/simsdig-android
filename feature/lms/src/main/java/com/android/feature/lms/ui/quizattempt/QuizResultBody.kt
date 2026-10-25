@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.HourglassEmpty
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -36,12 +37,6 @@ import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
 import com.android.feature.lms.ui.components.formatDateTime
 
-/**
- * Shown once an attempt is submitted — both right after the taking flow and when reopening a
- * finished attempt from the detail screen. Leads with the outcome (the normalized score once graded
- * and the quiz reveals results, otherwise a "waiting to be graded" note), then, when results are
- * revealed, a per-question review of what was answered and whether it was right.
- */
 @Composable
 fun QuizResultBody(
     uiState: QuizAttemptUiState,
@@ -54,9 +49,13 @@ fun QuizResultBody(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        OutcomeSummary(uiState)
+        if (uiState.isLockedOut) {
+            LockedSummary()
+        } else {
+            OutcomeSummary(uiState)
+        }
 
-        if (uiState.showResults && uiState.questions.isNotEmpty()) {
+        if (uiState.showResults && !uiState.isLockedOut && uiState.questions.isNotEmpty()) {
             uiState.questions.forEachIndexed { index, question ->
                 ReviewCard(uiState = uiState, question = question, number = index + 1)
             }
@@ -136,7 +135,6 @@ private fun OutcomeSummary(uiState: QuizAttemptUiState) {
                     )
                 }
 
-                // Graded, but the quiz withholds results — say so rather than showing a blank card.
                 else -> Text(
                     text = "Jawaban kamu sudah dikumpulkan.",
                     style = MaterialTheme.typography.titleMedium,
@@ -157,11 +155,37 @@ private fun OutcomeSummary(uiState: QuizAttemptUiState) {
     }
 }
 
-/**
- * One reviewed question: the stem, the student's own answer rendered through the same field the
- * taking screen uses (disabled, so it reads back exactly as it was given), and the grading the
- * server chose to reveal.
- */
+@Composable
+private fun LockedSummary() {
+    LmsCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Lock,
+                contentDescription = null,
+                tint = LmsColors.Danger,
+                modifier = Modifier.size(56.dp),
+            )
+            Text(
+                text = "Kuis Terkunci",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = "Kuis ini dikunci karena kamu melebihi batas keluar dari aplikasi. " +
+                    "Jawabanmu tetap tersimpan; hubungi guru untuk membuka kembali.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
 @Composable
 private fun ReviewCard(
     uiState: QuizAttemptUiState,

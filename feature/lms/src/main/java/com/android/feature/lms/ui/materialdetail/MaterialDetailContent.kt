@@ -112,7 +112,6 @@ fun MaterialDetailContent(
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                     ),
                 )
-                // Reading progress — how far the student has scrolled through the material.
                 if (uiState.material != null) {
                     LinearProgressIndicator(
                         progress = { readingProgress },
@@ -156,8 +155,7 @@ fun MaterialDetailContent(
 
                         MaterialBody(material)
 
-                        // On a non-TEXT material the HTML `content` is an optional description of
-                        // the media above it, not the body itself — same split iOS makes.
+                        // On a non-TEXT material the HTML content is only a description of the media.
                         if (material.type != MaterialType.TEXT && material.contentHtml.isNotBlank()) {
                             SectionContainer(title = "Deskripsi") {
                                 HtmlText(html = material.contentHtml, modifier = Modifier.fillMaxWidth())
@@ -170,8 +168,6 @@ fun MaterialDetailContent(
                             }
                         }
 
-                        // Only a TEXT material can be genuinely empty: every other type renders its
-                        // own "not available" note when the media reference is missing.
                         if (material.type == MaterialType.TEXT &&
                             material.contentHtml.isBlank() &&
                             material.attachments.isEmpty()
@@ -192,10 +188,6 @@ fun MaterialDetailContent(
     }
 }
 
-/**
- * The material's own payload, rendered by what it actually is. Every type used to be piped into the
- * PDF viewer, which silently rendered nothing for anything but a PDF.
- */
 @Composable
 private fun MaterialBody(material: MaterialDetail) {
     when (material.type) {
@@ -208,8 +200,7 @@ private fun MaterialBody(material: MaterialDetail) {
             MaterialAudioPlayer(reference = material.mediaReference)
         }
 
-        // No paper card behind the video: `VideoView` draws on its own surface, which a card's
-        // rounded corners can't clip, so the frame is its own black box.
+        // No card behind the video: VideoView draws on its own surface, which rounded corners cannot clip.
         MaterialType.VIDEO -> MaterialVideoPlayer(
             reference = material.mediaReference,
             modifier = Modifier
@@ -221,11 +212,7 @@ private fun MaterialBody(material: MaterialDetail) {
     }
 }
 
-/**
- * An embedded PDF preview. It sits in a page-shaped box because the screen itself scrolls — an
- * unbounded PDF list inside a scrolling column has no height to lay out in — with a full-screen
- * dialog for actually reading it.
- */
+// Fixed-ratio box: an unbounded PDF list has no height to lay out in a scrolling column.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MaterialPdfCard(reference: String) {
@@ -293,10 +280,6 @@ private fun MaterialPdfCard(reference: String) {
     }
 }
 
-/**
- * Identity header: a type-tinted icon tile, the material type label, the title, author/date meta,
- * and a completion pill — mirroring the course-detail card language.
- */
 @Composable
 private fun MaterialHeaderCard(material: MaterialDetail) {
     val accent = MaterialTheme.colorScheme.primary
@@ -400,7 +383,6 @@ private fun CompletionPill(isCompleted: Boolean) {
     }
 }
 
-/** A "paper"-like surface that carries the material body for comfortable reading. */
 @Composable
 private fun ReadingCard(html: String) {
     LmsCard(modifier = Modifier.fillMaxWidth()) {

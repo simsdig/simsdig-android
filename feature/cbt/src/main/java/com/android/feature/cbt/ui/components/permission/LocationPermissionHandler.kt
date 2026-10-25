@@ -13,21 +13,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
-/**
- * Asks once for `ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION` and then composes [content]
- * regardless of the answer — the runner's own wrapper for exam location reporting (AND-53).
- *
- * It used to be a hard gate: [content] stayed uncomposed until location was granted and a denial
- * navigated back out of the exam. CR-706 states the rule the server, the web client and iOS are all
- * held to — `requireLocation` makes a client *ask* for a fix and send it when it has one, and **no
- * surface refuses for its absence** — so the gate refused only the honest student in a room with bad
- * reception. What survives is the ask, because a permission never requested can never be granted.
- *
- * Deliberately silent on refusal: no rationale, no settings dialog. This runs on the exam-taking
- * screen, where a modal over live questions is the same disruption the AND-51 warning dialog was
- * replaced for, and where nothing now depends on the answer. The student-facing affordance lives on
- * the exam detail screen instead, before any of this starts.
- */
 @Composable
 fun LocationPermissionRequest(
     onPermissionResult: (granted: Boolean) -> Unit,
@@ -51,8 +36,6 @@ fun LocationPermissionRequest(
         if (alreadyGranted) {
             onPermissionResult(true)
         } else if (!permissionRequested) {
-            // Saved across configuration changes, so a rotation or a process-death restore mid-exam
-            // does not put the system prompt back over the questions.
             permissionRequested = true
             permissionLauncher.launch(
                 arrayOf(
@@ -66,12 +49,7 @@ fun LocationPermissionRequest(
     content()
 }
 
-/** Asks for `ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION` on the exam detail and passcode screens
- *  when the exam's `ExamDetail.requireLocation` is set — same trigger-function shape as
- *  `rememberCameraPermissionRequester`, and, since CR-706, the same soft-degrade semantics: nothing
- *  is blocked on the answer. It is fired when the screen loads rather than by the start button, so
- *  the rationale and settings dialogs below have a moment to be read, and so a refusal can never
- *  land on top of a start that is already navigating away. */
+/** Fired on screen load, not by the start button, so a refusal never lands on a start that is already navigating away. */
 @Composable
 fun rememberLocationPermissionRequester(
     onPermissionGranted: () -> Unit,

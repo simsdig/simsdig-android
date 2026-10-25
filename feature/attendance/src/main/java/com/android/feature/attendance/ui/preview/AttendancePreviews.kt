@@ -48,12 +48,6 @@ import com.android.feature.attendance.ui.submission.PhotoSourceContent
 import com.android.feature.attendance.ui.submission.ReportSheetContent
 import com.android.feature.attendance.domain.model.SubmittableStatus
 
-/*
- * One preview per Figma state of the Presensi screen, each in light and dark. Sheets and dialogs
- * live in windows of their own, which a preview does not draw, so here they are laid over the
- * screen in place: the same content composables, over the same 32 % scrim.
- */
-
 @Preview(name = "Light", widthDp = 412, heightDp = 915, showBackground = true)
 @Preview(
     name = "Dark",
@@ -64,7 +58,6 @@ import com.android.feature.attendance.domain.model.SubmittableStatus
 )
 internal annotation class StatePreviews
 
-/** The app's theme over the body colour the root paints, as the running app has it. */
 @Composable
 internal fun PreviewFrame(content: @Composable BoxScope.() -> Unit) {
     CoreAppTheme {
@@ -91,6 +84,7 @@ private fun ScreenPreview(state: AttendanceUiState, overlay: (@Composable BoxSco
             onMemoChanged = {},
             onAction = {},
             onCancelLeave = {},
+            onOpenEvidence = {},
             onRefresh = {}
         )
         overlay?.let { Scrim(it) }
@@ -107,7 +101,6 @@ internal fun Scrim(content: @Composable BoxScope.() -> Unit) {
     )
 }
 
-/** A bottom sheet drawn in place: top radius 32, the drag handle, then [content]. */
 @Composable
 internal fun BoxScope.PreviewSheet(color: Color, content: @Composable () -> Unit) {
     Column(
@@ -161,29 +154,27 @@ private fun CameraSheet(state: AttendanceUiState, title: String, button: String,
     }
 }
 
-// ---- Attendance / Android ------------------------------------------------------------------
-
 @StatePreviews @Composable
 private fun DefaultPreview() = ScreenPreview(AttendancePreviewData.default)
 
 @StatePreviews @Composable
 private fun DefaultPhotoRequiredPreview() =
-    CameraSheet(AttendancePreviewData.photoRequired, "Presensi masuk", "Masuk", preview = false)
+    CameraSheet(AttendancePreviewData.photoRequired, "Presensi Masuk", "Masuk", preview = false)
 
 @StatePreviews @Composable
 private fun DefaultPhotoPreviewPreview() =
-    CameraSheet(AttendancePreviewData.photoRequired, "Presensi masuk", "Masuk", preview = true)
+    CameraSheet(AttendancePreviewData.photoRequired, "Presensi Masuk", "Masuk", preview = true)
 
 @StatePreviews @Composable
 private fun CheckedInPreview() = ScreenPreview(AttendancePreviewData.checkedIn)
 
 @StatePreviews @Composable
 private fun CheckedInPhotoRequiredPreview() =
-    CameraSheet(AttendancePreviewData.checkedIn, "Presensi pulang", "Pulang", preview = false)
+    CameraSheet(AttendancePreviewData.checkedIn, "Presensi Pulang", "Pulang", preview = false)
 
 @StatePreviews @Composable
 private fun CheckedInPhotoPreviewPreview() =
-    CameraSheet(AttendancePreviewData.checkedIn, "Presensi pulang", "Pulang", preview = true)
+    CameraSheet(AttendancePreviewData.checkedIn, "Presensi Pulang", "Pulang", preview = true)
 
 @StatePreviews @Composable
 private fun DonePreview() = ScreenPreview(AttendancePreviewData.done)
@@ -196,11 +187,11 @@ private fun PeriodicTapPreview() = ScreenPreview(AttendancePreviewData.periodic)
 
 @StatePreviews @Composable
 private fun PeriodicTapPhotoRequiredPreview() =
-    CameraSheet(AttendancePreviewData.periodicPhoto, "Kehadiran berkala", "Konfirmasi hadir", preview = false)
+    CameraSheet(AttendancePreviewData.periodicPhoto, "Kehadiran Berkala", "Konfirmasi Hadir", preview = false)
 
 @StatePreviews @Composable
 private fun PeriodicTapPhotoPreviewPreview() =
-    CameraSheet(AttendancePreviewData.periodicPhoto, "Kehadiran berkala", "Konfirmasi hadir", preview = true)
+    CameraSheet(AttendancePreviewData.periodicPhoto, "Kehadiran Berkala", "Konfirmasi Hadir", preview = true)
 
 private val periodicTaps = listOf(
     PeriodicTapUi("1", "07.30", isRecorded = true, photo = "preview.jpg"),
@@ -247,17 +238,15 @@ private fun ScheduleSheetPreview() = ScreenPreview(AttendancePreviewData.default
     }
 }
 
-// ---- Attendance Exceptions / Android ---------------------------------------------------------
-
 @StatePreviews @Composable
 private fun LoadingPreview() = ScreenPreview(AttendancePreviewData.loading)
 
 @StatePreviews @Composable
 private fun LoadFailedPreview() = ScreenPreview(AttendancePreviewData.loadFailed) {
     PreviewDialog(
-        title = "Gagal memuat",
+        title = "Gagal Memuat",
         body = "Jadwal presensi tidak dapat dimuat. Periksa koneksi internet, lalu coba lagi.",
-        actions = listOf("Tutup", "Coba lagi")
+        actions = listOf("Tutup", "Coba Lagi")
     )
 }
 
@@ -273,9 +262,9 @@ private fun MissedCheckInPreview() = ScreenPreview(AttendancePreviewData.missedC
 @StatePreviews @Composable
 private fun LocationPermissionPreview() = ScreenPreview(AttendancePreviewData.locationMissing) {
     PreviewDialog(
-        title = "Izinkan akses lokasi",
+        title = "Izinkan Akses Lokasi",
         body = "Lokasi dipakai untuk memastikan kamu presensi dari sekolah.",
-        actions = listOf("Nanti", "Izinkan lokasi"),
+        actions = listOf("Nanti", "Izinkan Lokasi"),
         icon = R.drawable.ic_ph_map_pin_simple_area
     )
 }
@@ -283,9 +272,9 @@ private fun LocationPermissionPreview() = ScreenPreview(AttendancePreviewData.lo
 @StatePreviews @Composable
 private fun LocationPermissionDeniedPreview() = ScreenPreview(AttendancePreviewData.locationMissing) {
     PreviewDialog(
-        title = "Izinkan akses lokasi",
+        title = "Izinkan Akses Lokasi",
         body = "Presensi butuh akses lokasi. Buka pengaturan, lalu pilih “Saat Aplikasi Digunakan”.",
-        actions = listOf("Nanti", "Buka pengaturan"),
+        actions = listOf("Nanti", "Buka Pengaturan"),
         icon = R.drawable.ic_ph_map_pin_simple_area,
         iconTint = Warning
     )
@@ -294,9 +283,9 @@ private fun LocationPermissionDeniedPreview() = ScreenPreview(AttendancePreviewD
 @StatePreviews @Composable
 private fun LocationPreciseOffPreview() = ScreenPreview(AttendancePreviewData.locationMissing) {
     PreviewDialog(
-        title = "Izinkan lokasi akurat",
+        title = "Izinkan Lokasi Akurat",
         body = "Presensi butuh lokasi akurat untuk memastikan kamu di dalam zona sekolah.",
-        actions = listOf("Nanti", "Aktifkan lokasi akurat"),
+        actions = listOf("Nanti", "Aktifkan Lokasi Akurat"),
         icon = R.drawable.ic_ph_map_pin_simple_area,
         iconTint = Error
     )
@@ -308,7 +297,7 @@ private fun OutsideZonePreview() = ScreenPreview(AttendancePreviewData.outsideZo
 @StatePreviews @Composable
 private fun RejectedPreview() = ScreenPreview(AttendancePreviewData.default) {
     PreviewDialog(
-        title = "Presensi ditolak",
+        title = "Presensi Ditolak",
         body = "Presensi ditolak karena waktu presensi masuk sudah ditutup.",
         actions = listOf("OK")
     )
@@ -374,6 +363,18 @@ private fun ReportSheetValidationPreview() = ReportPreview(
 
 @StatePreviews @Composable
 private fun LeavePreview() = ScreenPreview(AttendancePreviewData.leave)
+
+@StatePreviews @Composable
+private fun LeaveCancelConfirmationPreview() = ScreenPreview(AttendancePreviewData.leave) {
+    AttendanceDialogCard(
+        title = "Batalkan Laporan?",
+        body = "Hari ini dan tanggal berikutnya kembali kosong, dan presensi bisa dilakukan lagi.",
+        actions = listOf(DialogAction("Kembali") {}, DialogAction("Batalkan", isDestructive = true) {}),
+        modifier = Modifier
+            .align(Alignment.Center)
+            .padding(horizontal = Spacing.xxxxl)
+    )
+}
 
 @StatePreviews @Composable
 private fun LeaveFromLetterPreview() = ScreenPreview(AttendancePreviewData.leaveFromLetter)

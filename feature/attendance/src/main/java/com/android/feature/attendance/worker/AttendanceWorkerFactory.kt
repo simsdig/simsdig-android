@@ -18,10 +18,7 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import org.koin.core.qualifier.named
 
-/**
- * Resolves [AttendancePunchWorker]'s and [AttendancePeriodicReminderWorker]'s dependencies from Koin — this app has no Hilt/WorkManager
- * DI extension, so `CoreApplication` hands this to `Configuration.Provider` directly.
- */
+/** `CoreApplication` hands this to `Configuration.Provider`; there is no Hilt/WorkManager DI extension. */
 class AttendanceWorkerFactory : WorkerFactory(), KoinComponent {
 
     private val queueStore: AttendanceOfflineQueueStore by inject()

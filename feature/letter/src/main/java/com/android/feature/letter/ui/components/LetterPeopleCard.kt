@@ -93,7 +93,6 @@ private fun PersonItem(
         modifier = Modifier.fillMaxWidth(),
         color = BackgroundBodySolid.copy(alpha = 0.4f),
         shape = RoundedCornerShape(12.dp)
-        // Border removed
     ) {
         Row(
             modifier = Modifier

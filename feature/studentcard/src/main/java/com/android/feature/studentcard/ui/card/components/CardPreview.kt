@@ -60,58 +60,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Rendered at four times the page's own size, so it survives the full-screen view without going soft. */
 private const val RENDER_SCALE = 4
 
-/** Only 85.6 x 54 mm of paper, so it is worth reading at rest. Used before a page has arrived. */
 private const val ID_1_ASPECT_RATIO = 85.6f / 54f
 
-/**
- * Wider than this and the sheet is holding two cards side by side rather than one.
- *
- * An ID-1 card is 1.59:1; two of them plus the gutter between comes to about 3.2:1, and there is
- * no shape in between that Core prints. Well clear of both, so the test does not hinge on a
- * millimetre of margin either way.
- */
 private const val TWO_UP_ASPECT_RATIO = 2.2f
 
-/**
- * How light a pixel has to be to count as the sheet rather than the card printed on it.
- *
- * Not an exact 255: the page is rasterised, and the paper around the card comes back a hair off
- * white along antialiased edges. A card's own white areas are enclosed by its border, so they are
- * never reached - the scan stops at the first column that is not blank all the way down.
- */
 private const val BLANK_CHANNEL_FLOOR = 245
 
 private val PAGE_CORNER_RADIUS = 12.dp
 
-/** 1x is the whole page; 6x is roughly a NISN read at arm's length. */
 private const val MIN_SCALE = 1f
 private const val MAX_SCALE = 6f
 
-/** What a double-tap jumps to: enough to read the small print in one move, not so much it gets lost. */
 private const val DOUBLE_TAP_SCALE = 3f
 
-/** Breathing room at the two ends of the turned card, so it reads as held rather than cropped. */
 private val VIEWER_INSET = 16.dp
 
-/**
- * The card, drawn from the PDF the server rendered.
- *
- * The app deliberately does not lay the card out itself — Core owns the artwork (CR-799), including
- * the `Tidak Berlaku` overlay a former student's card carries — so what is on screen is the file the
- * download writes, page for page.
- *
- * Nothing here assumes the shape of that page. Its aspect ratio is measured off the bitmap rather
- * than pinned to ID-1, because the page is Core's to change: it has already gone from two pages,
- * front and back, to one sheet with both sides printed side by side.
- *
- * A two-up sheet is cut back down the middle here, into the front and the back the reader actually
- * came for. Shown whole, each side gets under half the screen's width and the NISN and barcode stop
- * being legible; cut, each one is a card at full width. The cut is a presentation detail and stops
- * at the screen - the PDF written to Downloads is Core's file, untouched, exactly as it prints.
- */
 @Composable
 fun CardPreview(
     document: StudentCardDocument,
@@ -165,13 +130,6 @@ fun CardPreview(
     }
 }
 
-/**
- * Says the card is bigger than it looks.
- *
- * A card that opens on a tap and never says so is a card nobody taps — and at the width a dialog can
- * give a page this wide, the small print is genuinely too small to read. The hint is the whole reason
- * the full-screen view gets used.
- */
 @Composable
 private fun ZoomHint() {
     Row(
@@ -194,19 +152,6 @@ private fun ZoomHint() {
     }
 }
 
-/**
- * The card at the largest size the screen can give it.
- *
- * A two-up page is about 3.2:1. Laid across a portrait phone it is a strip a hundred-odd dp tall no
- * matter how the dialog is sized — so here it is turned a quarter turn and laid along the *long*
- * side of the screen instead, which is where the size actually is: roughly two and a half times what
- * the dialog can show. Reading it means tilting the phone, the same thing anyone does with a ticket
- * or a boarding pass.
- *
- * The turn is a plain 2D rotation, so pointer coordinates inside it are Compose's job and the pinch
- * below works in the card's own frame without any axis-swapping here. A page that is already taller
- * than it is wide is left alone — there would be nothing to gain.
- */
 @Composable
 private fun FullScreenPage(
     page: ImageBitmap,
@@ -224,17 +169,11 @@ private fun FullScreenPage(
                 .background(Color.Black.copy(alpha = 0.94f)),
             contentAlignment = Alignment.Center,
         ) {
-            // Measured, not read off LocalConfiguration: the dialog's window is what the card has to
-            // fit, and screenHeightDp is not the same number once the system bars are accounted for.
             val turned = pageRatio > 1f && maxHeight > maxWidth
 
             Box(
                 modifier = if (turned) {
                     Modifier
-                        // requiredSize, not size. A plain size() is still clamped by the parent's
-                        // constraints, so the box would come back capped at the screen's *width* and
-                        // the card would end up smaller turned than it was in the dialog - which is
-                        // exactly what it did.
                         .requiredSize(width = maxHeight - VIEWER_INSET * 2, height = maxWidth)
                         .graphicsLayer { rotationZ = 90f }
                 } else {
@@ -261,13 +200,6 @@ private fun FullScreenPage(
     }
 }
 
-/**
- * One page the reader can pinch into, or double-tap to jump in and back out of.
- *
- * Panning is clamped to what is actually off-screen, so the card can never be dragged out of its own
- * frame and left as an empty white box. At rest there is nothing off-screen at all, so a stray drag
- * does nothing rather than nudging the page.
- */
 @Composable
 private fun ZoomablePage(page: ImageBitmap, aspectRatio: Float) {
     var scale by remember(page) { mutableFloatStateOf(MIN_SCALE) }
@@ -325,7 +257,6 @@ private fun ZoomablePage(page: ImageBitmap, aspectRatio: Float) {
     }
 }
 
-/** Page 1 is the front, page 2 the back. Anything beyond that is numbered rather than named. */
 private fun sideLabel(index: Int): String = when (index) {
     0 -> "Tampak depan"
     1 -> "Tampak belakang"
@@ -352,11 +283,9 @@ private fun PageFrame(
 }
 
 /**
- * Rasterises the PDF, once per document.
- *
- * [PdfRenderer] can only read a seekable file descriptor, so the bytes are staged in the app's cache
- * directory — and deleted again the moment the screen goes away. That cleanup is the point: there is
- * no offline card by design, and a PDF left behind in the cache would quietly become one.
+ * Rasterises the PDF, once per document. [PdfRenderer] can only read a seekable file descriptor, so
+ * the bytes are staged in the app's cache directory — and deleted again the moment the screen goes
+ * away.
  */
 @Composable
 private fun rememberCardPages(document: StudentCardDocument): List<ImageBitmap>? {
@@ -399,18 +328,6 @@ private fun renderPages(staging: File, document: StudentCardDocument): List<Imag
     staging.delete()
 }
 
-/**
- * One rendered sheet, as the sides it holds: cut in two when it is a two-up, left whole otherwise.
- *
- * The cut is not a halving. Splitting at the exact middle leaves each side carrying its share of the
- * gutter, which shows up on screen as a white strip glued to one edge of the card - the seam of a cut
- * that should not be visible at all. So the gutter is measured instead: walk out from the middle for
- * as long as the columns are blank, and take the two cards from either side of that run. The same
- * walk trims any margin off the outer edges, so both sides end up cropped to the card and nothing
- * else.
- *
- * All of this stops at the screen. The PDF written to Downloads is Core's file, untouched.
- */
 private fun sides(sheet: Bitmap): List<Bitmap> {
     val scan = SheetScan(sheet)
 
@@ -423,7 +340,6 @@ private fun sides(sheet: Bitmap): List<Bitmap> {
     return spans.map { span -> scan.crop(span) }
 }
 
-/** The sheet's pixels, read once, so the cut and the trims are all decided from one pass. */
 private class SheetScan(private val sheet: Bitmap) {
 
     private val width = sheet.width
@@ -432,12 +348,6 @@ private class SheetScan(private val sheet: Bitmap) {
         sheet.getPixels(it, 0, width, 0, 0, width, height)
     }
 
-    /**
-     * The two column ranges the cards occupy, either side of the blank run through the middle.
-     *
-     * If the middle is not blank, there is no gutter to find - a layout this build has not seen - and
-     * a plain halving is the honest fallback rather than a guess at where the seam might be.
-     */
     fun aroundTheGutter(): List<IntRange> {
         val middle = width / 2
         if (!isBlankColumn(middle)) return listOf(0 until middle, middle until width)
@@ -450,7 +360,6 @@ private class SheetScan(private val sheet: Bitmap) {
         return listOf(0 until start, (end + 1) until width)
     }
 
-    /** [span] with its blank edges shaved off, as a bitmap. Left whole if it is blank throughout. */
     fun crop(span: IntRange): Bitmap {
         var left = span.first
         var right = span.last

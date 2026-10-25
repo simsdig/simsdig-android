@@ -39,16 +39,9 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.lms.domain.model.Topic as TopicModel
 
-/** Sentinel id for the ungrouped "Tanpa topik" bucket — matches [com.android.feature.lms.ui.coursedetail.ClassworkSection]. */
+// Must match the ungrouped bucket id in ClassworkSection.
 private const val UntopicedId = "untopiced"
 
-/**
- * Sheet to pick a destination topic for the explicit "Pindah ke topik lain" move action — the
- * reliable alternative to drag-past-edge hand-off (see `ClassworkSectionList`'s doc comment).
- * [currentTopicId] (the item's current section id, `"untopiced"` for the ungrouped bucket) is
- * excluded from the list — moving an item "into" its own topic isn't a real action. "Tanpa topik"
- * is always offered first regardless of whether it currently holds any items.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoveToTopicSheet(
@@ -96,8 +89,7 @@ private fun TopicOption(title: String, onClick: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            // Paper, not `background` — the latter is transparent in dark mode so the root
-            // gradient showed straight through what is supposed to be an opaque card.
+            // Paper, not `background`: that is transparent in dark mode and the gradient shows through.
             .background(BackgroundPaperLight)
             .border(1.dp, DividerLight, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)

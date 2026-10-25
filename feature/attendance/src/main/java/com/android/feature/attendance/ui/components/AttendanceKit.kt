@@ -31,18 +31,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.BorderRadius
 import com.android.core.designsystem.theme.CustomTypography
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Elevation
+import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Error16
 import com.android.core.designsystem.theme.ErrorText
 import com.android.core.designsystem.theme.Info16
@@ -52,6 +57,7 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.Spacing
 import com.android.core.designsystem.theme.Success16
 import com.android.core.designsystem.theme.SuccessText
+import com.android.core.designsystem.theme.SurfaceContainerHigh
 import com.android.core.designsystem.theme.TextDisabledLight
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
@@ -59,13 +65,6 @@ import com.android.core.designsystem.theme.Warning16
 import com.android.core.designsystem.theme.WarningText
 import com.android.feature.attendance.R
 
-/*
- * The building blocks every attendance screen in the SG-127 design is made of. Each maps onto one
- * Figma component (named in its KDoc), so a screen reads as a stack of them rather than a pile of
- * paddings. Colours, text styles, radii and spacing are the :core:designsystem tokens only.
- */
-
-/** Figma "Top app bar": 64dp on bg/surface, a back button, the title, up to two actions. */
 @Composable
 internal fun AttendanceTopBar(
     title: String,
@@ -103,10 +102,6 @@ internal fun AttendanceTopBar(
     }
 }
 
-/**
- * [AttendanceTopBar] over the map: the same 64dp bar, icons and title as every other screen, with its
- * surface a little see-through so the map shows behind it.
- */
 @Composable
 internal fun AttendanceOverlayTopBar(
     title: String,
@@ -123,15 +118,39 @@ internal fun AttendanceOverlayTopBar(
     )
 }
 
-/** A 48dp icon action in [AttendanceTopBar]. */
 @Composable
-internal fun TopBarIconAction(@DrawableRes icon: Int, contentDescription: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick) {
-        Icon(painter = painterResource(icon), contentDescription = contentDescription, tint = TextPrimaryLight)
+internal fun TopBarIconAction(
+    @DrawableRes icon: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true
+) {
+    IconButton(onClick = onClick, enabled = enabled) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = contentDescription,
+            tint = if (enabled) TextPrimaryLight else TextDisabledLight
+        )
     }
 }
 
-/** Figma "Button / Text", the Jadwal action in the top bar. */
+@Composable
+internal fun EvidenceThumbnail(model: Any, isPdf: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(BorderRadius.sm)
+    val modifier = Modifier
+        .size(THUMBNAIL_SIZE)
+        .clip(shape)
+        .background(SurfaceContainerHigh)
+        .clickable(onClickLabel = "Buka lampiran", role = Role.Button, onClick = onClick)
+    if (isPdf) {
+        Box(modifier = modifier.semantics { contentDescription = "Lampiran PDF" }, contentAlignment = Alignment.Center) {
+            Icon(painter = painterResource(R.drawable.ic_ph_file_pdf), contentDescription = null, tint = TextSecondaryLight)
+        }
+    } else {
+        AsyncImage(model = model, contentDescription = "Lampiran", contentScale = ContentScale.Crop, modifier = modifier)
+    }
+}
+
 @Composable
 internal fun TopBarTextAction(label: String, onClick: () -> Unit) {
     TextButton(onClick = onClick, shape = RoundedCornerShape(BorderRadius.md)) {
@@ -139,7 +158,6 @@ internal fun TopBarTextAction(label: String, onClick: () -> Unit) {
     }
 }
 
-/** A bg/surface card at radius 16, clipped so its rows' ripples stay inside it. */
 @Composable
 internal fun AttendanceCard(
     modifier: Modifier = Modifier,
@@ -154,7 +172,6 @@ internal fun AttendanceCard(
     )
 }
 
-/** Figma "Divider (inset)": the line starts at [start] and runs to the card's end edge. */
 @Composable
 internal fun InsetDivider(start: Dp = Dimens.CONTENT_HORIZONTAL_PADDING, end: Dp = 0.dp) {
     HorizontalDivider(
@@ -164,7 +181,6 @@ internal fun InsetDivider(start: Dp = Dimens.CONTENT_HORIZONTAL_PADDING, end: Dp
     )
 }
 
-/** Figma "Section header" as drawn on the detail pages: uppercase Label/Medium in text/secondary. */
 @Composable
 internal fun SectionHeader(
     text: String,
@@ -187,17 +203,12 @@ internal fun SectionHeader(
     )
 }
 
-/**
- * Figma "List row": a label on the left in text/secondary and whatever [trailing] holds on the
- * right. The row grows with its text, so a large font wraps rather than clipping.
- */
 @Composable
 internal fun ListRow(
     label: String,
     modifier: Modifier = Modifier,
     verticalPadding: Dp = Dimens.FIELD_VERTICAL_PADDING,
     onClick: (() -> Unit)? = null,
-    /** False when [trailing] is text that should take the rest of the row, right-aligned. */
     labelFills: Boolean = true,
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
@@ -224,7 +235,6 @@ internal fun ListRow(
     }
 }
 
-/** A [ListRow] whose value is plain text. */
 @Composable
 internal fun ValueRow(
     label: String,
@@ -244,7 +254,6 @@ internal fun ValueRow(
     }
 }
 
-/** A [ListRow] whose value is a time, in Number/Base. */
 @Composable
 internal fun TimeRow(label: String, time: String, color: Color = TextPrimaryLight) {
     ListRow(label = label) {
@@ -252,7 +261,6 @@ internal fun TimeRow(label: String, time: String, color: Color = TextPrimaryLigh
     }
 }
 
-/** A [ListRow] whose value is a [StatusBadge] — 12dp vertical, as the design draws it. */
 @Composable
 internal fun BadgeRow(label: String, badge: StatusBadgeUi) {
     ListRow(label = label, verticalPadding = Spacing.sm) {
@@ -260,7 +268,6 @@ internal fun BadgeRow(label: String, badge: StatusBadgeUi) {
     }
 }
 
-/** Figma "Row / Catatan": the label above a value that wraps across the card's width. */
 @Composable
 internal fun StackedRow(label: String, value: String) {
     Column(
@@ -279,7 +286,6 @@ internal fun StackedRow(label: String, value: String) {
     }
 }
 
-/** The 20dp caret at the end of a row that opens something. */
 @Composable
 internal fun DisclosureCaret() {
     Icon(
@@ -290,12 +296,10 @@ internal fun DisclosureCaret() {
     )
 }
 
-/** The five generic tones of the Figma "Status badge". */
 enum class StatusTone { SUCCESS, WARNING, ERROR, INFO, NEUTRAL }
 
 data class StatusBadgeUi(val label: String, val tone: StatusTone)
 
-/** Figma "Status badge": read-only, Label/Medium on the tone's tint, capsule. Never a button. */
 @Composable
 internal fun StatusBadge(badge: StatusBadgeUi, modifier: Modifier = Modifier) {
     val (fill, ink) = when (badge.tone) {
@@ -317,7 +321,6 @@ internal fun StatusBadge(badge: StatusBadgeUi, modifier: Modifier = Modifier) {
     )
 }
 
-/** The 32×4 drag handle on every sheet in the design, in a 48dp band. */
 @Composable
 internal fun SheetDragHandle() {
     Box(
@@ -335,7 +338,6 @@ internal fun SheetDragHandle() {
     }
 }
 
-/** A grey block standing in for content that has not loaded, at the design's 20 % or 30 %. */
 @Composable
 internal fun SkeletonBlock(
     modifier: Modifier = Modifier,
@@ -349,14 +351,8 @@ internal fun SkeletonBlock(
     )
 }
 
-/** One action of an [AttendanceDialog]: a text button, right-aligned with the others. */
-data class DialogAction(val label: String, val onClick: () -> Unit)
+data class DialogAction(val label: String, val isDestructive: Boolean = false, val onClick: () -> Unit)
 
-/**
- * Figma "Alert dialog": 312dp wide, radius 32 (the theme's extraLarge), 24dp padding, Headline/Small
- * title, the body in text/secondary, text buttons on the right. With [icon] the icon and the title
- * centre, as the location dialogs draw it.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AttendanceDialog(
@@ -372,7 +368,6 @@ internal fun AttendanceDialog(
     }
 }
 
-/** The dialog's own surface, apart from its window, so a preview can draw it in place. */
 @Composable
 internal fun AttendanceDialogCard(
     title: String,
@@ -417,7 +412,11 @@ internal fun AttendanceDialogCard(
             ) {
                 actions.forEach { action ->
                     TextButton(onClick = action.onClick, shape = RoundedCornerShape(BorderRadius.md)) {
-                        Text(text = action.label, style = MaterialTheme.typography.titleSmall, color = Primary)
+                        Text(
+                            text = action.label,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = if (action.isDestructive) Error else Primary
+                        )
                     }
                 }
             }
@@ -425,18 +424,15 @@ internal fun AttendanceDialogCard(
     }
 }
 
-/** The 20dp timeline marker slot, also the width the inset divider clears. */
 internal val MARKER_SIZE = 20.dp
 internal val CARET_SIZE = 20.dp
 internal val THUMBNAIL_SIZE = 40.dp
 internal val MAP_HEIGHT = 240.dp
 
-/** How opaque [AttendanceOverlayTopBar]'s surface stays; the rest lets the map through. */
 private const val OVERLAY_ALPHA = 0.85f
 private val TOP_BAR_HEIGHT = 64.dp
 private val SHEET_HANDLE_BAND = 48.dp
 private val SHEET_HANDLE_WIDTH = 32.dp
 private val DIALOG_WIDTH = 312.dp
 
-/** Spacer width used where a row lines up with the timeline's text column. */
 internal val TIMELINE_TEXT_INSET = Dimens.CONTENT_HORIZONTAL_PADDING + MARKER_SIZE + Spacing.sm

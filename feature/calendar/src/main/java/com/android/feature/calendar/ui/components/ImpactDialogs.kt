@@ -13,7 +13,6 @@ import com.android.feature.calendar.domain.model.CalendarImpact
 import com.android.feature.calendar.domain.model.EntryKind
 import com.android.feature.calendar.ui.util.CalendarFormat
 
-/** Figma `Confirm` ("Simpan libur hari ini?") in its own window. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SaveConfirmDialog(impact: CalendarImpact, onCancel: () -> Unit, onConfirm: () -> Unit) {
@@ -22,11 +21,6 @@ internal fun SaveConfirmDialog(impact: CalendarImpact, onCancel: () -> Unit, onC
     }
 }
 
-/**
- * Asked only when the preview says the save needs it. One paragraph, as the design writes it: the
- * statuses that will be deleted, the people who will be recomputed, and that a holiday starting
- * today cannot be cancelled once saved, each only when it applies.
- */
 @Composable
 internal fun SaveConfirmCard(
     impact: CalendarImpact,
@@ -60,7 +54,6 @@ internal fun SaveConfirmCard(
     }
 }
 
-/** Figma `Delete confirm` in its own window. While the delete is out it takes no answer. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DeleteConfirmDialog(
@@ -75,10 +68,6 @@ internal fun DeleteConfirmDialog(
     }
 }
 
-/**
- * Always asked before a delete: "<judul>, <tanggal>, akan dihapus dari kalender.", and who is
- * recomputed only when the delete reaches today or a past date.
- */
 @Composable
 internal fun DeleteConfirmCard(
     entry: CalendarEntry,

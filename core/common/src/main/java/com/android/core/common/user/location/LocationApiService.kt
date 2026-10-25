@@ -5,10 +5,6 @@ import com.google.gson.annotations.SerializedName
 import retrofit2.http.GET
 import retrofit2.http.Query
 
-/**
- * The wilayah reference endpoints. Public data, shared by every surface that edits an address —
- * the self-service editor in `:feature:profile` and the admin form in `:feature:directory`.
- */
 interface LocationApiService {
     @GET("api/provinces")
     suspend fun getProvinces(): LocationListResponse

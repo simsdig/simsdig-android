@@ -111,15 +111,14 @@ fun LetterReviseContent(
                 val showWaktuPelaksanaanSection = showDateFields || showTimeFields || showSingleDateField
 
                 SectionCard(title = "Informasi Surat") {
-                    // Read-only/Disabled Dropdown for Letter Type
                     DropdownField(
                         label = "Jenis Surat",
                         selectedValue = uiState.formState.letterType,
                         options = uiState.letterTypeOptions,
-                        onValueSelected = { }, // No-op
+                        onValueSelected = { },
                         isError = uiState.formErrors.letterType != null,
                         errorMessage = uiState.formErrors.letterType,
-                        showIconInDropdown = false, // Hide arrow to indicate read-only
+                        showIconInDropdown = false,
                         placeholder = "Jenis surat"
                     )
 
@@ -224,8 +223,6 @@ fun LetterReviseContent(
                     }
                 }
 
-                // Section 3: the names the letter carries — the applicant among them, locked in
-                // front, since they are one of them now (CR-741).
                 SectionCard(title = "Nama dalam Surat") {
                     MultiPickerField(
                         label = "Nama dalam Surat",
@@ -239,7 +236,6 @@ fun LetterReviseContent(
                     )
                 }
 
-                // Section 4: Lampiran
                 SectionCard(
                     title = "Lampiran Pendukung (Opsional) (${uiState.formState.attachments.size}/$MAX_LETTER_ATTACHMENTS)"
                 ) {
@@ -291,7 +287,6 @@ fun LetterReviseContent(
                     }
                 }
 
-                // Section 5: Ambil surat di tempat
                 SectionCard(title = "Opsi Cetak") {
                     Row(
                         modifier = Modifier

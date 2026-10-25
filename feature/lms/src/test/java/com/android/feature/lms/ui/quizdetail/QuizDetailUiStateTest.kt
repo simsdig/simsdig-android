@@ -6,6 +6,7 @@ import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.QuizStatus
 import com.android.feature.lms.quiz
 import com.android.feature.lms.quizAttemptSummary
+import com.android.feature.lms.strictQuiz
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -194,6 +195,68 @@ class QuizDetailUiStateTest {
         )
 
         assertNull(state.statusNotice)
+    }
+
+    // ---- strict quizzes (SG-253) ----
+
+    /** A LOCKED attempt was scored and used a try: on a one-try quiz the start button is gone. */
+    @Test
+    fun `a locked attempt counts toward the attempt limit`() {
+        val state = startable().copy(
+            quiz = strictQuiz(),
+            attempts = listOf(quizAttemptSummary(status = QuizAttemptStatus.LOCKED, totalScore = null)),
+        )
+
+        assertTrue(state.limitReached)
+        assertFalse(state.canStart)
+        assertNull(state.inProgressAttempt)
+        assertEquals("Batas percobaan telah tercapai", state.statusNotice)
+    }
+
+    /** Scored like a submit, but the score stays hidden until a teacher decides: a reset clears it. */
+    @Test
+    fun `a locked attempt shows no score in the list`() {
+        assertNull(quizAttemptSummary(status = QuizAttemptStatus.LOCKED, totalScore = 40).visibleScore)
+        assertEquals(40, quizAttemptSummary(status = QuizAttemptStatus.GRADED, totalScore = 40).visibleScore)
+    }
+
+    /** A teacher's reset puts the same attempt back to IN_PROGRESS: it resumes, it is not restarted. */
+    @Test
+    fun `a reset attempt is the open one again`() {
+        val state = startable().copy(
+            quiz = strictQuiz(),
+            attempts = listOf(quizAttemptSummary(id = "a-1", status = QuizAttemptStatus.IN_PROGRESS)),
+        )
+
+        assertEquals("a-1", state.inProgressAttempt?.id)
+        assertFalse(state.canStart)
+    }
+
+    @Test
+    fun `a loose quiz shows no strict rules`() {
+        assertTrue(startable().strictRules.isEmpty())
+    }
+
+    @Test
+    fun `the ketat preset lists the code, the lockdown, the leave limit and the one try`() {
+        assertEquals(
+            listOf(
+                "Perlu kode akses dari guru untuk mulai",
+                "Layar penuh dan tangkapan layar diblokir selama mengerjakan",
+                "Kuis terkunci jika keluar dari aplikasi 3 kali",
+                "Maksimal 1 kali percobaan",
+            ),
+            startable().copy(quiz = strictQuiz()).strictRules,
+        )
+    }
+
+    /** "Kustom": a teacher may keep only the code; nothing is claimed that the quiz does not do. */
+    @Test
+    fun `a code-only quiz claims no lockdown`() {
+        assertEquals(
+            listOf("Perlu kode akses dari guru untuk mulai", "Maksimal 1 kali percobaan"),
+            startable().copy(quiz = strictQuiz(enforceIntegrity = false)).strictRules,
+        )
     }
 
     /** Everything true, so each test below can take exactly one thing away. */

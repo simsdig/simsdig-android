@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.flow
 class GetExtracurricularDetailUseCase(
     private val repository: ExtracurricularRepository,
 ) {
-    /** [id] lets an advisor, whom the slug route refuses, be answered by the club's own record. */
     operator fun invoke(slug: String, id: String? = null): Flow<Resource<ExtracurricularDetail>> = flow {
         emit(Resource.Loading())
         emit(repository.getExtracurricularDetail(slug, id))

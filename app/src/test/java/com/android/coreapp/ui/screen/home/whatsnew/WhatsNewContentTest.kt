@@ -60,6 +60,20 @@ class WhatsNewContentTest {
         assertNull(WhatsNewContent.forVersion(213))
     }
 
+    /** 2.3.0 is keyed on the cut's 242, which alpha must still hold when main promotes it. */
+    @Test
+    fun `the 2_3_0 note is keyed by the version code of its cut`() {
+        val release = WhatsNewContent.forVersion(242)
+
+        assertEquals(242, release!!.versionCode)
+        assertEquals("2.3.0", release.versionName)
+        assertEquals("Ada yang baru di SIMSDIG", release.title)
+        assertEquals(5, release.highlights.size)
+        assertTrue(release.highlights.none { it.isBlank() })
+        assertNull(WhatsNewContent.forVersion(241))
+        assertNull(WhatsNewContent.forVersion(243))
+    }
+
     /**
      * A release with no entry announces nothing, and says so by answering null rather than by
      * raising anything — which is what makes "only releases we explicitly mark" work without a

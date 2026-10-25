@@ -4,7 +4,6 @@ import com.android.core.question.model.AnswerGrading
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.Question
 
-/** Mirrors the server's `AssessmentStatus` for a quiz (`quiz.status`). */
 enum class QuizStatus {
     DRAFT, PUBLISHED, CLOSED;
 
@@ -17,30 +16,33 @@ enum class QuizStatus {
     }
 }
 
-/** Mirrors the server's `AttemptStatus` for a quiz attempt. */
+// LOCKED: a strict quiz hit `appSwitchLimit` (SG-245); scored like a submit, a teacher can reopen it.
+// UNKNOWN keeps a row with a status this build lacks on screen, so "Mulai" does not come back.
 enum class QuizAttemptStatus {
-    IN_PROGRESS, SUBMITTED, GRADED;
+    IN_PROGRESS, SUBMITTED, GRADED, LOCKED, UNKNOWN;
+
+    val isHandedIn: Boolean get() = this == SUBMITTED || this == GRADED || this == LOCKED
 
     companion object {
-        fun fromStringOrNull(value: String?): QuizAttemptStatus? =
-            entries.find { it.name == value?.uppercase() }
+        fun fromString(value: String?): QuizAttemptStatus =
+            entries.find { it != UNKNOWN && it.name == value?.uppercase() } ?: UNKNOWN
     }
 }
 
-/** The caller's most recent attempt, as echoed inside the quiz itself (`quiz.myLastAttempt`). */
 data class QuizLastAttempt(
     val id: String,
     val status: QuizAttemptStatus,
     val totalScore: Int?,
-)
+    /** Who started a group attempt and alone may continue it; null on an individual one. */
+    val startedById: String? = null,
+    val startedByName: String? = null,
+) {
+    // Unknown on either side reads as the caller's: before SG-251 every attempt was, and a wrong
+    // guess only costs the server's refusal, never a blocked start.
+    fun isStartedBy(userId: String?): Boolean = startedById == null || userId == null || startedById == userId
+}
 
-/**
- * A course quiz (`quiz` schema) — the list-item shape returned by `GET /courses/{id}/quizzes` and,
- * with the same fields, by `GET /quizzes/{id}`.
- *
- * [myAttemptCount] / [myLastAttempt] are student-only: the server sends null for staff, which is why
- * both are nullable rather than defaulted to 0/absent.
- */
+// [myAttemptCount] / [myLastAttempt] are student-only: null for staff, so not defaulted.
 data class Quiz(
     val id: String,
     val courseId: String,
@@ -48,9 +50,8 @@ data class Quiz(
     val title: String,
     val descriptionHtml: String?,
     val status: QuizStatus,
-    val openAt: String?,      // ISO-8601; formatted in UI
-    val dueAt: String?,       // ISO-8601; formatted in UI
-    /** True while a PUBLISHED quiz has not reached its `openAt` yet. */
+    val openAt: String?,
+    val dueAt: String?,
     val isLocked: Boolean,
     val durationMinutes: Int?,
     val maxAttempts: Int,
@@ -62,9 +63,22 @@ data class Quiz(
     val totalPoints: Int,
     val myAttemptCount: Int?,
     val myLastAttempt: QuizLastAttempt?,
-)
+    val requiresPasscode: Boolean = false,
+    val enforceIntegrity: Boolean = false,
+    val appSwitchLimit: Int = 0,
+    /** A strict quiz refuses a start that names no `surface` (SG-245). */
+    val isStrict: Boolean = false,
+    /** Null on an individual quiz. */
+    val groupSetName: String? = null,
+    /** The caller's group in the set; null when they are in none and take the quiz alone. */
+    val myGroup: CourseGroup? = null,
+    /** What the next start counts against [maxAttempts]; null for staff and on a backend before SG-251. */
+    val usedAttemptCount: Int? = null,
+) {
+    val isGroupQuiz: Boolean
+        get() = groupSetName != null
+}
 
-/** One row of the caller's attempt history (`quiz-attempt`, a student sees only their own). */
 data class QuizAttemptSummary(
     val id: String,
     val quizId: String,
@@ -72,11 +86,18 @@ data class QuizAttemptSummary(
     val status: QuizAttemptStatus,
     val startedAt: String?,
     val submittedAt: String?,
-    /** Normalized 0-100 score; null until graded (or while results are withheld). */
+    /** Normalized 0-100; null until graded or while results are withheld. */
     val totalScore: Int?,
-)
+    val appSwitchCount: Int = 0,
+    /** Set on a group attempt only. */
+    val startedByName: String? = null,
+    /** False for a teammate's group attempt, which only its starter may continue. */
+    val isOwn: Boolean = true,
+) {
+    // A LOCKED score stays hidden: a teacher's reset clears it and the student resumes that attempt.
+    val visibleScore: Int? get() = totalScore.takeIf { status != QuizAttemptStatus.LOCKED }
+}
 
-/** The slice of the parent quiz echoed inside an attempt (`quiz-attempt-detail.quiz`). */
 data class QuizAttemptQuizRef(
     val id: String,
     val title: String,
@@ -86,15 +107,12 @@ data class QuizAttemptQuizRef(
     val showPoints: Boolean,
     val passingScore: Int?,
     val totalPoints: Int,
+    val enforceIntegrity: Boolean = false,
+    val appSwitchLimit: Int = 0,
 )
 
-/**
- * Full attempt content (`quiz-attempt-detail`), returned identically by start, get and submit.
- *
- * [questions] arrive in this attempt's server-shuffled order (per the quiz's `shuffleQuestions`) —
- * render them as-is, never re-sort by [Question.order]. [answers]/[flagged]/[grading] are all keyed
- * by [Question.id], not by the answer's own id, since that is what every screen looks up.
- */
+// [questions] are server-shuffled per attempt: never re-sort by [Question.order].
+// [answers]/[flagged]/[grading] are keyed by [Question.id], not the answer's own id.
 data class QuizAttemptDetail(
     val id: String,
     val quizId: String,
@@ -102,12 +120,11 @@ data class QuizAttemptDetail(
     val status: QuizAttemptStatus,
     val startedAt: String?,
     val submittedAt: String?,
-    /** Normalized 0-100 score; null until graded (or while results are withheld). */
     val totalScore: Int?,
     val quiz: QuizAttemptQuizRef,
     val questions: List<Question>,
     val answers: Map<String, AnswerResponse>,
-    /** Question ids the student marked for review; round-trips through autosave. */
     val flagged: Set<String>,
     val grading: Map<String, AnswerGrading>,
+    val appSwitchCount: Int = 0,
 )

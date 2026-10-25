@@ -18,11 +18,7 @@ import com.android.feature.announcement.ui.list.AnnouncementListViewModel
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 
-/**
- * Bottom-tab root for the "Info" tab. Hosted by :app inside the nested tab NavHost and handed the
- * OUTER rootNavController so taps push the full-screen detail route registered by
- * [announcementNavGraph].
- */
+// Takes the OUTER root NavController so taps push the detail route from the tab NavHost.
 @Composable
 fun AnnouncementListTabRoute(
     navController: NavController,
@@ -53,9 +49,6 @@ fun AnnouncementListTabRoute(
     )
 }
 
-/**
- * Registers the announcement full-screen destination on :app's OUTER NavHost: the detail view.
- */
 fun NavGraphBuilder.announcementNavGraph(navController: NavController) {
     composable(
         route = AnnouncementRoutes.DETAIL,

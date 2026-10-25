@@ -17,7 +17,6 @@ import com.android.core.designsystem.theme.AvatarDefaultLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 
-/** Circular avatar with initials fallback. photoUrl is expected to be already resolved (absolute). */
 @Composable
 fun ProfileAvatar(
     name: String?,

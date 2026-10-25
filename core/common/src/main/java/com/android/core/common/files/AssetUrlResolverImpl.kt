@@ -20,8 +20,6 @@ internal class AssetUrlResolverImpl(
 
         return try {
             val response = apiService.resolvePrivateFile(key)
-            // Nothing here reads the payload — the redirect body is empty and an error body is only
-            // used for its status — so both are closed rather than leaked.
             response.body()?.close()
             response.errorBody()?.close()
 
@@ -29,8 +27,6 @@ internal class AssetUrlResolverImpl(
 
             when {
                 !location.isNullOrBlank() -> Resource.Success(location)
-                // The route is documented to redirect; a 2xx here means it streamed the bytes
-                // instead, which leaves no URL to hand a plain consumer.
                 response.isSuccessful -> Resource.Error(ERR_NO_REDIRECT)
                 response.code() == 403 -> Resource.Error(ERR_FORBIDDEN)
                 response.code() == 404 -> Resource.Error(ERR_NOT_FOUND)

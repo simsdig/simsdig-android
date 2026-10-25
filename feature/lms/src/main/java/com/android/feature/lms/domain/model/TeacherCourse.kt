@@ -1,6 +1,5 @@
 package com.android.feature.lms.domain.model
 
-/** A course (kelas) the teacher owns or co-teaches. List-item shape for the teacher "Kelas" tab. */
 data class TeacherCourse(
     val id: String,
     val title: String,
@@ -25,7 +24,6 @@ data class TeacherCourseCounts(
     val assignments: Int = 0,
 )
 
-/** Course header for the teacher detail hub (Ringkasan tab): base course + roster of teachers. */
 data class TeacherCourseDetail(
     val course: TeacherCourse,
     val description: String = "",

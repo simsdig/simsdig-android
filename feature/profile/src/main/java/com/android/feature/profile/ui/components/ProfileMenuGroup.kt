@@ -3,9 +3,7 @@ package com.android.feature.profile.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
@@ -21,11 +19,6 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 
-/**
- * An uppercase section label above a white card of [ProfileMenuRow]s.
- *
- * Separate rows with [ProfileMenuDivider] rather than spacing — the card is one continuous surface.
- */
 @Composable
 fun ProfileMenuGroup(
     title: String,
@@ -33,17 +26,7 @@ fun ProfileMenuGroup(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = title.uppercase(),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            fontFamily = CustomFontFamily,
-            color = TextSecondaryLight,
-            letterSpacing = 0.5.sp,
-            modifier = Modifier.padding(start = 4.dp)
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
+        ProfileGroupHeader(title = title)
 
         Column(
             modifier = Modifier
@@ -56,7 +39,19 @@ fun ProfileMenuGroup(
     }
 }
 
-/** Inset hairline between two [ProfileMenuRow]s, aligned to the label rather than the icon. */
+@Composable
+fun ProfileGroupHeader(title: String, modifier: Modifier = Modifier) {
+    Text(
+        text = title.uppercase(),
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+        fontFamily = CustomFontFamily,
+        color = TextSecondaryLight,
+        letterSpacing = 0.5.sp,
+        modifier = modifier.padding(start = 4.dp, bottom = 8.dp)
+    )
+}
+
 @Composable
 fun ProfileMenuDivider(modifier: Modifier = Modifier) {
     HorizontalDivider(

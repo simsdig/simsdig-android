@@ -13,7 +13,6 @@ import com.android.feature.announcement.domain.model.PostAttachment
 import com.android.feature.announcement.domain.model.PostCategory
 import com.android.feature.announcement.domain.model.PostTag
 
-/** DTO → domain mapping. All nullability from the wire is absorbed here. */
 object AnnouncementMapper {
 
     fun toDomainList(response: AnnouncementFeedResponse): List<Announcement> =

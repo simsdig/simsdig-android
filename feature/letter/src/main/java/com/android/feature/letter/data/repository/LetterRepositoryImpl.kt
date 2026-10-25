@@ -18,7 +18,7 @@ class LetterRepositoryImpl(
     private val apiService: LetterApiService,
 ) : LetterRepository {
 
-    private val cachedLetters = SessionScopedValue<List<Letter>>(2 * 60 * 1000L) // 2 minutes
+    private val cachedLetters = SessionScopedValue<List<Letter>>(2 * 60 * 1000L)
 
     override suspend fun createLetter(reqLetter: CreateLetter): Resource<Letter> {
         return try {
@@ -26,9 +26,6 @@ class LetterRepositoryImpl(
             val response = apiService.createLetter(request)
 
             if (!response.isSuccessful) {
-                // Decomposed rather than flattened: a refusal naming a field, such as
-                // `recipientIds`, belongs under that field, not in a toast floating over the
-                // whole form.
                 val envelope = ApiErrorEnvelope.parse(response.errorBody()?.string())
                 return Resource.Error(
                     message = envelope.displayMessage(ErrorMessages.httpError(response.code())),
@@ -162,7 +159,6 @@ class LetterRepositoryImpl(
             val response = apiService.updateLetter(letterId, request)
 
             if (!response.isSuccessful) {
-                // Same decomposition as create — a resubmit is refused by the same field rules.
                 val envelope = ApiErrorEnvelope.parse(response.errorBody()?.string())
                 return Resource.Error(
                     message = envelope.displayMessage(ErrorMessages.httpError(response.code())),
@@ -204,8 +200,6 @@ class LetterRepositoryImpl(
                 return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
             }
 
-            // A 204 carries no body — `isSuccessful` above is the whole success signal, there is
-            // nothing to unwrap or check a `success` flag on.
             invalidateCache()
             Resource.Success(Unit)
         } catch (e: IOException) {

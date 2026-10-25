@@ -11,10 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 
-/** Requests `CAMERA` for exam webcam proctoring (AND-52) — mirrors the `feature/attendance`
- *  requester (duplicated per-feature by this codebase's own convention; `:feature:cbt` may only
- *  depend on `:core:*`, not on `:feature:attendance`). A denial just leaves camera capture
- *  disabled; it never blocks the exam itself. */
 @Composable
 fun rememberCameraPermissionRequester(
     onPermissionGranted: () -> Unit,

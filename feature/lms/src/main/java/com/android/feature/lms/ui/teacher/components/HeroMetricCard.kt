@@ -25,10 +25,6 @@ import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.GradientEnd
 import com.android.core.designsystem.theme.GradientStart
 
-/**
- * The dashboard's headline stat: the same Primary [GradientStart]-[GradientEnd] gradient used for
- * the Home/Profile header bands, so this reads as one system rather than a bespoke teacher brand.
- */
 @Composable
 fun HeroMetricCard(
     icon: ImageVector,

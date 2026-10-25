@@ -2,12 +2,16 @@ package com.android.feature.lms.ui.quizattempt
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.core.assessment.integrity.AppLeaveReportGate
+import com.android.core.assessment.integrity.BackOutCost
+import com.android.core.assessment.integrity.LeaveReporter
 import com.android.core.common.Resource
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.initialResponseFor
 import com.android.feature.lms.domain.model.QuizAttemptDetail
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.usecase.GetQuizAttemptUseCase
+import com.android.feature.lms.domain.usecase.ReportQuizAppSwitchUseCase
 import com.android.feature.lms.domain.usecase.SaveQuizAnswersUseCase
 import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
 import com.android.feature.lms.domain.usecase.SubmitQuizAttemptUseCase
@@ -25,20 +29,13 @@ import java.time.Duration
 import java.time.OffsetDateTime
 import java.time.ZonedDateTime
 
-/**
- * Drives one quiz session, in either of two modes:
- * - **taking** ([start] with a quizId) — resume the open attempt or start a new one, edit answers,
- *   debounce-autosave them, and submit;
- * - **review** ([start] with an attemptId) — load a finished attempt read-only.
- *
- * Both land on the same result view once the attempt is no longer IN_PROGRESS, so submitting simply
- * flips the state in place instead of navigating.
- */
 class QuizAttemptViewModel(
     private val startQuizAttempt: StartQuizAttemptUseCase,
     private val getQuizAttempt: GetQuizAttemptUseCase,
     private val saveQuizAnswers: SaveQuizAnswersUseCase,
     private val submitQuizAttempt: SubmitQuizAttemptUseCase,
+    private val reportAppSwitch: ReportQuizAppSwitchUseCase,
+    private val appLeaveGate: AppLeaveReportGate = AppLeaveReportGate(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(QuizAttemptUiState())
@@ -52,12 +49,43 @@ class QuizAttemptViewModel(
     private var reviewAttemptId: String? = null
     private var countdownJob: Job? = null
 
-    // Question ids edited locally since the last successful autosave.
     private val dirtyQuestionIds = mutableSetOf<String>()
     private var debounceJob: Job? = null
     private var isAutosaving = false
 
-    /** Exactly one of [quizId]/[attemptId] is meaningful; [attemptId] wins when both are present. */
+    private val leaveReporter = LeaveReporter(
+        scope = viewModelScope,
+        noun = "kuis",
+        gate = appLeaveGate,
+        host = object : LeaveReporter.Host {
+            override val reportsLeaves get() = _uiState.value.integrityActive
+            override val backOutCounts get() = _uiState.value.integrityActive
+            override val isSubmitting get() = _uiState.value.isSubmitting
+            override val appSwitchCount get() = _uiState.value.appSwitchCount
+            override val backOutCost get() = _uiState.value.backOutCost
+            override suspend fun sendReport(reportId: String) = reportAppSwitch(_uiState.value.attemptId, reportId)
+            override fun onCountChanged(count: Int) = _uiState.update { it.copy(appSwitchCount = count) }
+            override fun onLocked() = lockOut()
+            override fun showWarning(message: String) {
+                _effect.trySend(QuizAttemptEffect.ShowAppSwitchWarning(message))
+            }
+            override fun showLeaveFailed(message: String) {
+                _effect.trySend(QuizAttemptEffect.ShowLeaveFailed(message))
+            }
+            override fun onLeavingChanged(confirmedCost: BackOutCost?) =
+                _uiState.update { it.copy(leavingCost = confirmedCost) }
+            // Asks again the way a back press does.
+            override fun confirmLeaveAgain() {
+                _effect.trySend(QuizAttemptEffect.NavigateBack)
+            }
+            override fun leaveScreen() {
+                _effect.trySend(QuizAttemptEffect.Leave)
+            }
+            override fun requestLockTask() = this@QuizAttemptViewModel.requestLockTask()
+        },
+    )
+
+    // [attemptId] wins when both are present.
     fun start(quizId: String?, attemptId: String?) {
         if (started) return
         started = true
@@ -106,8 +134,7 @@ class QuizAttemptViewModel(
     }
 
     private fun apply(attempt: QuizAttemptDetail) {
-        // Every question gets an entry, saved or not, so the UI never has to distinguish "no answer
-        // yet" from "not loaded" — see initialResponseFor for why ORDERING starts pre-seeded.
+        // Every question gets an entry; see initialResponseFor for why ORDERING starts pre-seeded.
         val seeded = attempt.questions.associate { question ->
             question.id to (attempt.answers[question.id] ?: initialResponseFor(question))
         }
@@ -126,6 +153,7 @@ class QuizAttemptViewModel(
                 totalScore = attempt.totalScore,
                 submittedAt = attempt.submittedAt,
                 saveError = null,
+                appSwitchCount = attempt.appSwitchCount,
             )
         }
         if (attempt.status == QuizAttemptStatus.IN_PROGRESS) {
@@ -136,11 +164,7 @@ class QuizAttemptViewModel(
         }
     }
 
-    /**
-     * `startedAt + durationMinutes` or the quiz's `dueAt`, whichever comes first; null when the quiz
-     * is untimed and has no deadline. The server enforces both regardless — this only drives the
-     * on-screen countdown and the auto-submit below.
-     */
+    // The server enforces the deadline regardless; this only drives the countdown and auto-submit.
     private fun deadlineOf(attempt: QuizAttemptDetail): ZonedDateTime? {
         val fromDuration = attempt.quiz.durationMinutes?.let { minutes ->
             parseInstantOrNull(attempt.startedAt)?.plusMinutes(minutes.toLong())
@@ -160,9 +184,8 @@ class QuizAttemptViewModel(
                 val remaining = Duration.between(ZonedDateTime.now(), deadline).seconds
                 if (remaining <= 0) {
                     _uiState.update { it.copy(remainingSeconds = 0, isTimeUp = true) }
-                    // The server would refuse further autosaves past the grace window anyway;
-                    // finalizing here keeps a student who let the clock run out from being stuck
-                    // IN_PROGRESS with answers that never got scored.
+                    // Past the grace window the server refuses autosaves, so finalize here or the
+                    // attempt stays IN_PROGRESS and unscored.
                     submit()
                     break
                 }
@@ -181,8 +204,7 @@ class QuizAttemptViewModel(
 
     fun toggleFlag(questionId: String) {
         if (_uiState.value.isFinished) return
-        // The flag rides along with the answer row, so the question has to be part of the next
-        // PATCH for the change to reach the server at all.
+        // The flag rides along with the answer row, so the question must be in the next PATCH.
         dirtyQuestionIds += questionId
         _uiState.update {
             val next = if (questionId in it.flagged) it.flagged - questionId else it.flagged + questionId
@@ -199,8 +221,7 @@ class QuizAttemptViewModel(
         }
     }
 
-    /** Runs the PATCH in its own coroutine so a later edit's reschedule (which only cancels the
-     *  wait) never cancels a save already in flight. */
+    // Own coroutine: a later edit's reschedule only cancels the wait, never a save in flight.
     private fun runAutosaveCycle() {
         if (isAutosaving) return
         viewModelScope.launch {
@@ -210,15 +231,12 @@ class QuizAttemptViewModel(
             } finally {
                 isAutosaving = false
             }
-            // Anything dirtied while that save was in flight still needs a follow-up, even without
-            // another edit to trigger one. Only after a *successful* save though: retrying a
-            // rejected one on a timer would spin forever against a closed attempt, and the dirty
-            // ids are kept either way, so the next edit (or the pre-submit flush) still sends them.
+            // Follow up only after a successful save: retrying a rejected one would spin forever
+            // against a closed attempt. The dirty ids stay either way.
             if (saved && dirtyQuestionIds.isNotEmpty()) scheduleAutosave()
         }
     }
 
-    /** Sends whatever is currently dirty, awaited. Returns whether the server accepted it. */
     private suspend fun saveDirtyAnswersNow(): Boolean {
         if (dirtyQuestionIds.isEmpty()) return true
         val state = _uiState.value
@@ -235,8 +253,7 @@ class QuizAttemptViewModel(
         return when (val result = saveQuizAnswers(state.attemptId, payload, state.flagged)) {
             is Resource.Success -> {
                 _uiState.update { current ->
-                    // Only clear ids whose value hasn't changed again since the snapshot above —
-                    // anything edited mid-flight stays dirty for the next cycle.
+                    // Ids edited mid-flight stay dirty for the next cycle.
                     dirtyQuestionIds -= idsToSave.filter { current.answers[it] == payload[it] }.toSet()
                     current.copy(isSaving = false, saveError = null)
                 }
@@ -244,7 +261,8 @@ class QuizAttemptViewModel(
             }
 
             is Resource.Error -> {
-                _uiState.update { it.copy(isSaving = false, saveError = result.message) }
+                // A save in flight when the attempt closed (a lock, mostly) fails; not worth an error.
+                _uiState.update { it.copy(isSaving = false, saveError = if (it.isFinished) null else result.message) }
                 false
             }
 
@@ -252,7 +270,6 @@ class QuizAttemptViewModel(
         }
     }
 
-    /** Confirmed by the student, or fired automatically when the countdown reaches zero. */
     fun submit() {
         val state = _uiState.value
         if (state.isSubmitting || state.isFinished || state.attemptId.isEmpty()) return
@@ -260,8 +277,7 @@ class QuizAttemptViewModel(
         _uiState.update { it.copy(isSubmitting = true, submitError = null) }
 
         viewModelScope.launch {
-            // Submit carries no body — it grades whatever is already stored — so flush first.
-            // Best-effort: the deadline (or the student's tap) doesn't wait on the flush's outcome.
+            // Submit grades what is stored, so flush first; best-effort, its outcome never blocks.
             saveDirtyAnswersNow()
 
             submitQuizAttempt(state.attemptId).collect { resource ->
@@ -285,6 +301,27 @@ class QuizAttemptViewModel(
 
     fun back() {
         _effect.trySend(QuizAttemptEffect.NavigateBack)
+    }
+
+    fun leave() = leaveReporter.leave()
+
+    fun onAppBackgrounded() = leaveReporter.onAppBackgrounded()
+
+    fun onAppForegrounded() = leaveReporter.onAppForegrounded()
+
+    private fun requestLockTask() {
+        if (!_uiState.value.integrityActive) return
+        _uiState.update { it.copy(lockTaskRequest = it.lockTaskRequest + 1) }
+    }
+
+    // The score stays hidden: a teacher's reset reopens the same answers.
+    private fun lockOut() {
+        countdownJob?.cancel()
+        debounceJob?.cancel()
+        dirtyQuestionIds.clear()
+        _uiState.update {
+            it.copy(status = QuizAttemptStatus.LOCKED, remainingSeconds = null, totalScore = null, saveError = null)
+        }
     }
 
     override fun onCleared() {
