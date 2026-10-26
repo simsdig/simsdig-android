@@ -7,7 +7,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -203,11 +202,11 @@ class AuthPreferences(
         return prefs[SCHOOL_BASE_URL_KEY]
     }
 
-    /** Emits only when the account or the school changes, not on every other write to this store. */
+    /** Emits on every write to this store; a caller that wants only real changes drops the repeats itself. */
     fun getSessionIdentityFlow(): Flow<SessionIdentity> {
         return dataStore.data.map { prefs ->
             SessionIdentity(userId = prefs[USER_ID_KEY], schoolBaseUrl = prefs[SCHOOL_BASE_URL_KEY])
-        }.distinctUntilChanged()
+        }
     }
 
     suspend fun savePendingAuthorization(

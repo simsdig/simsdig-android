@@ -277,24 +277,6 @@ class AuthPreferencesTest {
         }
     }
 
-    @Test
-    fun `the session identity stays quiet on writes that change neither the account nor the school`() = runTest {
-        preferences.saveIdentity(userId = "u1")
-
-        preferences.getSessionIdentityFlow().test {
-            assertEquals(SessionIdentity(userId = "u1", schoolBaseUrl = null), awaitItem())
-
-            preferences.saveThemeMode("dark")
-            preferences.savePermissions(listOf("manage:all"))
-            preferences.saveUserProfile("core/avatars/u1.jpg")
-            expectNoEvents()
-
-            preferences.saveBaseUrl("https://sims.sman1samarinda.sch.id/")
-            assertEquals(SessionIdentity(userId = "u1", schoolBaseUrl = "https://sims.sman1samarinda.sch.id/"), awaitItem())
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
     // endregion
 
     @Test

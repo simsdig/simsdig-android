@@ -7,14 +7,18 @@ import com.android.coreapp.CRASH_USER_ID
 import com.android.coreapp.RecordingCrashReportKeys
 import com.android.coreapp.RecordingCrashReportKeys.Sent
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CrashReportIdentityTest {
@@ -22,9 +26,9 @@ class CrashReportIdentityTest {
     private val identity = MutableStateFlow(SessionIdentity(userId = null, schoolBaseUrl = CRASH_SCHOOL_URL))
     private val keys = RecordingCrashReportKeys()
 
-    private fun TestScope.startFollowing() {
+    private fun TestScope.startFollowing(source: Flow<SessionIdentity> = identity) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
-            CrashReportIdentity(identity, keys).follow()
+            CrashReportIdentity(source, keys).follow()
         }
         runCurrent()
     }
@@ -82,5 +86,31 @@ class CrashReportIdentityTest {
         runCurrent()
 
         assertEquals(emptyList<Sent>(), keys.sent)
+    }
+
+    @Test
+    fun `a failed read clears the tags, then follows the store again`() = runTest {
+        var reads = 0
+        val failsOnce = flow {
+            reads++
+            if (reads == 1) {
+                emit(SessionIdentity(userId = CRASH_USER_ID, schoolBaseUrl = CRASH_SCHOOL_URL))
+                throw IOException("store unreadable")
+            }
+            identity.collect { emit(it) }
+        }
+        startFollowing(failsOnce)
+
+        assertEquals(
+            listOf(Sent.UserId(CRASH_USER_ID), Sent.School(CRASH_SCHOOL_HOST), Sent.UserId(""), Sent.School("")),
+            keys.sent
+        )
+        keys.sent.clear()
+
+        signIn()
+        advanceTimeBy(CrashReportIdentity.RETRY_DELAY_MS)
+        runCurrent()
+
+        assertEquals(listOf(Sent.UserId(CRASH_USER_ID), Sent.School(CRASH_SCHOOL_HOST)), keys.sent)
     }
 }

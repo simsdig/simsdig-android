@@ -30,8 +30,6 @@ interface SessionRepository {
 
     fun getUserTypeFlow(): Flow<String?>
 
-    fun getSessionIdentityFlow(): Flow<SessionIdentity>
-
     suspend fun saveUserName(name: String)
 
     suspend fun saveUserProfile(profile: String)

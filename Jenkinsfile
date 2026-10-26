@@ -285,9 +285,10 @@ fi
                 //
                 // Signed with the release keystore so every distributed build carries the same
                 // certificate and installs over the previous one. Without it Gradle would produce
-                // an unsigned APK that no phone can install. On a pull request into develop the
-                // release APK stage above already ran R8 on this variant, and signing is not an
-                // input of R8, so assembleDevelopmentRelease here only repackages.
+                // an unsigned APK that no phone can install. The release APK stage above already
+                // built this variant, but assembleDevelopmentRelease here runs R8 again: the
+                // Crashlytics plugin stamps every build with a fresh mapping id, and turning the
+                // mapping upload on means configuring afresh (SG-316).
                 //
                 // A branch build uploads only when started with DISTRIBUTE, through "Build with
                 // Parameters". develop and main never upload, not even with
@@ -340,12 +341,14 @@ fi
                                     // The output is also kept in a file, because the link QA opens
                                     // exists only there (SG-117). It is the same text the build
                                     // log shows, so the file exposes nothing new, and cleanWs()
-                                    // deletes it with the workspace.
-                                    sh '''#!/usr/bin/env bash
+                                    // deletes it with the workspace. requireShipped() reads it
+                                    // too, to learn which task failed.
+                                    def status = sh(returnStatus: true, script: '''#!/usr/bin/env bash
 set -euo pipefail
-./gradlew appDistributionUploadDevelopmentRelease 2>&1 \\
+./gradlew --continue appDistributionUploadDevelopmentRelease 2>&1 \\
   | tee .appdistribution-upload.log
-'''
+''')
+                                    requireShipped(status, '.appdistribution-upload.log')
                                 }
                             }
                             env.DISTRIBUTED_VERSION = version
@@ -395,14 +398,20 @@ set -euo pipefail
                             // environment, and the environment is assembled inside the shell — so
                             // the key never passes through a Groovy variable and never reaches the
                             // build log.
-                            sh '''#!/usr/bin/env bash
+                            //
+                            // The output is kept in a file only so requireShipped() can learn which
+                            // task failed; cleanWs() deletes it with the workspace.
+                            script {
+                                def status = sh(returnStatus: true, script: '''#!/usr/bin/env bash
 set -euo pipefail
 export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
 export PLAY_TRACK=alpha
 # The bundle main later promotes is this one, so its mapping is the one Crashlytics needs (SG-316).
 export CRASHLYTICS_UPLOAD_MAPPING=true
-./gradlew publishProductionReleaseBundle
-'''
+./gradlew --continue publishProductionReleaseBundle 2>&1 | tee .play-publish.log
+''')
+                                requireShipped(status, '.play-publish.log')
+                            }
                         }
                         notePublished('Play alpha ')
                     }
@@ -904,6 +913,25 @@ def noteFailedStage() {
     if (!env.FAILED_STAGE) {
         env.FAILED_STAGE = env.STAGE_NAME
     }
+}
+
+// The shipping stages run Gradle with --continue, so a failed Crashlytics mapping upload, which
+// only leaves that build's stack traces obfuscated, does not stop the APK or bundle from going
+// out (SG-316). That failure alone marks the build UNSTABLE. Any other failed task, or a failure
+// Gradle names no task for, fails the stage. The upload cannot be retried later on its own,
+// because every build stamps a fresh mapping id: the next shipped build brings a mapping again.
+def requireShipped(int status, String logFile) {
+    if (status == 0) {
+        return
+    }
+    def failed = sh(returnStdout: true, script: """
+        grep -oE "Execution failed for task '[^']+'" '${logFile}' | sort -u || true
+    """).trim().readLines()
+    if (failed && failed.every { it.contains(':uploadCrashlyticsMappingFile') }) {
+        unstable('Shipped, but Crashlytics did not receive the R8 mapping, so its crashes stay obfuscated.')
+        return
+    }
+    error("Gradle failed with exit code ${status}")
 }
 
 // What a develop or main build put on Play, read from the tree that was just uploaded or

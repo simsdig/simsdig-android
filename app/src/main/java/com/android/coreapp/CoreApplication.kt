@@ -6,7 +6,7 @@ import androidx.work.Configuration
 import com.android.coreapp.crash.CrashReportIdentity
 import com.android.coreapp.crash.CrashlyticsReportKeys
 import com.android.coreapp.di.viewModelModule
-import com.android.core.common.session.SessionRepository
+import com.android.core.common.session.AuthPreferences
 import com.android.feature.attendance.worker.AttendanceWorkerFactory
 import com.android.core.common.di.dataStoreModule
 import com.android.core.common.files.di.filesModule
@@ -105,10 +105,11 @@ class CoreApplication : Application(), Configuration.Provider {
         PushNotificationChannel.ensure(this)
 
         // Follows the stored identity rather than the sign-out use case, so a session that expires on its own is untagged too.
-        // Resolved off the main thread: the repository pulls in the shared OkHttpClient.
+        // Straight from the store, not SessionRepository: every start, a background push or worker included, would otherwise build
+        // the TokenStore and the shared OkHttpClient just to read two keys.
         appScope.launch {
             CrashReportIdentity(
-                identity = GlobalContext.get().get<SessionRepository>().getSessionIdentityFlow(),
+                identity = GlobalContext.get().get<AuthPreferences>().getSessionIdentityFlow(),
                 keys = CrashlyticsReportKeys()
             ).follow()
         }
