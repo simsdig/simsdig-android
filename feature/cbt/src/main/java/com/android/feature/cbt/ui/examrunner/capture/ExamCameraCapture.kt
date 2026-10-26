@@ -56,13 +56,17 @@ fun ExamCameraCapture(active: Boolean, onFrameCaptured: (ByteArray) -> Unit) {
     var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
 
     DisposableEffect(lifecycleOwner) {
+        var disposed = false
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener({
-            val provider = providerFuture.get()
-            val capture = ImageCapture.Builder()
-                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                .build()
+            // The provider can arrive after the capture has stopped; binding then would hold the camera.
+            if (disposed) return@addListener
             try {
+                // get() rethrows a failed CameraX start (a phone with a broken camera list): no frames, not a crash (SG-325).
+                val provider = providerFuture.get()
+                val capture = ImageCapture.Builder()
+                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                    .build()
                 provider.unbindAll()
                 provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, capture)
                 imageCapture = capture
@@ -72,8 +76,9 @@ fun ExamCameraCapture(active: Boolean, onFrameCaptured: (ByteArray) -> Unit) {
         }, ContextCompat.getMainExecutor(context))
 
         onDispose {
+            disposed = true
             imageCapture = null
-            runCatching { ProcessCameraProvider.getInstance(context).get().unbindAll() }
+            if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
         }
     }
 
