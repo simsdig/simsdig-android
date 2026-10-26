@@ -45,12 +45,30 @@ class LatexPlainTextTest {
     fun `function names stay next to their argument`() {
         assertEquals("lim_(x → 0) (sin x)/x", LatexPlainText.render("\\lim_{x \\to 0} \\frac{\\sin x}{x}"))
         assertEquals("sin(x)", LatexPlainText.render("\\sin(x)"))
+        assertEquals("sin(x)", LatexPlainText.render("\\sin\\left(x\\right)"))
+        assertEquals("max{a,b}", LatexPlainText.render("\\max\\{a,b\\}"))
+        assertEquals("sin θ", LatexPlainText.render("\\sin\\theta"))
+    }
+
+    @Test
+    fun `layout hints do not split an operator from its limits`() {
+        assertEquals("∑_(i=1)ⁿ i", LatexPlainText.render("\\sum\\limits_{i=1}^n i"))
+        assertEquals("lim_(x → ∞)", LatexPlainText.render("\\lim\\limits_{x\\to\\infty}"))
+        assertEquals("∑_(k=0)ⁿ k", LatexPlainText.render("\\displaystyle\\sum_{k=0}^{n} k"))
     }
 
     @Test
     fun `a degree sign reads as one`() {
         assertEquals("45°", LatexPlainText.render("45^\\circ"))
+        assertEquals("60°", LatexPlainText.render("60\\circ"))
         assertEquals("f ∘ g", LatexPlainText.render("f \\circ g"))
+    }
+
+    @Test
+    fun `a negated relation keeps its spacing`() {
+        assertEquals("a ∉ B", LatexPlainText.render("a \\not\\in B"))
+        assertEquals("a ⊄ B", LatexPlainText.render("a \\not\\subset B"))
+        assertEquals("a ∉ B", LatexPlainText.render("a \\notin B"))
     }
 
     @Test
@@ -62,20 +80,54 @@ class LatexPlainTextTest {
     }
 
     @Test
-    fun `a matrix reads row by row`() {
-        assertEquals("[1 2; 3 4]", LatexPlainText.render("\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}"))
-        assertEquals("(a b; c d)", LatexPlainText.render("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}"))
+    fun `every bracket hugs its content`() {
+        assertEquals("[a, b]", LatexPlainText.render("\\left[ a, b \\right]"))
+        assertEquals("{x}", LatexPlainText.render("\\left\\{ x \\right\\}"))
+        assertEquals("|x|", LatexPlainText.render("\\left| x \\right|"))
+        assertEquals("|a| + |b|", LatexPlainText.render("| a | + | b |"))
     }
 
     @Test
-    fun `accents mark their letters`() {
+    fun `a matrix reads row by row`() {
+        assertEquals("[1 2; 3 4]", LatexPlainText.render("\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}"))
+        assertEquals("(a b; c d)", LatexPlainText.render("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}"))
+        assertEquals("|1 2; 3 4|", LatexPlainText.render("\\begin{vmatrix} 1 & 2 \\\\ 3 & 4 \\end{vmatrix}"))
+    }
+
+    @Test
+    fun `a nested environment stays inside its cell`() {
+        assertEquals(
+            "((1 2) 3)",
+            LatexPlainText.render("\\begin{pmatrix} \\begin{pmatrix} 1 & 2 \\end{pmatrix} & 3 \\end{pmatrix}"),
+        )
+        assertEquals(
+            "(a {1; 2}; c d)",
+            LatexPlainText.render("\\begin{pmatrix} a & \\begin{cases} 1 \\\\ 2 \\end{cases} \\\\ c & d \\end{pmatrix}"),
+        )
+    }
+
+    @Test
+    fun `an escaped ampersand is text and row spacing is dropped`() {
+        assertEquals(
+            "{1, jika x & y}",
+            LatexPlainText.render("\\begin{cases} 1 & \\text{jika } x \\& y \\end{cases}"),
+        )
+        assertEquals("a = b; c = d", LatexPlainText.render("\\begin{align} a &= b \\\\[2pt] c &= d \\end{align}"))
+    }
+
+    @Test
+    fun `accents mark every letter they cover`() {
         assertEquals("v⃗", LatexPlainText.render("\\vec{v}"))
+        assertEquals("A⃗B⃗", LatexPlainText.render("\\vec{AB}"))
+        assertEquals("A⃗B⃗", LatexPlainText.render("\\overrightarrow{AB}"))
         assertEquals("A̅B̅", LatexPlainText.render("\\overline{AB}"))
     }
 
     @Test
-    fun `dollar delimiters are stripped`() {
+    fun `math delimiters are stripped`() {
         assertEquals("E=mc²", LatexPlainText.render("\$\$E=mc^2\$\$"))
+        assertEquals("x²", LatexPlainText.render("\\(x^2\\)"))
+        assertEquals("a+b", LatexPlainText.render("\\[a+b\\]"))
     }
 
     @Test

@@ -8,7 +8,7 @@ package com.android.core.question.ui
 object LatexPlainText {
 
     fun render(latex: String): String {
-        val source = latex.trim().removeSurrounding("$$").trim().removeSurrounding("$").trim()
+        val source = stripDelimiters(latex.trim())
         if (source.isEmpty()) return latex.trim()
 
         val text = try {
@@ -19,14 +19,40 @@ object LatexPlainText {
         return tidy(text).ifEmpty { source }
     }
 
+    private fun stripDelimiters(latex: String): String = when {
+        latex.startsWith("\\(") && latex.endsWith("\\)") -> latex.drop(2).dropLast(2).trim()
+        latex.startsWith("\\[") && latex.endsWith("\\]") -> latex.drop(2).dropLast(2).trim()
+        else -> latex.removeSurrounding("$$").trim().removeSurrounding("$").trim()
+    }
+
+    /** `\circ` after a number is a degree sign, anywhere else composition: only the text around it can tell. */
     private fun tidy(text: String): String {
         val out = StringBuilder()
+        var bars = 0
+        fun dropTrailingSpace() {
+            if (out.lastOrNull() == ' ') out.setLength(out.length - 1)
+        }
         for (char in text) {
-            if (char.isWhitespace()) {
-                if (out.isNotEmpty() && out.last() != ' ' && out.last() != '(') out.append(' ')
-            } else {
-                if ((char == ')' || char == ']') && out.lastOrNull() == ' ') out.setLength(out.length - 1)
-                out.append(char)
+            when {
+                char.isWhitespace() -> {
+                    val last = out.lastOrNull()
+                    val opensBar = last == '|' && bars % 2 == 1
+                    if (last != null && last != ' ' && last !in OPENERS && !opensBar) out.append(' ')
+                }
+                char == CIRC -> {
+                    dropTrailingSpace()
+                    if (out.lastOrNull()?.isDigit() == true) {
+                        out.append('°')
+                    } else {
+                        if (out.isNotEmpty()) out.append(' ')
+                        out.append("∘ ")
+                    }
+                }
+                else -> {
+                    if (char in CLOSERS || (char == '|' && bars % 2 == 1)) dropTrailingSpace()
+                    if (char == '|') bars++
+                    out.append(char)
+                }
             }
         }
         return out.toString().trim()
@@ -37,10 +63,12 @@ object LatexPlainText {
 
         fun parseAll(): String = parseGroup(closedByBrace = false)
 
-        private fun parseGroup(closedByBrace: Boolean): String {
+        /** In a cell, stops before the `&`, `\\` or `\end` that belongs to the enclosing environment. */
+        private fun parseGroup(closedByBrace: Boolean, inCell: Boolean = false): String {
             if (++depth > MAX_DEPTH) error("Formula nested too deep")
             val out = StringBuilder()
             while (pos < src.length) {
+                if (inCell && (src[pos] == '&' || src.startsWith("\\\\", pos) || src.startsWith("\\end", pos))) break
                 when (val char = src[pos]) {
                     '}' -> {
                         pos++
@@ -89,7 +117,11 @@ object LatexPlainText {
             if (!first.isLetter()) {
                 pos++
                 return when (first) {
-                    '\\', ',', ';', ':', '>', ' ' -> " "
+                    '\\' -> {
+                        skipRowSpacing()
+                        " "
+                    }
+                    ',', ';', ':', '>', ' ' -> " "
                     '!' -> ""
                     else -> first.toString()
                 }
@@ -119,38 +151,64 @@ object LatexPlainText {
                     readArgument()
                     ""
                 }
+                "circ" -> CIRC.toString()
                 "not" -> negate(readArgument())
                 "mathbb" -> readArgument().map { BLACKBOARD[it] ?: it }.joinToString("")
-                in ACCENTS_AFTER -> readArgument() + ACCENTS_AFTER.getValue(name)
-                in ACCENTS_EACH -> readArgument().map { "$it${ACCENTS_EACH.getValue(name)}" }.joinToString("")
-                in FUNCTIONS -> if (pos < src.length && (src[pos].isLetterOrDigit() || src[pos] == '\\')) "$name " else name
+                in ACCENTS -> readArgument().map { if (it.isWhitespace()) "$it" else "$it${ACCENTS.getValue(name)}" }
+                    .joinToString("")
+                in FUNCTIONS -> if (startsWord()) "$name " else name
                 in OPERATORS -> " ${OPERATORS.getValue(name)} "
                 in SYMBOLS -> SYMBOLS.getValue(name)
                 in SPACES -> " "
+                in INVISIBLE -> ""
                 else -> if (pos < src.length && src[pos] == '{') readArgument() else ""
             }
+        }
+
+        /** Whether a function name needs a space before what follows: `sin x`, `sin θ`, but `sin(x)`. */
+        private fun startsWord(): Boolean {
+            if (pos >= src.length) return false
+            if (src[pos].isLetterOrDigit()) return true
+            if (src[pos] != '\\') return false
+            var end = pos + 1
+            while (end < src.length && src[end].isLetter()) end++
+            return src.substring(pos + 1, end) in SYMBOLS
         }
 
         /** Matrix-like environments, one line: cells by a space, rows by "; ". */
         private fun environment(): String {
             val name = readRaw()
             if (name == "array") readRaw()
-            val end = "\\end{$name}"
-            val endAt = src.indexOf(end, pos).let { if (it < 0) src.length else it }
-            val body = src.substring(pos, endAt)
-            pos = (endAt + end.length).coerceAtMost(src.length)
 
-            val cellSeparator = when (name) {
-                "cases" -> ", "
-                "align", "align*", "aligned", "gather", "gathered", "split", "eqnarray" -> ""
-                else -> " "
+            val rows = mutableListOf<List<String>>()
+            var cells = mutableListOf<String>()
+            while (true) {
+                cells += parseGroup(closedByBrace = false, inCell = true).trim()
+                when {
+                    pos >= src.length -> break
+                    src[pos] == '&' -> pos++
+                    src.startsWith("\\\\", pos) -> {
+                        pos += 2
+                        skipRowSpacing()
+                        rows += cells
+                        cells = mutableListOf()
+                    }
+                    else -> {
+                        pos += "\\end".length
+                        readRaw()
+                        break
+                    }
+                }
             }
-            val rows = body.split("\\\\")
-                .map { row -> row.split('&').joinToString(cellSeparator) { Parser(it, depth).parseAll().trim() } }
+            rows += cells
+
+            val cellSeparator = if (name == "cases") ", " else " "
+            val text = rows
+                .map { row -> row.filter { it.isNotEmpty() }.joinToString(cellSeparator) }
                 .filter { it.isNotBlank() }
                 .joinToString("; ")
             val (open, close) = DELIMITERS[name] ?: ("" to "")
-            return "$open$rows$close"
+            return "$open$text$close"
         }
 
         private fun readArgument(): String {
@@ -193,6 +251,13 @@ object LatexPlainText {
             return Parser(inside, depth).parseAll().trim()
         }
 
+        /** `\\[2pt]` only spaces the rows; the length is not content. */
+        private fun skipRowSpacing() {
+            val before = pos
+            skipSpaces()
+            if (readOptional() == null) pos = before
+        }
+
         private fun skipSpaces() {
             while (pos < src.length && src[pos].isWhitespace()) pos++
         }
@@ -201,7 +266,7 @@ object LatexPlainText {
     private fun script(body: String, superscript: Boolean): String {
         val text = body.trim()
         if (text.isEmpty()) return ""
-        if (superscript && (text == "∘" || text == "°")) return "°"
+        if (superscript && (text == CIRC.toString() || text == "°")) return "°"
         if (superscript && text.all { it == '′' }) return text
 
         val (source, target) = if (superscript) SUPERSCRIPT else SUBSCRIPT
@@ -219,13 +284,18 @@ object LatexPlainText {
         else -> script(degree, superscript = true).takeIf { !it.startsWith('^') }?.let { "$it√" } ?: "($degree)√"
     }
 
-    private fun negate(symbol: String): String = when (symbol.trim()) {
-        "=" -> "≠"
-        "∈" -> "∉"
-        "⊂" -> "⊄"
-        "⊆" -> "⊈"
-        "≡" -> "≢"
-        else -> "${symbol.trim()}̸"
+    /** Keeps the spaces of a negated operator: `a \not\in B` reads like `a \notin B`. */
+    private fun negate(symbol: String): String {
+        val core = symbol.trim()
+        val negated = when (core) {
+            "=" -> "≠"
+            "∈" -> "∉"
+            "⊂" -> "⊄"
+            "⊆" -> "⊈"
+            "≡" -> "≢"
+            else -> "$core\u0338"
+        }
+        return if (core != symbol) " $negated " else negated
     }
 
     /** Parentheses only when the part has an operator outside its own brackets: (a+b)/c, but x²/2. */
@@ -249,7 +319,12 @@ object LatexPlainText {
 
     private const val MAX_DEPTH = 64
 
+    /** `\circ` until [tidy] knows what precedes it: a degree after a number, composition otherwise. */
+    private const val CIRC = '\uE000'
+
     private const val ATOMIC_MARKS = ".,°′√∛∜!"
+    private const val OPENERS = "([{"
+    private const val CLOSERS = ")]}"
 
     private val SUPERSCRIPT = "0123456789+-=()ni" to "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁿⁱ"
     private val SUBSCRIPT = "0123456789+-=()" to "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎"
@@ -272,7 +347,7 @@ object LatexPlainText {
     )
 
     private val OPERATORS = mapOf(
-        "times" to "×", "div" to "÷", "pm" to "±", "mp" to "∓", "cdot" to "·", "ast" to "∗", "circ" to "∘",
+        "times" to "×", "div" to "÷", "pm" to "±", "mp" to "∓", "cdot" to "·", "ast" to "∗",
         "leq" to "≤", "le" to "≤", "geq" to "≥", "ge" to "≥", "neq" to "≠", "ne" to "≠",
         "approx" to "≈", "equiv" to "≡", "sim" to "∼", "simeq" to "≃", "cong" to "≅", "propto" to "∝",
         "ll" to "≪", "gg" to "≫", "perp" to "⊥", "parallel" to "∥", "mid" to "∣",
@@ -289,20 +364,24 @@ object LatexPlainText {
         "log", "ln", "lg", "exp", "lim", "max", "min", "sup", "inf", "det", "gcd", "deg", "dim", "arg",
     )
 
-    private val SPACES = setOf("quad", "qquad", "displaystyle", "textstyle", "limits", "nolimits",
-        "big", "Big", "bigg", "Bigg", "bigl", "bigr", "Bigl", "Bigr")
+    private val SPACES = setOf("quad", "qquad")
 
-    private val ACCENTS_AFTER = mapOf(
-        "vec" to "⃗", "overrightarrow" to "⃗", "hat" to "̂", "widehat" to "̂",
-        "tilde" to "̃", "widetilde" to "̃", "dot" to "̇", "ddot" to "̈",
+    /** Layout hints with no reading of their own; a space here would split `\sum\limits_{i=1}`. */
+    private val INVISIBLE = setOf(
+        "displaystyle", "textstyle", "scriptstyle", "limits", "nolimits",
+        "big", "Big", "bigg", "Bigg", "bigl", "bigr", "Bigl", "Bigr", "biggl", "biggr", "Biggl", "Biggr",
     )
 
-    private val ACCENTS_EACH = mapOf("overline" to "̅", "bar" to "̅", "underline" to "̲")
+    private val ACCENTS = mapOf(
+        "vec" to "\u20D7", "overrightarrow" to "\u20D7", "hat" to "\u0302", "widehat" to "\u0302",
+        "tilde" to "\u0303", "widetilde" to "\u0303", "dot" to "\u0307", "ddot" to "\u0308",
+        "overline" to "\u0305", "bar" to "\u0305", "underline" to "\u0332",
+    )
 
     private val BLACKBOARD = mapOf('R' to 'ℝ', 'N' to 'ℕ', 'Z' to 'ℤ', 'Q' to 'ℚ', 'C' to 'ℂ', 'P' to 'ℙ')
 
     private val DELIMITERS = mapOf(
         "pmatrix" to ("(" to ")"), "bmatrix" to ("[" to "]"), "Bmatrix" to ("{" to "}"),
-        "vmatrix" to ("|" to "|"), "Vmatrix" to ("‖" to "‖"), "cases" to ("{ " to ""),
+        "vmatrix" to ("|" to "|"), "Vmatrix" to ("‖" to "‖"), "cases" to ("{" to "}"),
     )
 }
