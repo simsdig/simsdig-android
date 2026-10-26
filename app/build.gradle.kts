@@ -1,4 +1,5 @@
 import com.google.firebase.appdistribution.gradle.firebaseAppDistribution
+import com.google.firebase.crashlytics.buildtools.gradle.CrashlyticsExtension
 import java.util.Properties
 
 val localProperties = Properties().apply {
@@ -29,6 +30,7 @@ plugins {
     // Turns google-services.json into the resources FirebaseApp auto-init reads at startup (AND-97).
     alias(libs.plugins.google.services)
     alias(libs.plugins.firebase.appdistribution)
+    alias(libs.plugins.firebase.crashlytics)
 }
 
 // The version lives in build_info.gradle.kts at the root, not here, so local builds, CI,
@@ -68,10 +70,20 @@ android {
     }
 
     buildTypes {
+        // A debug build's crash is the developer's own and would only bury real ones, so Crashlytics
+        // collects from release builds alone, in both flavors (SG-316). Read by the manifest.
         debug {
             signingConfig = signingConfigs.getByName("sharedDebug")
+            manifestPlaceholders["crashlyticsCollectionEnabled"] = "false"
         }
         release {
+            manifestPlaceholders["crashlyticsCollectionEnabled"] = "true"
+            // Only a build that reaches phones needs its mapping in Crashlytics, so only the Jenkins stages that ship one
+            // set CRASHLYTICS_UPLOAD_MAPPING. Every other release build, the local gate and the PR gate included, stays
+            // offline and never fails on a Firebase outage.
+            configure<CrashlyticsExtension> {
+                mappingFileUploadEnabled = propertyOrEnv("CRASHLYTICS_UPLOAD_MAPPING") == "true"
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             if (hasReleaseSigning) {
@@ -200,6 +212,10 @@ dependencies {
 
     // Location
     implementation(libs.play.services.location)
+
+    // Crashlytics
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.crashlytics)
 
     // WorkManager — CoreApplication implements Configuration.Provider to hand it the
     // Koin-aware WorkerFactory that feature:attendance's offline punch queue needs.

@@ -202,6 +202,13 @@ class AuthPreferences(
         return prefs[SCHOOL_BASE_URL_KEY]
     }
 
+    /** Emits on every write to this store; a caller that wants only real changes drops the repeats itself. */
+    fun getSessionIdentityFlow(): Flow<SessionIdentity> {
+        return dataStore.data.map { prefs ->
+            SessionIdentity(userId = prefs[USER_ID_KEY], schoolBaseUrl = prefs[SCHOOL_BASE_URL_KEY])
+        }
+    }
+
     suspend fun savePendingAuthorization(
         state: String,
         codeVerifier: String,

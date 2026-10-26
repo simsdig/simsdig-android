@@ -27,6 +27,7 @@ import com.android.core.notification.domain.usecase.GetNotificationsUseCase
 import com.android.core.notification.domain.usecase.MarkAllNotificationsReadUseCase
 import com.android.core.notification.domain.usecase.MarkNotificationReadUseCase
 import com.android.core.notification.push.PushNavigationEvent
+import com.android.coreapp.crash.CrashReportKeys
 import com.android.coreapp.ui.screen.home.HomeEffect
 import com.android.coreapp.ui.screen.home.HomeViewModel
 import com.android.coreapp.ui.screen.home.whatsnew.WhatsNewRelease
@@ -512,4 +513,27 @@ fun TestScope.startInbox(
     val effects = record(vm.effect)
     advanceUntilIdle()
     return vm to effects
+}
+
+const val CRASH_USER_ID = "user-7f3a"
+const val CRASH_SCHOOL_URL = "https://sims.sman1samarinda.sch.id/"
+const val CRASH_SCHOOL_HOST = "sims.sman1samarinda.sch.id"
+
+/** Every key sent, in order, each call on its own, so a test reads exactly what reached Crashlytics. */
+class RecordingCrashReportKeys : CrashReportKeys {
+
+    sealed interface Sent {
+        data class UserId(val id: String) : Sent
+        data class School(val host: String) : Sent
+    }
+
+    val sent = mutableListOf<Sent>()
+
+    override fun setUserId(id: String) {
+        sent += Sent.UserId(id)
+    }
+
+    override fun setSchool(host: String) {
+        sent += Sent.School(host)
+    }
 }
