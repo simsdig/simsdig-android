@@ -16,11 +16,11 @@ interface CrashReportKeys {
     fun setSchool(host: String)
 }
 
-class CrashlyticsReportKeys : CrashReportKeys {
+class CrashlyticsReportKeys(private val crashlytics: FirebaseCrashlytics) : CrashReportKeys {
 
-    override fun setUserId(id: String) = FirebaseCrashlytics.getInstance().setUserId(id)
+    override fun setUserId(id: String) = crashlytics.setUserId(id)
 
-    override fun setSchool(host: String) = FirebaseCrashlytics.getInstance().setCustomKey(SCHOOL_KEY, host)
+    override fun setSchool(host: String) = crashlytics.setCustomKey(SCHOOL_KEY, host)
 
     private companion object {
         const val SCHOOL_KEY = "school"
@@ -37,7 +37,8 @@ class CrashlyticsReportKeys : CrashReportKeys {
  * main thread to close that gap would slow every launch.
  *
  * A failed read clears both keys and reads again, so the tags never outlive the session they name: a collector that
- * simply ended would keep tagging the old account after a sign-out or an account switch.
+ * simply ended would keep tagging the old account after a sign-out or an account switch. The wait doubles on each failure
+ * in a row, so a store that never reads again costs a few wake-ups an hour, not one every few seconds.
  */
 class CrashReportIdentity(
     private val identity: Flow<SessionIdentity>,
@@ -47,9 +48,9 @@ class CrashReportIdentity(
     suspend fun follow() {
         identity
             .map { if (it.userId.isNullOrBlank()) SIGNED_OUT else it.userId.orEmpty() to it.schoolHost.orEmpty() }
-            .retryWhen { _, _ ->
+            .retryWhen { _, attempt ->
                 emit(SIGNED_OUT)
-                delay(RETRY_DELAY_MS)
+                delay(retryDelayMs(attempt))
                 true
             }
             .distinctUntilChanged()
@@ -62,7 +63,11 @@ class CrashReportIdentity(
     internal companion object {
         private val SIGNED_OUT = "" to ""
 
-        /** A store that keeps failing is read again this often, never in a tight loop. */
         const val RETRY_DELAY_MS = 5_000L
+        const val MAX_RETRY_DELAY_MS = 5 * 60_000L
+
+        /** 5 s after the first failure, doubling up to 5 min. */
+        fun retryDelayMs(attempt: Long): Long =
+            if (attempt >= 6) MAX_RETRY_DELAY_MS else minOf(RETRY_DELAY_MS shl attempt.toInt(), MAX_RETRY_DELAY_MS)
     }
 }

@@ -113,4 +113,12 @@ class CrashReportIdentityTest {
 
         assertEquals(listOf(Sent.UserId(CRASH_USER_ID), Sent.School(CRASH_SCHOOL_HOST)), keys.sent)
     }
+
+    @Test
+    fun `a store that keeps failing is read again less and less often, up to every five minutes`() {
+        val waits = (0L..8L).map { CrashReportIdentity.retryDelayMs(it) / 1_000 }
+
+        assertEquals(listOf(5L, 10L, 20L, 40L, 80L, 160L, 300L, 300L, 300L), waits)
+        assertEquals(CrashReportIdentity.MAX_RETRY_DELAY_MS, CrashReportIdentity.retryDelayMs(Long.MAX_VALUE))
+    }
 }

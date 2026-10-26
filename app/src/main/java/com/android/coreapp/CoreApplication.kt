@@ -36,6 +36,7 @@ import com.android.feature.profile.di.profileModule
 import com.android.feature.qrscan.di.qrScanModule
 import com.android.feature.roombooking.di.roomBookingModule
 import com.android.feature.studentcard.di.studentCardModule
+import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -107,10 +108,13 @@ class CoreApplication : Application(), Configuration.Provider {
         // Follows the stored identity rather than the sign-out use case, so a session that expires on its own is untagged too.
         // Straight from the store, not SessionRepository: every start, a background push or worker included, would otherwise build
         // the TokenStore and the shared OkHttpClient just to read two keys.
+        // A debug build collects nothing (the manifest says so), so it keeps no collector alive for keys nobody reads.
         appScope.launch {
+            val crashlytics = FirebaseCrashlytics.getInstance()
+            if (!crashlytics.isCrashlyticsCollectionEnabled) return@launch
             CrashReportIdentity(
                 identity = GlobalContext.get().get<AuthPreferences>().getSessionIdentityFlow(),
-                keys = CrashlyticsReportKeys()
+                keys = CrashlyticsReportKeys(crashlytics)
             ).follow()
         }
     }

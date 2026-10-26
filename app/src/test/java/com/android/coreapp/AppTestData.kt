@@ -537,4 +537,3 @@ class RecordingCrashReportKeys : CrashReportKeys {
         sent += Sent.School(host)
     }
 }
-

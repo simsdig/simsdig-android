@@ -285,8 +285,9 @@ fi
                 //
                 // Signed with the release keystore so every distributed build carries the same
                 // certificate and installs over the previous one. Without it Gradle would produce
-                // an unsigned APK that no phone can install. The release APK stage above already
-                // built this variant, but assembleDevelopmentRelease here runs R8 again: the
+                // an unsigned APK that no phone can install. On a pull request into develop the
+                // release APK stage above already built this variant, but
+                // assembleDevelopmentRelease here runs R8 again: the
                 // Crashlytics plugin stamps every build with a fresh mapping id, and turning the
                 // mapping upload on means configuring afresh (SG-316).
                 //
@@ -917,8 +918,10 @@ def noteFailedStage() {
 
 // The shipping stages run Gradle with --continue, so a failed Crashlytics mapping upload, which
 // only leaves that build's stack traces obfuscated, does not stop the APK or bundle from going
-// out (SG-316). That failure alone marks the build UNSTABLE. Any other failed task, or a failure
-// Gradle names no task for, fails the stage. The upload cannot be retried later on its own,
+// out (SG-316). That failure alone marks a develop build UNSTABLE, which Discord reports; on a
+// pull request it is only a warning in the log, because GitHub shows UNSTABLE as a red check and
+// a red PR cannot merge, while the APK it would block has already reached QA. Any other failed
+// task, or a failure Gradle names no task for, fails the stage. The upload cannot be retried later on its own,
 // because every build stamps a fresh mapping id: the next shipped build brings a mapping again.
 def requireShipped(int status, String logFile) {
     if (status == 0) {
@@ -928,7 +931,12 @@ def requireShipped(int status, String logFile) {
         grep -oE "Execution failed for task '[^']+'" '${logFile}' | sort -u || true
     """).trim().readLines()
     if (failed && failed.every { it.contains(':uploadCrashlyticsMappingFile') }) {
-        unstable('Shipped, but Crashlytics did not receive the R8 mapping, so its crashes stay obfuscated.')
+        def message = 'Shipped, but Crashlytics did not receive the R8 mapping, so its crashes stay obfuscated.'
+        if (env.IS_PR == 'true') {
+            echo "WARNING: ${message}"
+        } else {
+            unstable(message)
+        }
         return
     }
     error("Gradle failed with exit code ${status}")

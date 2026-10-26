@@ -253,7 +253,7 @@ google-services = { id = "com.google.gms.google-services", version.ref = "google
 # Firebase App Distribution: the staging build of every pull request, for QA
 firebase-appdistribution = { id = "com.google.firebase.appdistribution", version.ref = "firebaseAppDistribution" }
 
-# Crashlytics: crashes and ANRs of both flavors, and the R8 mapping of every release build (SG-316)
+# Crashlytics: crashes and ANRs of both flavors, and the R8 mapping of every build that ships (SG-316)
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlytics" }
 
 # Play Store publishing
