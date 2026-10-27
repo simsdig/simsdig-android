@@ -54,7 +54,7 @@ fun QuestionRichText(
         nodes.forEach { node ->
             when (node) {
                 is RichNode.Html -> Text(
-                    text = remember(node.html) { AnnotatedString.fromHtml(node.html) },
+                    text = remember(node.html) { styledOrPlain(node.html) },
                     style = style,
                     fontWeight = fontWeight,
                     color = color,
@@ -71,6 +71,12 @@ fun QuestionRichText(
         }
     }
 }
+
+// fromHtml rejects nested paragraph styles (a centred <p> inside a centred <div>) with "Paragraph overlap
+// not allowed"; thrown in composition it closes the exam, so such a question shows unstyled (SG-325).
+private fun styledOrPlain(html: String): AnnotatedString =
+    runCatching { AnnotatedString.fromHtml(html) }
+        .getOrElse { AnnotatedString(QuestionRichContent.plainText(html)) }
 
 @Composable
 private fun RichImage(src: String, alt: String?, maxHeight: Dp) {

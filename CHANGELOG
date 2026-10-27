@@ -5,7 +5,7 @@ How to fill this in: CONTRIBUTING.md
 Version Code : 245
 Version Name : 2.3.0
 
-- SG-325 An exam or quiz no longer closes on a question whose text or answer options contain a formula, formulas read as the teacher wrote them, and the exam, the QR scanner and the attendance photo stay open when the phone's camera cannot start
+- SG-325 An exam or quiz no longer closes on a question whose text or answer options contain a formula or nested formatting, formulas read as the teacher wrote them, and the exam, the QR scanner and the attendance photo stay open when the phone's camera cannot start
 
 ========================================================
 
