@@ -28,6 +28,8 @@ data class AttendanceUiState(
 
     val config: AttendanceConfig? = null,
     val configError: String? = null,
+    /** Set while the screen is drawn from the copy saved on the phone because the server was unreachable. */
+    val savedDataTime: String? = null,
     val activeSlot: AttendanceSlot? = null,
     val week: AttendanceWeek? = null,
 
@@ -98,6 +100,14 @@ data class AttendanceUiState(
 
     val isConfigUnavailable: Boolean
         get() = configError != null
+
+    /** Waits for the school's time zone, or the tap's day and time would read in the phone's own zone. */
+    val refusedNotice: NoticeUi?
+        get() {
+            val failed = failedPunches.firstOrNull() ?: return null
+            val timeZone = config?.timeZone ?: week?.timeZone ?: return null
+            return AttendancePresenter.refusedNotice(failed, timeZone)
+        }
 
     fun onConfigFailure(message: String): AttendanceUiState = copy(
         isLoading = false,

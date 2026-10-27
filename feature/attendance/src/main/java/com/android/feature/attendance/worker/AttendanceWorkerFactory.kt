@@ -30,6 +30,7 @@ class AttendanceWorkerFactory : WorkerFactory(), KoinComponent {
     private val notifier: AttendancePunchNotifier by inject()
     private val uploadOkHttpClient: OkHttpClient by inject(named("uploadOkHttpClient"))
     private val deviceClock: DeviceClock by inject()
+    private val offlineScheduler: AttendanceOfflineScheduler by inject()
     private val pushPresenter: PushNotificationPresenter by inject()
     private val periodicReminderScheduler: AttendancePeriodicReminderScheduler by inject()
     private val sessionRepository: SessionRepository by inject()
@@ -51,7 +52,8 @@ class AttendanceWorkerFactory : WorkerFactory(), KoinComponent {
                 failedPunchStore,
                 notifier,
                 uploadOkHttpClient,
-                deviceClock
+                deviceClock,
+                offlineScheduler
             )
             AttendancePeriodicReminderWorker::class.java.name -> AttendancePeriodicReminderWorker(
                 appContext,

@@ -1,6 +1,7 @@
 package com.android.feature.attendance.worker
 
 import android.content.Context
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.android.core.common.Resource
@@ -37,22 +38,35 @@ class AttendancePunchWorker(
     private val failedPunchStore: AttendanceFailedPunchStore,
     private val notifier: AttendancePunchNotifier,
     private val uploadOkHttpClient: OkHttpClient,
-    private val deviceClock: DeviceClock
+    private val deviceClock: DeviceClock,
+    private val scheduler: AttendanceOfflineScheduler
 ) : CoroutineWorker(context, params) {
 
-    override suspend fun doWork(): Result {
-        val pending = queueStore.getAll()
-        if (pending.isEmpty()) return Result.success()
+    private companion object {
+        const val TAG = "AttendancePunchWorker"
+    }
 
+    override suspend fun doWork(): Result {
         var allResolved = true
-        for (entry in pending) {
-            if (replay(entry)) {
-                queueStore.remove(entry.clientRequestId)
-            } else {
-                allResolved = false
+        val attempted = mutableSetOf<String>()
+        // Read again after each pass: a tap queued while this runs is left to it, not to a request behind it.
+        while (true) {
+            val pending = queueStore.getAll().filterNot { it.clientRequestId in attempted }
+            if (pending.isEmpty()) break
+            for (entry in pending) {
+                attempted += entry.clientRequestId
+                if (replay(entry)) {
+                    queueStore.remove(entry.clientRequestId)
+                } else {
+                    allResolved = false
+                }
             }
         }
-        return if (allResolved) Result.success() else Result.retry()
+        if (allResolved) return Result.success()
+        if (runAttemptCount < AttendanceOfflineScheduler.MAX_BACKOFF_ATTEMPTS) return Result.retry()
+        // Past this the backoff would outgrow the time a queued tap has left, so start over at a fixed delay.
+        scheduler.scheduleCappedRetry()
+        return Result.success()
     }
 
     private suspend fun replay(entry: AttendancePendingPunch): Boolean {
@@ -111,6 +125,7 @@ class AttendancePunchWorker(
                 if (result.isOffline) {
                     false // still offline — leave queued, WorkManager will retry
                 } else {
+                    Log.w(TAG, "Queued ${if (entry.isCheckIn) "check-in" else "check-out"} ${entry.clientRequestId} refused: ${result.message}")
                     recordFailure(entry, result.message)
                     true
                 }
@@ -128,7 +143,8 @@ class AttendancePunchWorker(
             photoFilePath = entry.localPhotoFilePath,
             message = message,
             queuedAtEpochMillis = entry.queuedAtEpochMillis,
-            failedAtEpochMillis = System.currentTimeMillis()
+            failedAtEpochMillis = System.currentTimeMillis(),
+            occurredAtEpochMillis = entry.occurredAtEpochMillis
         )
         failedPunchStore.add(failure)
         notifier.notifyFailure(failure)

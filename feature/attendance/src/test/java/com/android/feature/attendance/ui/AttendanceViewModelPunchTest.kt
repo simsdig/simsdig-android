@@ -21,6 +21,7 @@ import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.StatusSource
 import com.android.feature.attendance.domain.usecase.ClockReading
+import io.mockk.coVerify
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
@@ -481,7 +482,7 @@ class AttendanceViewModelPunchTest {
         assertTrue(queued.tapElapsedMillis > 0L)
         assertEquals(7, queued.tapBootCount)
         assertFalse(queued.isClockChanged)
-        verify { harness.offlineScheduler.scheduleReplay() }
+        coVerify { harness.offlineScheduler.scheduleReplay() }
 
         val toast = effects.toasts().last()
         assertEquals(ToastType.WARNING, toast.type)
@@ -552,7 +553,7 @@ class AttendanceViewModelPunchTest {
         settle()
 
         assertTrue(harness.offlineQueueStore.getAll().isEmpty())
-        verify(exactly = 0) { harness.offlineScheduler.scheduleReplay() }
+        coVerify(exactly = 0) { harness.offlineScheduler.scheduleReplay() }
         // Said in the "Presensi ditolak" dialog, which stays until read, rather than a toast.
         val rejected = effects.filterIsInstance<AttendanceEffect.ShowRejected>().single()
         assertEquals("Foto wajib untuk alasan ini. (E-170012)", rejected.message)

@@ -384,3 +384,9 @@ private fun HolidayPreview() = ScreenPreview(AttendancePreviewData.holiday)
 
 @StatePreviews @Composable
 private fun OfflineQueuedPreview() = ScreenPreview(AttendancePreviewData.offline)
+
+@StatePreviews @Composable
+private fun OfflineSavedPreview() = ScreenPreview(AttendancePreviewData.offlineSaved)
+
+@StatePreviews @Composable
+private fun OfflineCheckOutQueuedPreview() = ScreenPreview(AttendancePreviewData.offlineCheckOutQueued)

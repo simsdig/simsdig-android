@@ -22,6 +22,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import org.junit.After
@@ -56,9 +57,11 @@ class AttendancePunchWorkerTest {
     @After
     fun tearDown() = unmockkAll()
 
-    private fun worker() = AttendancePunchWorker(
+    private val scheduler = mockk<AttendanceOfflineScheduler>(relaxed = true)
+
+    private fun worker(runAttemptCount: Int = 0) = AttendancePunchWorker(
         context = mockk<Context>(relaxed = true),
-        params = mockk<WorkerParameters>(relaxed = true),
+        params = mockk<WorkerParameters>(relaxed = true) { every { this@mockk.runAttemptCount } returns runAttemptCount },
         queueStore = queue,
         attendanceRepository = repository,
         createPresignedUrlUseCase = CreatePresignedUrlUseCase(FakeUploadRepository()),
@@ -67,7 +70,8 @@ class AttendancePunchWorkerTest {
         failedPunchStore = failures,
         notifier = notifier,
         uploadOkHttpClient = mockk<OkHttpClient>(),
-        deviceClock = deviceClock
+        deviceClock = deviceClock,
+        scheduler = scheduler
     )
 
     /** The clock twenty minutes on, with both clocks having moved together. */
@@ -144,7 +148,37 @@ class AttendancePunchWorkerTest {
         val failure = failures.getAll().single()
         assertEquals("queued-1", failure.clientRequestId)
         assertEquals("Hari presensi sudah berakhir. (E-170080)", failure.message)
+        assertEquals(tap.wallMillis, failure.tappedAtEpochMillis)
         verify { notifier.notifyFailure(failure) }
+    }
+
+    @Test
+    fun `a departure queued while the arrival is being sent goes out in the same run`() = runTest {
+        every { deviceClock.read() } returns honestLater()
+        repository.checkInAnswer = {
+            runBlocking { queue.add(pendingPunch("queued-out", isCheckIn = false, tap = tap)) }
+            Resource.Success(attendanceRecord(date = "2026-07-31"))
+        }
+        queue.add(pendingPunch("queued-in", tap = tap))
+
+        val result = worker().doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertEquals("queued-out", repository.checkOutRequests.single().clientRequestId)
+        assertTrue(queue.getAll().isEmpty())
+    }
+
+    @Test
+    fun `a replay that keeps finding no network stops growing its wait and comes back in fifteen minutes`() = runTest {
+        every { deviceClock.read() } returns honestLater()
+        repository.checkInAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        queue.add(pendingPunch("queued-1", tap = tap))
+
+        val result = worker(runAttemptCount = AttendanceOfflineScheduler.MAX_BACKOFF_ATTEMPTS).doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertEquals(listOf("queued-1"), queue.getAll().map { it.clientRequestId })
+        verify { scheduler.scheduleCappedRetry() }
     }
 
     @Test
