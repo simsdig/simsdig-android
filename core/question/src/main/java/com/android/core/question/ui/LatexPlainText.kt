@@ -21,7 +21,7 @@ object LatexPlainText {
 
     /** `\circ` after a number is a degree sign, anywhere else composition: only the text around it can tell. */
     private fun tidy(text: String): String {
-        val bars = barRoles(text)
+        val bars = barRoles(text, '|') + barRoles(text, '‖')
         val out = StringBuilder()
         var afterOpeningBar = false
         fun dropTrailingSpace() {
@@ -56,24 +56,30 @@ object LatexPlainText {
 
     private enum class Bar { OPEN, CLOSE, SEPARATOR }
 
-    /** Bars pair up within one bracket level, `|a| + |b|`; an odd count separates, `{x | x > 0}`, `P(A | B)`. */
-    private fun barRoles(text: String): Map<Int, Bar> {
+    /**
+     * Bars pair up within one bracket level, `|a| + |b|`. An odd count holds a separator, the bar that stands
+     * apart: `{x | x > 0}`, `P(|X| > 1 | Y)`.
+     */
+    private fun barRoles(text: String, bar: Char): Map<Int, Bar> {
         val roles = HashMap<Int, Bar>()
+        fun standsApart(at: Int): Boolean {
+            val before = text.getOrNull(at - 1)
+            val after = text.getOrNull(at + 1)
+            return (before == null || before.isWhitespace() || before in OPENERS) &&
+                (after == null || after.isWhitespace() || after in CLOSERS)
+        }
         fun settle(bars: List<Int>) {
-            bars.forEachIndexed { i, at ->
-                roles[at] = when {
-                    bars.size % 2 == 1 -> Bar.SEPARATOR
-                    i % 2 == 0 -> Bar.OPEN
-                    else -> Bar.CLOSE
-                }
-            }
+            val paired = if (bars.size % 2 == 0) bars else bars.filterNot(::standsApart)
+            bars.forEach { roles[it] = Bar.SEPARATOR }
+            if (paired.size % 2 == 1) return
+            paired.forEachIndexed { i, at -> roles[at] = if (i % 2 == 0) Bar.OPEN else Bar.CLOSE }
         }
         val levels = mutableListOf(mutableListOf<Int>())
         text.forEachIndexed { index, char ->
             when {
                 char in OPENERS -> levels += mutableListOf<Int>()
                 char in CLOSERS && levels.size > 1 -> settle(levels.removeAt(levels.lastIndex))
-                char == '|' -> levels.last() += index
+                char == bar -> levels.last() += index
             }
         }
         levels.forEach(::settle)
@@ -82,6 +88,9 @@ object LatexPlainText {
 
     private class Parser(private val src: String, private var depth: Int = 0) {
         private var pos = 0
+
+        /** Each bracket's partner, found once: rescanning at every `\sqrt[` would cost quadratic time. */
+        private val partners = pairUp(src)
 
         fun parseAll(): String = parseGroup(closedByBrace = false)
 
@@ -142,7 +151,7 @@ object LatexPlainText {
             pos++
             if (pos >= src.length) return ""
             val first = src[pos]
-            if (!first.isLetter()) {
+            if (!isCommandLetter(first)) {
                 pos++
                 return when (first) {
                     '\\' -> {
@@ -151,12 +160,13 @@ object LatexPlainText {
                     }
                     ',', ';', ':', '>', ' ' -> " "
                     '!', '(', ')', '[', ']' -> ""
+                    '|' -> "‖"
                     else -> first.toString()
                 }
             }
 
             val start = pos
-            while (pos < src.length && src[pos].isLetter()) pos++
+            while (pos < src.length && isCommandLetter(src[pos])) pos++
             val name = src.substring(start, pos)
             skipSpaces()
 
@@ -205,7 +215,7 @@ object LatexPlainText {
             if (src[pos].isLetterOrDigit()) return true
             if (src[pos] != '\\') return false
             var end = pos + 1
-            while (end < src.length && src[end].isLetter()) end++
+            while (end < src.length && isCommandLetter(src[end])) end++
             val next = src.substring(pos + 1, end)
             return next.isNotEmpty() && next != "left" && next != "right" && next !in INVISIBLE
         }
@@ -267,7 +277,7 @@ object LatexPlainText {
         private fun readRaw(): String {
             skipSpaces()
             if (pos >= src.length || src[pos] != '{') return ""
-            val close = src.indexOf('}', pos).let { if (it < 0) src.length else it }
+            val close = partners[pos].let { if (it < 0) src.length else it }
             val raw = src.substring(pos + 1, close)
             pos = (close + 1).coerceAtMost(src.length)
             return raw.trim()
@@ -276,17 +286,9 @@ object LatexPlainText {
         private fun readOptional(): String? {
             skipSpaces()
             if (pos >= src.length || src[pos] != '[') return null
-            var nesting = 0
-            var end = pos
-            while (end < src.length) {
-                when (src[end]) {
-                    '[' -> nesting++
-                    ']' -> if (--nesting == 0) break
-                }
-                end++
-            }
+            val end = partners[pos]
             // An unclosed bracket is text, not the rest of the formula.
-            if (end >= src.length) return null
+            if (end < 0) return null
             val inside = src.substring(pos + 1, end)
             pos = end + 1
             return Parser(inside, depth).parseAll().trim()
@@ -297,7 +299,7 @@ object LatexPlainText {
             var start = pos
             while (start < src.length && src[start].isWhitespace()) start++
             if (start >= src.length || src[start] != '[') return
-            val close = src.indexOf(']', start)
+            val close = partners[start]
             if (close < 0 || !isLength(src.substring(start + 1, close))) return
             pos = close + 1
         }
@@ -362,20 +364,52 @@ object LatexPlainText {
     /** The reading taught in school, C(n, k). */
     private fun binomial(n: String, k: String): String = "C(${n.trim()}, ${k.trim()})"
 
-    /** Parentheses only when the part has an operator outside its own brackets: (a+b)/c, but x²/2. */
+    /** Parentheses unless the part is one term: x², √(x+1), (a+b)², but not a+b, 2(x+1) or (x+1)(x-1). */
     private fun wrap(part: String): String {
         val text = part.trim()
-        if (text.length <= 1) return text
+        return if (isOneTerm(text)) text else "($text)"
+    }
+
+    private fun isOneTerm(text: String): Boolean {
+        if (text.length <= 1) return true
+        val start = text.indexOfFirst { it !in ROOT_SIGNS && it !in SUPERSCRIPT.second }
+        if (start < 0 || text[start] !in OPENERS) return text.all(::isAtomic)
+        val close = closingOf(text, start) ?: return false
+        return text.substring(close + 1).all { it in SUPERSCRIPT.second || it in SUBSCRIPT.second || it == '′' }
+    }
+
+    private fun closingOf(text: String, open: Int): Int? {
         var nesting = 0
-        for (char in text) {
-            when {
-                char == '(' || char == '[' -> nesting++
-                char == ')' || char == ']' -> nesting--
-                nesting == 0 && !isAtomic(char) -> return "($text)"
+        for (i in open until text.length) {
+            when (text[i]) {
+                in OPENERS -> nesting++
+                in CLOSERS -> if (--nesting == 0) return i
             }
         }
-        return text
+        return null
     }
+
+    /** `[ ]` and `{ }` pairs by index, -1 when unclosed; an escaped one such as `\{` or `\]` is not a pair. */
+    private fun pairUp(src: String): IntArray {
+        val partner = IntArray(src.length) { -1 }
+        val squares = ArrayList<Int>()
+        val braces = ArrayList<Int>()
+        var i = 0
+        while (i < src.length) {
+            when (src[i]) {
+                '\\' -> i++
+                '[' -> squares += i
+                ']' -> if (squares.isNotEmpty()) partner[squares.removeAt(squares.lastIndex)] = i
+                '{' -> braces += i
+                '}' -> if (braces.isNotEmpty()) partner[braces.removeAt(braces.lastIndex)] = i
+            }
+            i++
+        }
+        return partner
+    }
+
+    /** LaTeX names commands in ASCII only: `2\timesπ` is `\times` then π. */
+    private fun isCommandLetter(char: Char): Boolean = char in 'a'..'z' || char in 'A'..'Z'
 
     private fun isAtomic(char: Char): Boolean =
         char.isLetterOrDigit() || char in ATOMIC_MARKS || char in SUPERSCRIPT.second || char in SUBSCRIPT.second ||
@@ -391,6 +425,7 @@ object LatexPlainText {
     private const val CHOOSE = '\uE002'
 
     private const val ATOMIC_MARKS = ".,°′√∛∜!"
+    private const val ROOT_SIGNS = "√∛∜"
     private const val OPENERS = "([{"
     private const val CLOSERS = ")]}"
 

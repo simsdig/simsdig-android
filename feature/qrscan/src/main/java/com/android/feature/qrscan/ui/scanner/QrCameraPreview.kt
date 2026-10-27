@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -35,7 +36,9 @@ internal fun QrCameraPreview(
     onFlashAvailable: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val previewView = remember { PreviewView(context) }
     val cameraExecutor = remember { Executors.newSingleThreadExecutor() }
     var camera by remember { mutableStateOf<Camera?>(null) }
 
@@ -57,53 +60,61 @@ internal fun QrCameraPreview(
         snapshotFlow { zoom.ratio }.collect { control.setZoomRatio(it) }
     }
 
+    DisposableEffect(lifecycleOwner) {
+        var disposed = false
+        val providerFuture = ProcessCameraProvider.getInstance(context)
+
+        providerFuture.addListener({
+            // The provider can arrive after the scanner has closed; binding then would hold the camera.
+            if (disposed) return@addListener
+            try {
+                // get() rethrows a failed CameraX start (a phone with a broken camera list): no scan, not a crash.
+                val cameraProvider = providerFuture.get()
+
+                val preview = Preview.Builder().build().also {
+                    it.surfaceProvider = previewView.surfaceProvider
+                }
+
+                val analysis = ImageAnalysis.Builder()
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .build()
+                    .also { imageAnalysis ->
+                        imageAnalysis.setAnalyzer(
+                            cameraExecutor,
+                            QrCodeAnalyzer { raw ->
+                                if (!pausedState.value) onDetectedState.value(raw)
+                            }
+                        )
+                    }
+
+                cameraProvider.unbindAll()
+                camera = cameraProvider.bindToLifecycle(
+                    lifecycleOwner,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    preview,
+                    analysis,
+                ).also { bound ->
+                    onFlashAvailableState.value(bound.cameraInfo.hasFlashUnit())
+                    bound.cameraInfo.zoomState.value?.let {
+                        zoom.onRangeChanged(it.minZoomRatio, it.maxZoomRatio)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to bind the camera for QR scanning", e)
+            }
+        }, ContextCompat.getMainExecutor(context))
+
+        onDispose {
+            disposed = true
+            camera = null
+            if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
+        }
+    }
+
     Box(modifier = modifier) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
-            factory = { context ->
-                val previewView = PreviewView(context)
-                val providerFuture = ProcessCameraProvider.getInstance(context)
-
-                providerFuture.addListener({
-                    try {
-                        // get() rethrows a failed CameraX start (a phone with a broken camera list): no scan, not a crash.
-                        val cameraProvider = providerFuture.get()
-
-                        val preview = Preview.Builder().build().also {
-                            it.surfaceProvider = previewView.surfaceProvider
-                        }
-
-                        val analysis = ImageAnalysis.Builder()
-                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                            .build()
-                            .also { imageAnalysis ->
-                                imageAnalysis.setAnalyzer(
-                                    cameraExecutor,
-                                    QrCodeAnalyzer { raw ->
-                                        if (!pausedState.value) onDetectedState.value(raw)
-                                    }
-                                )
-                            }
-
-                        cameraProvider.unbindAll()
-                        camera = cameraProvider.bindToLifecycle(
-                            lifecycleOwner,
-                            CameraSelector.DEFAULT_BACK_CAMERA,
-                            preview,
-                            analysis,
-                        ).also { bound ->
-                            onFlashAvailableState.value(bound.cameraInfo.hasFlashUnit())
-                            bound.cameraInfo.zoomState.value?.let {
-                                zoom.onRangeChanged(it.minZoomRatio, it.maxZoomRatio)
-                            }
-                        }
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Failed to bind the camera for QR scanning", e)
-                    }
-                }, ContextCompat.getMainExecutor(context))
-
-                previewView
-            },
+            factory = { previewView },
         )
 
         // Pinch is caught on our own layer: the camera view may swallow touches.

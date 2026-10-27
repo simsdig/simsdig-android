@@ -14,6 +14,15 @@ class LatexPlainTextTest {
     }
 
     @Test
+    fun `a product under a fraction or root keeps its parentheses`() {
+        assertEquals("1/((x+1)(x-1))", LatexPlainText.render("\\frac{1}{(x+1)(x-1)}"))
+        assertEquals("1/(2(x+1))", LatexPlainText.render("\\frac{1}{2(x+1)}"))
+        assertEquals("√(x(x+1))", LatexPlainText.render("\\sqrt{x(x+1)}"))
+        assertEquals("1/(x+1)²", LatexPlainText.render("\\frac{1}{(x+1)^2}"))
+        assertEquals("1/(x+1)", LatexPlainText.render("\\frac{1}{(x+1)}"))
+    }
+
+    @Test
     fun `a nested fraction keeps its grouping`() {
         assertEquals("(1/x)/√(x²+1)", LatexPlainText.render("\\frac{\\frac{1}{x}}{\\sqrt{x^{2}+1}}"))
     }
@@ -65,6 +74,9 @@ class LatexPlainTextTest {
         assertEquals("C(n, k)", LatexPlainText.render("\\binom{n}{k}"))
         assertEquals("C(n, k)", LatexPlainText.render("{n \\choose k}"))
         assertEquals("a/b", LatexPlainText.render("{a \\over b}"))
+        assertEquals("‖v⃗‖", LatexPlainText.render("\\left\\| \\vec{v} \\right\\|"))
+        assertEquals("2 × π", LatexPlainText.render("2\\timesπ"))
+        assertEquals("αβ", LatexPlainText.render("\\alphaβ"))
         assertEquals("(a+1)/b + c", LatexPlainText.render("{a+1 \\over b} + c"))
     }
 
@@ -110,6 +122,7 @@ class LatexPlainTextTest {
         assertEquals("{x | x > 0}", LatexPlainText.render("\\{x | x > 0\\}"))
         assertEquals("P(A | B)", LatexPlainText.render("P(A | B)"))
         assertEquals("(|x| + 1)", LatexPlainText.render("( | x | + 1 )"))
+        assertEquals("P(|X| > 1 | Y)", LatexPlainText.render("P(|X| > 1 | Y)"))
     }
 
     @Test
@@ -153,6 +166,7 @@ class LatexPlainTextTest {
     fun `environment arguments are layout, not content`() {
         assertEquals("1 2", LatexPlainText.render("\\begin{array}[t]{cc} 1 & 2 \\end{array}"))
         assertEquals("a = b", LatexPlainText.render("\\begin{alignat}{2} a &= b \\end{alignat}"))
+        assertEquals("1 2", LatexPlainText.render("\\begin{array}{@{}cc@{}} 1 & 2 \\end{array}"))
     }
 
     @Test
@@ -196,5 +210,17 @@ class LatexPlainTextTest {
         )
 
         inputs.forEach { latex -> assertTrue(latex.take(20), LatexPlainText.render(latex).isNotBlank()) }
+    }
+
+    @Test(timeout = 2_000)
+    fun `unclosed brackets do not rescan the whole formula`() {
+        val inputs = listOf(
+            "\\sqrt[".repeat(20_000) + "x",
+            "[".repeat(20_000) + "]",
+            "\\begin{matrix} a \\\\ [".repeat(5_000),
+            "\\begin{".repeat(20_000),
+        )
+
+        inputs.forEach { latex -> assertTrue(LatexPlainText.render(latex).isNotBlank()) }
     }
 }
