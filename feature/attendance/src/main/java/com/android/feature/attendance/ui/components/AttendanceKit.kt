@@ -300,15 +300,19 @@ enum class StatusTone { SUCCESS, WARNING, ERROR, INFO, NEUTRAL }
 
 data class StatusBadgeUi(val label: String, val tone: StatusTone)
 
+/** Fill and ink for a tone, shared by the badge and the banner. */
+@Composable
+private fun StatusTone.colors(): Pair<Color, Color> = when (this) {
+    StatusTone.SUCCESS -> Success16 to SuccessText
+    StatusTone.WARNING -> Warning16 to WarningText
+    StatusTone.ERROR -> Error16 to ErrorText
+    StatusTone.INFO -> Info16 to InfoText
+    StatusTone.NEUTRAL -> Neutral16 to TextSecondaryLight
+}
+
 @Composable
 internal fun StatusBadge(badge: StatusBadgeUi, modifier: Modifier = Modifier) {
-    val (fill, ink) = when (badge.tone) {
-        StatusTone.SUCCESS -> Success16 to SuccessText
-        StatusTone.WARNING -> Warning16 to WarningText
-        StatusTone.ERROR -> Error16 to ErrorText
-        StatusTone.INFO -> Info16 to InfoText
-        StatusTone.NEUTRAL -> Neutral16 to TextSecondaryLight
-    }
+    val (fill, ink) = badge.tone.colors()
     Text(
         text = badge.label,
         modifier = modifier
@@ -329,13 +333,7 @@ internal fun NoticeBanner(
     tone: StatusTone,
     modifier: Modifier = Modifier
 ) {
-    val (fill, ink) = when (tone) {
-        StatusTone.WARNING -> Warning16 to WarningText
-        StatusTone.ERROR -> Error16 to ErrorText
-        StatusTone.SUCCESS -> Success16 to SuccessText
-        StatusTone.INFO -> Info16 to InfoText
-        StatusTone.NEUTRAL -> Neutral16 to TextSecondaryLight
-    }
+    val (fill, ink) = tone.colors()
     Row(
         modifier = modifier
             .fillMaxWidth()

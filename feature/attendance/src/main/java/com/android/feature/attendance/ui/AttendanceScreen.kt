@@ -263,6 +263,7 @@ fun AttendanceScreen(
     }
 
     val failed = uiState.failedPunches.firstOrNull()
+    val refused = uiState.refusedNotice
     val rejected = rejectedMessage
     when {
         rejected != null -> AttendanceDialog(
@@ -271,15 +272,12 @@ fun AttendanceScreen(
             actions = listOf(DialogAction("OK") { rejectedMessage = null }),
             onDismiss = { rejectedMessage = null }
         )
-        failed != null -> {
-            val notice = AttendancePresenter.refusedNotice(failed, uiState.config?.timeZone)
-            AttendanceDialog(
-                title = notice.title,
-                body = notice.body,
-                actions = listOf(DialogAction("OK") { viewModel.onDismissFailedPunch(failed.clientRequestId) }),
-                onDismiss = { viewModel.onDismissFailedPunch(failed.clientRequestId) }
-            )
-        }
+        failed != null && refused != null -> AttendanceDialog(
+            title = refused.title,
+            body = refused.body,
+            actions = listOf(DialogAction("OK") { viewModel.onDismissFailedPunch(failed.clientRequestId) }),
+            onDismiss = { viewModel.onDismissFailedPunch(failed.clientRequestId) }
+        )
     }
 
     if (confirmCancelLeave) {

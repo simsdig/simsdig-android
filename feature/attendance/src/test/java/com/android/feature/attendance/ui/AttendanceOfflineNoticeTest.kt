@@ -56,16 +56,44 @@ class AttendanceOfflineNoticeTest {
     @Test
     fun `without a check-out the day ends when the check-in window closes`() {
         val state = AttendancePreviewData.offline.let { offline ->
-            offline.copy(activeSlot = offline.activeSlot?.copy(requiresCheckOut = false))
+            offline.copy(activeSlot = offline.activeSlot?.copy(requiresCheckOut = false), nowSecondOfDay = 9 * 3600)
         }
 
-        val banner = banner(state)
+        assertEquals(
+            "Sambungkan internet sebelum pukul 10.00. Setelah waktu presensi masuk ditutup, presensi ini tidak bisa tercatat lagi.",
+            banner(state)?.body
+        )
+    }
+
+    @Test
+    fun `a check-out window with no close falls back to the check-in close and names that window`() {
+        val state = AttendancePreviewData.offlineCheckOutQueued.let { queued ->
+            val slot = queued.activeSlot!!
+            queued.copy(activeSlot = slot.copy(window = slot.window.copy(checkOutCloseAt = null)), nowSecondOfDay = 9 * 3600)
+        }
 
         assertEquals(
-            "Sambungkan internet sebelum pukul ${state.activeSlot?.window?.checkInCloseAt?.replace(':', '.')}. " +
-                "Setelah waktu presensi masuk ditutup, presensi ini tidak bisa tercatat lagi.",
-            banner?.body
+            "Sambungkan internet sebelum pukul 10.00. Setelah waktu presensi masuk ditutup, presensi ini tidak bisa tercatat lagi.",
+            banner(state)?.body
         )
+    }
+
+    @Test
+    fun `once the day has ended the banner stops naming a deadline that has passed`() {
+        val state = AttendancePreviewData.offlineCheckOutQueued.copy(nowSecondOfDay = 18 * 3600 + 30 * 60)
+
+        assertEquals(
+            "Waktu presensi pulang sudah ditutup pukul 18.00, jadi presensi ini kemungkinan tidak tercatat. " +
+                "Presensi tetap dikirim saat koneksi kembali.",
+            banner(state)?.body
+        )
+    }
+
+    @Test
+    fun `the refusal waits for the school's time zone before it is shown`() {
+        val state = AttendancePreviewData.loading.copy(failedPunches = listOf(refused("Hari presensi sudah berakhir.")))
+
+        assertNull(state.refusedNotice)
     }
 
     @Test

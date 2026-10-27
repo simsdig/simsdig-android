@@ -3,13 +3,16 @@ package com.android.feature.attendance.worker
 import android.content.Context
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
@@ -20,6 +23,7 @@ import java.util.concurrent.TimeUnit
 class AttendanceOfflineScheduler(private val context: Context) {
 
     companion object {
+        private const val TAG = "AttendanceOfflineScheduler"
         private const val UNIQUE_WORK_NAME = "attendance_offline_punch_replay"
         private const val FIRST_BACKOFF_SECONDS = 30L
 
@@ -29,16 +33,37 @@ class AttendanceOfflineScheduler(private val context: Context) {
     }
 
     /**
-     * Sends the queue as soon as the network allows. An attempt waiting out its backoff is replaced so it
-     * runs now; a running one keeps going and this one follows it, since it may have read the queue already.
+     * Sends the queue as soon as the network allows. An attempt waiting out its backoff is replaced so it runs
+     * now. A running one is left alone: the worker reads the queue again before it finishes, so it takes the new tap.
      */
-    suspend fun scheduleReplay(delayMillis: Long = 0L) {
+    suspend fun scheduleReplay() {
         val workManager = WorkManager.getInstance(context)
-        val isRunning = runCatching { workManager.getWorkInfosForUniqueWorkFlow(UNIQUE_WORK_NAME).first() }
-            .getOrDefault(emptyList())
-            .any { it.state == WorkInfo.State.RUNNING }
+        val isRunning = try {
+            workManager.getWorkInfosForUniqueWorkFlow(UNIQUE_WORK_NAME).first().any { it.state == WorkInfo.State.RUNNING }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Replay state unavailable, replacing", e)
+            false
+        }
+        workManager.enqueueUniqueWork(
+            UNIQUE_WORK_NAME,
+            if (isRunning) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,
+            replayRequest(delayMillis = 0L)
+        )
+    }
 
-        val request = OneTimeWorkRequestBuilder<AttendancePunchWorker>()
+    /** Called by the running worker in place of a retry whose backoff would pass [MAX_RETRY_DELAY_MILLIS]. */
+    fun scheduleCappedRetry() {
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            UNIQUE_WORK_NAME,
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            replayRequest(delayMillis = MAX_RETRY_DELAY_MILLIS)
+        )
+    }
+
+    private fun replayRequest(delayMillis: Long): OneTimeWorkRequest =
+        OneTimeWorkRequestBuilder<AttendancePunchWorker>()
             .setConstraints(
                 Constraints.Builder()
                     // Validated, so a captive portal or a Wi-Fi without internet does not burn the attempts.
@@ -54,11 +79,4 @@ class AttendanceOfflineScheduler(private val context: Context) {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, FIRST_BACKOFF_SECONDS, TimeUnit.SECONDS)
             .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
             .build()
-
-        workManager.enqueueUniqueWork(
-            UNIQUE_WORK_NAME,
-            if (isRunning) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE,
-            request
-        )
-    }
 }

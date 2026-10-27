@@ -47,21 +47,25 @@ class AttendancePunchWorker(
     }
 
     override suspend fun doWork(): Result {
-        val pending = queueStore.getAll()
-        if (pending.isEmpty()) return Result.success()
-
         var allResolved = true
-        for (entry in pending) {
-            if (replay(entry)) {
-                queueStore.remove(entry.clientRequestId)
-            } else {
-                allResolved = false
+        val attempted = mutableSetOf<String>()
+        // Read again after each pass: a tap queued while this runs is left to it, not to a request behind it.
+        while (true) {
+            val pending = queueStore.getAll().filterNot { it.clientRequestId in attempted }
+            if (pending.isEmpty()) break
+            for (entry in pending) {
+                attempted += entry.clientRequestId
+                if (replay(entry)) {
+                    queueStore.remove(entry.clientRequestId)
+                } else {
+                    allResolved = false
+                }
             }
         }
         if (allResolved) return Result.success()
         if (runAttemptCount < AttendanceOfflineScheduler.MAX_BACKOFF_ATTEMPTS) return Result.retry()
         // Past this the backoff would outgrow the time a queued tap has left, so start over at a fixed delay.
-        scheduler.scheduleReplay(delayMillis = AttendanceOfflineScheduler.MAX_RETRY_DELAY_MILLIS)
+        scheduler.scheduleCappedRetry()
         return Result.success()
     }
 

@@ -6,6 +6,7 @@ import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.AttendanceWeek
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
+import com.android.feature.attendance.domain.model.SlotWindow
 import java.time.ZonedDateTime
 
 object OfflineDay {
@@ -71,13 +72,16 @@ object OfflineDay {
             minute in opens..closes
         }
 
-    private fun closingMinute(schedule: AttendanceSchedule): Int? {
-        val window = schedule.window
-        return if (schedule.requiresCheckOut) {
-            window.checkOutCloseAt.minutes() ?: window.checkInCloseAt.minutes()
-        } else {
-            window.checkInCloseAt.minutes()
-        }
+    private fun closingMinute(schedule: AttendanceSchedule): Int? =
+        dayEnd(schedule.requiresCheckOut, schedule.window)?.time.minutes()
+
+    /** The window whose close ends the day ([isCheckOut] says which), as `HH:mm`. */
+    data class DayEnd(val time: String, val isCheckOut: Boolean)
+
+    /** The day ends when its last window closes (KB SG-A-12 rule 23), which is also when a queued tap stops counting. */
+    fun dayEnd(requiresCheckOut: Boolean, window: SlotWindow): DayEnd? {
+        if (requiresCheckOut) window.checkOutCloseAt?.let { return DayEnd(it, isCheckOut = true) }
+        return window.checkInCloseAt?.let { DayEnd(it, isCheckOut = false) }
     }
 
     // Mirrors Core's resolveSlotState; must stay in step with it, as offline nobody can ask the server.

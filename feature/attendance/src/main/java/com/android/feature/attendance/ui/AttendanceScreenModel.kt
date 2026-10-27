@@ -2,8 +2,8 @@ package com.android.feature.attendance.ui
 
 import com.android.feature.attendance.data.local.AttendanceFailedPunch
 import com.android.feature.attendance.domain.model.AttendanceOutcome
-import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.SlotState
+import com.android.feature.attendance.domain.usecase.OfflineDay
 import com.android.feature.attendance.domain.usecase.PeriodicTapSchedule
 import com.android.feature.attendance.ui.components.MapPoint
 import com.android.feature.attendance.ui.components.MarkerStyle
@@ -108,17 +108,22 @@ internal object AttendancePresenter {
             "pulang".takeIf { state.queuedCheckOut != null }
         )
         if (queued.isNotEmpty()) {
-            val slot = state.activeSlot
-            val deadline = slot?.let { dayEndsAt(it) }
-            val closingWindow = if (slot?.requiresCheckOut == false) "masuk" else "pulang"
+            val dayEnd = state.activeSlot?.let { OfflineDay.dayEnd(it.requiresCheckOut, it.window) }
+            val window = if (dayEnd?.isCheckOut == false) "masuk" else "pulang"
+            val endMinute = OfflineDay.minutesOf(dayEnd?.time)
+            val hasEnded = endMinute != null && state.nowSecondOfDay >= 0 && state.nowSecondOfDay / 60 > endMinute
             return BannerUi(
                 tone = StatusTone.WARNING,
                 title = "Presensi ${queued.joinToString(" dan ")} belum terkirim",
-                body = if (deadline != null) {
-                    "Sambungkan internet sebelum pukul ${deadline.asDisplayTime()}. Setelah waktu presensi " +
-                        "$closingWindow ditutup, presensi ini tidak bisa tercatat lagi."
-                } else {
-                    "Sambungkan internet secepatnya. Presensi yang terkirim setelah hari presensi berakhir tidak bisa tercatat lagi."
+                body = when {
+                    dayEnd == null ->
+                        "Sambungkan internet secepatnya. Presensi yang terkirim setelah hari presensi berakhir tidak bisa tercatat lagi."
+                    hasEnded ->
+                        "Waktu presensi $window sudah ditutup pukul ${dayEnd.time.asDisplayTime()}, jadi presensi ini " +
+                            "kemungkinan tidak tercatat. Presensi tetap dikirim saat koneksi kembali."
+                    else ->
+                        "Sambungkan internet sebelum pukul ${dayEnd.time.asDisplayTime()}. Setelah waktu presensi " +
+                            "$window ditutup, presensi ini tidak bisa tercatat lagi."
                 }
             )
         }
@@ -131,17 +136,9 @@ internal object AttendancePresenter {
         )
     }
 
-    /** The day ends when its last window closes (KB SG-A-12 rule 23), which is also when a queued tap stops counting. */
-    internal fun dayEndsAt(slot: AttendanceSlot): String? =
-        if (slot.requiresCheckOut) {
-            slot.window.checkOutCloseAt ?: slot.window.checkInCloseAt
-        } else {
-            slot.window.checkInCloseAt
-        }
-
     /** A queued tap the server refused once it reached it (KB SG-A-12 rule 107); there is nothing left to do but read it. */
-    fun refusedNotice(failed: AttendanceFailedPunch, timeZone: String?): NoticeUi {
-        val zone = timeZone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
+    fun refusedNotice(failed: AttendanceFailedPunch, timeZone: String): NoticeUi {
+        val zone = runCatching { ZoneId.of(timeZone) }.getOrNull() ?: ZoneId.systemDefault()
         val tappedAt = Instant.ofEpochMilli(failed.tappedAtEpochMillis).atZone(zone)
         val kind = if (failed.isCheckIn) "masuk" else "pulang"
         val reason = failed.message?.takeIf { it.isNotBlank() }?.let { " Alasan: ${it.trimEnd('.')}." }.orEmpty()

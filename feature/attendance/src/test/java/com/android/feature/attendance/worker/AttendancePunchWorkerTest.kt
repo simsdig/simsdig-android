@@ -18,11 +18,11 @@ import com.android.feature.attendance.pendingPunch
 import com.android.feature.attendance.silenceAndroidLog
 import com.android.feature.attendance.util.AttendancePhotoFileStore
 import com.android.feature.attendance.util.DeviceClock
-import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import org.junit.After
@@ -153,6 +153,22 @@ class AttendancePunchWorkerTest {
     }
 
     @Test
+    fun `a departure queued while the arrival is being sent goes out in the same run`() = runTest {
+        every { deviceClock.read() } returns honestLater()
+        repository.checkInAnswer = {
+            runBlocking { queue.add(pendingPunch("queued-out", isCheckIn = false, tap = tap)) }
+            Resource.Success(attendanceRecord(date = "2026-07-31"))
+        }
+        queue.add(pendingPunch("queued-in", tap = tap))
+
+        val result = worker().doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertEquals("queued-out", repository.checkOutRequests.single().clientRequestId)
+        assertTrue(queue.getAll().isEmpty())
+    }
+
+    @Test
     fun `a replay that keeps finding no network stops growing its wait and comes back in fifteen minutes`() = runTest {
         every { deviceClock.read() } returns honestLater()
         repository.checkInAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
@@ -162,7 +178,7 @@ class AttendancePunchWorkerTest {
 
         assertEquals(ListenableWorker.Result.success(), result)
         assertEquals(listOf("queued-1"), queue.getAll().map { it.clientRequestId })
-        coVerify { scheduler.scheduleReplay(AttendanceOfflineScheduler.MAX_RETRY_DELAY_MILLIS) }
+        verify { scheduler.scheduleCappedRetry() }
     }
 
     @Test

@@ -101,6 +101,14 @@ data class AttendanceUiState(
     val isConfigUnavailable: Boolean
         get() = configError != null
 
+    /** Waits for the school's time zone, or the tap's day and time would read in the phone's own zone. */
+    val refusedNotice: NoticeUi?
+        get() {
+            val failed = failedPunches.firstOrNull() ?: return null
+            val timeZone = config?.timeZone ?: week?.timeZone ?: return null
+            return AttendancePresenter.refusedNotice(failed, timeZone)
+        }
+
     fun onConfigFailure(message: String): AttendanceUiState = copy(
         isLoading = false,
         hasLoadedConfig = true,

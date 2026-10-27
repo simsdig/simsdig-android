@@ -1068,7 +1068,7 @@ class AttendanceViewModel(
                                     isClockChanged = isClockSuspicious
                                 )
                             )
-                            offlineScheduler.scheduleReplay()
+                            viewModelScope.launch { offlineScheduler.scheduleReplay() }
                             _uiState.update {
                                 it.copy(
                                     capturedPhotoUri = null,
