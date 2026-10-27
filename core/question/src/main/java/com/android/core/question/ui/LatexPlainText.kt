@@ -103,6 +103,7 @@ object LatexPlainText {
         /** A cell also ends at a `}`: it closes the group around an environment left without its `\end`. */
         private fun readGroup(closedByBrace: Boolean, inCell: Boolean): String {
             val out = StringBuilder()
+            var fractionEnd = -1
             while (pos < src.length) {
                 if (inCell && (src[pos] in "&}" || src.startsWith("\\\\", pos) || src.startsWith("\\end", pos))) break
                 when (val char = src[pos]) {
@@ -114,7 +115,25 @@ object LatexPlainText {
                         pos++
                         out.append(parseGroup(closedByBrace = true))
                     }
-                    '\\' -> out.append(command())
+                    '\\' -> {
+                        val fraction = commandAhead() in FRACTIONS
+                        val text = command()
+                        if (fraction) {
+                            when {
+                                // Fractions side by side multiply: run together, 1/23/4 reads as one number.
+                                fractionEnd >= 0 && out.substring(fractionEnd).isBlank() -> {
+                                    out.setLength(fractionEnd)
+                                    out.append(" · ")
+                                }
+                                // A mixed number, 2½: run together it would read as 21/2.
+                                out.lastOrNull()?.isDigit() == true -> out.append(' ')
+                            }
+                            out.append(text)
+                            fractionEnd = out.length
+                        } else {
+                            out.append(text)
+                        }
+                    }
                     '^' -> {
                         pos++
                         out.append(script(readArgument(), superscript = true))
@@ -171,11 +190,14 @@ object LatexPlainText {
             while (pos < src.length && isCommandLetter(src[pos])) pos++
             val name = src.substring(start, pos)
             // The starred `\hspace*` or `\operatorname*` reads like the plain one.
-            if ((name in CONTENT || name in LAYOUT) && pos < src.length && src[pos] == '*') pos++
+            if ((name in CONTENT || name in LAYOUT || name == "tag") && pos < src.length && src[pos] == '*') pos++
+            val nameEnd = pos
             skipSpaces()
+            // `\Delta H` reads ΔH, but `\alpha + \beta` keeps the space the teacher put before the operator.
+            val spacedBeforeOperator = pos > nameEnd && src.getOrNull(pos)?.let { it in SPACED_OPERATORS } == true
 
             return when (name) {
-                "frac", "dfrac", "tfrac", "cfrac" -> {
+                in FRACTIONS -> {
                     val numerator = readArgument()
                     val denominator = readArgument()
                     "${wrap(numerator)}/${wrap(denominator)}"
@@ -206,7 +228,7 @@ object LatexPlainText {
                     .joinToString("")
                 in FUNCTIONS -> if (startsWord()) "$name " else name
                 in OPERATORS -> " ${OPERATORS.getValue(name)} "
-                in SYMBOLS -> SYMBOLS.getValue(name)
+                in SYMBOLS -> SYMBOLS.getValue(name) + if (spacedBeforeOperator) " " else ""
                 in SPACES -> " "
                 in INVISIBLE -> ""
                 in CONTENT -> readArgument()
@@ -218,9 +240,22 @@ object LatexPlainText {
                     readArgument()
                     readArgument()
                 }
-                "phantom" -> {
+                "phantom", "hphantom" -> {
                     readArgument()
                     " "
+                }
+                "vphantom" -> {
+                    readArgument()
+                    ""
+                }
+                "tag" -> " (${readArgument().trim()})"
+                "pmod" -> " (mod ${readArgument().trim()})"
+                // A reaction condition rides on the arrow: A →[Δ] B.
+                "xrightarrow", "xleftarrow" -> {
+                    val below = readOptional().orEmpty()
+                    val label = listOf(readArgument().trim(), below).filter { it.isNotEmpty() }.joinToString(", ")
+                    val arrow = if (name == "xrightarrow") "→" else "←"
+                    if (label.isEmpty()) " $arrow " else " $arrow[$label] "
                 }
                 // Guessing would show a different formula; the source at least shows the one the teacher wrote.
                 else -> error("Unknown command \\$name")
@@ -232,10 +267,15 @@ object LatexPlainText {
             if (pos >= src.length) return false
             if (src[pos].isLetterOrDigit() || src[pos] == '{') return true
             if (src[pos] != '\\') return false
+            val next = commandAhead()
+            return next.isNotEmpty() && next != "left" && next != "right" && next !in INVISIBLE
+        }
+
+        /** The name of the command that starts at [pos], without reading it. */
+        private fun commandAhead(): String {
             var end = pos + 1
             while (end < src.length && isCommandLetter(src[end])) end++
-            val next = src.substring(pos + 1, end)
-            return next.isNotEmpty() && next != "left" && next != "right" && next !in INVISIBLE
+            return src.substring(pos + 1, end)
         }
 
         /** Matrix-like environments, one line: cells by a space, rows by "; ". */
@@ -464,8 +504,11 @@ object LatexPlainText {
     private const val OVER = '\uE001'
     private const val CHOOSE = '\uE002'
 
-    /** What may follow a term and still leave it one: x′, 30°, n!. */
-    private const val TERM_MARKS = "′°!"
+    /** What may follow a term and still leave it one: x′, 30°, n!, and a degree still waiting for [tidy]. */
+    private const val TERM_MARKS = "′°!$CIRC"
+
+    /** Raw operators a symbol command keeps its space before. */
+    private const val SPACED_OPERATORS = "=+-<>/*:"
     private const val ROOT_SIGNS = "√∛∜"
     private const val OPENERS = "([{"
     private const val CLOSERS = ")]}"
@@ -491,6 +534,10 @@ object LatexPlainText {
         "lvert" to "|", "rvert" to "|", "lVert" to "‖", "rVert" to "‖",
         "varrho" to "ϱ", "varsigma" to "ς", "Upsilon" to "Υ", "aleph" to "ℵ",
         "bigcup" to "⋃", "bigcap" to "⋂", "bullet" to "•", "star" to "⋆", "square" to "□",
+        "textdegree" to "°", "lbrack" to "[", "rbrack" to "]", "nexists" to "∄", "lnot" to "¬",
+        "complement" to "∁", "checkmark" to "✓", "colon" to ":",
+        "dotsc" to "…", "dotsb" to "⋯", "dotsm" to "⋯", "dotsi" to "⋯",
+        "R" to "ℝ", "Reals" to "ℝ", "N" to "ℕ", "Z" to "ℤ", "Q" to "ℚ", "C" to "ℂ", "Complex" to "ℂ",
     )
 
     private val OPERATORS = mapOf(
@@ -509,15 +556,21 @@ object LatexPlainText {
         "lt" to "<", "gt" to ">", "leqq" to "≦", "geqq" to "≧", "nleq" to "≰", "ngeq" to "≱",
         "nless" to "≮", "ngtr" to "≯", "subsetneq" to "⊊", "nsubseteq" to "⊈", "mapsto" to "↦",
         "longleftarrow" to "⟵", "longleftrightarrow" to "⟷", "Longrightarrow" to "⟹", "Longleftarrow" to "⟸",
-        "Longleftrightarrow" to "⟺",
+        "Longleftrightarrow" to "⟺", "Uparrow" to "⇑", "Downarrow" to "⇓", "updownarrow" to "↕",
+        "leftrightharpoons" to "⇋", "triangleq" to "≜", "doteq" to "≐", "nparallel" to "∦",
+        "prec" to "≺", "succ" to "≻",
     )
+
+    private val FRACTIONS = setOf("frac", "dfrac", "tfrac", "cfrac")
 
     private val FUNCTIONS = setOf(
         "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh",
         "log", "ln", "lg", "exp", "lim", "max", "min", "sup", "inf", "det", "gcd", "deg", "dim", "arg",
     )
 
-    private val SPACES = setOf("quad", "qquad")
+    private val SPACES = setOf(
+        "quad", "qquad", "space", "enspace", "thinspace", "medspace", "thickspace", "nobreakspace", "newline",
+    )
 
     /** Environments whose arguments are layout, not content: `array[t]{cc}`, `alignat{2}`. */
     private val ARGUMENT_ENVIRONMENTS = setOf("array", "subarray", "alignat", "alignat*", "alignedat", "tabular")
@@ -527,6 +580,10 @@ object LatexPlainText {
         "displaystyle", "textstyle", "scriptstyle", "limits", "nolimits",
         "big", "Big", "bigg", "Bigg", "bigl", "bigr", "Bigl", "Bigr", "biggl", "biggr", "Biggl", "Biggr",
         "middle", "hline", "nonumber", "notag", "centering", "hfill", "mathstrut", "strut", "allowbreak",
+        "bigm", "Bigm", "biggm", "Biggm",
+        // Old font switches and sizes, `{\rm H_2O}`: they style what follows and read as nothing.
+        "rm", "bf", "it", "sf", "tt", "cal", "normalsize", "tiny", "scriptsize", "footnotesize", "small",
+        "large", "Large", "LARGE", "huge", "Huge",
     )
 
     /** Fonts and boxes: the reading is the argument itself. */
@@ -535,6 +592,7 @@ object LatexPlainText {
         "mathrm", "mathbf", "mathit", "mathsf", "mathtt", "mathcal", "mathscr", "mathfrak", "mathnormal",
         "boldsymbol", "bm", "pmb", "operatorname", "mbox", "hbox", "fbox", "boxed",
         "underbrace", "overbrace", "cancel", "bcancel", "xcancel", "ce", "pu",
+        "textsc", "textsl", "mathop", "mathbin", "mathrel", "mathord", "smash",
     )
 
     /** Commands whose first argument is a length or a colour, not content: `\color{red}`, `\hspace{1cm}`. */
@@ -544,6 +602,7 @@ object LatexPlainText {
         "vec" to "\u20D7", "overrightarrow" to "\u20D7", "hat" to "\u0302", "widehat" to "\u0302",
         "tilde" to "\u0303", "widetilde" to "\u0303", "dot" to "\u0307", "ddot" to "\u0308",
         "overline" to "\u0305", "bar" to "\u0305", "underline" to "\u0332",
+        "overleftarrow" to "\u20d6", "mathring" to "\u030a",
     )
 
     private val BLACKBOARD = mapOf('R' to 'ℝ', 'N' to 'ℕ', 'Z' to 'ℤ', 'Q' to 'ℚ', 'C' to 'ℂ', 'P' to 'ℙ')

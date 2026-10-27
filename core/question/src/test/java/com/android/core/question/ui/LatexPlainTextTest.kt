@@ -26,6 +26,39 @@ class LatexPlainTextTest {
     }
 
     @Test
+    fun `a fraction after a number or another fraction is not run together`() {
+        assertEquals("2 1/2", LatexPlainText.render("2\\frac{1}{2}"))
+        assertEquals("1/2 · 3/4", LatexPlainText.render("\\frac{1}{2}\\frac{3}{4}"))
+        assertEquals("1/2 · 3/4", LatexPlainText.render("\\frac{1}{2} \\frac{3}{4}"))
+        assertEquals("1/2 + 3/4", LatexPlainText.render("\\frac{1}{2} + \\frac{3}{4}"))
+        assertEquals("90°/2", LatexPlainText.render("\\frac{90\\circ}{2}"))
+    }
+
+    @Test
+    fun `a symbol keeps its space before an operator`() {
+        assertEquals("α + β = γ", LatexPlainText.render("\\alpha + \\beta = \\gamma"))
+        assertEquals("θ = 30°", LatexPlainText.render("\\theta = 30^\\circ"))
+        assertEquals("Δ = b² - 4ac", LatexPlainText.render("\\Delta = b^2 - 4ac"))
+        assertEquals("α=β", LatexPlainText.render("\\alpha=\\beta"))
+        assertEquals("πr²", LatexPlainText.render("\\pi r^2"))
+    }
+
+    @Test
+    fun `commonly typed commands read instead of falling back to the source`() {
+        assertEquals("x ∈ ℝ", LatexPlainText.render("x \\in \\R"))
+        assertEquals("x = 1 (1)", LatexPlainText.render("x = 1 \\tag{1}"))
+        assertEquals("H₂O", LatexPlainText.render("{\\rm H_2O}"))
+        assertEquals("x", LatexPlainText.render("\\Large x"))
+        assertEquals("A →[Δ] B", LatexPlainText.render("A \\xrightarrow{\\Delta} B"))
+        assertEquals("A → B", LatexPlainText.render("A \\xrightarrow{} B"))
+        assertEquals("a ≡ b (mod 3)", LatexPlainText.render("a \\equiv b \\pmod{3}"))
+        assertEquals("30°C", LatexPlainText.render("30\\textdegree C"))
+        assertEquals("[0, 1]", LatexPlainText.render("\\lbrack 0, 1 \\rbrack"))
+        assertEquals("a b", LatexPlainText.render("a\\space b"))
+        assertEquals("x", LatexPlainText.render("x\\vphantom{y}"))
+    }
+
+    @Test
     fun `a nested fraction keeps its grouping`() {
         assertEquals("(1/x)/√(x²+1)", LatexPlainText.render("\\frac{\\frac{1}{x}}{\\sqrt{x^{2}+1}}"))
     }
