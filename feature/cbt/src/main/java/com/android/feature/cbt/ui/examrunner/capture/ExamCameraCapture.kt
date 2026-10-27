@@ -57,6 +57,7 @@ fun ExamCameraCapture(active: Boolean, onFrameCaptured: (ByteArray) -> Unit) {
 
     DisposableEffect(lifecycleOwner) {
         var disposed = false
+        var bound: ImageCapture? = null
         val providerFuture = ProcessCameraProvider.getInstance(context)
         providerFuture.addListener({
             // The provider can arrive after the capture has stopped; binding then would hold the camera.
@@ -69,6 +70,7 @@ fun ExamCameraCapture(active: Boolean, onFrameCaptured: (ByteArray) -> Unit) {
                     .build()
                 provider.unbindAll()
                 provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_FRONT_CAMERA, capture)
+                bound = capture
                 imageCapture = capture
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to bind front camera for proctoring capture", e)
@@ -78,7 +80,8 @@ fun ExamCameraCapture(active: Boolean, onFrameCaptured: (ByteArray) -> Unit) {
         onDispose {
             disposed = true
             imageCapture = null
-            if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
+            // Only our own use case: the provider is shared, and the next screen may already have bound its camera.
+            bound?.let { capture -> runCatching { providerFuture.get().unbind(capture) } }
         }
     }
 

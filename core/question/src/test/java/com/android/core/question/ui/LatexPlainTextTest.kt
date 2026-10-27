@@ -20,6 +20,9 @@ class LatexPlainTextTest {
         assertEquals("√(x(x+1))", LatexPlainText.render("\\sqrt{x(x+1)}"))
         assertEquals("1/(x+1)²", LatexPlainText.render("\\frac{1}{(x+1)^2}"))
         assertEquals("1/(x+1)", LatexPlainText.render("\\frac{1}{(x+1)}"))
+        assertEquals("1/(2x)", LatexPlainText.render("\\frac{1}{2x}"))
+        assertEquals("a/(bc)", LatexPlainText.render("\\frac{a}{bc}"))
+        assertEquals("1/2,5", LatexPlainText.render("\\frac{1}{2,5}"))
     }
 
     @Test
@@ -65,6 +68,19 @@ class LatexPlainTextTest {
         assertEquals("sin θ", LatexPlainText.render("\\sin\\theta"))
         assertEquals("sin π/2", LatexPlainText.render("\\sin\\frac{\\pi}{2}"))
         assertEquals("cos √x", LatexPlainText.render("\\cos \\sqrt{x}"))
+        assertEquals("sin x", LatexPlainText.render("\\sin{x}"))
+        assertEquals("log x", LatexPlainText.render("\\log{x}"))
+    }
+
+    @Test
+    fun `layout commands drop their arguments and an unknown command shows the source`() {
+        assertEquals("a < b", LatexPlainText.render("a \\lt b"))
+        assertEquals("p ⟹ q", LatexPlainText.render("p \\Longrightarrow q"))
+        assertEquals("x", LatexPlainText.render("\\color{red}{x}"))
+        assertEquals("x", LatexPlainText.render("\\textcolor{red}{x}"))
+        assertEquals("x y", LatexPlainText.render("x\\hspace{1cm}y"))
+        assertEquals("x y", LatexPlainText.render("x\\hspace*{1cm}y"))
+        assertEquals("a \\foo b", LatexPlainText.render("a \\foo b"))
     }
 
     @Test
@@ -92,6 +108,9 @@ class LatexPlainTextTest {
         assertEquals("45°", LatexPlainText.render("45^\\circ"))
         assertEquals("60°", LatexPlainText.render("60\\circ"))
         assertEquals("f ∘ g", LatexPlainText.render("f \\circ g"))
+        assertEquals("25°C", LatexPlainText.render("25^{\\circ\\text{C}}"))
+        assertEquals("30°", LatexPlainText.render("30\\,^\\circ"))
+        assertEquals("T_∘", LatexPlainText.render("T_\\circ"))
     }
 
     @Test
@@ -123,6 +142,7 @@ class LatexPlainTextTest {
         assertEquals("P(A | B)", LatexPlainText.render("P(A | B)"))
         assertEquals("(|x| + 1)", LatexPlainText.render("( | x | + 1 )"))
         assertEquals("P(|X| > 1 | Y)", LatexPlainText.render("P(|X| > 1 | Y)"))
+        assertEquals("||x| - 1|", LatexPlainText.render("| |x| - 1 |"))
     }
 
     @Test
@@ -151,6 +171,14 @@ class LatexPlainTextTest {
             LatexPlainText.render("\\begin{cases} 1 & \\text{jika } x \\& y \\end{cases}"),
         )
         assertEquals("a = b; c = d", LatexPlainText.render("\\begin{align} a &= b \\\\[2pt] c &= d \\end{align}"))
+    }
+
+    @Test
+    fun `a comma typed before the condition is not doubled`() {
+        assertEquals(
+            "f(x)={x², x ≥ 0; -x, x < 0}",
+            LatexPlainText.render("f(x)=\\begin{cases} x^2, & x \\geq 0 \\\\ -x, & x < 0 \\end{cases}"),
+        )
     }
 
     @Test

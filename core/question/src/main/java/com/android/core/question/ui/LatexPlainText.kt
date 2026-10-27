@@ -11,12 +11,12 @@ object LatexPlainText {
         val source = latex.trim()
         if (source.isEmpty()) return source
 
-        val text = try {
-            Parser(source).parseAll()
+        // Tidying sits inside the guard too: render runs during composition, where a throw closes the exam.
+        return try {
+            tidy(Parser(source).parseAll()).ifEmpty { source }
         } catch (_: RuntimeException) {
-            return source
+            source
         }
-        return tidy(text).ifEmpty { source }
     }
 
     /** `\circ` after a number is a degree sign, anywhere else composition: only the text around it can tell. */
@@ -45,7 +45,7 @@ object LatexPlainText {
                 }
                 else -> {
                     val bar = bars[index]
-                    if (char in CLOSERS || bar == Bar.CLOSE) dropTrailingSpace()
+                    if (char in CLOSERS || char == '°' || bar == Bar.CLOSE) dropTrailingSpace()
                     out.append(char)
                     afterOpeningBar = bar == Bar.OPEN
                 }
@@ -57,22 +57,24 @@ object LatexPlainText {
     private enum class Bar { OPEN, CLOSE, SEPARATOR }
 
     /**
-     * Bars pair up within one bracket level, `|a| + |b|`. An odd count holds a separator, the bar that stands
-     * apart: `{x | x > 0}`, `P(|X| > 1 | Y)`.
+     * Bars pair up within one bracket level, nested ones too: `| |x| - 1 |`. A bar that touches what follows
+     * opens, one that touches what precedes closes; one left without a partner separates, `{x | x > 0}`.
      */
     private fun barRoles(text: String, bar: Char): Map<Int, Bar> {
         val roles = HashMap<Int, Bar>()
-        fun standsApart(at: Int): Boolean {
-            val before = text.getOrNull(at - 1)
-            val after = text.getOrNull(at + 1)
-            return (before == null || before.isWhitespace() || before in OPENERS) &&
-                (after == null || after.isWhitespace() || after in CLOSERS)
-        }
         fun settle(bars: List<Int>) {
-            val paired = if (bars.size % 2 == 0) bars else bars.filterNot(::standsApart)
-            bars.forEach { roles[it] = Bar.SEPARATOR }
-            if (paired.size % 2 == 1) return
-            paired.forEachIndexed { i, at -> roles[at] = if (i % 2 == 0) Bar.OPEN else Bar.CLOSE }
+            val open = ArrayList<Int>()
+            for (at in bars) {
+                val touchesBefore = text.getOrNull(at - 1)?.let { !it.isWhitespace() && it !in OPENERS } ?: false
+                val touchesAfter = text.getOrNull(at + 1)?.let { !it.isWhitespace() && it !in CLOSERS } ?: false
+                if (open.isNotEmpty() && (touchesBefore || !touchesAfter)) {
+                    roles[open.removeAt(open.lastIndex)] = Bar.OPEN
+                    roles[at] = Bar.CLOSE
+                } else {
+                    open += at
+                }
+            }
+            open.forEach { roles[it] = Bar.SEPARATOR }
         }
         val levels = mutableListOf(mutableListOf<Int>())
         text.forEachIndexed { index, char ->
@@ -168,6 +170,8 @@ object LatexPlainText {
             val start = pos
             while (pos < src.length && isCommandLetter(src[pos])) pos++
             val name = src.substring(start, pos)
+            // The starred `\hspace*` or `\operatorname*` reads like the plain one.
+            if ((name in CONTENT || name in LAYOUT) && pos < src.length && src[pos] == '*') pos++
             skipSpaces()
 
             return when (name) {
@@ -205,14 +209,28 @@ object LatexPlainText {
                 in SYMBOLS -> SYMBOLS.getValue(name)
                 in SPACES -> " "
                 in INVISIBLE -> ""
-                else -> if (pos < src.length && src[pos] == '{') readArgument() else ""
+                in CONTENT -> readArgument()
+                in LAYOUT -> {
+                    readRaw()
+                    if (name == "textcolor") readArgument() else " "
+                }
+                "overset", "underset", "stackrel" -> {
+                    readArgument()
+                    readArgument()
+                }
+                "phantom" -> {
+                    readArgument()
+                    " "
+                }
+                // Guessing would show a different formula; the source at least shows the one the teacher wrote.
+                else -> error("Unknown command \\$name")
             }
         }
 
-        /** Whether a function name needs a space before what follows: `sin x`, `sin θ`, `sin π/2`, but `sin(x)`. */
+        /** Whether a function name needs a space before what follows: `sin x`, `sin{x}`, `sin π/2`, but `sin(x)`. */
         private fun startsWord(): Boolean {
             if (pos >= src.length) return false
-            if (src[pos].isLetterOrDigit()) return true
+            if (src[pos].isLetterOrDigit() || src[pos] == '{') return true
             if (src[pos] != '\\') return false
             var end = pos + 1
             while (end < src.length && isCommandLetter(src[end])) end++
@@ -251,13 +269,19 @@ object LatexPlainText {
             }
             rows += cells
 
-            val cellSeparator = if (name == "cases") ", " else " "
             val text = rows
-                .map { row -> row.filter { it.isNotEmpty() }.joinToString(cellSeparator) }
+                .map { row -> joinCells(row.filter { it.isNotEmpty() }, cases = name == "cases") }
                 .filter { it.isNotBlank() }
                 .joinToString("; ")
             val (open, close) = DELIMITERS[name] ?: ("" to "")
             return "$open$text$close"
+        }
+
+        /** A `cases` row reads "value, condition"; teachers often type that comma themselves: `x^2, & x \geq 0`. */
+        private fun joinCells(cells: List<String>, cases: Boolean): String {
+            if (!cases) return cells.joinToString(" ")
+            return cells.dropLast(1).joinToString("") { "${it.trimEnd().removeSuffix(",").trimEnd()}, " } +
+                cells.lastOrNull().orEmpty()
         }
 
         private fun readArgument(): String {
@@ -317,10 +341,14 @@ object LatexPlainText {
     }
 
     private fun script(body: String, superscript: Boolean): String {
-        val text = body.trim()
-        if (text.isEmpty()) return ""
-        if (superscript && (text == CIRC.toString() || text == "°")) return "°"
-        if (superscript && text.all { it == '′' }) return text
+        val trimmed = body.trim()
+        if (trimmed.isEmpty()) return ""
+        // A raised circle is a degree, also before a unit: `25^{\circ\text{C}}` reads 25°C.
+        if (superscript && (trimmed[0] == CIRC || trimmed[0] == '°')) return "°" + trimmed.drop(1).trim()
+        if (superscript && trimmed.all { it == '′' }) return trimmed
+        val text = trimmed.mapIndexed { i, char ->
+            if (char != CIRC) char else if (trimmed.take(i).trimEnd().lastOrNull()?.isDigit() == true) '°' else '∘'
+        }.joinToString("")
 
         val (source, target) = if (superscript) SUPERSCRIPT else SUBSCRIPT
         val mapped = text.filterNot { it.isWhitespace() }
@@ -364,7 +392,10 @@ object LatexPlainText {
     /** The reading taught in school, C(n, k). */
     private fun binomial(n: String, k: String): String = "C(${n.trim()}, ${k.trim()})"
 
-    /** Parentheses unless the part is one term: x², √(x+1), (a+b)², but not a+b, 2(x+1) or (x+1)(x-1). */
+    /**
+     * Parentheses unless the part is one term: x², 2,5, √(x+1), (a+b)². A product is not one: 1/2x reads as
+     * (1/2)·x, so it is 1/(2x), likewise 1/(2(x+1)) and 1/((x+1)(x-1)).
+     */
     private fun wrap(part: String): String {
         val text = part.trim()
         return if (isOneTerm(text)) text else "($text)"
@@ -372,10 +403,23 @@ object LatexPlainText {
 
     private fun isOneTerm(text: String): Boolean {
         if (text.length <= 1) return true
-        val start = text.indexOfFirst { it !in ROOT_SIGNS && it !in SUPERSCRIPT.second }
-        if (start < 0 || text[start] !in OPENERS) return text.all(::isAtomic)
-        val close = closingOf(text, start) ?: return false
-        return text.substring(close + 1).all { it in SUPERSCRIPT.second || it in SUBSCRIPT.second || it == '′' }
+        var at = 0
+        while (at < text.length && (text[at] in ROOT_SIGNS || text[at] in SUPERSCRIPT.second)) at++
+        if (at == text.length) return true
+        at = when {
+            text[at] in OPENERS -> (closingOf(text, at) ?: return false) + 1
+            text[at].isDigit() -> {
+                var end = at
+                while (end < text.length && (text[end].isDigit() || text[end] == '.' || text[end] == ',')) end++
+                end
+            }
+            text[at].isLetter() -> at + 1
+            else -> return false
+        }
+        return text.substring(at).all {
+            it in SUPERSCRIPT.second || it in SUBSCRIPT.second || it in TERM_MARKS ||
+                Character.getType(it) == Character.NON_SPACING_MARK.toInt()
+        }
     }
 
     private fun closingOf(text: String, open: Int): Int? {
@@ -411,10 +455,6 @@ object LatexPlainText {
     /** LaTeX names commands in ASCII only: `2\timesπ` is `\times` then π. */
     private fun isCommandLetter(char: Char): Boolean = char in 'a'..'z' || char in 'A'..'Z'
 
-    private fun isAtomic(char: Char): Boolean =
-        char.isLetterOrDigit() || char in ATOMIC_MARKS || char in SUPERSCRIPT.second || char in SUBSCRIPT.second ||
-            Character.getType(char) == Character.NON_SPACING_MARK.toInt()
-
     private const val MAX_DEPTH = 64
 
     /** `\circ` until [tidy] knows what precedes it: a degree after a number, composition otherwise. */
@@ -424,7 +464,8 @@ object LatexPlainText {
     private const val OVER = '\uE001'
     private const val CHOOSE = '\uE002'
 
-    private const val ATOMIC_MARKS = ".,°′√∛∜!"
+    /** What may follow a term and still leave it one: x′, 30°, n!. */
+    private const val TERM_MARKS = "′°!"
     private const val ROOT_SIGNS = "√∛∜"
     private const val OPENERS = "([{"
     private const val CLOSERS = ")]}"
@@ -448,6 +489,8 @@ object LatexPlainText {
         "langle" to "⟨", "rangle" to "⟩", "lfloor" to "⌊", "rfloor" to "⌋", "lceil" to "⌈", "rceil" to "⌉",
         "lbrace" to "{", "rbrace" to "}", "vert" to "|", "Vert" to "‖", "backslash" to "\\",
         "lvert" to "|", "rvert" to "|", "lVert" to "‖", "rVert" to "‖",
+        "varrho" to "ϱ", "varsigma" to "ς", "Upsilon" to "Υ", "aleph" to "ℵ",
+        "bigcup" to "⋃", "bigcap" to "⋂", "bullet" to "•", "star" to "⋆", "square" to "□",
     )
 
     private val OPERATORS = mapOf(
@@ -463,6 +506,10 @@ object LatexPlainText {
         "supseteq" to "⊇", "cup" to "∪", "cap" to "∩", "setminus" to "∖",
         "land" to "∧", "wedge" to "∧", "lor" to "∨", "vee" to "∨", "oplus" to "⊕", "otimes" to "⊗",
         "therefore" to "∴", "because" to "∵", "mod" to "mod", "bmod" to "mod",
+        "lt" to "<", "gt" to ">", "leqq" to "≦", "geqq" to "≧", "nleq" to "≰", "ngeq" to "≱",
+        "nless" to "≮", "ngtr" to "≯", "subsetneq" to "⊊", "nsubseteq" to "⊈", "mapsto" to "↦",
+        "longleftarrow" to "⟵", "longleftrightarrow" to "⟷", "Longrightarrow" to "⟹", "Longleftarrow" to "⟸",
+        "Longleftrightarrow" to "⟺",
     )
 
     private val FUNCTIONS = setOf(
@@ -479,7 +526,19 @@ object LatexPlainText {
     private val INVISIBLE = setOf(
         "displaystyle", "textstyle", "scriptstyle", "limits", "nolimits",
         "big", "Big", "bigg", "Bigg", "bigl", "bigr", "Bigl", "Bigr", "biggl", "biggr", "Biggl", "Biggr",
+        "middle", "hline", "nonumber", "notag", "centering", "hfill", "mathstrut", "strut", "allowbreak",
     )
+
+    /** Fonts and boxes: the reading is the argument itself. */
+    private val CONTENT = setOf(
+        "text", "textrm", "textbf", "textit", "textsf", "texttt", "textup", "textnormal", "emph",
+        "mathrm", "mathbf", "mathit", "mathsf", "mathtt", "mathcal", "mathscr", "mathfrak", "mathnormal",
+        "boldsymbol", "bm", "pmb", "operatorname", "mbox", "hbox", "fbox", "boxed",
+        "underbrace", "overbrace", "cancel", "bcancel", "xcancel", "ce", "pu",
+    )
+
+    /** Commands whose first argument is a length or a colour, not content: `\color{red}`, `\hspace{1cm}`. */
+    private val LAYOUT = setOf("color", "textcolor", "hspace", "vspace", "label")
 
     private val ACCENTS = mapOf(
         "vec" to "\u20D7", "overrightarrow" to "\u20D7", "hat" to "\u0302", "widehat" to "\u0302",

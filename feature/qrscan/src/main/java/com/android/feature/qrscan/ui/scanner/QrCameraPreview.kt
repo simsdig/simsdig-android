@@ -5,6 +5,7 @@ import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.gestures.detectTransformGestures
@@ -62,6 +63,7 @@ internal fun QrCameraPreview(
 
     DisposableEffect(lifecycleOwner) {
         var disposed = false
+        var bound: Array<UseCase> = emptyArray()
         val providerFuture = ProcessCameraProvider.getInstance(context)
 
         providerFuture.addListener({
@@ -93,9 +95,10 @@ internal fun QrCameraPreview(
                     CameraSelector.DEFAULT_BACK_CAMERA,
                     preview,
                     analysis,
-                ).also { bound ->
-                    onFlashAvailableState.value(bound.cameraInfo.hasFlashUnit())
-                    bound.cameraInfo.zoomState.value?.let {
+                ).also { started ->
+                    bound = arrayOf(preview, analysis)
+                    onFlashAvailableState.value(started.cameraInfo.hasFlashUnit())
+                    started.cameraInfo.zoomState.value?.let {
                         zoom.onRangeChanged(it.minZoomRatio, it.maxZoomRatio)
                     }
                 }
@@ -107,7 +110,8 @@ internal fun QrCameraPreview(
         onDispose {
             disposed = true
             camera = null
-            if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
+            // Only our own use cases: the provider is shared, and the next screen may already have bound its camera.
+            if (bound.isNotEmpty()) runCatching { providerFuture.get().unbind(*bound) }
         }
     }
 
