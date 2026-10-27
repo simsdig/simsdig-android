@@ -31,6 +31,7 @@ import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.text.HtmlCompat
 import coil3.compose.SubcomposeAsyncImage
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.DividerLight
@@ -74,8 +75,12 @@ fun QuestionRichText(
 
 // fromHtml rejects nested paragraph styles (a centred <p> inside a centred <div>) with "Paragraph overlap
 // not allowed"; thrown in composition it closes the exam, so such a question shows unstyled (SG-325).
+// HtmlCompat keeps its line breaks and every entity; the tag strip is the last resort.
 private fun styledOrPlain(html: String): AnnotatedString =
     runCatching { AnnotatedString.fromHtml(html) }
+        .recoverCatching {
+            AnnotatedString(HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim())
+        }
         .getOrElse { AnnotatedString(QuestionRichContent.plainText(html)) }
 
 @Composable

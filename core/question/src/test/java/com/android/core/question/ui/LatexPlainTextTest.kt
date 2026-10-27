@@ -32,6 +32,9 @@ class LatexPlainTextTest {
         assertEquals("1/2 · 3/4", LatexPlainText.render("\\frac{1}{2} \\frac{3}{4}"))
         assertEquals("1/2 + 3/4", LatexPlainText.render("\\frac{1}{2} + \\frac{3}{4}"))
         assertEquals("90°/2", LatexPlainText.render("\\frac{90\\circ}{2}"))
+        assertEquals("√2 · 1/2", LatexPlainText.render("\\sqrt{2}\\frac{1}{2}"))
+        assertEquals("2 · x/3", LatexPlainText.render("2\\frac{x}{3}"))
+        assertEquals("x = 3 1/4", LatexPlainText.render("x = 3\\frac{1}{4}"))
     }
 
     @Test
@@ -56,6 +59,20 @@ class LatexPlainTextTest {
         assertEquals("[0, 1]", LatexPlainText.render("\\lbrack 0, 1 \\rbrack"))
         assertEquals("a b", LatexPlainText.render("a\\space b"))
         assertEquals("x", LatexPlainText.render("x\\vphantom{y}"))
+        assertEquals(
+            "A⃡B⃡ ∥ C⃡D⃡",
+            LatexPlainText.render("\\overleftrightarrow{AB} \\parallel \\overleftrightarrow{CD}"),
+        )
+        assertEquals("coth x", LatexPlainText.render("\\coth x"))
+        assertEquals("ker f", LatexPlainText.render("\\ker f"))
+        assertEquals("a → b", LatexPlainText.render("a \\rarr b"))
+        assertEquals("A†", LatexPlainText.render("A\\dagger"))
+    }
+
+    @Test
+    fun `a math letter pasted from Word keeps both of its chars`() {
+        assertEquals("\uD835\uDC05\u20D7", LatexPlainText.render("\\vec{\uD835\uDC05}"))
+        assertEquals("\uD835\uDC05\u20D7", LatexPlainText.render("\\vec \uD835\uDC05"))
     }
 
     @Test
@@ -106,14 +123,17 @@ class LatexPlainTextTest {
     }
 
     @Test
-    fun `layout commands drop their arguments and an unknown command shows the source`() {
+    fun `layout commands drop their arguments and an unknown command only its name`() {
         assertEquals("a < b", LatexPlainText.render("a \\lt b"))
         assertEquals("p ⟹ q", LatexPlainText.render("p \\Longrightarrow q"))
         assertEquals("x", LatexPlainText.render("\\color{red}{x}"))
         assertEquals("x", LatexPlainText.render("\\textcolor{red}{x}"))
         assertEquals("x y", LatexPlainText.render("x\\hspace{1cm}y"))
         assertEquals("x y", LatexPlainText.render("x\\hspace*{1cm}y"))
-        assertEquals("a \\foo b", LatexPlainText.render("a \\foo b"))
+        assertEquals("a b", LatexPlainText.render("a \\foo b"))
+        assertEquals("AB", LatexPlainText.render("\\foo{AB}"))
+        assertEquals("x", LatexPlainText.render("\\colorbox{yellow}{x}"))
+        assertEquals("\\foo", LatexPlainText.render("\\foo"))
     }
 
     @Test
@@ -176,6 +196,8 @@ class LatexPlainTextTest {
         assertEquals("(|x| + 1)", LatexPlainText.render("( | x | + 1 )"))
         assertEquals("P(|X| > 1 | Y)", LatexPlainText.render("P(|X| > 1 | Y)"))
         assertEquals("||x| - 1|", LatexPlainText.render("| |x| - 1 |"))
+        assertEquals("{x | x ∈ ℕ, x | 12}", LatexPlainText.render("\\{x | x \\in \\mathbb{N}, x | 12\\}"))
+        assertEquals("a | b dan b | c", LatexPlainText.render("a | b \\text{ dan } b | c"))
     }
 
     @Test
@@ -280,6 +302,7 @@ class LatexPlainTextTest {
             "[".repeat(20_000) + "]",
             "\\begin{matrix} a \\\\ [".repeat(5_000),
             "\\begin{".repeat(20_000),
+            "\\\\[".repeat(20_000) + "]".repeat(20_000),
         )
 
         inputs.forEach { latex -> assertTrue(LatexPlainText.render(latex).isNotBlank()) }

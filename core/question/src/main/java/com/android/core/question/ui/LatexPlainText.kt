@@ -1,8 +1,8 @@
 package com.android.core.question.ui
 
 /**
- * Reads a formula's LaTeX as one line of plain Unicode text. Never throws: what it cannot read comes
- * back as the source. Parsed by hand, not with regexes: Android compiles a pattern with ICU, which
+ * Reads a formula's LaTeX as one line of plain Unicode text. Never throws: an unknown command is dropped
+ * and its argument read as text, and what cannot be parsed at all comes back as the source. Parsed by hand, not with regexes: Android compiles a pattern with ICU, which
  * rejects some the JVM accepts, so a unit test cannot catch one that crashes on a phone (SG-325).
  */
 object LatexPlainText {
@@ -59,15 +59,24 @@ object LatexPlainText {
     /**
      * Bars pair up within one bracket level, nested ones too: `| |x| - 1 |`. A bar that touches what follows
      * opens, one that touches what precedes closes; one left without a partner separates, `{x | x > 0}`.
+     * A bar with space on both sides closes only before an operator or the end, `| a | + | b |`: before a
+     * term it separates, `{x | x ∈ ℕ, x | 12}`.
      */
     private fun barRoles(text: String, bar: Char): Map<Int, Bar> {
         val roles = HashMap<Int, Bar>()
+        fun beforeTerm(at: Int): Boolean {
+            var next = at + 1
+            while (next < text.length && text[next].isWhitespace()) next++
+            return text.getOrNull(next)?.isLetterOrDigit() == true
+        }
         fun settle(bars: List<Int>) {
             val open = ArrayList<Int>()
             for (at in bars) {
                 val touchesBefore = text.getOrNull(at - 1)?.let { !it.isWhitespace() && it !in OPENERS } ?: false
                 val touchesAfter = text.getOrNull(at + 1)?.let { !it.isWhitespace() && it !in CLOSERS } ?: false
-                if (open.isNotEmpty() && (touchesBefore || !touchesAfter)) {
+                val spacedAround = text.getOrNull(at - 1)?.isWhitespace() == true &&
+                    text.getOrNull(at + 1)?.isWhitespace() == true
+                if (open.isNotEmpty() && (touchesBefore || !touchesAfter) && !(spacedAround && beforeTerm(at))) {
                     roles[open.removeAt(open.lastIndex)] = Bar.OPEN
                     roles[at] = Bar.CLOSE
                 } else {
@@ -126,7 +135,9 @@ object LatexPlainText {
                                     out.append(" · ")
                                 }
                                 // A mixed number, 2½: run together it would read as 21/2.
-                                out.lastOrNull()?.isDigit() == true -> out.append(' ')
+                                isMixedNumber(out, text) -> out.append(' ')
+                                // Any other digit multiplies it: √2 · 1/2, not √2 1/2 or √21/2.
+                                out.lastOrNull()?.isDigit() == true -> out.append(" · ")
                             }
                             out.append(text)
                             fractionEnd = out.length
@@ -224,8 +235,7 @@ object LatexPlainText {
                 "circ" -> CIRC.toString()
                 "not" -> negate(readArgument())
                 "mathbb" -> readArgument().map { BLACKBOARD[it] ?: it }.joinToString("")
-                in ACCENTS -> readArgument().map { if (it.isWhitespace()) "$it" else "$it${ACCENTS.getValue(name)}" }
-                    .joinToString("")
+                in ACCENTS -> accent(readArgument(), ACCENTS.getValue(name))
                 in FUNCTIONS -> if (startsWord()) "$name " else name
                 in OPERATORS -> " ${OPERATORS.getValue(name)} "
                 in SYMBOLS -> SYMBOLS.getValue(name) + if (spacedBeforeOperator) " " else ""
@@ -257,8 +267,8 @@ object LatexPlainText {
                     val arrow = if (name == "xrightarrow") "→" else "←"
                     if (label.isEmpty()) " $arrow " else " $arrow[$label] "
                 }
-                // Guessing would show a different formula; the source at least shows the one the teacher wrote.
-                else -> error("Unknown command \\$name")
+                // Mostly a decoration such as `\overleftrightarrow{AB}`: its argument, read next as a group, is the content.
+                else -> ""
             }
         }
 
@@ -334,7 +344,11 @@ object LatexPlainText {
                 }
                 '\\' -> command()
                 '}' -> ""
-                else -> src[pos++].toString()
+                else -> {
+                    // A whole code point: a math letter pasted from Word, 𝐅, is two chars.
+                    val end = pos + Character.charCount(src.codePointAt(pos))
+                    src.substring(pos, end).also { pos = end }
+                }
             }
         }
 
@@ -364,7 +378,8 @@ object LatexPlainText {
             while (start < src.length && src[start].isWhitespace()) start++
             if (start >= src.length || src[start] != '[') return
             val close = partners[start]
-            if (close < 0 || !isLength(src.substring(start + 1, close))) return
+            // A spacing is a few chars; copying a longer bracket would make nested ones after `\\` quadratic.
+            if (close < 0 || close - start > MAX_ROW_SPACING || !isLength(src.substring(start + 1, close))) return
             pos = close + 1
         }
 
@@ -396,7 +411,7 @@ object LatexPlainText {
         if (mapped.all { it != null }) return mapped.joinToString("")
 
         val marker = if (superscript) '^' else '_'
-        return if (text.length == 1) "$marker$text" else "$marker($text)"
+        return if (text.codePointCount(0, text.length) == 1) "$marker$text" else "$marker($text)"
     }
 
     private fun root(index: String?): String = when (val degree = index?.trim().orEmpty()) {
@@ -427,6 +442,27 @@ object LatexPlainText {
         val left = group.substring(0, at)
         val right = group.substring(at + 1).filterNot { it == OVER || it == CHOOSE }
         return if (group[at] == OVER) "${wrap(left)}/${wrap(right)}" else binomial(left, right)
+    }
+
+    /** Digits over digits after a number that stands alone: `2\frac{1}{2}`, but not `\sqrt{2}\frac{1}{2}`. */
+    private fun isMixedNumber(out: CharSequence, fraction: String): Boolean {
+        if (!fraction.all { it.isDigit() || it == '/' }) return false
+        var start = out.length
+        while (start > 0 && out[start - 1].isDigit()) start--
+        if (start == out.length) return false
+        val before = out.getOrNull(start - 1) ?: return true
+        return before.isWhitespace() || before in OPENERS || before in SPACED_OPERATORS
+    }
+
+    /** By code point: between the two chars of 𝐅 the mark would split it into two broken halves. */
+    private fun accent(text: String, mark: String): String = buildString {
+        var at = 0
+        while (at < text.length) {
+            val codePoint = text.codePointAt(at)
+            appendCodePoint(codePoint)
+            if (!Character.isWhitespace(codePoint)) append(mark)
+            at += Character.charCount(codePoint)
+        }
     }
 
     /** The reading taught in school, C(n, k). */
@@ -496,6 +532,7 @@ object LatexPlainText {
     private fun isCommandLetter(char: Char): Boolean = char in 'a'..'z' || char in 'A'..'Z'
 
     private const val MAX_DEPTH = 64
+    private const val MAX_ROW_SPACING = 16
 
     /** `\circ` until [tidy] knows what precedes it: a degree after a number, composition otherwise. */
     private const val CIRC = '\uE000'
@@ -538,6 +575,10 @@ object LatexPlainText {
         "complement" to "∁", "checkmark" to "✓", "colon" to ":",
         "dotsc" to "…", "dotsb" to "⋯", "dotsm" to "⋯", "dotsi" to "⋯",
         "R" to "ℝ", "Reals" to "ℝ", "N" to "ℕ", "Z" to "ℤ", "Q" to "ℚ", "C" to "ℂ", "Complex" to "ℂ",
+        "dagger" to "†", "ddagger" to "‡", "iiint" to "∭", "infin" to "∞", "empty" to "∅",
+        "Alpha" to "Α", "Beta" to "Β", "Epsilon" to "Ε", "Zeta" to "Ζ", "Eta" to "Η", "Iota" to "Ι",
+        "Kappa" to "Κ", "Mu" to "Μ", "Nu" to "Ν", "Omicron" to "Ο", "omicron" to "ο", "Rho" to "Ρ",
+        "Tau" to "Τ", "Chi" to "Χ",
     )
 
     private val OPERATORS = mapOf(
@@ -558,7 +599,10 @@ object LatexPlainText {
         "longleftarrow" to "⟵", "longleftrightarrow" to "⟷", "Longrightarrow" to "⟹", "Longleftarrow" to "⟸",
         "Longleftrightarrow" to "⟺", "Uparrow" to "⇑", "Downarrow" to "⇓", "updownarrow" to "↕",
         "leftrightharpoons" to "⇋", "triangleq" to "≜", "doteq" to "≐", "nparallel" to "∦",
-        "prec" to "≺", "succ" to "≻",
+        "prec" to "≺", "succ" to "≻", "odot" to "⊙", "nmid" to "∤", "nsim" to "≁", "ncong" to "≇",
+        "lesssim" to "≲", "gtrsim" to "≳", "sdot" to "⋅", "plusmn" to "±", "isin" to "∈",
+        "rarr" to "→", "larr" to "←", "harr" to "↔", "uarr" to "↑", "darr" to "↓",
+        "Rarr" to "⇒", "Larr" to "⇐", "Harr" to "⇔", "rArr" to "⇒", "lArr" to "⇐", "hArr" to "⇔",
     )
 
     private val FRACTIONS = setOf("frac", "dfrac", "tfrac", "cfrac")
@@ -566,6 +610,7 @@ object LatexPlainText {
     private val FUNCTIONS = setOf(
         "sin", "cos", "tan", "cot", "sec", "csc", "arcsin", "arccos", "arctan", "sinh", "cosh", "tanh",
         "log", "ln", "lg", "exp", "lim", "max", "min", "sup", "inf", "det", "gcd", "deg", "dim", "arg",
+        "coth", "sech", "csch", "arccot", "arcsec", "arccsc", "limsup", "liminf", "Pr", "ker", "hom",
     )
 
     private val SPACES = setOf(
@@ -596,13 +641,14 @@ object LatexPlainText {
     )
 
     /** Commands whose first argument is a length or a colour, not content: `\color{red}`, `\hspace{1cm}`. */
-    private val LAYOUT = setOf("color", "textcolor", "hspace", "vspace", "label")
+    private val LAYOUT = setOf("color", "textcolor", "colorbox", "hspace", "vspace", "label")
 
     private val ACCENTS = mapOf(
         "vec" to "\u20D7", "overrightarrow" to "\u20D7", "hat" to "\u0302", "widehat" to "\u0302",
         "tilde" to "\u0303", "widetilde" to "\u0303", "dot" to "\u0307", "ddot" to "\u0308",
         "overline" to "\u0305", "bar" to "\u0305", "underline" to "\u0332",
-        "overleftarrow" to "\u20d6", "mathring" to "\u030a",
+        "overleftarrow" to "\u20d6", "overleftrightarrow" to "\u20e1", "mathring" to "\u030a",
+        "check" to "\u030c", "breve" to "\u0306", "acute" to "\u0301", "grave" to "\u0300",
     )
 
     private val BLACKBOARD = mapOf('R' to 'ℝ', 'N' to 'ℕ', 'Z' to 'ℤ', 'Q' to 'ℚ', 'C' to 'ℂ', 'P' to 'ℙ')
