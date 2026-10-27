@@ -5,6 +5,7 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
@@ -323,26 +324,34 @@ private fun BoxScope.CameraViewfinder(camera: CameraCapture) {
     val lensFacing = camera.lensFacing
 
     DisposableEffect(lensFacing, lifecycleOwner) {
+        var disposed = false
+        var bound: Array<UseCase> = emptyArray()
         val providerFuture = ProcessCameraProvider.getInstance(context)
         val mainExecutor = ContextCompat.getMainExecutor(context)
         camera.cacheDir = context.cacheDir
         camera.executor = mainExecutor
         providerFuture.addListener({
-            val provider = providerFuture.get()
-            val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
-            val capture = ImageCapture.Builder()
-                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                .build()
-            val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+            // The provider can arrive after the sheet has closed; binding then would hold the camera.
+            if (disposed) return@addListener
             runCatching {
+                // get() rethrows a failed CameraX start (a phone with a broken camera list): no photo, not a crash.
+                val provider = providerFuture.get()
+                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                val capture = ImageCapture.Builder()
+                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                    .build()
+                val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
                 provider.unbindAll()
                 provider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
+                bound = arrayOf(preview, capture)
                 camera.imageCapture = capture
             }.onFailure { e -> Log.w("PhotoCaptureSheet", "Camera bind failed for lens $lensFacing", e) }
         }, mainExecutor)
         onDispose {
+            disposed = true
             camera.imageCapture = null
-            runCatching { providerFuture.get().unbindAll() }
+            // Only our own use cases: the provider is shared, and the next screen may already have bound its camera.
+            if (bound.isNotEmpty()) runCatching { providerFuture.get().unbind(*bound) }
         }
     }
 
