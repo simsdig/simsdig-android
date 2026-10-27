@@ -1,6 +1,7 @@
 package com.android.feature.attendance.worker
 
 import android.content.Context
+import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.android.core.common.Resource
@@ -37,8 +38,13 @@ class AttendancePunchWorker(
     private val failedPunchStore: AttendanceFailedPunchStore,
     private val notifier: AttendancePunchNotifier,
     private val uploadOkHttpClient: OkHttpClient,
-    private val deviceClock: DeviceClock
+    private val deviceClock: DeviceClock,
+    private val scheduler: AttendanceOfflineScheduler
 ) : CoroutineWorker(context, params) {
+
+    private companion object {
+        const val TAG = "AttendancePunchWorker"
+    }
 
     override suspend fun doWork(): Result {
         val pending = queueStore.getAll()
@@ -52,7 +58,11 @@ class AttendancePunchWorker(
                 allResolved = false
             }
         }
-        return if (allResolved) Result.success() else Result.retry()
+        if (allResolved) return Result.success()
+        if (runAttemptCount < AttendanceOfflineScheduler.MAX_BACKOFF_ATTEMPTS) return Result.retry()
+        // Past this the backoff would outgrow the time a queued tap has left, so start over at a fixed delay.
+        scheduler.scheduleReplay(delayMillis = AttendanceOfflineScheduler.MAX_RETRY_DELAY_MILLIS)
+        return Result.success()
     }
 
     private suspend fun replay(entry: AttendancePendingPunch): Boolean {
@@ -111,6 +121,7 @@ class AttendancePunchWorker(
                 if (result.isOffline) {
                     false // still offline — leave queued, WorkManager will retry
                 } else {
+                    Log.w(TAG, "Queued ${if (entry.isCheckIn) "check-in" else "check-out"} ${entry.clientRequestId} refused: ${result.message}")
                     recordFailure(entry, result.message)
                     true
                 }
@@ -128,7 +139,8 @@ class AttendancePunchWorker(
             photoFilePath = entry.localPhotoFilePath,
             message = message,
             queuedAtEpochMillis = entry.queuedAtEpochMillis,
-            failedAtEpochMillis = System.currentTimeMillis()
+            failedAtEpochMillis = System.currentTimeMillis(),
+            occurredAtEpochMillis = entry.occurredAtEpochMillis
         )
         failedPunchStore.add(failure)
         notifier.notifyFailure(failure)

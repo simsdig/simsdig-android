@@ -1,6 +1,8 @@
 package com.android.feature.attendance.ui
 
+import com.android.feature.attendance.data.local.AttendanceFailedPunch
 import com.android.feature.attendance.domain.model.AttendanceOutcome
+import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.usecase.PeriodicTapSchedule
 import com.android.feature.attendance.ui.components.MapPoint
@@ -9,6 +11,10 @@ import com.android.feature.attendance.ui.components.StatusBadgeUi
 import com.android.feature.attendance.ui.components.StatusTone
 import com.android.feature.attendance.ui.components.TimeTone
 import com.android.feature.attendance.ui.components.TimelineRowUi
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 data class AttendanceScreenModel(
     val dateLabel: String,
@@ -16,8 +22,14 @@ data class AttendanceScreenModel(
     val position: MapPoint?,
     val mapFallback: MapPoint?,
     val zones: List<List<MapPoint>> = emptyList(),
-    val hasSchedule: Boolean = true
+    val hasSchedule: Boolean = true,
+    val banner: BannerUi? = null
 )
+
+/** Only [StatusTone.INFO] (offline) and [StatusTone.WARNING] (a tap still queued) are drawn. */
+data class BannerUi(val tone: StatusTone, val title: String, val body: String)
+
+data class NoticeUi(val title: String, val body: String)
 
 sealed interface AttendanceBody {
     data object Loading : AttendanceBody
@@ -84,8 +96,64 @@ internal object AttendancePresenter {
         zones = state.config?.zones.orEmpty()
             .filter { it.points.size >= MIN_ZONE_POINTS }
             .map { zone -> zone.points.map { MapPoint(it.lat, it.lng) } },
-        hasSchedule = state.activeSlot != null || state.week?.days.orEmpty().any { it.schedules.isNotEmpty() }
+        hasSchedule = state.activeSlot != null || state.week?.days.orEmpty().any { it.schedules.isNotEmpty() },
+        banner = banner(state)
     )
+
+    /** A tap still on the phone outranks being offline: it is the one with a deadline (KB SG-A-12 rule 106). */
+    private fun banner(state: AttendanceUiState): BannerUi? {
+        if (state.isInitialLoading || state.config == null) return null
+        val queued = listOfNotNull(
+            "masuk".takeIf { state.queuedCheckIn != null },
+            "pulang".takeIf { state.queuedCheckOut != null }
+        )
+        if (queued.isNotEmpty()) {
+            val slot = state.activeSlot
+            val deadline = slot?.let { dayEndsAt(it) }
+            val closingWindow = if (slot?.requiresCheckOut == false) "masuk" else "pulang"
+            return BannerUi(
+                tone = StatusTone.WARNING,
+                title = "Presensi ${queued.joinToString(" dan ")} belum terkirim",
+                body = if (deadline != null) {
+                    "Sambungkan internet sebelum pukul ${deadline.asDisplayTime()}. Setelah waktu presensi " +
+                        "$closingWindow ditutup, presensi ini tidak bisa tercatat lagi."
+                } else {
+                    "Sambungkan internet secepatnya. Presensi yang terkirim setelah hari presensi berakhir tidak bisa tercatat lagi."
+                }
+            )
+        }
+        val savedAt = state.savedDataTime ?: return null
+        return BannerUi(
+            tone = StatusTone.INFO,
+            title = "Kamu sedang offline",
+            body = "Data dari pembaruan terakhir pukul $savedAt. Presensi tetap bisa dilakukan dan dikirim otomatis " +
+                "saat koneksi kembali."
+        )
+    }
+
+    /** The day ends when its last window closes (KB SG-A-12 rule 23), which is also when a queued tap stops counting. */
+    internal fun dayEndsAt(slot: AttendanceSlot): String? =
+        if (slot.requiresCheckOut) {
+            slot.window.checkOutCloseAt ?: slot.window.checkInCloseAt
+        } else {
+            slot.window.checkInCloseAt
+        }
+
+    /** A queued tap the server refused once it reached it (KB SG-A-12 rule 107); there is nothing left to do but read it. */
+    fun refusedNotice(failed: AttendanceFailedPunch, timeZone: String?): NoticeUi {
+        val zone = timeZone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: ZoneId.systemDefault()
+        val tappedAt = Instant.ofEpochMilli(failed.tappedAtEpochMillis).atZone(zone)
+        val kind = if (failed.isCheckIn) "masuk" else "pulang"
+        val reason = failed.message?.takeIf { it.isNotBlank() }?.let { " Alasan: ${it.trimEnd('.')}." }.orEmpty()
+        return NoticeUi(
+            title = "Presensi ${kind.replaceFirstChar { it.uppercase() }} Tidak Tercatat",
+            body = "Presensi $kind ${tappedAt.format(NOTICE_DATE)} pukul ${tappedAt.format(NOTICE_TIME)} yang tersimpan " +
+                "saat offline ditolak server.$reason"
+        )
+    }
+
+    private val NOTICE_DATE = DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale("id", "ID"))
+    private val NOTICE_TIME = DateTimeFormatter.ofPattern("HH.mm", Locale("id", "ID"))
 
     private fun body(state: AttendanceUiState): AttendanceBody {
         if (state.isInitialLoading || state.config == null) return AttendanceBody.Loading

@@ -271,12 +271,15 @@ fun AttendanceScreen(
             actions = listOf(DialogAction("OK") { rejectedMessage = null }),
             onDismiss = { rejectedMessage = null }
         )
-        failed != null -> AttendanceDialog(
-            title = "Presensi Ditolak",
-            body = failed.message ?: "Presensi ${if (failed.isCheckIn) "masuk" else "pulang"} yang tersimpan saat offline ditolak server.",
-            actions = listOf(DialogAction("OK") { viewModel.onDismissFailedPunch(failed.clientRequestId) }),
-            onDismiss = { viewModel.onDismissFailedPunch(failed.clientRequestId) }
-        )
+        failed != null -> {
+            val notice = AttendancePresenter.refusedNotice(failed, uiState.config?.timeZone)
+            AttendanceDialog(
+                title = notice.title,
+                body = notice.body,
+                actions = listOf(DialogAction("OK") { viewModel.onDismissFailedPunch(failed.clientRequestId) }),
+                onDismiss = { viewModel.onDismissFailedPunch(failed.clientRequestId) }
+            )
+        }
     }
 
     if (confirmCancelLeave) {

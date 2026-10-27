@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 244
+Version Name : 2.3.0
+
+- SG-330 Send a tap saved offline as soon as the connection is back, warn on the Presensi screen while one is still waiting with the time it must be sent by, and explain clearly when the server refused it
+
+========================================================
+
 Version Code : 243
 Version Name : 2.3.0
 

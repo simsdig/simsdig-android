@@ -322,6 +322,44 @@ internal fun StatusBadge(badge: StatusBadgeUi, modifier: Modifier = Modifier) {
 }
 
 @Composable
+internal fun NoticeBanner(
+    @DrawableRes icon: Int,
+    title: String,
+    body: String,
+    tone: StatusTone,
+    modifier: Modifier = Modifier
+) {
+    val (fill, ink) = when (tone) {
+        StatusTone.WARNING -> Warning16 to WarningText
+        StatusTone.ERROR -> Error16 to ErrorText
+        StatusTone.SUCCESS -> Success16 to SuccessText
+        StatusTone.INFO -> Info16 to InfoText
+        StatusTone.NEUTRAL -> Neutral16 to TextSecondaryLight
+    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(BorderRadius.lg))
+            .background(fill)
+            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = ink,
+            modifier = Modifier.size(NOTICE_ICON_SIZE)
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            Text(text = title, style = MaterialTheme.typography.titleSmall, color = ink)
+            Text(text = body, style = MaterialTheme.typography.bodySmall, color = ink)
+        }
+    }
+}
+
+private val NOTICE_ICON_SIZE = 20.dp
+
+@Composable
 internal fun SheetDragHandle() {
     Box(
         modifier = Modifier

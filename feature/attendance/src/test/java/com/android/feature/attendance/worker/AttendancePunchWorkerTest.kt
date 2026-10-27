@@ -18,6 +18,7 @@ import com.android.feature.attendance.pendingPunch
 import com.android.feature.attendance.silenceAndroidLog
 import com.android.feature.attendance.util.AttendancePhotoFileStore
 import com.android.feature.attendance.util.DeviceClock
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.unmockkAll
@@ -56,9 +57,11 @@ class AttendancePunchWorkerTest {
     @After
     fun tearDown() = unmockkAll()
 
-    private fun worker() = AttendancePunchWorker(
+    private val scheduler = mockk<AttendanceOfflineScheduler>(relaxed = true)
+
+    private fun worker(runAttemptCount: Int = 0) = AttendancePunchWorker(
         context = mockk<Context>(relaxed = true),
-        params = mockk<WorkerParameters>(relaxed = true),
+        params = mockk<WorkerParameters>(relaxed = true) { every { this@mockk.runAttemptCount } returns runAttemptCount },
         queueStore = queue,
         attendanceRepository = repository,
         createPresignedUrlUseCase = CreatePresignedUrlUseCase(FakeUploadRepository()),
@@ -67,7 +70,8 @@ class AttendancePunchWorkerTest {
         failedPunchStore = failures,
         notifier = notifier,
         uploadOkHttpClient = mockk<OkHttpClient>(),
-        deviceClock = deviceClock
+        deviceClock = deviceClock,
+        scheduler = scheduler
     )
 
     /** The clock twenty minutes on, with both clocks having moved together. */
@@ -144,7 +148,21 @@ class AttendancePunchWorkerTest {
         val failure = failures.getAll().single()
         assertEquals("queued-1", failure.clientRequestId)
         assertEquals("Hari presensi sudah berakhir. (E-170080)", failure.message)
+        assertEquals(tap.wallMillis, failure.tappedAtEpochMillis)
         verify { notifier.notifyFailure(failure) }
+    }
+
+    @Test
+    fun `a replay that keeps finding no network stops growing its wait and comes back in fifteen minutes`() = runTest {
+        every { deviceClock.read() } returns honestLater()
+        repository.checkInAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        queue.add(pendingPunch("queued-1", tap = tap))
+
+        val result = worker(runAttemptCount = AttendanceOfflineScheduler.MAX_BACKOFF_ATTEMPTS).doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertEquals(listOf("queued-1"), queue.getAll().map { it.clientRequestId })
+        coVerify { scheduler.scheduleReplay(AttendanceOfflineScheduler.MAX_RETRY_DELAY_MILLIS) }
     }
 
     @Test

@@ -71,6 +71,8 @@ import com.android.feature.attendance.ui.components.InsetDivider
 import com.android.feature.attendance.ui.components.ListRow
 import com.android.feature.attendance.ui.components.MAP_HEIGHT
 import com.android.feature.attendance.ui.components.MarkerStyle
+import com.android.feature.attendance.ui.components.NoticeBanner
+import com.android.feature.attendance.ui.components.StatusTone
 import com.android.feature.attendance.ui.components.TopBarIconAction
 import com.android.feature.attendance.ui.components.SkeletonBlock
 import com.android.feature.attendance.ui.components.StackedRow
@@ -136,6 +138,14 @@ fun AttendanceContent(
                     modifier = Modifier.padding(start = Spacing.md, end = Spacing.md, bottom = Spacing.xl),
                     verticalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
+                    model.banner?.let { banner ->
+                        NoticeBanner(
+                            icon = if (banner.tone == StatusTone.WARNING) R.drawable.ic_ph_clock_countdown else R.drawable.ic_ph_cloud_slash,
+                            title = banner.title,
+                            body = banner.body,
+                            tone = banner.tone
+                        )
+                    }
                     when (val body = model.body) {
                         AttendanceBody.Loading -> LoadingBody(pulse)
                         is AttendanceBody.Punch -> {

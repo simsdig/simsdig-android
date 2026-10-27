@@ -28,6 +28,8 @@ data class AttendanceUiState(
 
     val config: AttendanceConfig? = null,
     val configError: String? = null,
+    /** Set while the screen is drawn from the copy saved on the phone because the server was unreachable. */
+    val savedDataTime: String? = null,
     val activeSlot: AttendanceSlot? = null,
     val week: AttendanceWeek? = null,
 

@@ -453,7 +453,7 @@ class AttendanceViewModel(
                 is Resource.Loading -> {}
                 is Resource.Success -> {
                     resource.data?.let { applyConfig(it) }
-                    _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true, configError = null) }
+                    _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true, configError = null, savedDataTime = null) }
                 }
                 is Resource.Error -> {
                     if (openedFromSavedConfig(resource, requestId)) return@collect
@@ -492,7 +492,8 @@ class AttendanceViewModel(
         if (requestId != configRequestId) return true
 
         applyConfig(config, receivedAt = saved.receivedAt)
-        _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true, configError = null) }
+        val savedAt = Instant.ofEpochMilli(saved.receivedAt.wallMillis).atZone(displayZoneId).format(DISPLAY_TIME)
+        _uiState.update { it.copy(isLoading = false, hasLoadedConfig = true, configError = null, savedDataTime = savedAt) }
         updateInitialLoadingState()
         return true
     }
