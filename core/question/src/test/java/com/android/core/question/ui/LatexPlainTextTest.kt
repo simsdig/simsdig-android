@@ -33,6 +33,12 @@ class LatexPlainTextTest {
     }
 
     @Test
+    fun `spaces inside an exponent keep it in unicode`() {
+        assertEquals("2ⁿ⁻¹", LatexPlainText.render("2^{n - 1}"))
+        assertEquals("xⁿ⁺¹", LatexPlainText.render("x^{n + 1}"))
+    }
+
+    @Test
     fun `symbols and roots are transliterated`() {
         assertEquals("√(x+1)", LatexPlainText.render("\\sqrt{x+1}"))
         assertEquals("∛27", LatexPlainText.render("\\sqrt[3]{27}"))
@@ -48,6 +54,18 @@ class LatexPlainTextTest {
         assertEquals("sin(x)", LatexPlainText.render("\\sin\\left(x\\right)"))
         assertEquals("max{a,b}", LatexPlainText.render("\\max\\{a,b\\}"))
         assertEquals("sin θ", LatexPlainText.render("\\sin\\theta"))
+        assertEquals("sin π/2", LatexPlainText.render("\\sin\\frac{\\pi}{2}"))
+        assertEquals("cos √x", LatexPlainText.render("\\cos \\sqrt{x}"))
+    }
+
+    @Test
+    fun `less common commands still read`() {
+        assertEquals("a ≥ b", LatexPlainText.render("a \\geqslant b"))
+        assertEquals("|x|", LatexPlainText.render("\\lvert x \\rvert"))
+        assertEquals("C(n, k)", LatexPlainText.render("\\binom{n}{k}"))
+        assertEquals("C(n, k)", LatexPlainText.render("{n \\choose k}"))
+        assertEquals("a/b", LatexPlainText.render("{a \\over b}"))
+        assertEquals("(a+1)/b + c", LatexPlainText.render("{a+1 \\over b} + c"))
     }
 
     @Test
@@ -88,6 +106,13 @@ class LatexPlainTextTest {
     }
 
     @Test
+    fun `a single bar is a separator, not half of an absolute value`() {
+        assertEquals("{x | x > 0}", LatexPlainText.render("\\{x | x > 0\\}"))
+        assertEquals("P(A | B)", LatexPlainText.render("P(A | B)"))
+        assertEquals("(|x| + 1)", LatexPlainText.render("( | x | + 1 )"))
+    }
+
+    @Test
     fun `a matrix reads row by row`() {
         assertEquals("[1 2; 3 4]", LatexPlainText.render("\\begin{bmatrix} 1 & 2 \\\\ 3 & 4 \\end{bmatrix}"))
         assertEquals("(a b; c d)", LatexPlainText.render("\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}"))
@@ -116,6 +141,26 @@ class LatexPlainTextTest {
     }
 
     @Test
+    fun `a row that opens with a bracket keeps it`() {
+        assertEquals(
+            "{1; [0,1) lainnya}",
+            LatexPlainText.render("\\begin{cases} 1 \\\\ [0,1) \\text{ lainnya} \\end{cases}"),
+        )
+        assertEquals("[1; [a, b]]", LatexPlainText.render("\\begin{bmatrix} 1 \\\\ [a, b] \\end{bmatrix}"))
+    }
+
+    @Test
+    fun `environment arguments are layout, not content`() {
+        assertEquals("1 2", LatexPlainText.render("\\begin{array}[t]{cc} 1 & 2 \\end{array}"))
+        assertEquals("a = b", LatexPlainText.render("\\begin{alignat}{2} a &= b \\end{alignat}"))
+    }
+
+    @Test
+    fun `an environment left open ends with its group`() {
+        assertEquals("a/2", LatexPlainText.render("\\frac{\\begin{matrix} a }{2}"))
+    }
+
+    @Test
     fun `accents mark every letter they cover`() {
         assertEquals("v⃗", LatexPlainText.render("\\vec{v}"))
         assertEquals("A⃗B⃗", LatexPlainText.render("\\vec{AB}"))
@@ -128,6 +173,9 @@ class LatexPlainTextTest {
         assertEquals("E=mc²", LatexPlainText.render("\$\$E=mc^2\$\$"))
         assertEquals("x²", LatexPlainText.render("\\(x^2\\)"))
         assertEquals("a+b", LatexPlainText.render("\\[a+b\\]"))
+        assertEquals("a + b", LatexPlainText.render("\\(a\\) + \\(b\\)"))
+        assertEquals("a + b", LatexPlainText.render("\$a\$ + \$b\$"))
+        assertEquals("$5", LatexPlainText.render("\\$5"))
     }
 
     @Test
@@ -143,6 +191,7 @@ class LatexPlainTextTest {
         val inputs = listOf(
             "x^", "x_", "x^{", "{", "}", "\\", "\\frac{a}{", "\\sqrt[", "\\sqrt[3", "\\begin{bmatrix} 1 &",
             "\\left(", "\\not", "\\mathbb", "a^{b^{c}}", "x^{}", "$", "$$",
+            "\\over", "{\\choose}", "a \\\\ [", "\\begin{array}[", "\\begin{cases} a }", "| | |",
             "{".repeat(5_000), "\\not".repeat(5_000), "\\frac".repeat(5_000) + "12",
         )
 

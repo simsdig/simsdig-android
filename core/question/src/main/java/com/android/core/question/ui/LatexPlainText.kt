@@ -8,8 +8,8 @@ package com.android.core.question.ui
 object LatexPlainText {
 
     fun render(latex: String): String {
-        val source = stripDelimiters(latex.trim())
-        if (source.isEmpty()) return latex.trim()
+        val source = latex.trim()
+        if (source.isEmpty()) return source
 
         val text = try {
             Parser(source).parseAll()
@@ -19,25 +19,19 @@ object LatexPlainText {
         return tidy(text).ifEmpty { source }
     }
 
-    private fun stripDelimiters(latex: String): String = when {
-        latex.startsWith("\\(") && latex.endsWith("\\)") -> latex.drop(2).dropLast(2).trim()
-        latex.startsWith("\\[") && latex.endsWith("\\]") -> latex.drop(2).dropLast(2).trim()
-        else -> latex.removeSurrounding("$$").trim().removeSurrounding("$").trim()
-    }
-
     /** `\circ` after a number is a degree sign, anywhere else composition: only the text around it can tell. */
     private fun tidy(text: String): String {
+        val bars = barRoles(text)
         val out = StringBuilder()
-        var bars = 0
+        var afterOpeningBar = false
         fun dropTrailingSpace() {
             if (out.lastOrNull() == ' ') out.setLength(out.length - 1)
         }
-        for (char in text) {
+        text.forEachIndexed { index, char ->
             when {
                 char.isWhitespace() -> {
                     val last = out.lastOrNull()
-                    val opensBar = last == '|' && bars % 2 == 1
-                    if (last != null && last != ' ' && last !in OPENERS && !opensBar) out.append(' ')
+                    if (last != null && last != ' ' && last !in OPENERS && !afterOpeningBar) out.append(' ')
                 }
                 char == CIRC -> {
                     dropTrailingSpace()
@@ -47,15 +41,43 @@ object LatexPlainText {
                         if (out.isNotEmpty()) out.append(' ')
                         out.append("∘ ")
                     }
+                    afterOpeningBar = false
                 }
                 else -> {
-                    if (char in CLOSERS || (char == '|' && bars % 2 == 1)) dropTrailingSpace()
-                    if (char == '|') bars++
+                    val bar = bars[index]
+                    if (char in CLOSERS || bar == Bar.CLOSE) dropTrailingSpace()
                     out.append(char)
+                    afterOpeningBar = bar == Bar.OPEN
                 }
             }
         }
         return out.toString().trim()
+    }
+
+    private enum class Bar { OPEN, CLOSE, SEPARATOR }
+
+    /** Bars pair up within one bracket level, `|a| + |b|`; an odd count separates, `{x | x > 0}`, `P(A | B)`. */
+    private fun barRoles(text: String): Map<Int, Bar> {
+        val roles = HashMap<Int, Bar>()
+        fun settle(bars: List<Int>) {
+            bars.forEachIndexed { i, at ->
+                roles[at] = when {
+                    bars.size % 2 == 1 -> Bar.SEPARATOR
+                    i % 2 == 0 -> Bar.OPEN
+                    else -> Bar.CLOSE
+                }
+            }
+        }
+        val levels = mutableListOf(mutableListOf<Int>())
+        text.forEachIndexed { index, char ->
+            when {
+                char in OPENERS -> levels += mutableListOf<Int>()
+                char in CLOSERS && levels.size > 1 -> settle(levels.removeAt(levels.lastIndex))
+                char == '|' -> levels.last() += index
+            }
+        }
+        levels.forEach(::settle)
+        return roles
     }
 
     private class Parser(private val src: String, private var depth: Int = 0) {
@@ -64,11 +86,14 @@ object LatexPlainText {
         fun parseAll(): String = parseGroup(closedByBrace = false)
 
         /** In a cell, stops before the `&`, `\\` or `\end` that belongs to the enclosing environment. */
-        private fun parseGroup(closedByBrace: Boolean, inCell: Boolean = false): String {
-            if (++depth > MAX_DEPTH) error("Formula nested too deep")
+        private fun parseGroup(closedByBrace: Boolean, inCell: Boolean = false): String =
+            nested { infix(readGroup(closedByBrace, inCell)) }
+
+        /** A cell also ends at a `}`: it closes the group around an environment left without its `\end`. */
+        private fun readGroup(closedByBrace: Boolean, inCell: Boolean): String {
             val out = StringBuilder()
             while (pos < src.length) {
-                if (inCell && (src[pos] == '&' || src.startsWith("\\\\", pos) || src.startsWith("\\end", pos))) break
+                if (inCell && (src[pos] in "&}" || src.startsWith("\\\\", pos) || src.startsWith("\\end", pos))) break
                 when (val char = src[pos]) {
                     '}' -> {
                         pos++
@@ -91,20 +116,23 @@ object LatexPlainText {
                         pos++
                         out.append(' ')
                     }
+                    '$' -> pos++
                     else -> {
                         pos++
                         out.append(char)
                     }
                 }
             }
-            depth--
             return out.toString()
         }
 
-        private fun command(): String {
+        private fun command(): String = nested { readCommand() }
+
+        /** Every recursive path goes through here: a StackOverflowError is not caught by [render]. */
+        private inline fun <T> nested(read: () -> T): T {
             if (++depth > MAX_DEPTH) error("Formula nested too deep")
             try {
-                return readCommand()
+                return read()
             } finally {
                 depth--
             }
@@ -122,7 +150,7 @@ object LatexPlainText {
                         " "
                     }
                     ',', ';', ':', '>', ' ' -> " "
-                    '!' -> ""
+                    '!', '(', ')', '[', ']' -> ""
                     else -> first.toString()
                 }
             }
@@ -151,6 +179,12 @@ object LatexPlainText {
                     readArgument()
                     ""
                 }
+                "binom", "dbinom", "tbinom" -> {
+                    val n = readArgument()
+                    binomial(n, readArgument())
+                }
+                "over" -> OVER.toString()
+                "choose" -> CHOOSE.toString()
                 "circ" -> CIRC.toString()
                 "not" -> negate(readArgument())
                 "mathbb" -> readArgument().map { BLACKBOARD[it] ?: it }.joinToString("")
@@ -165,20 +199,24 @@ object LatexPlainText {
             }
         }
 
-        /** Whether a function name needs a space before what follows: `sin x`, `sin θ`, but `sin(x)`. */
+        /** Whether a function name needs a space before what follows: `sin x`, `sin θ`, `sin π/2`, but `sin(x)`. */
         private fun startsWord(): Boolean {
             if (pos >= src.length) return false
             if (src[pos].isLetterOrDigit()) return true
             if (src[pos] != '\\') return false
             var end = pos + 1
             while (end < src.length && src[end].isLetter()) end++
-            return src.substring(pos + 1, end) in SYMBOLS
+            val next = src.substring(pos + 1, end)
+            return next.isNotEmpty() && next != "left" && next != "right" && next !in INVISIBLE
         }
 
         /** Matrix-like environments, one line: cells by a space, rows by "; ". */
         private fun environment(): String {
             val name = readRaw()
-            if (name == "array") readRaw()
+            if (name in ARGUMENT_ENVIRONMENTS) {
+                readOptional()
+                readRaw()
+            }
 
             val rows = mutableListOf<List<String>>()
             var cells = mutableListOf<String>()
@@ -193,11 +231,12 @@ object LatexPlainText {
                         rows += cells
                         cells = mutableListOf()
                     }
-                    else -> {
+                    src.startsWith("\\end", pos) -> {
                         pos += "\\end".length
                         readRaw()
                         break
                     }
+                    else -> break
                 }
             }
             rows += cells
@@ -238,24 +277,36 @@ object LatexPlainText {
             skipSpaces()
             if (pos >= src.length || src[pos] != '[') return null
             var nesting = 0
-            val start = pos + 1
-            while (pos < src.length) {
-                when (src[pos]) {
+            var end = pos
+            while (end < src.length) {
+                when (src[end]) {
                     '[' -> nesting++
                     ']' -> if (--nesting == 0) break
                 }
-                pos++
+                end++
             }
-            val inside = src.substring(start, pos.coerceAtMost(src.length))
-            pos = (pos + 1).coerceAtMost(src.length)
+            // An unclosed bracket is text, not the rest of the formula.
+            if (end >= src.length) return null
+            val inside = src.substring(pos + 1, end)
+            pos = end + 1
             return Parser(inside, depth).parseAll().trim()
         }
 
-        /** `\\[2pt]` only spaces the rows; the length is not content. */
+        /** `\\[2pt]` only spaces the rows; a row that opens with a bracket, `\\ [0, 1)`, is content. */
         private fun skipRowSpacing() {
-            val before = pos
-            skipSpaces()
-            if (readOptional() == null) pos = before
+            var start = pos
+            while (start < src.length && src[start].isWhitespace()) start++
+            if (start >= src.length || src[start] != '[') return
+            val close = src.indexOf(']', start)
+            if (close < 0 || !isLength(src.substring(start + 1, close))) return
+            pos = close + 1
+        }
+
+        private fun isLength(text: String): Boolean {
+            val signless = text.trim().trimStart('-', '+')
+            val number = signless.takeWhile { it.isDigit() || it == '.' }
+            val unit = signless.drop(number.length).trim()
+            return number.any { it.isDigit() } && unit.isNotEmpty() && unit.all { it.isLetter() }
         }
 
         private fun skipSpaces() {
@@ -270,7 +321,8 @@ object LatexPlainText {
         if (superscript && text.all { it == '′' }) return text
 
         val (source, target) = if (superscript) SUPERSCRIPT else SUBSCRIPT
-        val mapped = text.map { char -> source.indexOf(char).takeIf { it >= 0 }?.let { target[it] } }
+        val mapped = text.filterNot { it.isWhitespace() }
+            .map { char -> source.indexOf(char).takeIf { it >= 0 }?.let { target[it] } }
         if (mapped.all { it != null }) return mapped.joinToString("")
 
         val marker = if (superscript) '^' else '_'
@@ -298,6 +350,18 @@ object LatexPlainText {
         return if (core != symbol) " $negated " else negated
     }
 
+    /** `{a \over b}` splits its whole group: the left side is everything read before it. */
+    private fun infix(group: String): String {
+        val at = group.indexOfFirst { it == OVER || it == CHOOSE }
+        if (at < 0) return group
+        val left = group.substring(0, at)
+        val right = group.substring(at + 1).filterNot { it == OVER || it == CHOOSE }
+        return if (group[at] == OVER) "${wrap(left)}/${wrap(right)}" else binomial(left, right)
+    }
+
+    /** The reading taught in school, C(n, k). */
+    private fun binomial(n: String, k: String): String = "C(${n.trim()}, ${k.trim()})"
+
     /** Parentheses only when the part has an operator outside its own brackets: (a+b)/c, but x²/2. */
     private fun wrap(part: String): String {
         val text = part.trim()
@@ -322,6 +386,10 @@ object LatexPlainText {
     /** `\circ` until [tidy] knows what precedes it: a degree after a number, composition otherwise. */
     private const val CIRC = '\uE000'
 
+    /** Infix `\over` and `\choose` until their group ends, see [infix]. */
+    private const val OVER = '\uE001'
+    private const val CHOOSE = '\uE002'
+
     private const val ATOMIC_MARKS = ".,°′√∛∜!"
     private const val OPENERS = "([{"
     private const val CLOSERS = ")]}"
@@ -344,19 +412,22 @@ object LatexPlainText {
         "ldots" to "…", "dots" to "…", "cdots" to "⋯", "vdots" to "⋮", "ddots" to "⋱",
         "langle" to "⟨", "rangle" to "⟩", "lfloor" to "⌊", "rfloor" to "⌋", "lceil" to "⌈", "rceil" to "⌉",
         "lbrace" to "{", "rbrace" to "}", "vert" to "|", "Vert" to "‖", "backslash" to "\\",
+        "lvert" to "|", "rvert" to "|", "lVert" to "‖", "rVert" to "‖",
     )
 
     private val OPERATORS = mapOf(
         "times" to "×", "div" to "÷", "pm" to "±", "mp" to "∓", "cdot" to "·", "ast" to "∗",
         "leq" to "≤", "le" to "≤", "geq" to "≥", "ge" to "≥", "neq" to "≠", "ne" to "≠",
+        "leqslant" to "≤", "geqslant" to "≥",
         "approx" to "≈", "equiv" to "≡", "sim" to "∼", "simeq" to "≃", "cong" to "≅", "propto" to "∝",
         "ll" to "≪", "gg" to "≫", "perp" to "⊥", "parallel" to "∥", "mid" to "∣",
         "to" to "→", "rightarrow" to "→", "leftarrow" to "←", "gets" to "←", "leftrightarrow" to "↔",
+        "longrightarrow" to "⟶", "rightleftharpoons" to "⇌", "uparrow" to "↑", "downarrow" to "↓",
         "Rightarrow" to "⇒", "Leftarrow" to "⇐", "Leftrightarrow" to "⇔", "implies" to "⟹", "iff" to "⟺",
         "in" to "∈", "notin" to "∉", "ni" to "∋", "subset" to "⊂", "subseteq" to "⊆", "supset" to "⊃",
         "supseteq" to "⊇", "cup" to "∪", "cap" to "∩", "setminus" to "∖",
         "land" to "∧", "wedge" to "∧", "lor" to "∨", "vee" to "∨", "oplus" to "⊕", "otimes" to "⊗",
-        "mod" to "mod", "bmod" to "mod",
+        "therefore" to "∴", "because" to "∵", "mod" to "mod", "bmod" to "mod",
     )
 
     private val FUNCTIONS = setOf(
@@ -365,6 +436,9 @@ object LatexPlainText {
     )
 
     private val SPACES = setOf("quad", "qquad")
+
+    /** Environments whose arguments are layout, not content: `array[t]{cc}`, `alignat{2}`. */
+    private val ARGUMENT_ENVIRONMENTS = setOf("array", "subarray", "alignat", "alignat*", "alignedat", "tabular")
 
     /** Layout hints with no reading of their own; a space here would split `\sum\limits_{i=1}`. */
     private val INVISIBLE = setOf(

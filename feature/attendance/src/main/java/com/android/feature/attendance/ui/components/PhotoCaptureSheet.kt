@@ -323,26 +323,31 @@ private fun BoxScope.CameraViewfinder(camera: CameraCapture) {
     val lensFacing = camera.lensFacing
 
     DisposableEffect(lensFacing, lifecycleOwner) {
+        var disposed = false
         val providerFuture = ProcessCameraProvider.getInstance(context)
         val mainExecutor = ContextCompat.getMainExecutor(context)
         camera.cacheDir = context.cacheDir
         camera.executor = mainExecutor
         providerFuture.addListener({
-            val provider = providerFuture.get()
-            val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
-            val capture = ImageCapture.Builder()
-                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                .build()
-            val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
+            // The provider can arrive after the sheet has closed; binding then would hold the camera.
+            if (disposed) return@addListener
             runCatching {
+                // get() rethrows a failed CameraX start (a phone with a broken camera list): no photo, not a crash.
+                val provider = providerFuture.get()
+                val preview = Preview.Builder().build().also { it.surfaceProvider = previewView.surfaceProvider }
+                val capture = ImageCapture.Builder()
+                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                    .build()
+                val selector = CameraSelector.Builder().requireLensFacing(lensFacing).build()
                 provider.unbindAll()
                 provider.bindToLifecycle(lifecycleOwner, selector, preview, capture)
                 camera.imageCapture = capture
             }.onFailure { e -> Log.w("PhotoCaptureSheet", "Camera bind failed for lens $lensFacing", e) }
         }, mainExecutor)
         onDispose {
+            disposed = true
             camera.imageCapture = null
-            runCatching { providerFuture.get().unbindAll() }
+            if (providerFuture.isDone) runCatching { providerFuture.get().unbindAll() }
         }
     }
 

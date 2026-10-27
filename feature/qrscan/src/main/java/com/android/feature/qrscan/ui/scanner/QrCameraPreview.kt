@@ -1,5 +1,6 @@
 package com.android.feature.qrscan.ui.scanner
 
+import android.util.Log
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -64,35 +65,40 @@ internal fun QrCameraPreview(
                 val providerFuture = ProcessCameraProvider.getInstance(context)
 
                 providerFuture.addListener({
-                    val cameraProvider = providerFuture.get()
+                    try {
+                        // get() rethrows a failed CameraX start (a phone with a broken camera list): no scan, not a crash.
+                        val cameraProvider = providerFuture.get()
 
-                    val preview = Preview.Builder().build().also {
-                        it.surfaceProvider = previewView.surfaceProvider
-                    }
-
-                    val analysis = ImageAnalysis.Builder()
-                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .build()
-                        .also { imageAnalysis ->
-                            imageAnalysis.setAnalyzer(
-                                cameraExecutor,
-                                QrCodeAnalyzer { raw ->
-                                    if (!pausedState.value) onDetectedState.value(raw)
-                                }
-                            )
+                        val preview = Preview.Builder().build().also {
+                            it.surfaceProvider = previewView.surfaceProvider
                         }
 
-                    cameraProvider.unbindAll()
-                    camera = cameraProvider.bindToLifecycle(
-                        lifecycleOwner,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview,
-                        analysis,
-                    ).also { bound ->
-                        onFlashAvailableState.value(bound.cameraInfo.hasFlashUnit())
-                        bound.cameraInfo.zoomState.value?.let {
-                            zoom.onRangeChanged(it.minZoomRatio, it.maxZoomRatio)
+                        val analysis = ImageAnalysis.Builder()
+                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                            .build()
+                            .also { imageAnalysis ->
+                                imageAnalysis.setAnalyzer(
+                                    cameraExecutor,
+                                    QrCodeAnalyzer { raw ->
+                                        if (!pausedState.value) onDetectedState.value(raw)
+                                    }
+                                )
+                            }
+
+                        cameraProvider.unbindAll()
+                        camera = cameraProvider.bindToLifecycle(
+                            lifecycleOwner,
+                            CameraSelector.DEFAULT_BACK_CAMERA,
+                            preview,
+                            analysis,
+                        ).also { bound ->
+                            onFlashAvailableState.value(bound.cameraInfo.hasFlashUnit())
+                            bound.cameraInfo.zoomState.value?.let {
+                                zoom.onRangeChanged(it.minZoomRatio, it.maxZoomRatio)
+                            }
                         }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to bind the camera for QR scanning", e)
                     }
                 }, ContextCompat.getMainExecutor(context))
 
@@ -112,3 +118,5 @@ internal fun QrCameraPreview(
         )
     }
 }
+
+private const val TAG = "QrCameraPreview"

@@ -6,7 +6,7 @@ Version Code : 245
 Version Name : 2.3.0
 
 - SG-325 An exam or quiz no longer closes on a question whose text or answer options contain a formula, and formulas read as the teacher wrote them
-- SG-325 The exam stays open when the phone's camera cannot start for proctoring
+- SG-325 The exam, the QR scanner and the attendance photo stay open when the phone's camera cannot start
 
 ========================================================
 
