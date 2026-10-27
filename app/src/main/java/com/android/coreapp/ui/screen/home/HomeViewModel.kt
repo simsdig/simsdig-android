@@ -342,10 +342,30 @@ class HomeViewModel(
                 is Resource.Error -> {
                     Log.e(TAG, "Failed to load today attendance: ${resource.message}")
                     _uiState.update { it.copy(isAttendanceLoading = false, attendanceError = resource.message) }
+                    if (resource.isOffline) openSavedAttendance()
                 }
                 else -> {}
             }
         }
+    }
+
+    /** Offline with nothing read yet this session: draw the card from the copy Presensi saved, as Presensi does, but only when it is today's. */
+    private suspend fun openSavedAttendance() {
+        if (_uiState.value.todayAttendance != null) return
+        val saved = runCatching { getAttendanceConfigUseCase.saved() }
+            .onFailure { e -> Log.w(TAG, "Saved attendance config unavailable", e) }
+            .getOrNull()
+            ?.takeIf { it.isForDateOf(System.currentTimeMillis()) }
+            ?: return
+        if (_uiState.value.todayAttendance != null) return
+        _uiState.update {
+            it.copy(
+                todayAttendance = saved.config.slots.firstOrNull(),
+                attendanceTimeZone = saved.config.timeZone,
+                todayHoliday = saved.config.holiday
+            )
+        }
+        publishQueuedPunches(pendingPunches)
     }
 
     private fun refreshAll() {
@@ -502,8 +522,8 @@ class HomeViewModel(
                     Instant.ofEpochMilli(punch.occurredAtEpochMillis).atZone(zone).toLocalDate() == today
             }
             state.copy(
-                queuedCheckIn = todays.any { it.isCheckIn },
-                queuedCheckOut = todays.any { !it.isCheckIn }
+                queuedCheckInAt = todays.filter { it.isCheckIn }.minOfOrNull { it.occurredAtEpochMillis },
+                queuedCheckOutAt = todays.filter { !it.isCheckIn }.maxOfOrNull { it.occurredAtEpochMillis }
             )
         }
     }

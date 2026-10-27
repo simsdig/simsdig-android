@@ -133,4 +133,16 @@ class TodayAttendanceCardTest {
         val state = checkInTimeState(slot(checkInAt = "2026-08-02T07:20:00+08:00"), makassar)
         assertEquals(TimeState.LATE, state)
     }
+
+    @Test
+    fun `the button offers Masuk, then Pulang, then reads Selesai`() {
+        assertEquals("Masuk", attendanceCtaLabel(checkedIn = false, checkedOut = false))
+        assertEquals("Pulang", attendanceCtaLabel(checkedIn = true, checkedOut = false))
+        assertEquals("Selesai", attendanceCtaLabel(checkedIn = true, checkedOut = true))
+    }
+
+    @Test
+    fun `a Pulang without a Masuk still reads Selesai`() {
+        assertEquals("Selesai", attendanceCtaLabel(checkedIn = false, checkedOut = true))
+    }
 }

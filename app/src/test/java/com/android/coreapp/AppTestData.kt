@@ -42,9 +42,11 @@ import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.PhotoPolicy
+import com.android.feature.attendance.domain.model.SavedAttendanceConfig
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SlotWindow
+import com.android.feature.attendance.domain.usecase.ClockReading
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.calendar.domain.model.CalendarEntry
 import com.android.feature.calendar.domain.model.EntryKind
@@ -68,6 +70,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.TimeZone
@@ -211,6 +214,15 @@ fun attendanceConfig(
     submittableStatuses = emptyList(),
 )
 
+/** A config copy saved at [savedAtMillis], whose server time is the same moment. */
+fun savedAttendanceConfig(
+    config: AttendanceConfig = attendanceConfig(),
+    savedAtMillis: Long = System.currentTimeMillis(),
+) = SavedAttendanceConfig(
+    config = config.copy(serverTime = Instant.ofEpochMilli(savedAtMillis).toString()),
+    receivedAt = ClockReading(wallMillis = savedAtMillis, elapsedMillis = 1L, bootCount = null),
+)
+
 fun whatsNewRelease(
     versionCode: Int = 9_999,
     versionName: String = "9.9.9",
@@ -347,6 +359,9 @@ class HomeViewModelHarness {
     var calendarAnswer: () -> Flow<Resource<List<CalendarEntry>>> =
         { flowOf(Resource.Loading(), Resource.Success(emptyList())) }
 
+    /** The config copy Presensi saved on the phone, as `GetAttendanceConfigUseCase.saved` answers it. */
+    var savedConfig: SavedAttendanceConfig? = null
+
     /** This account's offline punch queue, as `AttendanceOfflineQueueStore.getAll` answers it. */
     var queuedPunches: List<AttendancePendingPunch> = emptyList()
 
@@ -399,6 +414,7 @@ class HomeViewModelHarness {
             calendarCalls += firstArg<YearMonth>() to secondArg<Boolean>()
             calendarAnswer()
         }
+        coEvery { getAttendanceConfigUseCase.saved() } coAnswers { savedConfig }
         coEvery { offlineQueueStore.getAll() } coAnswers { queueAnswer() }
 
         // Already at this build: `seenVersion >= currentVersion`, the one outcome that writes
