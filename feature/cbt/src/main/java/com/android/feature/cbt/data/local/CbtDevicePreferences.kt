@@ -16,7 +16,7 @@ class CbtDevicePreferences(
     /**
      * Null when the preferences file cannot be read or the new id cannot be written (a full disk).
      * An unsaved id is not handed out: the next start would mint another and trip the binding guard.
-     * Any failure is caught, not only IOException: both callers run this in a bare launch (SG-334).
+     * Any failure is caught, not only IOException: a throw here would close the app at exam start.
      */
     suspend fun getOrCreateDeviceId(): String? = try {
         dataStore.data.first()[DEVICE_ID_KEY] ?: createDeviceId()
