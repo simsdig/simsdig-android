@@ -620,4 +620,21 @@ class ExamDetailViewModelTest {
         assertEquals(1, repository.startCalls.size)
         assertEquals(CbtErrors.DEVICE_CONFLICT, vm.uiState.value.startError)
     }
+
+    @Test
+    fun `a device id the phone cannot save stops the start with a message`() = runTest {
+        coEvery { devicePreferences.getOrCreateDeviceId() } returns null
+        val vm = started()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertTrue(repository.startCalls.isEmpty())
+        coVerify(exactly = 0) { integrityGate.clear(any(), any(), any()) }
+        assertFalse(vm.uiState.value.starting)
+        assertEquals(CbtErrors.DEVICE_ID_UNAVAILABLE, vm.uiState.value.startError)
+        assertTrue("no attempt was entered", effects.isEmpty())
+    }
 }

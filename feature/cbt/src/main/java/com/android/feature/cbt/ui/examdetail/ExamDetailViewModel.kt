@@ -134,7 +134,10 @@ class ExamDetailViewModel(
 
     private fun attemptStart(passcode: String?, latitude: Double? = null, longitude: Double? = null) {
         viewModelScope.launch {
-            val deviceId = devicePreferences.getOrCreateDeviceId()
+            val deviceId = devicePreferences.getOrCreateDeviceId() ?: run {
+                _uiState.update { it.copy(starting = false, startError = CbtErrors.DEVICE_ID_UNAVAILABLE) }
+                return@launch
+            }
             val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
 
             when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {

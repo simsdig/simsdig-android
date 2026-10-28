@@ -82,7 +82,10 @@ class ExamStartViewModel(
     private fun beginStart(latitude: Double?, longitude: Double?) {
         val passcode = _uiState.value.passcode
         viewModelScope.launch {
-            val deviceId = devicePreferences.getOrCreateDeviceId()
+            val deviceId = devicePreferences.getOrCreateDeviceId() ?: run {
+                _uiState.update { it.copy(submitting = false, submitError = CbtErrors.DEVICE_ID_UNAVAILABLE) }
+                return@launch
+            }
 
             when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
                 is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
