@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 246
+Version Name : 2.3.0
+
+- SG-345 The Presensi card on Beranda follows a tap saved offline: it shows the Masuk or Pulang time right away and offers the next step instead of the same one again, and while offline it opens from the copy saved on the phone
+
+========================================================
+
 Version Code : 245
 Version Name : 2.3.0
 

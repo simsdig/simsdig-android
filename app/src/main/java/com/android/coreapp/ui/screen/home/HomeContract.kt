@@ -10,6 +10,7 @@ import com.android.feature.jadwal.domain.model.ScheduleEntry
 import com.android.core.common.access.Access
 import com.android.core.common.user.model.UserType
 import com.android.coreapp.ui.screen.home.whatsnew.WhatsNewRelease
+import java.time.Instant
 
 data class HomeUiState(
     val isLoading: Boolean = false,
@@ -25,9 +26,9 @@ data class HomeUiState(
     val isAttendanceLoading: Boolean = false,
     val attendanceError: String? = null,
     val todayHoliday: AttendanceHoliday? = null,
-    /** Offline punch still queued or replayed but not yet shown by a config read; the card must not offer it again. */
-    val queuedCheckIn: Boolean = false,
-    val queuedCheckOut: Boolean = false,
+    /** Tap time of an offline punch still queued or replayed but not yet shown by a config read; the card must not offer it again. */
+    val queuedCheckInAt: Long? = null,
+    val queuedCheckOutAt: Long? = null,
     val todaySchedule: List<ScheduleEntry> = emptyList(),
     val isScheduleLoading: Boolean = false,
     val isScheduleFailed: Boolean = false,
@@ -40,7 +41,20 @@ data class HomeUiState(
     val appShortName: String = "SIMSDIG",
     val schoolLogoUrl: String? = null,
     val whatsNew: WhatsNewRelease? = null
-)
+) {
+    val queuedCheckIn: Boolean
+        get() = queuedCheckInAt != null
+
+    val queuedCheckOut: Boolean
+        get() = queuedCheckOutAt != null
+
+    /** Today's slot as the card draws it: a queued tap fills the time the server has not recorded yet. */
+    val shownAttendance: AttendanceSlot?
+        get() = todayAttendance?.copy(
+            checkInAt = todayAttendance.checkInAt ?: queuedCheckInAt?.let { Instant.ofEpochMilli(it).toString() },
+            checkOutAt = todayAttendance.checkOutAt ?: queuedCheckOutAt?.let { Instant.ofEpochMilli(it).toString() }
+        )
+}
 
 sealed interface HomeEvent {
     data object LoadUserData : HomeEvent
