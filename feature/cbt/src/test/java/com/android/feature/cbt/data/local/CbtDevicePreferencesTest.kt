@@ -1,8 +1,12 @@
 package com.android.feature.cbt.data.local
 
 import com.android.feature.cbt.FakePreferencesStore
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import com.android.feature.cbt.silenceAndroidLog
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -55,6 +59,17 @@ class CbtDevicePreferencesTest {
 
         assertNull(preferences.getOrCreateDeviceId())
         assertEquals(0, store.writes)
+    }
+
+    @Test
+    fun `a failure that is not an IOException gives no id instead of throwing either`() = runTest {
+        val broken = object : DataStore<Preferences> {
+            override val data: Flow<Preferences> = flow { throw IllegalStateException("two active DataStores") }
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+                throw IllegalStateException("two active DataStores")
+        }
+
+        assertNull(CbtDevicePreferences(broken).getOrCreateDeviceId())
     }
 
     @Test

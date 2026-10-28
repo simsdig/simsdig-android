@@ -84,28 +84,25 @@ class ExamStartViewModel(
 
     fun recheckIntegrity() = submit()
 
-    private fun beginStart(deviceId: String, latitude: Double?, longitude: Double?) {
+    private suspend fun beginStart(deviceId: String, latitude: Double?, longitude: Double?) {
         val passcode = _uiState.value.passcode
-        viewModelScope.launch {
-
-            when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
-                is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
-                    it.copy(
-                        submitting = false,
-                        submitError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
-                        integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
-                    )
-                }
-
-                is ExamStartIntegrityGate.Clearance.Cleared -> sendStart(
-                    passcode = passcode,
-                    deviceId = deviceId,
-                    latitude = latitude,
-                    longitude = longitude,
-                    clearance = clearance,
-                    allowTokenRetry = true,
+        when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
+            is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
+                it.copy(
+                    submitting = false,
+                    submitError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
+                    integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
                 )
             }
+
+            is ExamStartIntegrityGate.Clearance.Cleared -> sendStart(
+                passcode = passcode,
+                deviceId = deviceId,
+                latitude = latitude,
+                longitude = longitude,
+                clearance = clearance,
+                allowTokenRetry = true,
+            )
         }
     }
 

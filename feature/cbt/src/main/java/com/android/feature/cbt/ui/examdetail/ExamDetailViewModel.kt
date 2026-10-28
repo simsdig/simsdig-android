@@ -138,33 +138,31 @@ class ExamDetailViewModel(
         }
     }
 
-    private fun attemptStart(
+    private suspend fun attemptStart(
         passcode: String?,
         deviceId: String,
         latitude: Double? = null,
         longitude: Double? = null,
     ) {
-        viewModelScope.launch {
-            val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
+        val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
 
-            when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
-                is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
-                    it.copy(
-                        starting = false,
-                        startError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
-                        integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
-                    )
-                }
-
-                is ExamStartIntegrityGate.Clearance.Cleared -> sendStart(
-                    passcode = passcode,
-                    deviceId = deviceId,
-                    latitude = latitude,
-                    longitude = longitude,
-                    clearance = clearance,
-                    allowTokenRetry = true,
+        when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
+            is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
+                it.copy(
+                    starting = false,
+                    startError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
+                    integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
                 )
             }
+
+            is ExamStartIntegrityGate.Clearance.Cleared -> sendStart(
+                passcode = passcode,
+                deviceId = deviceId,
+                latitude = latitude,
+                longitude = longitude,
+                clearance = clearance,
+                allowTokenRetry = true,
+            )
         }
     }
 

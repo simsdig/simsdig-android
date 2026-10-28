@@ -6,7 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.first
-import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
 import java.util.UUID
 
 // Survives logout: regenerating it makes the student's own device trip the 409 binding guard (CR-422).
@@ -16,10 +16,13 @@ class CbtDevicePreferences(
     /**
      * Null when the preferences file cannot be read or the new id cannot be written (a full disk).
      * An unsaved id is not handed out: the next start would mint another and trip the binding guard.
+     * Any failure is caught, not only IOException: both callers run this in a bare launch (SG-334).
      */
     suspend fun getOrCreateDeviceId(): String? = try {
         dataStore.data.first()[DEVICE_ID_KEY] ?: createDeviceId()
-    } catch (e: IOException) {
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
         Log.w(TAG, "Device id could not be read or saved", e)
         null
     }
