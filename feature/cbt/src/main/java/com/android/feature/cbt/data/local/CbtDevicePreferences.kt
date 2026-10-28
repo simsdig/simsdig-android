@@ -30,9 +30,10 @@ class CbtDevicePreferences(
     // Decided inside one edit, so two first starts at once still end up with the same stored id.
     private suspend fun createDeviceId(): String {
         val generated = UUID.randomUUID().toString()
-        return dataStore.edit { prefs ->
+        val saved = dataStore.edit { prefs ->
             if (prefs[DEVICE_ID_KEY] == null) prefs[DEVICE_ID_KEY] = generated
-        }[DEVICE_ID_KEY] ?: generated
+        }
+        return checkNotNull(saved[DEVICE_ID_KEY])
     }
 
     private companion object {

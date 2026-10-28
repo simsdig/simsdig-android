@@ -747,9 +747,10 @@ class FakePreferencesStore(
 
     override val data: Flow<Preferences> = flow {
         if (failReads) throw IOException("Unable to read the preferences file")
-        // A real read suspends on disk, which is where two first starts can interleave.
+        // Taken before the suspension, so two first starts can both read the file without an id.
+        val snapshot = state.value
         yield()
-        emit(state.value)
+        emit(snapshot)
     }
 
     override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {

@@ -59,7 +59,7 @@ class ExamStartViewModel(
             return
         }
 
-        // Taken at the tap: the field stays editable during the GPS wait, so the code sent is the one submitted.
+        // Taken at the tap, so the code sent is the one submitted even if the state changes during the GPS wait.
         val passcode = state.passcode
         _uiState.update {
             it.copy(
