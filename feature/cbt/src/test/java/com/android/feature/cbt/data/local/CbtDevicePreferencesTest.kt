@@ -1,10 +1,13 @@
 package com.android.feature.cbt.data.local
 
 import com.android.feature.cbt.FakePreferencesStore
+import com.android.feature.cbt.silenceAndroidLog
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Before
 import org.junit.Test
 
 /**
@@ -16,6 +19,9 @@ class CbtDevicePreferencesTest {
     private val store = FakePreferencesStore()
     private val preferences = CbtDevicePreferences(store)
 
+    @Before
+    fun setUp() = silenceAndroidLog()
+
     @Test
     fun `the first start saves an id and every later start reads the same one`() = runTest {
         val first = preferences.getOrCreateDeviceId()
@@ -24,6 +30,16 @@ class CbtDevicePreferencesTest {
         assertNotNull(first)
         assertEquals(first, second)
         assertEquals("only the first start writes", 1, store.writes)
+    }
+
+    @Test
+    fun `two first starts at once both get the id that was stored`() = runTest {
+        val first = async { preferences.getOrCreateDeviceId() }
+        val second = async { preferences.getOrCreateDeviceId() }
+
+        assertNotNull(first.await())
+        assertEquals(first.await(), second.await())
+        assertEquals(first.await(), preferences.getOrCreateDeviceId())
     }
 
     @Test

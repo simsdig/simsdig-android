@@ -119,6 +119,11 @@ class ExamDetailViewModel(
         _uiState.update { it.copy(starting = true, startError = null, integrityRecheckable = false) }
 
         viewModelScope.launch {
+            // Before the location fix, so a phone that cannot save the id is told without a GPS wait.
+            val deviceId = devicePreferences.getOrCreateDeviceId() ?: run {
+                _uiState.update { it.copy(starting = false, startError = CbtErrors.DEVICE_ID_UNAVAILABLE) }
+                return@launch
+            }
             val location = if (_uiState.value.exam?.requireLocation == true) {
                 locationService.getCurrentLocation(LocationService.START_TIMEOUT_MS)
             } else {
@@ -126,18 +131,20 @@ class ExamDetailViewModel(
             }
             attemptStart(
                 passcode = null,
+                deviceId = deviceId,
                 latitude = location?.latitude,
                 longitude = location?.longitude,
             )
         }
     }
 
-    private fun attemptStart(passcode: String?, latitude: Double? = null, longitude: Double? = null) {
+    private fun attemptStart(
+        passcode: String?,
+        deviceId: String,
+        latitude: Double? = null,
+        longitude: Double? = null,
+    ) {
         viewModelScope.launch {
-            val deviceId = devicePreferences.getOrCreateDeviceId() ?: run {
-                _uiState.update { it.copy(starting = false, startError = CbtErrors.DEVICE_ID_UNAVAILABLE) }
-                return@launch
-            }
             val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
 
             when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {

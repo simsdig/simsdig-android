@@ -1,5 +1,6 @@
 package com.android.feature.cbt.data.local
 
+import android.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -17,14 +18,22 @@ class CbtDevicePreferences(
      * An unsaved id is not handed out: the next start would mint another and trip the binding guard.
      */
     suspend fun getOrCreateDeviceId(): String? = try {
-        dataStore.data.first()[DEVICE_ID_KEY] ?: UUID.randomUUID().toString().also { generated ->
-            dataStore.edit { prefs -> prefs[DEVICE_ID_KEY] = generated }
-        }
+        dataStore.data.first()[DEVICE_ID_KEY] ?: createDeviceId()
     } catch (e: IOException) {
+        Log.w(TAG, "Device id could not be read or saved", e)
         null
     }
 
+    // Decided inside one edit, so two first starts at once still end up with the same stored id.
+    private suspend fun createDeviceId(): String? {
+        val generated = UUID.randomUUID().toString()
+        return dataStore.edit { prefs ->
+            if (prefs[DEVICE_ID_KEY] == null) prefs[DEVICE_ID_KEY] = generated
+        }[DEVICE_ID_KEY]
+    }
+
     private companion object {
+        const val TAG = "CbtDevicePreferences"
         val DEVICE_ID_KEY = stringPreferencesKey("cbt_device_id")
     }
 }

@@ -48,7 +48,8 @@ internal object CbtErrors {
 
     /** The device id could not be read or saved on the phone (SG-334); nothing was sent. */
     const val DEVICE_ID_UNAVAILABLE =
-        "Ujian tidak bisa dimulai karena penyimpanan HP penuh. Kosongkan sebagian penyimpanan lalu coba lagi."
+        "Ujian tidak bisa dimulai karena aplikasi tidak bisa menyimpan data di HP. Pastikan penyimpanan HP " +
+            "tidak penuh lalu coba lagi."
 
     /** 403 on the camera endpoint: `cameraMode` is OFF. Not shown to the student. */
     const val CAMERA_CAPTURE_DISABLED = "Fitur kamera pengawasan tidak aktif untuk ujian ini."

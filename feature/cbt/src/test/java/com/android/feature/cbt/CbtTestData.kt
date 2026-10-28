@@ -67,6 +67,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -746,6 +747,8 @@ class FakePreferencesStore(
 
     override val data: Flow<Preferences> = flow {
         if (failReads) throw IOException("Unable to read the preferences file")
+        // A real read suspends on disk, which is where two first starts can interleave.
+        yield()
         emit(state.value)
     }
 

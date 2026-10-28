@@ -362,13 +362,14 @@ class ExamStartViewModelTest {
     @Test
     fun `a device id the phone cannot save stops the start with a message`() = runTest {
         coEvery { devicePreferences.getOrCreateDeviceId() } returns null
-        val vm = started()
+        val vm = started(requireLocation = true)
 
         vm.onPasscodeChange("ABC123")
         vm.submit()
         advanceUntilIdle()
 
         assertTrue(repository.startCalls.isEmpty())
+        coVerify(exactly = 0) { locationService.getCurrentLocation(any()) }
         coVerify(exactly = 0) { integrityGate.clear(any(), any(), any()) }
         assertFalse(vm.uiState.value.submitting)
         assertEquals(CbtErrors.DEVICE_ID_UNAVAILABLE, vm.uiState.value.submitError)
