@@ -1,8 +1,8 @@
 package com.android.feature.cbt.data.local
 
-import com.android.feature.cbt.FakePreferencesStore
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.android.feature.cbt.FakePreferencesStore
 import com.android.feature.cbt.silenceAndroidLog
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow

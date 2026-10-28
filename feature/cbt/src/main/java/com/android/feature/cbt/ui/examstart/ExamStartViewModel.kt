@@ -59,6 +59,8 @@ class ExamStartViewModel(
             return
         }
 
+        // Taken at the tap: the field stays editable during the GPS wait, so the code sent is the one submitted.
+        val passcode = state.passcode
         _uiState.update {
             it.copy(
                 submitting = true,
@@ -78,14 +80,18 @@ class ExamStartViewModel(
             } else {
                 null
             }
-            beginStart(deviceId = deviceId, latitude = location?.latitude, longitude = location?.longitude)
+            beginStart(
+                passcode = passcode,
+                deviceId = deviceId,
+                latitude = location?.latitude,
+                longitude = location?.longitude,
+            )
         }
     }
 
     fun recheckIntegrity() = submit()
 
-    private suspend fun beginStart(deviceId: String, latitude: Double?, longitude: Double?) {
-        val passcode = _uiState.value.passcode
+    private suspend fun beginStart(passcode: String, deviceId: String, latitude: Double?, longitude: Double?) {
         when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
             is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
                 it.copy(

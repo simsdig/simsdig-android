@@ -374,4 +374,16 @@ class ExamStartViewModelTest {
         assertFalse(vm.uiState.value.submitting)
         assertEquals(CbtErrors.DEVICE_ID_UNAVAILABLE, vm.uiState.value.submitError)
     }
+
+    @Test
+    fun `the code sent is the one submitted, even if the field changes during the wait`() = runTest {
+        val vm = started(requireLocation = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        vm.onPasscodeChange("ABC1234")
+        advanceUntilIdle()
+
+        assertEquals("ABC123", repository.startCalls.single().passcode)
+    }
 }
