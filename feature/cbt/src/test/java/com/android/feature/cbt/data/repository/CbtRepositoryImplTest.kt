@@ -231,6 +231,31 @@ class CbtRepositoryImplTest {
     }
 
     @Test
+    fun `a stale integrity token refusal carries its code beside the stamped message`() = runTest {
+        coEvery { api.startExamAttempt(any(), any()) } returns
+            httpError(400, errorBody(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE))
+
+        val result = startAttempt() as Resource.Error
+
+        assertEquals(
+            stamped(CbtErrors.INTEGRITY_TOKEN_INVALID, CbtErrors.INTEGRITY_TOKEN_INVALID_CODE),
+            result.message,
+        )
+        assertEquals(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE, result.code)
+        assertTrue(CbtErrors.isIntegrityTokenInvalid(result.code))
+    }
+
+    @Test
+    fun `a start refusal without an envelope carries no code`() = runTest {
+        coEvery { api.startExamAttempt(any(), any()) } returns httpError(409, BARE_404_BODY)
+
+        val result = startAttempt() as Resource.Error
+
+        assertEquals(null, result.code)
+        assertFalse(CbtErrors.isIntegrityTokenInvalid(result.code))
+    }
+
+    @Test
     fun `a 401 on an attempt call is flagged unauthorized as well as worded as an expired session`() =
         runTest {
             coEvery { api.getExamAttempt(any()) } returns httpError(401, BARE_404_BODY)

@@ -12,7 +12,10 @@ import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
 import com.android.feature.cbt.navigation.CbtRoutes
 import com.android.feature.lms.navigation.LmsRoutes
 
-/** Returns null when there is nowhere to go (e.g. an UNKNOWN type from a newer backend); the caller just opens the app. */
+/**
+ * Returns null when there is nowhere to go (e.g. an UNKNOWN type from a newer backend, or a blank id for a
+ * screen keyed by one); the caller just opens the app, and an inbox tap only marks the row read.
+ */
 class PushRouteResolver(
     private val getMyExams: GetMyExamsUseCase,
 ) {
@@ -23,7 +26,7 @@ class PushRouteResolver(
             PushNotificationType.LETTER_APPROVED,
             PushNotificationType.LETTER_REJECTED,
             PushNotificationType.LETTER_REVISION,
-            -> Screen.LetterDetail.createRoute(entityId)
+            -> entityId.keyedRoute(Screen.LetterDetail::createRoute)
 
             PushNotificationType.ROOM_BOOKING_APPROVED,
             PushNotificationType.ROOM_BOOKING_REJECTED,
@@ -33,13 +36,13 @@ class PushRouteResolver(
             PushNotificationType.QUIZ_DEADLINE_REMINDER,
             PushNotificationType.QUIZ_RESULT_RELEASED,
             PushNotificationType.QUIZ_GRADED,
-            -> LmsRoutes.quizDetail(entityId)
+            -> entityId.keyedRoute(LmsRoutes::quizDetail)
 
             PushNotificationType.ASSIGNMENT_PUBLISHED,
             PushNotificationType.ASSIGNMENT_DEADLINE_REMINDER,
             PushNotificationType.ASSIGNMENT_RESULT_RELEASED,
             PushNotificationType.ASSIGNMENT_GRADED,
-            -> LmsRoutes.assignmentDetail(entityId)
+            -> entityId.keyedRoute(LmsRoutes::assignmentDetail)
 
             PushNotificationType.EXAM_PUBLISHED,
             PushNotificationType.EXAM_DEADLINE_REMINDER,
@@ -48,7 +51,7 @@ class PushRouteResolver(
 
             PushNotificationType.EXAM_GRADED -> examResultRoute(entityId)
 
-            PushNotificationType.ACHIEVEMENT_SUBMITTED -> AchievementRoutes.detail(entityId)
+            PushNotificationType.ACHIEVEMENT_SUBMITTED -> entityId.keyedRoute(AchievementRoutes::detail)
 
             PushNotificationType.ATTENDANCE_PUNCH_REMINDER -> AttendanceRoutes.MAIN
 
@@ -60,6 +63,13 @@ class PushRouteResolver(
             PushNotificationType.UNKNOWN -> null
         }
     }
+
+    /**
+     * A route whose path ends in the id matches no destination when the id is blank, and `navigate` throws
+     * (SG-333). The push path already drops a blank id, but an inbox row keeps an empty one.
+     */
+    private inline fun String.keyedRoute(build: (String) -> String): String? =
+        takeIf { it.isNotBlank() }?.let(build)
 
     /** A notification knows only the exam id, so the roster is fetched to rebuild the list's arguments; otherwise an attempt in progress would offer a fresh start. */
     private suspend fun examDetailRoute(examId: String): String {

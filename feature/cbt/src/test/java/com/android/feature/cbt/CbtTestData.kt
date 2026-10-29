@@ -28,6 +28,7 @@ import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
 import com.android.feature.cbt.data.remote.dto.ExamMicrophoneStateDto
 import com.android.feature.cbt.data.remote.dto.ExamOwnerDto
 import com.android.feature.cbt.data.remote.dto.ExamSubjectDto
+import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.domain.model.Exam
 import com.android.feature.cbt.domain.model.ExamAppSwitchResult
 import com.android.feature.cbt.domain.model.ExamAttemptDetail
@@ -92,6 +93,13 @@ fun errorBody(code: String, field: String = "_root", message: String = "Pengerja
       "result": null
     }
 """.trimIndent()
+
+/**
+ * A start refused with [code], built by the same mapper the repository uses, so a ViewModel test sees
+ * the stamped message and the code exactly as they arrive from a real response.
+ */
+fun startRefusal(code: String, httpStatus: Int = 400): Resource.Error<ExamAttemptStart> =
+    CbtErrors.attemptStartError(httpStatus, errorBody(code))
 
 /**
  * A 404 with nothing in it to read — the shape AND-133 is about. The server never sends this; a
