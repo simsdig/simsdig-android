@@ -199,7 +199,7 @@ class ExamDetailViewModel(
                 }
 
                 is Resource.Error ->
-                    if (allowTokenRetry && result.message == CbtErrors.INTEGRITY_TOKEN_INVALID) {
+                    if (allowTokenRetry && CbtErrors.isIntegrityTokenInvalid(result.code)) {
                         val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
                         val retry = integrityGate.clear(examId, deviceId, enforceIntegrity)
                         if (retry is ExamStartIntegrityGate.Clearance.Cleared) {
