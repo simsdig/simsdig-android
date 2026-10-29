@@ -1,5 +1,6 @@
 package com.android.coreapp.ui.navigation
 
+import android.util.Log
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -37,6 +38,7 @@ import kotlinx.coroutines.flow.first
 import org.koin.compose.koinInject
 
 private const val NavTransitionMillis = 280
+private const val PushTapTag = "PushTap"
 
 private val AuthRoutes = setOf(
     Screen.Splash.route,
@@ -59,7 +61,12 @@ fun NavigationGraph(startDestination: String) {
             if (route == null) {
                 return@collect
             }
-            navController.navigate(route)
+            // The route is built from server data. One that matches no destination makes navigate throw, and a throw here closes the app (SG-333).
+            try {
+                navController.navigate(route)
+            } catch (e: IllegalArgumentException) {
+                Log.w(PushTapTag, "No destination for a notification tap: $route", e)
+            }
         }
     }
 

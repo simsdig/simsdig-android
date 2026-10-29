@@ -2,10 +2,24 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
-Version Code : 251
+Version Code : 250
 Version Name : 2.3.0
 
 - SG-350 Starting an exam retries the device check once instead of showing an error when its token is stale
+
+========================================================
+
+Version Code : 249
+Version Name : 2.3.0
+
+- SG-333 Tapping a notification in Notifikasi that points to no letter, quiz, assignment or achievement no longer closes the app: it only marks the notification read
+
+========================================================
+
+Version Code : 248
+Version Name : 2.3.0
+
+- SG-331 Tapping a link in an announcement that no app on the phone can open shows a message instead of closing the app, and web links still open in the browser
 
 ========================================================
 

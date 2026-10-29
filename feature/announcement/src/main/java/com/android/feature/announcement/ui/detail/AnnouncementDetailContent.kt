@@ -32,8 +32,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import com.android.core.designsystem.components.LoadingAnimation
+import com.android.core.designsystem.components.toast.ToastManager
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.core.designsystem.theme.*
 import com.android.feature.announcement.R
 import com.android.feature.announcement.ui.components.AttachmentGallery
@@ -548,10 +551,14 @@ fun HtmlText(html: String, modifier: Modifier = Modifier) {
 
                 webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                        val url = request?.url?.toString()
-                        if (url != null) {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-                            context.startActivity(intent)
+                        val url = request?.url?.toString() ?: return true
+                        val opened = openExternalLink(url) { link ->
+                            context.startActivity(Intent(Intent.ACTION_VIEW, link.toUri()))
+                        }
+                        if (!opened) {
+                            scope.launch {
+                                ToastManager.showToast("Tautan tidak dapat dibuka", ToastType.WARNING)
+                            }
                         }
                         return true
                     }
