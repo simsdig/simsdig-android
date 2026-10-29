@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 248
+Version Name : 2.3.0
+
+- SG-331 Tapping a link in an announcement that no app on the phone can open shows a message instead of closing the app, and web links still open in the browser
+
+========================================================
+
 Version Code : 247
 Version Name : 2.3.0
 
