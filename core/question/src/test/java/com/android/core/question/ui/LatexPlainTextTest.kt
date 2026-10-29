@@ -295,14 +295,18 @@ class LatexPlainTextTest {
         inputs.forEach { latex -> assertTrue(latex.take(20), LatexPlainText.render(latex).isNotBlank()) }
     }
 
-    @Test(timeout = 2_000)
+    /**
+     * At 100k a linear parse takes well under a second even cold, and a rescan at every `\sqrt[` takes
+     * over a minute, so a busy build machine cannot trip the limit and a regression cannot pass it.
+     */
+    @Test(timeout = 20_000)
     fun `unclosed brackets do not rescan the whole formula`() {
         val inputs = listOf(
-            "\\sqrt[".repeat(20_000) + "x",
-            "[".repeat(20_000) + "]",
-            "\\begin{matrix} a \\\\ [".repeat(5_000),
-            "\\begin{".repeat(20_000),
-            "\\\\[".repeat(20_000) + "]".repeat(20_000),
+            "\\sqrt[".repeat(100_000) + "x",
+            "[".repeat(100_000) + "]",
+            "\\begin{matrix} a \\\\ [".repeat(25_000),
+            "\\begin{".repeat(100_000),
+            "\\\\[".repeat(100_000) + "]".repeat(100_000),
         )
 
         inputs.forEach { latex -> assertTrue(LatexPlainText.render(latex).isNotBlank()) }
