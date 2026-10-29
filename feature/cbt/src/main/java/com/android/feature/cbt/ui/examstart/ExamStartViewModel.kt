@@ -59,6 +59,8 @@ class ExamStartViewModel(
             return
         }
 
+        // Taken at the tap, so the code sent is the one submitted even if the state changes during the GPS wait.
+        val passcode = state.passcode
         _uiState.update {
             it.copy(
                 submitting = true,
@@ -68,40 +70,45 @@ class ExamStartViewModel(
         }
 
         viewModelScope.launch {
+            // Before the location fix, so a phone that cannot save the id is told without a GPS wait.
+            val deviceId = devicePreferences.getOrCreateDeviceId() ?: run {
+                _uiState.update { it.copy(submitting = false, submitError = CbtErrors.DEVICE_ID_UNAVAILABLE) }
+                return@launch
+            }
             val location = if (requireLocation) {
                 locationService.getCurrentLocation(LocationService.START_TIMEOUT_MS)
             } else {
                 null
             }
-            beginStart(latitude = location?.latitude, longitude = location?.longitude)
+            beginStart(
+                passcode = passcode,
+                deviceId = deviceId,
+                latitude = location?.latitude,
+                longitude = location?.longitude,
+            )
         }
     }
 
     fun recheckIntegrity() = submit()
 
-    private fun beginStart(latitude: Double?, longitude: Double?) {
-        val passcode = _uiState.value.passcode
-        viewModelScope.launch {
-            val deviceId = devicePreferences.getOrCreateDeviceId()
-
-            when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
-                is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
-                    it.copy(
-                        submitting = false,
-                        submitError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
-                        integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
-                    )
-                }
-
-                is ExamStartIntegrityGate.Clearance.Cleared -> sendStart(
-                    passcode = passcode,
-                    deviceId = deviceId,
-                    latitude = latitude,
-                    longitude = longitude,
-                    clearance = clearance,
-                    allowTokenRetry = true,
+    private suspend fun beginStart(passcode: String, deviceId: String, latitude: Double?, longitude: Double?) {
+        when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
+            is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
+                it.copy(
+                    submitting = false,
+                    submitError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
+                    integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
                 )
             }
+
+            is ExamStartIntegrityGate.Clearance.Cleared -> sendStart(
+                passcode = passcode,
+                deviceId = deviceId,
+                latitude = latitude,
+                longitude = longitude,
+                clearance = clearance,
+                allowTokenRetry = true,
+            )
         }
     }
 
