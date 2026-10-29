@@ -2,6 +2,13 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Code : 251
+Version Name : 2.3.0
+
+- SG-332 Opening a PDF with a very large page, such as a poster or a scan, in a material or a letter attachment shows the page instead of closing the app, and a page that still cannot be drawn says so
+
+========================================================
+
 Version Code : 250
 Version Name : 2.3.0
 
