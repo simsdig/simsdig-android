@@ -145,7 +145,7 @@ class ExamStartViewModel(
                 }
 
                 is Resource.Error ->
-                    if (allowTokenRetry && result.message == CbtErrors.INTEGRITY_TOKEN_INVALID) {
+                    if (allowTokenRetry && CbtErrors.isIntegrityTokenInvalid(result.code)) {
                         val retry = integrityGate.clear(examId, deviceId, enforceIntegrity)
                         if (retry is ExamStartIntegrityGate.Clearance.Cleared) {
                             sendStart(passcode, deviceId, latitude, longitude, retry, allowTokenRetry = false)

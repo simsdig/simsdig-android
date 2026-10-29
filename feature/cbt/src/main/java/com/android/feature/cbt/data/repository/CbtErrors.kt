@@ -1,5 +1,6 @@
 package com.android.feature.cbt.data.repository
 
+import com.android.core.common.Resource
 import com.android.core.common.error.ApiError
 import com.android.core.common.error.ApiErrorCode
 import com.android.core.common.error.ApiErrorEnvelope
@@ -97,6 +98,15 @@ internal object CbtErrors {
 
     fun httpErrorWithDetail(code: Int, detail: String?): String =
         ApiErrorEnvelope.messageFor(code, detail)
+
+    fun <T> attemptStartError(code: Int, errorBody: String?): Resource.Error<T> = Resource.Error(
+        message = attemptStartMessage(code, errorBody),
+        isUnauthorized = code == 401,
+        code = firstErrorCode(errorBody),
+    )
+
+    /** A stale or replayed Play Integrity token: the one start refusal worth a single retry with a fresh token. */
+    fun isIntegrityTokenInvalid(code: String?): Boolean = ApiErrorCode.matches(code, INTEGRITY_TOKEN_INVALID_CODE)
 
     fun attemptStartMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
         integrityRefusalMessage(errorBody)
