@@ -180,6 +180,46 @@ class PushRouteResolverTest {
         }
     }
 
+    /**
+     * SG-333: an inbox row keeps an empty `entityId`, and `letter/detail/` matches no destination, so
+     * `navigate` would throw and close the app. With no id there is nothing to open.
+     */
+    @Test
+    fun `a screen keyed by the id has nowhere to go when the id is blank`() = runTest {
+        listOf(
+            PushNotificationType.LETTER_APPROVED,
+            PushNotificationType.LETTER_REJECTED,
+            PushNotificationType.LETTER_REVISION,
+            PushNotificationType.QUIZ_PUBLISHED,
+            PushNotificationType.QUIZ_DEADLINE_REMINDER,
+            PushNotificationType.QUIZ_RESULT_RELEASED,
+            PushNotificationType.QUIZ_GRADED,
+            PushNotificationType.ASSIGNMENT_PUBLISHED,
+            PushNotificationType.ASSIGNMENT_DEADLINE_REMINDER,
+            PushNotificationType.ASSIGNMENT_RESULT_RELEASED,
+            PushNotificationType.ASSIGNMENT_GRADED,
+            PushNotificationType.ACHIEVEMENT_SUBMITTED,
+        ).forEach { type ->
+            listOf("", "   ").forEach { entityId ->
+                assertNull("$type with \"$entityId\"", resolver.resolve(message(type, entityId)))
+            }
+        }
+    }
+
+    @Test
+    fun `a blank id does not stop a screen that never needed one`() = runTest {
+        assertEquals(Screen.RoomBookingList.route, resolver.resolve(message(PushNotificationType.ROOM_BOOKING_REJECTED, "")))
+        assertEquals("attendance", resolver.resolve(message(PushNotificationType.ATTENDANCE_PUNCH_REMINDER, "")))
+    }
+
+    @Test
+    fun `an exam with a blank id still lands on the exam list`() = runTest {
+        givenExams(exam(id = "exam-1"))
+
+        assertEquals("cbt/exam/list", resolver.resolve(message(PushNotificationType.EXAM_PUBLISHED, "")))
+        assertEquals("cbt/exam/list", resolver.resolve(message(PushNotificationType.EXAM_GRADED, "")))
+    }
+
     @Test
     fun `a type this build does not know has nowhere to go, and says so instead of guessing`() = runTest {
         assertNull(resolver.resolve(message(PushNotificationType.UNKNOWN, "post-1")))
