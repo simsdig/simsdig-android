@@ -29,37 +29,36 @@ repository's files, tasks and pipeline, this file is right.
  2. `git switch -c SG-nn` off `develop`.
  3. Code to the architecture rules; the build check below is green.
  4. Commit `type(scope): description #SG-nn` — every commit, no `wip`.
- 5. PR `type(scope): description #SG-nn`, plus `appVersionCode` +1 and a new CHANGELOG block
+ 5. PR `type(scope): description #SG-nn`, plus its line in the top CHANGELOG block
     → ticket to `Code Review`.
  6. Review (a self-review with `/code-review` counts), then QA installs the PR's staging build from
     Firebase App Tester and approves, **squash** merge, delete the branch, and move the ticket to
     `Done` by hand: no automation does it in this repository.
  7. The merge publishes to Play track `alpha` on its own.
- 8. Cut a release: raise `versionName` too, add the release block, refresh the Play "What's new"
-    text → `chore(release): cut release x.y.z (N)`.
+ 8. Cut a release: set `appVersionName` to the top CHANGELOG block's version, add the release
+    overview to that block, refresh the Play "What's new" text → `chore(release): cut release x.y.z`.
  9. PR `develop` → `main`, **merge commit**, never a squash.
-10. `main` promotes the `alpha` artifact to `production` and CI tags `vX.Y.Z`.
+10. `main` promotes the `alpha` artifact to `production` and CI tags `vX.Y.Z-N`, `N` being the
+    versionCode Play holds.
 
 Three things that are easy to miss: keep commits atomic, run the app yourself before you ask for
 review, and sync your branch with **`develop`** rather than `main`.
 
 ---
 
-## Every PR carries its own version
+## Every PR writes its CHANGELOG line
 
-This is the one rule the pipeline enforces and the knowledge base cannot: two edits on top of your
-code change, or the *Version and CHANGELOG* stage fails the PR.
+This is the one rule the pipeline enforces and the knowledge base cannot: the *CHANGELOG must have
+a new line* stage fails a PR that adds no line to the top block of `CHANGELOG`.
 
-1. In `build_info.gradle.kts`, raise **`appVersionCode` by 1**. Leave `appVersionName` alone; it
-   moves only when a release is cut.
-2. At the **top** of `CHANGELOG`, add a block for that code, with the `versionName` that is in
-   `build_info.gradle.kts` right now:
+Write your line under the **top** block. It is named after the version being prepared, the next
+release, which is newer than the `appVersionName` in `build_info.gradle.kts` until the cut:
 
 ```
-Version Code : 184
-Version Name : 2.1.2
+Version Name : 2.4.0
 
 - SG-112 Return to the exam page instead of retrying when a teacher resets an attempt
+- SG-165 Play picks each build's version code at upload, so two pull requests open at the same time no longer fail CI on the same code
 
 ========================================================
 ```
@@ -69,12 +68,18 @@ Version Name : 2.1.2
 - A range is fine when one change really spans several tickets (`SG-47..SG-54`), and so is a comma
   list (`SG-56, SG-69`). A line with no ticket behind it uses the PR number: `#88`.
 - Describe the outcome the user sees, not the code change. One sentence per line.
-- `Version Code : <n>` and `Version Name : <x.y.z>` are parsed by Gradle. Keep exactly that
-  spelling and spacing, or the block will not be found.
+- `Version Name : <x.y.z>` is parsed by Gradle. Keep exactly that spelling and spacing, or the block
+  will not be found. A new block has no `Version Code` line. The older blocks below that carry one
+  stay as they are.
+- Once the top block's version is cut, start a new block on top for the version after it. Gradle
+  refuses a top block older than `appVersionName`.
 
-Why every PR and not only a release: every merge into `develop` uploads a bundle, and Play rejects
-a `versionCode` it has already seen. Several codes therefore share one `versionName`, which is
-normal. The rest of the version story is in [SG-A-12](https://reebel.youtrack.cloud/articles/SG-A-12).
+Leave `build_info.gradle.kts` alone. `appVersionName` moves only in the release cut.
+`appVersionCode` is only a floor: every upload asks Play for the next free code
+(`resolutionStrategy` AUTO in `app/build.gradle.kts`), so pull requests open at the same time
+never compete for a number. That accepted code is what the Play Console release name,
+`BUILD_HISTORY.md`, the Discord message and the tag show. The release side is
+[SG-A-14](https://reebel.youtrack.cloud/articles/SG-A-14), sections 5 and 7.
 
 ---
 
@@ -83,11 +88,10 @@ normal. The rest of the version story is in [SG-A-12](https://reebel.youtrack.cl
 ```bash
 ./gradlew :feature:<name>:assembleDevelopmentDebug   # required
 ./gradlew :app:assembleDevelopmentDebug              # if :app or several modules are touched
-./gradlew -q printAppVersion                         # prints "<versionName> <versionCode>"
-./gradlew -q printChangelogSection                   # must print your CHANGELOG lines
+./gradlew -q printChangelogSection                   # must print the top block, your line in it
 ```
 
-- [ ] `appVersionCode` raised by 1, CHANGELOG block added on top
+- [ ] your line added to the top CHANGELOG block
 - [ ] every commit reads `type(scope): description #SG-<n>`
 - [ ] the app was run and the change was seen working
 - [ ] your own diff re-read, branch in sync with `develop`, no conflicts
@@ -142,8 +146,8 @@ Reuse one when it fits. Add a new scope only when there really is a new module o
 
 | File | What it holds | Written by |
 |---|---|---|
-| `build_info.gradle.kts` | `appVersionName` + `appVersionCode` — the only source of the version | by hand, every PR |
-| `CHANGELOG` | release notes, one block per `versionCode`; the GitHub Release body is read from here | by hand, every PR |
+| `build_info.gradle.kts` | `appVersionName`, and `appVersionCode` as the floor Play counts up from — the only source of the version | by hand, at the release cut |
+| `CHANGELOG` | release notes, one block per `versionName`; the GitHub Release body is read from here | by hand, every PR |
 | `BUILD_HISTORY.md` | every published build, one row each | **automatic** (`recordBuild`) — do not edit |
 | `app/src/main/play/release-notes/id-ID/default.txt` | the Play "What's new" text, in Indonesian, max 500 characters | by hand, when cutting a release |
 | `Jenkinsfile` | the whole pipeline — every gate, publish, history and tag step | by hand, when the process changes |
@@ -202,12 +206,12 @@ build node `10.3.0.33`, which carries the label `android` and holds JDK 17 and t
 | `Production-flavor unit tests` | flavor production | `./gradlew testProductionDebugUnitTest`. Coverage measures `developmentDebug`, so on `main` this is the only thing running the production branch of the tests that switch on `IS_DEVELOPMENT`. |
 | `Lint` | every PR and push | `./gradlew lint lint<Flavor>Debug`, both deliberately: `lint<Flavor>Debug` exists only in the three modules with the `environment` dimension, so running it alone would stop linting the rest. |
 | `Assemble debug APK` / `Assemble release APK` | every PR and push | the debug **and** release APK of the branch's flavor. The release variant runs R8, which breaks builds that assemble cleanly in debug. |
-| `Version and CHANGELOG` | every PR | **1.** `appVersionCode` is higher than on the base branch. **2.** `printChangelogSection` succeeds, which also proves the release notes can be read. |
+| `CHANGELOG must have a new line` | every PR, except a back-merge from `main` | `printChangelogSection -PchangelogBase=…` against the target's `CHANGELOG`: the top block must add at least one line, and its version must not be older than `appVersionName`. Passing also proves the release notes can be read. |
 | `Distribute to Firebase App Distribution` | every PR, and any build started with `DISTRIBUTE` | signs `developmentRelease` with the release keystore and uploads it to App Distribution group `qa`. Always the development flavor, whatever the target branch. |
-| `Publish the bundle to Play track alpha` | push to `develop` | signs and uploads the bundle to `alpha`. |
-| `Promote the alpha artifact to production` | push to `main` | uploads nothing: builds the bundle only to keep its R8 `mapping.txt`, then promotes what alpha already holds. |
-| `Record build history` | push to `develop` / `main` | `recordBuild`, committed to `BUILD_HISTORY.md` on `develop` as `jenkins[bot]`. |
-| `Tag and GitHub Release` | push to `main` | the annotated tag `vX.Y.Z` and the GitHub Release, `mapping.txt` attached. Safe to re-run: an existing tag stops it without overwriting. |
+| `Publish the bundle to Play track alpha` | push to `develop` | signs and uploads the bundle to `alpha` with the versionCode Play picks (`PLAY_TRACK` turns on `resolutionStrategy` AUTO), reads that code off the upload's log, then names the release `<versionName> (<code>)` with `promoteProductionReleaseArtifact --update alpha`. |
+| `Promote the alpha artifact to production` | push to `main` | uploads nothing: builds the bundle only to keep its R8 `mapping.txt`, then promotes what alpha already holds and reads its versionCode off the promotion's log. |
+| `Record build history` | push to `develop` / `main` | `recordBuild` with the version Play holds, committed to `BUILD_HISTORY.md` on `develop` as `jenkins[bot]`. |
+| `Tag and GitHub Release` | push to `main` | the annotated tag `vX.Y.Z-N` and the GitHub Release `vX.Y.Z (N)`, `N` being the versionCode on production, with the CHANGELOG block of that `versionName` as its body and `mapping.txt` attached. Safe to re-run: an existing tag stops it without overwriting. |
 
 Everything that reaches Play is skipped on a pull request, so a PR never reaches Play, never writes
 history and never tags. Its only upload is the staging APK for QA. The reporting in
@@ -238,8 +242,9 @@ goes to App Tester, and neither goes to the other.
   ```
 
   The heading is the ticket and the PR title without its `type(scope):` prefix. *What changed* is
-  your CHANGELOG block, word for word, which is one more reason to write it as the outcome a user
-  sees. A manual build heads with `Branch <name>` and ends with the commit only. The QA channel
+  the lines your PR adds to the top CHANGELOG block, word for word, which is one more reason to
+  write them as the outcome a user sees. A manual build heads with `Branch <name>` and ends with
+  the commit only. The QA channel
   message shows the same heading and lines.
 - **On demand.** Every build has a boolean parameter **`DISTRIBUTE`** (default off). *Build with
   Parameters* on any branch with it ticked uploads the same way. A Multibranch job learns its
@@ -249,8 +254,8 @@ goes to App Tester, and neither goes to the other.
   Without it a branch build uploads nothing, and `develop` and `main` never upload, even with it:
   they publish to Play, and a failed Firebase upload would skip that.
 - **Installs over the previous build.** The APK is signed with the release keystore, the same
-  certificate every time, so a newer push installs on top without uninstalling. Android still
-  refuses a lower `versionCode`, so an older PR's build does not install over a newer one.
+  certificate every time, so a newer push installs on top without uninstalling. Every one carries
+  the same `appVersionCode`, so a build of one PR also installs over a build of another.
 - **The Discord message.** Every build that uploaded posts to the QA channel (webhook
   `discord-qa-android-webhook`), also a green PR build after a green one: the ticket (or the branch
   on a manual build), the version, and an **Install from App Tester** link to that exact build.
@@ -297,7 +302,7 @@ fails at its last step, after the work is done.
 
 | Credential id | Used by |
 |---|---|
-| `github-token` | *versionCode must increase*, *Record build history*, *Tag and GitHub Release* |
+| `github-token` | *CHANGELOG must have a new line*, *Record build history*, *Tag and GitHub Release* |
 | `android-release-keystore`, `android-keystore-password`, `android-key-alias`, `android-key-password` | signing, in both Play stages and *Distribute to Firebase App Distribution* |
 | `play-service-account-json` | the Play upload and the promotion |
 | `firebase-app-distribution-json` | *Distribute to Firebase App Distribution* (file credential, the service account key) |
@@ -330,8 +335,8 @@ by another key, so uninstall it once (`adb uninstall com.simsdig.app.dev`) befor
 | `./gradlew :feature:<name>:assembleDevelopmentDebug` | required build check before a PR |
 | `./gradlew :koverXmlReportCoverage` | run the unit tests and write the merged coverage report CI reads |
 | `./gradlew :koverHtmlReportCoverage` | the same run, as a browsable line-by-line HTML report |
-| `./gradlew -q printAppVersion` | print the active `<versionName> <versionCode>` |
-| `./gradlew -q printChangelogSection` | print the CHANGELOG block of the active version; fails hard if it is missing or its `Version Name` differs |
+| `./gradlew -q printAppVersion` | print `<versionName> <versionCode>` from `build_info.gradle.kts`; the code is the floor, not what Play holds |
+| `./gradlew -q printChangelogSection` | print the top CHANGELOG block; fails hard if it carries a `Version Code` line or is older than `appVersionName`. `-PchangelogVersion=x.y.z` prints that version's block, `-PchangelogBase=<file>` prints only the lines added to that file and fails when there are none |
 | `./gradlew recordBuild -Ptrack=local` | add one row to `BUILD_HISTORY.md` for a local build |
 | `./gradlew :app:tasks --group publishing` | the real list of Play Publisher tasks |
 

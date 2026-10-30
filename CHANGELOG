@@ -2,6 +2,12 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Name : 2.4.0
+
+- SG-165 Play picks each build's version code at upload, so two pull requests open at the same time no longer fail CI on the same code
+
+========================================================
+
 Version Code : 252
 Version Name : 2.3.0
 

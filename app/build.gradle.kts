@@ -137,14 +137,23 @@ android {
 // The track is set separately through PLAY_TRACK. Only `develop` uploads from here, to alpha;
 // `main` uploads nothing at all — it promotes the artifact alpha already holds, so its rollout
 // is decided by the promote stage in Jenkinsfile, not by this file.
-play {
-    val playTrack = propertyOrEnv("PLAY_TRACK") ?: "alpha"
+//
+// PLAY_TRACK is set only by the Jenkins stage that uploads. AUTO asks Play for the next free
+// versionCode while building the bundle, which needs the service account, so every other build
+// (a release APK on a pull request, the bundle main builds for its mapping) stays offline and
+// keeps appVersionCode.
+//
+// No releaseName here: the code Play accepted is known only after the upload, and a provider of it
+// is queried while Gradle configures. Jenkins names the release right after the upload, and a
+// promotion sets no name, so production keeps that one.
+val playUploadTrack = propertyOrEnv("PLAY_TRACK")
 
+play {
     defaultToAppBundles = true
-    track.set(playTrack)
-    // The Play Console release name comes from the same version source, so it can never
-    // disagree with the block heading in CHANGELOG.
-    releaseName.set("$appVersionName ($appVersionCode)")
+    track.set(playUploadTrack ?: "alpha")
+    if (playUploadTrack != null) {
+        resolutionStrategy.set(com.github.triplet.gradle.androidpublisher.ResolutionStrategy.AUTO)
+    }
 
     // Every upload this file performs is a full rollout, because every upload this file
     // performs goes to a tester track, and testers need everything.

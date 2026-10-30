@@ -38,9 +38,8 @@ cat >&2 <<MSG
 
 pre-push: refusing to push straight to$blocked.
 
-A direct push skips the build and the version-and-changelog check. Play then rejects
-the next upload for a versionCode it has already seen, and the CHANGELOG stops
-matching what actually shipped.
+A direct push skips the build and the CHANGELOG check, and still publishes to Play:
+a change then ships untested, and the CHANGELOG stops matching what actually shipped.
 
 Open the ticket in the YouTrack SG project first (Platform: Android), then branch from it:
 

@@ -1,5 +1,6 @@
 
 extra["appVersionName"] = "2.3.0"
+// A floor, not the shipped code: Play picks one above the highest it holds at upload (SG-A-14 section 7).
 extra["appVersionCode"] = 252
 val buildInfoVersionName = extra["appVersionName"] as String
 val buildInfoVersionCode = extra["appVersionCode"] as Int
@@ -14,47 +15,104 @@ tasks.register("printAppVersion") {
 
 tasks.register("printChangelogSection") {
     group = "build info"
-    description = "Prints the CHANGELOG block for the current version."
+    description = "Prints the top CHANGELOG block, or the one named by -PchangelogVersion. " +
+        "With -PchangelogBase=<file> prints only the lines the top block adds to that file, and fails without one."
 
     val changelog = rootProject.layout.projectDirectory.file("CHANGELOG").asFile
     val versionName = buildInfoVersionName
-    val versionCode = buildInfoVersionCode
+    val requestedVersion = providers.gradleProperty("changelogVersion").orNull
+    val baseFile = providers.gradleProperty("changelogBase").orNull?.let { rootProject.file(it) }
 
     doLast {
+        // Local, not script-level: a doLast that calls into the script cannot be stored in the
+        // configuration cache.
+        data class Block(val versionName: String, val hasVersionCode: Boolean, val lines: List<String>)
+
+        // A block is headed by "Version Name : <x.y.z>". Older blocks also carry a
+        // "Version Code : <n>" line above it, which is read past and never written again.
+        fun blocksOf(text: List<String>): List<Block> {
+            val blocks = mutableListOf<Block>()
+            var index = 0
+            while (index < text.size) {
+                val heading = text[index].trim()
+                if (!heading.startsWith("Version Name :")) {
+                    index++
+                    continue
+                }
+                val body = text.drop(index + 1).takeWhile {
+                    val line = it.trim()
+                    !line.startsWith("====") && !line.startsWith("Version Code :") && !line.startsWith("Version Name :")
+                }
+                blocks += Block(
+                    versionName = heading.substringAfter(":").trim(),
+                    hasVersionCode = text.getOrNull(index - 1)?.trim()?.startsWith("Version Code :") == true,
+                    lines = body.dropWhile { it.isBlank() }.dropLastWhile { it.isBlank() },
+                )
+                index += body.size + 1
+            }
+            return blocks
+        }
+
+        fun partsOf(name: String): List<Int>? =
+            name.split(".").map { it.toIntOrNull() ?: return null }.takeIf { it.size == 3 }
+
+        fun isOlder(a: List<Int>, b: List<Int>): Boolean =
+            (a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: 0) < 0
+
         if (!changelog.isFile) {
             throw GradleException("CHANGELOG not found at ${changelog.absolutePath}.")
         }
 
-        val codeLine = "Version Code : $versionCode"
-        val nameLine = "Version Name : $versionName"
+        val blocks = blocksOf(changelog.readLines())
+        val top = blocks.firstOrNull()
+            ?: throw GradleException("CHANGELOG has no \"Version Name : <x.y.z>\" block.")
 
-        val lines = changelog.readLines()
-        val headingIndex = lines.indexOfFirst { it.trim() == codeLine }
-        if (headingIndex < 0) {
-            throw GradleException(
-                "CHANGELOG has no block for \"$codeLine\".\n" +
-                    "Every pull request raises appVersionCode and adds its own block at the top of CHANGELOG."
-            )
+        val block = if (requestedVersion != null) {
+            blocks.firstOrNull { it.versionName == requestedVersion }
+                ?: throw GradleException("CHANGELOG has no block for \"Version Name : $requestedVersion\".")
+        } else {
+            if (top.hasVersionCode) {
+                throw GradleException(
+                    "The top CHANGELOG block carries a \"Version Code\" line.\n" +
+                        "Play picks the versionCode at upload, so a block is headed by \"Version Name : <x.y.z>\" only."
+                )
+            }
+            val topVersion = partsOf(top.versionName)
+            val buildVersion = partsOf(versionName)
+            if (topVersion == null || buildVersion == null || isOlder(topVersion, buildVersion)) {
+                throw GradleException(
+                    "The top CHANGELOG block is \"Version Name : ${top.versionName}\", " +
+                        "older than appVersionName $versionName in build_info.gradle.kts.\n" +
+                        "Start a new block on top for the version being prepared."
+                )
+            }
+            top
         }
 
-        val declaredName = lines.getOrNull(headingIndex + 1)?.trim().orEmpty()
-        if (declaredName != nameLine) {
-            throw GradleException(
-                "versionName mismatch for $codeLine.\n" +
-                    "  build_info.gradle.kts expects: $nameLine\n" +
-                    "  CHANGELOG says:            ${declaredName.ifEmpty { "(nothing)" }}"
-            )
+        val lines = if (baseFile != null) {
+            val baseLines = if (baseFile.isFile) {
+                blocksOf(baseFile.readLines())
+                    .firstOrNull { it.versionName == block.versionName }
+                    ?.lines.orEmpty().toSet()
+            } else {
+                emptySet()
+            }
+            val added = block.lines.filter { it.isNotBlank() && it !in baseLines }
+            if (added.isEmpty()) {
+                throw GradleException(
+                    "This pull request adds no line to the top CHANGELOG block.\n" +
+                        "Write one line per ticket under \"Version Name : ${block.versionName}\" at the top of CHANGELOG, " +
+                        "for example:\n" +
+                        "  - SG-112 Return to the exam page instead of retrying when a teacher resets an attempt\n" +
+                        "See CONTRIBUTING.md, \"Every PR writes its CHANGELOG line\"."
+                )
+            }
+            added
+        } else {
+            block.lines
         }
 
-        val rest = lines.drop(headingIndex + 2)
-        val end = rest.indexOfFirst { it.startsWith("====") || it.trim().startsWith("Version Code :") }
-        val body = if (end < 0) rest else rest.subList(0, end)
-
-        println(
-            body.dropWhile { it.isBlank() }
-                .dropLastWhile { it.isBlank() }
-                .joinToString("\n")
-        )
+        println(lines.joinToString("\n"))
     }
 }
 
@@ -64,8 +122,10 @@ tasks.register("recordBuild") {
 
     val historyFile = rootProject.layout.projectDirectory.file("BUILD_HISTORY.md").asFile
     val repoDir = rootProject.layout.projectDirectory.asFile
-    val versionName = buildInfoVersionName
-    val versionCode = buildInfoVersionCode
+    // What CI read off the upload or the promotion: the code Play accepted, and the name of the
+    // commit built, which on main is not the develop this task runs on.
+    val versionName = providers.gradleProperty("playVersionName").orElse(buildInfoVersionName).get()
+    val versionCode = providers.gradleProperty("playVersionCode").orElse(buildInfoVersionCode.toString()).get()
     val track = providers.gradleProperty("track").orElse("-").get()
     val variant = providers.gradleProperty("variant").orElse("productionRelease").get()
     val buildSource = providers.gradleProperty("buildSource").orElse("local").get()

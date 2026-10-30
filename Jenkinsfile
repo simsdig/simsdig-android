@@ -208,27 +208,32 @@ pipeline {
                     post { failure { noteFailedStage() } }
                 }
 
-                // Both gates below run on pull requests only, to develop and to main alike.
+                // Pull requests only, to develop and to main alike.
                 //
-                // Every merge into develop publishes to Play, and Play rejects an upload whose
-                // versionCode is not higher than the last one. So every pull request has to raise
-                // appVersionCode and bring its own CHANGELOG block. This replaces the old
-                // guarantee from GITHUB_RUN_NUMBER: the number is manual now, so the increase is
-                // verified, not assumed.
-                stage('Version and CHANGELOG') {
+                // A pull request carries no versionCode: Play picks one at upload (resolutionStrategy
+                // AUTO in app/build.gradle.kts). What it must carry is its CHANGELOG line, at least
+                // one line in the top block that the target branch does not have yet.
+                // printChangelogSection fails with where to write it, and the same task later fills
+                // the App Tester notes and the GitHub Release, so passing here also proves the notes
+                // can be read.
+                //
+                // A back-merge from main brings notes develop already has, so it is not asked for one.
+                stage('CHANGELOG must have a new line') {
 
-                    when { expression { env.IS_PR == 'true' } }
+                    when {
+                        allOf {
+                            expression { env.IS_PR == 'true' }
+                            expression { env.CHANGE_BRANCH != 'main' }
+                        }
+                    }
 
-                    stages {
-
-                        stage('versionCode must increase') {
-                            steps {
-                                withCredentials([usernamePassword(
-                                    credentialsId: 'github-token',
-                                    usernameVariable: 'GH_USER',
-                                    passwordVariable: 'GH_TOKEN',
-                                )]) {
-                                    sh '''#!/usr/bin/env bash
+                    steps {
+                        withCredentials([usernamePassword(
+                            credentialsId: 'github-token',
+                            usernameVariable: 'GH_USER',
+                            passwordVariable: 'GH_TOKEN',
+                        )]) {
+                            sh '''#!/usr/bin/env bash
 set -euo pipefail
 
 # The checkout carried its credentials in GIT_ASKPASS, and that is gone by the time this
@@ -239,41 +244,15 @@ set -euo pipefail
 REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
 git fetch --no-tags "$REMOTE" "+$CHANGE_TARGET:refs/remotes/origin/$CHANGE_TARGET"
 
-HEAD_CODE="$(./gradlew -q printAppVersion | tail -n 1 | awk '{print $2}')"
+# Kept for the Distribute stage too, which shows QA only the lines this pull request adds.
+git show "origin/$CHANGE_TARGET:CHANGELOG" > .changelog-base 2>/dev/null || : > .changelog-base
 
-# The base branch may not have build_info.gradle.kts yet on the first release.
-BASE_CODE="$(git show "origin/$CHANGE_TARGET:build_info.gradle.kts" 2>/dev/null \\
-  | grep -oP 'extra\\["appVersionCode"\\]\\s*=\\s*\\K[0-9]+' || true)"
-BASE_CODE="${BASE_CODE:-0}"
-
-echo "versionCode on $CHANGE_TARGET: $BASE_CODE"
-echo "versionCode on PR   : $HEAD_CODE"
-
-if [ "$HEAD_CODE" -le "$BASE_CODE" ]; then
-  echo "ERROR: versionCode must increase. Play rejects any upload whose versionCode is not higher than the last one."
-  echo "Raise appVersionCode in build_info.gradle.kts, and add a matching block at the top of CHANGELOG."
-  exit 1
-fi
+./gradlew -q printChangelogSection -PchangelogBase=.changelog-base
 '''
-                                }
-                            }
-
-                            post { failure { noteFailedStage() } }
-                        }
-
-                        // printChangelogSection fails hard when there is no block for this
-                        // versionCode, or when the versionName next to it disagrees with
-                        // build_info.gradle.kts. The same task later fills the GitHub Release, so
-                        // passing here also proves the notes can be read. This is what makes
-                        // "every task is recorded" actually happen.
-                        stage('CHANGELOG block must exist and match') {
-                            steps {
-                                sh './gradlew -q printChangelogSection'
-                            }
-
-                            post { failure { noteFailedStage() } }
                         }
                     }
+
+                    post { failure { noteFailedStage() } }
                 }
 
                 // The build QA tests before a pull request is merged (SG-A-7, Waiting for Test).
@@ -371,11 +350,9 @@ set -euo pipefail
                 //   develop  uploads a new bundle to alpha.
                 //   main     uploads nothing. It PROMOTES the artifact alpha already holds.
                 //
-                // main cannot upload, because the versionCode it carries went to alpha from the
-                // develop run of the very same commit, and Play refuses a versionCode it has seen
-                // before. Promotion is also the better answer on its own terms: what users receive
-                // is then the exact bundle the testers have been running, not a recompilation
-                // nobody has opened.
+                // main promotes rather than uploads so that what users receive is the exact bundle
+                // the testers have been running, not a recompilation nobody has opened. An upload
+                // from main would also take a new versionCode, one the testers never saw.
                 // ---------------------------------------------------------------------------
 
                 stage('Publish the bundle to Play track alpha') {
@@ -406,15 +383,31 @@ set -euo pipefail
                                 def status = sh(returnStatus: true, script: '''#!/usr/bin/env bash
 set -euo pipefail
 export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
+# Also what turns on resolutionStrategy AUTO, so Play picks the versionCode of this upload.
 export PLAY_TRACK=alpha
 # The bundle main later promotes is this one, so its mapping is the one Crashlytics needs (SG-316).
 export CRASHLYTICS_UPLOAD_MAPPING=true
 ./gradlew --continue publishProductionReleaseBundle 2>&1 | tee .play-publish.log
 ''')
                                 requireShipped(status, '.play-publish.log')
+                                notePlayed('.play-publish.log', 'alpha')
+
+                                // The upload cannot name its release after a code it learns only
+                                // while running, so the same release is renamed in place. A failure
+                                // here leaves the build on Play under its versionName alone, which
+                                // is no reason to skip the history and the notification.
+                                withEnv(["PLAY_RELEASE_NAME=${env.PLAY_VERSION_NAME} (${env.PLAY_VERSION_CODE})"]) {
+                                    def renamed = sh(returnStatus: true, script: '''#!/usr/bin/env bash
+set -euo pipefail
+export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
+./gradlew promoteProductionReleaseArtifact --update alpha --release-name "$PLAY_RELEASE_NAME"
+''')
+                                    if (renamed != 0) {
+                                        unstable("Uploaded as ${env.PLAY_VERSION_CODE}, but the release could not be named \"${env.PLAY_RELEASE_NAME}\" in Play Console.")
+                                    }
+                                }
                             }
                         }
-                        notePublished('Play alpha ')
                     }
 
                     post { failure { noteFailedStage() } }
@@ -463,7 +456,11 @@ export CRASHLYTICS_UPLOAD_MAPPING=true
                             // merged into develop between cutting the release and merging into
                             // main, or the wrong build is what reaches users while the tag and
                             // CHANGELOG describe another one.
-                            sh '''#!/usr/bin/env bash
+                            //
+                            // No --release-name: production keeps the name the alpha upload gave
+                            // the release, which already carries its versionCode.
+                            script {
+                                sh '''#!/usr/bin/env bash
 set -euo pipefail
 
 ./gradlew bundleProductionRelease
@@ -472,10 +469,11 @@ export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
 ./gradlew promoteProductionReleaseArtifact \\
   --from-track alpha \\
   --promote-track production \\
-  --release-status completed
+  --release-status completed 2>&1 | tee .play-promote.log
 '''
+                                notePlayed('.play-promote.log', 'production')
+                            }
                         }
-                        notePublished('Play production, tag v')
                     }
 
                     post { failure { noteFailedStage() } }
@@ -525,9 +523,13 @@ REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
 git fetch --no-tags "$REMOTE" "+develop:refs/remotes/origin/develop"
 git checkout -B ci-history origin/develop
 
+# The version the publish stage read off Play and off the commit it built, not off the develop
+# checked out above.
 ./gradlew recordBuild \\
   -Ptrack="$TRACK" \\
   -Pvariant=productionRelease \\
+  -PplayVersionName="$PLAY_VERSION_NAME" \\
+  -PplayVersionCode="$PLAY_VERSION_CODE" \\
   -Pcommit="$GIT_COMMIT" \\
   -PbuildSource="Jenkins #$BUILD_NUMBER"
 
@@ -536,11 +538,10 @@ if git diff --quiet -- BUILD_HISTORY.md; then
   exit 0
 fi
 
-VERSION="$(./gradlew -q printAppVersion | tail -n 1)"
 git config user.name  "jenkins[bot]"
 git config user.email "jenkins@sman1samarinda.sch.id"
 git add BUILD_HISTORY.md
-git commit -m "chore(build): record build ${VERSION} in the history [skip ci]"
+git commit -m "chore(build): record build ${PLAY_VERSION_NAME} ${PLAY_VERSION_CODE} in the history [skip ci]"
 
 # The [skip ci] marker in that subject is what the Context stage reads to stop this push
 # from starting another build. Rebase once in case another push got in first.
@@ -581,12 +582,15 @@ git push "$REMOTE" HEAD:develop || {
                             sh '''#!/usr/bin/env bash
 set -euo pipefail
 
-# The record-build stage left the workspace on develop; the version and the notes have to be
-# read from the commit that is being released.
+# The record-build stage left the workspace on develop; the notes have to be read from the
+# commit that is being released.
 git checkout --detach "$GIT_COMMIT"
 
-read -r NAME CODE <<< "$(./gradlew -q printAppVersion | tail -n 1)"
-TAG="v$NAME"
+# The code is the one Play holds on production, so the tag names the build users received
+# (SG-A-14 section 6).
+NAME="$PLAY_VERSION_NAME"
+CODE="$PLAY_VERSION_CODE"
+TAG="v$NAME-$CODE"
 
 # Same reason as the fetch in the stage above: `origin` alone has no credentials here.
 REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
@@ -596,7 +600,7 @@ if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
   exit 0
 fi
 
-./gradlew -q printChangelogSection > release-notes.md
+./gradlew -q printChangelogSection -PchangelogVersion="$NAME" > release-notes.md
 
 git config user.name  "jenkins[bot]"
 git config user.email "jenkins@sman1samarinda.sch.id"
@@ -611,7 +615,7 @@ RESPONSE="$(curl -sS -X POST \\
   -H "Authorization: Bearer $GH_TOKEN" \\
   -H "Accept: application/vnd.github+json" \\
   "https://api.github.com/repos/${REPO_SLUG}/releases" \\
-  -d "{\\"tag_name\\":\\"$TAG\\",\\"name\\":\\"$NAME ($CODE)\\",\\"body\\":$BODY}")"
+  -d "{\\"tag_name\\":\\"$TAG\\",\\"name\\":\\"v$NAME ($CODE)\\",\\"body\\":$BODY}")"
 RELEASE_ID="$(jq -r '.id // empty' <<< "$RESPONSE")"
 
 if [ -z "$RELEASE_ID" ]; then
@@ -942,11 +946,31 @@ def requireShipped(int status, String logFile) {
     error("Gradle failed with exit code ${status}")
 }
 
-// What a develop or main build put on Play, read from the tree that was just uploaded or
-// promoted: "Play alpha 2.1.2 (185)", or "Play production, tag v2.1.2 (185)". Called only
-// after the Gradle task succeeded, so a failed upload never claims a version.
-def notePublished(String where) {
-    env.PUBLISHED = describeVersion(where, '')
+// What a develop or main build put on Play: "Play alpha 2.4.0 (253)", or "Play production 2.4.0
+// (253), tag v2.4.0-253". Called only after the Gradle task succeeded, so a failed upload never
+// claims a version. The code is not appVersionCode, because Play picks it at upload. It is read
+// off Gradle Play Publisher's own line in the log,
+//
+//     Updating [completed] release (com.simsdig.app:[253]) in track 'alpha'
+//
+// as the highest code on it, the newest release on the track. The name is read here, before
+// Record build history checks out develop.
+def notePlayed(String logFile, String track) {
+    def code = ''
+    withEnv(["PLAY_LOG=${logFile}", "PLAY_TRACK_NAME=${track}"]) {
+        code = sh(returnStdout: true, script: '''
+            grep -F "in track '$PLAY_TRACK_NAME'" "$PLAY_LOG" | tail -n 1 \\
+              | sed -nE 's/.*:\\[([0-9, ]+)\\]\\).*/\\1/p' | tr ', ' '\\n\\n' \\
+              | grep -E '^[0-9]+$' | sort -n | tail -n 1 || true
+        ''').trim()
+    }
+    if (!code) {
+        error("Play holds the build, but its versionCode could not be read: no \"in track '${track}'\" line in ${logFile}.")
+    }
+    env.PLAY_VERSION_CODE = code
+    env.PLAY_VERSION_NAME = sh(returnStdout: true, script: './gradlew -q printAppVersion | tail -n 1').trim().split(' ')[0]
+    env.PUBLISHED = "Play ${track} ${env.PLAY_VERSION_NAME} (${code})" +
+        (track == 'production' ? ", tag v${env.PLAY_VERSION_NAME}-${code}" : '')
 }
 
 // printAppVersion prints the defaultConfig version, so a flavor's versionNameSuffix is
@@ -971,9 +995,9 @@ def describeVersion(String where, String nameSuffix) {
 //
 // The ticket comes first because it is what QA searches by. The PR title loses its
 // `type(scope): ` prefix and its `#SG-xxx`, which say nothing to a tester. "What changed" is the
-// CHANGELOG block of this versionCode, the same outcome-first lines the GitHub Release is made
-// of (SG-117). A manual build has no PR, so its heading is the branch and its last line the
-// commit alone.
+// lines the pull request adds to the top CHANGELOG block, the same outcome-first lines the GitHub
+// Release is made of (SG-117). A manual build has no PR, so its heading is the branch and its
+// last line the commit alone.
 def distributionNotes(String changes) {
     def sha = sh(returnStdout: true, script: 'git rev-parse --short HEAD').trim()
     def lines = [distributionHeading(), '', 'What changed', changes, '',
@@ -1004,12 +1028,14 @@ def plainTitle(String title) {
     return text ? text[0].toUpperCase() + text.substring(1) : text
 }
 
-// The CHANGELOG block of this versionCode, one "- SG-xxx ..." line per ticket. A branch built
-// by hand may not have its block yet, and that must not stop the upload, so the notes then say
-// so instead.
+// One "- SG-xxx ..." line per ticket: on a pull request the lines it adds to the top CHANGELOG
+// block, which the CHANGELOG stage compared against the target, otherwise the whole top block.
+// A branch built by hand may not have its line yet, and that must not stop the upload, so the
+// notes then say so instead.
 def changelogLines() {
     try {
-        def text = sh(returnStdout: true, script: './gradlew -q printChangelogSection').replace('\r', '').trim()
+        def base = fileExists('.changelog-base') ? ' -PchangelogBase=.changelog-base' : ''
+        def text = sh(returnStdout: true, script: "./gradlew -q printChangelogSection${base}").replace('\r', '').trim()
         return text ?: '- No CHANGELOG lines for this version.'
     } catch (err) {
         echo "WARNING: could not read the CHANGELOG block: ${err}"
