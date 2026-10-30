@@ -247,7 +247,12 @@ git fetch --no-tags "$REMOTE" "+$CHANGE_TARGET:refs/remotes/origin/$CHANGE_TARGE
 # Kept for the Distribute stage too, which shows QA only the lines this pull request adds.
 git show "origin/$CHANGE_TARGET:CHANGELOG" > .changelog-base 2>/dev/null || : > .changelog-base
 
-./gradlew -q printChangelogSection -PchangelogBase=.changelog-base
+# Every version with a tag (vX.Y.Z or vX.Y.Z-N), so that a line written under a
+# block already released fails here instead of reaching no release notes at all.
+RELEASED="$(git ls-remote --tags --refs "$REMOTE" 'v*' \\
+  | sed -nE 's#.*refs/tags/v([0-9]+\\.[0-9]+\\.[0-9]+).*#\\1#p' | sort -u | paste -sd, -)"
+
+./gradlew -q printChangelogSection -PchangelogBase=.changelog-base -PchangelogReleased="$RELEASED"
 '''
                         }
                     }
@@ -390,7 +395,7 @@ export CRASHLYTICS_UPLOAD_MAPPING=true
 ./gradlew --continue publishProductionReleaseBundle 2>&1 | tee .play-publish.log
 ''')
                                 requireShipped(status, '.play-publish.log')
-                                notePlayed('.play-publish.log', 'alpha')
+                                notePlayed(uploadedVersionCode(), 'alpha')
 
                                 // The upload cannot name its release after a code it learns only
                                 // while running, so the same release is renamed in place. A failure
@@ -471,7 +476,7 @@ export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
   --promote-track production \\
   --release-status completed 2>&1 | tee .play-promote.log
 '''
-                                notePlayed('.play-promote.log', 'production')
+                                notePlayed(promotedVersionCode('.play-promote.log'), 'production')
                             }
                         }
                     }
@@ -595,8 +600,11 @@ TAG="v$NAME-$CODE"
 # Same reason as the fetch in the stage above: `origin` alone has no credentials here.
 REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
 git fetch --tags --quiet "$REMOTE"
-if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-  echo "Tag $TAG already exists, nothing to do."
+# Any tag of this version, not only this code: a re-run after alpha moved on would otherwise
+# promote a newer code and tag the same release a second time.
+EXISTING="$(git tag -l "v$NAME" "v$NAME-*" | head -n 1)"
+if [ -n "$EXISTING" ]; then
+  echo "Release $NAME is already tagged as $EXISTING, nothing to do."
   exit 0
 fi
 
@@ -948,37 +956,55 @@ def requireShipped(int status, String logFile) {
 
 // What a develop or main build put on Play: "Play alpha 2.4.0 (253)", or "Play production 2.4.0
 // (253), tag v2.4.0-253". Called only after the Gradle task succeeded, so a failed upload never
-// claims a version. The code is not appVersionCode, because Play picks it at upload. It is read
-// off Gradle Play Publisher's own line in the log,
+// claims a version. The code is not appVersionCode, because Play picks it at upload. The name is
+// read here, before Record build history checks out develop.
+def notePlayed(String code, String track) {
+    env.PLAY_VERSION_CODE = code
+    env.PLAY_VERSION_NAME = appVersion()[0]
+    env.PUBLISHED = "Play ${track} ${env.PLAY_VERSION_NAME} (${code})" +
+        (track == 'production' ? ", tag v${env.PLAY_VERSION_NAME}-${code}" : '')
+}
+
+// The code resolutionStrategy AUTO gave the bundle, which Gradle Play Publisher writes before it
+// builds and uploads it.
+def uploadedVersionCode() {
+    def file = 'app/build/intermediates/gpp/productionRelease/available-version-codes.txt'
+    def code = fileExists(file) ? readFile(file).tokenize('\n').find()?.trim() : null
+    if (!(code ==~ /\d+/)) {
+        error("Play holds the build, but its versionCode could not be read from ${file}.")
+    }
+    return code
+}
+
+// A promotion picks no code, so it is read off Gradle Play Publisher's own line in the log,
 //
-//     Updating [completed] release (com.simsdig.app:[253]) in track 'alpha'
+//     Updating [completed] release (com.simsdig.app:[253]) in track 'production'
 //
-// as the highest code on it, the newest release on the track. The name is read here, before
-// Record build history checks out develop.
-def notePlayed(String logFile, String track) {
+// as the highest code on it, the newest release on the track.
+def promotedVersionCode(String logFile) {
     def code = ''
-    withEnv(["PLAY_LOG=${logFile}", "PLAY_TRACK_NAME=${track}"]) {
+    withEnv(["PLAY_LOG=${logFile}"]) {
         code = sh(returnStdout: true, script: '''
-            grep -F "in track '$PLAY_TRACK_NAME'" "$PLAY_LOG" | tail -n 1 \\
+            grep -F "in track 'production'" "$PLAY_LOG" | tail -n 1 \\
               | sed -nE 's/.*:\\[([0-9, ]+)\\]\\).*/\\1/p' | tr ', ' '\\n\\n' \\
               | grep -E '^[0-9]+$' | sort -n | tail -n 1 || true
         ''').trim()
     }
     if (!code) {
-        error("Play holds the build, but its versionCode could not be read: no \"in track '${track}'\" line in ${logFile}.")
+        error("Production holds the build, but its versionCode could not be read: no \"in track 'production'\" line in ${logFile}.")
     }
-    env.PLAY_VERSION_CODE = code
-    env.PLAY_VERSION_NAME = sh(returnStdout: true, script: './gradlew -q printAppVersion | tail -n 1').trim().split(' ')[0]
-    env.PUBLISHED = "Play ${track} ${env.PLAY_VERSION_NAME} (${code})" +
-        (track == 'production' ? ", tag v${env.PLAY_VERSION_NAME}-${code}" : '')
+    return code
 }
 
-// printAppVersion prints the defaultConfig version, so a flavor's versionNameSuffix is
-// added by the caller: "2.2.2-dev (224)".
+// [versionName, versionCode] from printAppVersion, the defaultConfig version.
+def appVersion() {
+    return sh(returnStdout: true, script: './gradlew -q printAppVersion | tail -n 1').trim().split(' ')
+}
+
+// A flavor's versionNameSuffix is added by the caller: "2.2.2-dev (224)".
 def describeVersion(String where, String nameSuffix) {
-    def version = sh(returnStdout: true, script: './gradlew -q printAppVersion | tail -n 1').trim()
-    def parts = version.split(' ')
-    return parts.size() >= 2 ? "${where}${parts[0]}${nameSuffix} (${parts[1]})" : "${where}${version}"
+    def parts = appVersion()
+    return parts.size() >= 2 ? "${where}${parts[0]}${nameSuffix} (${parts[1]})" : "${where}${parts.join(' ')}"
 }
 
 // The notes App Tester shows above the install button, written for the person about to test

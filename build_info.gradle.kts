@@ -22,6 +22,9 @@ tasks.register("printChangelogSection") {
     val versionName = buildInfoVersionName
     val requestedVersion = providers.gradleProperty("changelogVersion").orNull
     val baseFile = providers.gradleProperty("changelogBase").orNull?.let { rootProject.file(it) }
+    // Versions that already have a release tag, comma separated. CI passes them from the tags.
+    val released = providers.gradleProperty("changelogReleased").orElse("").get()
+        .split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
     doLast {
         // Local, not script-level: a doLast that calls into the script cannot be stored in the
@@ -84,6 +87,12 @@ tasks.register("printChangelogSection") {
                     "The top CHANGELOG block is \"Version Name : ${top.versionName}\", " +
                         "older than appVersionName $versionName in build_info.gradle.kts.\n" +
                         "Start a new block on top for the version being prepared."
+                )
+            }
+            if (top.versionName in released) {
+                throw GradleException(
+                    "The top CHANGELOG block is \"Version Name : ${top.versionName}\", which is already released.\n" +
+                        "Start a new block on top for the next version and write your line there."
                 )
             }
             top

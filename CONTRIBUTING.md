@@ -72,7 +72,7 @@ Version Name : 2.4.0
   will not be found. A new block has no `Version Code` line. The older blocks below that carry one
   stay as they are.
 - Once the top block's version is cut, start a new block on top for the version after it. Gradle
-  refuses a top block older than `appVersionName`.
+  refuses a top block older than `appVersionName`, and CI one whose version already has a tag.
 
 Leave `build_info.gradle.kts` alone. `appVersionName` moves only in the release cut.
 `appVersionCode` is only a floor: every upload asks Play for the next free code
@@ -206,12 +206,12 @@ build node `10.3.0.33`, which carries the label `android` and holds JDK 17 and t
 | `Production-flavor unit tests` | flavor production | `./gradlew testProductionDebugUnitTest`. Coverage measures `developmentDebug`, so on `main` this is the only thing running the production branch of the tests that switch on `IS_DEVELOPMENT`. |
 | `Lint` | every PR and push | `./gradlew lint lint<Flavor>Debug`, both deliberately: `lint<Flavor>Debug` exists only in the three modules with the `environment` dimension, so running it alone would stop linting the rest. |
 | `Assemble debug APK` / `Assemble release APK` | every PR and push | the debug **and** release APK of the branch's flavor. The release variant runs R8, which breaks builds that assemble cleanly in debug. |
-| `CHANGELOG must have a new line` | every PR, except a back-merge from `main` | `printChangelogSection -PchangelogBase=…` against the target's `CHANGELOG`: the top block must add at least one line, and its version must not be older than `appVersionName`. Passing also proves the release notes can be read. |
+| `CHANGELOG must have a new line` | every PR, except a back-merge from `main` | `printChangelogSection -PchangelogBase=…` against the target's `CHANGELOG`: the top block must add at least one line, and its version must be neither older than `appVersionName` nor already tagged (`-PchangelogReleased`, read from the `v*` tags). Passing also proves the release notes can be read. |
 | `Distribute to Firebase App Distribution` | every PR, and any build started with `DISTRIBUTE` | signs `developmentRelease` with the release keystore and uploads it to App Distribution group `qa`. Always the development flavor, whatever the target branch. |
-| `Publish the bundle to Play track alpha` | push to `develop` | signs and uploads the bundle to `alpha` with the versionCode Play picks (`PLAY_TRACK` turns on `resolutionStrategy` AUTO), reads that code off the upload's log, then names the release `<versionName> (<code>)` with `promoteProductionReleaseArtifact --update alpha`. |
+| `Publish the bundle to Play track alpha` | push to `develop` | signs and uploads the bundle to `alpha` with the versionCode Play picks (`PLAY_TRACK` turns on `resolutionStrategy` AUTO), reads that code from the plugin's `available-version-codes.txt`, then names the release `<versionName> (<code>)` with `promoteProductionReleaseArtifact --update alpha`. |
 | `Promote the alpha artifact to production` | push to `main` | uploads nothing: builds the bundle only to keep its R8 `mapping.txt`, then promotes what alpha already holds and reads its versionCode off the promotion's log. |
 | `Record build history` | push to `develop` / `main` | `recordBuild` with the version Play holds, committed to `BUILD_HISTORY.md` on `develop` as `jenkins[bot]`. |
-| `Tag and GitHub Release` | push to `main` | the annotated tag `vX.Y.Z-N` and the GitHub Release `vX.Y.Z (N)`, `N` being the versionCode on production, with the CHANGELOG block of that `versionName` as its body and `mapping.txt` attached. Safe to re-run: an existing tag stops it without overwriting. |
+| `Tag and GitHub Release` | push to `main` | the annotated tag `vX.Y.Z-N` and the GitHub Release `vX.Y.Z (N)`, `N` being the versionCode on production, with the CHANGELOG block of that `versionName` as its body and `mapping.txt` attached. Safe to re-run: any existing tag of that version stops it without overwriting. |
 
 Everything that reaches Play is skipped on a pull request, so a PR never reaches Play, never writes
 history and never tags. Its only upload is the staging APK for QA. The reporting in
