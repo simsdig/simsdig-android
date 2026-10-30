@@ -34,10 +34,12 @@ repository's files, tasks and pipeline, this file is right.
  6. Review (a self-review with `/code-review` counts), then QA installs the PR's staging build from
     Firebase App Tester and approves, **squash** merge, delete the branch, and move the ticket to
     `Done` by hand: no automation does it in this repository.
- 7. The merge publishes to Play track `alpha` on its own.
- 8. Cut a release: set `appVersionName` to the top CHANGELOG block's version, add the release
-    overview to that block, refresh the Play "What's new" text → `chore(release): cut release x.y.z`.
- 9. PR `develop` → `main`, **merge commit**, never a squash.
+ 7. The merge reaches Play only with the next release: `develop` uploads nothing.
+ 8. Cut a release: branch `release/x.y.z` off `develop`, set `appVersionName` to the top CHANGELOG
+    block's version, add the release overview to that block, refresh the Play "What's new" text
+    → `chore(release): cut release x.y.z`. Every push to the branch uploads to Play track `alpha`.
+ 9. PR `release/x.y.z` → `main`, then back-merge `main` → `develop`, both a **merge commit**,
+    never a squash.
 10. `main` promotes the `alpha` artifact to `production` and CI tags `vX.Y.Z-N`, `N` being the
     versionCode Play holds.
 
@@ -195,7 +197,8 @@ Never reach for `--no-verify` instead. That switches off every hook, not this on
 ## CI stages
 
 All of them live in `Jenkinsfile`. Jenkins runs it as a **Multibranch Pipeline** that discovers
-`develop`, `main` and pull requests; it is at `http://10.3.0.13:8080`, and every stage runs on the
+`develop`, `release/*`, `main` and pull requests, and builds a release branch as a branch also while
+its pull request to `main` is open; it is at `http://10.3.0.13:8080`, and every stage runs on the
 build node `10.3.0.33`, which carries the label `android` and holds JDK 17 and the Android SDK at
 `/opt/android-sdk`.
 
@@ -208,9 +211,9 @@ build node `10.3.0.33`, which carries the label `android` and holds JDK 17 and t
 | `Assemble debug APK` / `Assemble release APK` | every PR and push | the debug **and** release APK of the branch's flavor. The release variant runs R8, which breaks builds that assemble cleanly in debug. |
 | `CHANGELOG must have a new line` | every PR, except a back-merge from `main` | `printChangelogSection -PchangelogBase=…` against the target's `CHANGELOG`: the top block must add at least one line, and its version must be neither older than `appVersionName` nor already tagged (`-PchangelogReleased`, read from the `v*` tags). Passing also proves the release notes can be read. |
 | `Distribute to Firebase App Distribution` | every PR, and any build started with `DISTRIBUTE` | signs `developmentRelease` with the release keystore and uploads it to App Distribution group `qa`. Always the development flavor, whatever the target branch. |
-| `Publish the bundle to Play track alpha` | push to `develop` | signs and uploads the bundle to `alpha` with the versionCode Play picks (`PLAY_TRACK` turns on `resolutionStrategy` AUTO), reads that code from the plugin's `available-version-codes.txt`, then names the release `<versionName> (<code>)` with `promoteProductionReleaseArtifact --update alpha`. |
+| `Publish the bundle to Play track alpha` | push to `release/*` | signs and uploads the bundle to `alpha` with the versionCode Play picks (`PLAY_TRACK` turns on `resolutionStrategy` AUTO), reads that code from the plugin's `available-version-codes.txt`, then names the release `<versionName> (<code>)` with `promoteProductionReleaseArtifact --update alpha`. |
 | `Promote the alpha artifact to production` | push to `main` | uploads nothing: builds the bundle only to keep its R8 `mapping.txt`, then promotes what alpha already holds and reads its versionCode off the promotion's log. |
-| `Record build history` | push to `develop` / `main` | `recordBuild` with the version Play holds, committed to `BUILD_HISTORY.md` on `develop` as `jenkins[bot]`. |
+| `Record build history` | push to `release/*` / `main` | `recordBuild` with the version Play holds, committed to `BUILD_HISTORY.md` as `jenkins[bot]`: on the release branch for an alpha upload, on `develop` for a promotion. |
 | `Tag and GitHub Release` | push to `main` | the annotated tag `vX.Y.Z-N` and the GitHub Release `vX.Y.Z (N)`, `N` being the versionCode on production, with the CHANGELOG block of that `versionName` as its body and `mapping.txt` attached. Safe to re-run: any existing tag of that version stops it without overwriting. |
 
 Everything that reaches Play is skipped on a pull request, so a PR never reaches Play, never writes
@@ -250,9 +253,11 @@ goes to App Tester, and neither goes to the other.
   Parameters* on any branch with it ticked uploads the same way. A Multibranch job learns its
   parameters from the Jenkinsfile, so a branch offers the parameter only after its first build.
   It is useful on a branch with no pull request yet, which has a job only if the Multibranch
-  job's branch discovery takes every branch, not just `develop`, `main` and pull requests.
-  Without it a branch build uploads nothing, and `develop` and `main` never upload, even with it:
-  they publish to Play, and a failed Firebase upload would skip that.
+  job's branch discovery takes every branch, not just `develop`, `release/*`, `main` and pull
+  requests. A release branch is built with it, because QA's full regression runs on that build
+  ([SG-A-14](https://reebel.youtrack.cloud/articles/SG-A-14) section 4). Without it a branch build
+  uploads nothing, and `main` never uploads, even with it: it promotes to production, and a failed
+  Firebase upload would skip that.
 - **Installs over the previous build.** The APK is signed with the release keystore, the same
   certificate every time, so a newer push installs on top without uninstalling. Every one carries
   the same `appVersionCode`, so a build of one PR also installs over a build of another.
@@ -280,20 +285,23 @@ from `app/google-services.json`.
 
 | Branch | assembled | linted | extra tests |
 |---|---|---|---|
-| `develop` | `developmentDebug`, `developmentRelease` | `lintDevelopmentDebug` + whole-project `lint` | — |
+| `develop`, `release/*` | `developmentDebug`, `developmentRelease` | `lintDevelopmentDebug` + whole-project `lint` | — |
 | `main` | `productionDebug`, `productionRelease` | `lintProductionDebug` + whole-project `lint` | `testProductionDebugUnitTest` |
 
 The pull-request APK therefore carries the flavor of the branch it is going into, and its name says
-which. Publishing does **not** follow the branch: `develop` uploads the `productionRelease` bundle
-to alpha and `main` promotes that same artifact, because `com.simsdig.app.dev` is not an app on Play.
+which. Publishing does **not** follow the branch: `release/*` uploads the `productionRelease`
+bundle to alpha and `main` promotes that same artifact, because `com.simsdig.app.dev` is not an app
+on Play.
 
 ### `main` never takes a direct commit
 
-The only way in is a merge from `develop`. No direct commits, no hotfix pasted on, no manual tags.
-Because of that, `BUILD_HISTORY.md` is only ever written on `develop`: *Record build history* always
-checks out `develop` and commits there, **including for builds that came from `main`** — the row
-still records the track used and the sha really built, which CI passes with `-Pcommit`. `main` picks
-those rows up with the next release merge, so its build history is one release behind on purpose.
+The only way in is a merge from a release branch. No direct commits, no hotfix pasted on, no manual
+tags. Because of that, *Record build history* never commits to `main`. An alpha upload writes its row
+on the release branch, which brings it to `main` with the release merge and to `develop` with the
+back-merge. A promotion writes its row on `develop`, which records the track used and the sha really
+built (`-Pcommit`), so `main` sees it only at the next release. Both add rows at the top of the
+same table, and `BUILD_HISTORY.md merge=union` in `.gitattributes` keeps the back-merge from
+stopping on that.
 
 ### Credentials the pipeline needs
 
@@ -383,7 +391,8 @@ gh api repos/akhmadqasim/core-android/actions/permissions   # expect "enabled": 
 ```
 
 > **Do not lock CI out.** Whatever is set above must still let the account behind the Jenkins
-> `github-token` credential push the build-history commit to `develop` and push `v*` tags. If it
+> `github-token` credential push the build-history commit to `develop` and `release/*` and push
+> `v*` tags. If it
 > cannot, *Record build history* and *Tag and GitHub Release* run to their last step and then fail —
 > and because the publish already succeeded, you only find out after the bundle reached Play. So:
 > that account on the ruleset's bypass list, no tag protection rule blocking `v*`, and the token

@@ -6,19 +6,21 @@
 // makes sense against what the old harness did for free — not to point at anything you can go
 // and read.
 //
-// develop  → build and test, then upload the bundle to Play track alpha (closed testing)
-// main     → build and test, then PROMOTE that same alpha artifact to production, then
-//            tag + GitHub Release. main uploads nothing; see the note above the promote stage.
-// PR       → build and test, then upload the staging APK to Firebase App Distribution for QA,
-//            as does any build started with DISTRIBUTE. See the Distribute stage.
+// develop    → build and test, nothing more
+// release/*  → build and test, then upload the bundle to Play track alpha (closed testing)
+// main       → build and test, then PROMOTE that same alpha artifact to production, then
+//              tag + GitHub Release. main uploads nothing; see the note above the promote stage.
+// PR         → build and test, then upload the staging APK to Firebase App Distribution for QA,
+//              as does any build started with DISTRIBUTE. See the Distribute stage.
 //
-// Each branch compiles its own flavor and nothing else: develop builds development (staging),
-// main builds production. See the "Context" stage.
+// Each branch compiles its own flavor and nothing else: develop and release/* build development
+// (staging), main builds production. See the "Context" stage.
 //
-// main never takes a direct commit. The only way in is a merge from develop.
+// main never takes a direct commit. The only way in is a merge from a release branch.
 // The full workflow is documented in CONTRIBUTING.md.
 //
-// Runs as a Multibranch Pipeline that discovers develop, main and pull requests. Jenkins itself
+// Runs as a Multibranch Pipeline that discovers develop, release/*, main and pull requests. A
+// release branch is built as a branch even while its pull request to main is open. Jenkins itself
 // lives at 10.3.0.13:8080 in Docker; every stage below runs on the build node 10.3.0.33, which
 // carries the label `android` and holds JDK 17 and the Android SDK at /opt/android-sdk.
 //
@@ -37,7 +39,7 @@ pipeline {
         timestamps()
         // A push already publishing to Play must NOT be interrupted, and this job is per-branch,
         // so serialising is the safe reading of the workflow's concurrency group: a second push
-        // to develop waits for the upload in flight instead of racing it.
+        // to a release branch waits for the upload in flight instead of racing it.
         disableConcurrentBuilds()
         buildDiscarder(logRotator(numToKeepStr: '30', artifactNumToKeepStr: '10'))
         timeout(time: 90, unit: 'MINUTES')
@@ -83,8 +85,9 @@ pipeline {
         // On a branch build BRANCH_NAME is the branch. On a pull request BRANCH_NAME is `PR-123`,
         // so the branch that matters is the TARGET, CHANGE_TARGET — null on a branch build, which
         // is why the fallback order is CHANGE_TARGET first. Anything that is not main builds
-        // development, so a manual build or a new long-lived branch gets the staging flavor
-        // rather than an unresolvable task name.
+        // development, so a release branch, a manual build or a new long-lived branch gets the
+        // staging flavor rather than an unresolvable task name. A release branch still uploads
+        // production to Play: the publish stage builds that bundle on its own.
         stage('Context') {
             steps {
                 script {
@@ -101,7 +104,8 @@ pipeline {
 
                     sh 'chmod +x gradlew'
 
-                    // The record-build stage pushes BUILD_HISTORY.md back to develop. GitHub
+                    // The record-build stage pushes BUILD_HISTORY.md back to the release branch it
+                    // built, or to develop for a build of main. GitHub
                     // silenced the resulting webhook, because a push made with GITHUB_TOKEN does
                     // not start a workflow; Jenkins has no such rule and would build its own
                     // commit forever. The `[skip ci]` marker that commit already carries is the
@@ -276,9 +280,11 @@ RELEASED="$(git ls-remote --tags --refs "$REMOTE" 'v*' \\
                 // mapping upload on means configuring afresh (SG-316).
                 //
                 // A branch build uploads only when started with DISTRIBUTE, through "Build with
-                // Parameters". develop and main never upload, not even with
-                // the parameter: their builds publish to Play in the stages below, and a failed
-                // Firebase upload here would skip that publish for the commit.
+                // Parameters". A release branch is started with it, because QA runs the full
+                // regression on its development build before the short smoke test of alpha
+                // (SG-A-14 section 4). A failed upload here then stops the alpha upload too, until
+                // the re-run. main never uploads, not even with the parameter: it promotes to
+                // production in the stages below, and a failed Firebase upload would skip that.
                 stage('Distribute to Firebase App Distribution') {
 
                     when {
@@ -286,7 +292,7 @@ RELEASED="$(git ls-remote --tags --refs "$REMOTE" 'v*' \\
                             expression { env.IS_PR == 'true' }
                             allOf {
                                 expression { params.DISTRIBUTE == true }
-                                not { anyOf { branch 'develop'; branch 'main' } }
+                                not { branch 'main' }
                             }
                         }
                     }
@@ -352,8 +358,11 @@ set -euo pipefail
                 //
                 // The two branches reach Play by different routes, and that is deliberate:
                 //
-                //   develop  uploads a new bundle to alpha.
-                //   main     uploads nothing. It PROMOTES the artifact alpha already holds.
+                //   release/*  uploads a new bundle to alpha.
+                //   main       uploads nothing. It PROMOTES the artifact alpha already holds.
+                //
+                // develop uploads nothing. It stays open for other pull requests while a release
+                // is tested, and what it gains then must not reach alpha, the track main promotes.
                 //
                 // main promotes rather than uploads so that what users receive is the exact bundle
                 // the testers have been running, not a recompilation nobody has opened. An upload
@@ -365,7 +374,7 @@ set -euo pipefail
                     when {
                         allOf {
                             expression { env.IS_PR != 'true' }
-                            branch 'develop'
+                            branch 'release/*'
                         }
                     }
 
@@ -436,10 +445,10 @@ export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
                             file(credentialsId: 'play-service-account-json', variable: 'PLAY_JSON'),
                         ]) {
                             // main builds the bundle and then throws it away. The build earns its
-                            // place for one reason: the R8 mapping.txt archived in post{}. It is
-                            // the same commit, the same tree and the same pinned toolchain the
-                            // develop run compiled, so the mapping matches the artifact actually
-                            // being promoted.
+                            // place for one reason: the R8 mapping.txt archived in post{}. The
+                            // release branch arrives with a merge commit, so main holds the same
+                            // tree and the same pinned toolchain the last alpha upload compiled,
+                            // and the mapping matches the artifact actually being promoted.
                             //
                             // Promote, do not upload.
                             //
@@ -457,10 +466,10 @@ export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
                             //
                             // and the remainder is raised by hand in Play Console (20% → 50% → 100%).
                             //
-                            // The artifact promoted is whatever alpha holds LAST. Nothing may be
-                            // merged into develop between cutting the release and merging into
-                            // main, or the wrong build is what reaches users while the tag and
-                            // CHANGELOG describe another one.
+                            // The artifact promoted is whatever alpha holds LAST, which is the last
+                            // push to the release branch. Only one release branch may be open at a
+                            // time, or the other one's upload is what reaches users while the tag
+                            // and CHANGELOG describe this one.
                             //
                             // No --release-name: production keeps the name the alpha upload gave
                             // the release, which already carries its versionCode.
@@ -484,9 +493,11 @@ export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
                     post { failure { noteFailedStage() } }
                 }
 
-                // The build history is always written on develop, including for builds that came
-                // from main, so that main never takes a direct commit and the two branches never
-                // diverge. main picks the history up at the next release merge.
+                // A release branch records its alpha uploads on itself, so the rows reach develop
+                // with the back-merge and main with the release merge. main never takes a direct
+                // commit, so its production row is written on develop. Both then add rows at the
+                // top of the same table, and `merge=union` in .gitattributes keeps the back-merge
+                // from conflicting on it.
                 //
                 // The track recorded here has to be the track the artifact actually landed on,
                 // which for main is where it was promoted to — not where it was uploaded. The
@@ -494,14 +505,14 @@ export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
                 // worse than a missing one.
                 stage('Record build history') {
 
-                    // Only the two branches that publish write history. A feature branch builds
-                    // for its own sake — it has sent nothing to Play, so it has nothing to record,
-                    // and a push to develop from it would be a commit nobody asked for.
+                    // Only the branches that publish write history. develop or a feature branch
+                    // builds for its own sake — it has sent nothing to Play, so it has nothing to
+                    // record, and a history commit from it would be one nobody asked for.
                     when {
                         allOf {
                             expression { env.IS_PR != 'true' }
                             anyOf {
-                                branch 'develop'
+                                branch 'release/*'
                                 branch 'main'
                             }
                         }
@@ -517,18 +528,22 @@ export ANDROID_PUBLISHER_CREDENTIALS="$(cat "$PLAY_JSON")"
 set -euo pipefail
 
 TRACK=alpha
-if [ "$BRANCH_NAME" = "main" ]; then TRACK=production; fi
+TARGET="$BRANCH_NAME"
+if [ "$BRANCH_NAME" = "main" ]; then
+  TRACK=production
+  TARGET=develop
+fi
 
 # Through the tokenised remote, not a bare `origin`: the checkout's credentials lived in
 # GIT_ASKPASS and are gone by now, so against a private repository a bare fetch asks for a
 # username on a terminal that does not exist. The refspec is written out because
-# `git fetch <url> <branch>` updates FETCH_HEAD and leaves origin/develop untouched — and
-# origin/develop is exactly what the next line checks out.
+# `git fetch <url> <branch>` updates FETCH_HEAD and leaves origin/<branch> untouched — and
+# origin/<branch> is exactly what the next line checks out.
 REMOTE="https://${GH_USER}:${GH_TOKEN}@github.com/${REPO_SLUG}.git"
-git fetch --no-tags "$REMOTE" "+develop:refs/remotes/origin/develop"
-git checkout -B ci-history origin/develop
+git fetch --no-tags "$REMOTE" "+$TARGET:refs/remotes/origin/$TARGET"
+git checkout -B ci-history "origin/$TARGET"
 
-# The version the publish stage read off Play and off the commit it built, not off the develop
+# The version the publish stage read off Play and off the commit it built, not off the branch
 # checked out above.
 ./gradlew recordBuild \\
   -Ptrack="$TRACK" \\
@@ -550,9 +565,9 @@ git commit -m "chore(build): record build ${PLAY_VERSION_NAME} ${PLAY_VERSION_CO
 
 # The [skip ci] marker in that subject is what the Context stage reads to stop this push
 # from starting another build. Rebase once in case another push got in first.
-git push "$REMOTE" HEAD:develop || {
-  git pull --rebase "$REMOTE" develop
-  git push "$REMOTE" HEAD:develop
+git push "$REMOTE" "HEAD:$TARGET" || {
+  git pull --rebase "$REMOTE" "$TARGET"
+  git push "$REMOTE" "HEAD:$TARGET"
 }
 '''
                         }
@@ -748,7 +763,7 @@ fi
 
             // NOT_BUILT still leaves a row in the branch's build list, and the only commit that
             // ever reaches it is the build-history commit this pipeline pushed itself — a row
-            // nobody will ever open. Dropping the record keeps develop's build list showing real
+            // nobody will ever open. Dropping the record keeps the branch's build list showing real
             // builds only. The `[skip ci]` guard in the Context stage cannot do this on its own:
             // by the time a Jenkinsfile runs, the build it belongs to already exists.
             //
@@ -930,7 +945,7 @@ def noteFailedStage() {
 
 // The shipping stages run Gradle with --continue, so a failed Crashlytics mapping upload, which
 // only leaves that build's stack traces obfuscated, does not stop the APK or bundle from going
-// out (SG-316). That failure alone marks a develop build UNSTABLE, which Discord reports; on a
+// out (SG-316). That failure alone marks a release branch build UNSTABLE, which Discord reports; on a
 // pull request it is only a warning in the log, because GitHub shows UNSTABLE as a red check and
 // a red PR cannot merge, while the APK it would block has already reached QA. Any other failed
 // task, or a failure Gradle names no task for, fails the stage. The upload cannot be retried later on its own,
@@ -954,10 +969,10 @@ def requireShipped(int status, String logFile) {
     error("Gradle failed with exit code ${status}")
 }
 
-// What a develop or main build put on Play: "Play alpha 2.4.0 (253)", or "Play production 2.4.0
-// (253), tag v2.4.0-253". Called only after the Gradle task succeeded, so a failed upload never
+// What a release branch or main build put on Play: "Play alpha 2.4.0 (253)", or "Play production
+// 2.4.0 (253), tag v2.4.0-253". Called only after the Gradle task succeeded, so a failed upload never
 // claims a version. The code is not appVersionCode, because Play picks it at upload. The name is
-// read here, before Record build history checks out develop.
+// read here, before Record build history checks out the branch it commits to.
 def notePlayed(String code, String track) {
     env.PLAY_VERSION_CODE = code
     env.PLAY_VERSION_NAME = appVersion()[0]
