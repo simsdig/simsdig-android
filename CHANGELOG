@@ -4,6 +4,7 @@ How to fill this in: CONTRIBUTING.md
 
 Version Name : 2.4.0
 
+- SG-166 Play closed testing gets builds from the release branch only, so what was merged after a release was cut no longer reaches testers or users with it
 - SG-165 Play picks each build's version code at upload, so two pull requests open at the same time no longer fail CI on the same code
 - SG-351 A pull request build no longer fails at random on the formula speed test when the build machine is busy
 - SG-332 Opening a PDF with a very large page, such as a poster or a scan, in a material or a letter attachment shows the page instead of closing the app, and a page that still cannot be drawn says so
