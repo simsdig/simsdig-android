@@ -32,10 +32,11 @@ split the KB itself makes (SG-A-13 overview, SG-A-14 section 5).
 - **No AI watermark anywhere**: no `Co-Authored-By`, no "Generated with …" — not in commits, PR
   bodies, issues or the CHANGELOG.
 - UI strings in Indonesian. Code, comments, commits, PRs, issues and the CHANGELOG in English.
-- **Every PR raises `appVersionCode` by 1 in `build_info.gradle.kts` and adds its CHANGELOG block on
-  top.** `appVersionName` moves only in a release cut. Format and why: `CONTRIBUTING.md`, "Every PR
-  carries its own version"; the release side: [SG-A-14](https://reebel.youtrack.cloud/articles/SG-A-14)
-  section 5, Android. `build_info.gradle.kts` is the only file that carries a version, and Jenkins owns
+- **Every PR adds its line to the top CHANGELOG block**, named after the upcoming `versionName`, and
+  leaves `build_info.gradle.kts` alone: `appVersionName` moves only in a release cut, and Play picks
+  the `versionCode` at upload. Format and why: `CONTRIBUTING.md`, "Every PR writes its CHANGELOG
+  line"; the release side: [SG-A-14](https://reebel.youtrack.cloud/articles/SG-A-14) sections 5 and
+  7. `build_info.gradle.kts` is the only file that carries a version, and Jenkins owns
   `BUILD_HISTORY.md`.
 - **Done is moved by hand here.** The `.github/workflows/youtrack.yml` automation SG-A-7 describes
   cannot run in this repository, because GitHub Actions is off by decision (`CONTRIBUTING.md`, "GitHub
@@ -60,14 +61,15 @@ The `Jenkinsfile` runs, on every PR and every push to `develop` and `main`, in t
 `kover(project(…))` list; coverage is reported, never enforced,
 [SG-A-13](https://reebel.youtrack.cloud/articles/SG-A-13)), on a `Production` build
 `./gradlew testProductionDebugUnitTest`, `./gradlew lint lint<Flavor>Debug`,
-`./gradlew assemble<Flavor>Debug`, `./gradlew assemble<Flavor>Release`, and on a PR only the
-`appVersionCode` increase and `./gradlew -q printChangelogSection`. `<Flavor>` follows the **target**
+`./gradlew assemble<Flavor>Debug`, `./gradlew assemble<Flavor>Release`, and on a PR only
+`./gradlew -q printChangelogSection` against the target's CHANGELOG, which fails when the top block
+gains no line. `<Flavor>` follows the **target**
 branch: `Development` for a PR into `develop`, `Production` for `main`. Red means no merge. The same,
 locally, before a PR opens:
 
 ```bash
 ./gradlew :koverXmlReportCoverage lint lintDevelopmentDebug assembleDevelopmentDebug assembleDevelopmentRelease
-./gradlew -q printAppVersion printChangelogSection
+./gradlew -q printChangelogSection
 ```
 
 Compose is outside every unit test, so run the app before asking for review. Stages, flavors,

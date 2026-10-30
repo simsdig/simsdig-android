@@ -34,7 +34,7 @@ import org.junit.Test
  * move the marker or write nothing at all, and swapping any two of them is completely silent.
  *
  * **Why `current()` is stubbed rather than asserted on.** `WhatsNewContent` holds one entry, keyed
- * `171`, and `appVersionCode` rises on every pull request — so a test that needs a note to exist
+ * `171`, and the versionCode rises on every upload to Play — so a test that needs a note to exist
  * for *this* build is green today and red at the next merge. Stubbing the lookup keeps all four
  * outcomes pinned on every build; the last test in the file then walks the same gate over the
  * **real** catalogue, behind `assumeNotNull`, so the wiring is still checked end-to-end on the
