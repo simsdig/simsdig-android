@@ -981,11 +981,17 @@ def notePlayed(String code, String track) {
 }
 
 // The code resolutionStrategy AUTO gave the bundle, which Gradle Play Publisher writes before it
-// builds and uploads it.
+// builds and uploads it. Read in the shell like promotedVersionCode: the script-security sandbox
+// rejects Groovy's Collection.find(), and that failure turned a successful upload red (SG-371).
 def uploadedVersionCode() {
     def file = 'app/build/intermediates/gpp/productionRelease/available-version-codes.txt'
-    def code = fileExists(file) ? readFile(file).tokenize('\n').find()?.trim() : null
-    if (!(code ==~ /\d+/)) {
+    def code = ''
+    withEnv(["CODES_FILE=${file}"]) {
+        code = sh(returnStdout: true, script: '''
+            [ -f "$CODES_FILE" ] && tr -d '\\r' < "$CODES_FILE" | grep -v '^[[:space:]]*$' | head -n 1 | tr -d ' \\t' | grep -E '^[0-9]+$' || true
+        ''').trim()
+    }
+    if (!code) {
         error("Play holds the build, but its versionCode could not be read from ${file}.")
     }
     return code
