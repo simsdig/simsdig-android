@@ -12,10 +12,10 @@ import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
-import com.android.feature.cbt.errorBody
 import com.android.feature.cbt.examDetail
 import com.android.feature.cbt.record
 import com.android.feature.cbt.silenceAndroidLog
+import com.android.feature.cbt.startRefusal
 import com.android.feature.cbt.util.ExamLocation
 import com.android.feature.cbt.util.ExamStartIntegrityGate
 import com.android.feature.cbt.util.LocationService
@@ -33,7 +33,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -510,16 +509,15 @@ class ExamDetailViewModelTest {
     // ---- the Play Integrity token retry ------------------------------------------------------------
 
     /**
-     * The retry itself, driven with the exact message the code compares against. A token is
-     * single-use — Play Integrity clears the verdicts of a token decoded twice — so the second
-     * attempt has to carry a freshly minted one, which is what re-running the gate produces.
+     * A token is single-use — Play Integrity clears the verdicts of a token decoded twice — so the
+     * second attempt has to carry a freshly minted one, which is what re-running the gate produces.
      */
     @Test
     fun `a rejected token is retried once with a freshly minted one`() = runTest {
         coEvery { integrityGate.clear(any(), any(), any()) } returnsMany
             listOf(cleared(token = "stale-token"), cleared(token = "fresh-token"))
         repository.startAnswer = { call ->
-            if (call == 1) Resource.Error(CbtErrors.INTEGRITY_TOKEN_INVALID) else Resource.Success(attemptStart())
+            if (call == 1) startRefusal(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE) else Resource.Success(attemptStart())
         }
         val vm = started()
         val effects = record(vm.effect)
@@ -534,17 +532,39 @@ class ExamDetailViewModelTest {
     }
 
     @Test
-    fun `the retry is once only, so a server stuck on that code cannot loop`() = runTest {
-        repository.startAnswer = { Resource.Error(CbtErrors.INTEGRITY_TOKEN_INVALID) }
+    fun `a token refusal under the legacy code prefix is retried as well`() = runTest {
+        repository.startAnswer = { call ->
+            if (call == 1) startRefusal("CR-310049") else Resource.Success(attemptStart())
+        }
         val vm = started()
+        val effects = record(vm.effect)
         advanceUntilIdle()
 
         vm.onPrimaryAction()
         advanceUntilIdle()
 
         assertEquals(2, repository.startCalls.size)
-        assertEquals(CbtErrors.INTEGRITY_TOKEN_INVALID, vm.uiState.value.startError)
+        assertEquals(listOf(ExamDetailEffect.NavigateToRunner("exam-1", "attempt-1")), effects)
+    }
+
+    @Test
+    fun `the retry is once only, so a server stuck on that code cannot loop`() = runTest {
+        val refusal = startRefusal(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE)
+        repository.startAnswer = { refusal }
+        val vm = started()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(2, repository.startCalls.size)
+        assertEquals(
+            "${CbtErrors.INTEGRITY_TOKEN_INVALID} (${CbtErrors.INTEGRITY_TOKEN_INVALID_CODE})",
+            vm.uiState.value.startError,
+        )
         assertFalse(vm.uiState.value.starting)
+        assertTrue("no attempt was entered", effects.isEmpty())
     }
 
     @Test
@@ -553,6 +573,21 @@ class ExamDetailViewModelTest {
             cleared(),
             ExamStartIntegrityGate.Clearance.Blocked(listOf(ExamIntegrityFinding(ExamIntegritySignal.ROOT))),
         )
+        val refusal = startRefusal(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE)
+        repository.startAnswer = { refusal }
+        val vm = started()
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.startCalls.size)
+        assertEquals(refusal.message, vm.uiState.value.startError)
+        assertFalse(vm.uiState.value.starting)
+    }
+
+    @Test
+    fun `the token message without its code is not retried, since the retry reads the code`() = runTest {
         repository.startAnswer = { Resource.Error(CbtErrors.INTEGRITY_TOKEN_INVALID) }
         val vm = started()
         advanceUntilIdle()
@@ -562,50 +597,20 @@ class ExamDetailViewModelTest {
 
         assertEquals(1, repository.startCalls.size)
         assertEquals(CbtErrors.INTEGRITY_TOKEN_INVALID, vm.uiState.value.startError)
-        assertFalse(vm.uiState.value.starting)
-    }
-
-    /**
-     * **The finding, not a broken test** (AND-149).
-     *
-     * The retry above is gated on `result.message == CbtErrors.INTEGRITY_TOKEN_INVALID`, but a real
-     * repository never produces that bare string. `CbtErrors.attemptStartMessage` wraps every branch
-     * in `withCode`, and the `E-310049` branch is only reached *because* the body named that code —
-     * so what arrives always carries the ` (E-310049)` suffix and the `==` is always false. This
-     * test states that fact at the layer that produces the message; the two below pin what the
-     * student actually sees, which is the same either way and so stays true once the comparison is
-     * fixed. Nothing here asserts that the retry does not happen.
-     *
-     * `CbtErrors` documents this exact hazard on `isFixedMessage`: "a caller comparing with `==`
-     * against the bare constant would silently stop recognising either state." The fix is to compare
-     * through a predicate, and it belongs in its own ticket rather than in a test-only change.
-     */
-    @Test
-    fun `the message a real start refusal carries is stamped, so it never equals the bare constant`() {
-        val real = CbtErrors.attemptStartMessage(400, errorBody(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE))
-
-        assertEquals("${CbtErrors.INTEGRITY_TOKEN_INVALID} (${CbtErrors.INTEGRITY_TOKEN_INVALID_CODE})", real)
-        assertNotEquals(CbtErrors.INTEGRITY_TOKEN_INVALID, real)
-        assertTrue(
-            "a head match is what recognises it — the same shape isFixedMessage already uses",
-            real.startsWith("${CbtErrors.INTEGRITY_TOKEN_INVALID} ("),
-        )
     }
 
     @Test
-    fun `a stamped token refusal is shown to the student with its code`() = runTest {
-        val real = CbtErrors.attemptStartMessage(400, errorBody(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE))
-        repository.startAnswer = { Resource.Error(real) }
+    fun `another integrity refusal is not retried`() = runTest {
+        val refusal = startRefusal(CbtErrors.INTEGRITY_DEVICE_UNTRUSTED_CODE, httpStatus = 403)
+        repository.startAnswer = { refusal }
         val vm = started()
-        val effects = record(vm.effect)
         advanceUntilIdle()
 
         vm.onPrimaryAction()
         advanceUntilIdle()
 
-        assertEquals(real, vm.uiState.value.startError)
-        assertFalse(vm.uiState.value.starting)
-        assertTrue("no attempt was entered", effects.isEmpty())
+        assertEquals(1, repository.startCalls.size)
+        assertEquals(refusal.message, vm.uiState.value.startError)
     }
 
     @Test
@@ -619,5 +624,24 @@ class ExamDetailViewModelTest {
 
         assertEquals(1, repository.startCalls.size)
         assertEquals(CbtErrors.DEVICE_CONFLICT, vm.uiState.value.startError)
+    }
+
+    @Test
+    fun `a device id the phone cannot save stops the start with a message`() = runTest {
+        coEvery { devicePreferences.getOrCreateDeviceId() } returns null
+        repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
+        val vm = started()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertTrue(repository.startCalls.isEmpty())
+        coVerify(exactly = 0) { locationService.getCurrentLocation(any()) }
+        coVerify(exactly = 0) { integrityGate.clear(any(), any(), any()) }
+        assertFalse(vm.uiState.value.starting)
+        assertEquals(CbtErrors.DEVICE_ID_UNAVAILABLE, vm.uiState.value.startError)
+        assertTrue("no attempt was entered", effects.isEmpty())
     }
 }

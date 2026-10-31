@@ -263,6 +263,7 @@ fun AttendanceScreen(
     }
 
     val failed = uiState.failedPunches.firstOrNull()
+    val refused = uiState.refusedNotice
     val rejected = rejectedMessage
     when {
         rejected != null -> AttendanceDialog(
@@ -271,9 +272,9 @@ fun AttendanceScreen(
             actions = listOf(DialogAction("OK") { rejectedMessage = null }),
             onDismiss = { rejectedMessage = null }
         )
-        failed != null -> AttendanceDialog(
-            title = "Presensi Ditolak",
-            body = failed.message ?: "Presensi ${if (failed.isCheckIn) "masuk" else "pulang"} yang tersimpan saat offline ditolak server.",
+        failed != null && refused != null -> AttendanceDialog(
+            title = refused.title,
+            body = refused.body,
             actions = listOf(DialogAction("OK") { viewModel.onDismissFailedPunch(failed.clientRequestId) }),
             onDismiss = { viewModel.onDismissFailedPunch(failed.clientRequestId) }
         )

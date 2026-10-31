@@ -1,5 +1,6 @@
 package com.android.feature.cbt.data.repository
 
+import com.android.core.common.Resource
 import com.android.core.common.error.ApiError
 import com.android.core.common.error.ApiErrorCode
 import com.android.core.common.error.ApiErrorEnvelope
@@ -45,6 +46,11 @@ internal object CbtErrors {
     const val DEVICE_CONFLICT =
         "Ujian ini sudah dimulai di perangkat lain. Minta panitia ujian melepas ikatan perangkat itu " +
             "sebelum kamu bisa melanjutkan di sini."
+
+    /** The device id could not be read or saved on the phone (SG-334); nothing was sent. */
+    const val DEVICE_ID_UNAVAILABLE =
+        "Ujian tidak bisa dimulai karena aplikasi tidak bisa menyimpan data di HP. Pastikan penyimpanan HP " +
+            "tidak penuh lalu coba lagi."
 
     /** 403 on the camera endpoint: `cameraMode` is OFF. Not shown to the student. */
     const val CAMERA_CAPTURE_DISABLED = "Fitur kamera pengawasan tidak aktif untuk ujian ini."
@@ -92,6 +98,15 @@ internal object CbtErrors {
 
     fun httpErrorWithDetail(code: Int, detail: String?): String =
         ApiErrorEnvelope.messageFor(code, detail)
+
+    fun <T> attemptStartError(code: Int, errorBody: String?): Resource.Error<T> = Resource.Error(
+        message = attemptStartMessage(code, errorBody),
+        isUnauthorized = code == 401,
+        code = firstErrorCode(errorBody),
+    )
+
+    /** A stale or replayed Play Integrity token: the one start refusal worth a single retry with a fresh token. */
+    fun isIntegrityTokenInvalid(code: String?): Boolean = ApiErrorCode.matches(code, INTEGRITY_TOKEN_INVALID_CODE)
 
     fun attemptStartMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
         integrityRefusalMessage(errorBody)

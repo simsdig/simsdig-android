@@ -8,9 +8,9 @@ import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
-import com.android.feature.cbt.errorBody
 import com.android.feature.cbt.record
 import com.android.feature.cbt.silenceAndroidLog
+import com.android.feature.cbt.startRefusal
 import com.android.feature.cbt.util.ExamLocation
 import com.android.feature.cbt.util.ExamStartIntegrityGate
 import com.android.feature.cbt.util.LocationService
@@ -295,7 +295,7 @@ class ExamStartViewModelTest {
         coEvery { integrityGate.clear(any(), any(), any()) } returnsMany
             listOf(cleared(token = "stale-token"), cleared(token = "fresh-token"))
         repository.startAnswer = { call ->
-            if (call == 1) Resource.Error(CbtErrors.INTEGRITY_TOKEN_INVALID) else Resource.Success(attemptStart())
+            if (call == 1) startRefusal(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE) else Resource.Success(attemptStart())
         }
         val vm = started(enforceIntegrity = true)
         val effects = record(vm.effect)
@@ -307,33 +307,13 @@ class ExamStartViewModelTest {
         assertEquals(listOf("stale-token", "fresh-token"), repository.startCalls.map { it.integrityToken })
         assertEquals(listOf("ABC123", "ABC123"), repository.startCalls.map { it.passcode })
         assertEquals(listOf(ExamStartEffect.NavigateToRunner("exam-1", "attempt-1")), effects)
+        assertNull(vm.uiState.value.submitError)
     }
 
     @Test
     fun `the retry is once only here too`() = runTest {
-        repository.startAnswer = { Resource.Error(CbtErrors.INTEGRITY_TOKEN_INVALID) }
-        val vm = started(enforceIntegrity = true)
-
-        vm.onPasscodeChange("ABC123")
-        vm.submit()
-        advanceUntilIdle()
-
-        assertEquals(2, repository.startCalls.size)
-        assertEquals(CbtErrors.INTEGRITY_TOKEN_INVALID, vm.uiState.value.submitError)
-        assertFalse(vm.uiState.value.submitting)
-    }
-
-    /**
-     * The same gap `ExamDetailViewModelTest` documents, at `ExamStartViewModel:160`: the retry is
-     * gated on `==` against a constant the mapper never returns bare, because `attemptStartMessage`
-     * stamps the registry code onto every branch. What is pinned here is the student-visible
-     * outcome, which reads the same whether or not the retry fires — so it stays true once the
-     * comparison is fixed to a head match. See that file's KDoc for the whole reasoning.
-     */
-    @Test
-    fun `a stamped token refusal is shown under the field with its code`() = runTest {
-        val real = CbtErrors.attemptStartMessage(400, errorBody(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE))
-        repository.startAnswer = { Resource.Error(real) }
+        val refusal = startRefusal(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE)
+        repository.startAnswer = { refusal }
         val vm = started(enforceIntegrity = true)
         val effects = record(vm.effect)
 
@@ -341,9 +321,46 @@ class ExamStartViewModelTest {
         vm.submit()
         advanceUntilIdle()
 
-        assertEquals(real, vm.uiState.value.submitError)
+        assertEquals(2, repository.startCalls.size)
+        assertEquals(
+            "${CbtErrors.INTEGRITY_TOKEN_INVALID} (${CbtErrors.INTEGRITY_TOKEN_INVALID_CODE})",
+            vm.uiState.value.submitError,
+        )
         assertFalse(vm.uiState.value.submitting)
         assertTrue("no attempt was entered", effects.isEmpty())
+    }
+
+    @Test
+    fun `a retry whose fresh check comes back blocked shows the original refusal`() = runTest {
+        coEvery { integrityGate.clear(any(), any(), any()) } returnsMany listOf(
+            cleared(),
+            ExamStartIntegrityGate.Clearance.Blocked(listOf(ExamIntegrityFinding(ExamIntegritySignal.ROOT))),
+        )
+        val refusal = startRefusal(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE)
+        repository.startAnswer = { refusal }
+        val vm = started(enforceIntegrity = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.startCalls.size)
+        assertEquals(refusal.message, vm.uiState.value.submitError)
+        assertFalse(vm.uiState.value.submitting)
+    }
+
+    @Test
+    fun `a start refused under another code is not retried`() = runTest {
+        val refusal = startRefusal("E-310020")
+        repository.startAnswer = { refusal }
+        val vm = started(enforceIntegrity = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.startCalls.size)
+        assertEquals(refusal.message, vm.uiState.value.submitError)
     }
 
     @Test
@@ -357,5 +374,33 @@ class ExamStartViewModelTest {
 
         assertEquals(1, repository.startCalls.size)
         assertEquals(CbtErrors.DEVICE_CONFLICT, vm.uiState.value.submitError)
+    }
+
+    @Test
+    fun `a device id the phone cannot save stops the start with a message`() = runTest {
+        coEvery { devicePreferences.getOrCreateDeviceId() } returns null
+        val vm = started(requireLocation = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertTrue(repository.startCalls.isEmpty())
+        coVerify(exactly = 0) { locationService.getCurrentLocation(any()) }
+        coVerify(exactly = 0) { integrityGate.clear(any(), any(), any()) }
+        assertFalse(vm.uiState.value.submitting)
+        assertEquals(CbtErrors.DEVICE_ID_UNAVAILABLE, vm.uiState.value.submitError)
+    }
+
+    @Test
+    fun `the code sent is the one submitted, even if the field changes during the wait`() = runTest {
+        val vm = started(requireLocation = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        vm.onPasscodeChange("ABC1234")
+        advanceUntilIdle()
+
+        assertEquals("ABC123", repository.startCalls.single().passcode)
     }
 }

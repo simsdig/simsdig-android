@@ -14,7 +14,7 @@ import org.junit.Test
  * Presence in the map is the marker, so the two facts worth pinning are that a listed code finds
  * its own note and that an unlisted one finds nothing — quietly, with no error to notice.
  *
- * Nothing here asserts that `current()` is non-null: `appVersionCode` rises on every pull request
+ * Nothing here asserts that `current()` is non-null: the versionCode rises on every upload to Play
  * and the catalogue holds one entry, so such an assertion would be green today and red at the next
  * merge. What *is* pinned about `current()` is that it is an exact-key lookup on
  * `BuildConfig.VERSION_CODE` — a relationship that survives every bump.

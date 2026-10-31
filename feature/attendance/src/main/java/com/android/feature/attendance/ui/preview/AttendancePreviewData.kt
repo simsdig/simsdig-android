@@ -248,4 +248,10 @@ internal object AttendancePreviewData {
     val offline = state(slot(SlotState.CHECK_OUT), clock = "14:10").copy(
         queuedCheckIn = QueuedPunchUi(time = "07.14", note = "Macet di Jl. M.T. Haryono", photoPath = "preview.jpg")
     )
+
+    val offlineSaved = state(slot(SlotState.CHECK_OUT, checkInAt = CHECK_IN), clock = "14:10").copy(savedDataTime = "07.05")
+
+    val offlineCheckOutQueued = state(slot(SlotState.CHECK_OUT, checkInAt = CHECK_IN), clock = "15:05").copy(
+        queuedCheckOut = QueuedPunchUi(time = "15.05", note = null, photoPath = null)
+    )
 }

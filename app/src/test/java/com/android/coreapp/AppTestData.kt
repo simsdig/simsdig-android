@@ -27,6 +27,7 @@ import com.android.core.notification.domain.usecase.GetNotificationsUseCase
 import com.android.core.notification.domain.usecase.MarkAllNotificationsReadUseCase
 import com.android.core.notification.domain.usecase.MarkNotificationReadUseCase
 import com.android.core.notification.push.PushNavigationEvent
+import com.android.coreapp.crash.CrashReportKeys
 import com.android.coreapp.ui.screen.home.HomeEffect
 import com.android.coreapp.ui.screen.home.HomeViewModel
 import com.android.coreapp.ui.screen.home.whatsnew.WhatsNewRelease
@@ -41,9 +42,11 @@ import com.android.feature.attendance.domain.model.AttendanceHoliday
 import com.android.feature.attendance.domain.model.AttendanceOutcome
 import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.attendance.domain.model.PhotoPolicy
+import com.android.feature.attendance.domain.model.SavedAttendanceConfig
 import com.android.feature.attendance.domain.model.SlotKind
 import com.android.feature.attendance.domain.model.SlotState
 import com.android.feature.attendance.domain.model.SlotWindow
+import com.android.feature.attendance.domain.usecase.ClockReading
 import com.android.feature.attendance.domain.usecase.GetAttendanceConfigUseCase
 import com.android.feature.calendar.domain.model.CalendarEntry
 import com.android.feature.calendar.domain.model.EntryKind
@@ -67,6 +70,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.TimeZone
@@ -210,6 +214,15 @@ fun attendanceConfig(
     submittableStatuses = emptyList(),
 )
 
+/** A config copy saved at [savedAtMillis], whose server time is the same moment. */
+fun savedAttendanceConfig(
+    config: AttendanceConfig = attendanceConfig(),
+    savedAtMillis: Long = System.currentTimeMillis(),
+) = SavedAttendanceConfig(
+    config = config.copy(serverTime = Instant.ofEpochMilli(savedAtMillis).toString()),
+    receivedAt = ClockReading(wallMillis = savedAtMillis, elapsedMillis = 1L, bootCount = null),
+)
+
 fun whatsNewRelease(
     versionCode: Int = 9_999,
     versionName: String = "9.9.9",
@@ -346,6 +359,9 @@ class HomeViewModelHarness {
     var calendarAnswer: () -> Flow<Resource<List<CalendarEntry>>> =
         { flowOf(Resource.Loading(), Resource.Success(emptyList())) }
 
+    /** The config copy Presensi saved on the phone, as `GetAttendanceConfigUseCase.saved` answers it. */
+    var savedConfig: SavedAttendanceConfig? = null
+
     /** This account's offline punch queue, as `AttendanceOfflineQueueStore.getAll` answers it. */
     var queuedPunches: List<AttendancePendingPunch> = emptyList()
 
@@ -398,6 +414,7 @@ class HomeViewModelHarness {
             calendarCalls += firstArg<YearMonth>() to secondArg<Boolean>()
             calendarAnswer()
         }
+        coEvery { getAttendanceConfigUseCase.saved() } coAnswers { savedConfig }
         coEvery { offlineQueueStore.getAll() } coAnswers { queueAnswer() }
 
         // Already at this build: `seenVersion >= currentVersion`, the one outcome that writes
@@ -512,4 +529,27 @@ fun TestScope.startInbox(
     val effects = record(vm.effect)
     advanceUntilIdle()
     return vm to effects
+}
+
+const val CRASH_USER_ID = "user-7f3a"
+const val CRASH_SCHOOL_URL = "https://sims.sman1samarinda.sch.id/"
+const val CRASH_SCHOOL_HOST = "sims.sman1samarinda.sch.id"
+
+/** Every key sent, in order, each call on its own, so a test reads exactly what reached Crashlytics. */
+class RecordingCrashReportKeys : CrashReportKeys {
+
+    sealed interface Sent {
+        data class UserId(val id: String) : Sent
+        data class School(val host: String) : Sent
+    }
+
+    val sent = mutableListOf<Sent>()
+
+    override fun setUserId(id: String) {
+        sent += Sent.UserId(id)
+    }
+
+    override fun setSchool(host: String) {
+        sent += Sent.School(host)
+    }
 }

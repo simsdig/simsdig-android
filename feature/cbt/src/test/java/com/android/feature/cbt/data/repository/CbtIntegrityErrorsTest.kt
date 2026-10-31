@@ -1,6 +1,8 @@
 package com.android.feature.cbt.data.repository
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -81,5 +83,14 @@ class CbtIntegrityErrorsTest {
         )
         assertEquals(CbtErrors.DEVICE_CONFLICT, CbtErrors.attemptStartMessage(409, null))
         assertEquals(CbtErrors.NOT_ROSTERED, CbtErrors.attemptStartMessage(404, null))
+    }
+
+    @Test
+    fun `only the stale token code asks for a token retry, under either prefix`() {
+        assertTrue(CbtErrors.isIntegrityTokenInvalid(CbtErrors.INTEGRITY_TOKEN_INVALID_CODE))
+        assertTrue(CbtErrors.isIntegrityTokenInvalid("CR-310049"))
+        assertFalse(CbtErrors.isIntegrityTokenInvalid(CbtErrors.INTEGRITY_EMULATOR_CODE))
+        assertFalse(CbtErrors.isIntegrityTokenInvalid(CbtErrors.INTEGRITY_DEVICE_UNTRUSTED_CODE))
+        assertFalse(CbtErrors.isIntegrityTokenInvalid(null))
     }
 }

@@ -119,6 +119,11 @@ class ExamDetailViewModel(
         _uiState.update { it.copy(starting = true, startError = null, integrityRecheckable = false) }
 
         viewModelScope.launch {
+            // Before the location fix, so a phone that cannot save the id is told without a GPS wait.
+            val deviceId = devicePreferences.getOrCreateDeviceId() ?: run {
+                _uiState.update { it.copy(starting = false, startError = CbtErrors.DEVICE_ID_UNAVAILABLE) }
+                return@launch
+            }
             val location = if (_uiState.value.exam?.requireLocation == true) {
                 locationService.getCurrentLocation(LocationService.START_TIMEOUT_MS)
             } else {
@@ -126,35 +131,38 @@ class ExamDetailViewModel(
             }
             attemptStart(
                 passcode = null,
+                deviceId = deviceId,
                 latitude = location?.latitude,
                 longitude = location?.longitude,
             )
         }
     }
 
-    private fun attemptStart(passcode: String?, latitude: Double? = null, longitude: Double? = null) {
-        viewModelScope.launch {
-            val deviceId = devicePreferences.getOrCreateDeviceId()
-            val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
+    private suspend fun attemptStart(
+        passcode: String?,
+        deviceId: String,
+        latitude: Double? = null,
+        longitude: Double? = null,
+    ) {
+        val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
 
-            when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
-                is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
-                    it.copy(
-                        starting = false,
-                        startError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
-                        integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
-                    )
-                }
-
-                is ExamStartIntegrityGate.Clearance.Cleared -> sendStart(
-                    passcode = passcode,
-                    deviceId = deviceId,
-                    latitude = latitude,
-                    longitude = longitude,
-                    clearance = clearance,
-                    allowTokenRetry = true,
+        when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
+            is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
+                it.copy(
+                    starting = false,
+                    startError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
+                    integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
                 )
             }
+
+            is ExamStartIntegrityGate.Clearance.Cleared -> sendStart(
+                passcode = passcode,
+                deviceId = deviceId,
+                latitude = latitude,
+                longitude = longitude,
+                clearance = clearance,
+                allowTokenRetry = true,
+            )
         }
     }
 
@@ -191,7 +199,7 @@ class ExamDetailViewModel(
                 }
 
                 is Resource.Error ->
-                    if (allowTokenRetry && result.message == CbtErrors.INTEGRITY_TOKEN_INVALID) {
+                    if (allowTokenRetry && CbtErrors.isIntegrityTokenInvalid(result.code)) {
                         val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
                         val retry = integrityGate.clear(examId, deviceId, enforceIntegrity)
                         if (retry is ExamStartIntegrityGate.Clearance.Cleared) {

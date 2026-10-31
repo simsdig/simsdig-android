@@ -91,14 +91,15 @@ class AttendanceLocalJsonKeysTest {
             photoFilePath = "/data/punch.jpg",
             message = "Hari presensi sudah berakhir",
             queuedAtEpochMillis = 1_000L,
-            failedAtEpochMillis = 2_000L
+            failedAtEpochMillis = 2_000L,
+            occurredAtEpochMillis = 900L
         )
         val json = gson.toJson(failed)
 
         assertEquals(
             setOf(
                 "clientRequestId", "slotId", "isCheckIn", "note", "photoFilePath", "message",
-                "queuedAtEpochMillis", "failedAtEpochMillis"
+                "queuedAtEpochMillis", "failedAtEpochMillis", "occurredAtEpochMillis"
             ),
             keysOf(json)
         )

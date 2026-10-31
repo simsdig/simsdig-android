@@ -300,15 +300,19 @@ enum class StatusTone { SUCCESS, WARNING, ERROR, INFO, NEUTRAL }
 
 data class StatusBadgeUi(val label: String, val tone: StatusTone)
 
+/** Fill and ink for a tone, shared by the badge and the banner. */
+@Composable
+private fun StatusTone.colors(): Pair<Color, Color> = when (this) {
+    StatusTone.SUCCESS -> Success16 to SuccessText
+    StatusTone.WARNING -> Warning16 to WarningText
+    StatusTone.ERROR -> Error16 to ErrorText
+    StatusTone.INFO -> Info16 to InfoText
+    StatusTone.NEUTRAL -> Neutral16 to TextSecondaryLight
+}
+
 @Composable
 internal fun StatusBadge(badge: StatusBadgeUi, modifier: Modifier = Modifier) {
-    val (fill, ink) = when (badge.tone) {
-        StatusTone.SUCCESS -> Success16 to SuccessText
-        StatusTone.WARNING -> Warning16 to WarningText
-        StatusTone.ERROR -> Error16 to ErrorText
-        StatusTone.INFO -> Info16 to InfoText
-        StatusTone.NEUTRAL -> Neutral16 to TextSecondaryLight
-    }
+    val (fill, ink) = badge.tone.colors()
     Text(
         text = badge.label,
         modifier = modifier
@@ -320,6 +324,38 @@ internal fun StatusBadge(badge: StatusBadgeUi, modifier: Modifier = Modifier) {
         maxLines = 1
     )
 }
+
+@Composable
+internal fun NoticeBanner(
+    @DrawableRes icon: Int,
+    title: String,
+    body: String,
+    tone: StatusTone,
+    modifier: Modifier = Modifier
+) {
+    val (fill, ink) = tone.colors()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(BorderRadius.lg))
+            .background(fill)
+            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = ink,
+            modifier = Modifier.size(NOTICE_ICON_SIZE)
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+            Text(text = title, style = MaterialTheme.typography.titleSmall, color = ink)
+            Text(text = body, style = MaterialTheme.typography.bodySmall, color = ink)
+        }
+    }
+}
+
+private val NOTICE_ICON_SIZE = 20.dp
 
 @Composable
 internal fun SheetDragHandle() {

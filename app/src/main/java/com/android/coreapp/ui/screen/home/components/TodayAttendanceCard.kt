@@ -168,12 +168,8 @@ private fun AttendanceCta(
     checkedOut: Boolean,
     onClick: () -> Unit
 ) {
-    val isDone = checkedIn && checkedOut
-    val label = when {
-        !checkedIn -> "Masuk"
-        !checkedOut -> "Pulang"
-        else -> "Selesai"
-    }
+    val isDone = checkedOut
+    val label = attendanceCtaLabel(checkedIn, checkedOut)
 
     if (isDone) {
         Box(
@@ -210,6 +206,13 @@ private fun AttendanceCta(
             )
         }
     }
+}
+
+/** A Pulang without a Masuk, which some schools allow, still ends the day. */
+internal fun attendanceCtaLabel(checkedIn: Boolean, checkedOut: Boolean): String = when {
+    checkedOut -> "Selesai"
+    checkedIn -> "Pulang"
+    else -> "Masuk"
 }
 
 private val HOUR_MINUTE = DateTimeFormatter.ofPattern("HH:mm")

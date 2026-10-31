@@ -90,10 +90,7 @@ class CbtRepositoryImpl(
             )
 
             if (!response.isSuccessful) {
-                return Resource.Error(
-                    message = CbtErrors.attemptStartMessage(response.code(), response.errorBody()?.string()),
-                    isUnauthorized = response.code() == 401,
-                )
+                return CbtErrors.attemptStartError(response.code(), response.errorBody()?.string())
             }
 
             val body = response.body() ?: return Resource.Error(CbtErrors.EMPTY_RESPONSE)

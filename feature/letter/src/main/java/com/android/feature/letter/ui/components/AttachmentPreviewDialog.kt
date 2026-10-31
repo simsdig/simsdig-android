@@ -43,7 +43,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.AsyncImage
 import com.android.feature.letter.R
-import com.android.feature.letter.ui.components.PdfViewer
+import com.android.core.designsystem.components.preview.PdfViewer
 import com.android.core.common.Resource
 import com.android.core.common.files.ResolveAssetUrlUseCase
 import com.android.core.designsystem.theme.BackgroundBodySolid
