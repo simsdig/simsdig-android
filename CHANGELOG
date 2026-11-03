@@ -6,6 +6,7 @@ Version Name : 2.4.0
 
 Release 2.4.0 — carrying versionCodes 243 to 252. Production had 2.3.0 (242). Left out: SG-165, SG-166 and SG-351, which change nothing in the app.
 
+- SG-371 A release branch build that uploaded to Play closed testing no longer turns red while reading the version code it got, so its build history is recorded
 - SG-332 Opening a PDF with a very large page, such as a poster or a scan, in a material or a letter attachment shows the page instead of closing the app, and a page that still cannot be drawn says so
 - SG-350 Starting an exam retries the device check once instead of showing an error when its token is stale
 - SG-333 Tapping a notification in Notifikasi that points to no letter, quiz, assignment or achievement no longer closes the app: it only marks the notification read
