@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Duration
 import java.time.LocalDateTime
 
@@ -65,6 +67,8 @@ class ExamRunnerViewModel(
     private val dirtyQuestionIds = mutableSetOf<String>()
     private var debounceJob: Job? = null
     private var isAutosaving = false
+
+    private val saveMutex = Mutex()
 
     private val leaveReporter = LeaveReporter(
         scope = viewModelScope,
@@ -412,7 +416,9 @@ class ExamRunnerViewModel(
         }
     }
 
-    private suspend fun saveDirtyAnswersNow() {
+    private suspend fun saveDirtyAnswersNow() = saveMutex.withLock { saveDirtyAnswersLocked() }
+
+    private suspend fun saveDirtyAnswersLocked() {
         if (dirtyQuestionIds.isEmpty()) return
         val state = _uiState.value
         if (state.autosaveBlocked) return
@@ -450,6 +456,12 @@ class ExamRunnerViewModel(
 
         viewModelScope.launch {
             saveDirtyAnswersNow()
+
+            if (dirtyQuestionIds.isNotEmpty() && !_uiState.value.autosaveBlocked) {
+                _uiState.update { it.copy(isSubmitting = false, submitError = UNSAVED_ANSWERS_MESSAGE) }
+                scheduleAutosave()
+                return@launch
+            }
 
             submitExamAttempt(state.attemptId).collect { result ->
                 when (result) {
@@ -556,6 +568,9 @@ class ExamRunnerViewModel(
         const val AUTOSAVE_DEBOUNCE_MS = 800L
         const val MIC_POLL_INTERVAL_MS = 5000L
         const val LOCATION_REPORT_INTERVAL_MS = 5 * 60 * 1000L
+
+        const val UNSAVED_ANSWERS_MESSAGE =
+            "Ada jawaban yang belum tersimpan. Periksa koneksi internet, lalu coba lagi."
 
         const val MOCK_LOCATION_MESSAGE =
             "Lokasi palsu terdeteksi. Ujian dihentikan — matikan aplikasi lokasi palsu, lalu hubungi pengawas."
