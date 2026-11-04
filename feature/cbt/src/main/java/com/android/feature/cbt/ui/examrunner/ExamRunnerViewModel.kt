@@ -276,7 +276,10 @@ class ExamRunnerViewModel(
             while (isActive) {
                 if (_uiState.value.isLocked) break
                 when (val result = getMicrophoneState(attemptId)) {
-                    is Resource.Success -> _uiState.update { it.copy(micUnmuted = result.data ?: false) }
+                    is Resource.Success -> {
+                        _uiState.update { it.copy(micUnmuted = result.data ?: false) }
+                        leaveReporter.resendUnsentLeaves()
+                    }
                     // Only a vanished attempt (AND-96) stops the poll; any other failure, a stray 404 included (AND-133), is skipped.
                     is Resource.Error -> {
                         if (handleIfAttemptUnreachable(result.message)) break
@@ -428,9 +431,12 @@ class ExamRunnerViewModel(
 
         _uiState.update { it.copy(isSaving = true) }
         when (val result = saveExamAnswers(state.attemptId, payload)) {
-            is Resource.Success -> _uiState.update { current ->
-                dirtyQuestionIds -= idsToSave.filter { current.answers[it] == payload[it] }.toSet()
-                current.copy(isSaving = false, saveError = null)
+            is Resource.Success -> {
+                _uiState.update { current ->
+                    dirtyQuestionIds -= idsToSave.filter { current.answers[it] == payload[it] }.toSet()
+                    current.copy(isSaving = false, saveError = null)
+                }
+                leaveReporter.resendUnsentLeaves()
             }
 
             is Resource.Error -> {

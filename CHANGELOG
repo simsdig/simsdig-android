@@ -4,6 +4,7 @@ How to fill this in: CONTRIBUTING.md
 
 Version Name : 2.5.0
 
+- SG-384 Leaving an exam or a quiz while offline is still counted: the report is sent again when the student returns or the connection comes back
 - SG-383 Finishing an exam, by hand or when time runs out, waits until every answer is saved; if one could not be saved the exam stays open with a message to check the connection and try again, instead of being handed in without it
 
 ========================================================

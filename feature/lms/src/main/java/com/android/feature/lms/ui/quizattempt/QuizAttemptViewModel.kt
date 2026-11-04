@@ -257,6 +257,7 @@ class QuizAttemptViewModel(
                     dirtyQuestionIds -= idsToSave.filter { current.answers[it] == payload[it] }.toSet()
                     current.copy(isSaving = false, saveError = null)
                 }
+                leaveReporter.resendUnsentLeaves()
                 true
             }
 
