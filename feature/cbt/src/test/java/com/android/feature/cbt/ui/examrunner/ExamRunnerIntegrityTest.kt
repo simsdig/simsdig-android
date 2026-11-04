@@ -234,6 +234,87 @@ class ExamRunnerIntegrityTest {
             assertFalse(vm.uiState.value.isLocked)
         }
 
+    @Test
+    fun `a leave that failed to send is resent under the same id when the student returns`() =
+        harness.runnerTest {
+            repository.appSwitchAnswer = { call ->
+                if (call == 1) Resource.Error("Masalah koneksi internet", isOffline = true)
+                else Resource.Success(appSwitchResult())
+            }
+            val vm = integrityRunner()
+
+            vm.onAppBackgrounded()
+            settle()
+            vm.onAppForegrounded()
+            settle()
+
+            val (sent, resent) = repository.appSwitchReportIds
+            assertEquals(sent, resent)
+            assertEquals(1, vm.uiState.value.appSwitchCount)
+            assertEquals(1, vm.uiState.value.lockTaskRequest)
+        }
+
+    @Test
+    fun `a leave still unsent on return goes out once a later request gets through`() =
+        harness.runnerTest {
+            var online = false
+            repository.appSwitchAnswer = {
+                if (online) Resource.Success(appSwitchResult())
+                else Resource.Error("Masalah koneksi internet", isOffline = true)
+            }
+            val vm = integrityRunner()
+
+            vm.onAppBackgrounded()
+            settle()
+            vm.onAppForegrounded()
+            settle()
+            assertEquals(2, repository.appSwitchCalls.size)
+
+            online = true
+            settleAfter(5_000)
+
+            assertEquals(3, repository.appSwitchCalls.size)
+            assertEquals(1, repository.appSwitchReportIds.distinct().size)
+            assertEquals(1, vm.uiState.value.appSwitchCount)
+        }
+
+    @Test
+    fun `a leave Core refused is not resent`() = harness.runnerTest {
+        repository.appSwitchAnswer = { Resource.Error(CbtErrors.ATTEMPT_CLOSED, isRefused = true) }
+        val vm = integrityRunner()
+
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+        settleAfter(5_000)
+
+        assertEquals(1, repository.appSwitchCalls.size)
+    }
+
+    @Test
+    fun `an unsent leave goes out before the next one, each under its own id`() = harness.runnerTest {
+        var calls = 0
+        repository.appSwitchAnswer = {
+            calls++
+            if (calls <= 2) Resource.Error("Masalah koneksi internet", isOffline = true)
+            else Resource.Success(appSwitchResult())
+        }
+        val vm = integrityRunner()
+
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+        settle()
+        harness.elapsedRealtimeMs += 30_000
+        vm.onAppBackgrounded()
+        settle()
+
+        val ids = repository.appSwitchReportIds
+        assertEquals(4, ids.size)
+        assertEquals(listOf(ids[0], ids[0], ids[0]), ids.take(3))
+        assertTrue(ids[3] != ids[0])
+    }
+
     // ---- backing out (SG-273) ---------------------------------------------------------------------
 
     /** The pop that follows stops the runner's lifecycle too; that is the same leave, not a second. */
@@ -502,7 +583,7 @@ class ExamRunnerIntegrityTest {
 
     /** Core counts a reportId once (SG-307), so a back-out whose reply was lost is not counted twice. */
     @Test
-    fun `a retried back-out resends its report, and a leave of the app between is a report of its own`() =
+    fun `a retried back-out resends its report, after the unsent leave of the app between`() =
         harness.runnerTest {
             repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
             val vm = integrityRunner()
@@ -515,8 +596,9 @@ class ExamRunnerIntegrityTest {
             vm.leave()
             settle()
 
-            val (backOut, leave, retry) = repository.appSwitchReportIds
+            val (backOut, leave, resentLeave, retry) = repository.appSwitchReportIds
             assertEquals(backOut, retry)
+            assertEquals(leave, resentLeave)
             assertTrue(leave != backOut)
         }
 
