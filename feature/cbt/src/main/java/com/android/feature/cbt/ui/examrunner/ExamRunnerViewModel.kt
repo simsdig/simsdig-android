@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.assessment.integrity.LeaveReporter
 import com.android.core.common.Resource
+import com.android.core.common.time.ServerClock
 import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamAppSwitchResult
@@ -39,6 +40,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Duration
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 class ExamRunnerViewModel(
     private val getExamAttempt: GetExamAttemptUseCase,
@@ -53,6 +55,7 @@ class ExamRunnerViewModel(
     private val locationService: LocationService,
     private val reportIntegrityViolation: ReportIntegrityViolationUseCase,
     private val integrityChecker: DeviceIntegrityChecker,
+    private val serverClock: ServerClock,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExamRunnerUiState())
@@ -224,7 +227,8 @@ class ExamRunnerViewModel(
 
         countdownJob = viewModelScope.launch {
             while (isActive) {
-                val remaining = Duration.between(LocalDateTime.now(), deadline).seconds
+                val now = LocalDateTime.ofInstant(serverClock.now(), ZoneId.systemDefault())
+                val remaining = Duration.between(now, deadline).seconds
                 if (remaining <= 0) {
                     _uiState.update { it.copy(remainingSeconds = 0, isTimeUp = true) }
                     submit()

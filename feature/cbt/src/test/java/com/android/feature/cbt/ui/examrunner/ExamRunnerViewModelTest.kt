@@ -688,6 +688,36 @@ class ExamRunnerViewModelTest {
         }
 
     @Test
+    fun `a phone clock running fast does not end the exam before Core's deadline`() =
+        harness.runnerTest {
+            harness.serverClock.onServerTime(System.currentTimeMillis() - 10 * 60_000L)
+            repository.attemptAnswer = {
+                Resource.Success(examAttemptDetail(deadline = LocalDateTime.now().minusMinutes(5)))
+            }
+
+            val vm = harness.started()
+            settle()
+
+            assertFalse(vm.uiState.value.isTimeUp)
+            assertTrue(repository.submitCalls.isEmpty())
+            assertTrue((vm.uiState.value.remainingSeconds ?: 0) in 290L..300L)
+        }
+
+    @Test
+    fun `a phone clock running slow still ends the exam at Core's deadline`() = harness.runnerTest {
+        harness.serverClock.onServerTime(System.currentTimeMillis() + 10 * 60_000L)
+        repository.attemptAnswer = {
+            Resource.Success(examAttemptDetail(deadline = LocalDateTime.now().plusMinutes(5)))
+        }
+
+        val vm = harness.started()
+        settle()
+
+        assertTrue(vm.uiState.value.isTimeUp)
+        assertEquals(1, repository.submitCalls.size)
+    }
+
+    @Test
     fun `an unscheduled attempt starts no countdown at all`() = harness.runnerTest {
         val vm = harness.started()
         settle()

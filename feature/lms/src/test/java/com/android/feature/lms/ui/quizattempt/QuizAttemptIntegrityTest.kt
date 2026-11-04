@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import com.android.core.assessment.integrity.AppLeaveReportGate
 import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.common.Resource
+import com.android.core.common.time.ServerClock
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.FAR_FUTURE
 import com.android.feature.lms.FakeLmsRepository
@@ -790,6 +791,7 @@ class QuizAttemptIntegrityTest {
             SaveQuizAnswersUseCase(repository),
             SubmitQuizAttemptUseCase(repository),
             ReportQuizAppSwitchUseCase(repository),
+            ServerClock(),
             AppLeaveReportGate(now = { now }),
         ).also {
             built += it
