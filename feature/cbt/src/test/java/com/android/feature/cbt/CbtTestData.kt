@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.common.time.ServerClock
 import com.android.core.question.data.dto.AnswerResponseDto
 import com.android.core.question.data.dto.QuestionBlankDto
 import com.android.core.question.data.dto.QuestionContentDto
@@ -622,6 +623,8 @@ class ExamRunnerHarness(val repository: FakeCbtRepository = FakeCbtRepository())
     /** What `SystemClock.elapsedRealtime()` answers — the app-switch coalescing window's only input. */
     var elapsedRealtimeMs = 10_000L
 
+    val serverClock = ServerClock(elapsedRealtime = { elapsedRealtimeMs })
+
     /** Every ViewModel this harness has built, so [runnerTest] can shut their scopes down. */
     val built = mutableListOf<ExamRunnerViewModel>()
 
@@ -646,6 +649,7 @@ class ExamRunnerHarness(val repository: FakeCbtRepository = FakeCbtRepository())
         locationService = locationService,
         reportIntegrityViolation = ReportIntegrityViolationUseCase(repository),
         integrityChecker = integrityChecker,
+        serverClock = serverClock,
     ).also { built += it }
 
     /** Builds the ViewModel and starts it on the exam/attempt the fixtures default to. */

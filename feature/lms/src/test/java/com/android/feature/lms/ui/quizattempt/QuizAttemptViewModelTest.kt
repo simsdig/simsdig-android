@@ -2,6 +2,7 @@ package com.android.feature.lms.ui.quizattempt
 
 import androidx.lifecycle.ViewModel
 import com.android.core.common.Resource
+import com.android.core.common.time.ServerClock
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.FAR_FUTURE
 import com.android.feature.lms.FakeLmsRepository
@@ -38,6 +39,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.Duration
+import java.time.Instant
 
 /**
  * The kuis runner: which endpoint the screen opens with, when a keystroke reaches the server, and
@@ -56,6 +59,7 @@ class QuizAttemptViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeLmsRepository()
     private val built = mutableListOf<ViewModel>()
+    private val serverClock = ServerClock(elapsedRealtime = { 0L })
 
     @Before
     fun setUp() {
@@ -413,6 +417,33 @@ class QuizAttemptViewModelTest {
         assertNull("the clock is put away once the attempt is no longer open", vm.uiState.value.remainingSeconds)
     }
 
+    @Test
+    fun `a phone clock running fast does not end the quiz before Core's deadline`() = quizTest {
+        serverClock.onServerTime(Instant.now().minus(Duration.ofMinutes(10)).toEpochMilli())
+
+        val vm = startedWith(
+            quizAttemptDetail(quiz = quizRef(dueAt = Instant.now().minus(Duration.ofMinutes(5)).toString())),
+            clearCalls = false,
+        )
+
+        assertFalse(vm.uiState.value.isTimeUp)
+        assertFalse(repository.calls.contains("submitQuizAttempt"))
+        assertTrue((vm.uiState.value.remainingSeconds ?: 0) in 290L..300L)
+    }
+
+    @Test
+    fun `a phone clock running slow still ends the quiz at Core's deadline`() = quizTest {
+        serverClock.onServerTime(Instant.now().plus(Duration.ofMinutes(10)).toEpochMilli())
+
+        val vm = startedWith(
+            quizAttemptDetail(quiz = quizRef(dueAt = Instant.now().plus(Duration.ofMinutes(5)).toString())),
+            clearCalls = false,
+        )
+
+        assertTrue(vm.uiState.value.isTimeUp)
+        assertTrue(repository.calls.contains("submitQuizAttempt"))
+    }
+
     /** The deadline is the earlier of the two, so a spent duration closes a still-open `dueAt`. */
     @Test
     fun `a spent duration ends the attempt even when the quiz deadline is far away`() = quizTest {
@@ -466,6 +497,7 @@ class QuizAttemptViewModelTest {
         SaveQuizAnswersUseCase(repository),
         SubmitQuizAttemptUseCase(repository),
         ReportQuizAppSwitchUseCase(repository),
+        serverClock,
     ).also { built += it }
 
     /**
