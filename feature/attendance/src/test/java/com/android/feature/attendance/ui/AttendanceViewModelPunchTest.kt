@@ -548,7 +548,9 @@ class AttendanceViewModelPunchTest {
      */
     @Test
     fun `a punch the server refused is not queued`() = harness.attendanceTest {
-        harness.repository.checkInAnswer = { Resource.Error("Foto wajib untuk alasan ini. (E-170012)") }
+        harness.repository.checkInAnswer = {
+            Resource.Error("Foto wajib untuk alasan ini. (E-170012)", isRefused = true, code = "E-170012")
+        }
         val vm = started()
         val effects = record(vm.effect)
 
@@ -621,5 +623,26 @@ class AttendanceViewModelPunchTest {
         val evidence = harness.evidenceStore.getForDate(TODAY).single()
         assertEquals("slot-1", evidence.slotId)
         assertEquals("sinyal lemah", evidence.note)
+    }
+
+    @Test
+    fun `a punch that meets a server failure is queued instead of shown as refused`() = harness.attendanceTest {
+        harness.repository.checkInAnswer = { Resource.Error("Terjadi kesalahan: 502") }
+        val vm = started()
+        val effects = record(vm.effect)
+
+        vm.clockIn()
+        settle()
+
+        val sent = harness.repository.checkInRequests.single()
+        assertEquals(sent.clientRequestId, harness.offlineQueueStore.getAll().single().clientRequestId)
+        coVerify { harness.offlineScheduler.scheduleReplay() }
+        assertTrue(effects.filterIsInstance<AttendanceEffect.ShowRejected>().isEmpty())
+        val toast = effects.toasts().last()
+        assertEquals(ToastType.WARNING, toast.type)
+        assertEquals(
+            "Server sedang bermasalah. Presensi tersimpan di perangkat dan akan dikirim otomatis nanti.",
+            toast.message
+        )
     }
 }
