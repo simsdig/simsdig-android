@@ -4,6 +4,7 @@ How to fill this in: CONTRIBUTING.md
 
 Version Name : 2.5.0
 
+- SG-387 A check-in or check-out that meets a temporary server error is kept on the phone and sent again later with its original tap time, instead of being dropped as refused
 - SG-386 A check-in, check-out or periodic tap still being sent when the user leaves Presensi is no longer dropped: it finishes sending, or is saved on the phone to send later if the connection is gone
 - SG-385 The exam and quiz timers follow the server's time, so a phone clock set ahead no longer ends an exam or a quiz early and one set back no longer runs past the deadline
 - SG-384 Leaving an exam or a quiz while offline is still counted: the report is sent again when the student returns or the connection comes back

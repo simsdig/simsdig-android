@@ -1056,7 +1056,7 @@ class AttendanceViewModel(
                 }
                 is Resource.Error -> {
                     _uiState.update { it.copy(isSubmitting = false) }
-                    if (resource.isOffline) {
+                    if (resource.isOffline || !resource.isRefused || resource.isUnauthorized) {
                         offlineQueueStore.add(
                             AttendancePendingPunch(
                                 clientRequestId = request.clientRequestId,
@@ -1086,8 +1086,13 @@ class AttendanceViewModel(
                         refreshQueuedPunches(nowInSchoolZone().toLocalDate().toString(), request.slotId)
                         _effect.trySend(
                             AttendanceEffect.ShowToast(
-                                "Tidak ada koneksi internet. Presensi tersimpan di perangkat dan akan dikirim " +
-                                    "otomatis saat koneksi kembali.",
+                                if (resource.isOffline) {
+                                    "Tidak ada koneksi internet. Presensi tersimpan di perangkat dan akan dikirim " +
+                                        "otomatis saat koneksi kembali."
+                                } else {
+                                    "Server sedang bermasalah. Presensi tersimpan di perangkat dan akan dikirim " +
+                                        "otomatis nanti."
+                                },
                                 ToastType.WARNING
                             )
                         )

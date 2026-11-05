@@ -122,8 +122,8 @@ class AttendancePunchWorker(
                 true
             }
             is Resource.Error -> {
-                if (result.isOffline) {
-                    false // still offline — leave queued, WorkManager will retry
+                if (!result.isRefused || result.isUnauthorized) {
+                    false
                 } else {
                     Log.w(TAG, "Queued ${if (entry.isCheckIn) "check-in" else "check-out"} ${entry.clientRequestId} refused: ${result.message}")
                     recordFailure(entry, result.message)
