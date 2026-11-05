@@ -446,6 +446,8 @@ class FakeAttendanceRepository : AttendanceRepository {
     var checkOutAnswer: (AttendancePunchRequest) -> Resource<AttendanceRecord> =
         { Resource.Success(attendanceRecord(checkOutAt = CHECK_OUT_AT)) }
 
+    var punchGate: CompletableDeferred<Unit>? = null
+
     val checkInRequests = mutableListOf<AttendancePunchRequest>()
     val checkOutRequests = mutableListOf<AttendancePunchRequest>()
 
@@ -507,11 +509,13 @@ class FakeAttendanceRepository : AttendanceRepository {
 
     override suspend fun checkIn(request: AttendancePunchRequest): Resource<AttendanceRecord> {
         checkInRequests += request
+        punchGate?.await()
         return checkInAnswer(request)
     }
 
     override suspend fun checkOut(request: AttendancePunchRequest): Resource<AttendanceRecord> {
         checkOutRequests += request
+        punchGate?.await()
         return checkOutAnswer(request)
     }
 
@@ -547,6 +551,7 @@ class FakeAttendanceRepository : AttendanceRepository {
 
     override suspend fun periodicTap(request: PeriodicTapRequest): Resource<PeriodicTapResult> {
         periodicTapRequests += request
+        punchGate?.await()
         return periodicTapAnswer(request)
     }
 

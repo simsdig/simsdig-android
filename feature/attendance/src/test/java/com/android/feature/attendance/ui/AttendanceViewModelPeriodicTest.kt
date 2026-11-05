@@ -27,6 +27,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -269,5 +272,24 @@ class AttendanceViewModelPeriodicTest {
 
         assertEquals(4, vm.uiState.value.currentPeriod?.index)
         assertEquals("schedule", calls.last())
+    }
+
+    @Test
+    fun `a tap still sending when the screen closes is not abandoned`() = harness.attendanceTest {
+        periodicEvery(30)
+        val gate = CompletableDeferred<Unit>()
+        harness.repository.punchGate = gate
+        val answer = harness.repository.periodicTapAnswer
+        var answered = false
+        harness.repository.periodicTapAnswer = { request -> answered = true; answer(request) }
+        val vm = started()
+
+        vm.periodicTap()
+        settle()
+        vm.viewModelScope.cancel()
+        gate.complete(Unit)
+        settle()
+
+        assertTrue(answered)
     }
 }
