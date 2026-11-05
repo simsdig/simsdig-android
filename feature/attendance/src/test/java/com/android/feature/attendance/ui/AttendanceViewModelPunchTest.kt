@@ -30,6 +30,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -582,5 +585,41 @@ class AttendanceViewModelPunchTest {
         assertEquals("09:05", state.clockInTime)
         assertEquals("16:00", state.clockOutTime)
         assertTrue(state.isDayComplete)
+    }
+
+    @Test
+    fun `a punch still sending when the screen closes is queued once the network gives up`() = harness.attendanceTest {
+        val gate = CompletableDeferred<Unit>()
+        harness.repository.punchGate = gate
+        harness.repository.checkInAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        val vm = started()
+
+        vm.clockIn()
+        settle()
+        vm.viewModelScope.cancel()
+        gate.complete(Unit)
+        settle()
+
+        val sent = harness.repository.checkInRequests.single()
+        assertEquals(sent.clientRequestId, harness.offlineQueueStore.getAll().single().clientRequestId)
+        coVerify { harness.offlineScheduler.scheduleReplay() }
+    }
+
+    @Test
+    fun `a punch still sending when the screen closes files its evidence once it lands`() = harness.attendanceTest {
+        val gate = CompletableDeferred<Unit>()
+        harness.repository.punchGate = gate
+        val vm = started()
+        vm.onMemoChanged("sinyal lemah")
+
+        vm.clockIn()
+        settle()
+        vm.viewModelScope.cancel()
+        gate.complete(Unit)
+        settle()
+
+        val evidence = harness.evidenceStore.getForDate(TODAY).single()
+        assertEquals("slot-1", evidence.slotId)
+        assertEquals("sinyal lemah", evidence.note)
     }
 }
