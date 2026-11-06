@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.common.files.PickedFile
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.feature.lms.domain.model.CourseLifecycleAction
@@ -28,6 +29,10 @@ import okhttp3.RequestBody.Companion.toRequestBody
 private const val MAX_DESCRIPTION_LENGTH = 2000
 
 private val ALLOWED_COVER_MIME_TYPES = setOf("image/jpeg", "image/png", "image/webp")
+
+internal const val MAX_COVER_BYTES: Long = 10L * 1024 * 1024
+
+private const val MAX_COVER_LABEL = "10MB"
 
 class TeacherCourseSettingsViewModel(
     private val getCourseDetailUseCase: GetTeacherCourseDetailUseCase,
@@ -57,12 +62,20 @@ class TeacherCourseSettingsViewModel(
         if (text.length <= MAX_DESCRIPTION_LENGTH) _uiState.update { it.copy(descriptionInput = text) }
     }
 
-    fun pickCover(bytes: ByteArray, fileName: String, mimeType: String, localPreviewUri: Uri) {
-        val normalized = SubmissionFileType.normalize(mimeType)
-        if (normalized !in ALLOWED_COVER_MIME_TYPES) {
-            _effect.trySend(TeacherCourseSettingsEffect.ShowToast("Format gambar tidak didukung. Gunakan JPG, PNG, atau WEBP."))
+    fun pickCover(picked: PickedFile, localPreviewUri: Uri) {
+        val normalized = SubmissionFileType.normalize(picked.mimeType ?: "image/jpeg")
+        val refusal = when {
+            picked is PickedFile.Unreadable -> "Gambar tidak bisa dibaca. Pastikan gambar tersedia di perangkat, lalu coba lagi."
+            normalized !in ALLOWED_COVER_MIME_TYPES -> "Format gambar tidak didukung. Gunakan JPG, PNG, atau WEBP."
+            picked !is PickedFile.Read || picked.bytes.size > MAX_COVER_BYTES -> "Ukuran gambar melebihi $MAX_COVER_LABEL."
+            else -> null
+        }
+        if (refusal != null) {
+            _effect.trySend(TeacherCourseSettingsEffect.ShowToast(refusal))
             return
         }
+        val bytes = (picked as PickedFile.Read).bytes
+        val fileName = picked.name ?: "cover.jpg"
 
         viewModelScope.launch {
             val request = CreatePresigned(
