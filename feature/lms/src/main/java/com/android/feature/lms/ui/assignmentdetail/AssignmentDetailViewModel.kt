@@ -3,6 +3,7 @@ package com.android.feature.lms.ui.assignmentdetail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.common.files.PickedFile
 import com.android.feature.lms.data.repository.LmsErrors
 import com.android.feature.lms.domain.model.AssignmentDetail
 import com.android.feature.lms.domain.model.LmsAttachment
@@ -91,16 +92,19 @@ class AssignmentDetailViewModel(
         viewModelScope.launch { persistAnswer() }
     }
 
-    fun pickFile(bytes: ByteArray, fileName: String, mimeType: String) {
-        val normalized = SubmissionFileType.normalize(mimeType)
+    fun pickFile(picked: PickedFile) {
+        val normalized = SubmissionFileType.normalize(picked.mimeType ?: "application/octet-stream")
         when {
+            picked is PickedFile.Unreadable ->
+                toast("File tidak bisa dibaca. Pastikan file tersedia di perangkat, lalu coba lagi.")
+
             !SubmissionFileType.isAllowed(normalized) ->
                 toast("Format file tidak didukung. Unggah ${SubmissionFileType.LABEL}.")
 
-            bytes.size > SubmissionFileType.MAX_SIZE_BYTES ->
+            picked !is PickedFile.Read || picked.bytes.size > SubmissionFileType.MAX_SIZE_BYTES ->
                 toast("Ukuran file melebihi ${SubmissionFileType.MAX_SIZE_LABEL}.")
 
-            else -> uploadAttachment(UploadFile(bytes, fileName, normalized))
+            else -> uploadAttachment(UploadFile(picked.bytes, picked.name ?: "jawaban", normalized))
         }
     }
 

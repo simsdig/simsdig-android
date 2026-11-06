@@ -1,6 +1,7 @@
 package com.android.feature.lms.ui.assignmentdetail
 
 import com.android.core.common.Resource
+import com.android.core.common.files.PickedFile
 import com.android.feature.lms.FakeLmsRepository
 import com.android.feature.lms.LONG_PAST
 import com.android.feature.lms.assignmentDetail
@@ -170,7 +171,7 @@ class AssignmentDetailViewModelTest {
         vm.load("assignment-1")
         advanceUntilIdle()
 
-        vm.pickFile(ByteArray(8), "jawaban.jpg", "image/jpg")
+        vm.pickFile(PickedFile.Read("jawaban.jpg", "image/jpg", ByteArray(8)))
         advanceUntilIdle()
 
         assertEquals("Jawaban teman", vm.uiState.value.answerDraft)
@@ -326,7 +327,7 @@ class AssignmentDetailViewModelTest {
         val effects = record(vm.effect)
         repository.addFileAnswer = { Resource.Error("${LmsErrors.DEADLINE_CLOSED} (attach/file E-160004 400)") }
 
-        vm.pickFile(ByteArray(8), "jawaban.pdf", "image/jpg")
+        vm.pickFile(PickedFile.Read("jawaban.pdf", "image/jpg", ByteArray(8)))
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.isEditable)
@@ -392,7 +393,7 @@ class AssignmentDetailViewModelTest {
         val vm = loaded()
         val effects = record(vm.effect)
 
-        vm.pickFile(ByteArray(8), "tugas.exe", "application/x-msdownload")
+        vm.pickFile(PickedFile.Read("tugas.exe", "application/x-msdownload", ByteArray(8)))
         advanceUntilIdle()
 
         assertEquals(
@@ -407,7 +408,7 @@ class AssignmentDetailViewModelTest {
         val vm = loaded()
         val effects = record(vm.effect)
 
-        vm.pickFile(OVERSIZED, "tugas.pdf", "application/pdf")
+        vm.pickFile(PickedFile.Read("tugas.pdf", "application/pdf", OVERSIZED))
         advanceUntilIdle()
 
         assertEquals(
@@ -417,13 +418,57 @@ class AssignmentDetailViewModelTest {
         assertTrue(repository.calls.none { it == "addSubmissionFile" })
     }
 
+    @Test
+    fun `a file the reader stopped at the limit is refused on its size`() = runTest {
+        val vm = loaded()
+        val effects = record(vm.effect)
+
+        vm.pickFile(PickedFile.TooLarge("tugas.pdf", "application/pdf"))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(AssignmentDetailEffect.ShowToast("Ukuran file melebihi ${SubmissionFileType.MAX_SIZE_LABEL}.")),
+            effects,
+        )
+        assertTrue(repository.calls.none { it == "addSubmissionFile" })
+    }
+
+    @Test
+    fun `a file that could not be read says so instead of crashing`() = runTest {
+        val vm = loaded()
+        val effects = record(vm.effect)
+
+        vm.pickFile(PickedFile.Unreadable("tugas.pdf", "application/pdf"))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(AssignmentDetailEffect.ShowToast("File tidak bisa dibaca. Pastikan file tersedia di perangkat, lalu coba lagi.")),
+            effects,
+        )
+        assertTrue(repository.calls.none { it == "addSubmissionFile" })
+    }
+
+    @Test
+    fun `an oversized file of the wrong type is still refused on its format`() = runTest {
+        val vm = loaded()
+        val effects = record(vm.effect)
+
+        vm.pickFile(PickedFile.TooLarge("tugas.exe", "application/x-msdownload"))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(AssignmentDetailEffect.ShowToast("Format file tidak didukung. Unggah ${SubmissionFileType.LABEL}.")),
+            effects,
+        )
+    }
+
     /** Type is checked first: an oversized `.exe` is named as the wrong format, not the wrong size. */
     @Test
     fun `a file that fails both gates is refused on its format`() = runTest {
         val vm = loaded()
         val effects = record(vm.effect)
 
-        vm.pickFile(OVERSIZED, "tugas.exe", "application/x-msdownload")
+        vm.pickFile(PickedFile.Read("tugas.exe", "application/x-msdownload", OVERSIZED))
         advanceUntilIdle()
 
         assertEquals(
@@ -436,7 +481,7 @@ class AssignmentDetailViewModelTest {
     fun `an accepted file is uploaded and joins the attachment list`() = runTest {
         val vm = loaded()
 
-        vm.pickFile(ByteArray(8), "jawaban.pdf", "image/jpg")
+        vm.pickFile(PickedFile.Read("jawaban.pdf", "image/jpg", ByteArray(8)))
         advanceUntilIdle()
 
         assertEquals(1, repository.calls.count { it == "addSubmissionFile" })
