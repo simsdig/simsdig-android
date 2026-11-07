@@ -362,7 +362,7 @@ class ExtracurricularManageViewModel(
         viewModelScope.launch {
             val result = updateClub(clubId = id, original = club, draft = draft)
             // The flag outlives the write so nothing is typed into lists about to be replaced.
-            finish(result, success = "Perubahan disimpan", resetDraft = true)
+            finish(result, success = "Perubahan disimpan", resetDraft = result is Resource.Success)
             _uiState.update { it.copy(isSaving = false) }
         }
     }
