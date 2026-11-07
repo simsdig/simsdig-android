@@ -24,11 +24,14 @@ class AnnouncementListViewModel(
 
     private val pageSize = 15
 
+    private var feedGeneration = 0
+
     init {
         loadAnnouncements()
     }
 
     fun refresh() {
+        feedGeneration++
         _uiState.update {
             it.copy(page = 1, announcements = emptyList(), isEndReached = false, isRefreshing = true)
         }
@@ -57,8 +60,10 @@ class AnnouncementListViewModel(
     }
 
     private fun loadAnnouncements() {
+        val generation = feedGeneration
         viewModelScope.launch {
             getAnnouncementsUseCase(page = _uiState.value.page, limit = pageSize).collect { resource ->
+                if (generation != feedGeneration) return@collect
                 when (resource) {
                     is Resource.Loading -> {
                         if (_uiState.value.page == 1 && !_uiState.value.isRefreshing) {
@@ -66,13 +71,13 @@ class AnnouncementListViewModel(
                         }
                     }
                     is Resource.Success -> {
-                        val currentList = _uiState.value.announcements
                         val newList = resource.data ?: emptyList()
                         _uiState.update {
+                            val loaded = if (it.page == 1) newList else it.announcements + newList
                             it.copy(
                                 isLoading = false,
                                 isRefreshing = false,
-                                announcements = if (it.page == 1) newList else currentList + newList,
+                                announcements = loaded.filter { item -> item.id.isNotBlank() }.distinctBy { item -> item.id },
                                 isEndReached = newList.size < pageSize,
                                 error = null
                             )

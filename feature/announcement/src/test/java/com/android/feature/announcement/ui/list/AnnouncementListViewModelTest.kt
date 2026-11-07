@@ -102,6 +102,46 @@ class AnnouncementListViewModelTest {
     }
 
     @Test
+    fun `a second page that repeats the last row of the first is appended without the repeat`() = runTest {
+        repository.feedAnswer = { page ->
+            Resource.Success(
+                if (page == 1) fullPage(1) else listOf(announcement("p1-15")) + (1..14).map { announcement("p2-$it") },
+            )
+        }
+        val vm = started()
+
+        vm.loadMore()
+        advanceUntilIdle()
+
+        val ids = vm.uiState.value.announcements.map { it.id }
+        assertEquals(ids.distinct(), ids)
+        assertEquals(29, ids.size)
+        assertEquals("p2-1", ids[15])
+        assertFalse(vm.uiState.value.isEndReached)
+    }
+
+    @Test
+    fun `rows with no id are left out so no two cards share a key`() = runTest {
+        repository.feedAnswer = {
+            Resource.Success(listOf(announcement("a1"), announcement(""), announcement(" ", slug = "tanpa-id")))
+        }
+
+        val vm = started()
+
+        assertEquals(listOf("a1"), vm.uiState.value.announcements.map { it.id })
+    }
+
+    @Test
+    fun `a full page that loses a row with no id still leaves room for the next one`() = runTest {
+        repository.feedAnswer = { Resource.Success((1..14).map { announcement("p1-$it") } + announcement("")) }
+
+        val vm = started()
+
+        assertEquals(14, vm.uiState.value.announcements.size)
+        assertFalse(vm.uiState.value.isEndReached)
+    }
+
+    @Test
     fun `the end of the feed stops loadMore entirely`() = runTest {
         repository.feedAnswer = { Resource.Success(listOf(announcement("a1"))) }
         val vm = started()
@@ -158,6 +198,24 @@ class AnnouncementListViewModelTest {
     }
 
     // ---- refresh ----
+
+    @Test
+    fun `a page still in flight when the list is refreshed does not replace the fresh first page`() = runTest {
+        repository.feedAnswer = { page -> Resource.Success(fullPage(page)) }
+        val vm = started()
+        val pageTwo = CompletableDeferred<Unit>()
+        repository.pageGates[2] = pageTwo
+
+        vm.loadMore()
+        advanceUntilIdle()
+        vm.refresh()
+        advanceUntilIdle()
+        pageTwo.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(fullPage(1).map { it.id }, vm.uiState.value.announcements.map { it.id })
+        assertEquals(1, vm.uiState.value.page)
+    }
 
     @Test
     fun `refresh goes back to page one and replaces what was there`() = runTest {

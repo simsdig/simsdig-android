@@ -4,6 +4,7 @@ How to fill this in: CONTRIBUTING.md
 
 Version Name : 2.5.0
 
+- SG-391 Scrolling down Pengumuman no longer closes the app when the next page repeats an announcement already shown, for example after a new one is published: the repeat is left out and the list keeps loading older announcements
 - SG-390 When saving an extracurricular in Kelola fails, the edits stay in the form so they can be fixed and saved again, instead of being replaced by the server copy
 - SG-389 Attaching a file to a letter or a revision, or a photo or file to an achievement, no longer closes the app when the file cannot be read or is too large: a message says what went wrong, and a large file is refused without being loaded whole
 - SG-388 Picking an assignment file or a course cover that cannot be read, such as a cloud file while offline, or one over the limit no longer closes the app: a message says what went wrong, and a large file is refused without being loaded whole
