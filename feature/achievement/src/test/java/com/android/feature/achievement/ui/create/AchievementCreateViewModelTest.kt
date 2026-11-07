@@ -2,6 +2,7 @@ package com.android.feature.achievement.ui.create
 
 import com.android.core.common.FieldError
 import com.android.core.common.Resource
+import com.android.core.common.files.PickedFile
 import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.upload.CreatePresignedUrlUseCase
@@ -25,6 +26,7 @@ import com.android.feature.achievement.domain.usecase.GetTeamMemberCandidatesUse
 import com.android.feature.achievement.domain.usecase.UpdateAchievementUseCase
 import com.android.feature.achievement.recordEffects
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
@@ -688,7 +690,7 @@ class AchievementCreateViewModelTest {
         vm.start()
         advanceUntilIdle()
 
-        vm.pickPhoto(ByteArray(8), "foto.jpg", "image/jpeg")
+        vm.pickPhoto(PickedFile.Read("foto.jpg", "image/jpeg", ByteArray(8)))
         advanceUntilIdle()
 
         assertEquals("", vm.uiState.value.formState.photoFileName)
@@ -710,7 +712,7 @@ class AchievementCreateViewModelTest {
         vm.start()
         advanceUntilIdle()
 
-        vm.pickAttachment(ByteArray(8), "sertifikat.pdf", "application/pdf")
+        vm.pickAttachment(PickedFile.Read("sertifikat.pdf", "application/pdf", ByteArray(8)))
         advanceUntilIdle()
 
         assertEquals("", vm.uiState.value.formState.attachmentFileName)
@@ -864,4 +866,82 @@ class AchievementCreateViewModelTest {
         submittedById = SELF_ID,
         status = "PENDING"
     )
+
+    @Test
+    fun `a photo that could not be read says so instead of crashing`() = runTest {
+        val vm = viewModel()
+        val effects = recordEffects(vm.effect)
+        vm.start()
+        advanceUntilIdle()
+
+        vm.pickPhoto(PickedFile.Unreadable("foto.jpg", "image/jpeg"))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(AchievementCreateEffect.ShowToast("Foto tidak bisa dibaca. Pastikan foto tersedia di perangkat, lalu coba lagi.", true)),
+            effects
+        )
+        assertFalse(vm.uiState.value.isUploadingPhoto)
+        coVerify(exactly = 0) { uploadRepository.createPresignedUrl(any()) }
+    }
+
+    @Test
+    fun `a photo the reader stopped at the limit is refused on its size`() = runTest {
+        val vm = viewModel()
+        val effects = recordEffects(vm.effect)
+        vm.start()
+        advanceUntilIdle()
+
+        vm.pickPhoto(PickedFile.TooLarge("foto.jpg", "image/jpeg"))
+        advanceUntilIdle()
+
+        assertEquals(listOf(AchievementCreateEffect.ShowToast("Ukuran foto terlalu besar. Maksimal 5MB.", true)), effects)
+        coVerify(exactly = 0) { uploadRepository.createPresignedUrl(any()) }
+    }
+
+    @Test
+    fun `a photo in an unsupported format is refused on its format`() = runTest {
+        val vm = viewModel()
+        val effects = recordEffects(vm.effect)
+        vm.start()
+        advanceUntilIdle()
+
+        vm.pickPhoto(PickedFile.Read("sertifikat.pdf", "application/pdf", ByteArray(8)))
+        advanceUntilIdle()
+
+        assertEquals(listOf(AchievementCreateEffect.ShowToast("Format foto tidak didukung (PNG/JPG).", true)), effects)
+    }
+
+    @Test
+    fun `an attachment that could not be read says so instead of crashing`() = runTest {
+        val vm = viewModel()
+        val effects = recordEffects(vm.effect)
+        vm.start()
+        advanceUntilIdle()
+
+        vm.pickAttachment(PickedFile.Unreadable("sertifikat.pdf", "application/pdf"))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(AchievementCreateEffect.ShowToast("File tidak bisa dibaca. Pastikan file tersedia di perangkat, lalu coba lagi.", true)),
+            effects
+        )
+        assertFalse(vm.uiState.value.isUploadingAttachment)
+    }
+
+    @Test
+    fun `an attachment over the limit is refused before anything is uploaded`() = runTest {
+        val vm = viewModel()
+        val effects = recordEffects(vm.effect)
+        vm.start()
+        advanceUntilIdle()
+
+        vm.pickAttachment(
+            PickedFile.Read("sertifikat.pdf", "application/pdf", ByteArray(MAX_ACHIEVEMENT_FILE_BYTES.toInt() + 1))
+        )
+        advanceUntilIdle()
+
+        assertEquals(listOf(AchievementCreateEffect.ShowToast("Ukuran file terlalu besar. Maksimal 5MB.", true)), effects)
+        coVerify(exactly = 0) { uploadRepository.createPresignedUrl(any()) }
+    }
 }

@@ -4,6 +4,7 @@ How to fill this in: CONTRIBUTING.md
 
 Version Name : 2.5.0
 
+- SG-389 Attaching a file to a letter or a revision, or a photo or file to an achievement, no longer closes the app when the file cannot be read or is too large: a message says what went wrong, and a large file is refused without being loaded whole
 - SG-388 Picking an assignment file or a course cover that cannot be read, such as a cloud file while offline, or one over the limit no longer closes the app: a message says what went wrong, and a large file is refused without being loaded whole
 - SG-387 A check-in or check-out that meets a temporary server error is kept on the phone and sent again later with its original tap time, instead of being dropped as refused
 - SG-386 A check-in, check-out or periodic tap still being sent when the user leaves Presensi is no longer dropped: it finishes sending, or is saved on the phone to send later if the connection is gone
