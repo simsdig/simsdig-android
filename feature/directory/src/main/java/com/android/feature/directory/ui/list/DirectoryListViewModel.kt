@@ -90,8 +90,8 @@ class DirectoryListViewModel(
 
     fun loadMore() {
         val state = _uiState.value
-        if (!state.hasMore || state.loadingMore || state.loading || state.refreshing) return
-        if (appendJob?.isActive == true) return
+        if (!state.hasMore || state.isBusy) return
+        if (appendJob?.isActive == true || loadJob?.isActive == true) return
         appendJob = viewModelScope.launch { loadPage(page = nextPage, append = true, refresh = false) }
     }
 
