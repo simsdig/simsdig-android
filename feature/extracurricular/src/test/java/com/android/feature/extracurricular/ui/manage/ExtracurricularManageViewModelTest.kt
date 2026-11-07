@@ -1054,6 +1054,24 @@ class ExtracurricularManageViewModelTest {
         assertEquals("Kamu bukan pembina ekstrakurikuler ini", toast.message)
         assertTrue(toast.isError)
         assertFalse(vm.uiState.value.isSaving)
+        assertEquals("Basket Putri", vm.uiState.value.draft?.title)
+        assertTrue(vm.uiState.value.hasUnsavedChanges)
+    }
+
+    @Test
+    fun `a save that fails on the server keeps the edited lists and the new banner`() = clubTest(built) {
+        repository.updateClubAnswer = { Resource.Error("Terjadi kesalahan: 503") }
+        val vm = viewModel()
+        vm.load(CLUB_ID)
+        advanceUntilIdle()
+        val edited = draftOf(club()).copy(faqs = emptyList(), programs = emptyList(), imageKey = "temp/EXTRACURRICULAR/banner.jpg")
+
+        vm.onDraftChange(edited)
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(edited, vm.uiState.value.draft)
+        assertTrue(vm.uiState.value.hasUnsavedChanges)
     }
 
     @Test

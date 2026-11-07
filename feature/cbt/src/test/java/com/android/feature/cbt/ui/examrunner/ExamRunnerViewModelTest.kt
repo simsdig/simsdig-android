@@ -516,6 +516,73 @@ class ExamRunnerViewModelTest {
     }
 
     @Test
+    fun `a hand-in whose final save failed is not finalized, and a retry sends both`() =
+        harness.runnerTest {
+            val vm = threeQuestionRunner()
+            repository.saveAnswer = { attempt ->
+                if (attempt == 1) Resource.Error("Masalah koneksi internet") else Resource.Success(Unit)
+            }
+            val effects = record(vm.effect)
+
+            vm.selectAnswer("q-1", AnswerResponse.SingleChoice("opt-a"))
+            vm.submit()
+            settle()
+
+            assertTrue("the paper must not be finalized over an unsaved answer", repository.submitCalls.isEmpty())
+            assertFalse(vm.uiState.value.isSubmitting)
+            assertFalse(vm.uiState.value.isSubmitted)
+            assertEquals(
+                "Ada jawaban yang belum tersimpan. Periksa koneksi internet, lalu coba lagi.",
+                vm.uiState.value.submitError,
+            )
+            assertTrue(effects.isEmpty())
+
+            vm.submit()
+            settle()
+
+            assertEquals(2, repository.saveCalls.size)
+            assertEquals(setOf("q-1"), repository.saveCalls.last().keys)
+            assertEquals(1, repository.submitCalls.size)
+            assertTrue(vm.uiState.value.isSubmitted)
+        }
+
+    @Test
+    fun `a hand-in waits for an autosave already in flight instead of racing it`() =
+        harness.runnerTest {
+            val vm = threeQuestionRunner()
+            repository.saveInFlight = CompletableDeferred()
+
+            vm.selectAnswer("q-1", AnswerResponse.SingleChoice("opt-a"))
+            settleAfter(800)
+            vm.submit()
+            settle()
+
+            assertEquals("no second PATCH while the first is in flight", 1, repository.saveCalls.size)
+            assertTrue("no finalize before the in-flight save answers", repository.submitCalls.isEmpty())
+
+            repository.saveInFlight!!.complete(Unit)
+            settle()
+
+            assertEquals(1, repository.saveCalls.size)
+            assertEquals(1, repository.submitCalls.size)
+        }
+
+    @Test
+    fun `a closed attempt still hands in what it has, since the dirty answers can never be saved`() =
+        harness.runnerTest {
+            val vm = threeQuestionRunner()
+            repository.saveAnswer = { Resource.Error(CbtErrors.ATTEMPT_CLOSED) }
+
+            vm.selectAnswer("q-1", AnswerResponse.SingleChoice("opt-a"))
+            settleAfter(800)
+            vm.submit()
+            settle()
+
+            assertEquals(1, repository.submitCalls.size)
+            assertTrue(vm.uiState.value.isSubmitted)
+        }
+
+    @Test
     fun `a successful hand-in navigates to the result and stops every loop`() = harness.runnerTest {
         val vm = threeQuestionRunner()
         val effects = record(vm.effect)
@@ -619,6 +686,36 @@ class ExamRunnerViewModelTest {
             assertEquals(1, repository.submitCalls.size)
             assertTrue(vm.uiState.value.isSubmitted)
         }
+
+    @Test
+    fun `a phone clock running fast does not end the exam before Core's deadline`() =
+        harness.runnerTest {
+            harness.serverClock.onServerTime(System.currentTimeMillis() - 10 * 60_000L)
+            repository.attemptAnswer = {
+                Resource.Success(examAttemptDetail(deadline = LocalDateTime.now().minusMinutes(5)))
+            }
+
+            val vm = harness.started()
+            settle()
+
+            assertFalse(vm.uiState.value.isTimeUp)
+            assertTrue(repository.submitCalls.isEmpty())
+            assertTrue((vm.uiState.value.remainingSeconds ?: 0) in 290L..300L)
+        }
+
+    @Test
+    fun `a phone clock running slow still ends the exam at Core's deadline`() = harness.runnerTest {
+        harness.serverClock.onServerTime(System.currentTimeMillis() + 10 * 60_000L)
+        repository.attemptAnswer = {
+            Resource.Success(examAttemptDetail(deadline = LocalDateTime.now().plusMinutes(5)))
+        }
+
+        val vm = harness.started()
+        settle()
+
+        assertTrue(vm.uiState.value.isTimeUp)
+        assertEquals(1, repository.submitCalls.size)
+    }
 
     @Test
     fun `an unscheduled attempt starts no countdown at all`() = harness.runnerTest {

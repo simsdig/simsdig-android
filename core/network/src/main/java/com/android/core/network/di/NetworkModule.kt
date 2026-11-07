@@ -5,9 +5,11 @@ import com.android.core.network.AuthInterceptor
 import com.android.core.network.BuildConfig
 import com.android.core.network.DynamicBaseUrlInterceptor
 import com.android.core.network.ResultDeserializer
+import com.android.core.network.ServerTimeInterceptor
 import com.android.core.network.TokenAuthenticator
 import com.android.core.network.UserAgentInterceptor
 import com.android.core.common.AppUserAgent
+import com.android.core.common.time.ServerClock
 import com.android.core.common.user.remote.dto.response.Result
 import com.android.core.common.user.remote.serializer.PatchableTypeAdapterFactory
 import com.google.gson.Gson
@@ -40,6 +42,7 @@ val networkModule = module {
             .addInterceptor(get<AuthInterceptor>())
             .addInterceptor(loggingInterceptor)
             .addInterceptor(get<ApiErrorInterceptor>())
+            .addInterceptor(get<ServerTimeInterceptor>())
             .authenticator(get<TokenAuthenticator>())
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
@@ -134,6 +137,10 @@ val networkModule = module {
     single { ApiErrorInterceptor(authPreferences = get(), tokenStore = get()) }
 
     single { TokenAuthenticator(get(), get()) }
+
+    single { ServerClock() }
+
+    single { ServerTimeInterceptor(serverClock = get()) }
 
     single<Gson> {
         GsonBuilder()

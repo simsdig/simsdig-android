@@ -99,10 +99,13 @@ class FakeAnnouncementRepository : AnnouncementRepository {
      */
     var inFlight: CompletableDeferred<Unit>? = null
 
+    val pageGates = mutableMapOf<Int, CompletableDeferred<Unit>>()
+
     override fun getAnnouncements(page: Int, limit: Int): Flow<Resource<List<Announcement>>> = flow {
         feedCalls += FeedCall(page, limit)
         emit(Resource.Loading())
         inFlight?.await()
+        pageGates[page]?.await()
         emit(feedAnswer(page))
     }
 

@@ -49,6 +49,7 @@ import com.android.feature.attendance.worker.AttendancePeriodicReminderScheduler
 import com.android.feature.attendance.worker.AttendancePunchNotifier
 import com.android.feature.attendance.worker.PeriodicReminderPlan
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -902,145 +903,149 @@ class AttendanceViewModel(
     }
 
     private fun submitPunch(slot: AttendanceSlot, isCheckIn: Boolean) {
-        viewModelScope.launch {
-            val tapReading = deviceClock.read()
-            val isClockSuspicious = ClockIntegrity.isSuspiciousAt(serverMillisAtAnchor, clockAnchor, tapReading)
-            val intendedNote = _uiState.value.memo
+        viewModelScope.launch { withContext(NonCancellable) { sendPunch(slot, isCheckIn) } }
+    }
 
-            _uiState.update { it.copy(isSubmitting = true, locationState = LocationFetchState.Fetching) }
+    private suspend fun sendPunch(slot: AttendanceSlot, isCheckIn: Boolean) {
+        val tapReading = deviceClock.read()
+        val isClockSuspicious = ClockIntegrity.isSuspiciousAt(serverMillisAtAnchor, clockAnchor, tapReading)
+        val intendedNote = _uiState.value.memo
 
-            val freshLocation = when (val locResult = locationService.getCurrentLocation()) {
-                is Resource.Success -> {
-                    val loc = locResult.data
-                    if (loc != null) {
-                        _uiState.update {
-                            it.copy(
-                                locationState = LocationFetchState.Success,
-                                latitude = loc.latitude,
-                                longitude = loc.longitude,
-                                accuracy = loc.accuracy,
-                                isMockLocationDetected = false,
-                                showMockLocationDialog = false,
-                                locationErrorMessage = null
-                            )
-                        }
-                        updateZoneStatus(loc.latitude, loc.longitude)
+        _uiState.update { it.copy(isSubmitting = true, locationState = LocationFetchState.Fetching) }
+
+        val freshLocation = when (val locResult = locationService.getCurrentLocation()) {
+            is Resource.Success -> {
+                val loc = locResult.data
+                if (loc != null) {
+                    _uiState.update {
+                        it.copy(
+                            locationState = LocationFetchState.Success,
+                            latitude = loc.latitude,
+                            longitude = loc.longitude,
+                            accuracy = loc.accuracy,
+                            isMockLocationDetected = false,
+                            showMockLocationDialog = false,
+                            locationErrorMessage = null
+                        )
                     }
-                    loc
+                    updateZoneStatus(loc.latitude, loc.longitude)
                 }
-                is Resource.Error -> {
-                    handleLocationErrorBeforeSubmit(locResult)
-                    _effect.trySend(
-                        AttendanceEffect.ShowToast(locResult.message ?: "Gagal mengambil lokasi", ToastType.ERROR)
-                    )
-                    null
-                }
-                else -> null
+                loc
             }
-
-            if (freshLocation == null) {
-                _uiState.update { it.copy(isSubmitting = false) }
-                return@launch
-            }
-
-            if (!_uiState.value.isUserInsideZone) {
-                val noun = if (isCheckIn) "masuk" else _uiState.value.role.checkOutNoun
-                _uiState.update { it.copy(isSubmitting = false) }
+            is Resource.Error -> {
+                handleLocationErrorBeforeSubmit(locResult)
                 _effect.trySend(
-                    AttendanceEffect.ShowToast(
-                        "Lokasi terbaru ada di luar area sekolah. Presensi $noun harus dilakukan dari dalam area.",
-                        ToastType.WARNING
-                    )
+                    AttendanceEffect.ShowToast(locResult.message ?: "Gagal mengambil lokasi", ToastType.ERROR)
                 )
-                return@launch
-            }
-
-            // Retry the upload once so the fast path (a key sent directly) wins over the offline queue.
-            val localPhotoPath = _uiState.value.localPhotoFilePath
-            val photoRefusal = if (_uiState.value.uploadedPhotoKey == null && localPhotoPath != null) {
-                retryPendingPhotoUpload(localPhotoPath)
-            } else {
                 null
             }
+            else -> null
+        }
 
-            if (_uiState.value.isPhotoRequired && _uiState.value.uploadedPhotoKey == null && photoRefusal != null) {
-                _uiState.update { it.copy(isSubmitting = false) }
-                _effect.trySend(
-                    AttendanceEffect.ShowToast(
-                        "Presensi ini wajib berfoto, tapi fotonya gagal diunggah: $photoRefusal",
-                        ToastType.ERROR
-                    )
+        if (freshLocation == null) {
+            _uiState.update { it.copy(isSubmitting = false) }
+            return
+        }
+
+        if (!_uiState.value.isUserInsideZone) {
+            val noun = if (isCheckIn) "masuk" else _uiState.value.role.checkOutNoun
+            _uiState.update { it.copy(isSubmitting = false) }
+            _effect.trySend(
+                AttendanceEffect.ShowToast(
+                    "Lokasi terbaru ada di luar area sekolah. Presensi $noun harus dilakukan dari dalam area.",
+                    ToastType.WARNING
                 )
-                return@launch
-            }
-
-            val state = _uiState.value
-            val request = AttendancePunchRequest(
-                slotId = slot.slotId,
-                latitude = freshLocation.latitude,
-                longitude = freshLocation.longitude,
-                accuracyMeters = freshLocation.accuracy,
-                photoKey = state.uploadedPhotoKey,
-                note = intendedNote.ifBlank { null },
-                clientRequestId = UUID.randomUUID().toString()
             )
+            return
+        }
 
-            val resultFlow = if (isCheckIn) clockInUseCase(request) else clockOutUseCase(request)
-            resultFlow.collect { resource ->
-                when (resource) {
-                    is Resource.Loading -> {}
-                    is Resource.Success -> {
-                        val record = resource.data
-                        if (record?.alreadyPresent != true) {
-                            evidenceStore.save(
-                                AttendancePunchEvidence(
-                                    date = record?.date?.takeIf { it.isNotBlank() }
-                                        ?: nowInSchoolZone().toLocalDate().toString(),
-                                    slotId = slot.slotId,
-                                    isCheckIn = isCheckIn,
-                                    photoFilePath = state.localPhotoFilePath,
-                                    note = request.note,
-                                    recordedAtEpochMillis = System.currentTimeMillis()
-                                )
+        // Retry the upload once so the fast path (a key sent directly) wins over the offline queue.
+        val localPhotoPath = _uiState.value.localPhotoFilePath
+        val photoRefusal = if (_uiState.value.uploadedPhotoKey == null && localPhotoPath != null) {
+            retryPendingPhotoUpload(localPhotoPath)
+        } else {
+            null
+        }
+
+        if (_uiState.value.isPhotoRequired && _uiState.value.uploadedPhotoKey == null && photoRefusal != null) {
+            _uiState.update { it.copy(isSubmitting = false) }
+            _effect.trySend(
+                AttendanceEffect.ShowToast(
+                    "Presensi ini wajib berfoto, tapi fotonya gagal diunggah: $photoRefusal",
+                    ToastType.ERROR
+                )
+            )
+            return
+        }
+
+        val state = _uiState.value
+        val request = AttendancePunchRequest(
+            slotId = slot.slotId,
+            latitude = freshLocation.latitude,
+            longitude = freshLocation.longitude,
+            accuracyMeters = freshLocation.accuracy,
+            photoKey = state.uploadedPhotoKey,
+            note = intendedNote.ifBlank { null },
+            clientRequestId = UUID.randomUUID().toString()
+        )
+
+        val resultFlow = if (isCheckIn) clockInUseCase(request) else clockOutUseCase(request)
+        resultFlow.collect { resource ->
+            when (resource) {
+                is Resource.Loading -> {}
+                is Resource.Success -> {
+                    val record = resource.data
+                    if (record?.alreadyPresent != true) {
+                        evidenceStore.save(
+                            AttendancePunchEvidence(
+                                date = record?.date?.takeIf { it.isNotBlank() }
+                                    ?: nowInSchoolZone().toLocalDate().toString(),
+                                slotId = slot.slotId,
+                                isCheckIn = isCheckIn,
+                                photoFilePath = state.localPhotoFilePath,
+                                note = request.note,
+                                recordedAtEpochMillis = System.currentTimeMillis()
                             )
-                        }
-                        clearFailuresFor(slot.slotId, isCheckIn)
-                        if (record != null) applyConfirmedPunch(slot, record, isCheckIn)
-                        _uiState.update {
-                            it.copy(
-                                lateMinutes = record?.lateMinutes ?: 0,
-                                lateMessage = if (record?.isLate == true) LateTolerance.generateLateMessage(record.lateMinutes) else "",
-                                capturedPhotoUri = null,
-                                uploadedPhotoKey = null,
-                                localPhotoFilePath = null,
-                                memo = ""
-                            )
-                        }
-                        val stamp = if (isCheckIn) record?.checkInAt else record?.checkOutAt
-                        val acceptedButUnrecorded = record != null && !record.alreadyPresent && stamp == null
-                        if (acceptedButUnrecorded) {
-                            Log.e(
-                                TAG,
-                                "Punch accepted without a ${if (isCheckIn) "checkInAt" else "checkOutAt"}: " +
-                                    "slotId=${slot.slotId} clientRequestId=${request.clientRequestId} record=$record"
-                            )
-                        } else {
-                            val counterpart = if (isCheckIn) record?.checkOutAt else record?.checkInAt
-                            if (record != null && !isCheckIn && counterpart == null) {
-                                Log.w(TAG, "Check-out recorded on a day with no checkInAt: record=$record")
-                            }
-                        }
-                        _effect.trySend(
-                            if (acceptedButUnrecorded) {
-                                AttendanceEffect.ShowToast(punchNotRecordedMessage(isCheckIn), ToastType.WARNING)
-                            } else {
-                                AttendanceEffect.ShowToast(punchSuccessMessage(record, isCheckIn), ToastType.SUCCESS)
-                            }
                         )
-                        // Raise the lateness dialog only for a punch that changed something; alreadyPresent or unrecorded must not repeat it.
-                        if (record?.isLate == true && !record.alreadyPresent && !acceptedButUnrecorded) {
-                            _effect.trySend(AttendanceEffect.ShowLateWarningDialog(record.lateMinutes))
+                    }
+                    clearFailuresFor(slot.slotId, isCheckIn)
+                    if (record != null) applyConfirmedPunch(slot, record, isCheckIn)
+                    _uiState.update {
+                        it.copy(
+                            lateMinutes = record?.lateMinutes ?: 0,
+                            lateMessage = if (record?.isLate == true) LateTolerance.generateLateMessage(record.lateMinutes) else "",
+                            capturedPhotoUri = null,
+                            uploadedPhotoKey = null,
+                            localPhotoFilePath = null,
+                            memo = ""
+                        )
+                    }
+                    val stamp = if (isCheckIn) record?.checkInAt else record?.checkOutAt
+                    val acceptedButUnrecorded = record != null && !record.alreadyPresent && stamp == null
+                    if (acceptedButUnrecorded) {
+                        Log.e(
+                            TAG,
+                            "Punch accepted without a ${if (isCheckIn) "checkInAt" else "checkOutAt"}: " +
+                                "slotId=${slot.slotId} clientRequestId=${request.clientRequestId} record=$record"
+                        )
+                    } else {
+                        val counterpart = if (isCheckIn) record?.checkOutAt else record?.checkInAt
+                        if (record != null && !isCheckIn && counterpart == null) {
+                            Log.w(TAG, "Check-out recorded on a day with no checkInAt: record=$record")
                         }
+                    }
+                    _effect.trySend(
+                        if (acceptedButUnrecorded) {
+                            AttendanceEffect.ShowToast(punchNotRecordedMessage(isCheckIn), ToastType.WARNING)
+                        } else {
+                            AttendanceEffect.ShowToast(punchSuccessMessage(record, isCheckIn), ToastType.SUCCESS)
+                        }
+                    )
+                    // Raise the lateness dialog only for a punch that changed something; alreadyPresent or unrecorded must not repeat it.
+                    if (record?.isLate == true && !record.alreadyPresent && !acceptedButUnrecorded) {
+                        _effect.trySend(AttendanceEffect.ShowLateWarningDialog(record.lateMinutes))
+                    }
+                    viewModelScope.launch {
                         try {
                             loadConfig(suppressFailureToast = true)
                             refreshTodayEvidence()
@@ -1048,51 +1053,56 @@ class AttendanceViewModel(
                             _uiState.update { it.copy(isSubmitting = false) }
                         }
                     }
-                    is Resource.Error -> {
-                        _uiState.update { it.copy(isSubmitting = false) }
-                        if (resource.isOffline) {
-                            offlineQueueStore.add(
-                                AttendancePendingPunch(
-                                    clientRequestId = request.clientRequestId,
-                                    slotId = request.slotId,
-                                    isCheckIn = isCheckIn,
-                                    latitude = request.latitude,
-                                    longitude = request.longitude,
-                                    accuracyMeters = request.accuracyMeters,
-                                    note = request.note,
-                                    localPhotoFilePath = state.localPhotoFilePath,
-                                    queuedAtEpochMillis = System.currentTimeMillis(),
-                                    tapWallMillis = tapReading.wallMillis,
-                                    tapElapsedMillis = tapReading.elapsedMillis,
-                                    tapBootCount = tapReading.bootCount,
-                                    isClockChanged = isClockSuspicious
-                                )
+                }
+                is Resource.Error -> {
+                    _uiState.update { it.copy(isSubmitting = false) }
+                    if (resource.isOffline || !resource.isRefused || resource.isUnauthorized) {
+                        offlineQueueStore.add(
+                            AttendancePendingPunch(
+                                clientRequestId = request.clientRequestId,
+                                slotId = request.slotId,
+                                isCheckIn = isCheckIn,
+                                latitude = request.latitude,
+                                longitude = request.longitude,
+                                accuracyMeters = request.accuracyMeters,
+                                note = request.note,
+                                localPhotoFilePath = state.localPhotoFilePath,
+                                queuedAtEpochMillis = System.currentTimeMillis(),
+                                tapWallMillis = tapReading.wallMillis,
+                                tapElapsedMillis = tapReading.elapsedMillis,
+                                tapBootCount = tapReading.bootCount,
+                                isClockChanged = isClockSuspicious
                             )
-                            viewModelScope.launch { offlineScheduler.scheduleReplay() }
-                            _uiState.update {
-                                it.copy(
-                                    capturedPhotoUri = null,
-                                    uploadedPhotoKey = null,
-                                    localPhotoFilePath = null,
-                                    memo = ""
-                                )
-                            }
-                            refreshQueuedPunches(nowInSchoolZone().toLocalDate().toString(), request.slotId)
-                            _effect.trySend(
-                                AttendanceEffect.ShowToast(
-                                    "Tidak ada koneksi internet. Presensi tersimpan di perangkat dan akan dikirim " +
-                                        "otomatis saat koneksi kembali.",
-                                    ToastType.WARNING
-                                )
-                            )
-                        } else {
-                            _effect.trySend(
-                                AttendanceEffect.ShowRejected(resource.message ?: "Gagal melakukan presensi")
+                        )
+                        offlineScheduler.scheduleReplay()
+                        _uiState.update {
+                            it.copy(
+                                capturedPhotoUri = null,
+                                uploadedPhotoKey = null,
+                                localPhotoFilePath = null,
+                                memo = ""
                             )
                         }
+                        refreshQueuedPunches(nowInSchoolZone().toLocalDate().toString(), request.slotId)
+                        _effect.trySend(
+                            AttendanceEffect.ShowToast(
+                                if (resource.isOffline) {
+                                    "Tidak ada koneksi internet. Presensi tersimpan di perangkat dan akan dikirim " +
+                                        "otomatis saat koneksi kembali."
+                                } else {
+                                    "Server sedang bermasalah. Presensi tersimpan di perangkat dan akan dikirim " +
+                                        "otomatis nanti."
+                                },
+                                ToastType.WARNING
+                            )
+                        )
+                    } else {
+                        _effect.trySend(
+                            AttendanceEffect.ShowRejected(resource.message ?: "Gagal melakukan presensi")
+                        )
                     }
-                    is Resource.Idle -> {}
                 }
+                is Resource.Idle -> {}
             }
         }
     }
@@ -1120,118 +1130,120 @@ class AttendanceViewModel(
             return
         }
 
-        viewModelScope.launch {
-            _uiState.update { it.copy(isPeriodicSubmitting = true) }
+        viewModelScope.launch { withContext(NonCancellable) { sendPeriodicTap(slot) } }
+    }
 
-            val fix = when (val result = locationService.getCurrentLocation()) {
-                is Resource.Success -> result.data?.also { loc ->
-                    _uiState.update {
-                        it.copy(
-                            locationState = LocationFetchState.Success,
-                            latitude = loc.latitude,
-                            longitude = loc.longitude,
-                            accuracy = loc.accuracy,
-                            isMockLocationDetected = false,
-                            showMockLocationDialog = false,
-                            locationErrorMessage = null
-                        )
-                    }
-                    updateZoneStatus(loc.latitude, loc.longitude)
-                }
-                is Resource.Error -> {
-                    handleLocationErrorBeforeSubmit(result)
-                    _effect.trySend(
-                        AttendanceEffect.ShowToast(result.message ?: "Gagal mengambil lokasi", ToastType.ERROR)
+    private suspend fun sendPeriodicTap(slot: AttendanceSlot) {
+        _uiState.update { it.copy(isPeriodicSubmitting = true) }
+
+        val fix = when (val result = locationService.getCurrentLocation()) {
+            is Resource.Success -> result.data?.also { loc ->
+                _uiState.update {
+                    it.copy(
+                        locationState = LocationFetchState.Success,
+                        latitude = loc.latitude,
+                        longitude = loc.longitude,
+                        accuracy = loc.accuracy,
+                        isMockLocationDetected = false,
+                        showMockLocationDialog = false,
+                        locationErrorMessage = null
                     )
-                    null
                 }
-                else -> null
+                updateZoneStatus(loc.latitude, loc.longitude)
             }
-            if (fix == null) {
-                _uiState.update { it.copy(isPeriodicSubmitting = false) }
-                return@launch
-            }
-            if (!_uiState.value.isUserInsideZone) {
-                _uiState.update { it.copy(isPeriodicSubmitting = false) }
+            is Resource.Error -> {
+                handleLocationErrorBeforeSubmit(result)
                 _effect.trySend(
-                    AttendanceEffect.ShowToast(
-                        "Lokasi terbaru ada di luar area sekolah. Tap berkala harus dilakukan dari dalam area.",
-                        ToastType.WARNING
-                    )
+                    AttendanceEffect.ShowToast(result.message ?: "Gagal mengambil lokasi", ToastType.ERROR)
                 )
-                return@launch
-            }
-
-            val localPhotoPath = _uiState.value.localPhotoFilePath
-            val photoRefusal = if (_uiState.value.uploadedPhotoKey == null && localPhotoPath != null) {
-                retryPendingPhotoUpload(localPhotoPath)
-            } else {
                 null
             }
-            if (_uiState.value.isPhotoRequired && _uiState.value.uploadedPhotoKey == null) {
-                _uiState.update { it.copy(isPeriodicSubmitting = false) }
-                _effect.trySend(
-                    AttendanceEffect.ShowToast(
-                        photoRefusal?.let { "Foto tap berkala gagal diunggah: $it" }
-                            ?: "Foto belum terunggah. Periksa koneksi, lalu coba lagi.",
-                        ToastType.ERROR
-                    )
+            else -> null
+        }
+        if (fix == null) {
+            _uiState.update { it.copy(isPeriodicSubmitting = false) }
+            return
+        }
+        if (!_uiState.value.isUserInsideZone) {
+            _uiState.update { it.copy(isPeriodicSubmitting = false) }
+            _effect.trySend(
+                AttendanceEffect.ShowToast(
+                    "Lokasi terbaru ada di luar area sekolah. Tap berkala harus dilakukan dari dalam area.",
+                    ToastType.WARNING
                 )
-                return@launch
-            }
-
-            val request = PeriodicTapRequest(
-                slotId = slot.slotId,
-                latitude = fix.latitude,
-                longitude = fix.longitude,
-                accuracyMeters = fix.accuracy,
-                photoKey = _uiState.value.uploadedPhotoKey,
-                note = _uiState.value.memo.ifBlank { null },
-                clientRequestId = UUID.randomUUID().toString()
             )
+            return
+        }
 
-            periodicTapUseCase(request).collect { resource ->
-                when (resource) {
-                    is Resource.Success -> {
-                        val result = resource.data
-                        val tappedAt = result?.occurredAt?.let { stamp ->
-                            runCatching { Instant.parse(stamp).atZone(displayZoneId) }.getOrNull()
-                        } ?: nowInSchoolZone()
-                        val minute = tappedAt.toLocalTime().toSecondOfDay() / 60
-                        _uiState.update {
-                            it.copy(
-                                isPeriodicSubmitting = false,
-                                periodicTapMinutes = it.periodicTapMinutes + minute,
-                                periodicTapDate = tappedAt.toLocalDate().toString(),
-                                periodicMet = result?.metPeriods ?: it.periodicMet,
-                                periodicRequired = result?.requiredPeriods ?: it.periodicRequired,
-                                capturedPhotoUri = null,
-                                uploadedPhotoKey = null,
-                                localPhotoFilePath = null,
-                                memo = ""
-                            )
-                        }
-                        val coverage = result?.takeIf { it.requiredPeriods > 0 }
-                            ?.let { " (${it.metPeriods} dari ${it.requiredPeriods} periode)" }
-                            .orEmpty()
-                        _effect.trySend(
-                            AttendanceEffect.ShowToast(
-                                "Tap berkala pukul ${tappedAt.format(HOUR_MINUTE)} tercatat$coverage",
-                                ToastType.SUCCESS
-                            )
+        val localPhotoPath = _uiState.value.localPhotoFilePath
+        val photoRefusal = if (_uiState.value.uploadedPhotoKey == null && localPhotoPath != null) {
+            retryPendingPhotoUpload(localPhotoPath)
+        } else {
+            null
+        }
+        if (_uiState.value.isPhotoRequired && _uiState.value.uploadedPhotoKey == null) {
+            _uiState.update { it.copy(isPeriodicSubmitting = false) }
+            _effect.trySend(
+                AttendanceEffect.ShowToast(
+                    photoRefusal?.let { "Foto tap berkala gagal diunggah: $it" }
+                        ?: "Foto belum terunggah. Periksa koneksi, lalu coba lagi.",
+                    ToastType.ERROR
+                )
+            )
+            return
+        }
+
+        val request = PeriodicTapRequest(
+            slotId = slot.slotId,
+            latitude = fix.latitude,
+            longitude = fix.longitude,
+            accuracyMeters = fix.accuracy,
+            photoKey = _uiState.value.uploadedPhotoKey,
+            note = _uiState.value.memo.ifBlank { null },
+            clientRequestId = UUID.randomUUID().toString()
+        )
+
+        periodicTapUseCase(request).collect { resource ->
+            when (resource) {
+                is Resource.Success -> {
+                    val result = resource.data
+                    val tappedAt = result?.occurredAt?.let { stamp ->
+                        runCatching { Instant.parse(stamp).atZone(displayZoneId) }.getOrNull()
+                    } ?: nowInSchoolZone()
+                    val minute = tappedAt.toLocalTime().toSecondOfDay() / 60
+                    _uiState.update {
+                        it.copy(
+                            isPeriodicSubmitting = false,
+                            periodicTapMinutes = it.periodicTapMinutes + minute,
+                            periodicTapDate = tappedAt.toLocalDate().toString(),
+                            periodicMet = result?.metPeriods ?: it.periodicMet,
+                            periodicRequired = result?.requiredPeriods ?: it.periodicRequired,
+                            capturedPhotoUri = null,
+                            uploadedPhotoKey = null,
+                            localPhotoFilePath = null,
+                            memo = ""
                         )
                     }
-                    is Resource.Error -> {
-                        _uiState.update { it.copy(isPeriodicSubmitting = false) }
-                        val message = if (resource.isOffline) {
-                            "Tidak ada koneksi. Tap berkala tidak bisa disimpan untuk dikirim nanti — coba lagi saat online."
-                        } else {
-                            resource.message ?: "Gagal mengirim tap berkala"
-                        }
-                        _effect.trySend(AttendanceEffect.ShowToast(message, ToastType.ERROR))
-                    }
-                    else -> {}
+                    val coverage = result?.takeIf { it.requiredPeriods > 0 }
+                        ?.let { " (${it.metPeriods} dari ${it.requiredPeriods} periode)" }
+                        .orEmpty()
+                    _effect.trySend(
+                        AttendanceEffect.ShowToast(
+                            "Tap berkala pukul ${tappedAt.format(HOUR_MINUTE)} tercatat$coverage",
+                            ToastType.SUCCESS
+                        )
+                    )
                 }
+                is Resource.Error -> {
+                    _uiState.update { it.copy(isPeriodicSubmitting = false) }
+                    val message = if (resource.isOffline) {
+                        "Tidak ada koneksi. Tap berkala tidak bisa disimpan untuk dikirim nanti — coba lagi saat online."
+                    } else {
+                        resource.message ?: "Gagal mengirim tap berkala"
+                    }
+                    _effect.trySend(AttendanceEffect.ShowToast(message, ToastType.ERROR))
+                }
+                else -> {}
             }
         }
     }

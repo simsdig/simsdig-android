@@ -30,6 +30,9 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -545,7 +548,9 @@ class AttendanceViewModelPunchTest {
      */
     @Test
     fun `a punch the server refused is not queued`() = harness.attendanceTest {
-        harness.repository.checkInAnswer = { Resource.Error("Foto wajib untuk alasan ini. (E-170012)") }
+        harness.repository.checkInAnswer = {
+            Resource.Error("Foto wajib untuk alasan ini. (E-170012)", isRefused = true, code = "E-170012")
+        }
         val vm = started()
         val effects = record(vm.effect)
 
@@ -582,5 +587,62 @@ class AttendanceViewModelPunchTest {
         assertEquals("09:05", state.clockInTime)
         assertEquals("16:00", state.clockOutTime)
         assertTrue(state.isDayComplete)
+    }
+
+    @Test
+    fun `a punch still sending when the screen closes is queued once the network gives up`() = harness.attendanceTest {
+        val gate = CompletableDeferred<Unit>()
+        harness.repository.punchGate = gate
+        harness.repository.checkInAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        val vm = started()
+
+        vm.clockIn()
+        settle()
+        vm.viewModelScope.cancel()
+        gate.complete(Unit)
+        settle()
+
+        val sent = harness.repository.checkInRequests.single()
+        assertEquals(sent.clientRequestId, harness.offlineQueueStore.getAll().single().clientRequestId)
+        coVerify { harness.offlineScheduler.scheduleReplay() }
+    }
+
+    @Test
+    fun `a punch still sending when the screen closes files its evidence once it lands`() = harness.attendanceTest {
+        val gate = CompletableDeferred<Unit>()
+        harness.repository.punchGate = gate
+        val vm = started()
+        vm.onMemoChanged("sinyal lemah")
+
+        vm.clockIn()
+        settle()
+        vm.viewModelScope.cancel()
+        gate.complete(Unit)
+        settle()
+
+        val evidence = harness.evidenceStore.getForDate(TODAY).single()
+        assertEquals("slot-1", evidence.slotId)
+        assertEquals("sinyal lemah", evidence.note)
+    }
+
+    @Test
+    fun `a punch that meets a server failure is queued instead of shown as refused`() = harness.attendanceTest {
+        harness.repository.checkInAnswer = { Resource.Error("Terjadi kesalahan: 502") }
+        val vm = started()
+        val effects = record(vm.effect)
+
+        vm.clockIn()
+        settle()
+
+        val sent = harness.repository.checkInRequests.single()
+        assertEquals(sent.clientRequestId, harness.offlineQueueStore.getAll().single().clientRequestId)
+        coVerify { harness.offlineScheduler.scheduleReplay() }
+        assertTrue(effects.filterIsInstance<AttendanceEffect.ShowRejected>().isEmpty())
+        val toast = effects.toasts().last()
+        assertEquals(ToastType.WARNING, toast.type)
+        assertEquals(
+            "Server sedang bermasalah. Presensi tersimpan di perangkat dan akan dikirim otomatis nanti.",
+            toast.message
+        )
     }
 }

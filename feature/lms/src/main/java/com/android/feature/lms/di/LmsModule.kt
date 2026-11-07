@@ -124,6 +124,7 @@ val lmsModule = module {
             saveQuizAnswers = get(),
             submitQuizAttempt = get(),
             reportAppSwitch = get(),
+            serverClock = get(),
         )
     }
 

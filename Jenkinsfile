@@ -222,12 +222,15 @@ pipeline {
                 // can be read.
                 //
                 // A back-merge from main brings notes develop already has, so it is not asked for one.
+                // When main and develop conflict (both take BUILD_HISTORY.md rows), the back-merge is
+                // a backmerge/x.y.z branch cut from main with develop merged in, exempt the same way.
                 stage('CHANGELOG must have a new line') {
 
                     when {
                         allOf {
                             expression { env.IS_PR == 'true' }
                             expression { env.CHANGE_BRANCH != 'main' }
+                            expression { !(env.CHANGE_BRANCH ?: '').startsWith('backmerge/') }
                         }
                     }
 

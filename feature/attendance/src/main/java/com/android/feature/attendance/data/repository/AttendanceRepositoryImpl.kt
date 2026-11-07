@@ -2,6 +2,7 @@ package com.android.feature.attendance.data.repository
 
 import android.util.Log
 import com.android.core.common.Resource
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.feature.attendance.data.local.AttendanceOfflineCache
 import com.android.feature.attendance.data.local.CachedAttendanceConfig
 import com.android.feature.attendance.data.mapper.AttendanceExportMapper
@@ -88,12 +89,17 @@ class AttendanceRepositoryImpl(
             val dto = AttendanceMapper.toRequestDto(request)
             val response = retryWithBackoff { call(dto) }
             if (!response.isSuccessful) {
-                val msg = response.errorBody()?.string()
-                return Resource.Error(ErrorMessages.httpErrorWithDetail(response.code(), msg))
+                val raw = response.errorBody()?.string()
+                return Resource.Error(
+                    ErrorMessages.httpErrorWithDetail(response.code(), raw),
+                    isUnauthorized = response.code() == 401,
+                    isRefused = ApiErrorEnvelope.isRefusal(response.code(), raw),
+                    code = ApiErrorEnvelope.parse(raw).code
+                )
             }
             val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
             if (body.success != true) {
-                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR, isRefused = true)
             }
             val record = AttendanceMapper.toDomain(body)
                 ?: return Resource.Error(ErrorMessages.PARSE_ERROR)

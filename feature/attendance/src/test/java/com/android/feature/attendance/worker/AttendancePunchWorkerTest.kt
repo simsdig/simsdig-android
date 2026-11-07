@@ -137,7 +137,7 @@ class AttendancePunchWorkerTest {
     fun `a replay the server refuses still reaches the failure store and the tray`() = runTest {
         every { deviceClock.read() } returns honestLater()
         repository.checkInAnswer = {
-            Resource.Error("Hari presensi sudah berakhir. (E-170080)")
+            Resource.Error("Hari presensi sudah berakhir. (E-170080)", isRefused = true, code = "E-170080")
         }
         queue.add(pendingPunch("queued-1", tap = tap))
 
@@ -204,5 +204,34 @@ class AttendancePunchWorkerTest {
         val filed = evidence.getForDate("2026-07-31").single()
         assertTrue(filed.isCheckIn)
         assertEquals(tap.wallMillis, filed.recordedAtEpochMillis)
+    }
+
+    @Test
+    fun `a replay that meets a server failure stays queued with its tap time`() = runTest {
+        every { deviceClock.read() } returns honestLater()
+        repository.checkInAnswer = { Resource.Error("Terjadi kesalahan: 503") }
+        queue.add(pendingPunch("queued-1", tap = tap))
+
+        val result = worker().doWork()
+
+        assertEquals(ListenableWorker.Result.retry(), result)
+        assertEquals(tap.wallMillis, queue.getAll().single().tapWallMillis)
+        assertTrue(failures.getAll().isEmpty())
+        verify(exactly = 0) { notifier.notifyFailure(any()) }
+    }
+
+    @Test
+    fun `a replay sent on a dead session stays queued for the next sign-in`() = runTest {
+        every { deviceClock.read() } returns honestLater()
+        repository.checkInAnswer = {
+            Resource.Error("Sesi telah berakhir", isUnauthorized = true, isRefused = true)
+        }
+        queue.add(pendingPunch("queued-1", tap = tap))
+
+        val result = worker().doWork()
+
+        assertEquals(ListenableWorker.Result.retry(), result)
+        assertEquals(listOf("queued-1"), queue.getAll().map { it.clientRequestId })
+        assertTrue(failures.getAll().isEmpty())
     }
 }

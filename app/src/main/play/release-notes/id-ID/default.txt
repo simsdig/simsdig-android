@@ -1,8 +1,8 @@
-Pembaruan v2.4.0
+Pembaruan v2.5.0
 
-• Presensi offline dikirim begitu internet kembali, dengan peringatan selama masih menunggu
-• Kartu Presensi di Beranda langsung menampilkan jam Masuk atau Pulang yang tersimpan offline
-• Ujian dan kuis tidak lagi tertutup karena rumus, memori penuh, atau kamera bermasalah
-• PDF berhalaman besar, tautan pengumuman, dan notifikasi tidak lagi menutup aplikasi
+• Ujian dan kuis menunggu semua jawaban tersimpan sebelum dikumpulkan, dan waktunya mengikuti jam server
+• Presensi yang sedang dikirim atau terkena gangguan server tidak lagi hilang
+• Lampiran yang terlalu besar atau tidak bisa dibaca tidak lagi menutup aplikasi
+• Pengumuman dan Direktori terus memuat saat digulir ke bawah
 
 Terima kasih sudah memakai SIMSDIG!

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import com.android.core.assessment.integrity.AppLeaveReportGate
 import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.common.Resource
+import com.android.core.common.time.ServerClock
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.FAR_FUTURE
 import com.android.feature.lms.FakeLmsRepository
@@ -437,7 +438,7 @@ class QuizAttemptIntegrityTest {
 
     /** Core counts a reportId once (SG-307), so a back-out whose reply was lost is not counted twice. */
     @Test
-    fun `a retried back-out resends its report, and a leave of the app between is a report of its own`() =
+    fun `a retried back-out resends its report, after the unsent leave of the app between`() =
         quizTest {
             repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
             val vm = startedWith(strictAttempt())
@@ -450,10 +451,32 @@ class QuizAttemptIntegrityTest {
             vm.leave()
             runCurrent()
 
-            val (backOut, leave, retry) = repository.appSwitchReportIds
+            val (backOut, leave, resentLeave, retry) = repository.appSwitchReportIds
             assertEquals(backOut, retry)
+            assertEquals(leave, resentLeave)
             assertTrue(leave != backOut)
         }
+
+    @Test
+    fun `a leave still unsent on return goes out once an autosave gets through`() = quizTest {
+        repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        val vm = startedWith(strictAttempt())
+
+        vm.onAppBackgrounded()
+        runCurrent()
+        vm.onAppForegrounded()
+        runCurrent()
+        assertEquals(2, repository.appSwitchReportIds.size)
+
+        repository.appSwitchAnswer = { Resource.Success(appSwitchResult()) }
+        vm.onAnswerChange("question-1", AnswerResponse.Essay("jawaban"))
+        advanceTimeBy(2_000)
+        runCurrent()
+
+        assertEquals(3, repository.appSwitchReportIds.size)
+        assertEquals(1, repository.appSwitchReportIds.distinct().size)
+        assertEquals(1, vm.uiState.value.appSwitchCount)
+    }
 
     @Test
     fun `a waiting back-out is dropped when the leave before it locks the attempt`() = quizTest {
@@ -768,6 +791,7 @@ class QuizAttemptIntegrityTest {
             SaveQuizAnswersUseCase(repository),
             SubmitQuizAttemptUseCase(repository),
             ReportQuizAppSwitchUseCase(repository),
+            ServerClock(),
             AppLeaveReportGate(now = { now }),
         ).also {
             built += it

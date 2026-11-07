@@ -77,6 +77,8 @@ class LeaveReporter(
     // which Core counts once (SG-307).
     private var backOutReportId: String? = null
 
+    private val unsentLeaveIds = mutableListOf<String>()
+
     // Reported once per leave: the gate drops a repeated ON_STOP. An activity recreation's stop never gets
     // here (SG-30, AppLeaveObserver).
     fun onAppBackgrounded() {
@@ -89,7 +91,18 @@ class LeaveReporter(
     fun onAppForegrounded() {
         isInForeground = true
         gate.onReturn()
-        if (!isReportingLeave && !isReportingBackOut) host.requestLockTask()
+        if (isReportingLeave || isReportingBackOut) return
+        if (!tryResendUnsentLeaves()) host.requestLockTask()
+    }
+
+    fun resendUnsentLeaves() {
+        tryResendUnsentLeaves()
+    }
+
+    private fun tryResendUnsentLeaves(): Boolean {
+        if (unsentLeaveIds.isEmpty() || isReportingLeave || isReportingBackOut || !host.reportsLeaves) return false
+        reportLeave(newLeave = false)
+        return true
     }
 
     fun leave() {
@@ -127,11 +140,18 @@ class LeaveReporter(
         }
     }
 
-    private fun reportLeave() {
+    private fun reportLeave(newLeave: Boolean = true) {
         isReportingLeave = true
+        val reportIds = unsentLeaveIds.toList() + listOfNotNull(if (newLeave) newReportId() else null)
+        unsentLeaveIds.clear()
         scope.launch {
             try {
-                sendLeave()
+                for ((index, reportId) in reportIds.withIndex()) {
+                    if (!sendLeave(reportId)) {
+                        unsentLeaveIds += reportIds.drop(index)
+                        break
+                    }
+                }
             } finally {
                 isReportingLeave = false
                 if (leaveAfterReport) resumeLeave() else settle()
@@ -139,11 +159,10 @@ class LeaveReporter(
         }
     }
 
-    // A failure has nothing to act on: the next autosave or submit surfaces the state.
-    private suspend fun sendLeave() {
-        when (val result = host.sendReport(newReportId())) {
+    private suspend fun sendLeave(reportId: String): Boolean {
+        when (val result = host.sendReport(reportId)) {
             is Resource.Success -> {
-                val data = result.data ?: return
+                val data = result.data ?: return true
                 val previousCount = host.appSwitchCount
                 host.onCountChanged(data.appSwitchCount)
                 when {
@@ -151,11 +170,12 @@ class LeaveReporter(
                     data.appSwitchCount != previousCount ->
                         host.showWarning(appSwitchWarningText(noun, data.remainingWarnings))
                 }
+                return true
             }
 
-            is Resource.Error -> host.onReportFailed(result)
+            is Resource.Error -> return host.onReportFailed(result) || result.isRefused
 
-            else -> Unit
+            else -> return true
         }
     }
 
@@ -200,7 +220,10 @@ class LeaveReporter(
     // The gate already opened for the held leave, so it is sent without asking again.
     private fun settle() {
         when {
-            !host.reportsLeaves -> missedLeave = false
+            !host.reportsLeaves -> {
+                missedLeave = false
+                unsentLeaveIds.clear()
+            }
             missedLeave -> {
                 missedLeave = false
                 reportLeave()

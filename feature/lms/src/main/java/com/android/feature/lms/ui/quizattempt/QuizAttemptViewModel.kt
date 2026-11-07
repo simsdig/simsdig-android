@@ -6,6 +6,7 @@ import com.android.core.assessment.integrity.AppLeaveReportGate
 import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.assessment.integrity.LeaveReporter
 import com.android.core.common.Resource
+import com.android.core.common.time.ServerClock
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.initialResponseFor
 import com.android.feature.lms.domain.model.QuizAttemptDetail
@@ -35,6 +36,7 @@ class QuizAttemptViewModel(
     private val saveQuizAnswers: SaveQuizAnswersUseCase,
     private val submitQuizAttempt: SubmitQuizAttemptUseCase,
     private val reportAppSwitch: ReportQuizAppSwitchUseCase,
+    private val serverClock: ServerClock,
     private val appLeaveGate: AppLeaveReportGate = AppLeaveReportGate(),
 ) : ViewModel() {
 
@@ -181,7 +183,7 @@ class QuizAttemptViewModel(
         }
         countdownJob = viewModelScope.launch {
             while (isActive) {
-                val remaining = Duration.between(ZonedDateTime.now(), deadline).seconds
+                val remaining = Duration.between(serverClock.now(), deadline.toInstant()).seconds
                 if (remaining <= 0) {
                     _uiState.update { it.copy(remainingSeconds = 0, isTimeUp = true) }
                     // Past the grace window the server refuses autosaves, so finalize here or the
@@ -257,6 +259,7 @@ class QuizAttemptViewModel(
                     dirtyQuestionIds -= idsToSave.filter { current.answers[it] == payload[it] }.toSet()
                     current.copy(isSaving = false, saveError = null)
                 }
+                leaveReporter.resendUnsentLeaves()
                 true
             }
 

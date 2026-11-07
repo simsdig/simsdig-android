@@ -27,9 +27,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,16 +66,19 @@ fun DirectoryListContent(
 ) {
     val listState = rememberLazyListState()
 
-    val shouldLoadMore by remember(uiState.people.size, uiState.hasMore) {
-        derivedStateOf<Boolean> {
-            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index
-            lastVisible != null &&
-                uiState.hasMore &&
-                lastVisible >= uiState.people.size - DirectoryListViewModel.PREFETCH_DISTANCE
+    val currentState by rememberUpdatedState(uiState)
+    val currentOnLoadMore by rememberUpdatedState(onLoadMore)
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            DirectoryListScroll(
+                lastVisibleIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index,
+                loadedCount = currentState.people.size,
+                hasMore = currentState.hasMore,
+                loading = currentState.isBusy,
+            )
         }
-    }
-    LaunchedEffect(listState, uiState.hasMore) {
-        snapshotFlow { shouldLoadMore }.collect { if (it) onLoadMore() }
+            .loadMoreRequests(DirectoryListViewModel.PREFETCH_DISTANCE)
+            .collect { currentOnLoadMore() }
     }
 
     Scaffold(

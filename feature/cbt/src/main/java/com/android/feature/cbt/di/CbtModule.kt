@@ -87,6 +87,7 @@ val cbtModule = module {
             locationService = get(),
             reportIntegrityViolation = get(),
             integrityChecker = get(),
+            serverClock = get(),
         )
     }
 }

@@ -1,6 +1,5 @@
 package com.android.feature.lms.ui.assignmentdetail
 
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -51,6 +50,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.common.files.PickedFile
+import com.android.core.common.files.readPickedFile
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Warning
 import com.android.feature.lms.domain.model.AssignmentDetail
@@ -79,7 +80,7 @@ fun AssignmentDetailContent(
     uiState: AssignmentDetailUiState,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
-    onPickFile: (ByteArray, String, String) -> Unit,
+    onPickFile: (PickedFile) -> Unit,
     onAnswerChange: (String) -> Unit,
     onAddLink: (String) -> Unit,
     onRemoveAttachment: (String) -> Unit,
@@ -93,15 +94,7 @@ fun AssignmentDetailContent(
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let {
             scope.launch(Dispatchers.IO) {
-                val resolver = context.contentResolver
-                val mime = SubmissionFileType.normalize(resolver.getType(it) ?: "application/octet-stream")
-                var name = "jawaban"
-                resolver.query(it, null, null, null, null)?.use { cursor ->
-                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (idx >= 0 && cursor.moveToFirst()) name = cursor.getString(idx) ?: name
-                }
-                val bytes = resolver.openInputStream(it)?.use { input -> input.readBytes() }
-                if (bytes != null) onPickFile(bytes, name, mime)
+                onPickFile(context.contentResolver.readPickedFile(it, SubmissionFileType.MAX_SIZE_BYTES))
             }
         }
     }

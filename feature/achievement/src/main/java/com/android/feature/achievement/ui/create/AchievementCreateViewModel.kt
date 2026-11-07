@@ -3,6 +3,7 @@ package com.android.feature.achievement.ui.create
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.common.files.PickedFile
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.upload.CreatePresigned
@@ -188,14 +189,21 @@ class AchievementCreateViewModel(
         }
     }
 
-    fun pickPhoto(file: ByteArray, fileName: String, mimeType: String) {
+    fun pickPhoto(picked: PickedFile) {
+        val refusal = achievementPhotoRefusal(picked)
+        if (refusal != null) {
+            showValidationError(refusal)
+            return
+        }
+        val file = picked as PickedFile.Read
+        val fileName = file.name ?: "foto"
         _uiState.update {
             it.copy(
                 isUploadingPhoto = true,
                 formState = it.formState.copy(photoFileName = fileName)
             )
         }
-        uploadFile(file, fileName, mimeType, isPhoto = true)
+        uploadFile(file.bytes, fileName, file.mimeType.orEmpty(), isPhoto = true)
     }
 
     fun removePhoto() {
@@ -211,14 +219,21 @@ class AchievementCreateViewModel(
         }
     }
 
-    fun pickAttachment(file: ByteArray, fileName: String, mimeType: String) {
+    fun pickAttachment(picked: PickedFile) {
+        val refusal = achievementAttachmentRefusal(picked)
+        if (refusal != null) {
+            showValidationError(refusal)
+            return
+        }
+        val file = picked as PickedFile.Read
+        val fileName = file.name ?: "lampiran"
         _uiState.update {
             it.copy(
                 isUploadingAttachment = true,
                 formState = it.formState.copy(attachmentFileName = fileName)
             )
         }
-        uploadFile(file, fileName, mimeType, isPhoto = false)
+        uploadFile(file.bytes, fileName, file.mimeType.orEmpty(), isPhoto = false)
     }
 
     fun removeAttachment() {

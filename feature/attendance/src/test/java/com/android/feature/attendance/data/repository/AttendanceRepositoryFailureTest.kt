@@ -14,6 +14,8 @@ import io.mockk.mockk
 import io.mockk.mockkStatic
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -148,5 +150,47 @@ class AttendanceRepositoryFailureTest {
         assertEquals(2, attempts)
         assertTrue(result is Resource.Success)
         assertFalse(result is Resource.Error)
+    }
+
+    private fun errorBody(json: String) = json.toResponseBody("application/json".toMediaType())
+
+    private val envelope = """{"success":false,"errors":[{"code":"E-170080","message":"Hari presensi sudah berakhir."}]}"""
+
+    @Test
+    fun `a punch Core turns down with its envelope is marked refused with the code`() = runTest {
+        coEvery { apiService.checkIn(any()) } returns Response.error(422, errorBody(envelope))
+
+        val result = repository.checkIn(punchRequest()) as Resource.Error
+
+        assertTrue(result.isRefused)
+        assertEquals("E-170080", result.code)
+        assertFalse(result.isOffline)
+    }
+
+    @Test
+    fun `a punch that meets a server failure is not marked refused`() = runTest {
+        coEvery { apiService.checkIn(any()) } returns Response.error(503, errorBody(envelope))
+
+        val result = repository.checkIn(punchRequest()) as Resource.Error
+
+        assertFalse(result.isRefused)
+    }
+
+    @Test
+    fun `a punch that meets a bare 4xx from a captive portal is not marked refused`() = runTest {
+        coEvery { apiService.checkOut(any()) } returns Response.error(403, "<html>Login</html>".toResponseBody(null))
+
+        val result = repository.checkOut(punchRequest()) as Resource.Error
+
+        assertFalse(result.isRefused)
+    }
+
+    @Test
+    fun `a punch sent on a dead session is marked unauthorized`() = runTest {
+        coEvery { apiService.checkIn(any()) } returns Response.error(401, errorBody(envelope))
+
+        val result = repository.checkIn(punchRequest()) as Resource.Error
+
+        assertTrue(result.isUnauthorized)
     }
 }

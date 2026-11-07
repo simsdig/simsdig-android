@@ -22,6 +22,7 @@ data class DirectoryListUiState(
     val isEmpty: Boolean get() = !loading && error == null && people.isEmpty()
     val showError: Boolean get() = !loading && error != null && people.isEmpty()
     val hasActiveFilter: Boolean get() = selectedGender != null || selectedEmploymentStatus != null
+    val isBusy: Boolean get() = loading || refreshing || loadingMore
 }
 
 sealed interface DirectoryListEffect {

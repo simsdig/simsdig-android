@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.assessment.integrity.LeaveReporter
 import com.android.core.common.Resource
+import com.android.core.common.time.ServerClock
 import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.domain.model.ExamAppSwitchResult
@@ -35,8 +36,11 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Duration
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 class ExamRunnerViewModel(
     private val getExamAttempt: GetExamAttemptUseCase,
@@ -51,6 +55,7 @@ class ExamRunnerViewModel(
     private val locationService: LocationService,
     private val reportIntegrityViolation: ReportIntegrityViolationUseCase,
     private val integrityChecker: DeviceIntegrityChecker,
+    private val serverClock: ServerClock,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ExamRunnerUiState())
@@ -65,6 +70,8 @@ class ExamRunnerViewModel(
     private val dirtyQuestionIds = mutableSetOf<String>()
     private var debounceJob: Job? = null
     private var isAutosaving = false
+
+    private val saveMutex = Mutex()
 
     private val leaveReporter = LeaveReporter(
         scope = viewModelScope,
@@ -220,7 +227,8 @@ class ExamRunnerViewModel(
 
         countdownJob = viewModelScope.launch {
             while (isActive) {
-                val remaining = Duration.between(LocalDateTime.now(), deadline).seconds
+                val now = LocalDateTime.ofInstant(serverClock.now(), ZoneId.systemDefault())
+                val remaining = Duration.between(now, deadline).seconds
                 if (remaining <= 0) {
                     _uiState.update { it.copy(remainingSeconds = 0, isTimeUp = true) }
                     submit()
@@ -272,7 +280,10 @@ class ExamRunnerViewModel(
             while (isActive) {
                 if (_uiState.value.isLocked) break
                 when (val result = getMicrophoneState(attemptId)) {
-                    is Resource.Success -> _uiState.update { it.copy(micUnmuted = result.data ?: false) }
+                    is Resource.Success -> {
+                        _uiState.update { it.copy(micUnmuted = result.data ?: false) }
+                        leaveReporter.resendUnsentLeaves()
+                    }
                     // Only a vanished attempt (AND-96) stops the poll; any other failure, a stray 404 included (AND-133), is skipped.
                     is Resource.Error -> {
                         if (handleIfAttemptUnreachable(result.message)) break
@@ -412,7 +423,9 @@ class ExamRunnerViewModel(
         }
     }
 
-    private suspend fun saveDirtyAnswersNow() {
+    private suspend fun saveDirtyAnswersNow() = saveMutex.withLock { saveDirtyAnswersLocked() }
+
+    private suspend fun saveDirtyAnswersLocked() {
         if (dirtyQuestionIds.isEmpty()) return
         val state = _uiState.value
         if (state.autosaveBlocked) return
@@ -422,9 +435,12 @@ class ExamRunnerViewModel(
 
         _uiState.update { it.copy(isSaving = true) }
         when (val result = saveExamAnswers(state.attemptId, payload)) {
-            is Resource.Success -> _uiState.update { current ->
-                dirtyQuestionIds -= idsToSave.filter { current.answers[it] == payload[it] }.toSet()
-                current.copy(isSaving = false, saveError = null)
+            is Resource.Success -> {
+                _uiState.update { current ->
+                    dirtyQuestionIds -= idsToSave.filter { current.answers[it] == payload[it] }.toSet()
+                    current.copy(isSaving = false, saveError = null)
+                }
+                leaveReporter.resendUnsentLeaves()
             }
 
             is Resource.Error -> {
@@ -450,6 +466,12 @@ class ExamRunnerViewModel(
 
         viewModelScope.launch {
             saveDirtyAnswersNow()
+
+            if (dirtyQuestionIds.isNotEmpty() && !_uiState.value.autosaveBlocked) {
+                _uiState.update { it.copy(isSubmitting = false, submitError = UNSAVED_ANSWERS_MESSAGE) }
+                scheduleAutosave()
+                return@launch
+            }
 
             submitExamAttempt(state.attemptId).collect { result ->
                 when (result) {
@@ -556,6 +578,9 @@ class ExamRunnerViewModel(
         const val AUTOSAVE_DEBOUNCE_MS = 800L
         const val MIC_POLL_INTERVAL_MS = 5000L
         const val LOCATION_REPORT_INTERVAL_MS = 5 * 60 * 1000L
+
+        const val UNSAVED_ANSWERS_MESSAGE =
+            "Ada jawaban yang belum tersimpan. Periksa koneksi internet, lalu coba lagi."
 
         const val MOCK_LOCATION_MESSAGE =
             "Lokasi palsu terdeteksi. Ujian dihentikan — matikan aplikasi lokasi palsu, lalu hubungi pengawas."

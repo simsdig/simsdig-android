@@ -2,6 +2,7 @@ package com.android.feature.letter.ui.revise
 
 import com.android.core.common.FieldError
 import com.android.core.common.Resource
+import com.android.core.common.files.PickedFile
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.core.common.upload.Presigned
@@ -20,6 +21,7 @@ import com.android.feature.letter.silenceAndroidLog
 import com.android.feature.letter.successWithNoData
 import com.android.feature.letter.ui.create.LetterApplicant
 import com.android.feature.letter.ui.create.MAX_LETTER_ATTACHMENTS
+import com.android.feature.letter.ui.create.MAX_LETTER_ATTACHMENT_BYTES
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -129,7 +131,7 @@ class LetterReviseViewModelTest {
         mimeType: String = "application/pdf",
     ) {
         val before = vm.uiState.value.formState.attachments.size
-        vm.pickAttachment(ByteArray(16), fileName, mimeType)
+        vm.pickAttachment(PickedFile.Read(fileName, mimeType, ByteArray(16)))
         drainUntil { vm.uiState.value.formState.attachments.size > before }
     }
 
@@ -644,7 +646,7 @@ class LetterReviseViewModelTest {
         advanceUntilIdle()
 
         attach(vm, fileName = "c.pdf")
-        vm.pickAttachment(ByteArray(16), "d.pdf", "application/pdf")
+        vm.pickAttachment(PickedFile.Read("d.pdf", "application/pdf", ByteArray(16)))
         drainUntil { effects.contains(LetterReviseEffect.ShowToast("Maksimal 3 lampiran", true)) }
 
         assertEquals(MAX_LETTER_ATTACHMENTS, vm.uiState.value.formState.attachments.size)
@@ -660,7 +662,7 @@ class LetterReviseViewModelTest {
         val effects = record(vm.effect)
         advanceUntilIdle()
 
-        vm.pickAttachment(ByteArray(16), "perbaikan.pdf", "application/pdf")
+        vm.pickAttachment(PickedFile.Read("perbaikan.pdf", "application/pdf", ByteArray(16)))
         drainUntil { !vm.uiState.value.isUploadingAttachment && effects.isNotEmpty() }
 
         assertTrue(vm.uiState.value.formState.attachments.isEmpty())
@@ -682,7 +684,7 @@ class LetterReviseViewModelTest {
         val effects = record(vm.effect)
         advanceUntilIdle()
 
-        vm.pickAttachment(ByteArray(16), "perbaikan.pdf", "application/pdf")
+        vm.pickAttachment(PickedFile.Read("perbaikan.pdf", "application/pdf", ByteArray(16)))
         drainUntil { !vm.uiState.value.isUploadingAttachment && effects.isNotEmpty() }
 
         // The presigned URL was handed out but the bucket refused the body — the form must not
@@ -789,5 +791,59 @@ class LetterReviseViewModelTest {
         assertNull(vm.uiState.value.error)
         assertTrue(effects.contains(LetterReviseEffect.ShowToast("Lengkapi dulu formulirnya", true)))
         assertTrue(effects.contains(LetterReviseEffect.NavigateBack))
+    }
+
+    @Test
+    fun `a file that could not be read says so instead of crashing`() = runTest {
+        val vm = viewModel()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.pickAttachment(PickedFile.Unreadable("surat.pdf", "application/pdf"))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(LetterReviseEffect.ShowToast("File tidak bisa dibaca. Pastikan file tersedia di perangkat, lalu coba lagi.", true)),
+            effects
+        )
+        coVerify(exactly = 0) { uploadRepository.createPresignedUrl(any()) }
+    }
+
+    @Test
+    fun `a file the reader stopped at the limit is refused on its size`() = runTest {
+        val vm = viewModel()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.pickAttachment(PickedFile.TooLarge("surat.pdf", "application/pdf"))
+        advanceUntilIdle()
+
+        assertEquals(listOf(LetterReviseEffect.ShowToast("Ukuran file terlalu besar. Maksimal 5MB.", true)), effects)
+        coVerify(exactly = 0) { uploadRepository.createPresignedUrl(any()) }
+    }
+
+    @Test
+    fun `a file over the limit is refused before anything is uploaded`() = runTest {
+        val vm = viewModel()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.pickAttachment(PickedFile.Read("surat.pdf", "application/pdf", ByteArray(MAX_LETTER_ATTACHMENT_BYTES.toInt() + 1)))
+        advanceUntilIdle()
+
+        assertEquals(listOf(LetterReviseEffect.ShowToast("Ukuran file terlalu besar. Maksimal 5MB.", true)), effects)
+        coVerify(exactly = 0) { uploadRepository.createPresignedUrl(any()) }
+    }
+
+    @Test
+    fun `a file in an unsupported format is refused on its format`() = runTest {
+        val vm = viewModel()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.pickAttachment(PickedFile.TooLarge("surat.docx", "application/msword"))
+        advanceUntilIdle()
+
+        assertEquals(listOf(LetterReviseEffect.ShowToast("Format file tidak didukung.", true)), effects)
     }
 }

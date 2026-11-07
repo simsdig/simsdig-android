@@ -4,6 +4,8 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.feature.letter.ui.create.letterAttachmentRefusal
+import com.android.core.common.files.PickedFile
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.feature.letter.domain.model.LetterActions
@@ -189,13 +191,19 @@ class LetterReviseViewModel(
         }
     }
 
-    fun pickAttachment(file: ByteArray, fileName: String, mimeType: String) {
+    fun pickAttachment(picked: PickedFile) {
+        val refusal = letterAttachmentRefusal(picked)
+        if (refusal != null) {
+            showValidationError(refusal)
+            return
+        }
         if (_uiState.value.formState.attachments.size >= MAX_LETTER_ATTACHMENTS) {
             sendEffect(LetterReviseEffect.ShowToast("Maksimal $MAX_LETTER_ATTACHMENTS lampiran", true))
             return
         }
+        val file = picked as PickedFile.Read
         _uiState.update { it.copy(isUploadingAttachment = true) }
-        uploadAttachment(file, fileName, mimeType)
+        uploadAttachment(file.bytes, file.name ?: "unknown_file", file.mimeType.orEmpty())
     }
 
     fun removeAttachment(index: Int) {
