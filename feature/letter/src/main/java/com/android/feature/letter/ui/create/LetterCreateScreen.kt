@@ -1,6 +1,5 @@
 package com.android.feature.letter.ui.create
 
-import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -19,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.android.core.common.files.readPickedFile
 import com.android.core.designsystem.components.toast.ErrorToast
 import com.android.core.designsystem.components.toast.SuccessToast
 import kotlinx.coroutines.Dispatchers
@@ -67,42 +67,7 @@ fun LetterCreateScreen(
     ) { uri ->
         uri?.let {
             scope.launch(Dispatchers.IO) {
-                val contentResolver = context.contentResolver
-
-                var fileName = "unknown_file"
-                var fileSize: Long = 0
-                val mimeType = contentResolver.getType(it) ?: "application/octet-stream"
-
-                contentResolver.query(it, null, null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                        val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-                        if (nameIndex != -1) {
-                            fileName = cursor.getString(nameIndex)
-                        }
-                        if (sizeIndex != -1) {
-                            fileSize = cursor.getLong(sizeIndex)
-                        }
-                    }
-                }
-
-                val allowedMimeTypes =
-                    listOf("application/pdf", "image/jpeg", "image/png", "image/jpg")
-                if (mimeType !in allowedMimeTypes) {
-                    viewModel.showValidationError("Format file tidak didukung.")
-                    return@launch
-                }
-
-                val maxSizeBytes = 5 * 1024 * 1024
-                if (fileSize > maxSizeBytes) {
-                    viewModel.showValidationError("Ukuran file terlalu besar. Maksimal 5MB.")
-                    return@launch
-                }
-
-                contentResolver.openInputStream(it)?.use { inputStream ->
-                    val bytes = inputStream.readBytes()
-                    viewModel.pickAttachment(bytes, fileName, mimeType)
-                }
+                viewModel.pickAttachment(context.contentResolver.readPickedFile(it, MAX_LETTER_ATTACHMENT_BYTES))
             }
         }
     }
