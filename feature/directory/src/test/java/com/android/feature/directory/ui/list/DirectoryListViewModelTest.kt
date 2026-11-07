@@ -9,14 +9,17 @@ import com.android.feature.directory.directoryPerson
 import com.android.feature.directory.record
 import com.android.feature.directory.domain.DirectoryChangeSignal
 import com.android.feature.directory.domain.model.DirectoryKind
+import com.android.feature.directory.domain.model.DirectoryPage
 import com.android.feature.directory.domain.model.Gender
 import com.android.feature.directory.domain.usecase.GetDirectoryPeopleUseCase
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
@@ -301,6 +304,68 @@ class DirectoryListViewModelTest {
         assertEquals("the first page must survive a failed second one", 25, vm.uiState.value.people.size)
         assertNull("only a first-page failure becomes the full-screen error", vm.uiState.value.error)
         assertFalse(vm.uiState.value.loadingMore)
+    }
+
+    @Test
+    fun `a failed append is asked for again on the next loadMore`() = runTest {
+        var offline = true
+        repository.peopleAnswer = { page ->
+            if (page > 1 && offline) {
+                Resource.Error("Masalah koneksi internet")
+            } else {
+                Resource.Success(directoryPage(people = pageOf(page), page = page, total = 75))
+            }
+        }
+        val vm = started()
+        vm.loadMore()
+        advanceUntilIdle()
+
+        offline = false
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(
+            "the retry asks for the page that failed, not the one after it",
+            listOf(1, 2, 2),
+            repository.peopleCalls.map { it.page },
+        )
+        assertEquals(50, vm.uiState.value.people.size)
+    }
+
+    @Test
+    fun `loadMore waits while a new filter is still fetching its first page`() = runTest {
+        repository.peopleAnswer = { page ->
+            Resource.Success(directoryPage(people = pageOf(page), page = page, total = 200))
+        }
+        val vm = started()
+        val filteredFirstPage = CompletableDeferred<Resource<DirectoryPage>>()
+        repository.peopleAnswer = { page ->
+            if (page == 1) {
+                filteredFirstPage.await()
+            } else {
+                Resource.Success(directoryPage(people = pageOf(page), page = page, total = 200))
+            }
+        }
+
+        vm.onGenderChange(Gender.FEMALE)
+        runCurrent()
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(
+            "the old list's next page must not land on top of the filtered one",
+            listOf(1, 1),
+            repository.peopleCalls.map { it.page },
+        )
+
+        filteredFirstPage.complete(Resource.Success(directoryPage(people = pageOf(1), page = 1, total = 200)))
+        advanceUntilIdle()
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 1, 2), repository.peopleCalls.map { it.page })
+        assertEquals("FEMALE", repository.peopleCalls.last().gender)
+        assertEquals(50, vm.uiState.value.people.size)
     }
 
     // ---- navigation & the change signal ----
