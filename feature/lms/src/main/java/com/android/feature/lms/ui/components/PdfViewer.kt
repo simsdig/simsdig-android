@@ -23,18 +23,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.android.core.common.AppUserAgent
 import com.android.core.common.Resource
 import com.android.core.common.files.ResolveAssetUrlUseCase
 import com.android.core.designsystem.components.preview.PdfOpenFailure
 import com.android.core.designsystem.components.preview.PdfPages
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import org.koin.compose.koinInject
 import java.io.File
-import java.io.FileOutputStream
+import java.io.IOException
 
 /** [url] is the stored reference, not a URL: a private object's CDN URL answers 403 until presigned. */
 @Composable
@@ -69,31 +64,14 @@ fun PdfViewer(
             }
         }
 
-        withContext(Dispatchers.IO) {
-            try {
-                // Keyed by the reference: a presigned URL changes on every resolve.
-                val fileName = "lms_pdf_${url.hashCode()}.pdf"
-                val file = File(context.cacheDir, fileName)
-                if (!file.exists() || file.length() == 0L) {
-                    val client = OkHttpClient()
-                    // Not from NetworkModule, so it sets the User-Agent itself (AND-101).
-                    val request = Request.Builder()
-                        .url(resolvedUrl)
-                        .header("User-Agent", AppUserAgent.forOkHttp(context))
-                        .build()
-                    val response = client.newCall(request).execute()
-                    if (!response.isSuccessful) throw Exception("Gagal mengunduh PDF: ${response.code}")
-                    response.body?.byteStream()?.use { input ->
-                        FileOutputStream(file).use { output -> input.copyTo(output) }
-                    }
-                }
-                pdfFile = file
-                isLoading = false
-            } catch (e: Exception) {
-                errorMessage = "Gagal memuat PDF: ${e.localizedMessage}"
-                isLoading = false
-            }
+        try {
+            pdfFile = cachedAttachment(context, url, resolvedUrl, prefix = "lms_pdf", extension = "pdf")
+        } catch (e: IOException) {
+            errorMessage = "Gagal memuat PDF: ${e.localizedMessage}"
+        } catch (e: IllegalArgumentException) {
+            errorMessage = "Gagal memuat PDF: tautan berkas tidak valid"
         }
+        isLoading = false
     }
 
     Box(
