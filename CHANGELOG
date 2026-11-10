@@ -2,6 +2,12 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Name : 2.6.0
+
+- SG-457 "Nama dalam Surat" finds every user, as on the web, at schools with more than 1000 users, a Surat Dispensasi lists students only, and a name already picked or already on a revised letter keeps showing after another search
+
+========================================================
+
 Version Name : 2.5.0
 
 Release 2.5.0 — carrying SG-383 to SG-392, all fixes. Production had 2.4.0 (255).

@@ -17,6 +17,7 @@ import com.android.feature.letter.domain.usecase.GetListrecipientsUseCase
 import com.android.feature.letter.domain.usecase.GetUserLettersUseCase
 import com.android.feature.letter.letter
 import com.android.feature.letter.listRecipients
+import com.android.feature.letter.picked
 import com.android.feature.letter.record
 import com.android.feature.letter.silenceAndroidLog
 import io.mockk.coEvery
@@ -27,6 +28,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -147,7 +149,7 @@ class LetterCreateViewModelTest {
         updateDescription("Mengikuti lomba olimpiade sains tingkat provinsi")
         selectStartDate("2026-08-27")
         selectEndDate("2026-08-28")
-        updateCcList(listOf("user-2"))
+        updateCcList(listOf(picked("user-2")))
     }
 
     // ---- the options the form opens with ----
@@ -252,6 +254,87 @@ class LetterCreateViewModelTest {
             listOf(LetterCreateEffect.ShowToast("Masalah koneksi internet", true)),
             effects
         )
+    }
+
+    // ---- searching names on the server (SG-457) ----
+
+    @Test
+    fun `the picker opens on the server's first page, for every user`() = runTest {
+        viewModel()
+        advanceUntilIdle()
+
+        assertEquals(listOf<Pair<String?, LetterType?>>("" to null), repository.recipientQueries)
+    }
+
+    @Test
+    fun `typing searches the server once the typing stops`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.searchRecipients("Ra")
+        advanceTimeBy(100)
+        vm.searchRecipients("Rah")
+        advanceTimeBy(100)
+        vm.searchRecipients("Rahmat")
+        advanceUntilIdle()
+
+        // A school past one page holds names the phone never downloaded, so only the server can
+        // find them; one read per pause, not per keystroke.
+        assertEquals(
+            listOf<Pair<String?, LetterType?>>("" to null, "Rahmat" to null),
+            repository.recipientQueries
+        )
+    }
+
+    @Test
+    fun `the result replaces the options and is not filtered again on the phone`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        repository.recipientsAnswer = { Resource.Success(listOf(listRecipients(id = "user-9", name = "Rahmat Hidayat"))) }
+
+        vm.searchRecipients("hidayat")
+        advanceUntilIdle()
+
+        assertEquals(listOf("user-9"), vm.uiState.value.studentOptions.map { it.value })
+        assertFalse(vm.uiState.value.isSearchingRecipients)
+    }
+
+    @Test
+    fun `choosing Dispensasi asks again with the type, so only students are listed`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.updateLetterType(LetterType.DISPENSATION)
+        advanceUntilIdle()
+
+        assertEquals("" to LetterType.DISPENSATION, repository.recipientQueries.last())
+    }
+
+    @Test
+    fun `a picked name keeps its label after a search that does not return it`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.updateCcList(listOf(picked("user-2", "Budi Santoso")))
+        repository.recipientsAnswer = { Resource.Success(listOf(listRecipients(id = "user-9", name = "Rahmat Hidayat"))) }
+
+        vm.searchRecipients("Rahmat")
+        advanceUntilIdle()
+
+        assertEquals(listOf(picked("user-2", "Budi Santoso")), vm.uiState.value.formState.ccList)
+    }
+
+    @Test
+    fun `the applicant stays out of a search result too`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+        repository.recipientsAnswer = {
+            Resource.Success(listOf(listRecipients(id = "user-1", name = "Fauzan"), listRecipients(id = "user-9")))
+        }
+
+        vm.searchRecipients("a")
+        advanceUntilIdle()
+
+        assertEquals(listOf("user-9"), vm.uiState.value.studentOptions.map { it.value })
     }
 
     // ---- picking a type ----
@@ -605,7 +688,7 @@ class LetterCreateViewModelTest {
 
         assertEquals("Nama tidak valid", vm.uiState.value.formErrors.cc)
 
-        vm.updateCcList(listOf("user-3"))
+        vm.updateCcList(listOf(picked("user-3")))
 
         assertNull(vm.uiState.value.formErrors.cc)
     }
@@ -683,7 +766,7 @@ class LetterCreateViewModelTest {
         vm.selectEndDate("2026-08-27")
         vm.selectStartTime("08:30")
         vm.selectEndTime("11:45")
-        vm.updateCcList(listOf("user-2"))
+        vm.updateCcList(listOf(picked("user-2")))
         vm.updateIsPrinted(true)
         attach(vm, fileName = "surat.pdf")
 

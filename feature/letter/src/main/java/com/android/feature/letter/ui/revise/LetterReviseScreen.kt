@@ -85,6 +85,7 @@ fun LetterReviseScreen(
             onUpdateTitle = viewModel::updateTitle,
             onUpdateDescription = viewModel::updateDescription,
             onUpdateCcList = viewModel::updateCcList,
+            onSearchRecipients = viewModel::searchRecipients,
             onUpdateIsPrinted = viewModel::updateIsPrinted,
             onSelectStartDate = viewModel::selectStartDate,
             onSelectEndDate = viewModel::selectEndDate,

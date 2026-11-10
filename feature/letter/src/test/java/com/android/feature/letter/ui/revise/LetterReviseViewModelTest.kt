@@ -16,6 +16,7 @@ import com.android.feature.letter.domain.usecase.UpdateLetterUseCase
 import com.android.feature.letter.letterAttachment
 import com.android.feature.letter.letterDetail
 import com.android.feature.letter.listRecipients
+import com.android.feature.letter.picked
 import com.android.feature.letter.record
 import com.android.feature.letter.silenceAndroidLog
 import com.android.feature.letter.successWithNoData
@@ -165,7 +166,7 @@ class LetterReviseViewModelTest {
         assertEquals(LetterType.DISPENSATION, form.letterType)
         assertEquals("Permohonan Dispensasi", form.title)
         assertEquals("Mengikuti lomba olimpiade sains tingkat provinsi", form.description)
-        assertEquals(listOf("user-2"), form.ccList)
+        assertEquals(listOf("user-2"), form.ccList.map { it.value })
         assertTrue(form.isPrinted)
     }
 
@@ -192,26 +193,57 @@ class LetterReviseViewModelTest {
         val state = vm.uiState.value
         assertEquals(LetterApplicant("user-1", "Fauzan"), state.applicant)
         // Left in `ccList` they would be shown, counted and submitted twice.
-        assertEquals(listOf("user-2"), state.formState.ccList)
+        assertEquals(listOf("user-2"), state.formState.ccList.map { it.value })
         assertEquals(listOf("user-2"), state.studentOptions.map { it.value })
     }
 
     @Test
-    fun `the applicant is dropped from the picker whichever read lands first`() = runTest {
-        // The candidate list is fetched from `init`, the letter only once the screen asks for it —
-        // so the applicant can arrive after the options they have to be removed from.
-        repository.recipientsAnswer = {
-            Resource.Success(listOf(listRecipients(id = "user-1", name = "Fauzan"), listRecipients(id = "user-2")))
-        }
+    fun `no names are asked for until the letter says which type it is`() = runTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        assertEquals(listOf("user-1", "user-2"), vm.uiState.value.studentOptions.map { it.value })
+        // Dispensasi lists students only (SG-221), so a read before the type is known would be
+        // the wrong list, and the applicant to leave out is not known yet either.
+        assertTrue(repository.recipientQueries.isEmpty())
 
         vm.loadLetter("letter-1")
         advanceUntilIdle()
 
-        assertEquals(listOf("user-2"), vm.uiState.value.studentOptions.map { it.value })
+        assertEquals(listOf<Pair<String?, LetterType?>>("" to LetterType.DISPENSATION), repository.recipientQueries)
+    }
+
+    @Test
+    fun `a prefilled name keeps its label though no search returns it`() = runTest {
+        repository.detailAnswer = {
+            Resource.Success(
+                letterDetail(recipients = listOf(UserInfo(id = "user-9", name = "Rahmat Hidayat")))
+            )
+        }
+        // The first page of candidates does not hold them: the school has more users than a page.
+        repository.recipientsAnswer = { Resource.Success(listOf(listRecipients(id = "user-2"))) }
+        val vm = viewModel()
+
+        vm.loadLetter("letter-1")
+        advanceUntilIdle()
+
+        assertEquals(listOf(picked("user-9", "Rahmat Hidayat")), vm.uiState.value.formState.ccList)
+    }
+
+    @Test
+    fun `typing searches the server once the typing stops`() = runTest {
+        val vm = viewModel()
+        vm.loadLetter("letter-1")
+        advanceUntilIdle()
+
+        vm.searchRecipients("Ra")
+        advanceTimeBy(100)
+        vm.searchRecipients("Rahmat")
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf<Pair<String?, LetterType?>>("" to LetterType.DISPENSATION, "Rahmat" to LetterType.DISPENSATION),
+            repository.recipientQueries
+        )
     }
 
     @Test
@@ -524,7 +556,7 @@ class LetterReviseViewModelTest {
 
         assertEquals("Nama tidak valid", vm.uiState.value.formErrors.cc)
 
-        vm.updateCcList(listOf("user-7"))
+        vm.updateCcList(listOf(picked("user-7")))
 
         assertNull(vm.uiState.value.formErrors.cc)
     }
@@ -570,9 +602,9 @@ class LetterReviseViewModelTest {
         advanceUntilIdle()
 
         // A recipient record with no id is dropped on the way in rather than sent back as null.
-        assertEquals(listOf("user-2"), vm.uiState.value.formState.ccList)
+        assertEquals(listOf("user-2"), vm.uiState.value.formState.ccList.map { it.value })
 
-        vm.updateCcList(listOf("user-7", "user-8"))
+        vm.updateCcList(listOf(picked("user-7"), picked("user-8")))
         vm.submit()
         advanceUntilIdle()
 
@@ -729,6 +761,7 @@ class LetterReviseViewModelTest {
         repository.recipientsAnswer = { Resource.Error("Masalah koneksi internet") }
         val vm = viewModel()
         val effects = record(vm.effect)
+        vm.loadLetter("letter-1")
         advanceUntilIdle()
 
         assertTrue(vm.uiState.value.studentOptions.isEmpty())
@@ -741,6 +774,7 @@ class LetterReviseViewModelTest {
             Resource.Success(listOf(listRecipients(id = null), listRecipients(id = "user-5", name = "Dewi")))
         }
         val vm = viewModel()
+        vm.loadLetter("letter-1")
         advanceUntilIdle()
 
         assertEquals(listOf("user-5"), vm.uiState.value.studentOptions.map { it.value })

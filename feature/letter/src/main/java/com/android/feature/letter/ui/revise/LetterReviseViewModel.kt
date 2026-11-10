@@ -15,6 +15,8 @@ import com.android.feature.letter.domain.usecase.GetLetterDetailUseCase
 import com.android.feature.letter.domain.usecase.GetListrecipientsUseCase
 import com.android.feature.letter.domain.usecase.UpdateLetterUseCase
 import com.android.feature.letter.ui.components.DropdownOption
+import com.android.feature.letter.ui.recipientQueries
+import com.android.feature.letter.ui.toRecipientOptions
 import com.android.feature.letter.ui.create.LetterApplicant
 import com.android.feature.letter.ui.create.LetterAttachmentForm
 import com.android.feature.letter.ui.create.LetterFormErrors
@@ -26,6 +28,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,11 +62,10 @@ class LetterReviseViewModel(
 
     private var currentLetterId: String? = null
 
-    // The letter and candidate reads race; whichever lands second re-derives studentOptions from this.
-    private var allRecipientOptions: List<DropdownOption<String>> = emptyList()
+    private val recipientSearch = MutableStateFlow("")
 
     init {
-        getListRecipients()
+        searchRecipientsOnServer()
     }
 
     fun loadLetter(letterId: String) {
@@ -91,7 +95,11 @@ class LetterReviseViewModel(
         }
     }
 
-    fun updateCcList(ccList: List<String>) {
+    fun searchRecipients(query: String) {
+        recipientSearch.value = query
+    }
+
+    fun updateCcList(ccList: List<DropdownOption<String>>) {
         _uiState.update {
             it.copy(
                 formState = it.formState.copy(ccList = ccList),
@@ -241,9 +249,10 @@ class LetterReviseViewModel(
                         val applicant = letter.applicant?.id?.let { id ->
                             LetterApplicant(id = id, name = letter.applicant?.name.orEmpty())
                         }
-                        val ccIds = letter.recipients
-                            ?.mapNotNull { it.id }
-                            ?.filter { it != applicant?.id }
+                        // Labelled from the letter itself, so a name past the first search page still shows.
+                        val ccOptions = letter.recipients
+                            ?.mapNotNull { person -> person.id?.let { DropdownOption(it, person.name.orEmpty()) } }
+                            ?.filter { it.value != applicant?.id }
                             ?: emptyList()
                         val attachments = letter.attachments?.map {
                             LetterAttachmentForm(
@@ -267,12 +276,11 @@ class LetterReviseViewModel(
                                     endTime = endTime,
                                     attachments = attachments,
                                     isPrinted = letter.isPrinted ?: false,
-                                    ccList = ccIds
+                                    ccList = ccOptions
                                 ),
                                 letterTypeOptions = listOf(DropdownOption(letterType, getLetterTypeLabel(letterType)))
                             )
                         }
-                        applyRecipientOptions()
                     } else {
                         _uiState.update { it.copy(isLoading = false, error = "Data surat tidak ditemukan") }
                     }
@@ -304,7 +312,7 @@ class LetterReviseViewModel(
     }
 
     private fun recipientIdsFor(formState: LetterFormState): List<String> =
-        (listOfNotNull(_uiState.value.applicant?.id) + formState.ccList).distinct()
+        (listOfNotNull(_uiState.value.applicant?.id) + formState.ccList.map { it.value }).distinct()
 
     private fun mapLetterType(type: String?): LetterType = LetterType.fromApiKey(type)
 
@@ -364,33 +372,30 @@ class LetterReviseViewModel(
         }
     }
 
-    private fun getListRecipients() {
+    // Waits for the letter: its type decides who may be named (Dispensasi lists students only, SG-221),
+    // and its applicant is kept out of the options.
+    private fun searchRecipientsOnServer() {
         viewModelScope.launch {
-            when (val result = getListrecipientsUseCase()) {
-                is Resource.Success -> {
-                    val recipients = result.data ?: emptyList()
-                    allRecipientOptions = recipients.mapNotNull { recipient ->
-                        if (recipient.id != null && recipient.name != null) {
-                            DropdownOption(recipient.id!!, recipient.name!!)
-                        } else {
-                            null
-                        }
+            recipientQueries(
+                search = recipientSearch,
+                letterType = _uiState.map { it.formState.letterType }.filterNotNull()
+            ).collectLatest { query ->
+                _uiState.update { it.copy(isSearchingRecipients = true) }
+                val result = getListrecipientsUseCase(query.search, query.letterType)
+                _uiState.update { it.copy(isSearchingRecipients = false) }
+                when (result) {
+                    is Resource.Success -> {
+                        val options = (result.data ?: emptyList()).toRecipientOptions(_uiState.value.applicant?.id)
+                        _uiState.update { it.copy(studentOptions = options) }
                     }
-                    applyRecipientOptions()
+                    is Resource.Error -> {
+                        Log.e("LetterReviseViewModel", "Error fetching recipients: ${result.message}")
+                        _uiState.update { it.copy(studentOptions = emptyList()) }
+                        sendEffect(LetterReviseEffect.ShowToast(result.message ?: "Gagal memuat daftar penerima", true))
+                    }
+                    else -> {}
                 }
-                is Resource.Error -> {
-                    Log.e("LetterReviseViewModel", "Error fetching recipients: ${result.message}")
-                    sendEffect(LetterReviseEffect.ShowToast(result.message ?: "Gagal memuat daftar penerima", true))
-                }
-                else -> {}
             }
-        }
-    }
-
-    private fun applyRecipientOptions() {
-        _uiState.update { state ->
-            val applicantId = state.applicant?.id
-            state.copy(studentOptions = allRecipientOptions.filter { it.value != applicantId })
         }
     }
 
