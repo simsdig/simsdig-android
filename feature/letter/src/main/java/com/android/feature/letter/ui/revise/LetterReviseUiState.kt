@@ -17,6 +17,7 @@ data class LetterReviseUiState(
 
     val letterTypeOptions: List<DropdownOption<LetterType>> = emptyList(),
     val studentOptions: List<DropdownOption<String>> = emptyList(),
+    val isSearchingRecipients: Boolean = false,
     val applicant: LetterApplicant? = null,
 
     val isStartDatePickerVisible: Boolean = false,

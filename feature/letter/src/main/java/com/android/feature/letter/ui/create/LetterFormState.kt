@@ -1,6 +1,7 @@
 package com.android.feature.letter.ui.create
 
 import com.android.feature.letter.domain.model.LetterType
+import com.android.feature.letter.ui.components.DropdownOption
 
 const val MAX_LETTER_ATTACHMENTS = 3
 
@@ -25,6 +26,7 @@ data class LetterFormState(
     val startTime: String = "",
     val endTime: String = "",
     val attachments: List<LetterAttachmentForm> = emptyList(),
-    val ccList: List<String> = emptyList(),
+    // Labels travel with the ids: the picker's options are only the latest search result (SG-457).
+    val ccList: List<DropdownOption<String>> = emptyList(),
     val isPrinted: Boolean = false
 )

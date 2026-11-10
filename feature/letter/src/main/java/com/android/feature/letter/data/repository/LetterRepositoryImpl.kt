@@ -9,10 +9,14 @@ import com.android.feature.letter.domain.model.CreateLetter
 import com.android.feature.letter.domain.model.Letter
 import com.android.feature.letter.domain.model.LetterActions
 import com.android.feature.letter.domain.model.LetterDetail
+import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
 import com.android.feature.letter.domain.repository.LetterRepository
 import retrofit2.HttpException
 import java.io.IOException
+
+// The picker asks the server for every query (SG-457), so one page is enough: typing narrows it.
+internal const val RECIPIENT_PAGE_SIZE = 50
 
 class LetterRepositoryImpl(
     private val apiService: LetterApiService,
@@ -93,9 +97,16 @@ class LetterRepositoryImpl(
         }
     }
 
-    override suspend fun getListRecipients(): Resource<List<ListRecipients>> {
+    override suspend fun getListRecipients(
+        search: String?,
+        letterType: LetterType?
+    ): Resource<List<ListRecipients>> {
         return try {
-            val response = apiService.getListRecipients(limit = 1000)
+            val response = apiService.getListRecipients(
+                limit = RECIPIENT_PAGE_SIZE,
+                search = search?.trim()?.takeIf { it.isNotEmpty() },
+                letterType = letterType?.apiKey
+            )
 
             if (!response.isSuccessful) {
                 val msg = response.errorBody()?.string()
