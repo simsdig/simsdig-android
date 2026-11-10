@@ -8,6 +8,7 @@ import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
+import com.android.feature.cbt.domain.model.DebugSetting
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
@@ -429,6 +430,25 @@ class ExamDetailViewModelTest {
             vm.uiState.value.startError,
         )
         assertFalse(vm.uiState.value.starting)
+    }
+
+    @Test
+    fun `debugging left on names the setting and offers to open developer options`() = runTest {
+        val wireless = ExamIntegrityFinding(
+            ExamIntegritySignal.DEBUGGING,
+            detail = "adb_wifi",
+            debugSettings = setOf(DebugSetting.WIRELESS_DEBUGGING),
+        )
+        coEvery { integrityGate.clear(any(), any(), any()) } returns
+            ExamStartIntegrityGate.Clearance.Blocked(listOf(wireless))
+        val vm = started()
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(wireless.message, vm.uiState.value.startError)
+        assertTrue(vm.uiState.value.integrityOpensDeveloperOptions)
     }
 
     /**

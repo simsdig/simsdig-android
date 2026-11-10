@@ -15,7 +15,7 @@ enum class ExamIntegritySignal(
     ),
 
     DEBUGGING(
-        message = "Matikan dulu Opsi Pengembang dan USB/Wireless Debugging di Setelan, lalu coba lagi.",
+        message = "Matikan dulu USB debugging dan Wireless debugging di Opsi Pengembang, lalu coba lagi.",
         recoverable = true,
     ),
 
@@ -35,10 +35,67 @@ enum class ExamIntegritySignal(
     ),
 }
 
+/**
+ * A debugging-related setting the checker read as on. [key] is what the server receives as the finding's detail.
+ * Developer Options alone does not block (SG-460): some ROMs, Infinix XOS among them, leave the menu's
+ * state out of step with USB and Wireless debugging, which are the settings that actually open the phone up.
+ */
+enum class DebugSetting(val key: String, val label: String, val blocks: Boolean) {
+    USB_DEBUGGING(key = "adb", label = "USB debugging", blocks = true),
+    WIRELESS_DEBUGGING(key = "adb_wifi", label = "Wireless debugging", blocks = true),
+    DEVELOPER_OPTIONS(key = "developer_options", label = "Opsi Pengembang", blocks = false),
+    DEBUGGABLE_BUILD(key = "debuggable_build", label = "Aplikasi versi debug", blocks = true),
+    ;
+
+    companion object {
+        fun on(adb: Boolean, adbWifi: Boolean, developerOptions: Boolean, debuggableBuild: Boolean): Set<DebugSetting> =
+            buildSet {
+                if (adb) add(USB_DEBUGGING)
+                if (adbWifi) add(WIRELESS_DEBUGGING)
+                if (developerOptions) add(DEVELOPER_OPTIONS)
+                if (debuggableBuild) add(DEBUGGABLE_BUILD)
+            }
+    }
+}
+
 data class ExamIntegrityFinding(
     val signal: ExamIntegritySignal,
     val detail: String? = null,
-)
+    val debugSettings: Set<DebugSetting> = emptySet(),
+) {
+
+    /** A finding without settings keeps blocking, so a [ExamIntegritySignal.DEBUGGING] raised elsewhere stays strict. */
+    val blocking: Boolean
+        get() = signal != ExamIntegritySignal.DEBUGGING || debugSettings.isEmpty() || debugSettings.any { it.blocks }
+
+    private val debuggingOn: List<DebugSetting>
+        get() = debugSettings.filter { it == DebugSetting.USB_DEBUGGING || it == DebugSetting.WIRELESS_DEBUGGING }
+
+    /** True when the student can clear it in Developer Options, so the screen offers to open it. */
+    val opensDeveloperOptions: Boolean
+        get() = signal == ExamIntegritySignal.DEBUGGING && debuggingOn.isNotEmpty()
+
+    val message: String
+        get() {
+            if (signal != ExamIntegritySignal.DEBUGGING) return signal.message
+            val on = debuggingOn
+            if (on.isEmpty()) {
+                return if (DebugSetting.DEBUGGABLE_BUILD in debugSettings) DEBUGGABLE_BUILD_MESSAGE else signal.message
+            }
+            val names = on.joinToString(" dan ") { it.label }
+            return if (DebugSetting.DEVELOPER_OPTIONS in debugSettings) {
+                "$names masih aktif. Matikan $names di Opsi Pengembang, lalu coba lagi."
+            } else {
+                "$names masih aktif walaupun Opsi Pengembang sudah dimatikan. Nyalakan lagi Opsi Pengembang, " +
+                    "matikan $names, lalu matikan Opsi Pengembang dan coba lagi."
+            }
+        }
+
+    private companion object {
+        const val DEBUGGABLE_BUILD_MESSAGE =
+            "Aplikasi ini versi debug, jadi ujian tidak bisa dijalankan. Pasang SIMSDIG dari Google Play."
+    }
+}
 
 data class ExamIntegrityViolationResult(
     val recorded: Boolean,

@@ -115,7 +115,8 @@ class ExamRunnerViewModel(
 
     private var integrityJob: Job? = null
 
-    private val reportedIntegritySignals = mutableSetOf<ExamIntegritySignal>()
+    /** Keyed with `blocking` too, so debugging switched on after a Developer-Options-only report is still reported. */
+    private val reportedIntegritySignals = mutableSetOf<Pair<ExamIntegritySignal, Boolean>>()
 
     private var attemptLoaded = false
     private var examSettingsLoaded = false
@@ -343,7 +344,7 @@ class ExamRunnerViewModel(
         val attemptId = _uiState.value.attemptId
         if (findings.isEmpty() || attemptId.isEmpty()) return
 
-        findings.filter { reportedIntegritySignals.add(it.signal) }.forEach { finding ->
+        findings.filter { reportedIntegritySignals.add(it.signal to it.blocking) }.forEach { finding ->
             viewModelScope.launch {
                 when (val result = reportIntegrityViolation(attemptId, finding)) {
                     is Resource.Error -> {
@@ -356,14 +357,15 @@ class ExamRunnerViewModel(
             }
         }
 
-        if (_uiState.value.enforceIntegrity) blockForIntegrity(findings.first())
+        val blocking = findings.firstOrNull { it.blocking } ?: return
+        if (_uiState.value.enforceIntegrity) blockForIntegrity(blocking)
     }
 
     private fun blockForIntegrity(finding: ExamIntegrityFinding) {
         if (_uiState.value.integrityBlock != null) return
         Log.w(TAG, "Integrity violation detected (${finding.signal}) — attempt blocked client-side")
         _uiState.update { it.copy(integrityBlock = finding) }
-        _effect.trySend(ExamRunnerEffect.ShowIntegrityBlocked(finding.signal.message))
+        _effect.trySend(ExamRunnerEffect.ShowIntegrityBlocked(finding.message))
     }
 
     private fun blockForMockLocation() {

@@ -5,6 +5,7 @@ data class ExamStartUiState(
     val submitting: Boolean = false,
     val submitError: String? = null,
     val integrityRecheckable: Boolean = false,
+    val integrityOpensDeveloperOptions: Boolean = false,
 )
 
 sealed interface ExamStartEffect {

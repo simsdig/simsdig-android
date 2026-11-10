@@ -6,6 +6,7 @@ import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.ExamRunnerHarness
 import com.android.feature.cbt.appSwitchResult
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
+import com.android.feature.cbt.domain.model.DebugSetting
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.feature.cbt.examAttemptDetail
@@ -849,6 +850,38 @@ class ExamRunnerIntegrityTest {
     }
 
     @Test
+    fun `developer options on its own is reported but does not stop the attempt`() = harness.runnerTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+        val vm = loadedRunner()
+
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.DEVELOPER_OPTIONS)))
+        settle()
+
+        assertNull(vm.uiState.value.integrityBlock)
+        assertEquals(listOf("DEBUGGING" to "developer_options"), repository.integrityViolationCalls)
+    }
+
+    @Test
+    fun `usb debugging switched on after developer options is reported again and stops the attempt`() =
+        harness.runnerTest {
+            repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+            val vm = loadedRunner()
+
+            harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.DEVELOPER_OPTIONS)))
+            settle()
+            harness.integritySignals.tryEmit(
+                listOf(debugging(DebugSetting.USB_DEBUGGING, DebugSetting.DEVELOPER_OPTIONS)),
+            )
+            settle()
+
+            assertEquals(
+                listOf("DEBUGGING" to "developer_options", "DEBUGGING" to "adb,developer_options"),
+                repository.integrityViolationCalls,
+            )
+            assertEquals(ExamIntegritySignal.DEBUGGING, vm.uiState.value.integrityBlock?.signal)
+        }
+
+    @Test
     fun `a blocked attempt stops feeding the monitor anything more to judge`() = harness.runnerTest {
         repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
         loadedRunner()
@@ -936,6 +969,12 @@ class ExamRunnerIntegrityTest {
         repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
         return loadedRunner().also { assertTrue(it.uiState.value.integrityActive) }
     }
+
+    private fun debugging(vararg on: DebugSetting) = ExamIntegrityFinding(
+        ExamIntegritySignal.DEBUGGING,
+        detail = on.joinToString(",") { it.key },
+        debugSettings = on.toSet(),
+    )
 
     // A leave that counted nothing leaves the back-out's cost as the dialog showed it.
     private fun uncounted() = appSwitchResult(appSwitchCount = 0, remainingWarnings = 3)

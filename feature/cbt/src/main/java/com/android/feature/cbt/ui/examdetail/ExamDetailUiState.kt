@@ -15,6 +15,7 @@ data class ExamDetailUiState(
     val starting: Boolean = false,
     val startError: String? = null,
     val integrityRecheckable: Boolean = false,
+    val integrityOpensDeveloperOptions: Boolean = false,
 ) {
     val primaryAction: ExamDetailAction?
         get() = when {

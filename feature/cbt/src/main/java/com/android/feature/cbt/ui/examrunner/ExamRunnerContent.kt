@@ -439,7 +439,7 @@ private fun RunnerBody(
                 uiState.integrityBlock != null -> Triple(
                     Icons.Filled.Lock,
                     Error,
-                    uiState.integrityBlock.signal.message +
+                    uiState.integrityBlock.message +
                         " Ketuk \"Selesai Ujian\" untuk mengumpulkan jawaban yang sudah tersimpan.",
                 )
                 uiState.isMockLocationBlocked -> Triple(
