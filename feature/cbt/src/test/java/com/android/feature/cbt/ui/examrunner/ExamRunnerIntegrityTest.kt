@@ -894,6 +894,85 @@ class ExamRunnerIntegrityTest {
         assertEquals(listOf("ROOT"), repository.integrityViolationCalls.map { it.first })
     }
 
+    // ---- a block that lifts (SG-460) ------------------------------------------------------------
+
+    /**
+     * A student told to switch USB debugging off and "coba lagi" must be able to: the runner keeps
+     * watching while blocked, and once the setting is off the attempt is live again, polls included.
+     */
+    @Test
+    fun `switching usb debugging off lifts the block and answering resumes`() = harness.runnerTest {
+        val vm = integrityRunner()
+        val effects = record(vm.effect)
+
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.USB_DEBUGGING, DebugSetting.DEVELOPER_OPTIONS)))
+        settle()
+        assertTrue(vm.uiState.value.isLocked)
+        val pollsWhileBlocked = repository.micStateCalls.size
+
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.DEVELOPER_OPTIONS)))
+        settle()
+
+        assertNull(vm.uiState.value.integrityBlock)
+        assertFalse(vm.uiState.value.isLocked)
+        assertTrue(vm.uiState.value.integrityActive)
+        assertTrue(effects.last() is ExamRunnerEffect.ShowIntegrityCleared)
+        assertTrue("the mic poll stopped at the block and has to start again", repository.micStateCalls.size > pollsWhileBlocked)
+    }
+
+    @Test
+    fun `switching debugging on again after the block lifted is reported and blocks again`() =
+        harness.runnerTest {
+            val vm = integrityRunner()
+
+            harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.USB_DEBUGGING)))
+            settle()
+            harness.integritySignals.tryEmit(emptyList())
+            settle()
+            harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.USB_DEBUGGING)))
+            settle()
+
+            assertEquals(listOf("DEBUGGING" to "adb", "DEBUGGING" to "adb"), repository.integrityViolationCalls)
+            assertEquals(ExamIntegritySignal.DEBUGGING, vm.uiState.value.integrityBlock?.signal)
+        }
+
+    @Test
+    fun `a rooted device stays blocked whatever the monitor sees next`() = harness.runnerTest {
+        val vm = integrityRunner()
+
+        harness.integritySignals.tryEmit(listOf(ExamIntegrityFinding(ExamIntegritySignal.ROOT)))
+        settle()
+        harness.integritySignals.tryEmit(emptyList())
+        settle()
+
+        assertEquals(ExamIntegritySignal.ROOT, vm.uiState.value.integrityBlock?.signal)
+    }
+
+    /** Screen recording comes from a window callback the monitor never re-reads, so its silence proves nothing. */
+    @Test
+    fun `screen recording is not lifted by a clean monitor reading`() = harness.runnerTest {
+        val vm = integrityRunner()
+
+        vm.onScreenRecordingDetected()
+        settle()
+        harness.integritySignals.tryEmit(emptyList())
+        settle()
+
+        assertEquals(ExamIntegritySignal.SCREEN_RECORDING, vm.uiState.value.integrityBlock?.signal)
+    }
+
+    @Test
+    fun `a block stays while the same setting is still on`() = harness.runnerTest {
+        val vm = integrityRunner()
+
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.WIRELESS_DEBUGGING)))
+        settle()
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.WIRELESS_DEBUGGING, DebugSetting.DEVELOPER_OPTIONS)))
+        settle()
+
+        assertEquals(ExamIntegritySignal.DEBUGGING, vm.uiState.value.integrityBlock?.signal)
+    }
+
     // ---- a simulated position --------------------------------------------------------------------
 
     /**

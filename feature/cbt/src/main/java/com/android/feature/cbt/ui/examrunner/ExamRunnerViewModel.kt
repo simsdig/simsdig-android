@@ -329,7 +329,8 @@ class ExamRunnerViewModel(
 
         integrityJob = viewModelScope.launch {
             integrityChecker.observe().collect { findings ->
-                if (_uiState.value.isLocked) return@collect
+                // Locked, the observer only watches for a liftable block's cause to go away.
+                if (_uiState.value.isLocked && !liftIntegrityBlockIfCleared(findings)) return@collect
                 onIntegrityFindings(findings)
             }
         }
@@ -366,6 +367,27 @@ class ExamRunnerViewModel(
         Log.w(TAG, "Integrity violation detected (${finding.signal}) — attempt blocked client-side")
         _uiState.update { it.copy(integrityBlock = finding) }
         _effect.trySend(ExamRunnerEffect.ShowIntegrityBlocked(finding.message))
+    }
+
+    /**
+     * Lifts a block whose cause the observer re-reads, once that cause is gone (SG-460); root, emulator and
+     * screen recording stay blocked. Returns true when the attempt is live again.
+     */
+    private fun liftIntegrityBlockIfCleared(findings: List<ExamIntegrityFinding>): Boolean {
+        val block = _uiState.value.integrityBlock ?: return false
+        if (!block.signal.recoverable || block.signal !in OBSERVED_SIGNALS) return false
+        if (findings.any { it.signal == block.signal && it.blocking }) return false
+
+        Log.i(TAG, "Integrity violation cleared (${block.signal}) — attempt unblocked client-side")
+        // Forgotten so that switching it on again is evidence again.
+        reportedIntegritySignals.remove(block.signal to true)
+        _uiState.update { it.copy(integrityBlock = null) }
+        if (_uiState.value.isLocked) return false
+        _effect.trySend(ExamRunnerEffect.ShowIntegrityCleared(INTEGRITY_CLEARED_MESSAGE))
+        val attemptId = _uiState.value.attemptId
+        startMicPolling(attemptId)
+        startLocationReporting(attemptId)
+        return true
     }
 
     private fun blockForMockLocation() {
@@ -583,6 +605,15 @@ class ExamRunnerViewModel(
 
         const val UNSAVED_ANSWERS_MESSAGE =
             "Ada jawaban yang belum tersimpan. Periksa koneksi internet, lalu coba lagi."
+
+        /** What the observer re-reads on every settings or display change, so a block on them can lift. */
+        val OBSERVED_SIGNALS = setOf(
+            ExamIntegritySignal.DEBUGGING,
+            ExamIntegritySignal.ACCESSIBILITY_SERVICE,
+            ExamIntegritySignal.EXTERNAL_DISPLAY,
+        )
+
+        const val INTEGRITY_CLEARED_MESSAGE = "Pengaturan sudah aman. Ujian bisa dilanjutkan."
 
         const val MOCK_LOCATION_MESSAGE =
             "Lokasi palsu terdeteksi. Ujian dihentikan — matikan aplikasi lokasi palsu, lalu hubungi pengawas."

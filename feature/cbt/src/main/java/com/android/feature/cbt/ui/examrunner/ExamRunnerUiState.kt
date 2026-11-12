@@ -84,6 +84,8 @@ sealed interface ExamRunnerEffect {
 
     data class ShowIntegrityBlocked(val message: String) : ExamRunnerEffect
 
+    data class ShowIntegrityCleared(val message: String) : ExamRunnerEffect
+
     data class AttemptUnreachable(
         val examId: String,
         val displayStatus: ExamDisplayStatus,
