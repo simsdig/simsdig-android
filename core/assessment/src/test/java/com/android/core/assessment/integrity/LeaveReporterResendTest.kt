@@ -2,6 +2,7 @@ package com.android.core.assessment.integrity
 
 import com.android.core.assessment.model.AppSwitchResult
 import com.android.core.common.Resource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -147,6 +148,47 @@ class LeaveReporterResendTest {
         assertEquals("the tick keeps the cadence it started with", 4, host.reportIds.size)
     }
 
+    /** Offline, the tick would otherwise put the system's pin confirmation up every 30 seconds. */
+    @Test
+    fun `a resend from the tick or from the host never asks for the pin again`() = runTest {
+        val reporter = reporter()
+        leaveAndReturnOffline(reporter)
+        assertEquals("the return itself asks once, as before", 1, host.lockTaskRequests)
+
+        advanceTimeBy(3 * interval)
+        runCurrent()
+        reporter.resendUnsentLeaves()
+        runCurrent()
+        host.online = true
+        advanceTimeBy(interval)
+        runCurrent()
+
+        assertEquals("three ticks and the host's resend offline, then one tick online", 7, host.reportIds.size)
+        assertEquals(1, host.lockTaskRequests)
+    }
+
+    @Test
+    fun `a return while a quiet resend is in flight asks for the pin once it settles`() = runTest {
+        val reporter = reporter()
+        leaveAndReturnOffline(reporter)
+        val inFlight = CompletableDeferred<Unit>()
+        host.inFlight = inFlight
+
+        advanceTimeBy(interval)
+        runCurrent()
+        assertEquals(3, host.reportIds.size)
+        // The stop and start of an overview peek inside the coalescing window: a return, not a new leave.
+        reporter.onAppBackgrounded()
+        reporter.onAppForegrounded()
+        assertEquals("nothing is asked while the report is in flight", 1, host.lockTaskRequests)
+
+        inFlight.complete(Unit)
+        runCurrent()
+
+        assertEquals(3, host.reportIds.size)
+        assertEquals(2, host.lockTaskRequests)
+    }
+
     private fun TestScope.reporter() = LeaveReporter(
         scope = backgroundScope,
         noun = "ujian",
@@ -167,6 +209,8 @@ class LeaveReporterResendTest {
     private class FakeHost : LeaveReporter.Host {
         var online = false
         var refuse = false
+        var inFlight: CompletableDeferred<Unit>? = null
+        var lockTaskRequests = 0
         val reportIds = mutableListOf<String>()
 
         override var reportsLeaves = true
@@ -177,6 +221,7 @@ class LeaveReporterResendTest {
 
         override suspend fun sendReport(reportId: String): Resource<AppSwitchResult> {
             reportIds += reportId
+            inFlight?.await()
             return when {
                 refuse -> Resource.Error("Ujian ini sudah tidak menerima perubahan jawaban.", isRefused = true)
                 online -> Resource.Success(AppSwitchResult(appSwitchCount = 1, remainingWarnings = 2, locked = false))
@@ -194,6 +239,8 @@ class LeaveReporterResendTest {
         override fun onLeavingChanged(confirmedCost: BackOutCost?) = Unit
         override fun confirmLeaveAgain() = Unit
         override fun leaveScreen() = Unit
-        override fun requestLockTask() = Unit
+        override fun requestLockTask() {
+            lockTaskRequests++
+        }
     }
 }

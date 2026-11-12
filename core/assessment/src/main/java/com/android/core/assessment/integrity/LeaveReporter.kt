@@ -84,6 +84,10 @@ class LeaveReporter(
 
     private var resendTick: Job? = null
 
+    // The leave report in flight is a resend the student did not come back for, so it settles without asking
+    // for the pin again: offline, the tick would otherwise prompt every 30 seconds (SG-480).
+    private var quietResend = false
+
     // Reported once per leave: the gate drops a repeated ON_STOP. An activity recreation's stop never gets
     // here (SG-30, AppLeaveObserver).
     fun onAppBackgrounded() {
@@ -96,18 +100,19 @@ class LeaveReporter(
     fun onAppForegrounded() {
         isInForeground = true
         gate.onReturn()
+        quietResend = false
         if (isReportingLeave || isReportingBackOut) return
-        if (!tryResendUnsentLeaves()) host.requestLockTask()
+        if (!tryResendUnsentLeaves(quiet = false)) host.requestLockTask()
     }
 
     /** At once, for the host's own moments a leave may get through: a saved answer, a block lifted. */
     fun resendUnsentLeaves() {
-        tryResendUnsentLeaves()
+        tryResendUnsentLeaves(quiet = true)
     }
 
-    private fun tryResendUnsentLeaves(): Boolean {
+    private fun tryResendUnsentLeaves(quiet: Boolean): Boolean {
         if (unsentLeaveIds.isEmpty() || isReportingLeave || isReportingBackOut || !host.reportsLeaves) return false
-        reportLeave(newLeave = false)
+        reportLeave(newLeave = false, quiet = quiet)
         return true
     }
 
@@ -146,8 +151,9 @@ class LeaveReporter(
         }
     }
 
-    private fun reportLeave(newLeave: Boolean = true) {
+    private fun reportLeave(newLeave: Boolean = true, quiet: Boolean = false) {
         isReportingLeave = true
+        quietResend = quiet
         val reportIds = unsentLeaveIds.toList() + listOfNotNull(if (newLeave) newReportId() else null)
         unsentLeaveIds.clear()
         scope.launch {
@@ -160,7 +166,9 @@ class LeaveReporter(
                 }
             } finally {
                 isReportingLeave = false
-                if (leaveAfterReport) resumeLeave() else settle()
+                val repin = !quietResend
+                quietResend = false
+                if (leaveAfterReport) resumeLeave() else settle(repin)
                 armResendTick()
             }
         }
@@ -177,7 +185,7 @@ class LeaveReporter(
                 delay(RESEND_INTERVAL_MS)
                 when {
                     unsentLeaveIds.isEmpty() -> break
-                    host.reportsLeaves -> tryResendUnsentLeaves()
+                    host.reportsLeaves -> tryResendUnsentLeaves(quiet = true)
                     !host.isSubmitting -> break
                 }
             }
@@ -243,7 +251,7 @@ class LeaveReporter(
     }
 
     // The gate already opened for the held leave, so it is sent without asking again.
-    private fun settle() {
+    private fun settle(repin: Boolean = true) {
         when {
             !host.reportsLeaves -> {
                 missedLeave = false
@@ -253,7 +261,7 @@ class LeaveReporter(
                 missedLeave = false
                 reportLeave()
             }
-            isInForeground -> host.requestLockTask()
+            isInForeground && repin -> host.requestLockTask()
         }
     }
 

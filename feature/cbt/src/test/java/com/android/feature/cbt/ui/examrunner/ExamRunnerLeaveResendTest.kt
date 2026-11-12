@@ -178,6 +178,19 @@ class ExamRunnerLeaveResendTest {
         assertEquals(1, vm.uiState.value.appSwitchCount)
     }
 
+    @Test
+    fun `offline resends while the student is in the exam never ask for the pin again`() = harness.runnerTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+        val vm = loadedRunner()
+        leaveWhileOffline(vm)
+        assertEquals("the return asks once, as before", 1, vm.uiState.value.lockTaskRequest)
+
+        settleAfter(90_000)
+
+        assertEquals(5, repository.appSwitchCalls.size)
+        assertEquals(1, vm.uiState.value.lockTaskRequest)
+    }
+
     private fun TestScope.loadedRunner(): ExamRunnerViewModel {
         val vm = harness.started()
         settle()
