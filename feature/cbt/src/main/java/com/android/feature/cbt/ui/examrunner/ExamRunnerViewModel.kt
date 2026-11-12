@@ -375,8 +375,27 @@ class ExamRunnerViewModel(
 
     /** Re-reported when the student returns: pinning can be dropped while they are away. */
     fun onLockTierChanged(tier: ExamLockTier) {
-        if (_uiState.value.lockTier == tier) return
-        _uiState.update { it.copy(lockTier = tier) }
+        val previous = _uiState.value.lockTier
+        if (previous == tier) return
+        val held = tier != ExamLockTier.NONE
+        // A device that has pinned once can pin again, so a waiver given before does not outlive it.
+        _uiState.update {
+            it.copy(lockTier = tier, pinEverHeld = it.pinEverHeld || held, pinWaived = it.pinWaived && !held)
+        }
+        if (!held && _uiState.value.integrityActive) {
+            _effect.trySend(ExamRunnerEffect.ShowUnpinnedWarning(UNPINNED_MESSAGE))
+        }
+    }
+
+    fun requestPin() {
+        if (!_uiState.value.needsPin) return
+        _uiState.update { it.copy(pinAttempts = it.pinAttempts + 1, lockTaskRequest = it.lockTaskRequest + 1) }
+    }
+
+    fun continueWithoutPin() {
+        val state = _uiState.value
+        if (!state.needsPin || !state.canWaivePin) return
+        _uiState.update { it.copy(pinWaived = true) }
     }
 
     fun selectAnswer(questionId: String, response: AnswerResponse) {
@@ -584,5 +603,7 @@ class ExamRunnerViewModel(
 
         const val MOCK_LOCATION_MESSAGE =
             "Lokasi palsu terdeteksi. Ujian dihentikan — matikan aplikasi lokasi palsu, lalu hubungi pengawas."
+
+        const val UNPINNED_MESSAGE = "Sematan aplikasi dilepas. Sematkan kembali untuk melanjutkan ujian."
     }
 }

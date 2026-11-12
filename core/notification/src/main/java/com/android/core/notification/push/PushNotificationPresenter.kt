@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.android.core.common.assessment.AssessmentSession
 import com.android.core.notification.R
 import com.android.core.notification.domain.model.PushMessage
 
@@ -20,6 +21,12 @@ class PushNotificationPresenter(
 
     @SuppressLint("MissingPermission") // guarded by canPost() below
     fun show(message: PushMessage) {
+        // A heads-up over an exam is both a distraction and, once tapped, a way out of the runner (SG-479).
+        // The row is still in the inbox, which the caller refreshes either way.
+        if (AssessmentSession.isActive) {
+            Log.d(TAG, "Assessment in progress, not drawing foreground push")
+            return
+        }
         if (!canPost()) {
             Log.d(TAG, "Notifications not permitted, dropping foreground push")
             return

@@ -40,6 +40,10 @@ data class ExamRunnerUiState(
     val appSwitchLimit: Int = 0,
     val lockTier: ExamLockTier = ExamLockTier.NONE,
     val lockTaskRequest: Int = 0,
+    // Pin requests the student made from the gate; enough of them on a device that never pinned unlock the waiver.
+    val pinAttempts: Int = 0,
+    val pinEverHeld: Boolean = false,
+    val pinWaived: Boolean = false,
     val isMockLocationBlocked: Boolean = false,
     val integrityBlock: ExamIntegrityFinding? = null,
     // Set while a confirmed back-out is under way, so the dialog keeps saying what was confirmed.
@@ -55,6 +59,9 @@ data class ExamRunnerUiState(
     val integrityActive: Boolean get() = enforceIntegrity && !isLoading && error == null && !isLocked
     /** Still being answered: leaves are reported and backing out asks first. */
     val isLive: Boolean get() = !isLoading && error == null && !isLocked
+    /** Questions stay covered until the app is pinned (SG-479); a device that cannot pin may be waived through. */
+    val needsPin: Boolean get() = integrityActive && lockTier == ExamLockTier.NONE && !pinWaived
+    val canWaivePin: Boolean get() = !pinEverHeld && pinAttempts >= PIN_ATTEMPTS_BEFORE_WAIVER
     val backOutCost: BackOutCost get() = BackOutCost.of(integrityActive, appSwitchLimit, appSwitchCount)
     val isLeaving: Boolean get() = leavingCost != null
     val leaveDialogCost: BackOutCost get() = leavingCost ?: backOutCost
@@ -70,6 +77,9 @@ data class ExamRunnerUiState(
 
 typealias ExamLockTier = LockTaskTier
 
+/** Each request shows the system's pin confirmation again; past this many, the device is taken to be unable to pin. */
+const val PIN_ATTEMPTS_BEFORE_WAIVER = 3
+
 sealed interface ExamRunnerEffect {
     data class NavigateToResult(val examId: String, val attemptId: String, val locked: Boolean = false) :
         ExamRunnerEffect
@@ -83,6 +93,8 @@ sealed interface ExamRunnerEffect {
     data class ShowLeaveFailed(val message: String) : ExamRunnerEffect
 
     data class ShowIntegrityBlocked(val message: String) : ExamRunnerEffect
+
+    data class ShowUnpinnedWarning(val message: String) : ExamRunnerEffect
 
     data class AttemptUnreachable(
         val examId: String,
