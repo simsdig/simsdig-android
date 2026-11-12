@@ -259,7 +259,7 @@ class ExamDetailViewModel(
 
                 is Resource.Error -> when {
                     // The exam on screen predates the code the proctor set: ask for it now, and from now on.
-                    CbtErrors.isWrongPasscode(result.code) -> {
+                    CbtErrors.isWrongPasscode(result) -> {
                         passcodeKnownRequired = true
                         _uiState.update { it.copy(starting = false) }
                         askForPasscode(resume)

@@ -1,5 +1,6 @@
 package com.android.feature.cbt.data.repository
 
+import com.android.core.common.FieldError
 import com.android.core.common.Resource
 import com.android.core.common.error.ApiError
 import com.android.core.common.error.ApiErrorCode
@@ -96,23 +97,41 @@ internal object CbtErrors {
     fun httpErrorWithDetail(code: Int, detail: String?): String =
         ApiErrorEnvelope.messageFor(code, detail)
 
-    fun <T> attemptStartError(code: Int, errorBody: String?): Resource.Error<T> = Resource.Error(
-        message = attemptStartMessage(code, errorBody),
-        isUnauthorized = code == 401,
-        code = firstErrorCode(errorBody),
-    )
+    fun <T> attemptStartError(code: Int, errorBody: String?): Resource.Error<T> {
+        val message = attemptStartMessage(code, errorBody)
+        return Resource.Error(
+            message = message,
+            isUnauthorized = code == 401,
+            fieldErrors = if (isPasscodeFieldRefusal(code, errorBody)) {
+                listOf(FieldError(PASSCODE_FIELD, message))
+            } else {
+                emptyList()
+            },
+            code = firstErrorCode(errorBody),
+        )
+    }
 
     /** A stale or replayed Play Integrity token: the one start refusal worth a single retry with a fresh token. */
     fun isIntegrityTokenInvalid(code: String?): Boolean = ApiErrorCode.matches(code, INTEGRITY_TOKEN_INVALID_CODE)
 
-    /** A start sent without the code the exam needs is refused the same way as a wrong one. */
-    fun isWrongPasscode(code: String?): Boolean = ApiErrorCode.matches(code, WRONG_PASSCODE_CODE)
+    /**
+     * A start sent without the code the exam needs is refused the same way as a wrong one: E-310017, or, with
+     * no registry code at all, the passcode field that [attemptStartMessage] words as [WRONG_PASSCODE].
+     */
+    fun isWrongPasscode(error: Resource.Error<*>): Boolean =
+        ApiErrorCode.matches(error.code, WRONG_PASSCODE_CODE) ||
+            (error.code == null && error.fieldErrors.any { it.field == PASSCODE_FIELD })
+
+    private const val PASSCODE_FIELD = "passcode"
+
+    private fun isPasscodeFieldRefusal(code: Int, errorBody: String?): Boolean =
+        code == 400 && firstErrorField(errorBody) == PASSCODE_FIELD
 
     fun attemptStartMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
         integrityRefusalMessage(errorBody)
             ?: when (code) {
                 404 -> NOT_ROSTERED
-                400 -> if (firstErrorField(errorBody) == "passcode") WRONG_PASSCODE else EXAM_NOT_AVAILABLE
+                400 -> if (isPasscodeFieldRefusal(code, errorBody)) WRONG_PASSCODE else EXAM_NOT_AVAILABLE
                 403 -> SURFACE_NOT_ALLOWED
                 409 -> DEVICE_CONFLICT
                 401 -> SESSION_EXPIRED

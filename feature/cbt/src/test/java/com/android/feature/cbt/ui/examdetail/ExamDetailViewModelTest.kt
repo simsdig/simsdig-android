@@ -458,6 +458,28 @@ class ExamDetailViewModelTest {
         assertTrue(repository.startCalls.isEmpty())
     }
 
+    /** A server that sends no registry code still names the field, which is what reads as "Kode akses salah". */
+    @Test
+    fun `a refusal on the passcode field with no registry code goes to the code screen too`() = runTest {
+        val noCode = """
+            { "success": false, "message": "Bad Request",
+              "errors": [ { "field": "passcode", "message": "Kode akses salah" } ], "result": null }
+        """.trimIndent()
+        repository.startAnswer = { CbtErrors.attemptStartError(400, noCode) }
+        val vm = started()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(1, effects.filterIsInstance<ExamDetailEffect.NavigateToPasscode>().size)
+        assertNull(vm.uiState.value.startError)
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+        assertEquals("the exam is taken to need a code from now on", 1, repository.startCalls.size)
+    }
+
     @Test
     fun `another refusal on the passcode field is shown here and the next tap starts again`() = runTest {
         // Only E-310017 says the exam needs a code; any other code on the field is not taken for it.
