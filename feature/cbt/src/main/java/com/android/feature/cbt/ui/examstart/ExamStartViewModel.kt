@@ -54,6 +54,7 @@ class ExamStartViewModel(
                 it.copy(
                     submitError = "Masukkan kode akses ujian",
                     integrityRecheckable = false,
+                    integrityOpensDeveloperOptions = false,
                 )
             }
             return
@@ -66,6 +67,7 @@ class ExamStartViewModel(
                 submitting = true,
                 submitError = null,
                 integrityRecheckable = false,
+                integrityOpensDeveloperOptions = false,
             )
         }
 
@@ -96,8 +98,9 @@ class ExamStartViewModel(
             is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
                 it.copy(
                     submitting = false,
-                    submitError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
-                    integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
+                    submitError = clearance.findings.joinToString("\n\n") { finding -> finding.message },
+                    integrityRecheckable = clearance.findings.all { finding -> finding.recoverable },
+                    integrityOpensDeveloperOptions = clearance.findings.any { finding -> finding.opensDeveloperOptions },
                 )
             }
 

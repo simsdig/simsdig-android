@@ -57,6 +57,21 @@ data class ExamRunnerUiState(
     val isLive: Boolean get() = !isLoading && error == null && !isLocked
     val backOutCost: BackOutCost get() = BackOutCost.of(integrityActive, appSwitchLimit, appSwitchCount)
     val isLeaving: Boolean get() = leavingCost != null
+
+    /** The lock banner's text for an integrity block, promising the exam carries on only when it really will. */
+    val integrityBlockMessage: String?
+        get() = integrityBlock?.let { block ->
+            block.message + if (block.liftsByItself) {
+                " Ujian lanjut sendiri setelah itu, atau ketuk \"Selesai Ujian\" untuk mengumpulkan " +
+                    "jawaban yang sudah tersimpan."
+            } else {
+                " Ketuk \"Selesai Ujian\" untuk mengumpulkan jawaban yang sudah tersimpan."
+            }
+        }
+
+    /** An app-switch lock wins the banner, so the button would sit under a message about something else. */
+    val offersDeveloperOptions: Boolean
+        get() = integrityBlock?.opensDeveloperOptions == true && !isAppSwitchLocked
     val leaveDialogCost: BackOutCost get() = leavingCost ?: backOutCost
     val answeredCount: Int get() = questions.count { answers[it.id]?.isAnswered(it) == true }
     val unansweredCount: Int get() = questions.size - answeredCount
@@ -83,6 +98,8 @@ sealed interface ExamRunnerEffect {
     data class ShowLeaveFailed(val message: String) : ExamRunnerEffect
 
     data class ShowIntegrityBlocked(val message: String) : ExamRunnerEffect
+
+    data class ShowIntegrityCleared(val message: String) : ExamRunnerEffect
 
     data class AttemptUnreachable(
         val examId: String,

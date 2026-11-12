@@ -40,6 +40,7 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.feature.cbt.ui.components.DeveloperOptionsButton
 import com.android.feature.cbt.ui.components.IntegrityRecheckButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,6 +51,7 @@ fun ExamStartContent(
     onPasscodeChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onRecheckIntegrity: () -> Unit,
+    onOpenDeveloperOptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -89,6 +91,7 @@ fun ExamStartContent(
                 onPasscodeChange = onPasscodeChange,
                 onSubmit = onSubmit,
                 onRecheckIntegrity = onRecheckIntegrity,
+                onOpenDeveloperOptions = onOpenDeveloperOptions,
             )
         }
     }
@@ -100,6 +103,7 @@ private fun PasscodeForm(
     onPasscodeChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onRecheckIntegrity: () -> Unit,
+    onOpenDeveloperOptions: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -147,6 +151,10 @@ private fun PasscodeForm(
         if (uiState.integrityRecheckable) {
             Spacer(Modifier.height(12.dp))
             IntegrityRecheckButton(onClick = onRecheckIntegrity, enabled = !uiState.submitting)
+            if (uiState.integrityOpensDeveloperOptions) {
+                Spacer(Modifier.height(8.dp))
+                DeveloperOptionsButton(onClick = onOpenDeveloperOptions, enabled = !uiState.submitting)
+            }
         }
 
         Spacer(Modifier.height(24.dp))
