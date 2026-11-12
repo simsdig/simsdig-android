@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.app.NotificationManagerCompat
+import com.android.core.common.assessment.AssessmentSession
 import com.android.core.notification.pushMessage
 import com.android.core.notification.silenceAndroidLog
 import io.mockk.every
@@ -51,7 +52,26 @@ class PushNotificationPresenterTest {
 
     @After
     fun tearDown() {
+        AssessmentSession.setActive(false)
         unmockkAll()
+    }
+
+    /**
+     * During an exam or quiz lockdown nothing is drawn, not even the channel: a heads-up over the
+     * runner is a distraction, and its tap would navigate out of the runner and lift the lockdown
+     * (SG-479).
+     */
+    @Test
+    fun `a push is not drawn while an assessment is in progress`() {
+        every { managerCompat.areNotificationsEnabled() } returns true
+        every { packageManager.getLaunchIntentForPackage(any()) } returns null
+        AssessmentSession.setActive(true)
+
+        presenter.show(pushMessage())
+
+        verify(exactly = 0) { context.getSystemService(NotificationManager::class.java) }
+        verify(exactly = 0) { packageManager.getLaunchIntentForPackage(any()) }
+        verify(exactly = 0) { managerCompat.notify(any(), any<Notification>()) }
     }
 
     /**

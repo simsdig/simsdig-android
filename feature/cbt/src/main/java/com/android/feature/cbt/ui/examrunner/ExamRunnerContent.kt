@@ -109,6 +109,8 @@ fun ExamRunnerContent(
     onResponseChange: (questionId: String, AnswerResponse) -> Unit,
     onOpenDeveloperOptions: () -> Unit,
     modifier: Modifier = Modifier,
+    onRequestPin: () -> Unit = {},
+    onContinueWithoutPin: () -> Unit = {},
 ) {
     var showNavigator by remember { mutableStateOf(false) }
     val showProgress = !uiState.isLoading && uiState.error == null && uiState.questions.isNotEmpty()
@@ -177,6 +179,15 @@ fun ExamRunnerContent(
                     CbtErrorState(message = uiState.error, onRetry = onRetry)
                 }
 
+                question != null && uiState.needsPin ->
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        PinRequiredPanel(
+                            canWaive = uiState.canWaivePin,
+                            onRequestPin = onRequestPin,
+                            onContinueWithoutPin = onContinueWithoutPin,
+                        )
+                    }
+
                 question != null -> {
                     Box(modifier = Modifier.weight(1f)) {
                         RunnerBody(
@@ -216,7 +227,7 @@ fun ExamRunnerContent(
         }
     }
 
-    if (showNavigator) {
+    if (showNavigator && !uiState.needsPin) {
         ExamNavigatorSheet(
             uiState = uiState,
             onDismiss = { showNavigator = false },
@@ -229,6 +240,60 @@ fun ExamRunnerContent(
                 onFinish()
             },
         )
+    }
+}
+
+/** Covers the questions while the exam enforces integrity and the app is not pinned (SG-479). */
+@Composable
+private fun PinRequiredPanel(
+    canWaive: Boolean,
+    onRequestPin: () -> Unit,
+    onContinueWithoutPin: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(imageVector = Icons.Filled.LockOpen, contentDescription = null, tint = Warning700, modifier = Modifier.size(40.dp))
+        Text(
+            text = "Sematkan aplikasi untuk mengerjakan ujian",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = TextPrimaryLight,
+        )
+        Text(
+            text = "Ujian ini mewajibkan aplikasi disematkan agar notifikasi dan aplikasi lain tidak bisa dibuka. " +
+                "Ketuk tombol di bawah, lalu pilih \"Sematkan\" pada dialog yang muncul. Waktu ujian tetap berjalan.",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondaryLight,
+        )
+        Text(
+            text = "Jika dialog tidak muncul, aktifkan \"Sematkan aplikasi\" di Pengaturan (biasanya di menu Keamanan), lalu coba lagi.",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondaryLight,
+        )
+        Button(
+            onClick = onRequestPin,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Primary),
+        ) {
+            Text(text = "Sematkan aplikasi", fontWeight = FontWeight.SemiBold)
+        }
+        if (canWaive) {
+            OutlinedButton(onClick = onContinueWithoutPin, modifier = Modifier.fillMaxWidth()) {
+                Text(text = "Perangkat tidak mendukung? Lanjutkan tanpa sematan", color = TextSecondaryLight)
+            }
+            Text(
+                text = "Tanpa sematan, setiap keluar dari aplikasi tetap tercatat sebagai pelanggaran.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Warning700,
+            )
+        }
     }
 }
 

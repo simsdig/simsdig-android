@@ -175,6 +175,14 @@ fun ExamRunnerScreen(
                             vibrate = true,
                         )
 
+                    is ExamRunnerEffect.ShowUnpinnedWarning ->
+                        ToastManager.showToast(
+                            message = effect.message,
+                            type = ToastType.WARNING,
+                            durationMs = 5000L,
+                            vibrate = true,
+                        )
+
                     is ExamRunnerEffect.ShowIntegrityCleared ->
                         ToastManager.showToast(message = effect.message, type = ToastType.SUCCESS)
 
@@ -310,6 +318,8 @@ fun ExamRunnerScreen(
                 onNext = viewModel::nextQuestion,
                 onFinish = { showFinishConfirm = true },
                 onResponseChange = viewModel::selectAnswer,
+                onRequestPin = viewModel::requestPin,
+                onContinueWithoutPin = viewModel::continueWithoutPin,
                 onOpenDeveloperOptions = { openDeveloperOptions(context) },
             )
         }
