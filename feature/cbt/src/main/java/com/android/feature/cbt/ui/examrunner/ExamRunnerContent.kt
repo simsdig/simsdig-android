@@ -434,22 +434,14 @@ private fun RunnerBody(
         verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING),
     ) {
         if (uiState.isLocked && !uiState.isSubmitting) {
+            val integrityBlockMessage = uiState.integrityBlockMessage
             val (lockIcon, lockColor, lockMessage) = when {
                 uiState.isAppSwitchLocked -> Triple(
                     Icons.Filled.Lock,
                     Error,
                     "Ujian dikunci karena kamu melebihi batas keluar dari aplikasi. Hubungi pengawas ujian untuk membuka kembali.",
                 )
-                uiState.integrityBlock != null -> Triple(
-                    Icons.Filled.Lock,
-                    Error,
-                    uiState.integrityBlock.message + if (uiState.integrityBlock.signal.recoverable) {
-                        " Ujian lanjut sendiri setelah itu, atau ketuk \"Selesai Ujian\" untuk mengumpulkan " +
-                            "jawaban yang sudah tersimpan."
-                    } else {
-                        " Ketuk \"Selesai Ujian\" untuk mengumpulkan jawaban yang sudah tersimpan."
-                    },
-                )
+                integrityBlockMessage != null -> Triple(Icons.Filled.Lock, Error, integrityBlockMessage)
                 uiState.isMockLocationBlocked -> Triple(
                     Icons.Filled.LocationOff,
                     Error,
@@ -477,7 +469,7 @@ private fun RunnerBody(
                 Spacer(Modifier.width(8.dp))
                 Text(text = lockMessage, style = MaterialTheme.typography.bodySmall, color = lockColor)
             }
-            if (uiState.integrityBlock?.opensDeveloperOptions == true && !uiState.isAppSwitchLocked) {
+            if (uiState.offersDeveloperOptions) {
                 DeveloperOptionsButton(onClick = onOpenDeveloperOptions)
             }
         }

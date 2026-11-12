@@ -99,7 +99,7 @@ class ExamStartViewModel(
                 it.copy(
                     submitting = false,
                     submitError = clearance.findings.joinToString("\n\n") { finding -> finding.message },
-                    integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
+                    integrityRecheckable = clearance.findings.all { finding -> finding.recoverable },
                     integrityOpensDeveloperOptions = clearance.findings.any { finding -> finding.opensDeveloperOptions },
                 )
             }

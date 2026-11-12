@@ -71,6 +71,17 @@ data class ExamIntegrityFinding(
     private val debuggingOn: List<DebugSetting>
         get() = debugSettings.filter { it == DebugSetting.USB_DEBUGGING || it == DebugSetting.WIRELESS_DEBUGGING }
 
+    /** False for a debuggable build: no setting clears it, so neither a recheck nor waiting can help. */
+    val recoverable: Boolean
+        get() = signal.recoverable && DebugSetting.DEBUGGABLE_BUILD !in debugSettings
+
+    /**
+     * True when the runner's observer re-reads this cause on every change, so a block on it can lift by itself
+     * once it is gone (SG-460). Screen recording comes from a window callback that never says "stopped".
+     */
+    val liftsByItself: Boolean
+        get() = recoverable && signal in OBSERVED_SIGNALS
+
     /** True when the student can clear it in Developer Options, so the screen offers to open it. */
     val opensDeveloperOptions: Boolean
         get() = signal == ExamIntegritySignal.DEBUGGING && debuggingOn.isNotEmpty()
@@ -92,6 +103,12 @@ data class ExamIntegrityFinding(
         }
 
     private companion object {
+        val OBSERVED_SIGNALS = setOf(
+            ExamIntegritySignal.DEBUGGING,
+            ExamIntegritySignal.ACCESSIBILITY_SERVICE,
+            ExamIntegritySignal.EXTERNAL_DISPLAY,
+        )
+
         const val DEBUGGABLE_BUILD_MESSAGE =
             "Aplikasi ini versi debug, jadi ujian tidak bisa dijalankan. Pasang SIMSDIG dari Google Play."
     }

@@ -86,4 +86,21 @@ class DebuggingFindingTest {
         )
         assertEquals(ExamIntegritySignal.DEBUGGING.message, ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING).message)
     }
+
+    @Test
+    fun `a debuggable build is not recoverable, so no recheck or lift is offered for it`() {
+        assertFalse(debugging(DebugSetting.DEBUGGABLE_BUILD).recoverable)
+        assertFalse(debugging(DebugSetting.USB_DEBUGGING, DebugSetting.DEBUGGABLE_BUILD).liftsByItself)
+        assertTrue(debugging(DebugSetting.USB_DEBUGGING).recoverable)
+    }
+
+    @Test
+    fun `only what the observer re-reads lifts by itself`() {
+        assertTrue(debugging(DebugSetting.USB_DEBUGGING).liftsByItself)
+        assertTrue(ExamIntegrityFinding(ExamIntegritySignal.ACCESSIBILITY_SERVICE).liftsByItself)
+        assertTrue(ExamIntegrityFinding(ExamIntegritySignal.EXTERNAL_DISPLAY).liftsByItself)
+        assertFalse(ExamIntegrityFinding(ExamIntegritySignal.SCREEN_RECORDING).liftsByItself)
+        assertFalse(ExamIntegrityFinding(ExamIntegritySignal.ROOT).liftsByItself)
+        assertFalse(ExamIntegrityFinding(ExamIntegritySignal.EMULATOR).liftsByItself)
+    }
 }

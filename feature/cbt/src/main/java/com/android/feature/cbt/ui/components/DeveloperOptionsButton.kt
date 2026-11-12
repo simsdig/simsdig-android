@@ -37,13 +37,23 @@ fun DeveloperOptionsButton(
     }
 }
 
-/** Some ROMs ship no Developer Options screen while the menu is off, so Settings is the fallback. */
+/**
+ * With the menu off, the Developer Options screen is either missing or an empty "not available" page on most
+ * ROMs, so About phone, where the build number turns the menu back on, is opened instead. Settings is the
+ * last resort. A screen some OEMs do not export throws SecurityException, which must not crash the exam.
+ */
 fun openDeveloperOptions(context: Context) {
-    listOf(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS, Settings.ACTION_SETTINGS).firstOrNull { action ->
+    val menuOn = runCatching {
+        Settings.Global.getInt(context.contentResolver, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0) == 1
+    }.getOrDefault(false)
+    val first = if (menuOn) Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS else Settings.ACTION_DEVICE_INFO_SETTINGS
+    listOf(first, Settings.ACTION_SETTINGS).firstOrNull { action ->
         try {
             context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
         } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
             false
         }
     }

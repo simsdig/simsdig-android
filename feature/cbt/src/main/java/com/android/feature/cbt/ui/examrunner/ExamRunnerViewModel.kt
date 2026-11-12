@@ -115,8 +115,12 @@ class ExamRunnerViewModel(
 
     private var integrityJob: Job? = null
 
-    /** Keyed with `blocking` too, so debugging switched on after a Developer-Options-only report is still reported. */
-    private val reportedIntegritySignals = mutableSetOf<Pair<ExamIntegritySignal, Boolean>>()
+    /** Keyed with the detail, so a debugging setting switched on after another is still reported. */
+    private val reportedIntegritySignals = mutableSetOf<Pair<ExamIntegritySignal, String?>>()
+
+    /** The observer's last reading, judged again when the student returns: a block only lifts in front of them. */
+    private var latestIntegrityFindings: List<ExamIntegrityFinding> = emptyList()
+    private var isInForeground = true
 
     private var attemptLoaded = false
     private var examSettingsLoaded = false
@@ -329,6 +333,7 @@ class ExamRunnerViewModel(
 
         integrityJob = viewModelScope.launch {
             integrityChecker.observe().collect { findings ->
+                latestIntegrityFindings = findings
                 // Locked, the observer only watches for a liftable block's cause to go away.
                 if (_uiState.value.isLocked && !liftIntegrityBlockIfCleared(findings)) return@collect
                 onIntegrityFindings(findings)
@@ -345,7 +350,7 @@ class ExamRunnerViewModel(
         val attemptId = _uiState.value.attemptId
         if (findings.isEmpty() || attemptId.isEmpty()) return
 
-        findings.filter { reportedIntegritySignals.add(it.signal to it.blocking) }.forEach { finding ->
+        findings.filter { reportedIntegritySignals.add(it.signal to it.detail) }.forEach { finding ->
             viewModelScope.launch {
                 when (val result = reportIntegrityViolation(attemptId, finding)) {
                     is Resource.Error -> {
@@ -370,17 +375,18 @@ class ExamRunnerViewModel(
     }
 
     /**
-     * Lifts a block whose cause the observer re-reads, once that cause is gone (SG-460); root, emulator and
-     * screen recording stay blocked. Returns true when the attempt is live again.
+     * Lifts a block whose cause is gone (SG-460), once nothing else would block and the student is back in the
+     * exam. Lifting while they are still in Settings would make the attempt live again with the leave already
+     * missed, since it was not reported while blocked. Returns true when the attempt is live again.
      */
     private fun liftIntegrityBlockIfCleared(findings: List<ExamIntegrityFinding>): Boolean {
         val block = _uiState.value.integrityBlock ?: return false
-        if (!block.signal.recoverable || block.signal !in OBSERVED_SIGNALS) return false
-        if (findings.any { it.signal == block.signal && it.blocking }) return false
+        if (!block.liftsByItself || !isInForeground) return false
+        if (findings.any { it.blocking }) return false
 
         Log.i(TAG, "Integrity violation cleared (${block.signal}) — attempt unblocked client-side")
         // Forgotten so that switching it on again is evidence again.
-        reportedIntegritySignals.remove(block.signal to true)
+        reportedIntegritySignals.remove(block.signal to block.detail)
         _uiState.update { it.copy(integrityBlock = null) }
         if (_uiState.value.isLocked) return false
         _effect.trySend(ExamRunnerEffect.ShowIntegrityCleared(INTEGRITY_CLEARED_MESSAGE))
@@ -535,9 +541,18 @@ class ExamRunnerViewModel(
 
     fun leave() = leaveReporter.leave()
 
-    fun onAppBackgrounded() = leaveReporter.onAppBackgrounded()
+    fun onAppBackgrounded() {
+        isInForeground = false
+        leaveReporter.onAppBackgrounded()
+    }
 
-    fun onAppForegrounded() = leaveReporter.onAppForegrounded()
+    fun onAppForegrounded() {
+        isInForeground = true
+        leaveReporter.onAppForegrounded()
+        if (_uiState.value.integrityBlock != null && liftIntegrityBlockIfCleared(latestIntegrityFindings)) {
+            onIntegrityFindings(latestIntegrityFindings)
+        }
+    }
 
     private fun lockOutOnAppSwitch() {
         val state = _uiState.value
@@ -605,13 +620,6 @@ class ExamRunnerViewModel(
 
         const val UNSAVED_ANSWERS_MESSAGE =
             "Ada jawaban yang belum tersimpan. Periksa koneksi internet, lalu coba lagi."
-
-        /** What the observer re-reads on every settings or display change, so a block on them can lift. */
-        val OBSERVED_SIGNALS = setOf(
-            ExamIntegritySignal.DEBUGGING,
-            ExamIntegritySignal.ACCESSIBILITY_SERVICE,
-            ExamIntegritySignal.EXTERNAL_DISPLAY,
-        )
 
         const val INTEGRITY_CLEARED_MESSAGE = "Pengaturan sudah aman. Ujian bisa dilanjutkan."
 

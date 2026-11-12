@@ -289,6 +289,26 @@ class ExamStartViewModelTest {
     }
 
     @Test
+    fun `a recheck is not offered for a debuggable build, which no setting clears`() = runTest {
+        coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
+            listOf(
+                ExamIntegrityFinding(
+                    ExamIntegritySignal.DEBUGGING,
+                    detail = "debuggable_build",
+                    debugSettings = setOf(DebugSetting.DEBUGGABLE_BUILD),
+                ),
+            ),
+        )
+        val vm = started(enforceIntegrity = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.integrityRecheckable)
+    }
+
+    @Test
     fun `a recheck re-submits the passcode still in the field with a fresh check`() = runTest {
         coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
             listOf(ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING)),

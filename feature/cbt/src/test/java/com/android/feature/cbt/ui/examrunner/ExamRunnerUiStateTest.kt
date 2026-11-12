@@ -3,6 +3,7 @@ package com.android.feature.cbt.ui.examrunner
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.QuestionOption
 import com.android.core.question.model.QuestionType
+import com.android.feature.cbt.domain.model.DebugSetting
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.feature.cbt.question
@@ -194,5 +195,32 @@ class ExamRunnerUiStateTest {
         )
         assertFalse(loaded.copy(error = "boom").isUnscheduled)
         assertFalse(loaded.copy(deadline = LocalDateTime.of(2026, 7, 21, 10, 0)).isUnscheduled)
+    }
+
+    // ---- the integrity lock banner (SG-460) -----------------------------------------------------
+
+    @Test
+    fun `the banner promises the exam carries on only for a block that lifts by itself`() {
+        val display = loaded.copy(integrityBlock = ExamIntegrityFinding(ExamIntegritySignal.EXTERNAL_DISPLAY))
+        val recording = loaded.copy(integrityBlock = ExamIntegrityFinding(ExamIntegritySignal.SCREEN_RECORDING))
+
+        assertTrue(display.integrityBlockMessage!!.contains("Ujian lanjut sendiri"))
+        assertFalse(recording.integrityBlockMessage!!.contains("Ujian lanjut sendiri"))
+        assertNull(loaded.integrityBlockMessage)
+    }
+
+    @Test
+    fun `developer options is offered for a debugging block, but not under an app-switch lock`() {
+        val usb = ExamIntegrityFinding(
+            ExamIntegritySignal.DEBUGGING,
+            detail = "adb",
+            debugSettings = setOf(DebugSetting.USB_DEBUGGING),
+        )
+
+        assertTrue(loaded.copy(integrityBlock = usb).offersDeveloperOptions)
+        assertFalse(loaded.copy(integrityBlock = usb, isAppSwitchLocked = true).offersDeveloperOptions)
+        assertFalse(
+            loaded.copy(integrityBlock = ExamIntegrityFinding(ExamIntegritySignal.EXTERNAL_DISPLAY)).offersDeveloperOptions,
+        )
     }
 }
