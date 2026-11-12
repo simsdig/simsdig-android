@@ -22,7 +22,7 @@ internal object CbtErrors {
 
     const val EXAM_ATTEMPT_NOT_FOUND = "Sesi ujian tidak ditemukan. Coba buka kembali dari daftar ujian."
 
-    /* Terminal refusals (CR-705) are matched by registry code, not status: a 403 can be cameraMode OFF (benign) or E-310035 (ends the attempt). */
+    /* Terminal refusals (CR-705) are matched by registry code, not status: a 403 ends the attempt only as E-310035. */
 
     /** `E-310002` (404): the attempt was deleted (CR-646, CR-650). Never retried; see [isAttemptGone]. */
     const val ATTEMPT_GONE_CODE = "E-310002"
@@ -51,11 +51,6 @@ internal object CbtErrors {
     const val DEVICE_ID_UNAVAILABLE =
         "Ujian tidak bisa dimulai karena aplikasi tidak bisa menyimpan data di HP. Pastikan penyimpanan HP " +
             "tidak penuh lalu coba lagi."
-
-    /** 403 on the camera endpoint: `cameraMode` is OFF. Not shown to the student. */
-    const val CAMERA_CAPTURE_DISABLED = "Fitur kamera pengawasan tidak aktif untuk ujian ini."
-
-    const val AUDIO_CAPTURE_DISABLED = "Mikrofon tidak sedang diaktifkan oleh panitia ujian."
 
     const val INTEGRITY_EMULATOR_CODE = "E-310047"
     const val INTEGRITY_EMULATOR = "Ujian tidak dapat dikerjakan melalui emulator. Gunakan HP Android asli."
@@ -176,35 +171,6 @@ internal object CbtErrors {
         attemptTerminalMessage(code, errorBody, trustBare404 = true) ?: when (code) {
             400 -> ATTEMPT_CLOSED
             403 -> EXAM_ATTEMPT_NOT_FOUND
-            401 -> SESSION_EXPIRED
-            else -> httpErrorWithDetail(code, errorBody)
-        }
-    }
-
-    /** Camera/mic upload failures, even a stray 404, must never end the exam (AND-133). */
-    fun cameraFrameErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
-        // E-310038 (cameraMode OFF) is not on CR-705's list, so it stays benign (AND-133).
-        attemptTerminalMessage(code, errorBody, trustBare404 = false) ?: when (code) {
-            403 -> CAMERA_CAPTURE_DISABLED
-            400, 404 -> EXAM_ATTEMPT_NOT_FOUND
-            401 -> SESSION_EXPIRED
-            else -> httpErrorWithDetail(code, errorBody)
-        }
-    }
-
-    fun microphoneStateErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
-        attemptTerminalMessage(code, errorBody, trustBare404 = false) ?: when (code) {
-            403, 404 -> EXAM_ATTEMPT_NOT_FOUND
-            401 -> SESSION_EXPIRED
-            else -> httpErrorWithDetail(code, errorBody)
-        }
-    }
-
-    fun audioChunkErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
-        // Not terminal: neither the "not unmuted" 403 nor a bare 404 (AND-133).
-        attemptTerminalMessage(code, errorBody, trustBare404 = false) ?: when (code) {
-            403 -> AUDIO_CAPTURE_DISABLED
-            400, 404 -> EXAM_ATTEMPT_NOT_FOUND
             401 -> SESSION_EXPIRED
             else -> httpErrorWithDetail(code, errorBody)
         }

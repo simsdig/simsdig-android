@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.HelpOutline
-import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -77,7 +76,6 @@ import com.android.core.designsystem.theme.Secondary500
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
-import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.ui.components.CbtErrorState
@@ -223,19 +221,8 @@ private fun ExamDetailBody(
             }
         }
 
-        if (exam.cameraMode != ExamCameraMode.OFF || exam.requireLocation || exam.enforceIntegrity) {
+        if (exam.requireLocation || exam.enforceIntegrity) {
             InfoCard(title = "Pengawasan", icon = Icons.Filled.Shield) {
-                if (exam.cameraMode != ExamCameraMode.OFF) {
-                    DetailInfoRow(
-                        icon = Icons.Filled.CameraAlt,
-                        label = "Kamera",
-                        value = if (exam.cameraMode == ExamCameraMode.MANDATORY) {
-                            "Wajib aktif selama ujian"
-                        } else {
-                            "Diaktifkan jika kamu mengizinkan"
-                        },
-                    )
-                }
                 if (exam.requireLocation) {
                     val locationEnabled = rememberLocationEnabledState()
                     if (locationEnabled) {

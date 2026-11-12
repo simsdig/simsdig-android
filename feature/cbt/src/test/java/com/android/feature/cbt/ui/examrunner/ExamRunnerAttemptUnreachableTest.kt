@@ -17,6 +17,7 @@ import com.android.feature.cbt.runnerTest
 import com.android.feature.cbt.settle
 import com.android.feature.cbt.settleAfter
 import com.android.feature.cbt.util.ExamLocation
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -36,7 +37,7 @@ import org.junit.Test
  * `CbtErrors` decides what a refusal *means* and `CbtAttemptGoneErrorsTest` pins that table;
  * `CbtRepositoryImplTest` pins which mapper each endpoint is wired to. This file pins what the
  * runner then does with the answer — because `handleIfAttemptUnreachable` is what cancels
- * `countdownJob`, `micPollJob`, `locationReportJob` and `integrityJob`, blanks `answers` and fires
+ * `countdownJob`, `leaveResendJob`, `locationReportJob` and `integrityJob`, blanks `answers` and fires
  * `AttemptUnreachable`. A regression that only reaches this far still ends a live exam and discards
  * the student's work.
  *
@@ -44,10 +45,11 @@ import org.junit.Test
  * a real error body — not hand-written — so the pairing between the two layers is asserted rather
  * than assumed.
  *
- * "All four jobs untouched" is read as: the mic poll still ticks, the location report still ticks,
- * the integrity monitor still reports, and the autosave debounce still fires. (The countdown is the
- * fourth job and is cancelled on the same line, but with a wall-clock deadline a test scheduler
- * cannot move, its liveness has no observable difference either way.)
+ * "Every job untouched" is read as: the location report still ticks, the integrity monitor still
+ * reports, and the autosave debounce still fires. (The countdown and the leave resend are cancelled
+ * on the same line, but with a wall-clock deadline a test scheduler cannot move, and with no leave
+ * waiting to be resent, their liveness has no observable difference either way.
+ * `ExamRunnerLeaveResendTest` pins the resend on its own.)
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExamRunnerAttemptUnreachableTest {
@@ -66,91 +68,7 @@ class ExamRunnerAttemptUnreachableTest {
     private fun attemptGone(mapper: (Int, String?) -> String) =
         mapper(404, errorBody(CbtErrors.ATTEMPT_GONE_CODE))
 
-    // ---- the mic poll, the loop AND-133 was actually reported against --------------------------
-
-    @Test
-    fun `a bare 404 from the mic poll leaves the exam running`() = harness.runnerTest {
-        repository.micStateAnswer = { Resource.Error(bare404(CbtErrors::microphoneStateErrorMessage)) }
-
-        val vm = loadedRunner()
-
-        assertSurvived(vm)
-    }
-
-    @Test
-    fun `an unreadable 404 body from the mic poll leaves the exam running too`() = harness.runnerTest {
-        repository.micStateAnswer = { attempt ->
-            val body = if (attempt % 2 == 0) UNPARSEABLE_404_BODY else EMPTY_ERRORS_404_BODY
-            Resource.Error(CbtErrors.microphoneStateErrorMessage(404, body))
-        }
-
-        val vm = loadedRunner()
-
-        assertSurvived(vm)
-    }
-
-    @Test
-    fun `an E-310002 from the mic poll ends the attempt and drops the answers`() = harness.runnerTest {
-        repository.micStateAnswer = { Resource.Error(attemptGone(CbtErrors::microphoneStateErrorMessage)) }
-
-        val vm = loadedRunner()
-
-        assertTornDown(vm)
-    }
-
-    // ---- the camera upload ---------------------------------------------------------------------
-
-    @Test
-    fun `a bare 404 from a camera frame leaves the exam running`() = harness.runnerTest {
-        repository.cameraFrameAnswer = { Resource.Error(bare404(CbtErrors::cameraFrameErrorMessage)) }
-
-        val vm = loadedRunner()
-        vm.onCameraFrameCaptured(ByteArray(1))
-        settle()
-
-        assertEquals(1, repository.cameraFrameCalls.size)
-        assertSurvived(vm)
-    }
-
-    @Test
-    fun `an E-310002 from a camera frame ends the attempt and drops the answers`() =
-        harness.runnerTest {
-            repository.cameraFrameAnswer = { Resource.Error(attemptGone(CbtErrors::cameraFrameErrorMessage)) }
-
-            val vm = loadedRunner()
-            vm.onCameraFrameCaptured(ByteArray(1))
-            settle()
-
-            assertTornDown(vm)
-        }
-
-    // ---- the audio upload ----------------------------------------------------------------------
-
-    @Test
-    fun `a bare 404 from an audio chunk leaves the exam running`() = harness.runnerTest {
-        repository.audioChunkAnswer = { Resource.Error(bare404(CbtErrors::audioChunkErrorMessage)) }
-
-        val vm = loadedRunner()
-        vm.onAudioChunkCaptured(ByteArray(1))
-        settle()
-
-        assertEquals(1, repository.audioChunkCalls.size)
-        assertSurvived(vm)
-    }
-
-    @Test
-    fun `an E-310002 from an audio chunk ends the attempt and drops the answers`() =
-        harness.runnerTest {
-            repository.audioChunkAnswer = { Resource.Error(attemptGone(CbtErrors::audioChunkErrorMessage)) }
-
-            val vm = loadedRunner()
-            vm.onAudioChunkCaptured(ByteArray(1))
-            settle()
-
-            assertTornDown(vm)
-        }
-
-    // ---- the location report -------------------------------------------------------------------
+    // ---- the location report, the loop that runs for the whole exam ------------------------------
 
     @Test
     fun `a bare 404 from the location report leaves the exam running`() = harness.runnerTest {
@@ -161,6 +79,19 @@ class ExamRunnerAttemptUnreachableTest {
         assertEquals(1, repository.locationReportCalls.size)
         assertSurvived(vm)
     }
+
+    @Test
+    fun `an unreadable 404 body from the location report leaves the exam running too`() =
+        harness.runnerTest {
+            repository.locationReportAnswer = { attempt ->
+                val body = if (attempt % 2 == 0) UNPARSEABLE_404_BODY else EMPTY_ERRORS_404_BODY
+                Resource.Error(CbtErrors.locationReportErrorMessage(404, body))
+            }
+
+            val vm = loadedRunner()
+
+            assertSurvived(vm)
+        }
 
     @Test
     fun `an E-310002 from the location report ends the attempt and drops the answers`() =
@@ -210,8 +141,8 @@ class ExamRunnerAttemptUnreachableTest {
     @Test
     fun `a lost roster place ends the attempt with its own wording, not the reset one`() =
         harness.runnerTest {
-            val message = CbtErrors.microphoneStateErrorMessage(403, errorBody(CbtErrors.EXAM_GONE_CODE))
-            repository.micStateAnswer = { Resource.Error(message) }
+            val message = CbtErrors.locationReportErrorMessage(403, errorBody(CbtErrors.EXAM_GONE_CODE))
+            repository.locationReportAnswer = { Resource.Error(message) }
 
             val vm = loadedRunner()
             val effect = record(vm.effect).filterIsInstance<ExamRunnerEffect.AttemptUnreachable>().single()
@@ -245,7 +176,7 @@ class ExamRunnerAttemptUnreachableTest {
     @Test
     fun `the exam page the student lands on is told which exam and which status to open`() =
         harness.runnerTest {
-            repository.micStateAnswer = { Resource.Error(attemptGone(CbtErrors::microphoneStateErrorMessage)) }
+            repository.locationReportAnswer = { Resource.Error(attemptGone(CbtErrors::locationReportErrorMessage)) }
 
             val vm = loadedRunner()
             val effect = record(vm.effect).filterIsInstance<ExamRunnerEffect.AttemptUnreachable>().single()
@@ -259,7 +190,7 @@ class ExamRunnerAttemptUnreachableTest {
     @Test
     fun `retry is a no-op once the attempt is unreachable — refetching can only fail the same way`() =
         harness.runnerTest {
-            repository.micStateAnswer = { Resource.Error(attemptGone(CbtErrors::microphoneStateErrorMessage)) }
+            repository.locationReportAnswer = { Resource.Error(attemptGone(CbtErrors::locationReportErrorMessage)) }
 
             val vm = loadedRunner()
             val readsSoFar = repository.attemptCalls.size
@@ -270,17 +201,25 @@ class ExamRunnerAttemptUnreachableTest {
             assertEquals(readsSoFar, repository.attemptCalls.size)
         }
 
+    /** An autosave already in flight when a report finds the attempt gone answers the same way. */
     @Test
     fun `a second terminal refusal does not fire a second routing effect`() = harness.runnerTest {
-        repository.cameraFrameAnswer = { Resource.Error(attemptGone(CbtErrors::cameraFrameErrorMessage)) }
-
         val vm = loadedRunner()
         val effects = record(vm.effect)
-        vm.onCameraFrameCaptured(ByteArray(1))
+        repository.saveInFlight = CompletableDeferred()
+        repository.saveAnswer = { Resource.Error(attemptGone(CbtErrors::saveAnswersErrorMessage)) }
+        repository.integrityViolationAnswer = {
+            Resource.Error(attemptGone(CbtErrors::integrityViolationErrorMessage))
+        }
+
+        vm.selectAnswer("q-1", AnswerResponse.SingleChoice("opt-a"))
+        settleAfter(800)
+        vm.onScreenRecordingDetected()
         settle()
-        vm.onCameraFrameCaptured(ByteArray(1))
+        repository.saveInFlight!!.complete(Unit)
         settle()
 
+        assertEquals(1, repository.saveCalls.size)
         assertEquals(1, effects.filterIsInstance<ExamRunnerEffect.AttemptUnreachable>().size)
     }
 
@@ -358,10 +297,8 @@ class ExamRunnerAttemptUnreachableTest {
         )
         assertFalse(vm.uiState.value.isLocked)
 
-        val micBefore = repository.micStateCalls.size
         val locationBefore = repository.locationReportCalls.size
         settleAfter(300_000)
-        assertTrue("the mic poll must keep ticking", repository.micStateCalls.size > micBefore)
         assertTrue(
             "the location report must keep ticking",
             repository.locationReportCalls.size > locationBefore,
@@ -394,10 +331,8 @@ class ExamRunnerAttemptUnreachableTest {
         assertEquals("exam-1", effect.examId)
         assertTrue(CbtErrors.isAttemptUnreachable(effect.message))
 
-        val micBefore = repository.micStateCalls.size
         val locationBefore = repository.locationReportCalls.size
         settleAfter(600_000)
-        assertEquals("the mic poll must have stopped", micBefore, repository.micStateCalls.size)
         assertEquals(
             "the location report must have stopped",
             locationBefore,

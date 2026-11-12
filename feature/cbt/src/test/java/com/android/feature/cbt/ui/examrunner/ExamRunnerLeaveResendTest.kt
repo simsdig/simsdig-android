@@ -1,0 +1,177 @@
+package com.android.feature.cbt.ui.examrunner
+
+import com.android.core.common.Resource
+import com.android.feature.cbt.ExamRunnerHarness
+import com.android.feature.cbt.appSwitchResult
+import com.android.feature.cbt.data.repository.CbtErrors
+import com.android.feature.cbt.domain.model.DebugSetting
+import com.android.feature.cbt.domain.model.ExamIntegrityFinding
+import com.android.feature.cbt.domain.model.ExamIntegritySignal
+import com.android.feature.cbt.errorBody
+import com.android.feature.cbt.examDetail
+import com.android.feature.cbt.runnerTest
+import com.android.feature.cbt.settle
+import com.android.feature.cbt.settleAfter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * The periodic resend of a leave that failed to send (SG-480).
+ *
+ * A student who leaves the app offline, comes back and then answers nothing has no return and no
+ * saved answer left to carry the leave, so the proctor would never see it. The runner resends it on
+ * a fixed 30-second tick while the attempt is live, and never once the attempt is over or gone.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ExamRunnerLeaveResendTest {
+
+    private val harness = ExamRunnerHarness()
+    private val repository = harness.repository
+
+    private var online = false
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(StandardTestDispatcher())
+        repository.appSwitchAnswer = {
+            if (online) Resource.Success(appSwitchResult())
+            else Resource.Error(CbtErrors.CONNECTION_ERROR, isOffline = true)
+        }
+    }
+
+    @After
+    fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `a leave that failed to send is resent within thirty seconds without an answer being saved`() =
+        harness.runnerTest {
+            val vm = loadedRunner()
+            leaveWhileOffline(vm)
+            online = true
+
+            settleAfter(29_999)
+            assertEquals("nothing goes out before the interval", 2, repository.appSwitchCalls.size)
+
+            settleAfter(1)
+            assertEquals(3, repository.appSwitchCalls.size)
+            assertEquals("the resend carries the leave's own id", 1, repository.appSwitchReportIds.distinct().size)
+            assertEquals(1, vm.uiState.value.appSwitchCount)
+            assertTrue("no saved answer carried it", repository.saveCalls.isEmpty())
+        }
+
+    @Test
+    fun `a leave still unsent is tried again on every tick until it gets through, then never again`() =
+        harness.runnerTest {
+            val vm = loadedRunner()
+            leaveWhileOffline(vm)
+
+            settleAfter(30_000)
+            assertEquals(3, repository.appSwitchCalls.size)
+            settleAfter(30_000)
+            assertEquals(4, repository.appSwitchCalls.size)
+
+            online = true
+            settleAfter(30_000)
+            assertEquals(5, repository.appSwitchCalls.size)
+
+            settleAfter(120_000)
+            assertEquals("a leave that got through is not sent again", 5, repository.appSwitchCalls.size)
+            assertEquals(1, repository.appSwitchReportIds.distinct().size)
+            assertEquals(1, vm.uiState.value.appSwitchCount)
+        }
+
+    @Test
+    fun `a live exam with no leave waiting sends nothing on its own`() = harness.runnerTest {
+        loadedRunner()
+
+        settleAfter(600_000)
+
+        assertTrue(repository.appSwitchCalls.isEmpty())
+    }
+
+    @Test
+    fun `no leave is resent once the exam is handed in`() = harness.runnerTest {
+        val vm = loadedRunner()
+        leaveWhileOffline(vm)
+
+        vm.submit()
+        settle()
+        assertTrue(vm.uiState.value.isSubmitted)
+        online = true
+        settleAfter(120_000)
+
+        assertEquals(2, repository.appSwitchCalls.size)
+    }
+
+    @Test
+    fun `no leave is resent once the attempt is gone`() = harness.runnerTest {
+        repository.integrityViolationAnswer = {
+            Resource.Error(CbtErrors.integrityViolationErrorMessage(404, errorBody(CbtErrors.ATTEMPT_GONE_CODE)))
+        }
+        val vm = loadedRunner()
+        leaveWhileOffline(vm)
+
+        vm.onScreenRecordingDetected()
+        settle()
+        assertTrue(vm.uiState.value.attemptUnreachable)
+        online = true
+        settleAfter(120_000)
+
+        assertEquals(2, repository.appSwitchCalls.size)
+    }
+
+    @Test
+    fun `the resend stops at an integrity block and starts again once the block lifts`() = harness.runnerTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+        val vm = loadedRunner()
+        leaveWhileOffline(vm)
+
+        harness.integritySignals.tryEmit(listOf(usbDebugging()))
+        settle()
+        assertTrue(vm.uiState.value.isLocked)
+        online = true
+        settleAfter(120_000)
+        assertEquals("nothing is resent while answering is stopped", 2, repository.appSwitchCalls.size)
+
+        harness.integritySignals.tryEmit(emptyList())
+        settle()
+        assertFalse(vm.uiState.value.isLocked)
+        assertEquals(2, repository.appSwitchCalls.size)
+
+        settleAfter(30_000)
+        assertEquals(3, repository.appSwitchCalls.size)
+        assertEquals(1, vm.uiState.value.appSwitchCount)
+    }
+
+    private fun TestScope.loadedRunner(): ExamRunnerViewModel {
+        val vm = harness.started()
+        settle()
+        return vm
+    }
+
+    /** The leave and the resend on return both go out offline, so one leave waits unsent. */
+    private fun TestScope.leaveWhileOffline(vm: ExamRunnerViewModel) {
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+        settle()
+        assertEquals(2, repository.appSwitchCalls.size)
+        assertEquals(0, vm.uiState.value.appSwitchCount)
+    }
+
+    private fun usbDebugging() = ExamIntegrityFinding(
+        ExamIntegritySignal.DEBUGGING,
+        detail = DebugSetting.USB_DEBUGGING.key,
+        debugSettings = setOf(DebugSetting.USB_DEBUGGING),
+    )
+}

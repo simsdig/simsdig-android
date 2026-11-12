@@ -7,7 +7,6 @@ import com.android.feature.cbt.ExamRunnerHarness
 import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamAttemptSubmitResult
-import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.examAttemptDetail
 import com.android.feature.cbt.examDetail
@@ -18,6 +17,7 @@ import com.android.feature.cbt.runnerTest
 import com.android.feature.cbt.settle
 import com.android.feature.cbt.settleAfter
 import com.android.feature.cbt.submitResult
+import com.android.feature.cbt.util.ExamLocation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,8 +38,8 @@ import java.time.LocalDateTime
  * Loading an attempt, seeding its answers, autosaving them and handing them in.
  *
  * Every test here runs through `harness.runnerTest`, not `runTest`, and none of them calls
- * `advanceUntilIdle()`. A successfully loaded IN_PROGRESS attempt starts a 5-second mic poll and a
- * 5-minute location report, both `while (isActive)` inside `viewModelScope` — a scope `runTest`
+ * `advanceUntilIdle()`. A successfully loaded IN_PROGRESS attempt starts a 30-second leave resend and
+ * a 5-minute location report, both `while (isActive)` inside `viewModelScope` — a scope `runTest`
  * does not own but whose delays land on the scheduler it drains at the end. Draining a loop that
  * reschedules itself never finishes.
  *
@@ -192,11 +192,12 @@ class ExamRunnerViewModelTest {
 
     /**
      * A read-only attempt is checked at the top of each loop rather than only when it starts, so a
-     * resumed SUBMITTED attempt polls nothing at all — not even the one tick a default would cost.
+     * resumed SUBMITTED attempt reports nothing at all — not even the one tick a default would cost.
      */
     @Test
-    fun `a read-only attempt polls the microphone and the location exactly zero times`() =
+    fun `a read-only attempt reports its location exactly zero times`() =
         harness.runnerTest {
+            harness.locationAnswer = { ExamLocation(latitude = -0.5, longitude = 117.1) }
             repository.attemptAnswer = {
                 Resource.Success(examAttemptDetail(status = ExamAttemptStatus.GRADED))
             }
@@ -205,23 +206,8 @@ class ExamRunnerViewModelTest {
             settle()
             settleAfter(600_000)
 
-            assertTrue(repository.micStateCalls.isEmpty())
             assertTrue(repository.locationReportCalls.isEmpty())
-        }
-
-    @Test
-    fun `an IN_PROGRESS attempt polls the microphone straight away and again every five seconds`() =
-        harness.runnerTest {
-            repository.micStateAnswer = { Resource.Success(true) }
-
-            val vm = harness.started()
-            settle()
-
-            assertEquals(1, repository.micStateCalls.size)
-            assertTrue(vm.uiState.value.micUnmuted)
-
-            settleAfter(5_000)
-            assertEquals(2, repository.micStateCalls.size)
+            assertTrue(repository.appSwitchCalls.isEmpty())
         }
 
     @Test
@@ -252,7 +238,6 @@ class ExamRunnerViewModelTest {
             repository.examDetailAnswer = {
                 Resource.Success(
                     examDetail(
-                        cameraMode = ExamCameraMode.MANDATORY,
                         enforceIntegrity = true,
                         appSwitchLimit = 5,
                         displayStatus = ExamDisplayStatus.ONGOING,
@@ -263,14 +248,13 @@ class ExamRunnerViewModelTest {
             val vm = harness.started()
             settle()
 
-            assertEquals(ExamCameraMode.MANDATORY, vm.uiState.value.cameraMode)
             assertTrue(vm.uiState.value.enforceIntegrity)
             assertEquals(5, vm.uiState.value.appSwitchLimit)
         }
 
     /**
-     * A failed settings fetch fails *open*: capture stays off and the lockdown stays disengaged,
-     * rather than blocking the exam. The app-switch counting that actually enforces the limit is
+     * A failed settings fetch fails *open*: the lockdown stays disengaged, rather than blocking the
+     * exam. The app-switch counting that actually enforces the limit is
      * server-side and unaffected either way.
      */
     @Test
@@ -281,7 +265,6 @@ class ExamRunnerViewModelTest {
             val vm = harness.started()
             settle()
 
-            assertEquals(ExamCameraMode.OFF, vm.uiState.value.cameraMode)
             assertFalse(vm.uiState.value.enforceIntegrity)
             assertEquals(0, vm.uiState.value.appSwitchLimit)
             assertNull("a settings failure is not the attempt's error", vm.uiState.value.error)
@@ -584,6 +567,7 @@ class ExamRunnerViewModelTest {
 
     @Test
     fun `a successful hand-in navigates to the result and stops every loop`() = harness.runnerTest {
+        harness.locationAnswer = { ExamLocation(latitude = -0.5, longitude = 117.1) }
         val vm = threeQuestionRunner()
         val effects = record(vm.effect)
 
@@ -597,9 +581,9 @@ class ExamRunnerViewModelTest {
         assertTrue(vm.uiState.value.isSubmitted)
         assertFalse(vm.uiState.value.isSubmitting)
 
-        val pollsSoFar = repository.micStateCalls.size
+        val reportsSoFar = repository.locationReportCalls.size
         settleAfter(600_000)
-        assertEquals(pollsSoFar, repository.micStateCalls.size)
+        assertEquals(reportsSoFar, repository.locationReportCalls.size)
     }
 
     /**

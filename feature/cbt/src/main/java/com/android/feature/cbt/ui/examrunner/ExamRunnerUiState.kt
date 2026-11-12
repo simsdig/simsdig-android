@@ -3,7 +3,6 @@ package com.android.feature.cbt.ui.examrunner
 import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.assessment.integrity.LockTaskTier
 import com.android.core.question.model.AnswerResponse
-import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.core.question.model.Question
@@ -32,9 +31,7 @@ data class ExamRunnerUiState(
     val appSwitchCount: Int = 0,
     val isAppSwitchLocked: Boolean = false,
     val attemptUnreachable: Boolean = false,
-    val cameraMode: ExamCameraMode = ExamCameraMode.OFF,
     val displayStatus: ExamDisplayStatus = ExamDisplayStatus.ONGOING,
-    val micUnmuted: Boolean = false,
     /** Defaults false so only an explicit server flag locks the exam down (AND-59). */
     val enforceIntegrity: Boolean = false,
     val appSwitchLimit: Int = 0,

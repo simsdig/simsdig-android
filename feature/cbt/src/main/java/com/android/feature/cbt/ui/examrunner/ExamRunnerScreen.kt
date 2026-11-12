@@ -42,12 +42,9 @@ import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.navigation.CbtRoutes
 import com.android.feature.cbt.ui.components.openDeveloperOptions
 import com.android.feature.cbt.ui.components.permission.LocationPermissionRequest
-import com.android.feature.cbt.ui.examrunner.capture.ExamAudioCapture
-import com.android.feature.cbt.ui.examrunner.capture.ExamCameraCapture
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 import java.util.function.Consumer
@@ -94,7 +91,6 @@ fun ExamRunnerScreen(
         }
 
         // Lockdown only while an attempt is being sat, and only if enforceIntegrity (AND-59). Release it the instant answering ends, not when the server answers.
-        val examActive = !uiState.isLoading && uiState.error == null && !uiState.isLocked
         val integrityActive = uiState.integrityActive
         AssessmentLockdownEffect(
             active = integrityActive,
@@ -121,17 +117,6 @@ fun ExamRunnerScreen(
                 }
             }
         }
-
-        // Headless capture (AND-52). Mic is gated by the committee's unmute toggle, not by cameraMode.
-        ExamCameraCapture(
-            active = examActive && uiState.cameraMode != ExamCameraMode.OFF,
-            onFrameCaptured = viewModel::onCameraFrameCaptured,
-        )
-        ExamAudioCapture(
-            active = examActive,
-            micUnmuted = uiState.micUnmuted,
-            onChunkCaptured = viewModel::onAudioChunkCaptured,
-        )
 
         // The runner is the only foreground screen, so ON_STOP means the student left the app (AND-51).
         // ON_START closes the one-violation-per-leave window (AND-59).

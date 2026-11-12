@@ -24,7 +24,6 @@ import com.android.feature.cbt.examAttemptDto
 import com.android.feature.cbt.examDetailDto
 import com.android.feature.cbt.examMeItemDto
 import com.android.feature.cbt.integrityViolationResultDto
-import com.android.feature.cbt.microphoneStateDto
 import com.android.feature.cbt.pinSchoolTimeZone
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -50,13 +49,13 @@ import java.util.TimeZone
  *
  * `CbtErrors.attemptTerminalMessage(code, errorBody, trustBare404)` is the whole fix, and
  * `CbtAttemptGoneErrorsTest` already pins that table exhaustively. What it cannot see is which
- * mapper `CbtRepositoryImpl` hands each endpoint — that pairing is nine hand-written references,
- * and one copy-pasted `examAttemptErrorMessage` in the 5-second mic poll restores the regression
- * with every existing test still green. So every assertion below goes through the repository and
+ * mapper `CbtRepositoryImpl` hands each endpoint — that pairing is six hand-written references,
+ * and one copy-pasted `examAttemptErrorMessage` in the 5-minute location report restores the
+ * regression with every existing test still green. So every assertion below goes through the repository and
  * reads the message a real `Response.error(...)` produces.
  *
  * The other half is the retry policy. `retryWithBackoff` catches `IOException` and nothing else, so
- * an unsuccessful `Response` is one call and not three; and eight of the twelve endpoints must not
+ * an unsuccessful `Response` is one call and not three; and five of the nine endpoints must not
  * be wrapped in it at all, because each one either mutates state, appends a row, or is superseded
  * by its own next tick.
  */
@@ -113,22 +112,16 @@ class CbtRepositoryImplTest {
     }
 
     /**
-     * The five the runner fires and forgets. This is the regression itself: before AND-133 a stray
-     * 404 from the 5-second mic poll ended a live exam a second after the questions rendered.
+     * The two the runner fires and forgets. This is the regression itself: before AND-133 a stray
+     * 404 from a proctoring call ended a live exam a second after the questions rendered.
      */
     @Test
     fun `a bare 404 never ends the attempt on a fire-and-forget proctoring call`() = runTest {
         listOf(BARE_404_BODY, UNPARSEABLE_404_BODY, EMPTY_ERRORS_404_BODY).forEach { body ->
-            coEvery { api.getMicrophoneState(any()) } returns httpError(404, body)
-            coEvery { api.uploadCameraFrame(any(), any()) } returns httpError(404, body)
-            coEvery { api.uploadAudioChunk(any(), any()) } returns httpError(404, body)
             coEvery { api.reportExamLocation(any(), any()) } returns httpError(404, body)
             coEvery { api.reportIntegrityViolation(any(), any()) } returns httpError(404, body)
 
             val messages = listOf(
-                repository.getMicrophoneState("attempt-1").errorMessage(),
-                repository.uploadCameraFrame("attempt-1", ByteArray(1)).errorMessage(),
-                repository.uploadAudioChunk("attempt-1", ByteArray(1)).errorMessage(),
                 repository.reportExamLocation("attempt-1", -0.5, 117.1).errorMessage(),
                 repository.reportIntegrityViolation("attempt-1", "SCREEN_RECORDING").errorMessage(),
             )
@@ -140,9 +133,9 @@ class CbtRepositoryImplTest {
         }
     }
 
-    /** The same five, with the registry code that *is* authoritative — the attempt really is gone. */
+    /** The same calls, with the registry code that *is* authoritative — the attempt really is gone. */
     @Test
-    fun `an explicit E-310002 ends the attempt on every one of the nine attempt endpoints`() = runTest {
+    fun `an explicit E-310002 ends the attempt on every one of the six attempt endpoints`() = runTest {
         val body = errorBody(CbtErrors.ATTEMPT_GONE_CODE)
         val gone = stamped(CbtErrors.ATTEMPT_GONE, CbtErrors.ATTEMPT_GONE_CODE)
 
@@ -150,9 +143,6 @@ class CbtRepositoryImplTest {
         coEvery { api.saveExamAnswers(any(), any()) } returns httpError(404, body)
         coEvery { api.submitExamAttempt(any()) } returns httpError(404, body)
         coEvery { api.reportAppSwitch(any(), any()) } returns httpError(404, body)
-        coEvery { api.getMicrophoneState(any()) } returns httpError(404, body)
-        coEvery { api.uploadCameraFrame(any(), any()) } returns httpError(404, body)
-        coEvery { api.uploadAudioChunk(any(), any()) } returns httpError(404, body)
         coEvery { api.reportExamLocation(any(), any()) } returns httpError(404, body)
         coEvery { api.reportIntegrityViolation(any(), any()) } returns httpError(404, body)
 
@@ -161,9 +151,6 @@ class CbtRepositoryImplTest {
             "autosave" to repository.saveExamAnswers("attempt-1", oneAnswer()).errorMessage(),
             "submit" to repository.submitExamAttempt("attempt-1").errorMessage(),
             "app-switch" to repository.reportAppSwitch("attempt-1", "report-1").errorMessage(),
-            "mic" to repository.getMicrophoneState("attempt-1").errorMessage(),
-            "camera" to repository.uploadCameraFrame("attempt-1", ByteArray(1)).errorMessage(),
-            "audio" to repository.uploadAudioChunk("attempt-1", ByteArray(1)).errorMessage(),
             "location" to repository.reportExamLocation("attempt-1", -0.5, 117.1).errorMessage(),
             "integrity" to repository.reportIntegrityViolation("attempt-1", "ROOT").errorMessage(),
         )
@@ -172,23 +159,6 @@ class CbtRepositoryImplTest {
             assertEquals(name, gone, message)
             assertTrue(name, CbtErrors.isAttemptUnreachable(message))
         }
-    }
-
-    @Test
-    fun `a camera-off 403 is the benign signal, not the terminal one`() = runTest {
-        coEvery { api.uploadCameraFrame(any(), any()) } returns httpError(403, errorBody("E-310038"))
-
-        val message = repository.uploadCameraFrame("attempt-1", ByteArray(1)).errorMessage()
-
-        assertEquals(stamped(CbtErrors.CAMERA_CAPTURE_DISABLED, "E-310038"), message)
-        assertFalse(CbtErrors.isAttemptUnreachable(message))
-    }
-
-    @Test
-    fun `a muted 403 on the audio upload is the benign signal too`() = runTest {
-        coEvery { api.uploadAudioChunk(any(), any()) } returns httpError(403, BARE_404_BODY)
-
-        assertEquals(CbtErrors.AUDIO_CAPTURE_DISABLED, repository.uploadAudioChunk("a", ByteArray(1)).errorMessage())
     }
 
     @Test
@@ -343,37 +313,28 @@ class CbtRepositoryImplTest {
     }
 
     /**
-     * The eight that must reach the API exactly once. Each has its own reason — a mutating POST
+     * The five that must reach the API exactly once. Each has its own reason — a mutating POST
      * must not be blindly re-sent, a counter or an evidence row must not be double-written, and a
-     * stale frame or position resent late is worse than the next tick's fresh one — but the
-     * assertion is the same for all of them, so they are pinned as one table.
+     * stale position resent late is worse than the next tick's fresh one — but the assertion is
+     * the same for all of them, so they are pinned as one table.
      */
     @Test
-    fun `the eight non-retrying calls reach the API exactly once, even on an IOException`() = runTest {
+    fun `the five non-retrying calls reach the API exactly once, even on an IOException`() = runTest {
         coEvery { api.startExamAttempt(any(), any()) } throws IOException("offline")
         coEvery { api.submitExamAttempt(any()) } throws IOException("offline")
         coEvery { api.reportAppSwitch(any(), any()) } throws IOException("offline")
-        coEvery { api.uploadCameraFrame(any(), any()) } throws IOException("offline")
-        coEvery { api.getMicrophoneState(any()) } throws IOException("offline")
-        coEvery { api.uploadAudioChunk(any(), any()) } throws IOException("offline")
         coEvery { api.reportExamLocation(any(), any()) } throws IOException("offline")
         coEvery { api.reportIntegrityViolation(any(), any()) } throws IOException("offline")
 
         startAttempt()
         repository.submitExamAttempt("attempt-1")
         repository.reportAppSwitch("attempt-1", "report-1")
-        repository.uploadCameraFrame("attempt-1", ByteArray(1))
-        repository.getMicrophoneState("attempt-1")
-        repository.uploadAudioChunk("attempt-1", ByteArray(1))
         repository.reportExamLocation("attempt-1", -0.5, 117.1)
         repository.reportIntegrityViolation("attempt-1", "ROOT")
 
         coVerify(exactly = 1) { api.startExamAttempt(any(), any()) }
         coVerify(exactly = 1) { api.submitExamAttempt(any()) }
         coVerify(exactly = 1) { api.reportAppSwitch(any(), any()) }
-        coVerify(exactly = 1) { api.uploadCameraFrame(any(), any()) }
-        coVerify(exactly = 1) { api.getMicrophoneState(any()) }
-        coVerify(exactly = 1) { api.uploadAudioChunk(any(), any()) }
         coVerify(exactly = 1) { api.reportExamLocation(any(), any()) }
         coVerify(exactly = 1) { api.reportIntegrityViolation(any(), any()) }
     }
@@ -463,47 +424,47 @@ class CbtRepositoryImplTest {
     /**
      * The cached roster is the one place the app keeps an attempt id across screens, so a terminal
      * refusal from any attempt-scoped call has to drop it — the id can only lead back into the same
-     * refusal. Keyed on the *mapped message*, not the status: the capture endpoints answer a routine
-     * "not enabled" with 403, and throwing the cache away every fifteen seconds of a camera-off exam
-     * would leave it doing nothing at all.
+     * refusal. Keyed on the *mapped message*, not the status: a report answered with a 403 or a bare
+     * 404 has not ended the attempt, and throwing the cache away on every such tick would leave it
+     * doing nothing at all.
      */
     @Test
     fun `an E-310002 from an attempt call throws the roster cache away`() = runTest {
         coEvery { api.getMyExams(any(), any()) } returns
             Response.success(CbtListResponse(success = true, result = listOf(examMeItemDto())))
-        coEvery { api.getMicrophoneState(any()) } returns
+        coEvery { api.reportExamLocation(any(), any()) } returns
             httpError(404, errorBody(CbtErrors.ATTEMPT_GONE_CODE))
 
         repository.getMyExams()
-        repository.getMicrophoneState("attempt-1")
+        repository.reportExamLocation("attempt-1", -0.5, 117.1)
         repository.getMyExams()
 
         coVerify(exactly = 2) { api.getMyExams(any(), any()) }
     }
 
     @Test
-    fun `a camera-off 403 leaves the roster cache alone`() = runTest {
+    fun `a 403 with no terminal code from a report leaves the roster cache alone`() = runTest {
         coEvery { api.getMyExams(any(), any()) } returns
             Response.success(CbtListResponse(success = true, result = listOf(examMeItemDto())))
-        coEvery { api.uploadCameraFrame(any(), any()) } returns httpError(403, errorBody("E-310038"))
+        coEvery { api.reportIntegrityViolation(any(), any()) } returns httpError(403, BARE_404_BODY)
 
         repository.getMyExams()
-        repository.uploadCameraFrame("attempt-1", ByteArray(1))
+        repository.reportIntegrityViolation("attempt-1", "ROOT")
         repository.getMyExams()
 
         coVerify(exactly = 1) { api.getMyExams(any(), any()) }
     }
 
     @Test
-    fun `a bare 404 from the mic poll leaves the roster cache alone too`() = runTest {
+    fun `a bare 404 from the location report leaves the roster cache alone too`() = runTest {
         // The other half of AND-133: not only must the runner survive it, the cached attempt id it
         // is still holding must survive it as well.
         coEvery { api.getMyExams(any(), any()) } returns
             Response.success(CbtListResponse(success = true, result = listOf(examMeItemDto())))
-        coEvery { api.getMicrophoneState(any()) } returns httpError(404, BARE_404_BODY)
+        coEvery { api.reportExamLocation(any(), any()) } returns httpError(404, BARE_404_BODY)
 
         repository.getMyExams()
-        repository.getMicrophoneState("attempt-1")
+        repository.reportExamLocation("attempt-1", -0.5, 117.1)
         repository.getMyExams()
 
         coVerify(exactly = 1) { api.getMyExams(any(), any()) }
@@ -673,18 +634,15 @@ class CbtRepositoryImplTest {
     // ---- the happy paths, so the mappers are actually exercised through the repository ---------
 
     @Test
-    fun `a roster, an exam, an attempt, a mic state and a violation all come back mapped`() = runTest {
+    fun `a roster, an exam, an attempt and a violation all come back mapped`() = runTest {
         coEvery { api.getMyExams(any(), any()) } returns Response.success(
             CbtListResponse(success = true, result = listOf(examMeItemDto(id = "exam-9"))),
         )
         coEvery { api.getExamDetail(any()) } returns Response.success(
-            CbtObjectResponse(success = true, result = examDetailDto(id = "exam-9", cameraMode = "MANDATORY")),
+            CbtObjectResponse(success = true, result = examDetailDto(id = "exam-9", requiresPasscode = true)),
         )
         coEvery { api.getExamAttempt(any()) } returns Response.success(
             CbtObjectResponse(success = true, result = examAttemptDetailDto(appSwitchCount = 2)),
-        )
-        coEvery { api.getMicrophoneState(any()) } returns Response.success(
-            CbtObjectResponse(success = true, result = microphoneStateDto(unmuted = true)),
         )
         coEvery { api.reportIntegrityViolation(any(), any()) } returns Response.success(
             CbtObjectResponse(success = true, result = integrityViolationResultDto(violationCount = 4)),
@@ -692,16 +650,15 @@ class CbtRepositoryImplTest {
         coEvery { api.reportAppSwitch(any(), any()) } returns Response.success(
             CbtObjectResponse(success = true, result = appSwitchResultDto(appSwitchCount = 3, locked = true)),
         )
-        coEvery { api.uploadCameraFrame(any(), any()) } returns Response.success(Unit)
         coEvery { api.reportExamLocation(any(), any()) } returns Response.success(Unit)
 
         assertEquals(listOf("exam-9"), (repository.getMyExams().data)!!.map { it.id })
-        assertEquals("exam-9", repository.getExamDetail("exam-9").data!!.id)
+        val detail = repository.getExamDetail("exam-9").data!!
+        assertEquals("exam-9", detail.id)
+        assertTrue(detail.requiresPasscode)
         assertEquals(2, repository.getExamAttempt("attempt-1").data!!.appSwitchCount)
-        assertEquals(true, repository.getMicrophoneState("attempt-1").data)
         assertEquals(4, repository.reportIntegrityViolation("attempt-1", "ROOT").data!!.violationCount)
         assertEquals(true, repository.reportAppSwitch("attempt-1", "report-1").data!!.locked)
-        assertTrue(repository.uploadCameraFrame("attempt-1", ByteArray(1)) is Resource.Success)
         assertTrue(repository.reportExamLocation("attempt-1", -0.5, 117.1) is Resource.Success)
     }
 
@@ -722,14 +679,11 @@ class CbtRepositoryImplTest {
         coEvery { api.saveExamAnswers(any(), any()) } throws failure
         coEvery { api.submitExamAttempt(any()) } throws failure
         coEvery { api.reportAppSwitch(any(), any()) } throws failure
-        coEvery { api.uploadCameraFrame(any(), any()) } throws failure
-        coEvery { api.getMicrophoneState(any()) } throws failure
-        coEvery { api.uploadAudioChunk(any(), any()) } throws failure
         coEvery { api.reportExamLocation(any(), any()) } throws failure
         coEvery { api.reportIntegrityViolation(any(), any()) } throws failure
     }
 
-    /** All twelve endpoints, once each — the tail every one of them shares. */
+    /** All nine endpoints, once each — the tail every one of them shares. */
     private suspend fun everyCall(): Map<String, Resource<*>> = mapOf(
         "getMyExams" to repository.getMyExams(),
         "getExamDetail" to repository.getExamDetail("exam-1"),
@@ -738,9 +692,6 @@ class CbtRepositoryImplTest {
         "saveExamAnswers" to repository.saveExamAnswers("attempt-1", oneAnswer()),
         "submitExamAttempt" to repository.submitExamAttempt("attempt-1"),
         "reportAppSwitch" to repository.reportAppSwitch("attempt-1", "report-1"),
-        "uploadCameraFrame" to repository.uploadCameraFrame("attempt-1", ByteArray(1)),
-        "getMicrophoneState" to repository.getMicrophoneState("attempt-1"),
-        "uploadAudioChunk" to repository.uploadAudioChunk("attempt-1", ByteArray(1)),
         "reportExamLocation" to repository.reportExamLocation("attempt-1", -0.5, 117.1),
         "reportIntegrityViolation" to repository.reportIntegrityViolation("attempt-1", "ROOT"),
     )

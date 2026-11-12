@@ -36,12 +36,6 @@ interface CbtRepository {
     /** [reportId] is made once per leave and sent again on its retry, which Core then counts once (SG-307). */
     suspend fun reportAppSwitch(attemptId: String, reportId: String): Resource<ExamAppSwitchResult>
 
-    suspend fun uploadCameraFrame(attemptId: String, jpegBytes: ByteArray): Resource<Unit>
-
-    suspend fun getMicrophoneState(attemptId: String): Resource<Boolean>
-
-    suspend fun uploadAudioChunk(attemptId: String, webmBytes: ByteArray): Resource<Unit>
-
     suspend fun reportExamLocation(attemptId: String, latitude: Double, longitude: Double): Resource<Unit>
 
     suspend fun reportIntegrityViolation(

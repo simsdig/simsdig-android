@@ -12,7 +12,7 @@ import org.junit.Test
  * expected to stop rather than retry any of them.
  *
  * The recognition is by registry code, not status: 403 is shared by a refusal that ends the attempt
- * (`E-310035`) and one the capture loop is meant to shrug off (`E-310038`, camera off).
+ * (`E-310035`) and the plain "not found" a fire-and-forget report is meant to shrug off.
  */
 class CbtAttemptGoneErrorsTest {
 
@@ -38,12 +38,9 @@ class CbtAttemptGoneErrorsTest {
         "app-switch" to CbtErrors::appSwitchErrorMessage,
     )
 
-    /** The five proctoring calls the runner fires and forgets. A failure here must never interrupt
-     *  the exam (AND-52/AND-53 DoD), so only an explicit registry code may end the attempt. */
+    /** The two proctoring reports the runner fires and forgets. A failure here must never interrupt
+     *  the exam (AND-53 DoD), so only an explicit registry code may end the attempt. */
     private val fireAndForgetMappers: List<Pair<String, (Int, String?) -> String>> = listOf(
-        "camera" to CbtErrors::cameraFrameErrorMessage,
-        "mic" to CbtErrors::microphoneStateErrorMessage,
-        "audio" to CbtErrors::audioChunkErrorMessage,
         "location" to CbtErrors::locationReportErrorMessage,
         "integrity-violation" to CbtErrors::integrityViolationErrorMessage,
     )
@@ -85,17 +82,14 @@ class CbtAttemptGoneErrorsTest {
     }
 
     @Test
-    fun `a benign capture 403 is not terminal`() {
-        // E-310038 (cameraMode OFF) and the audio mute-state 403 share their status with E-310035
-        // but carry no terminal code, so they must fall through to the "capture disabled" branch —
-        // otherwise every camera-off exam would end itself on the first frame upload.
-        val cameraOff = CbtErrors.cameraFrameErrorMessage(403, body("E-310038"))
-        assertEquals(stamped(CbtErrors.CAMERA_CAPTURE_DISABLED, "E-310038"), cameraOff)
-        assertFalse(CbtErrors.isAttemptUnreachable(cameraOff))
-
-        val audioMuted = CbtErrors.audioChunkErrorMessage(403, body("E-310039"))
-        assertEquals(stamped(CbtErrors.AUDIO_CAPTURE_DISABLED, "E-310039"), audioMuted)
-        assertFalse(CbtErrors.isAttemptUnreachable(audioMuted))
+    fun `a 403 that names no terminal code does not end the attempt from a report`() {
+        // A 403 shares its status with E-310035, so without that code it must fall through to the
+        // report's own branch and let the next tick carry on.
+        fireAndForgetMappers.forEach { (name, mapper) ->
+            val message = mapper(403, null)
+            assertEquals(name, CbtErrors.EXAM_ATTEMPT_NOT_FOUND, message)
+            assertFalse(name, CbtErrors.isAttemptUnreachable(message))
+        }
     }
 
     @Test
@@ -124,10 +118,10 @@ class CbtAttemptGoneErrorsTest {
 
     @Test
     fun `a 404 with no error body does not end the attempt from a proctoring call`() {
-        // AND-133: attemptTerminalMessage is shared by all nine mappers, so the bare-404 fallback
-        // was ending live exams — and wiping the local answers — over a route missing from the
-        // deployment or an nginx 404 on the 5s mic poll. Without a registry code naming the reset,
-        // these five have to fall through to their own branch and let the next tick carry on.
+        // AND-133: attemptTerminalMessage is shared by every attempt mapper, so the bare-404 fallback
+        // could end a live exam — and wipe the local answers — over a route missing from the
+        // deployment. Without a registry code naming the reset, these two have to fall through to
+        // their own branch and let the next tick carry on.
         fireAndForgetMappers.forEach { (name, mapper) ->
             listOf(null, "not json", "").forEach { errorBody ->
                 val message = mapper(404, errorBody)

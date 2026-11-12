@@ -26,7 +26,6 @@ import com.android.feature.cbt.data.remote.dto.ExamAttemptSummaryDto
 import com.android.feature.cbt.data.remote.dto.ExamDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamIntegrityViolationResultDto
 import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
-import com.android.feature.cbt.data.remote.dto.ExamMicrophoneStateDto
 import com.android.feature.cbt.data.remote.dto.ExamOwnerDto
 import com.android.feature.cbt.data.remote.dto.ExamSubjectDto
 import com.android.feature.cbt.data.repository.CbtErrors
@@ -37,7 +36,6 @@ import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamAttemptSubmitResult
 import com.android.feature.cbt.domain.model.ExamAttemptSummary
-import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
@@ -45,14 +43,11 @@ import com.android.feature.cbt.domain.model.ExamIntegrityViolationResult
 import com.android.feature.cbt.domain.repository.CbtRepository
 import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
-import com.android.feature.cbt.domain.usecase.GetMicrophoneStateUseCase
 import com.android.feature.cbt.domain.usecase.ReportAppSwitchUseCase
 import com.android.feature.cbt.domain.usecase.ReportExamLocationUseCase
 import com.android.feature.cbt.domain.usecase.ReportIntegrityViolationUseCase
 import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
-import com.android.feature.cbt.domain.usecase.UploadAudioChunkUseCase
-import com.android.feature.cbt.domain.usecase.UploadCameraFrameUseCase
 import com.android.feature.cbt.ui.examrunner.ExamRunnerViewModel
 import com.android.feature.cbt.util.DeviceIntegrityChecker
 import com.android.feature.cbt.util.ExamLocation
@@ -105,7 +100,7 @@ fun startRefusal(code: String, httpStatus: Int = 400): Resource.Error<ExamAttemp
 /**
  * A 404 with nothing in it to read — the shape AND-133 is about. The server never sends this; a
  * route missing from the deployment, a proxy's own error page or a truncated response does, and on
- * a fire-and-forget proctoring call it must not end a live exam.
+ * a fire-and-forget report it must not end a live exam.
  */
 const val BARE_404_BODY = ""
 
@@ -169,7 +164,6 @@ fun examDetailDto(
     showResults: Boolean? = true,
     showPoints: Boolean? = true,
     requiresPasscode: Boolean? = false,
-    cameraMode: String? = "OFF",
     requireLocation: Boolean? = false,
     enforceIntegrity: Boolean? = false,
     appSwitchLimit: Int? = 3,
@@ -190,7 +184,6 @@ fun examDetailDto(
     showResults = showResults,
     showPoints = showPoints,
     requiresPasscode = requiresPasscode,
-    cameraMode = cameraMode,
     requireLocation = requireLocation,
     enforceIntegrity = enforceIntegrity,
     appSwitchLimit = appSwitchLimit,
@@ -270,8 +263,6 @@ fun examAttemptDetailDto(
     appSwitchCount = appSwitchCount,
     totalScore = totalScore,
 )
-
-fun microphoneStateDto(unmuted: Boolean? = true) = ExamMicrophoneStateDto(unmuted = unmuted)
 
 fun appSwitchResultDto(
     appSwitchCount: Int? = 1,
@@ -361,7 +352,6 @@ fun examDetail(
     title: String = "Ulangan Harian Matematika",
     displayStatus: ExamDisplayStatus = ExamDisplayStatus.ONGOING,
     requiresPasscode: Boolean = false,
-    cameraMode: ExamCameraMode = ExamCameraMode.OFF,
     requireLocation: Boolean = false,
     enforceIntegrity: Boolean = false,
     appSwitchLimit: Int = 3,
@@ -385,7 +375,6 @@ fun examDetail(
     showResults = showResults,
     showPoints = showPoints,
     requiresPasscode = requiresPasscode,
-    cameraMode = cameraMode,
     requireLocation = requireLocation,
     enforceIntegrity = enforceIntegrity,
     appSwitchLimit = appSwitchLimit,
@@ -490,15 +479,6 @@ class FakeCbtRepository : CbtRepository {
     var appSwitchInFlight: CompletableDeferred<Unit>? = null
     var appSwitchAnswer: (Int) -> Resource<ExamAppSwitchResult> = { Resource.Success(appSwitchResult()) }
 
-    val cameraFrameCalls = mutableListOf<ByteArray>()
-    var cameraFrameAnswer: (Int) -> Resource<Unit> = { Resource.Success(Unit) }
-
-    val micStateCalls = mutableListOf<String>()
-    var micStateAnswer: (Int) -> Resource<Boolean> = { Resource.Success(false) }
-
-    val audioChunkCalls = mutableListOf<ByteArray>()
-    var audioChunkAnswer: (Int) -> Resource<Unit> = { Resource.Success(Unit) }
-
     /** One entry per report, holding the coordinate it carried. */
     val locationReportCalls = mutableListOf<Pair<Double, Double>>()
     var locationReportAnswer: (Int) -> Resource<Unit> = { Resource.Success(Unit) }
@@ -561,21 +541,6 @@ class FakeCbtRepository : CbtRepository {
         return appSwitchAnswer(appSwitchCalls.size)
     }
 
-    override suspend fun uploadCameraFrame(attemptId: String, jpegBytes: ByteArray): Resource<Unit> {
-        cameraFrameCalls += jpegBytes
-        return cameraFrameAnswer(cameraFrameCalls.size)
-    }
-
-    override suspend fun getMicrophoneState(attemptId: String): Resource<Boolean> {
-        micStateCalls += attemptId
-        return micStateAnswer(micStateCalls.size)
-    }
-
-    override suspend fun uploadAudioChunk(attemptId: String, webmBytes: ByteArray): Resource<Unit> {
-        audioChunkCalls += webmBytes
-        return audioChunkAnswer(audioChunkCalls.size)
-    }
-
     override suspend fun reportExamLocation(
         attemptId: String,
         latitude: Double,
@@ -598,7 +563,7 @@ class FakeCbtRepository : CbtRepository {
 // ---- the runner harness ------------------------------------------------------------------------
 
 /**
- * Assembles [ExamRunnerViewModel]'s twelve collaborators over one [FakeCbtRepository].
+ * Assembles [ExamRunnerViewModel]'s ten collaborators over one [FakeCbtRepository].
  *
  * The two framework-bound ones are mocked rather than faked: `DeviceIntegrityChecker` reads half a
  * dozen system services through a `callbackFlow` over a `Looper`, and `LocationService` is the fused
@@ -642,9 +607,6 @@ class ExamRunnerHarness(val repository: FakeCbtRepository = FakeCbtRepository())
         saveExamAnswers = SaveExamAnswersUseCase(repository),
         submitExamAttempt = SubmitExamAttemptUseCase(repository),
         reportAppSwitch = ReportAppSwitchUseCase(repository),
-        uploadCameraFrame = UploadCameraFrameUseCase(repository),
-        getMicrophoneState = GetMicrophoneStateUseCase(repository),
-        uploadAudioChunk = UploadAudioChunkUseCase(repository),
         reportExamLocation = ReportExamLocationUseCase(repository),
         locationService = locationService,
         reportIntegrityViolation = ReportIntegrityViolationUseCase(repository),
@@ -678,7 +640,7 @@ fun <T> TestScope.record(flow: Flow<T>): List<T> {
 /**
  * `runTest`, plus the one piece of cleanup [ExamRunnerViewModel] makes mandatory.
  *
- * A successfully loaded IN_PROGRESS attempt starts a 5-second mic poll and a 5-minute location
+ * A successfully loaded IN_PROGRESS attempt starts a 30-second leave resend and a 5-minute location
  * report, both `while (isActive)` in `viewModelScope`, which is not a child of the test's scope.
  * `runTest` ends by draining the scheduler until it is idle — something a loop that reschedules
  * itself never allows — so the test would spin forever *after* its last assertion has already

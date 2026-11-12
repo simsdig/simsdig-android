@@ -10,7 +10,6 @@ import com.android.feature.cbt.data.remote.dto.ExamAttemptSummaryDto
 import com.android.feature.cbt.data.remote.dto.ExamDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamIntegrityViolationResultDto
 import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
-import com.android.feature.cbt.data.remote.dto.ExamMicrophoneStateDto
 import com.android.feature.cbt.domain.model.Exam
 import com.android.core.question.model.AnswerGrading
 import com.android.feature.cbt.domain.model.ExamAppSwitchResult
@@ -19,7 +18,6 @@ import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamAttemptSubmitResult
 import com.android.feature.cbt.domain.model.ExamAttemptSummary
-import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.domain.model.ExamIntegrityViolationResult
@@ -82,7 +80,6 @@ object ExamMappers {
             showResults = dto.showResults ?: false,
             showPoints = dto.showPoints ?: false,
             requiresPasscode = dto.requiresPasscode ?: false,
-            cameraMode = parseCameraMode(dto.cameraMode),
             requireLocation = dto.requireLocation ?: false,
             enforceIntegrity = dto.enforceIntegrity ?: false,
             appSwitchLimit = dto.appSwitchLimit ?: 0,
@@ -141,8 +138,6 @@ object ExamMappers {
 
     fun toAppSwitchResultOrNull(dto: ExamAppSwitchResultDto): ExamAppSwitchResult? = dto.toDomainOrNull()
 
-    fun toMicrophoneUnmuted(dto: ExamMicrophoneStateDto): Boolean = dto.unmuted ?: false
-
     private fun ExamAttemptSummaryDto.toDomainOrNull(): ExamAttemptSummary? {
         val attemptId = id ?: return null
         val attemptStatus = parseAttemptStatus(status) ?: return null
@@ -159,9 +154,6 @@ object ExamMappers {
 
     private fun parseAttemptStatus(raw: String?): ExamAttemptStatus? =
         ExamAttemptStatus.entries.find { it.name == raw }
-
-    private fun parseCameraMode(raw: String?): ExamCameraMode =
-        ExamCameraMode.entries.find { it.name == raw } ?: ExamCameraMode.OFF
 
     private fun parseDateTime(raw: String?): LocalDateTime? {
         val trimmed = raw?.trim().orEmpty()
