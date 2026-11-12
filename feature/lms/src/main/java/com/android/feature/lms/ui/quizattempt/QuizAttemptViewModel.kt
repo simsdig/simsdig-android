@@ -61,6 +61,7 @@ class QuizAttemptViewModel(
         gate = appLeaveGate,
         host = object : LeaveReporter.Host {
             override val reportsLeaves get() = _uiState.value.integrityActive
+            override val attemptOver get() = _uiState.value.isFinished
             override val backOutCounts get() = _uiState.value.integrityActive
             override val isSubmitting get() = _uiState.value.isSubmitting
             override val appSwitchCount get() = _uiState.value.appSwitchCount

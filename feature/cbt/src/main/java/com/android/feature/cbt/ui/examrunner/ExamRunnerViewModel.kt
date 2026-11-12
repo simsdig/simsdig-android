@@ -74,6 +74,7 @@ class ExamRunnerViewModel(
             // Every leave of a live attempt is reported, whatever enforceIntegrity says: the exam detail may
             // have failed to load, and the server alone decides whether the leave counts.
             override val reportsLeaves get() = _uiState.value.isLive
+            override val attemptOver get() = _uiState.value.isOver
             override val backOutCounts get() = _uiState.value.integrityActive
             override val isSubmitting get() = _uiState.value.isSubmitting
             override val appSwitchCount get() = _uiState.value.appSwitchCount

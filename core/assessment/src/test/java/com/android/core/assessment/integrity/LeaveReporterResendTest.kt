@@ -189,6 +189,86 @@ class LeaveReporterResendTest {
         assertEquals(2, host.lockTaskRequests)
     }
 
+    /** A block, a reload or a submit in flight pauses answering; the leave is kept for when it resumes. */
+    @Test
+    fun `a leave whose resend settles while answering is paused is still sent once it resumes`() = runTest {
+        val reporter = reporter()
+        leaveAndReturnOffline(reporter)
+        val inFlight = CompletableDeferred<Unit>()
+        host.inFlight = inFlight
+        advanceTimeBy(interval)
+        runCurrent()
+
+        host.reportsLeaves = false
+        inFlight.complete(Unit)
+        runCurrent()
+        host.reportsLeaves = true
+        host.online = true
+        reporter.resendUnsentLeaves()
+        runCurrent()
+
+        assertEquals(4, host.reportIds.size)
+        assertEquals(1, host.reportIds.distinct().size)
+        assertEquals(1, host.appSwitchCount)
+    }
+
+    @Test
+    fun `a leave whose resend settles once the attempt is over is dropped`() = runTest {
+        val reporter = reporter()
+        leaveAndReturnOffline(reporter)
+        val inFlight = CompletableDeferred<Unit>()
+        host.inFlight = inFlight
+        advanceTimeBy(interval)
+        runCurrent()
+
+        host.reportsLeaves = false
+        host.attemptOver = true
+        inFlight.complete(Unit)
+        runCurrent()
+        host.reportsLeaves = true
+        host.online = true
+        reporter.resendUnsentLeaves()
+        advanceTimeBy(4 * interval)
+        runCurrent()
+
+        assertEquals(3, host.reportIds.size)
+    }
+
+    @Test
+    fun `a tick that finds the attempt over drops the leave and ends`() = runTest {
+        val reporter = reporter()
+        leaveAndReturnOffline(reporter)
+
+        host.reportsLeaves = false
+        host.attemptOver = true
+        advanceTimeBy(interval)
+        runCurrent()
+        host.reportsLeaves = true
+        host.online = true
+        reporter.resendUnsentLeaves()
+        advanceTimeBy(4 * interval)
+        runCurrent()
+
+        assertEquals(2, host.reportIds.size)
+    }
+
+    @Test
+    fun `no leave goes out once the student has backed out`() = runTest {
+        val reporter = reporter()
+        leaveAndReturnOffline(reporter)
+        host.online = true
+
+        reporter.leave()
+        runCurrent()
+        assertEquals("the back-out went through", 1, host.screensLeft)
+        advanceTimeBy(4 * interval)
+        runCurrent()
+        reporter.resendUnsentLeaves()
+        runCurrent()
+
+        assertEquals("the leave, its resend on return and the back-out", 3, host.reportIds.size)
+    }
+
     private fun TestScope.reporter() = LeaveReporter(
         scope = backgroundScope,
         noun = "ujian",
@@ -211,9 +291,11 @@ class LeaveReporterResendTest {
         var refuse = false
         var inFlight: CompletableDeferred<Unit>? = null
         var lockTaskRequests = 0
+        var screensLeft = 0
         val reportIds = mutableListOf<String>()
 
         override var reportsLeaves = true
+        override var attemptOver = false
         override val backOutCounts = true
         override var isSubmitting = false
         override var appSwitchCount = 0
@@ -238,7 +320,9 @@ class LeaveReporterResendTest {
         override fun showLeaveFailed(message: String) = Unit
         override fun onLeavingChanged(confirmedCost: BackOutCost?) = Unit
         override fun confirmLeaveAgain() = Unit
-        override fun leaveScreen() = Unit
+        override fun leaveScreen() {
+            screensLeft++
+        }
         override fun requestLockTask() {
             lockTaskRequests++
         }

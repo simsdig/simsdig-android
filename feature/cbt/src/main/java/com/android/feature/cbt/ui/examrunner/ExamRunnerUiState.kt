@@ -56,6 +56,8 @@ data class ExamRunnerUiState(
     val integrityActive: Boolean get() = enforceIntegrity && !isLoading && error == null && !isLocked
     /** Still being answered: leaves are reported and backing out asks first. */
     val isLive: Boolean get() = !isLoading && error == null && !isLocked
+    /** Over for good, unlike a block, a reload or a submit that may still fail. */
+    val isOver: Boolean get() = isSubmitted || isReadOnly || isAppSwitchLocked || attemptUnreachable
     /** Questions stay covered until the app is pinned (SG-479); a device that cannot pin may be waived through. */
     val needsPin: Boolean get() = integrityActive && lockTier == ExamLockTier.NONE && !pinWaived
     val canWaivePin: Boolean get() = !pinEverHeld && pinAttempts >= PIN_ATTEMPTS_BEFORE_WAIVER

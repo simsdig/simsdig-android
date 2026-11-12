@@ -206,6 +206,81 @@ class ExamRunnerLeaveResendTest {
         assertTrue("no saved answer carried it", repository.saveCalls.isEmpty())
     }
 
+    // ---- a resend that settles while answering is only paused keeps the leave -------------------------
+
+    @Test
+    fun `a leave whose resend settles during an integrity block goes out when the block lifts`() =
+        harness.runnerTest {
+            repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+            val vm = loadedRunner()
+            leaveWhileOffline(vm)
+            repository.appSwitchInFlight = CompletableDeferred()
+            settleAfter(30_000)
+            assertEquals(3, repository.appSwitchCalls.size)
+
+            harness.integritySignals.tryEmit(listOf(usbDebugging()))
+            settle()
+            assertTrue(vm.uiState.value.isLocked)
+            repository.appSwitchInFlight!!.complete(Unit)
+            settle()
+            online = true
+            harness.integritySignals.tryEmit(emptyList())
+            settle()
+
+            assertEquals(4, repository.appSwitchCalls.size)
+            assertEquals(1, repository.appSwitchReportIds.distinct().size)
+            assertEquals(1, vm.uiState.value.appSwitchCount)
+        }
+
+    @Test
+    fun `a leave whose resend settles during a reload goes out once the reload succeeds`() =
+        harness.runnerTest {
+            val vm = loadedRunner()
+            leaveWhileOffline(vm)
+            repository.appSwitchInFlight = CompletableDeferred()
+            settleAfter(30_000)
+
+            repository.attemptInFlight = CompletableDeferred()
+            vm.retry()
+            settle()
+            assertFalse(vm.uiState.value.isLive)
+            repository.appSwitchInFlight!!.complete(Unit)
+            settle()
+            online = true
+            repository.attemptInFlight!!.complete(Unit)
+            settle()
+
+            assertEquals(4, repository.appSwitchCalls.size)
+            assertEquals(1, repository.appSwitchReportIds.distinct().size)
+            assertEquals(1, vm.uiState.value.appSwitchCount)
+        }
+
+    @Test
+    fun `a leave whose resend settles during a submit that fails goes out on the next tick`() =
+        harness.runnerTest {
+            val vm = loadedRunner()
+            leaveWhileOffline(vm)
+            repository.appSwitchInFlight = CompletableDeferred()
+            settleAfter(30_000)
+
+            repository.submitInFlight = CompletableDeferred()
+            repository.submitAnswer = { Resource.Error("Terjadi kesalahan server") }
+            vm.submit()
+            settle()
+            assertTrue(vm.uiState.value.isSubmitting)
+            repository.appSwitchInFlight!!.complete(Unit)
+            settle()
+            repository.submitInFlight!!.complete(Unit)
+            settle()
+            assertTrue(vm.uiState.value.isLive)
+            online = true
+            settleAfter(30_000)
+
+            assertEquals(4, repository.appSwitchCalls.size)
+            assertEquals(1, repository.appSwitchReportIds.distinct().size)
+            assertTrue("no saved answer carried it", repository.saveCalls.isEmpty())
+        }
+
     @Test
     fun `offline resends while the student is in the exam never ask for the pin again`() = harness.runnerTest {
         repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }

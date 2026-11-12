@@ -29,6 +29,12 @@ class LeaveReporter(
         /** The attempt is still being answered, so a leave of the app is reported. */
         val reportsLeaves: Boolean
 
+        /**
+         * Handed in, locked or gone for good. Only then is a leave that failed to send dropped: a pause in
+         * answering (a block, a reload, a submit that may fail) keeps it for when answering resumes (SG-480).
+         */
+        val attemptOver: Boolean
+
         /** Backing out costs a warning and is reported first; otherwise the screen just goes. */
         val backOutCounts: Boolean
 
@@ -111,7 +117,8 @@ class LeaveReporter(
     }
 
     private fun tryResendUnsentLeaves(quiet: Boolean): Boolean {
-        if (unsentLeaveIds.isEmpty() || isReportingLeave || isReportingBackOut || !host.reportsLeaves) return false
+        if (unsentLeaveIds.isEmpty() || leavingScreen || isReportingLeave || isReportingBackOut) return false
+        if (!host.reportsLeaves) return false
         reportLeave(newLeave = false, quiet = quiet)
         return true
     }
@@ -176,16 +183,20 @@ class LeaveReporter(
 
     // Otherwise an unsent leave waits for the student's return or the host's next save (SG-480). Armed by
     // the failure itself and left alone while it runs, so a resend in between never postpones the next tick.
-    // A tick that finds reporting over ends it, and the leave then waits for a resend the host asks for. A
+    // A tick that finds answering paused ends it, and the leave then waits for a resend the host asks for. A
     // submit in flight does not end it: the submit may fail and leave the attempt open.
     private fun armResendTick() {
-        if (resendTick?.isActive == true || unsentLeaveIds.isEmpty() || !host.reportsLeaves) return
+        if (resendTick?.isActive == true || unsentLeaveIds.isEmpty() || leavingScreen || !host.reportsLeaves) return
         resendTick = scope.launch {
             while (true) {
                 delay(RESEND_INTERVAL_MS)
                 when {
                     unsentLeaveIds.isEmpty() -> break
                     host.reportsLeaves -> tryResendUnsentLeaves(quiet = true)
+                    host.attemptOver -> {
+                        unsentLeaveIds.clear()
+                        break
+                    }
                     !host.isSubmitting -> break
                 }
             }
@@ -255,7 +266,10 @@ class LeaveReporter(
         when {
             !host.reportsLeaves -> {
                 missedLeave = false
-                unsentLeaveIds.clear()
+                if (host.attemptOver) {
+                    unsentLeaveIds.clear()
+                    resendTick?.cancel()
+                }
             }
             missedLeave -> {
                 missedLeave = false
@@ -268,6 +282,7 @@ class LeaveReporter(
     // onLeavingChanged keeps the confirmed cost so the dialog holds its text until the screen is gone.
     private fun leaveScreen() {
         leavingScreen = true
+        resendTick?.cancel()
         host.leaveScreen()
     }
 
