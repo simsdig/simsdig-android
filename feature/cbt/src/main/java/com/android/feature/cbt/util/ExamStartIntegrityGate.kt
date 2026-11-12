@@ -11,7 +11,14 @@ class ExamStartIntegrityGate(
 ) {
 
     sealed interface Clearance {
-        data class Blocked(val findings: List<ExamIntegrityFinding>) : Clearance
+        data class Blocked(val findings: List<ExamIntegrityFinding>) : Clearance {
+            val message: String get() = findings.joinToString("\n\n") { it.message }
+
+            /** "Cek ulang" only when every finding is one the student can clear. */
+            val recheckable: Boolean get() = findings.all { it.recoverable }
+
+            val opensDeveloperOptions: Boolean get() = findings.any { it.opensDeveloperOptions }
+        }
 
         data class Cleared(val signals: List<String>, val integrityToken: String?) : Clearance
     }

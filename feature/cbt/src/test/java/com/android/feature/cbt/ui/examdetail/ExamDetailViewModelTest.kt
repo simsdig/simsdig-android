@@ -416,27 +416,31 @@ class ExamDetailViewModelTest {
         assertNull(vm.uiState.value.startError)
     }
 
+    /** The refresh can still carry the exam from before the proctor set the code. */
     @Test
-    fun `after a refusal for the code the next tap goes straight to the code screen`() = runTest {
-        repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
-        repository.startAnswer = { passcodeRefusal() }
-        val vm = started()
-        val effects = record(vm.effect)
-        advanceUntilIdle()
+    fun `after a refusal for the code the next tap goes straight to the code screen, a refresh between`() =
+        runTest {
+            repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
+            repository.startAnswer = { passcodeRefusal() }
+            val vm = started()
+            val effects = record(vm.effect)
+            advanceUntilIdle()
 
-        vm.onPrimaryAction()
-        advanceUntilIdle()
-        assertTrue(vm.uiState.value.exam!!.requiresPasscode)
-        vm.onResume()
-        vm.onPrimaryAction()
-        advanceUntilIdle()
+            vm.onPrimaryAction()
+            advanceUntilIdle()
+            vm.onResume()
+            vm.refresh()
+            advanceUntilIdle()
+            assertFalse("the refreshed exam still says no code", vm.uiState.value.exam!!.requiresPasscode)
+            vm.onPrimaryAction()
+            advanceUntilIdle()
 
-        assertEquals(2, effects.filterIsInstance<ExamDetailEffect.NavigateToPasscode>().size)
-        assertEquals("no second start that can only be refused again", 1, repository.startCalls.size)
-        coVerify(exactly = 1) { devicePreferences.getOrCreateDeviceId() }
-        coVerify(exactly = 1) { locationService.getCurrentLocation(any()) }
-        coVerify(exactly = 1) { integrityGate.clear(any(), any(), any()) }
-    }
+            assertEquals(2, effects.filterIsInstance<ExamDetailEffect.NavigateToPasscode>().size)
+            assertEquals("no second start that can only be refused again", 1, repository.startCalls.size)
+            coVerify(exactly = 1) { devicePreferences.getOrCreateDeviceId() }
+            coVerify(exactly = 1) { locationService.getCurrentLocation(any()) }
+            coVerify(exactly = 1) { integrityGate.clear(any(), any(), any()) }
+        }
 
     @Test
     fun `a double tap on a passcode exam opens one code screen`() = runTest {

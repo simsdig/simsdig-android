@@ -38,6 +38,12 @@ class ExamDetailViewModel(
     // Until the student is back on this page, so a double tap does not stack two code screens.
     private var passcodeScreenPending = false
 
+    // Learnt from Core's refusal and kept across refreshes, which may still carry the exam from before the code.
+    private var passcodeKnownRequired = false
+
+    private val needsPasscode: Boolean
+        get() = passcodeKnownRequired || _uiState.value.exam?.requiresPasscode == true
+
     fun start(
         examId: String,
         displayStatus: ExamDisplayStatus,
@@ -91,12 +97,8 @@ class ExamDetailViewModel(
 
     fun onPrimaryAction() {
         val state = _uiState.value
-        when (val action = state.primaryAction) {
-            ExamDetailAction.START, ExamDetailAction.RESUME -> {
-                val resume = action == ExamDetailAction.RESUME
-                // Core checks the code on every start call, and a resume is one (SG-480).
-                if (state.exam?.requiresPasscode == true) askForPasscode(resume) else beginStart(resume)
-            }
+        when (state.primaryAction) {
+            ExamDetailAction.START, ExamDetailAction.RESUME -> enterAttempt(recheck = false)
             ExamDetailAction.VIEW_RESULT -> _effect.trySend(
                 ExamDetailEffect.NavigateToResult(
                     examId = examId,
@@ -112,18 +114,24 @@ class ExamDetailViewModel(
      * Runs the integrity check again. A passcode exam checks only the device, with no Play Integrity token,
      * and goes on to the code screen once that passes: the code screen runs the whole check with the code.
      */
-    fun recheckIntegrity() {
-        val state = _uiState.value
-        val resume = when (state.primaryAction) {
+    fun recheckIntegrity() = enterAttempt(recheck = true)
+
+    fun onResume() {
+        passcodeScreenPending = false
+    }
+
+    // Core checks the code on every start call, and a resume is one (SG-480).
+    private fun enterAttempt(recheck: Boolean) {
+        val resume = when (_uiState.value.primaryAction) {
             ExamDetailAction.START -> false
             ExamDetailAction.RESUME -> true
             else -> return
         }
-        if (state.exam?.requiresPasscode == true) recheckBeforePasscode(resume) else beginStart(resume)
-    }
-
-    fun onResume() {
-        passcodeScreenPending = false
+        when {
+            !needsPasscode -> beginStart(resume)
+            recheck -> recheckBeforePasscode(resume)
+            else -> askForPasscode(resume)
+        }
     }
 
     private fun askForPasscode(resume: Boolean) {
@@ -171,9 +179,9 @@ class ExamDetailViewModel(
     private fun showBlocked(clearance: ExamStartIntegrityGate.Clearance.Blocked) = _uiState.update {
         it.copy(
             starting = false,
-            startError = clearance.findings.joinToString("\n\n") { finding -> finding.message },
-            integrityRecheckable = clearance.findings.all { finding -> finding.recoverable },
-            integrityOpensDeveloperOptions = clearance.findings.any { finding -> finding.opensDeveloperOptions },
+            startError = clearance.message,
+            integrityRecheckable = clearance.recheckable,
+            integrityOpensDeveloperOptions = clearance.opensDeveloperOptions,
         )
     }
 
@@ -257,7 +265,8 @@ class ExamDetailViewModel(
                 is Resource.Error -> when {
                     // The exam on screen predates the code the proctor set: ask for it now, and from now on.
                     CbtErrors.isWrongPasscode(result.message) -> {
-                        _uiState.update { it.copy(starting = false, exam = it.exam?.copy(requiresPasscode = true)) }
+                        passcodeKnownRequired = true
+                        _uiState.update { it.copy(starting = false) }
                         askForPasscode(resume)
                     }
 

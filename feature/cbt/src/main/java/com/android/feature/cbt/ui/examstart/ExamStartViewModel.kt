@@ -99,9 +99,9 @@ class ExamStartViewModel(
             is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
                 it.copy(
                     submitting = false,
-                    submitError = clearance.findings.joinToString("\n\n") { finding -> finding.message },
-                    integrityRecheckable = clearance.findings.all { finding -> finding.recoverable },
-                    integrityOpensDeveloperOptions = clearance.findings.any { finding -> finding.opensDeveloperOptions },
+                    submitError = clearance.message,
+                    integrityRecheckable = clearance.recheckable,
+                    integrityOpensDeveloperOptions = clearance.opensDeveloperOptions,
                 )
             }
 
