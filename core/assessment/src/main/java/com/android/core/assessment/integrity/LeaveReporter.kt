@@ -184,9 +184,10 @@ class LeaveReporter(
     // Otherwise an unsent leave waits for the student's return or the host's next save (SG-480). Armed by
     // the failure itself and left alone while it runs, so a resend in between never postpones the next tick.
     // A tick that finds answering paused ends it, and the leave then waits for a resend the host asks for. A
-    // submit in flight does not end it: the submit may fail and leave the attempt open.
+    // submit in flight neither ends it nor keeps it from starting: the submit may fail and leave the attempt open.
     private fun armResendTick() {
-        if (resendTick?.isActive == true || unsentLeaveIds.isEmpty() || leavingScreen || !host.reportsLeaves) return
+        if (resendTick?.isActive == true || unsentLeaveIds.isEmpty() || leavingScreen) return
+        if (!host.reportsLeaves && !host.isSubmitting) return
         resendTick = scope.launch {
             while (true) {
                 delay(RESEND_INTERVAL_MS)

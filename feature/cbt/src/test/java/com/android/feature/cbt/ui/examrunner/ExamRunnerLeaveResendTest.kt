@@ -282,6 +282,34 @@ class ExamRunnerLeaveResendTest {
         }
 
     @Test
+    fun `a leave that fails during a submit that then fails goes out on the next tick`() = harness.runnerTest {
+        val vm = loadedRunner()
+        repository.appSwitchInFlight = CompletableDeferred()
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+        settle()
+
+        repository.submitInFlight = CompletableDeferred()
+        repository.submitAnswer = { Resource.Error("Terjadi kesalahan server") }
+        vm.submit()
+        settle()
+        assertTrue(vm.uiState.value.isSubmitting)
+        repository.appSwitchInFlight!!.complete(Unit)
+        settle()
+        repository.submitInFlight!!.complete(Unit)
+        settle()
+        assertTrue(vm.uiState.value.isLive)
+        online = true
+        settleAfter(30_000)
+
+        assertEquals(2, repository.appSwitchCalls.size)
+        assertEquals(1, repository.appSwitchReportIds.distinct().size)
+        assertEquals(1, vm.uiState.value.appSwitchCount)
+        assertTrue("no saved answer carried it", repository.saveCalls.isEmpty())
+    }
+
+    @Test
     fun `offline resends while the student is in the exam never ask for the pin again`() = harness.runnerTest {
         repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
         val vm = loadedRunner()

@@ -213,6 +213,30 @@ class LeaveReporterResendTest {
     }
 
     @Test
+    fun `a leave that fails while a submit is in flight is sent on the tick once the submit fails`() = runTest {
+        val reporter = reporter()
+        val inFlight = CompletableDeferred<Unit>()
+        host.inFlight = inFlight
+        reporter.onAppBackgrounded()
+        runCurrent()
+        reporter.onAppForegrounded()
+
+        host.reportsLeaves = false
+        host.isSubmitting = true
+        inFlight.complete(Unit)
+        runCurrent()
+        host.reportsLeaves = true
+        host.isSubmitting = false
+        host.online = true
+        advanceTimeBy(interval)
+        runCurrent()
+
+        assertEquals(2, host.reportIds.size)
+        assertEquals(1, host.reportIds.distinct().size)
+        assertEquals(1, host.appSwitchCount)
+    }
+
+    @Test
     fun `a leave whose resend settles once the attempt is over is dropped`() = runTest {
         val reporter = reporter()
         leaveAndReturnOffline(reporter)

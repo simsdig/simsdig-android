@@ -533,6 +533,34 @@ class QuizAttemptIntegrityTest {
     }
 
     @Test
+    fun `a leave that fails during a submit that then fails goes out on the resend tick`() = quizTest {
+        repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        repository.submitQuizAnswer = { Resource.Error("Gagal mengumpulkan") }
+        val vm = startedWith(strictAttempt())
+        repository.writeGate = CompletableDeferred()
+        vm.onAppBackgrounded()
+        runCurrent()
+        vm.onAppForegrounded()
+
+        repository.inFlight = CompletableDeferred()
+        vm.submit()
+        runCurrent()
+        repository.writeGate!!.complete(Unit)
+        runCurrent()
+        repository.inFlight!!.complete(Unit)
+        runCurrent()
+        assertTrue(vm.uiState.value.integrityActive)
+
+        repository.appSwitchAnswer = { Resource.Success(appSwitchResult()) }
+        advanceTimeBy(LeaveReporter.RESEND_INTERVAL_MS)
+        runCurrent()
+
+        assertEquals(2, repository.appSwitchReportIds.size)
+        assertEquals(1, repository.appSwitchReportIds.distinct().size)
+        assertTrue(repository.calls.none { it.startsWith("saveQuizAnswers") })
+    }
+
+    @Test
     fun `a waiting back-out is dropped when the leave before it locks the attempt`() = quizTest {
         repository.writeGate = CompletableDeferred()
         repository.appSwitchAnswer = {
