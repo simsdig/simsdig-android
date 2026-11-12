@@ -26,11 +26,13 @@ import org.junit.Before
 import org.junit.Test
 
 /**
- * The periodic resend of a leave that failed to send (SG-480).
+ * The resend of a leave that failed to send (SG-480), seen from the runner.
  *
  * A student who leaves the app offline, comes back and then answers nothing has no return and no
- * saved answer left to carry the leave, so the proctor would never see it. The runner resends it on
- * a fixed 30-second tick while the attempt is live, and never once the attempt is over or gone.
+ * saved answer left to carry the leave. `LeaveReporter` sends it again on its own 30-second tick
+ * while the attempt is live (`LeaveReporterResendTest` pins the tick itself). What is pinned here is
+ * that the runner's live state is what starts and ends it, and that an integrity lift resends at
+ * once without moving the tick.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExamRunnerLeaveResendTest {
@@ -131,25 +133,48 @@ class ExamRunnerLeaveResendTest {
     }
 
     @Test
-    fun `the resend stops at an integrity block and starts again once the block lifts`() = harness.runnerTest {
+    fun `the resend stops at an integrity block and the leave goes out as soon as the block lifts`() =
+        harness.runnerTest {
+            repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+            val vm = loadedRunner()
+            leaveWhileOffline(vm)
+
+            harness.integritySignals.tryEmit(listOf(usbDebugging()))
+            settle()
+            assertTrue(vm.uiState.value.isLocked)
+            online = true
+            settleAfter(120_000)
+            assertEquals("nothing is resent while answering is stopped", 2, repository.appSwitchCalls.size)
+
+            harness.integritySignals.tryEmit(emptyList())
+            settle()
+
+            assertFalse(vm.uiState.value.isLocked)
+            assertEquals(3, repository.appSwitchCalls.size)
+            assertEquals(1, repository.appSwitchReportIds.distinct().size)
+            assertEquals(1, vm.uiState.value.appSwitchCount)
+        }
+
+    /** A debugging setting flipped on and off between ticks must not keep pushing the resend back. */
+    @Test
+    fun `a block lifted between ticks does not postpone the next tick`() = harness.runnerTest {
         repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
         val vm = loadedRunner()
         leaveWhileOffline(vm)
 
+        settleAfter(10_000)
         harness.integritySignals.tryEmit(listOf(usbDebugging()))
         settle()
-        assertTrue(vm.uiState.value.isLocked)
-        online = true
-        settleAfter(120_000)
-        assertEquals("nothing is resent while answering is stopped", 2, repository.appSwitchCalls.size)
-
+        settleAfter(5_000)
         harness.integritySignals.tryEmit(emptyList())
         settle()
         assertFalse(vm.uiState.value.isLocked)
-        assertEquals(2, repository.appSwitchCalls.size)
+        assertEquals("the lift resends at once, still offline", 3, repository.appSwitchCalls.size)
 
-        settleAfter(30_000)
-        assertEquals(3, repository.appSwitchCalls.size)
+        online = true
+        settleAfter(15_000)
+
+        assertEquals("the tick armed by the first failure still lands at 30 seconds", 4, repository.appSwitchCalls.size)
         assertEquals(1, vm.uiState.value.appSwitchCount)
     }
 

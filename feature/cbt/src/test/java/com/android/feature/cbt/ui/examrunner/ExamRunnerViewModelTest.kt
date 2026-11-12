@@ -38,9 +38,9 @@ import java.time.LocalDateTime
  * Loading an attempt, seeding its answers, autosaving them and handing them in.
  *
  * Every test here runs through `harness.runnerTest`, not `runTest`, and none of them calls
- * `advanceUntilIdle()`. A successfully loaded IN_PROGRESS attempt starts a 30-second leave resend and
- * a 5-minute location report, both `while (isActive)` inside `viewModelScope` — a scope `runTest`
- * does not own but whose delays land on the scheduler it drains at the end. Draining a loop that
+ * `advanceUntilIdle()`. A successfully loaded IN_PROGRESS attempt starts a 5-minute location report,
+ * and a leave that failed to send arms a 30-second resend, both loops inside `viewModelScope` — a
+ * scope `runTest` does not own but whose delays land on the scheduler it drains at the end. Draining a loop that
  * reschedules itself never finishes.
  *
  * The fixtures default to `deadline = null` for the same family of reasons: the countdown compares

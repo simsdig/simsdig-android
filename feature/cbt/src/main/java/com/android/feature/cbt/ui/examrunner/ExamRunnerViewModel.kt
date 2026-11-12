@@ -101,8 +101,6 @@ class ExamRunnerViewModel(
         },
     )
 
-    private var leaveResendJob: Job? = null
-
     private var locationReportJob: Job? = null
 
     private var integrityJob: Job? = null
@@ -141,10 +139,7 @@ class ExamRunnerViewModel(
         if (_uiState.value.attemptUnreachable) return
         Log.w(TAG, "Attempt can no longer be reached ($message) — returning to the exam page")
 
-        countdownJob?.cancel()
-        leaveResendJob?.cancel()
-        locationReportJob?.cancel()
-        integrityJob?.cancel()
+        stopLiveJobs()
         debounceJob?.cancel()
         dirtyQuestionIds.clear()
 
@@ -201,7 +196,6 @@ class ExamRunnerViewModel(
                         }
                         startCountdown(attempt.deadline)
                         // Started only once the true status is known; a resumed locked attempt must not report.
-                        startLeaveResend()
                         startLocationReporting(attemptId)
                         attemptLoaded = true
                         startIntegrityMonitoring()
@@ -266,18 +260,6 @@ class ExamRunnerViewModel(
 
                     else -> Unit
                 }
-            }
-        }
-    }
-
-    /** Without it, a leave that failed to send waits for the student's next return or a saved answer. */
-    private fun startLeaveResend() {
-        leaveResendJob?.cancel()
-        leaveResendJob = viewModelScope.launch {
-            while (isActive) {
-                delay(LEAVE_RESEND_INTERVAL_MS)
-                if (_uiState.value.isLocked) break
-                leaveReporter.resendUnsentLeaves()
             }
         }
     }
@@ -371,7 +353,8 @@ class ExamRunnerViewModel(
         _uiState.update { it.copy(integrityBlock = null) }
         if (_uiState.value.isLocked) return false
         _effect.trySend(ExamRunnerEffect.ShowIntegrityCleared(INTEGRITY_CLEARED_MESSAGE))
-        startLeaveResend()
+        // A leave left unsent stopped being resent at the block.
+        leaveReporter.resendUnsentLeaves()
         startLocationReporting(_uiState.value.attemptId)
         return true
     }
@@ -506,28 +489,12 @@ class ExamRunnerViewModel(
                 when (result) {
                     is Resource.Loading -> Unit
 
-                    is Resource.Success -> {
-                        countdownJob?.cancel()
-                        leaveResendJob?.cancel()
-                        locationReportJob?.cancel()
-                        integrityJob?.cancel()
-                        _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
-                        _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
-                    }
+                    is Resource.Success -> onSubmitted(state.examId, state.attemptId)
 
                     is Resource.Error -> when {
                         handleIfAttemptUnreachable(result.message) -> Unit
 
-                        CbtErrors.isAttemptClosed(result.message) -> {
-                            countdownJob?.cancel()
-                            leaveResendJob?.cancel()
-                            locationReportJob?.cancel()
-                            integrityJob?.cancel()
-                            _uiState.update {
-                                it.copy(isSubmitting = false, isSubmitted = true, submitError = null)
-                            }
-                            _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
-                        }
+                        CbtErrors.isAttemptClosed(result.message) -> onSubmitted(state.examId, state.attemptId)
 
                         else -> _uiState.update { it.copy(isSubmitting = false, submitError = result.message) }
                     }
@@ -553,12 +520,22 @@ class ExamRunnerViewModel(
         }
     }
 
-    private fun lockOutOnAppSwitch() {
-        val state = _uiState.value
+    // Also reached when Core refuses the submit as already closed: the attempt is handed in either way.
+    private fun onSubmitted(examId: String, attemptId: String) {
+        stopLiveJobs()
+        _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
+        _effect.trySend(ExamRunnerEffect.NavigateToResult(examId, attemptId))
+    }
+
+    private fun stopLiveJobs() {
         countdownJob?.cancel()
-        leaveResendJob?.cancel()
         locationReportJob?.cancel()
         integrityJob?.cancel()
+    }
+
+    private fun lockOutOnAppSwitch() {
+        val state = _uiState.value
+        stopLiveJobs()
         _uiState.update { it.copy(isAppSwitchLocked = true) }
         _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId, locked = true))
     }
@@ -571,7 +548,6 @@ class ExamRunnerViewModel(
     private companion object {
         const val TAG = "ExamRunnerViewModel"
         const val AUTOSAVE_DEBOUNCE_MS = 800L
-        const val LEAVE_RESEND_INTERVAL_MS = 30_000L
         const val LOCATION_REPORT_INTERVAL_MS = 5 * 60 * 1000L
 
         const val UNSAVED_ANSWERS_MESSAGE =

@@ -3,6 +3,8 @@ package com.android.core.assessment.integrity
 import com.android.core.assessment.model.AppSwitchResult
 import com.android.core.common.Resource
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -10,7 +12,8 @@ import java.util.UUID
  * Sends and orders an attempt's two leave reports (SG-273): a leave of the app, seen as ON_STOP, and a
  * confirmed back-out, which lifts the lockdown and so is reported before the screen goes (see [BackOutCost]).
  * One report is in flight at a time. A leave of the app meanwhile is held and sent once it settles, and
- * a back-out confirmed meanwhile waits for it, so neither is lost to the other.
+ * a back-out confirmed meanwhile waits for it, so neither is lost to the other. A leave that failed to send
+ * is sent again every [RESEND_INTERVAL_MS] for as long as the host reports leaves.
  *
  * [noun] is "kuis" or "ujian", for the messages.
  */
@@ -79,6 +82,8 @@ class LeaveReporter(
 
     private val unsentLeaveIds = mutableListOf<String>()
 
+    private var resendTick: Job? = null
+
     // Reported once per leave: the gate drops a repeated ON_STOP. An activity recreation's stop never gets
     // here (SG-30, AppLeaveObserver).
     fun onAppBackgrounded() {
@@ -95,6 +100,7 @@ class LeaveReporter(
         if (!tryResendUnsentLeaves()) host.requestLockTask()
     }
 
+    /** At once, for the host's own moments a leave may get through: a saved answer, a block lifted. */
     fun resendUnsentLeaves() {
         tryResendUnsentLeaves()
     }
@@ -155,6 +161,25 @@ class LeaveReporter(
             } finally {
                 isReportingLeave = false
                 if (leaveAfterReport) resumeLeave() else settle()
+                armResendTick()
+            }
+        }
+    }
+
+    // Otherwise an unsent leave waits for the student's return or the host's next save (SG-480). Armed by
+    // the failure itself and left alone while it runs, so a resend in between never postpones the next tick.
+    // A tick that finds reporting over ends it, and the leave then waits for a resend the host asks for. A
+    // submit in flight does not end it: the submit may fail and leave the attempt open.
+    private fun armResendTick() {
+        if (resendTick?.isActive == true || unsentLeaveIds.isEmpty() || !host.reportsLeaves) return
+        resendTick = scope.launch {
+            while (true) {
+                delay(RESEND_INTERVAL_MS)
+                when {
+                    unsentLeaveIds.isEmpty() -> break
+                    host.reportsLeaves -> tryResendUnsentLeaves()
+                    !host.isSubmitting -> break
+                }
             }
         }
     }
@@ -236,5 +261,9 @@ class LeaveReporter(
     private fun leaveScreen() {
         leavingScreen = true
         host.leaveScreen()
+    }
+
+    companion object {
+        const val RESEND_INTERVAL_MS = 30_000L
     }
 }

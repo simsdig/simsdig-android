@@ -37,7 +37,7 @@ import org.junit.Test
  * `CbtErrors` decides what a refusal *means* and `CbtAttemptGoneErrorsTest` pins that table;
  * `CbtRepositoryImplTest` pins which mapper each endpoint is wired to. This file pins what the
  * runner then does with the answer — because `handleIfAttemptUnreachable` is what cancels
- * `countdownJob`, `leaveResendJob`, `locationReportJob` and `integrityJob`, blanks `answers` and fires
+ * `countdownJob`, `locationReportJob` and `integrityJob`, blanks `answers` and fires
  * `AttemptUnreachable`. A regression that only reaches this far still ends a live exam and discards
  * the student's work.
  *
@@ -46,10 +46,10 @@ import org.junit.Test
  * than assumed.
  *
  * "Every job untouched" is read as: the location report still ticks, the integrity monitor still
- * reports, and the autosave debounce still fires. (The countdown and the leave resend are cancelled
- * on the same line, but with a wall-clock deadline a test scheduler cannot move, and with no leave
- * waiting to be resent, their liveness has no observable difference either way.
- * `ExamRunnerLeaveResendTest` pins the resend on its own.)
+ * reports, and the autosave debounce still fires. (The countdown is cancelled on the same line, but
+ * with a wall-clock deadline a test scheduler cannot move, its liveness has no observable difference
+ * either way. The leave resend ends with the attempt's live state, which `ExamRunnerLeaveResendTest`
+ * pins.)
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExamRunnerAttemptUnreachableTest {

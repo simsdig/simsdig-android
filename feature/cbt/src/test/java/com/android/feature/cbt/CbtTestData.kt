@@ -640,9 +640,9 @@ fun <T> TestScope.record(flow: Flow<T>): List<T> {
 /**
  * `runTest`, plus the one piece of cleanup [ExamRunnerViewModel] makes mandatory.
  *
- * A successfully loaded IN_PROGRESS attempt starts a 30-second leave resend and a 5-minute location
- * report, both `while (isActive)` in `viewModelScope`, which is not a child of the test's scope.
- * `runTest` ends by draining the scheduler until it is idle — something a loop that reschedules
+ * A successfully loaded IN_PROGRESS attempt starts a 5-minute location report, and a leave that
+ * failed to send arms a 30-second resend, both loops in `viewModelScope`, which is not a child of
+ * the test's scope. `runTest` ends by draining the scheduler until it is idle — something a loop that reschedules
  * itself never allows — so the test would spin forever *after* its last assertion has already
  * passed, and report nothing at all. Cancelling the scope is what a cleared ViewModel does anyway.
  */
