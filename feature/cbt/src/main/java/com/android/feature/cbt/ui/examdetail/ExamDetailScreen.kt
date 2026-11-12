@@ -5,8 +5,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
@@ -36,8 +34,6 @@ fun ExamDetailScreen(
         if (requireLocation) requestLocationPermission()
     }
 
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
-
     LaunchedEffect(examId, displayStatus, attemptStatus, attemptId) {
         viewModel.start(
             examId = examId,
@@ -53,6 +49,7 @@ fun ExamDetailScreen(
                 is ExamDetailEffect.NavigateToPasscode -> navController.navigate(
                     CbtRoutes.examStart(effect.examId, effect.requireLocation, effect.enforceIntegrity, effect.resume)
                 ) {
+                    // A double tap sends the same route twice; single top keeps it to one code screen.
                     launchSingleTop = true
                 }
 

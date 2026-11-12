@@ -35,9 +35,6 @@ class ExamDetailViewModel(
     private var examId: String = ""
     private var started = false
 
-    // Until the student is back on this page, so a double tap does not stack two code screens.
-    private var passcodeScreenPending = false
-
     // Learnt from Core's refusal and kept across refreshes, which may still carry the exam from before the code.
     private var passcodeKnownRequired = false
 
@@ -116,10 +113,6 @@ class ExamDetailViewModel(
      */
     fun recheckIntegrity() = enterAttempt(recheck = true)
 
-    fun onResume() {
-        passcodeScreenPending = false
-    }
-
     // Core checks the code on every start call, and a resume is one (SG-480).
     private fun enterAttempt(recheck: Boolean) {
         val resume = when (_uiState.value.primaryAction) {
@@ -134,10 +127,12 @@ class ExamDetailViewModel(
         }
     }
 
+    // What the last start left on this page does not apply to the code screen's start.
     private fun askForPasscode(resume: Boolean) {
         val exam = _uiState.value.exam ?: return
-        if (passcodeScreenPending) return
-        passcodeScreenPending = true
+        _uiState.update {
+            it.copy(startError = null, integrityRecheckable = false, integrityOpensDeveloperOptions = false)
+        }
         _effect.trySend(
             ExamDetailEffect.NavigateToPasscode(
                 examId = examId,
@@ -264,7 +259,7 @@ class ExamDetailViewModel(
 
                 is Resource.Error -> when {
                     // The exam on screen predates the code the proctor set: ask for it now, and from now on.
-                    CbtErrors.isWrongPasscode(result.message) -> {
+                    CbtErrors.isWrongPasscode(result.code) -> {
                         passcodeKnownRequired = true
                         _uiState.update { it.copy(starting = false) }
                         askForPasscode(resume)

@@ -37,6 +37,7 @@ internal object CbtErrors {
 
     const val ATTEMPT_CLOSED = "Ujian ini sudah tidak menerima perubahan jawaban."
 
+    const val WRONG_PASSCODE_CODE = "E-310017"
     const val WRONG_PASSCODE = "Kode akses salah. Periksa kembali kode dari pengawas ujian."
 
     const val EXAM_NOT_AVAILABLE = "Ujian ini belum bisa dimulai sekarang. Muat ulang daftar ujian lalu coba lagi."
@@ -72,7 +73,6 @@ internal object CbtErrors {
 
     fun isAttemptClosed(message: String?): Boolean = message.isFixedMessage(ATTEMPT_CLOSED)
 
-    fun isWrongPasscode(message: String?): Boolean = message.isFixedMessage(WRONG_PASSCODE)
 
     private const val HTTP_NOT_FOUND = 404
 
@@ -104,6 +104,9 @@ internal object CbtErrors {
 
     /** A stale or replayed Play Integrity token: the one start refusal worth a single retry with a fresh token. */
     fun isIntegrityTokenInvalid(code: String?): Boolean = ApiErrorCode.matches(code, INTEGRITY_TOKEN_INVALID_CODE)
+
+    /** A start sent without the code the exam needs is refused the same way as a wrong one. */
+    fun isWrongPasscode(code: String?): Boolean = ApiErrorCode.matches(code, WRONG_PASSCODE_CODE)
 
     fun attemptStartMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
         integrityRefusalMessage(errorBody)

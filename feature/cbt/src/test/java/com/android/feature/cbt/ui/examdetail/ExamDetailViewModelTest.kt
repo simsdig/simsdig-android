@@ -428,7 +428,6 @@ class ExamDetailViewModelTest {
 
             vm.onPrimaryAction()
             advanceUntilIdle()
-            vm.onResume()
             vm.refresh()
             advanceUntilIdle()
             assertFalse("the refreshed exam still says no code", vm.uiState.value.exam!!.requiresPasscode)
@@ -442,8 +441,9 @@ class ExamDetailViewModelTest {
             coVerify(exactly = 1) { integrityGate.clear(any(), any(), any()) }
         }
 
+    /** The screen navigates single top, which folds the second tap into the first only if they match. */
     @Test
-    fun `a double tap on a passcode exam opens one code screen`() = runTest {
+    fun `a double tap on a passcode exam asks for the same code screen twice and starts nothing`() = runTest {
         repository.examDetailAnswer = { Resource.Success(examDetail(requiresPasscode = true)) }
         val vm = started()
         val effects = record(vm.effect)
@@ -452,12 +452,59 @@ class ExamDetailViewModelTest {
         vm.onPrimaryAction()
         vm.onPrimaryAction()
         advanceUntilIdle()
-        assertEquals(1, effects.size)
 
-        vm.onResume()
+        assertEquals(2, effects.size)
+        assertEquals(effects[0], effects[1])
+        assertTrue(repository.startCalls.isEmpty())
+    }
+
+    @Test
+    fun `another refusal on the passcode field is shown here and the next tap starts again`() = runTest {
+        // Only E-310017 says the exam needs a code; any other code on the field is not taken for it.
+        repository.startAnswer = { CbtErrors.attemptStartError(400, errorBody("E-310099", field = "passcode")) }
+        val vm = started()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
         vm.onPrimaryAction()
         advanceUntilIdle()
-        assertEquals("back on the page, a tap opens it again", 2, effects.size)
+        assertEquals("${CbtErrors.WRONG_PASSCODE} (E-310099)", vm.uiState.value.startError)
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertTrue(effects.isEmpty())
+        assertEquals("the exam is not taken to need a code", 2, repository.startCalls.size)
+    }
+
+    @Test
+    fun `going to the code screen clears what the last start left on the page`() = runTest {
+        coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
+            listOf(
+                ExamIntegrityFinding(
+                    ExamIntegritySignal.DEBUGGING,
+                    detail = "adb",
+                    debugSettings = setOf(DebugSetting.USB_DEBUGGING),
+                ),
+            ),
+        )
+        val vm = started()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.integrityRecheckable)
+        assertTrue(vm.uiState.value.integrityOpensDeveloperOptions)
+
+        repository.examDetailAnswer = { Resource.Success(examDetail(requiresPasscode = true)) }
+        vm.refresh()
+        advanceUntilIdle()
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(1, effects.filterIsInstance<ExamDetailEffect.NavigateToPasscode>().size)
+        assertNull(vm.uiState.value.startError)
+        assertFalse(vm.uiState.value.integrityRecheckable)
+        assertFalse(vm.uiState.value.integrityOpensDeveloperOptions)
     }
 
     @Test
