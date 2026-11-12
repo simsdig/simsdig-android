@@ -3,6 +3,7 @@ package com.android.feature.lms.ui.quizattempt
 import androidx.lifecycle.ViewModel
 import com.android.core.assessment.integrity.AppLeaveReportGate
 import com.android.core.assessment.integrity.BackOutCost
+import com.android.core.assessment.integrity.LeaveReporter
 import com.android.core.common.Resource
 import com.android.core.common.time.ServerClock
 import com.android.core.question.model.AnswerResponse
@@ -476,6 +477,87 @@ class QuizAttemptIntegrityTest {
         assertEquals(3, repository.appSwitchReportIds.size)
         assertEquals(1, repository.appSwitchReportIds.distinct().size)
         assertEquals(1, vm.uiState.value.appSwitchCount)
+    }
+
+    /** Nothing else carries it when the student answers nothing more (SG-480). */
+    @Test
+    fun `a leave still unsent on return goes out on the resend tick without an autosave`() = quizTest {
+        repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        val vm = startedWith(strictAttempt())
+
+        vm.onAppBackgrounded()
+        runCurrent()
+        vm.onAppForegrounded()
+        runCurrent()
+        assertEquals(2, repository.appSwitchReportIds.size)
+
+        repository.appSwitchAnswer = { Resource.Success(appSwitchResult()) }
+        advanceTimeBy(LeaveReporter.RESEND_INTERVAL_MS)
+        runCurrent()
+
+        assertEquals(3, repository.appSwitchReportIds.size)
+        assertEquals(1, repository.appSwitchReportIds.distinct().size)
+        assertEquals(1, vm.uiState.value.appSwitchCount)
+        assertTrue(repository.calls.none { it.startsWith("saveQuizAnswers") })
+    }
+
+    @Test
+    fun `a leave still unsent goes out after a reload that outlasted a resend tick`() = quizTest {
+        repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        val vm = startedWith(strictAttempt())
+        vm.onAppBackgrounded()
+        runCurrent()
+        vm.onAppForegrounded()
+        runCurrent()
+
+        repository.inFlight = CompletableDeferred()
+        vm.retry()
+        runCurrent()
+        assertFalse(vm.uiState.value.integrityActive)
+        advanceTimeBy(2 * LeaveReporter.RESEND_INTERVAL_MS)
+        runCurrent()
+        assertEquals(2, repository.appSwitchReportIds.size)
+
+        repository.inFlight!!.complete(Unit)
+        runCurrent()
+        assertTrue(vm.uiState.value.integrityActive)
+        assertEquals("the reload resends at once, still offline", 3, repository.appSwitchReportIds.size)
+
+        repository.appSwitchAnswer = { Resource.Success(appSwitchResult()) }
+        advanceTimeBy(LeaveReporter.RESEND_INTERVAL_MS)
+        runCurrent()
+
+        assertEquals(4, repository.appSwitchReportIds.size)
+        assertEquals(1, repository.appSwitchReportIds.distinct().size)
+        assertTrue(repository.calls.none { it.startsWith("saveQuizAnswers") })
+    }
+
+    @Test
+    fun `a leave that fails during a submit that then fails goes out on the resend tick`() = quizTest {
+        repository.appSwitchAnswer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        repository.submitQuizAnswer = { Resource.Error("Gagal mengumpulkan") }
+        val vm = startedWith(strictAttempt())
+        repository.writeGate = CompletableDeferred()
+        vm.onAppBackgrounded()
+        runCurrent()
+        vm.onAppForegrounded()
+
+        repository.inFlight = CompletableDeferred()
+        vm.submit()
+        runCurrent()
+        repository.writeGate!!.complete(Unit)
+        runCurrent()
+        repository.inFlight!!.complete(Unit)
+        runCurrent()
+        assertTrue(vm.uiState.value.integrityActive)
+
+        repository.appSwitchAnswer = { Resource.Success(appSwitchResult()) }
+        advanceTimeBy(LeaveReporter.RESEND_INTERVAL_MS)
+        runCurrent()
+
+        assertEquals(2, repository.appSwitchReportIds.size)
+        assertEquals(1, repository.appSwitchReportIds.distinct().size)
+        assertTrue(repository.calls.none { it.startsWith("saveQuizAnswers") })
     }
 
     @Test

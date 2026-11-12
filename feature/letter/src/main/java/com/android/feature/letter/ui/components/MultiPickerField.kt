@@ -27,27 +27,30 @@ import com.android.core.designsystem.theme.*
 
 /**
  * [lockedOption] is pinned in front and not removable. The caller keeps it out of both [options]
- * and [selectedValues].
+ * and [selectedOptions].
+ *
+ * [selectedOptions] carry their own labels: with [onSearchQueryChange] set, [options] holds only the
+ * current server result, and a name picked from an earlier search must keep showing (SG-457).
+ * Without it, [options] is the whole list and is filtered here.
  */
 @Composable
 fun <T> MultiPickerField(
     label: String,
-    selectedValues: List<T>,
+    selectedOptions: List<DropdownOption<T>>,
     options: List<DropdownOption<T>>,
-    onValuesChanged: (List<T>) -> Unit,
+    onValuesChanged: (List<DropdownOption<T>>) -> Unit,
     modifier: Modifier = Modifier,
     placeholder: String = "Pilih opsi",
     isError: Boolean = false,
     errorMessage: String? = null,
-    lockedOption: DropdownOption<T>? = null
+    lockedOption: DropdownOption<T>? = null,
+    onSearchQueryChange: ((String) -> Unit)? = null,
+    isSearching: Boolean = false
 ) {
     var showDialog by remember { mutableStateOf(false) }
 
-    val displayText = remember(selectedValues, options, lockedOption) {
-        val names = selectedValues.mapNotNull { value ->
-            options.find { it.value == value }?.label
-        }
-        (listOfNotNull(lockedOption?.label) + names).joinToString(", ")
+    val displayText = remember(selectedOptions, lockedOption) {
+        (listOfNotNull(lockedOption) + selectedOptions).joinToString(", ") { it.label }
     }
 
     Column(modifier = modifier) {
@@ -124,8 +127,10 @@ fun <T> MultiPickerField(
             MultiSelectionDialog(
                 title = label,
                 options = options,
-                selectedValues = selectedValues,
+                selectedOptions = selectedOptions,
                 lockedOption = lockedOption,
+                onSearchQueryChange = onSearchQueryChange,
+                isSearching = isSearching,
                 onDismiss = { showDialog = false },
                 onSave = { newValues ->
                     onValuesChanged(newValues)
@@ -140,17 +145,22 @@ fun <T> MultiPickerField(
 private fun <T> MultiSelectionDialog(
     title: String,
     options: List<DropdownOption<T>>,
-    selectedValues: List<T>,
+    selectedOptions: List<DropdownOption<T>>,
     lockedOption: DropdownOption<T>?,
+    onSearchQueryChange: ((String) -> Unit)?,
+    isSearching: Boolean,
     onDismiss: () -> Unit,
-    onSave: (List<T>) -> Unit
+    onSave: (List<DropdownOption<T>>) -> Unit
 ) {
-    var currentSelection by remember { mutableStateOf(selectedValues) }
+    var currentSelection by remember { mutableStateOf(selectedOptions) }
     var searchQuery by remember { mutableStateOf("") }
     var visibleCount by remember { mutableIntStateOf(20) }
 
-    val filteredOptions = remember(searchQuery, options) {
-        if (searchQuery.isBlank()) options
+    // The box opens empty, so the server result must match an empty query too.
+    LaunchedEffect(Unit) { onSearchQueryChange?.invoke("") }
+
+    val filteredOptions = remember(searchQuery, options, onSearchQueryChange) {
+        if (onSearchQueryChange != null || searchQuery.isBlank()) options
         else options.filter { it.label.contains(searchQuery, ignoreCase = true) }
     }
 
@@ -158,8 +168,16 @@ private fun <T> MultiSelectionDialog(
         filteredOptions.take(visibleCount)
     }
 
-    val selectedItems = remember(currentSelection, options, lockedOption) {
-        listOfNotNull(lockedOption) + options.filter { it.value in currentSelection }
+    val selectedItems = remember(currentSelection, lockedOption) {
+        listOfNotNull(lockedOption) + currentSelection
+    }
+
+    fun toggle(option: DropdownOption<T>, checked: Boolean) {
+        currentSelection = if (checked) {
+            currentSelection + option
+        } else {
+            currentSelection.filterNot { it.value == option.value }
+        }
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -189,6 +207,7 @@ private fun <T> MultiSelectionDialog(
                     onQueryChange = {
                         searchQuery = it
                         visibleCount = 20
+                        onSearchQueryChange?.invoke(it)
                     },
                     containerColor = BackgroundGreyLight,
                     modifier = Modifier.padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING)
@@ -233,7 +252,7 @@ private fun <T> MultiSelectionDialog(
                                             contentDescription = "Hapus",
                                             modifier = Modifier
                                                 .size(14.dp)
-                                                .clickable { currentSelection = currentSelection - item.value },
+                                                .clickable { toggle(item, checked = false) },
                                             tint = Primary
                                         )
                                     }
@@ -251,7 +270,22 @@ private fun <T> MultiSelectionDialog(
                         .weight(1f, fill = false)
                         .padding(vertical = 8.dp)
                 ) {
-                    if (filteredOptions.isEmpty()) {
+                    if (isSearching && filteredOptions.isEmpty()) {
+                        item {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(32.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(24.dp),
+                                    color = Primary,
+                                    strokeWidth = 2.dp
+                                )
+                            }
+                        }
+                    } else if (filteredOptions.isEmpty()) {
                         item {
                             Box(
                                 modifier = Modifier
@@ -269,17 +303,11 @@ private fun <T> MultiSelectionDialog(
                         }
                     } else {
                         items(displayOptions) { option ->
-                            val isSelected = currentSelection.contains(option.value)
+                            val isSelected = currentSelection.any { it.value == option.value }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable {
-                                        currentSelection = if (isSelected) {
-                                            currentSelection - option.value
-                                        } else {
-                                            currentSelection + option.value
-                                        }
-                                    }
+                                    .clickable { toggle(option, checked = !isSelected) }
                                     .padding(
                                         horizontal = Dimens.CONTENT_HORIZONTAL_PADDING,
                                         vertical = 12.dp
@@ -288,13 +316,7 @@ private fun <T> MultiSelectionDialog(
                             ) {
                                 Checkbox(
                                     checked = isSelected,
-                                    onCheckedChange = { checked ->
-                                        currentSelection = if (checked) {
-                                            currentSelection + option.value
-                                        } else {
-                                            currentSelection - option.value
-                                        }
-                                    },
+                                    onCheckedChange = { checked -> toggle(option, checked) },
                                     colors = CheckboxDefaults.colors(
                                         checkedColor = Primary,
                                         uncheckedColor = TextSecondaryLight,

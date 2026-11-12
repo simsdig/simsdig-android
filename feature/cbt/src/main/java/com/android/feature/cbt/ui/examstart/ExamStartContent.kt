@@ -40,6 +40,7 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.feature.cbt.ui.components.DeveloperOptionsButton
 import com.android.feature.cbt.ui.components.IntegrityRecheckButton
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,6 +51,7 @@ fun ExamStartContent(
     onPasscodeChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onRecheckIntegrity: () -> Unit,
+    onOpenDeveloperOptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -59,7 +61,7 @@ fun ExamStartContent(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Mulai Ujian",
+                        text = uiState.actionLabel,
                         fontFamily = CustomFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 18.sp,
@@ -89,6 +91,7 @@ fun ExamStartContent(
                 onPasscodeChange = onPasscodeChange,
                 onSubmit = onSubmit,
                 onRecheckIntegrity = onRecheckIntegrity,
+                onOpenDeveloperOptions = onOpenDeveloperOptions,
             )
         }
     }
@@ -100,6 +103,7 @@ private fun PasscodeForm(
     onPasscodeChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onRecheckIntegrity: () -> Unit,
+    onOpenDeveloperOptions: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -127,7 +131,7 @@ private fun PasscodeForm(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Minta kode akses ujian ke pengawas ruangan sebelum memulai.",
+            text = uiState.instruction,
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondaryLight,
             textAlign = TextAlign.Center,
@@ -147,6 +151,10 @@ private fun PasscodeForm(
         if (uiState.integrityRecheckable) {
             Spacer(Modifier.height(12.dp))
             IntegrityRecheckButton(onClick = onRecheckIntegrity, enabled = !uiState.submitting)
+            if (uiState.integrityOpensDeveloperOptions) {
+                Spacer(Modifier.height(8.dp))
+                DeveloperOptionsButton(onClick = onOpenDeveloperOptions, enabled = !uiState.submitting)
+            }
         }
 
         Spacer(Modifier.height(24.dp))
@@ -163,7 +171,7 @@ private fun PasscodeForm(
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
             } else {
                 Text(
-                    text = "Mulai Ujian",
+                    text = uiState.actionLabel,
                     fontFamily = CustomFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp,

@@ -1,8 +1,9 @@
-Pembaruan v2.5.0
+Pembaruan v2.6.0
 
-• Ujian dan kuis menunggu semua jawaban tersimpan sebelum dikumpulkan, dan waktunya mengikuti jam server
-• Presensi yang sedang dikirim atau terkena gangguan server tidak lagi hilang
-• Lampiran yang terlalu besar atau tidak bisa dibaca tidak lagi menutup aplikasi
-• Pengumuman dan Direktori terus memuat saat digulir ke bawah
+• Ujian tidak lagi menolak HP yang hanya menyalakan Opsi Pengembang, dan lanjut sendiri setelah debugging dimatikan
+• Selama ujian aplikasi tetap tersemat dan notifikasi tidak muncul
+• "Lanjutkan Ujian" meminta kode akses, dan ujian tidak lagi memakai kamera atau mikrofon
+• Lampiran LMS langsung terbuka di aplikasi yang sesuai
+• Nama dalam Surat bisa menemukan semua pengguna
 
 Terima kasih sudah memakai SIMSDIG!

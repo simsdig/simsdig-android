@@ -28,8 +28,10 @@ import com.android.feature.letter.domain.model.Letter
 import com.android.feature.letter.domain.model.LetterActions
 import com.android.feature.letter.domain.model.LetterAttachment
 import com.android.feature.letter.domain.model.LetterDetail
+import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
 import com.android.feature.letter.domain.model.UserInfo
+import com.android.feature.letter.ui.components.DropdownOption
 import com.android.feature.letter.domain.repository.LetterRepository
 import io.mockk.every
 import io.mockk.mockkStatic
@@ -274,6 +276,9 @@ fun letterDetail(
 fun listRecipients(id: String? = "user-2", name: String? = "Budi Santoso") =
     ListRecipients(id = id, name = name, email = "budi@sekolah.id", image = null)
 
+/** A picked name as the picker hands it back: id and label together. */
+fun picked(id: String, name: String = "Budi Santoso") = DropdownOption(id, name)
+
 /**
  * Records every read and answers from a settable lambda, following `FakeJadwalRepository`.
  *
@@ -289,8 +294,8 @@ class FakeLetterRepository : LetterRepository {
     val created = mutableListOf<CreateLetter>()
     val updated = mutableListOf<Pair<String, LetterActions>>()
     val deleted = mutableListOf<String>()
-    var recipientCalls = 0
-        private set
+    /** Every candidate read, as (search, letterType), in order. */
+    val recipientQueries = mutableListOf<Pair<String?, LetterType?>>()
 
     var lettersAnswer: () -> Resource<List<Letter>> = { Resource.Success(emptyList()) }
     var detailAnswer: () -> Resource<LetterDetail> = { Resource.Success(letterDetail()) }
@@ -315,8 +320,11 @@ class FakeLetterRepository : LetterRepository {
         return lettersAnswer()
     }
 
-    override suspend fun getListRecipients(): Resource<List<ListRecipients>> {
-        recipientCalls++
+    override suspend fun getListRecipients(
+        search: String?,
+        letterType: LetterType?
+    ): Resource<List<ListRecipients>> {
+        recipientQueries += search to letterType
         return recipientsAnswer()
     }
 

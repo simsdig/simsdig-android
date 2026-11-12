@@ -9,6 +9,7 @@ import com.android.feature.letter.data.remote.dto.LettersResponse
 import com.android.feature.letter.data.remote.dto.ListRecipientsResponse
 import com.android.feature.letter.domain.model.CreateLetter
 import com.android.feature.letter.domain.model.LetterActions
+import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.letterAttachment
 import com.android.feature.letter.resultDetail
 import com.android.feature.letter.resultLetter
@@ -201,7 +202,7 @@ class LetterRepositoryImplTest {
     fun `an HTTP-shaped throw is named as a server problem`() = runTest {
         coEvery { apiService.getLetterById("letter-1") } throws
             HttpException(Response.error<Unit>(500, errorBody("{}")))
-        coEvery { apiService.getListRecipients(any(), any(), any()) } throws
+        coEvery { apiService.getListRecipients(any(), any(), any(), any()) } throws
             HttpException(Response.error<Unit>(500, errorBody("{}")))
 
         assertEquals(
@@ -280,7 +281,7 @@ class LetterRepositoryImplTest {
     fun `a 2xx with no body at all is reported as empty`() = runTest {
         coEvery { apiService.getUserLetters(any(), any()) } returns nullBody()
         coEvery { apiService.getLetterById("letter-1") } returns nullBody()
-        coEvery { apiService.getListRecipients(any(), any(), any()) } returns nullBody()
+        coEvery { apiService.getListRecipients(any(), any(), any(), any()) } returns nullBody()
 
         assertEquals(
             ErrorMessages.EMPTY_RESPONSE,
@@ -355,20 +356,32 @@ class LetterRepositoryImplTest {
     // ---- recipients: the one call with its own rules ----
 
     @Test
-    fun `the recipient list asks for the whole page`() = runTest {
-        coEvery { apiService.getListRecipients(any(), any(), any()) } returns Response.success(
+    fun `the recipient search is sent to the server with the letter type`() = runTest {
+        coEvery { apiService.getListRecipients(any(), any(), any(), any()) } returns Response.success(
             ListRecipientsResponse(result = listOf(resultListRecipients()), success = true)
         )
 
-        repository.getListRecipients()
+        repository.getListRecipients(search = "  budi ", letterType = LetterType.DISPENSATION)
 
-        // The server default is 10 and the schema cap is 1000; the picker needs everyone.
-        coVerify(exactly = 1) { apiService.getListRecipients(1, 1000, null) }
+        // Filtering a downloaded page on the phone loses everyone past it (SG-457).
+        coVerify(exactly = 1) { apiService.getListRecipients(1, RECIPIENT_PAGE_SIZE, "budi", "DISPENSATION") }
+    }
+
+    @Test
+    fun `an empty recipient search sends no search and no type at all`() = runTest {
+        coEvery { apiService.getListRecipients(any(), any(), any(), any()) } returns Response.success(
+            ListRecipientsResponse(result = listOf(resultListRecipients()), success = true)
+        )
+
+        repository.getListRecipients(search = "   ")
+
+        // `search=` with blanks would match nobody rather than everybody.
+        coVerify(exactly = 1) { apiService.getListRecipients(1, RECIPIENT_PAGE_SIZE, null, null) }
     }
 
     @Test
     fun `the recipient list never checks the success flag`() = runTest {
-        coEvery { apiService.getListRecipients(any(), any(), any()) } returns Response.success(
+        coEvery { apiService.getListRecipients(any(), any(), any(), any()) } returns Response.success(
             ListRecipientsResponse(result = listOf(resultListRecipients()), success = false, message = "gagal")
         )
 

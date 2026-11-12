@@ -5,13 +5,16 @@ import com.android.feature.cbt.FakeCbtRepository
 import com.android.feature.cbt.attemptStart
 import com.android.feature.cbt.data.local.CbtDevicePreferences
 import com.android.feature.cbt.data.repository.CbtErrors
+import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
+import com.android.feature.cbt.domain.model.DebugSetting
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
+import com.android.feature.cbt.errorBody
 import com.android.feature.cbt.examDetail
 import com.android.feature.cbt.record
 import com.android.feature.cbt.silenceAndroidLog
@@ -60,6 +63,7 @@ class ExamDetailViewModelTest {
         coEvery { devicePreferences.getOrCreateDeviceId() } returns "device-1"
         coEvery { locationService.getCurrentLocation(any()) } returns ExamLocation(-0.5, 117.1)
         coEvery { integrityGate.clear(any(), any(), any()) } returns cleared()
+        coEvery { integrityGate.clearOnDevice(any()) } returns cleared(token = null)
     }
 
     @After
@@ -75,6 +79,10 @@ class ExamDetailViewModelTest {
         locationService = locationService,
         integrityGate = integrityGate,
     )
+
+    /** What Core answers a start sent without the code an exam needs, through the real mapper. */
+    private fun passcodeRefusal(): Resource.Error<ExamAttemptStart> =
+        CbtErrors.attemptStartError(400, errorBody("E-310017", field = "passcode"))
 
     private fun started(
         displayStatus: ExamDisplayStatus = ExamDisplayStatus.ONGOING,
@@ -282,7 +290,14 @@ class ExamDetailViewModelTest {
         advanceUntilIdle()
 
         assertEquals(
-            listOf(ExamDetailEffect.NavigateToPasscode("exam-1", requireLocation = true, enforceIntegrity = true)),
+            listOf(
+                ExamDetailEffect.NavigateToPasscode(
+                    "exam-1",
+                    requireLocation = true,
+                    enforceIntegrity = true,
+                    resume = false,
+                ),
+            ),
             effects,
         )
         assertTrue("the attempt is not started from here", repository.startCalls.isEmpty())
@@ -302,9 +317,84 @@ class ExamDetailViewModelTest {
         assertFalse(vm.uiState.value.starting)
     }
 
+    /**
+     * Core checks the code on every start call, and a resume is one (SG-480), so a resume sent
+     * without the code is refused as a wrong one before the student has typed anything.
+     */
     @Test
-    fun `a resume never asks for a passcode, even on a passcode exam`() = runTest {
-        repository.examDetailAnswer = { Resource.Success(examDetail(requiresPasscode = true)) }
+    fun `a resume on a passcode exam asks for the code first, as a start does`() = runTest {
+        repository.examDetailAnswer = {
+            Resource.Success(examDetail(requiresPasscode = true, requireLocation = true, enforceIntegrity = true))
+        }
+        val vm = started(attemptStatus = ExamAttemptStatus.IN_PROGRESS, attemptId = "attempt-1")
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+        assertEquals(ExamDetailAction.RESUME, vm.uiState.value.primaryAction)
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                ExamDetailEffect.NavigateToPasscode(
+                    "exam-1",
+                    requireLocation = true,
+                    enforceIntegrity = true,
+                    resume = true,
+                ),
+            ),
+            effects,
+        )
+        assertTrue("the attempt is not resumed from here without the code", repository.startCalls.isEmpty())
+        assertFalse(vm.uiState.value.starting)
+    }
+
+    @Test
+    fun `a resume on an exam with no passcode goes straight back into the attempt`() = runTest {
+        val vm = started(attemptStatus = ExamAttemptStatus.IN_PROGRESS, attemptId = "attempt-1")
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+        assertEquals(ExamDetailAction.RESUME, vm.uiState.value.primaryAction)
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(1, repository.startCalls.size)
+        assertNull(repository.startCalls.single().passcode)
+        assertEquals(listOf(ExamDetailEffect.NavigateToRunner("exam-1", "attempt-1")), effects)
+    }
+
+    /** The exam on screen can predate the code the proctor set; Core's refusal is what says so. */
+    @Test
+    fun `a start refused for its missing code goes to the code screen instead of showing the error`() =
+        runTest {
+            repository.startAnswer = { passcodeRefusal() }
+            val vm = started()
+            val effects = record(vm.effect)
+            advanceUntilIdle()
+
+            vm.onPrimaryAction()
+            advanceUntilIdle()
+
+            assertEquals(1, repository.startCalls.size)
+            assertEquals(
+                listOf(
+                    ExamDetailEffect.NavigateToPasscode(
+                        "exam-1",
+                        requireLocation = false,
+                        enforceIntegrity = false,
+                        resume = false,
+                    ),
+                ),
+                effects,
+            )
+            assertNull(vm.uiState.value.startError)
+            assertFalse(vm.uiState.value.starting)
+        }
+
+    @Test
+    fun `a resume refused for its missing code goes to the code screen as a resume`() = runTest {
+        repository.startAnswer = { passcodeRefusal() }
         val vm = started(attemptStatus = ExamAttemptStatus.IN_PROGRESS, attemptId = "attempt-1")
         val effects = record(vm.effect)
         advanceUntilIdle()
@@ -312,9 +402,131 @@ class ExamDetailViewModelTest {
         vm.onPrimaryAction()
         advanceUntilIdle()
 
-        assertEquals(1, repository.startCalls.size)
-        assertNull("a resume sends no passcode — it is never re-checked", repository.startCalls.single().passcode)
-        assertEquals(listOf(ExamDetailEffect.NavigateToRunner("exam-1", "attempt-1")), effects)
+        assertEquals(
+            listOf(
+                ExamDetailEffect.NavigateToPasscode(
+                    "exam-1",
+                    requireLocation = false,
+                    enforceIntegrity = false,
+                    resume = true,
+                ),
+            ),
+            effects,
+        )
+        assertNull(vm.uiState.value.startError)
+    }
+
+    /** The refresh can still carry the exam from before the proctor set the code. */
+    @Test
+    fun `after a refusal for the code the next tap goes straight to the code screen, a refresh between`() =
+        runTest {
+            repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
+            repository.startAnswer = { passcodeRefusal() }
+            val vm = started()
+            val effects = record(vm.effect)
+            advanceUntilIdle()
+
+            vm.onPrimaryAction()
+            advanceUntilIdle()
+            vm.refresh()
+            advanceUntilIdle()
+            assertFalse("the refreshed exam still says no code", vm.uiState.value.exam!!.requiresPasscode)
+            vm.onPrimaryAction()
+            advanceUntilIdle()
+
+            assertEquals(2, effects.filterIsInstance<ExamDetailEffect.NavigateToPasscode>().size)
+            assertEquals("no second start that can only be refused again", 1, repository.startCalls.size)
+            coVerify(exactly = 1) { devicePreferences.getOrCreateDeviceId() }
+            coVerify(exactly = 1) { locationService.getCurrentLocation(any()) }
+            coVerify(exactly = 1) { integrityGate.clear(any(), any(), any()) }
+        }
+
+    /** The screen navigates single top, which folds the second tap into the first only if they match. */
+    @Test
+    fun `a double tap on a passcode exam asks for the same code screen twice and starts nothing`() = runTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(requiresPasscode = true)) }
+        val vm = started()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(2, effects.size)
+        assertEquals(effects[0], effects[1])
+        assertTrue(repository.startCalls.isEmpty())
+    }
+
+    /** A server that sends no registry code still names the field, which is what reads as "Kode akses salah". */
+    @Test
+    fun `a refusal on the passcode field with no registry code goes to the code screen too`() = runTest {
+        val noCode = """
+            { "success": false, "message": "Bad Request",
+              "errors": [ { "field": "passcode", "message": "Kode akses salah" } ], "result": null }
+        """.trimIndent()
+        repository.startAnswer = { CbtErrors.attemptStartError(400, noCode) }
+        val vm = started()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(1, effects.filterIsInstance<ExamDetailEffect.NavigateToPasscode>().size)
+        assertNull(vm.uiState.value.startError)
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+        assertEquals("the exam is taken to need a code from now on", 1, repository.startCalls.size)
+    }
+
+    @Test
+    fun `another refusal on the passcode field is shown here and the next tap starts again`() = runTest {
+        // Only E-310017 says the exam needs a code; any other code on the field is not taken for it.
+        repository.startAnswer = { CbtErrors.attemptStartError(400, errorBody("E-310099", field = "passcode")) }
+        val vm = started()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+        assertEquals("${CbtErrors.WRONG_PASSCODE} (E-310099)", vm.uiState.value.startError)
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertTrue(effects.isEmpty())
+        assertEquals("the exam is not taken to need a code", 2, repository.startCalls.size)
+    }
+
+    @Test
+    fun `going to the code screen clears what the last start left on the page`() = runTest {
+        coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
+            listOf(
+                ExamIntegrityFinding(
+                    ExamIntegritySignal.DEBUGGING,
+                    detail = "adb",
+                    debugSettings = setOf(DebugSetting.USB_DEBUGGING),
+                ),
+            ),
+        )
+        val vm = started()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.integrityRecheckable)
+        assertTrue(vm.uiState.value.integrityOpensDeveloperOptions)
+
+        repository.examDetailAnswer = { Resource.Success(examDetail(requiresPasscode = true)) }
+        vm.refresh()
+        advanceUntilIdle()
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(1, effects.filterIsInstance<ExamDetailEffect.NavigateToPasscode>().size)
+        assertNull(vm.uiState.value.startError)
+        assertFalse(vm.uiState.value.integrityRecheckable)
+        assertFalse(vm.uiState.value.integrityOpensDeveloperOptions)
     }
 
     @Test
@@ -431,6 +643,25 @@ class ExamDetailViewModelTest {
         assertFalse(vm.uiState.value.starting)
     }
 
+    @Test
+    fun `debugging left on names the setting and offers to open developer options`() = runTest {
+        val wireless = ExamIntegrityFinding(
+            ExamIntegritySignal.DEBUGGING,
+            detail = "adb_wifi",
+            debugSettings = setOf(DebugSetting.WIRELESS_DEBUGGING),
+        )
+        coEvery { integrityGate.clear(any(), any(), any()) } returns
+            ExamStartIntegrityGate.Clearance.Blocked(listOf(wireless))
+        val vm = started()
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(wireless.message, vm.uiState.value.startError)
+        assertTrue(vm.uiState.value.integrityOpensDeveloperOptions)
+    }
+
     /**
      * "Cek ulang" is offered only when *every* finding is one the student can act on. One rooted
      * device among two recoverable findings makes the whole refusal terminal for that device, and a
@@ -459,6 +690,55 @@ class ExamDetailViewModelTest {
         advanceUntilIdle()
         assertFalse(terminal.uiState.value.integrityRecheckable)
     }
+
+    /**
+     * "Cek ulang" checks the device again before the code screen, which runs the whole check with the
+     * code. The Play Integrity token is single-use, so none is asked for a check that sends no start.
+     */
+    @Test
+    fun `a recheck on a passcode exam checks only the device and stays on the page while it fails`() =
+        runTest {
+            coEvery { integrityGate.clearOnDevice(any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
+                listOf(ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING)),
+            )
+            repository.examDetailAnswer = {
+                Resource.Success(examDetail(requiresPasscode = true, requireLocation = true, enforceIntegrity = true))
+            }
+            val vm = started()
+            val effects = record(vm.effect)
+            advanceUntilIdle()
+
+            vm.recheckIntegrity()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { integrityGate.clearOnDevice(true) }
+            assertTrue(effects.isEmpty())
+            assertTrue(vm.uiState.value.integrityRecheckable)
+            assertEquals(ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING).message, vm.uiState.value.startError)
+
+            coEvery { integrityGate.clearOnDevice(any()) } returns cleared(token = null)
+            vm.recheckIntegrity()
+            advanceUntilIdle()
+
+            coVerify(exactly = 2) { integrityGate.clearOnDevice(true) }
+            coVerify(exactly = 0) { integrityGate.clear(any(), any(), any()) }
+            assertEquals(
+                listOf(
+                    ExamDetailEffect.NavigateToPasscode(
+                        "exam-1",
+                        requireLocation = true,
+                        enforceIntegrity = true,
+                        resume = false,
+                    ),
+                ),
+                effects,
+            )
+            assertTrue("the code screen sends the start, with the code", repository.startCalls.isEmpty())
+            assertNull(vm.uiState.value.startError)
+            assertFalse(vm.uiState.value.starting)
+            coVerify(exactly = 0) { locationService.getCurrentLocation(any()) }
+            coVerify(exactly = 0) { devicePreferences.getOrCreateDeviceId() }
+        }
 
     @Test
     fun `a recheck re-runs the whole start path with a fresh check`() = runTest {

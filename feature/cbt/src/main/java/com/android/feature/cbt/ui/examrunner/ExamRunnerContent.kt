@@ -92,6 +92,7 @@ import com.android.core.question.model.isAnswered
 import com.android.core.question.ui.QuestionAnswerField
 import com.android.feature.cbt.ui.components.CbtEmptyState
 import com.android.feature.cbt.ui.components.CbtErrorState
+import com.android.feature.cbt.ui.components.DeveloperOptionsButton
 import com.android.core.question.ui.QuestionRichText
 import com.android.feature.cbt.ui.util.ExamDateUtils
 
@@ -106,7 +107,10 @@ fun ExamRunnerContent(
     onNext: () -> Unit,
     onFinish: () -> Unit,
     onResponseChange: (questionId: String, AnswerResponse) -> Unit,
+    onOpenDeveloperOptions: () -> Unit,
     modifier: Modifier = Modifier,
+    onRequestPin: () -> Unit = {},
+    onContinueWithoutPin: () -> Unit = {},
 ) {
     var showNavigator by remember { mutableStateOf(false) }
     val showProgress = !uiState.isLoading && uiState.error == null && uiState.questions.isNotEmpty()
@@ -175,6 +179,15 @@ fun ExamRunnerContent(
                     CbtErrorState(message = uiState.error, onRetry = onRetry)
                 }
 
+                question != null && uiState.needsPin ->
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        PinRequiredPanel(
+                            canWaive = uiState.canWaivePin,
+                            onRequestPin = onRequestPin,
+                            onContinueWithoutPin = onContinueWithoutPin,
+                        )
+                    }
+
                 question != null -> {
                     Box(modifier = Modifier.weight(1f)) {
                         RunnerBody(
@@ -184,6 +197,7 @@ fun ExamRunnerContent(
                             enabled = !uiState.isLocked,
                             onResponseChange = { onResponseChange(question.id, it) },
                             onShowNavigator = { showNavigator = true },
+                            onOpenDeveloperOptions = onOpenDeveloperOptions,
                         )
                         SaveStatusPill(
                             uiState = uiState,
@@ -213,7 +227,7 @@ fun ExamRunnerContent(
         }
     }
 
-    if (showNavigator) {
+    if (showNavigator && !uiState.needsPin) {
         ExamNavigatorSheet(
             uiState = uiState,
             onDismiss = { showNavigator = false },
@@ -226,6 +240,60 @@ fun ExamRunnerContent(
                 onFinish()
             },
         )
+    }
+}
+
+/** Covers the questions while the exam enforces integrity and the app is not pinned (SG-479). */
+@Composable
+private fun PinRequiredPanel(
+    canWaive: Boolean,
+    onRequestPin: () -> Unit,
+    onContinueWithoutPin: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(imageVector = Icons.Filled.LockOpen, contentDescription = null, tint = Warning700, modifier = Modifier.size(40.dp))
+        Text(
+            text = "Sematkan aplikasi untuk mengerjakan ujian",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = TextPrimaryLight,
+        )
+        Text(
+            text = "Ujian ini mewajibkan aplikasi disematkan agar notifikasi dan aplikasi lain tidak bisa dibuka. " +
+                "Ketuk tombol di bawah, lalu pilih \"Sematkan\" pada dialog yang muncul. Waktu ujian tetap berjalan.",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondaryLight,
+        )
+        Text(
+            text = "Jika dialog tidak muncul, aktifkan \"Sematkan aplikasi\" di Pengaturan (biasanya di menu Keamanan), lalu coba lagi.",
+            style = MaterialTheme.typography.bodySmall,
+            color = TextSecondaryLight,
+        )
+        Button(
+            onClick = onRequestPin,
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = Primary),
+        ) {
+            Text(text = "Sematkan aplikasi", fontWeight = FontWeight.SemiBold)
+        }
+        if (canWaive) {
+            OutlinedButton(onClick = onContinueWithoutPin, modifier = Modifier.fillMaxWidth()) {
+                Text(text = "Perangkat tidak mendukung? Lanjutkan tanpa sematan", color = TextSecondaryLight)
+            }
+            Text(
+                text = "Tanpa sematan, setiap keluar dari aplikasi tetap tercatat sebagai pelanggaran.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Warning700,
+            )
+        }
     }
 }
 
@@ -421,6 +489,7 @@ private fun RunnerBody(
     enabled: Boolean,
     onResponseChange: (AnswerResponse) -> Unit,
     onShowNavigator: () -> Unit,
+    onOpenDeveloperOptions: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -430,18 +499,14 @@ private fun RunnerBody(
         verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING),
     ) {
         if (uiState.isLocked && !uiState.isSubmitting) {
+            val integrityBlockMessage = uiState.integrityBlockMessage
             val (lockIcon, lockColor, lockMessage) = when {
                 uiState.isAppSwitchLocked -> Triple(
                     Icons.Filled.Lock,
                     Error,
                     "Ujian dikunci karena kamu melebihi batas keluar dari aplikasi. Hubungi pengawas ujian untuk membuka kembali.",
                 )
-                uiState.integrityBlock != null -> Triple(
-                    Icons.Filled.Lock,
-                    Error,
-                    uiState.integrityBlock.signal.message +
-                        " Ketuk \"Selesai Ujian\" untuk mengumpulkan jawaban yang sudah tersimpan.",
-                )
+                integrityBlockMessage != null -> Triple(Icons.Filled.Lock, Error, integrityBlockMessage)
                 uiState.isMockLocationBlocked -> Triple(
                     Icons.Filled.LocationOff,
                     Error,
@@ -468,6 +533,9 @@ private fun RunnerBody(
                 Icon(imageVector = lockIcon, contentDescription = null, tint = lockColor, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(text = lockMessage, style = MaterialTheme.typography.bodySmall, color = lockColor)
+            }
+            if (uiState.offersDeveloperOptions) {
+                DeveloperOptionsButton(onClick = onOpenDeveloperOptions)
             }
         }
 

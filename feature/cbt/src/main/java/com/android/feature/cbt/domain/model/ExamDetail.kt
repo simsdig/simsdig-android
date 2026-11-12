@@ -2,12 +2,6 @@ package com.android.feature.cbt.domain.model
 
 import java.time.LocalDateTime
 
-enum class ExamCameraMode {
-    OFF,
-    OPTIONAL,
-    MANDATORY,
-}
-
 data class ExamDetail(
     val id: String,
     val title: String,
@@ -25,7 +19,6 @@ data class ExamDetail(
     val showResults: Boolean,
     val showPoints: Boolean,
     val requiresPasscode: Boolean,
-    val cameraMode: ExamCameraMode,
     val requireLocation: Boolean,
     val enforceIntegrity: Boolean,
     val appSwitchLimit: Int,

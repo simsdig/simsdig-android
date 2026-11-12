@@ -16,10 +16,14 @@ import com.android.feature.letter.domain.usecase.GetAvailableLetterTypesUseCase
 import com.android.feature.letter.domain.usecase.GetListrecipientsUseCase
 import com.android.feature.letter.domain.usecase.GetUserLettersUseCase
 import com.android.feature.letter.ui.components.DropdownOption
+import com.android.feature.letter.ui.recipientQueries
+import com.android.feature.letter.ui.toRecipientOptions
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -48,6 +52,8 @@ class LetterCreateViewModel(
 
     private val _effect = Channel<LetterCreateEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
+
+    private val recipientSearch = MutableStateFlow("")
 
     init {
         initializeOptions()
@@ -86,7 +92,11 @@ class LetterCreateViewModel(
         }
     }
 
-    fun updateCcList(ccList: List<String>) {
+    fun searchRecipients(query: String) {
+        recipientSearch.value = query
+    }
+
+    fun updateCcList(ccList: List<DropdownOption<String>>) {
         _uiState.update {
             it.copy(
                 formState = it.formState.copy(ccList = ccList),
@@ -286,28 +296,27 @@ class LetterCreateViewModel(
         }
     }
 
-    private suspend fun getListRecipients() {
-        when (val result = getListrecipientsUseCase()) {
-            is Resource.Success -> {
-                val recipients = result.data ?: emptyList()
-                val applicantId = _uiState.value.applicant?.id
-                val recipientOptions = recipients.mapNotNull { recipient ->
-                    if (recipient.id != null && recipient.name != null) {
-                        DropdownOption(recipient.id!!, recipient.name!!)
-                    } else {
-                        null
-                    }
-                }.filter { it.value != applicantId }
-
-                _uiState.update {
-                    it.copy(studentOptions = recipientOptions)
+    // Re-asked on every query and letter type: Dispensasi lists students only (SG-221).
+    private suspend fun searchRecipientsOnServer() {
+        recipientQueries(
+            search = recipientSearch,
+            letterType = _uiState.map { it.formState.letterType }
+        ).collectLatest { query ->
+            _uiState.update { it.copy(isSearchingRecipients = true) }
+            val result = getListrecipientsUseCase(query.search, query.letterType)
+            _uiState.update { it.copy(isSearchingRecipients = false) }
+            when (result) {
+                is Resource.Success -> {
+                    val options = (result.data ?: emptyList()).toRecipientOptions(_uiState.value.applicant?.id)
+                    _uiState.update { it.copy(studentOptions = options) }
                 }
+                is Resource.Error -> {
+                    Log.e("LetterCreateViewModel", "Error fetching recipients: ${result.message}")
+                    _uiState.update { it.copy(studentOptions = emptyList()) }
+                    sendEffect(LetterCreateEffect.ShowToast(result.message ?: "Gagal memuat daftar penerima", true))
+                }
+                else -> {}
             }
-            is Resource.Error -> {
-                Log.e("LetterCreateViewModel", "Error fetching recipients: ${result.message}")
-                sendEffect(LetterCreateEffect.ShowToast(result.message ?: "Gagal memuat daftar penerima", true))
-            }
-            else -> {}
         }
     }
 
@@ -365,7 +374,7 @@ class LetterCreateViewModel(
 
             // The applicant must be known first: the picker options exclude them.
             loadApplicant()
-            getListRecipients()
+            searchRecipientsOnServer()
         }
     }
 
@@ -529,7 +538,7 @@ class LetterCreateViewModel(
 
     // Applicant first (CR-741); the server re-adds them anyway, this keeps validated and submitted lists equal.
     private fun recipientIdsFor(formState: LetterFormState): List<String> =
-        (listOfNotNull(_uiState.value.applicant?.id) + formState.ccList).distinct()
+        (listOfNotNull(_uiState.value.applicant?.id) + formState.ccList.map { it.value }).distinct()
 
     private fun formatToIsoDate(dateStr: String, timeStr: String?): String {
         return try {

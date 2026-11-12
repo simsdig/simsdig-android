@@ -20,6 +20,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.repeatOnLifecycle
+import com.android.core.common.assessment.AssessmentSession
 import kotlinx.coroutines.delay
 
 /** The lock task tier actually in force: read back from the system, never assumed (AND-59). */
@@ -105,6 +106,9 @@ private fun Activity.setAssessmentWindowLockdown(enabled: Boolean) {
 private const val LOCK_TIER_PROBES = 6
 private const val LOCK_TIER_PROBE_DELAY_MS = 500L
 
+/** The unpin gesture has no callback, so the tier is re-read this often while the lockdown runs (SG-479). */
+private const val LOCK_TIER_WATCH_DELAY_MS = 1_000L
+
 /**
  * Holds the lockdown while [active] and releases it when [active] turns false or the caller leaves
  * composition. The window half is re-applied on every return to the foreground.
@@ -114,6 +118,9 @@ private const val LOCK_TIER_PROBE_DELAY_MS = 500L
  * to lock. Only what this effect switched on is switched off ([LockdownHold]), so a school kiosk lock
  * or someone else's FLAG_SECURE survives. A configuration change releases nothing (SG-30), and a pin
  * accepted after release is released when it lands (SG-278).
+ *
+ * While [active] the tier is also re-read every second in the foreground, so an unpin reaches
+ * [onLockTier], and [AssessmentSession] says an assessment is running (SG-479).
  */
 @Composable
 fun AssessmentLockdownEffect(
@@ -143,6 +150,17 @@ fun AssessmentLockdownEffect(
     }
     LaunchedEffect(active, lifecycleOwner) {
         if (!active) lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { releaseLateLockTask(activity, hold) }
+    }
+    LaunchedEffect(active, lifecycleOwner) {
+        if (active && activity != null) {
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) { watchLockTier(activity) { currentOnLockTier(it) } }
+        }
+    }
+    DisposableEffect(active) {
+        AssessmentSession.setActive(active)
+        onDispose {
+            if (activity?.isChangingConfigurations != true) AssessmentSession.setActive(false)
+        }
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -205,6 +223,13 @@ private suspend fun applyLockTask(
         val tier = activity?.lockTaskTier() ?: LockTaskTier.NONE
         onLockTier(tier)
         if (tier != LockTaskTier.NONE) break
+    }
+}
+
+private suspend fun watchLockTier(activity: Activity, onLockTier: (LockTaskTier) -> Unit) {
+    while (true) {
+        delay(LOCK_TIER_WATCH_DELAY_MS)
+        onLockTier(activity.lockTaskTier())
     }
 }
 

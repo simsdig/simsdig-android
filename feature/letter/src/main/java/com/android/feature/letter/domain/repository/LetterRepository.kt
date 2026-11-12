@@ -5,6 +5,7 @@ import com.android.feature.letter.domain.model.CreateLetter
 import com.android.feature.letter.domain.model.Letter
 import com.android.feature.letter.domain.model.LetterActions
 import com.android.feature.letter.domain.model.LetterDetail
+import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
 
 interface LetterRepository {
@@ -15,7 +16,11 @@ interface LetterRepository {
 
     suspend fun getUserLetters(forceRefresh: Boolean = false) : Resource<List<Letter>>
 
-    suspend fun getListRecipients(): Resource<List<ListRecipients>>
+    /** One page of candidates matching [search], searched on the server (SG-457). */
+    suspend fun getListRecipients(
+        search: String? = null,
+        letterType: LetterType? = null
+    ): Resource<List<ListRecipients>>
 
     suspend fun getLetterDetail(
         letterId: String

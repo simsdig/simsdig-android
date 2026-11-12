@@ -45,6 +45,7 @@ fun NavGraphBuilder.cbtNavGraph(navController: NavController) {
             navArgument("examId") { type = NavType.StringType },
             navArgument("requireLocation") { type = NavType.BoolType; defaultValue = false },
             navArgument("enforceIntegrity") { type = NavType.BoolType; defaultValue = false },
+            navArgument("resume") { type = NavType.BoolType; defaultValue = false },
         ),
     ) { backStackEntry ->
         ExamStartScreen(
@@ -52,6 +53,7 @@ fun NavGraphBuilder.cbtNavGraph(navController: NavController) {
             examId = backStackEntry.arguments?.getString("examId").orEmpty(),
             requireLocation = backStackEntry.arguments?.getBoolean("requireLocation") ?: false,
             enforceIntegrity = backStackEntry.arguments?.getBoolean("enforceIntegrity") ?: false,
+            resume = backStackEntry.arguments?.getBoolean("resume") ?: false,
         )
     }
 

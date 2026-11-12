@@ -14,6 +14,7 @@ import android.provider.Settings
 import android.telephony.TelephonyManager
 import android.view.Display
 import android.view.accessibility.AccessibilityManager
+import com.android.feature.cbt.domain.model.DebugSetting
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import kotlinx.coroutines.Dispatchers
@@ -30,7 +31,7 @@ class DeviceIntegrityChecker(private val context: Context) {
     fun check(): List<ExamIntegrityFinding> = buildList {
         if (isEmulator()) add(ExamIntegrityFinding(ExamIntegritySignal.EMULATOR))
         rootDetail()?.let { add(ExamIntegrityFinding(ExamIntegritySignal.ROOT, it)) }
-        debuggingDetail()?.let { add(ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING, it)) }
+        debuggingFinding()?.let(::add)
         addAll(checkRemoteAccess())
     }
 
@@ -121,14 +122,19 @@ class DeviceIntegrityChecker(private val context: Context) {
         return null
     }
 
-    private fun debuggingDetail(): String? {
-        val on = buildList {
-            if (globalFlag(Settings.Global.ADB_ENABLED)) add("adb")
-            if (globalFlag(ADB_WIFI_ENABLED)) add("adb_wifi")
-            if (globalFlag(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED)) add("developer_options")
-            if (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) add("debuggable_build")
-        }
-        return on.takeIf { it.isNotEmpty() }?.joinToString(",")
+    private fun debuggingFinding(): ExamIntegrityFinding? {
+        val on = DebugSetting.on(
+            adb = globalFlag(Settings.Global.ADB_ENABLED),
+            adbWifi = globalFlag(ADB_WIFI_ENABLED),
+            developerOptions = globalFlag(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED),
+            debuggableBuild = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0,
+        )
+        if (on.isEmpty()) return null
+        return ExamIntegrityFinding(
+            signal = ExamIntegritySignal.DEBUGGING,
+            detail = on.joinToString(",") { it.key },
+            debugSettings = on,
+        )
     }
 
     private fun globalFlag(name: String): Boolean =

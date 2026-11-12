@@ -1,5 +1,6 @@
 package com.android.feature.cbt.data.repository
 
+import com.android.core.common.FieldError
 import com.android.core.common.Resource
 import com.android.core.common.error.ApiError
 import com.android.core.common.error.ApiErrorCode
@@ -22,7 +23,7 @@ internal object CbtErrors {
 
     const val EXAM_ATTEMPT_NOT_FOUND = "Sesi ujian tidak ditemukan. Coba buka kembali dari daftar ujian."
 
-    /* Terminal refusals (CR-705) are matched by registry code, not status: a 403 can be cameraMode OFF (benign) or E-310035 (ends the attempt). */
+    /* Terminal refusals (CR-705) are matched by registry code, not status: a 403 ends the attempt only as E-310035. */
 
     /** `E-310002` (404): the attempt was deleted (CR-646, CR-650). Never retried; see [isAttemptGone]. */
     const val ATTEMPT_GONE_CODE = "E-310002"
@@ -37,6 +38,7 @@ internal object CbtErrors {
 
     const val ATTEMPT_CLOSED = "Ujian ini sudah tidak menerima perubahan jawaban."
 
+    const val WRONG_PASSCODE_CODE = "E-310017"
     const val WRONG_PASSCODE = "Kode akses salah. Periksa kembali kode dari pengawas ujian."
 
     const val EXAM_NOT_AVAILABLE = "Ujian ini belum bisa dimulai sekarang. Muat ulang daftar ujian lalu coba lagi."
@@ -51,11 +53,6 @@ internal object CbtErrors {
     const val DEVICE_ID_UNAVAILABLE =
         "Ujian tidak bisa dimulai karena aplikasi tidak bisa menyimpan data di HP. Pastikan penyimpanan HP " +
             "tidak penuh lalu coba lagi."
-
-    /** 403 on the camera endpoint: `cameraMode` is OFF. Not shown to the student. */
-    const val CAMERA_CAPTURE_DISABLED = "Fitur kamera pengawasan tidak aktif untuk ujian ini."
-
-    const val AUDIO_CAPTURE_DISABLED = "Mikrofon tidak sedang diaktifkan oleh panitia ujian."
 
     const val INTEGRITY_EMULATOR_CODE = "E-310047"
     const val INTEGRITY_EMULATOR = "Ujian tidak dapat dikerjakan melalui emulator. Gunakan HP Android asli."
@@ -76,6 +73,7 @@ internal object CbtErrors {
         isAttemptGone(message) || isAttemptAccessLost(message)
 
     fun isAttemptClosed(message: String?): Boolean = message.isFixedMessage(ATTEMPT_CLOSED)
+
 
     private const val HTTP_NOT_FOUND = 404
 
@@ -99,20 +97,41 @@ internal object CbtErrors {
     fun httpErrorWithDetail(code: Int, detail: String?): String =
         ApiErrorEnvelope.messageFor(code, detail)
 
-    fun <T> attemptStartError(code: Int, errorBody: String?): Resource.Error<T> = Resource.Error(
-        message = attemptStartMessage(code, errorBody),
-        isUnauthorized = code == 401,
-        code = firstErrorCode(errorBody),
-    )
+    fun <T> attemptStartError(code: Int, errorBody: String?): Resource.Error<T> {
+        val message = attemptStartMessage(code, errorBody)
+        return Resource.Error(
+            message = message,
+            isUnauthorized = code == 401,
+            fieldErrors = if (isPasscodeFieldRefusal(code, errorBody)) {
+                listOf(FieldError(PASSCODE_FIELD, message))
+            } else {
+                emptyList()
+            },
+            code = firstErrorCode(errorBody),
+        )
+    }
 
     /** A stale or replayed Play Integrity token: the one start refusal worth a single retry with a fresh token. */
     fun isIntegrityTokenInvalid(code: String?): Boolean = ApiErrorCode.matches(code, INTEGRITY_TOKEN_INVALID_CODE)
+
+    /**
+     * A start sent without the code the exam needs is refused the same way as a wrong one: E-310017, or, with
+     * no registry code at all, the passcode field that [attemptStartMessage] words as [WRONG_PASSCODE].
+     */
+    fun isWrongPasscode(error: Resource.Error<*>): Boolean =
+        ApiErrorCode.matches(error.code, WRONG_PASSCODE_CODE) ||
+            (error.code == null && error.fieldErrors.any { it.field == PASSCODE_FIELD })
+
+    private const val PASSCODE_FIELD = "passcode"
+
+    private fun isPasscodeFieldRefusal(code: Int, errorBody: String?): Boolean =
+        code == 400 && firstErrorField(errorBody) == PASSCODE_FIELD
 
     fun attemptStartMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
         integrityRefusalMessage(errorBody)
             ?: when (code) {
                 404 -> NOT_ROSTERED
-                400 -> if (firstErrorField(errorBody) == "passcode") WRONG_PASSCODE else EXAM_NOT_AVAILABLE
+                400 -> if (isPasscodeFieldRefusal(code, errorBody)) WRONG_PASSCODE else EXAM_NOT_AVAILABLE
                 403 -> SURFACE_NOT_ALLOWED
                 409 -> DEVICE_CONFLICT
                 401 -> SESSION_EXPIRED
@@ -176,35 +195,6 @@ internal object CbtErrors {
         attemptTerminalMessage(code, errorBody, trustBare404 = true) ?: when (code) {
             400 -> ATTEMPT_CLOSED
             403 -> EXAM_ATTEMPT_NOT_FOUND
-            401 -> SESSION_EXPIRED
-            else -> httpErrorWithDetail(code, errorBody)
-        }
-    }
-
-    /** Camera/mic upload failures, even a stray 404, must never end the exam (AND-133). */
-    fun cameraFrameErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
-        // E-310038 (cameraMode OFF) is not on CR-705's list, so it stays benign (AND-133).
-        attemptTerminalMessage(code, errorBody, trustBare404 = false) ?: when (code) {
-            403 -> CAMERA_CAPTURE_DISABLED
-            400, 404 -> EXAM_ATTEMPT_NOT_FOUND
-            401 -> SESSION_EXPIRED
-            else -> httpErrorWithDetail(code, errorBody)
-        }
-    }
-
-    fun microphoneStateErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
-        attemptTerminalMessage(code, errorBody, trustBare404 = false) ?: when (code) {
-            403, 404 -> EXAM_ATTEMPT_NOT_FOUND
-            401 -> SESSION_EXPIRED
-            else -> httpErrorWithDetail(code, errorBody)
-        }
-    }
-
-    fun audioChunkErrorMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
-        // Not terminal: neither the "not unmuted" 403 nor a bare 404 (AND-133).
-        attemptTerminalMessage(code, errorBody, trustBare404 = false) ?: when (code) {
-            403 -> AUDIO_CAPTURE_DISABLED
-            400, 404 -> EXAM_ATTEMPT_NOT_FOUND
             401 -> SESSION_EXPIRED
             else -> httpErrorWithDetail(code, errorBody)
         }

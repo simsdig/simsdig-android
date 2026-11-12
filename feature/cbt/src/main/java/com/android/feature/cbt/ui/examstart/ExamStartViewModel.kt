@@ -34,12 +34,13 @@ class ExamStartViewModel(
     private var requireLocation: Boolean = false
     private var enforceIntegrity: Boolean = false
 
-    fun start(examId: String, requireLocation: Boolean, enforceIntegrity: Boolean) {
+    fun start(examId: String, requireLocation: Boolean, enforceIntegrity: Boolean, resume: Boolean) {
         if (started) return
         started = true
         this.examId = examId
         this.requireLocation = requireLocation
         this.enforceIntegrity = enforceIntegrity
+        _uiState.update { it.copy(resume = resume) }
     }
 
     fun onPasscodeChange(value: String) = _uiState.update {
@@ -54,6 +55,7 @@ class ExamStartViewModel(
                 it.copy(
                     submitError = "Masukkan kode akses ujian",
                     integrityRecheckable = false,
+                    integrityOpensDeveloperOptions = false,
                 )
             }
             return
@@ -66,6 +68,7 @@ class ExamStartViewModel(
                 submitting = true,
                 submitError = null,
                 integrityRecheckable = false,
+                integrityOpensDeveloperOptions = false,
             )
         }
 
@@ -96,8 +99,9 @@ class ExamStartViewModel(
             is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
                 it.copy(
                     submitting = false,
-                    submitError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
-                    integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
+                    submitError = clearance.message,
+                    integrityRecheckable = clearance.recheckable,
+                    integrityOpensDeveloperOptions = clearance.opensDeveloperOptions,
                 )
             }
 

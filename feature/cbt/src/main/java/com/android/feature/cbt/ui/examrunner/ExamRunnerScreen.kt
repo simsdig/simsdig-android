@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,11 +42,9 @@ import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.navigation.CbtRoutes
+import com.android.feature.cbt.ui.components.openDeveloperOptions
 import com.android.feature.cbt.ui.components.permission.LocationPermissionRequest
-import com.android.feature.cbt.ui.examrunner.capture.ExamAudioCapture
-import com.android.feature.cbt.ui.examrunner.capture.ExamCameraCapture
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
 import java.util.function.Consumer
@@ -83,6 +82,7 @@ fun ExamRunnerScreen(
     var showExitConfirm by remember { mutableStateOf(false) }
     var showFinishConfirm by remember { mutableStateOf(false) }
     val activity = LocalActivity.current
+    val context = LocalContext.current
 
     // Location is advisory (AND-53, CR-706): a refusal must not block or exit the exam.
     LocationPermissionRequest(onPermissionResult = {}) {
@@ -91,7 +91,6 @@ fun ExamRunnerScreen(
         }
 
         // Lockdown only while an attempt is being sat, and only if enforceIntegrity (AND-59). Release it the instant answering ends, not when the server answers.
-        val examActive = !uiState.isLoading && uiState.error == null && !uiState.isLocked
         val integrityActive = uiState.integrityActive
         AssessmentLockdownEffect(
             active = integrityActive,
@@ -118,17 +117,6 @@ fun ExamRunnerScreen(
                 }
             }
         }
-
-        // Headless capture (AND-52). Mic is gated by the committee's unmute toggle, not by cameraMode.
-        ExamCameraCapture(
-            active = examActive && uiState.cameraMode != ExamCameraMode.OFF,
-            onFrameCaptured = viewModel::onCameraFrameCaptured,
-        )
-        ExamAudioCapture(
-            active = examActive,
-            micUnmuted = uiState.micUnmuted,
-            onChunkCaptured = viewModel::onAudioChunkCaptured,
-        )
 
         // The runner is the only foreground screen, so ON_STOP means the student left the app (AND-51).
         // ON_START closes the one-violation-per-leave window (AND-59).
@@ -171,6 +159,17 @@ fun ExamRunnerScreen(
                             durationMs = 8000L,
                             vibrate = true,
                         )
+
+                    is ExamRunnerEffect.ShowUnpinnedWarning ->
+                        ToastManager.showToast(
+                            message = effect.message,
+                            type = ToastType.WARNING,
+                            durationMs = 5000L,
+                            vibrate = true,
+                        )
+
+                    is ExamRunnerEffect.ShowIntegrityCleared ->
+                        ToastManager.showToast(message = effect.message, type = ToastType.SUCCESS)
 
                     is ExamRunnerEffect.ShowAppSwitchWarning ->
                         ToastManager.showToast(
@@ -304,6 +303,9 @@ fun ExamRunnerScreen(
                 onNext = viewModel::nextQuestion,
                 onFinish = { showFinishConfirm = true },
                 onResponseChange = viewModel::selectAnswer,
+                onRequestPin = viewModel::requestPin,
+                onContinueWithoutPin = viewModel::continueWithoutPin,
+                onOpenDeveloperOptions = { openDeveloperOptions(context) },
             )
         }
     }

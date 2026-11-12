@@ -4,11 +4,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.navigation.CbtRoutes
+import com.android.feature.cbt.ui.components.openDeveloperOptions
 import com.android.feature.cbt.ui.components.permission.rememberLocationPermissionRequester
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -24,6 +26,7 @@ fun ExamDetailScreen(
     viewModel: ExamDetailViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     val requestLocationPermission = rememberLocationPermissionRequester(onPermissionGranted = {})
     val requireLocation = uiState.exam?.requireLocation == true
@@ -44,8 +47,11 @@ fun ExamDetailScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is ExamDetailEffect.NavigateToPasscode -> navController.navigate(
-                    CbtRoutes.examStart(effect.examId, effect.requireLocation, effect.enforceIntegrity)
-                )
+                    CbtRoutes.examStart(effect.examId, effect.requireLocation, effect.enforceIntegrity, effect.resume)
+                ) {
+                    // A double tap sends the same route twice; single top keeps it to one code screen.
+                    launchSingleTop = true
+                }
 
                 is ExamDetailEffect.NavigateToRunner -> navController.navigate(
                     CbtRoutes.examRunner(effect.examId, effect.attemptId)
@@ -66,6 +72,7 @@ fun ExamDetailScreen(
         onRefresh = viewModel::refresh,
         onPrimaryAction = viewModel::onPrimaryAction,
         onRecheckIntegrity = viewModel::recheckIntegrity,
+        onOpenDeveloperOptions = { openDeveloperOptions(context) },
         modifier = modifier,
     )
 }

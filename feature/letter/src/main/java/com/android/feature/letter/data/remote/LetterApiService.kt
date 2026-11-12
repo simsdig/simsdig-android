@@ -39,7 +39,9 @@ interface LetterApiService {
     suspend fun getListRecipients(
         @Query("page") page: Int = 1,
         @Query("limit") limit: Int = MAX_PAGE_LIMIT,
-        @Query("search") search: String? = null
+        @Query("search") search: String? = null,
+        // `DISPENSATION` lists students only (SG-221); any other value, or none, lists every user.
+        @Query("letterType") letterType: String? = null
     ): Response<ListRecipientsResponse>
 
     @POST("api/letters/{letterId}/actions")

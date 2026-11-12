@@ -16,6 +16,7 @@ import androidx.navigation.navArgument
 import com.android.coreapp.ui.components.BottomBarLayout
 import com.android.coreapp.ui.screen.notification.NotificationScreen
 import com.android.core.common.SessionExpiredEvent
+import com.android.core.common.assessment.AssessmentSession
 import com.android.core.notification.push.PushNavigationEvent
 import com.android.feature.achievement.navigation.achievementNavGraph
 import com.android.feature.announcement.navigation.announcementNavGraph
@@ -57,6 +58,9 @@ fun NavigationGraph(startDestination: String) {
                 val route = entry.destination.route?.substringBefore('?')
                 route != null && route !in AuthRoutes
             }
+            // Navigating over an exam or quiz takes the runner out of composition and lifts its lockdown,
+            // so the tap waits for the attempt to end (SG-479).
+            AssessmentSession.active.first { !it }
             val route = pushRouteResolver.resolve(message)
             if (route == null) {
                 return@collect

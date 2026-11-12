@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.MusicNote
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Slideshow
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -69,8 +71,16 @@ fun LmsAttachmentList(
     removingIds: Set<String> = emptySet(),
 ) {
     var previewed by remember { mutableStateOf<LmsAttachment?>(null) }
-    val openFile = rememberFileOpener()
     val openLink = rememberLinkOpener()
+    // Keyed by reference, not id: an attachment row from an older schema can come without one.
+    var opening by remember { mutableStateOf(emptySet<String>()) }
+    // With no app installed for the type, the dialog's notice offers the download instead.
+    val openFile = rememberAttachmentOpener(
+        onNoApp = { previewed = it },
+        onBusyChange = { attachment, busy ->
+            opening = if (busy) opening + attachment.url else opening - attachment.url
+        },
+    )
 
     Column(modifier = modifier.fillMaxWidth()) {
         attachments.forEachIndexed { index, attachment ->
@@ -82,7 +92,8 @@ fun LmsAttachmentList(
                     when {
                         attachment.kind == AttachmentKind.LINK -> openLink(attachment.url)
                         attachment.isPreviewable -> previewed = attachment
-                        else -> openFile(attachment.url)
+                        attachment.url in opening -> Unit
+                        else -> openFile(attachment)
                     }
                 },
                 trailing = onRemove?.let { remove ->
@@ -100,6 +111,10 @@ fun LmsAttachmentList(
                             }
                         }
                     }
+                } ?: if (attachment.url in opening) {
+                    { CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp) }
+                } else {
+                    null
                 },
             )
         }
@@ -113,6 +128,8 @@ fun LmsAttachmentList(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AttachmentPreviewDialog(attachment: LmsAttachment, onDismiss: () -> Unit) {
+    val download = rememberFileDownloader()
+    val onDownload = { download(attachment.url, attachment.displayName) }
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -127,6 +144,11 @@ private fun AttachmentPreviewDialog(attachment: LmsAttachment, onDismiss: () -> 
                             Icon(Icons.Filled.Close, contentDescription = "Tutup")
                         }
                     },
+                    actions = {
+                        IconButton(onClick = onDownload) {
+                            Icon(Icons.Filled.Download, contentDescription = "Unduh berkas")
+                        }
+                    },
                 )
             },
         ) { padding ->
@@ -135,13 +157,18 @@ private fun AttachmentPreviewDialog(attachment: LmsAttachment, onDismiss: () -> 
                     .fillMaxSize()
                     .padding(padding),
             ) {
-                if (attachment.isImage) {
-                    ImagePreview(
+                when {
+                    attachment.isImage -> ImagePreview(
                         url = attachment.url,
                         contentDescription = attachment.displayName,
                     )
-                } else {
-                    PdfViewer(url = attachment.url)
+
+                    attachment.isPdf -> PdfViewer(url = attachment.url)
+
+                    // Only reached when no installed app opens the file (SG-458).
+                    else -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        NoAppNotice(message = attachment.noAppMessage(), onDownload = onDownload)
+                    }
                 }
             }
         }
@@ -318,6 +345,28 @@ private fun LmsAttachment.formatName(): String = when {
     hasExtension(SPREADSHEET) -> "Excel"
     hasExtension(PRESENTATION) -> "PowerPoint"
     else -> "Berkas"
+}
+
+@Composable
+private fun NoAppNotice(message: String, onDownload: () -> Unit) {
+    Column(
+        modifier = Modifier.padding(32.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(16.dp))
+        Button(onClick = onDownload) { Text("Unduh berkas") }
+    }
+}
+
+private fun LmsAttachment.noAppMessage(): String {
+    val subject = if (formatName() == "Berkas") "berkas ini" else "berkas ${formatName()}"
+    return "Tidak ada aplikasi di HP ini yang bisa membuka $subject. Unduh berkas untuk menyimpannya."
 }
 
 private fun LmsAttachment.isOfType(prefix: String): Boolean {

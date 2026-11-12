@@ -211,13 +211,15 @@ fun LetterCreateContent(
                 SectionCard(title = "Nama dalam Surat") {
                     MultiPickerField(
                         label = "Nama dalam Surat",
-                        selectedValues = uiState.formState.ccList,
+                        selectedOptions = uiState.formState.ccList,
                         options = uiState.studentOptions,
                         onValuesChanged = { actions.onUpdateCcList(it) },
                         placeholder = "Cari nama siswa...",
                         isError = uiState.formErrors.cc != null,
                         errorMessage = uiState.formErrors.cc,
-                        lockedOption = uiState.applicant?.let { DropdownOption(it.id, it.name) }
+                        lockedOption = uiState.applicant?.let { DropdownOption(it.id, it.name) },
+                        onSearchQueryChange = actions.onSearchRecipients,
+                        isSearching = uiState.isSearchingRecipients
                     )
                 }
 

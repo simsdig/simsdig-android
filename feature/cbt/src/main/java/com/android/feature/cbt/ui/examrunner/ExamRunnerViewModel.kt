@@ -17,14 +17,11 @@ import com.android.core.question.model.QuestionType
 import com.android.core.question.model.emptyResponseFor
 import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
-import com.android.feature.cbt.domain.usecase.GetMicrophoneStateUseCase
 import com.android.feature.cbt.domain.usecase.ReportAppSwitchUseCase
 import com.android.feature.cbt.domain.usecase.ReportExamLocationUseCase
 import com.android.feature.cbt.domain.usecase.ReportIntegrityViolationUseCase
 import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
-import com.android.feature.cbt.domain.usecase.UploadAudioChunkUseCase
-import com.android.feature.cbt.domain.usecase.UploadCameraFrameUseCase
 import com.android.feature.cbt.util.DeviceIntegrityChecker
 import com.android.feature.cbt.util.LocationService
 import kotlinx.coroutines.Job
@@ -48,9 +45,6 @@ class ExamRunnerViewModel(
     private val saveExamAnswers: SaveExamAnswersUseCase,
     private val submitExamAttempt: SubmitExamAttemptUseCase,
     private val reportAppSwitch: ReportAppSwitchUseCase,
-    private val uploadCameraFrame: UploadCameraFrameUseCase,
-    private val getMicrophoneState: GetMicrophoneStateUseCase,
-    private val uploadAudioChunk: UploadAudioChunkUseCase,
     private val reportExamLocation: ReportExamLocationUseCase,
     private val locationService: LocationService,
     private val reportIntegrityViolation: ReportIntegrityViolationUseCase,
@@ -80,6 +74,7 @@ class ExamRunnerViewModel(
             // Every leave of a live attempt is reported, whatever enforceIntegrity says: the exam detail may
             // have failed to load, and the server alone decides whether the leave counts.
             override val reportsLeaves get() = _uiState.value.isLive
+            override val attemptOver get() = _uiState.value.isOver
             override val backOutCounts get() = _uiState.value.integrityActive
             override val isSubmitting get() = _uiState.value.isSubmitting
             override val appSwitchCount get() = _uiState.value.appSwitchCount
@@ -107,15 +102,16 @@ class ExamRunnerViewModel(
         },
     )
 
-    private var micPollJob: Job? = null
-    private var isUploadingCameraFrame = false
-    private var isUploadingAudioChunk = false
-
     private var locationReportJob: Job? = null
 
     private var integrityJob: Job? = null
 
-    private val reportedIntegritySignals = mutableSetOf<ExamIntegritySignal>()
+    /** Keyed with the detail, so a debugging setting switched on after another is still reported. */
+    private val reportedIntegritySignals = mutableSetOf<Pair<ExamIntegritySignal, String?>>()
+
+    /** The observer's last reading, judged again when the student returns: a block only lifts in front of them. */
+    private var latestIntegrityFindings: List<ExamIntegrityFinding> = emptyList()
+    private var isInForeground = true
 
     private var attemptLoaded = false
     private var examSettingsLoaded = false
@@ -144,10 +140,7 @@ class ExamRunnerViewModel(
         if (_uiState.value.attemptUnreachable) return
         Log.w(TAG, "Attempt can no longer be reached ($message) — returning to the exam page")
 
-        countdownJob?.cancel()
-        micPollJob?.cancel()
-        locationReportJob?.cancel()
-        integrityJob?.cancel()
+        stopLiveJobs()
         debounceJob?.cancel()
         dirtyQuestionIds.clear()
 
@@ -203,9 +196,10 @@ class ExamRunnerViewModel(
                             )
                         }
                         startCountdown(attempt.deadline)
-                        // Poll only once the true status is known; a resumed locked attempt must not poll.
-                        startMicPolling(attemptId)
+                        // Started only once the true status is known; a resumed locked attempt must not report.
                         startLocationReporting(attemptId)
+                        // The resend tick ends while the attempt reloads, so a leave left unsent goes now (SG-480).
+                        leaveReporter.resendUnsentLeaves()
                         attemptLoaded = true
                         startIntegrityMonitoring()
                     }
@@ -251,7 +245,6 @@ class ExamRunnerViewModel(
                         result.data?.let { detail ->
                             _uiState.update {
                                 it.copy(
-                                    cameraMode = detail.cameraMode,
                                     enforceIntegrity = detail.enforceIntegrity,
                                     appSwitchLimit = detail.appSwitchLimit,
                                     displayStatus = detail.displayStatus,
@@ -270,28 +263,6 @@ class ExamRunnerViewModel(
 
                     else -> Unit
                 }
-            }
-        }
-    }
-
-    private fun startMicPolling(attemptId: String) {
-        micPollJob?.cancel()
-        micPollJob = viewModelScope.launch {
-            while (isActive) {
-                if (_uiState.value.isLocked) break
-                when (val result = getMicrophoneState(attemptId)) {
-                    is Resource.Success -> {
-                        _uiState.update { it.copy(micUnmuted = result.data ?: false) }
-                        leaveReporter.resendUnsentLeaves()
-                    }
-                    // Only a vanished attempt (AND-96) stops the poll; any other failure, a stray 404 included (AND-133), is skipped.
-                    is Resource.Error -> {
-                        if (handleIfAttemptUnreachable(result.message)) break
-                        Log.w(TAG, "Microphone state poll failed: ${result.message}")
-                    }
-                    else -> Unit
-                }
-                delay(MIC_POLL_INTERVAL_MS)
             }
         }
     }
@@ -328,7 +299,9 @@ class ExamRunnerViewModel(
 
         integrityJob = viewModelScope.launch {
             integrityChecker.observe().collect { findings ->
-                if (_uiState.value.isLocked) return@collect
+                latestIntegrityFindings = findings
+                // Locked, the observer only watches for a liftable block's cause to go away.
+                if (_uiState.value.isLocked && !liftIntegrityBlockIfCleared(findings)) return@collect
                 onIntegrityFindings(findings)
             }
         }
@@ -343,7 +316,7 @@ class ExamRunnerViewModel(
         val attemptId = _uiState.value.attemptId
         if (findings.isEmpty() || attemptId.isEmpty()) return
 
-        findings.filter { reportedIntegritySignals.add(it.signal) }.forEach { finding ->
+        findings.filter { reportedIntegritySignals.add(it.signal to it.detail) }.forEach { finding ->
             viewModelScope.launch {
                 when (val result = reportIntegrityViolation(attemptId, finding)) {
                     is Resource.Error -> {
@@ -356,14 +329,37 @@ class ExamRunnerViewModel(
             }
         }
 
-        if (_uiState.value.enforceIntegrity) blockForIntegrity(findings.first())
+        val blocking = findings.firstOrNull { it.blocking } ?: return
+        if (_uiState.value.enforceIntegrity) blockForIntegrity(blocking)
     }
 
     private fun blockForIntegrity(finding: ExamIntegrityFinding) {
         if (_uiState.value.integrityBlock != null) return
         Log.w(TAG, "Integrity violation detected (${finding.signal}) — attempt blocked client-side")
         _uiState.update { it.copy(integrityBlock = finding) }
-        _effect.trySend(ExamRunnerEffect.ShowIntegrityBlocked(finding.signal.message))
+        _effect.trySend(ExamRunnerEffect.ShowIntegrityBlocked(finding.message))
+    }
+
+    /**
+     * Lifts a block whose cause is gone (SG-460), once nothing else would block and the student is back in the
+     * exam. Lifting while they are still in Settings would make the attempt live again with the leave already
+     * missed, since it was not reported while blocked. Returns true when the attempt is live again.
+     */
+    private fun liftIntegrityBlockIfCleared(findings: List<ExamIntegrityFinding>): Boolean {
+        val block = _uiState.value.integrityBlock ?: return false
+        if (!block.liftsByItself || !isInForeground) return false
+        if (findings.any { it.blocking }) return false
+
+        Log.i(TAG, "Integrity violation cleared (${block.signal}) — attempt unblocked client-side")
+        // Forgotten so that switching it on again is evidence again.
+        reportedIntegritySignals.remove(block.signal to block.detail)
+        _uiState.update { it.copy(integrityBlock = null) }
+        if (_uiState.value.isLocked) return false
+        _effect.trySend(ExamRunnerEffect.ShowIntegrityCleared(INTEGRITY_CLEARED_MESSAGE))
+        // A leave left unsent stopped being resent at the block.
+        leaveReporter.resendUnsentLeaves()
+        startLocationReporting(_uiState.value.attemptId)
+        return true
     }
 
     private fun blockForMockLocation() {
@@ -375,8 +371,27 @@ class ExamRunnerViewModel(
 
     /** Re-reported when the student returns: pinning can be dropped while they are away. */
     fun onLockTierChanged(tier: ExamLockTier) {
-        if (_uiState.value.lockTier == tier) return
-        _uiState.update { it.copy(lockTier = tier) }
+        val previous = _uiState.value.lockTier
+        if (previous == tier) return
+        val held = tier != ExamLockTier.NONE
+        // A device that has pinned once can pin again, so a waiver given before does not outlive it.
+        _uiState.update {
+            it.copy(lockTier = tier, pinEverHeld = it.pinEverHeld || held, pinWaived = it.pinWaived && !held)
+        }
+        if (!held && _uiState.value.integrityActive) {
+            _effect.trySend(ExamRunnerEffect.ShowUnpinnedWarning(UNPINNED_MESSAGE))
+        }
+    }
+
+    fun requestPin() {
+        if (!_uiState.value.needsPin) return
+        _uiState.update { it.copy(pinAttempts = it.pinAttempts + 1, lockTaskRequest = it.lockTaskRequest + 1) }
+    }
+
+    fun continueWithoutPin() {
+        val state = _uiState.value
+        if (!state.needsPin || !state.canWaivePin) return
+        _uiState.update { it.copy(pinWaived = true) }
     }
 
     fun selectAnswer(questionId: String, response: AnswerResponse) {
@@ -477,28 +492,12 @@ class ExamRunnerViewModel(
                 when (result) {
                     is Resource.Loading -> Unit
 
-                    is Resource.Success -> {
-                        countdownJob?.cancel()
-                        micPollJob?.cancel()
-                        locationReportJob?.cancel()
-                        integrityJob?.cancel()
-                        _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
-                        _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
-                    }
+                    is Resource.Success -> onSubmitted(state.examId, state.attemptId)
 
                     is Resource.Error -> when {
                         handleIfAttemptUnreachable(result.message) -> Unit
 
-                        CbtErrors.isAttemptClosed(result.message) -> {
-                            countdownJob?.cancel()
-                            micPollJob?.cancel()
-                            locationReportJob?.cancel()
-                            integrityJob?.cancel()
-                            _uiState.update {
-                                it.copy(isSubmitting = false, isSubmitted = true, submitError = null)
-                            }
-                            _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
-                        }
+                        CbtErrors.isAttemptClosed(result.message) -> onSubmitted(state.examId, state.attemptId)
 
                         else -> _uiState.update { it.copy(isSubmitting = false, submitError = result.message) }
                     }
@@ -511,16 +510,35 @@ class ExamRunnerViewModel(
 
     fun leave() = leaveReporter.leave()
 
-    fun onAppBackgrounded() = leaveReporter.onAppBackgrounded()
+    fun onAppBackgrounded() {
+        isInForeground = false
+        leaveReporter.onAppBackgrounded()
+    }
 
-    fun onAppForegrounded() = leaveReporter.onAppForegrounded()
+    fun onAppForegrounded() {
+        isInForeground = true
+        leaveReporter.onAppForegrounded()
+        if (_uiState.value.integrityBlock != null && liftIntegrityBlockIfCleared(latestIntegrityFindings)) {
+            onIntegrityFindings(latestIntegrityFindings)
+        }
+    }
+
+    // Also reached when Core refuses the submit as already closed: the attempt is handed in either way.
+    private fun onSubmitted(examId: String, attemptId: String) {
+        stopLiveJobs()
+        _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
+        _effect.trySend(ExamRunnerEffect.NavigateToResult(examId, attemptId))
+    }
+
+    private fun stopLiveJobs() {
+        countdownJob?.cancel()
+        locationReportJob?.cancel()
+        integrityJob?.cancel()
+    }
 
     private fun lockOutOnAppSwitch() {
         val state = _uiState.value
-        countdownJob?.cancel()
-        micPollJob?.cancel()
-        locationReportJob?.cancel()
-        integrityJob?.cancel()
+        stopLiveJobs()
         _uiState.update { it.copy(isAppSwitchLocked = true) }
         _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId, locked = true))
     }
@@ -530,59 +548,19 @@ class ExamRunnerViewModel(
         _uiState.update { it.copy(lockTaskRequest = it.lockTaskRequest + 1) }
     }
 
-    /** Fire-and-forget: a failure here must never interrupt the exam. */
-    fun onCameraFrameCaptured(jpegBytes: ByteArray) {
-        val state = _uiState.value
-        if (state.attemptId.isEmpty() || state.isLocked || isUploadingCameraFrame) return
-
-        isUploadingCameraFrame = true
-        viewModelScope.launch {
-            try {
-                when (val result = uploadCameraFrame(state.attemptId, jpegBytes)) {
-                    is Resource.Error -> {
-                        if (!handleIfAttemptUnreachable(result.message)) {
-                            Log.w(TAG, "Camera frame upload failed: ${result.message}")
-                        }
-                    }
-                    else -> Unit
-                }
-            } finally {
-                isUploadingCameraFrame = false
-            }
-        }
-    }
-
-    fun onAudioChunkCaptured(webmBytes: ByteArray) {
-        val state = _uiState.value
-        if (state.attemptId.isEmpty() || state.isLocked || isUploadingAudioChunk) return
-
-        isUploadingAudioChunk = true
-        viewModelScope.launch {
-            try {
-                when (val result = uploadAudioChunk(state.attemptId, webmBytes)) {
-                    is Resource.Error -> {
-                        if (!handleIfAttemptUnreachable(result.message)) {
-                            Log.w(TAG, "Audio chunk upload failed: ${result.message}")
-                        }
-                    }
-                    else -> Unit
-                }
-            } finally {
-                isUploadingAudioChunk = false
-            }
-        }
-    }
-
     private companion object {
         const val TAG = "ExamRunnerViewModel"
         const val AUTOSAVE_DEBOUNCE_MS = 800L
-        const val MIC_POLL_INTERVAL_MS = 5000L
         const val LOCATION_REPORT_INTERVAL_MS = 5 * 60 * 1000L
 
         const val UNSAVED_ANSWERS_MESSAGE =
             "Ada jawaban yang belum tersimpan. Periksa koneksi internet, lalu coba lagi."
 
+        const val INTEGRITY_CLEARED_MESSAGE = "Pengaturan sudah aman. Ujian bisa dilanjutkan."
+
         const val MOCK_LOCATION_MESSAGE =
             "Lokasi palsu terdeteksi. Ujian dihentikan — matikan aplikasi lokasi palsu, lalu hubungi pengawas."
+
+        const val UNPINNED_MESSAGE = "Sematan aplikasi dilepas. Sematkan kembali untuk melanjutkan ujian."
     }
 }

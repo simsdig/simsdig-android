@@ -35,6 +35,12 @@ class ExamDetailViewModel(
     private var examId: String = ""
     private var started = false
 
+    // Learnt from Core's refusal and kept across refreshes, which may still carry the exam from before the code.
+    private var passcodeKnownRequired = false
+
+    private val needsPasscode: Boolean
+        get() = passcodeKnownRequired || _uiState.value.exam?.requiresPasscode == true
+
     fun start(
         examId: String,
         displayStatus: ExamDisplayStatus,
@@ -89,7 +95,7 @@ class ExamDetailViewModel(
     fun onPrimaryAction() {
         val state = _uiState.value
         when (state.primaryAction) {
-            ExamDetailAction.RESUME -> beginStart()
+            ExamDetailAction.START, ExamDetailAction.RESUME -> enterAttempt(recheck = false)
             ExamDetailAction.VIEW_RESULT -> _effect.trySend(
                 ExamDetailEffect.NavigateToResult(
                     examId = examId,
@@ -97,26 +103,85 @@ class ExamDetailViewModel(
                     locked = state.attemptStatus == ExamAttemptStatus.LOCKED,
                 )
             )
-            ExamDetailAction.START -> if (state.exam?.requiresPasscode == true) {
-                _effect.trySend(
-                    ExamDetailEffect.NavigateToPasscode(
-                        examId = examId,
-                        requireLocation = state.exam.requireLocation,
-                        enforceIntegrity = state.exam.enforceIntegrity,
-                    )
-                )
-            } else {
-                beginStart()
-            }
             null -> Unit
         }
     }
 
-    fun recheckIntegrity() = onPrimaryAction()
+    /**
+     * Runs the integrity check again. A passcode exam checks only the device, with no Play Integrity token,
+     * and goes on to the code screen once that passes: the code screen runs the whole check with the code.
+     */
+    fun recheckIntegrity() = enterAttempt(recheck = true)
 
-    private fun beginStart() {
-        if (_uiState.value.starting) return
-        _uiState.update { it.copy(starting = true, startError = null, integrityRecheckable = false) }
+    // Core checks the code on every start call, and a resume is one (SG-480).
+    private fun enterAttempt(recheck: Boolean) {
+        val resume = when (_uiState.value.primaryAction) {
+            ExamDetailAction.START -> false
+            ExamDetailAction.RESUME -> true
+            else -> return
+        }
+        when {
+            !needsPasscode -> beginStart(resume)
+            recheck -> recheckBeforePasscode(resume)
+            else -> askForPasscode(resume)
+        }
+    }
+
+    // What the last start left on this page does not apply to the code screen's start.
+    private fun askForPasscode(resume: Boolean) {
+        val exam = _uiState.value.exam ?: return
+        _uiState.update {
+            it.copy(startError = null, integrityRecheckable = false, integrityOpensDeveloperOptions = false)
+        }
+        _effect.trySend(
+            ExamDetailEffect.NavigateToPasscode(
+                examId = examId,
+                requireLocation = exam.requireLocation,
+                enforceIntegrity = exam.enforceIntegrity,
+                resume = resume,
+            )
+        )
+    }
+
+    private fun recheckBeforePasscode(resume: Boolean) {
+        if (!markStarting()) return
+        viewModelScope.launch {
+            val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
+            when (val clearance = integrityGate.clearOnDevice(enforceIntegrity)) {
+                is ExamStartIntegrityGate.Clearance.Blocked -> showBlocked(clearance)
+                is ExamStartIntegrityGate.Clearance.Cleared -> {
+                    _uiState.update { it.copy(starting = false) }
+                    askForPasscode(resume)
+                }
+            }
+        }
+    }
+
+    /** False when a start is already under way. */
+    private fun markStarting(): Boolean {
+        if (_uiState.value.starting) return false
+        _uiState.update {
+            it.copy(
+                starting = true,
+                startError = null,
+                integrityRecheckable = false,
+                integrityOpensDeveloperOptions = false,
+            )
+        }
+        return true
+    }
+
+    private fun showBlocked(clearance: ExamStartIntegrityGate.Clearance.Blocked) = _uiState.update {
+        it.copy(
+            starting = false,
+            startError = clearance.message,
+            integrityRecheckable = clearance.recheckable,
+            integrityOpensDeveloperOptions = clearance.opensDeveloperOptions,
+        )
+    }
+
+    private fun beginStart(resume: Boolean) {
+        if (!markStarting()) return
 
         viewModelScope.launch {
             // Before the location fix, so a phone that cannot save the id is told without a GPS wait.
@@ -130,7 +195,7 @@ class ExamDetailViewModel(
                 null
             }
             attemptStart(
-                passcode = null,
+                resume = resume,
                 deviceId = deviceId,
                 latitude = location?.latitude,
                 longitude = location?.longitude,
@@ -139,24 +204,18 @@ class ExamDetailViewModel(
     }
 
     private suspend fun attemptStart(
-        passcode: String?,
+        resume: Boolean,
         deviceId: String,
-        latitude: Double? = null,
-        longitude: Double? = null,
+        latitude: Double?,
+        longitude: Double?,
     ) {
         val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
 
         when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
-            is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
-                it.copy(
-                    starting = false,
-                    startError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
-                    integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
-                )
-            }
+            is ExamStartIntegrityGate.Clearance.Blocked -> showBlocked(clearance)
 
             is ExamStartIntegrityGate.Clearance.Cleared -> sendStart(
-                passcode = passcode,
+                resume = resume,
                 deviceId = deviceId,
                 latitude = latitude,
                 longitude = longitude,
@@ -167,7 +226,7 @@ class ExamDetailViewModel(
     }
 
     private suspend fun sendStart(
-        passcode: String?,
+        resume: Boolean,
         deviceId: String,
         latitude: Double?,
         longitude: Double?,
@@ -176,7 +235,7 @@ class ExamDetailViewModel(
     ) {
         startExamAttempt(
             examId = examId,
-            passcode = passcode,
+            passcode = null,
             deviceId = deviceId,
             latitude = latitude,
             longitude = longitude,
@@ -198,22 +257,30 @@ class ExamDetailViewModel(
                     }
                 }
 
-                is Resource.Error ->
-                    if (allowTokenRetry && CbtErrors.isIntegrityTokenInvalid(result.code)) {
+                is Resource.Error -> when {
+                    // The exam on screen predates the code the proctor set: ask for it now, and from now on.
+                    CbtErrors.isWrongPasscode(result) -> {
+                        passcodeKnownRequired = true
+                        _uiState.update { it.copy(starting = false) }
+                        askForPasscode(resume)
+                    }
+
+                    allowTokenRetry && CbtErrors.isIntegrityTokenInvalid(result.code) -> {
                         val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
                         val retry = integrityGate.clear(examId, deviceId, enforceIntegrity)
                         if (retry is ExamStartIntegrityGate.Clearance.Cleared) {
-                            sendStart(passcode, deviceId, latitude, longitude, retry, allowTokenRetry = false)
+                            sendStart(resume, deviceId, latitude, longitude, retry, allowTokenRetry = false)
                         } else {
                             _uiState.update {
                                 it.copy(starting = false, startError = result.message)
                             }
                         }
-                    } else {
-                        _uiState.update {
-                            it.copy(starting = false, startError = result.message)
-                        }
                     }
+
+                    else -> _uiState.update {
+                        it.copy(starting = false, startError = result.message)
+                    }
+                }
 
                 else -> Unit
             }

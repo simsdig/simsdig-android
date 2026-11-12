@@ -6,7 +6,6 @@ import com.android.core.question.model.QuestionType
 import com.android.feature.cbt.data.remote.dto.ExamOwnerDto
 import com.android.feature.cbt.data.remote.dto.ExamSubjectDto
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
-import com.android.feature.cbt.domain.model.ExamCameraMode
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.examAnswerDto
 import com.android.feature.cbt.examAttemptDetailDto
@@ -16,7 +15,6 @@ import com.android.feature.cbt.examDetailDto
 import com.android.feature.cbt.examMeItemDto
 import com.android.feature.cbt.fillBlankQuestionDto
 import com.android.feature.cbt.integrityViolationResultDto
-import com.android.feature.cbt.microphoneStateDto
 import com.android.feature.cbt.orderingQuestionDto
 import com.android.feature.cbt.data.remote.dto.ExamAppSwitchResultDto
 import com.android.feature.cbt.pinSchoolTimeZone
@@ -36,10 +34,9 @@ import java.util.TimeZone
  * What the CBT wire mappers do with a payload that isn't perfect.
  *
  * Two different fallback postures live in here and the difference is the whole point. A *display*
- * field degrades — an unknown `displayStatus` reads as FINISHED and an unknown `cameraMode` as OFF,
- * both of which are the safe end of their scale. An *attempt status* does not: it returns null, and
- * that null propagates out of `toAttemptStartOrNull`/`toAttemptDetailOrNull`/`toSubmitResultOrNull`
- * as a dropped payload, which the repository then reports as `UNEXPECTED_ERROR`. An unrecognised
+ * field degrades — an unknown `displayStatus` reads as FINISHED, the safe end of its scale. An
+ * *attempt status* does not: it returns null, and that null propagates out of
+ * `toAttemptStartOrNull`/`toAttemptDetailOrNull`/`toSubmitResultOrNull` as a dropped payload, which the repository then reports as `UNEXPECTED_ERROR`. An unrecognised
  * attempt status is a failed load, not a degraded one — the runner would otherwise have to guess
  * whether the student may still write to it.
  */
@@ -118,22 +115,6 @@ class ExamMappersTest {
         ExamDisplayStatus.entries.forEach { status ->
             val exam = ExamMappers.toDomainList(listOf(examMeItemDto(displayStatus = status.name))).single()
             assertEquals(status, exam.displayStatus)
-        }
-    }
-
-    @Test
-    fun `an unknown camera mode degrades to OFF`() {
-        listOf(null, "", "FRONT_AND_BACK").forEach { raw ->
-            val detail = ExamMappers.toExamDetailOrNull(examDetailDto(cameraMode = raw))!!
-            assertEquals(raw.toString(), ExamCameraMode.OFF, detail.cameraMode)
-        }
-    }
-
-    @Test
-    fun `every known camera mode is still read as itself`() {
-        ExamCameraMode.entries.forEach { mode ->
-            val detail = ExamMappers.toExamDetailOrNull(examDetailDto(cameraMode = mode.name))!!
-            assertEquals(mode, detail.cameraMode)
         }
     }
 
@@ -298,7 +279,6 @@ class ExamMappersTest {
         assertEquals("-", detail.ownerName)
         assertNull(detail.description)
         assertEquals(ExamDisplayStatus.FINISHED, detail.displayStatus)
-        assertEquals(ExamCameraMode.OFF, detail.cameraMode)
         assertFalse(detail.requiresPasscode)
         assertFalse(detail.requireLocation)
         assertFalse(detail.enforceIntegrity)
@@ -441,13 +421,6 @@ class ExamMappersTest {
     // ---- the small ones ----
 
     @Test
-    fun `a microphone state with no field reads as muted`() {
-        // The safer default is to not record.
-        assertFalse(ExamMappers.toMicrophoneUnmuted(microphoneStateDto(unmuted = null)))
-        assertTrue(ExamMappers.toMicrophoneUnmuted(microphoneStateDto(unmuted = true)))
-    }
-
-    @Test
     fun `an app-switch result with no count is dropped outright`() {
         assertNull(ExamMappers.toAppSwitchResultOrNull(ExamAppSwitchResultDto(appSwitchCount = null)))
     }
@@ -496,7 +469,6 @@ class ExamMappersTest {
             showResults = null,
             showPoints = null,
             requiresPasscode = null,
-            cameraMode = null,
             requireLocation = null,
             enforceIntegrity = null,
             appSwitchLimit = null,

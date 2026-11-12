@@ -5,9 +5,11 @@ import com.android.feature.cbt.FakeCbtRepository
 import com.android.feature.cbt.attemptStart
 import com.android.feature.cbt.data.local.CbtDevicePreferences
 import com.android.feature.cbt.data.repository.CbtErrors
+import com.android.feature.cbt.domain.model.DebugSetting
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
+import com.android.feature.cbt.errorBody
 import com.android.feature.cbt.record
 import com.android.feature.cbt.silenceAndroidLog
 import com.android.feature.cbt.startRefusal
@@ -66,12 +68,13 @@ class ExamStartViewModelTest {
     private fun started(
         requireLocation: Boolean = false,
         enforceIntegrity: Boolean = false,
+        resume: Boolean = false,
     ) = ExamStartViewModel(
         startExamAttempt = StartExamAttemptUseCase(repository),
         devicePreferences = devicePreferences,
         locationService = locationService,
         integrityGate = integrityGate,
-    ).also { it.start("exam-1", requireLocation, enforceIntegrity) }
+    ).also { it.start("exam-1", requireLocation, enforceIntegrity, resume) }
 
     // ---- the passcode field ------------------------------------------------------------------------
 
@@ -176,6 +179,48 @@ class ExamStartViewModelTest {
         assertTrue(effects.isEmpty())
     }
 
+    // ---- reached from "Lanjutkan Ujian" (SG-480) ----------------------------------------------------
+
+    @Test
+    fun `the screen says start or resume after the button that opened it`() {
+        assertEquals("Mulai Ujian", started().uiState.value.actionLabel)
+
+        val resume = started(resume = true).uiState.value
+        assertEquals("Lanjutkan Ujian", resume.actionLabel)
+        assertEquals("Minta kode akses ujian ke pengawas ruangan untuk melanjutkan.", resume.instruction)
+    }
+
+    @Test
+    fun `a resume sends the code entered and opens the attempt it resumed`() = runTest {
+        val vm = started(enforceIntegrity = true, resume = true)
+        val effects = record(vm.effect)
+
+        vm.onPasscodeChange("abc123")
+        vm.submit()
+        advanceUntilIdle()
+
+        val call = repository.startCalls.single()
+        assertEquals("ABC123", call.passcode)
+        assertEquals("exam-1", call.examId)
+        assertEquals(listOf(ExamStartEffect.NavigateToRunner("exam-1", "attempt-1")), effects)
+    }
+
+    @Test
+    fun `a wrong code on a resume is shown here and the attempt does not open`() = runTest {
+        repository.startAnswer = { CbtErrors.attemptStartError(400, errorBody("E-310017", field = "passcode")) }
+        val vm = started(resume = true)
+        val effects = record(vm.effect)
+
+        vm.onPasscodeChange("WRONG1")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals("${CbtErrors.WRONG_PASSCODE} (E-310017)", vm.uiState.value.submitError)
+        assertEquals("WRONG1", vm.uiState.value.passcode)
+        assertFalse(vm.uiState.value.submitting)
+        assertTrue(effects.isEmpty())
+    }
+
     // ---- the location sample, which must not drift from the detail screen's ------------------------
 
     @Test
@@ -253,11 +298,49 @@ class ExamStartViewModelTest {
     }
 
     @Test
+    fun `debugging left on names the setting and offers to open developer options`() = runTest {
+        val usb = ExamIntegrityFinding(
+            ExamIntegritySignal.DEBUGGING,
+            detail = "adb",
+            debugSettings = setOf(DebugSetting.USB_DEBUGGING),
+        )
+        coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(listOf(usb))
+        val vm = started(enforceIntegrity = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(usb.message, vm.uiState.value.submitError)
+        assertTrue(vm.uiState.value.integrityOpensDeveloperOptions)
+    }
+
+    @Test
     fun `a recheck is not offered when any finding is terminal for that device`() = runTest {
         coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
             listOf(
                 ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING),
                 ExamIntegrityFinding(ExamIntegritySignal.EMULATOR),
+            ),
+        )
+        val vm = started(enforceIntegrity = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.integrityRecheckable)
+    }
+
+    @Test
+    fun `a recheck is not offered for a debuggable build, which no setting clears`() = runTest {
+        coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
+            listOf(
+                ExamIntegrityFinding(
+                    ExamIntegritySignal.DEBUGGING,
+                    detail = "debuggable_build",
+                    debugSettings = setOf(DebugSetting.DEBUGGABLE_BUILD),
+                ),
             ),
         )
         val vm = started(enforceIntegrity = true)

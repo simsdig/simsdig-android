@@ -4,9 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.cbt.navigation.CbtRoutes
+import com.android.feature.cbt.ui.components.openDeveloperOptions
 import com.android.feature.cbt.ui.components.permission.rememberLocationPermissionRequester
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -17,21 +19,24 @@ fun ExamStartScreen(
     examId: String,
     requireLocation: Boolean,
     enforceIntegrity: Boolean,
+    resume: Boolean,
     modifier: Modifier = Modifier,
     viewModel: ExamStartViewModel = koinViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     val requestLocationPermission = rememberLocationPermissionRequester(onPermissionGranted = {})
     LaunchedEffect(requireLocation) {
         if (requireLocation) requestLocationPermission()
     }
 
-    LaunchedEffect(examId, requireLocation, enforceIntegrity) {
+    LaunchedEffect(examId, requireLocation, enforceIntegrity, resume) {
         viewModel.start(
             examId = examId,
             requireLocation = requireLocation,
             enforceIntegrity = enforceIntegrity,
+            resume = resume,
         )
     }
 
@@ -53,6 +58,7 @@ fun ExamStartScreen(
         onPasscodeChange = viewModel::onPasscodeChange,
         onSubmit = viewModel::submit,
         onRecheckIntegrity = viewModel::recheckIntegrity,
+        onOpenDeveloperOptions = { openDeveloperOptions(context) },
         modifier = modifier,
     )
 }

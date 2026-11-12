@@ -6,7 +6,6 @@ import com.android.feature.cbt.data.repository.CbtRepositoryImpl
 import com.android.feature.cbt.domain.repository.CbtRepository
 import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
-import com.android.feature.cbt.domain.usecase.GetMicrophoneStateUseCase
 import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
 import com.android.feature.cbt.domain.usecase.ReportAppSwitchUseCase
 import com.android.feature.cbt.domain.usecase.ReportExamLocationUseCase
@@ -14,8 +13,6 @@ import com.android.feature.cbt.domain.usecase.ReportIntegrityViolationUseCase
 import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
-import com.android.feature.cbt.domain.usecase.UploadAudioChunkUseCase
-import com.android.feature.cbt.domain.usecase.UploadCameraFrameUseCase
 import com.android.feature.cbt.ui.examdetail.ExamDetailViewModel
 import com.android.feature.cbt.ui.examlist.ExamListViewModel
 import com.android.feature.cbt.ui.examresult.ExamResultViewModel
@@ -48,9 +45,6 @@ val cbtModule = module {
     factory { SaveExamAnswersUseCase(get()) }
     factory { SubmitExamAttemptUseCase(get()) }
     factory { ReportAppSwitchUseCase(get()) }
-    factory { UploadCameraFrameUseCase(get()) }
-    factory { GetMicrophoneStateUseCase(get()) }
-    factory { UploadAudioChunkUseCase(get()) }
     factory { ReportExamLocationUseCase(get()) }
     factory { ReportIntegrityViolationUseCase(get()) }
 
@@ -80,9 +74,6 @@ val cbtModule = module {
             saveExamAnswers = get(),
             submitExamAttempt = get(),
             reportAppSwitch = get(),
-            uploadCameraFrame = get(),
-            getMicrophoneState = get(),
-            uploadAudioChunk = get(),
             reportExamLocation = get(),
             locationService = get(),
             reportIntegrityViolation = get(),
