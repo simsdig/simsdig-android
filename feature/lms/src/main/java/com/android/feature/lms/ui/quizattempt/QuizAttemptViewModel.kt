@@ -164,6 +164,8 @@ class QuizAttemptViewModel(
             countdownJob?.cancel()
             _uiState.update { it.copy(remainingSeconds = null) }
         }
+        // The resend tick ends while the attempt reloads, so a leave left unsent goes now (SG-480).
+        leaveReporter.resendUnsentLeaves()
     }
 
     // The server enforces the deadline regardless; this only drives the countdown and auto-submit.
