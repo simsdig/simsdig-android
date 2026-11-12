@@ -12,6 +12,7 @@ import com.android.feature.cbt.examDetail
 import com.android.feature.cbt.runnerTest
 import com.android.feature.cbt.settle
 import com.android.feature.cbt.settleAfter
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -176,6 +177,33 @@ class ExamRunnerLeaveResendTest {
 
         assertEquals("the tick armed by the first failure still lands at 30 seconds", 4, repository.appSwitchCalls.size)
         assertEquals(1, vm.uiState.value.appSwitchCount)
+    }
+
+    /** A reload is not live, so the tick ends at it; the reload itself has to start the resend again. */
+    @Test
+    fun `a leave still unsent goes out after a reload that outlasted a tick`() = harness.runnerTest {
+        val vm = loadedRunner()
+        leaveWhileOffline(vm)
+
+        repository.attemptInFlight = CompletableDeferred()
+        vm.retry()
+        settle()
+        assertFalse(vm.uiState.value.isLive)
+        settleAfter(60_000)
+        assertEquals("nothing goes out while the attempt reloads", 2, repository.appSwitchCalls.size)
+
+        repository.attemptInFlight!!.complete(Unit)
+        settle()
+        assertTrue(vm.uiState.value.isLive)
+        assertEquals("the reload resends at once, still offline", 3, repository.appSwitchCalls.size)
+
+        online = true
+        settleAfter(30_000)
+
+        assertEquals(4, repository.appSwitchCalls.size)
+        assertEquals(1, repository.appSwitchReportIds.distinct().size)
+        assertEquals(1, vm.uiState.value.appSwitchCount)
+        assertTrue("no saved answer carried it", repository.saveCalls.isEmpty())
     }
 
     @Test

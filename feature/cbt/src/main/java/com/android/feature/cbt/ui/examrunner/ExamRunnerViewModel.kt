@@ -197,6 +197,8 @@ class ExamRunnerViewModel(
                         startCountdown(attempt.deadline)
                         // Started only once the true status is known; a resumed locked attempt must not report.
                         startLocationReporting(attemptId)
+                        // The resend tick ends while the attempt reloads, so a leave left unsent goes now (SG-480).
+                        leaveReporter.resendUnsentLeaves()
                         attemptLoaded = true
                         startIntegrityMonitoring()
                     }
