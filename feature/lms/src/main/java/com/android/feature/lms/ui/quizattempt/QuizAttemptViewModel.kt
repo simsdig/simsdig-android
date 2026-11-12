@@ -61,6 +61,7 @@ class QuizAttemptViewModel(
         gate = appLeaveGate,
         host = object : LeaveReporter.Host {
             override val reportsLeaves get() = _uiState.value.integrityActive
+            override val attemptOver get() = _uiState.value.isFinished
             override val backOutCounts get() = _uiState.value.integrityActive
             override val isSubmitting get() = _uiState.value.isSubmitting
             override val appSwitchCount get() = _uiState.value.appSwitchCount
@@ -164,6 +165,8 @@ class QuizAttemptViewModel(
             countdownJob?.cancel()
             _uiState.update { it.copy(remainingSeconds = null) }
         }
+        // The resend tick ends while the attempt reloads, so a leave left unsent goes now (SG-480).
+        leaveReporter.resendUnsentLeaves()
     }
 
     // The server enforces the deadline regardless; this only drives the countdown and auto-submit.

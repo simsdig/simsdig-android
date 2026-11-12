@@ -47,8 +47,11 @@ fun ExamDetailScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is ExamDetailEffect.NavigateToPasscode -> navController.navigate(
-                    CbtRoutes.examStart(effect.examId, effect.requireLocation, effect.enforceIntegrity)
-                )
+                    CbtRoutes.examStart(effect.examId, effect.requireLocation, effect.enforceIntegrity, effect.resume)
+                ) {
+                    // A double tap sends the same route twice; single top keeps it to one code screen.
+                    launchSingleTop = true
+                }
 
                 is ExamDetailEffect.NavigateToRunner -> navController.navigate(
                     CbtRoutes.examRunner(effect.examId, effect.attemptId)

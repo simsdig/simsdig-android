@@ -10,6 +10,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -154,6 +155,57 @@ class ExamStartIntegrityGateTest {
 
     /** Bound to this exam and this device, so a token captured from one start cannot vouch for
      *  another. */
+    // ---- what a refusal tells the screen ----------------------------------------------------------
+
+    @Test
+    fun `a refusal reads as every message, a recheck only when all can be cleared, and the settings button`() {
+        val usb = ExamIntegrityFinding(
+            ExamIntegritySignal.DEBUGGING,
+            detail = "adb",
+            debugSettings = setOf(DebugSetting.USB_DEBUGGING),
+        )
+        val mirroring = finding(ExamIntegritySignal.EXTERNAL_DISPLAY)
+        val clearable = ExamStartIntegrityGate.Clearance.Blocked(listOf(usb, mirroring))
+
+        assertEquals("${usb.message}\n\n${mirroring.message}", clearable.message)
+        assertTrue(clearable.recheckable)
+        assertTrue(clearable.opensDeveloperOptions)
+
+        val rooted = ExamStartIntegrityGate.Clearance.Blocked(listOf(mirroring, finding(ExamIntegritySignal.ROOT)))
+        assertFalse(rooted.recheckable)
+        assertFalse(rooted.opensDeveloperOptions)
+    }
+
+    // ---- the device-only check, for a recheck that sends no start (SG-480) ------------------------
+
+    @Test
+    fun `a device-only check never asks Play Integrity for a token`() = runTest {
+        every { checker.check() } returns listOf(
+            ExamIntegrityFinding(
+                ExamIntegritySignal.DEBUGGING,
+                detail = "developer_options",
+                debugSettings = setOf(DebugSetting.DEVELOPER_OPTIONS),
+            ),
+        )
+
+        val cleared = gate.clearOnDevice(enforceIntegrity = true) as ExamStartIntegrityGate.Clearance.Cleared
+
+        assertNull(cleared.integrityToken)
+        assertEquals(listOf("DEBUGGING"), cleared.signals)
+        coVerify(exactly = 0) { playIntegrity.requestToken(any()) }
+    }
+
+    @Test
+    fun `a device-only check still refuses on what the device itself shows`() = runTest {
+        val root = finding(ExamIntegritySignal.ROOT, detail = "su")
+        every { checker.check() } returns listOf(root)
+
+        val clearance = gate.clearOnDevice(enforceIntegrity = true)
+
+        assertEquals(ExamStartIntegrityGate.Clearance.Blocked(listOf(root)), clearance)
+        coVerify(exactly = 0) { playIntegrity.requestToken(any()) }
+    }
+
     @Test
     fun `a clean device is cleared with a token bound to the exam and the device`() = runTest {
         every { checker.check() } returns emptyList()

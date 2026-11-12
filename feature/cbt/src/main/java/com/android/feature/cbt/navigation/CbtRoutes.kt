@@ -13,9 +13,9 @@ object CbtRoutes {
             "&attemptStatus=${attemptStatus?.name ?: "NONE"}&attemptId=${attemptId.orEmpty()}"
 
     const val EXAM_START =
-        "cbt/exam/{examId}/start?requireLocation={requireLocation}&enforceIntegrity={enforceIntegrity}"
-    fun examStart(examId: String, requireLocation: Boolean, enforceIntegrity: Boolean) =
-        "cbt/exam/$examId/start?requireLocation=$requireLocation&enforceIntegrity=$enforceIntegrity"
+        "cbt/exam/{examId}/start?requireLocation={requireLocation}&enforceIntegrity={enforceIntegrity}&resume={resume}"
+    fun examStart(examId: String, requireLocation: Boolean, enforceIntegrity: Boolean, resume: Boolean) =
+        "cbt/exam/$examId/start?requireLocation=$requireLocation&enforceIntegrity=$enforceIntegrity&resume=$resume"
 
     const val EXAM_RUNNER = "cbt/exam/{examId}/runner/{attemptId}"
     fun examRunner(examId: String, attemptId: String) = "cbt/exam/$examId/runner/$attemptId"

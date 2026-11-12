@@ -17,14 +17,11 @@ import com.android.core.question.model.QuestionType
 import com.android.core.question.model.emptyResponseFor
 import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
-import com.android.feature.cbt.domain.usecase.GetMicrophoneStateUseCase
 import com.android.feature.cbt.domain.usecase.ReportAppSwitchUseCase
 import com.android.feature.cbt.domain.usecase.ReportExamLocationUseCase
 import com.android.feature.cbt.domain.usecase.ReportIntegrityViolationUseCase
 import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
-import com.android.feature.cbt.domain.usecase.UploadAudioChunkUseCase
-import com.android.feature.cbt.domain.usecase.UploadCameraFrameUseCase
 import com.android.feature.cbt.util.DeviceIntegrityChecker
 import com.android.feature.cbt.util.LocationService
 import kotlinx.coroutines.Job
@@ -48,9 +45,6 @@ class ExamRunnerViewModel(
     private val saveExamAnswers: SaveExamAnswersUseCase,
     private val submitExamAttempt: SubmitExamAttemptUseCase,
     private val reportAppSwitch: ReportAppSwitchUseCase,
-    private val uploadCameraFrame: UploadCameraFrameUseCase,
-    private val getMicrophoneState: GetMicrophoneStateUseCase,
-    private val uploadAudioChunk: UploadAudioChunkUseCase,
     private val reportExamLocation: ReportExamLocationUseCase,
     private val locationService: LocationService,
     private val reportIntegrityViolation: ReportIntegrityViolationUseCase,
@@ -80,6 +74,7 @@ class ExamRunnerViewModel(
             // Every leave of a live attempt is reported, whatever enforceIntegrity says: the exam detail may
             // have failed to load, and the server alone decides whether the leave counts.
             override val reportsLeaves get() = _uiState.value.isLive
+            override val attemptOver get() = _uiState.value.isOver
             override val backOutCounts get() = _uiState.value.integrityActive
             override val isSubmitting get() = _uiState.value.isSubmitting
             override val appSwitchCount get() = _uiState.value.appSwitchCount
@@ -106,10 +101,6 @@ class ExamRunnerViewModel(
             override fun requestLockTask() = this@ExamRunnerViewModel.requestLockTask()
         },
     )
-
-    private var micPollJob: Job? = null
-    private var isUploadingCameraFrame = false
-    private var isUploadingAudioChunk = false
 
     private var locationReportJob: Job? = null
 
@@ -149,10 +140,7 @@ class ExamRunnerViewModel(
         if (_uiState.value.attemptUnreachable) return
         Log.w(TAG, "Attempt can no longer be reached ($message) — returning to the exam page")
 
-        countdownJob?.cancel()
-        micPollJob?.cancel()
-        locationReportJob?.cancel()
-        integrityJob?.cancel()
+        stopLiveJobs()
         debounceJob?.cancel()
         dirtyQuestionIds.clear()
 
@@ -208,9 +196,10 @@ class ExamRunnerViewModel(
                             )
                         }
                         startCountdown(attempt.deadline)
-                        // Poll only once the true status is known; a resumed locked attempt must not poll.
-                        startMicPolling(attemptId)
+                        // Started only once the true status is known; a resumed locked attempt must not report.
                         startLocationReporting(attemptId)
+                        // The resend tick ends while the attempt reloads, so a leave left unsent goes now (SG-480).
+                        leaveReporter.resendUnsentLeaves()
                         attemptLoaded = true
                         startIntegrityMonitoring()
                     }
@@ -256,7 +245,6 @@ class ExamRunnerViewModel(
                         result.data?.let { detail ->
                             _uiState.update {
                                 it.copy(
-                                    cameraMode = detail.cameraMode,
                                     enforceIntegrity = detail.enforceIntegrity,
                                     appSwitchLimit = detail.appSwitchLimit,
                                     displayStatus = detail.displayStatus,
@@ -275,28 +263,6 @@ class ExamRunnerViewModel(
 
                     else -> Unit
                 }
-            }
-        }
-    }
-
-    private fun startMicPolling(attemptId: String) {
-        micPollJob?.cancel()
-        micPollJob = viewModelScope.launch {
-            while (isActive) {
-                if (_uiState.value.isLocked) break
-                when (val result = getMicrophoneState(attemptId)) {
-                    is Resource.Success -> {
-                        _uiState.update { it.copy(micUnmuted = result.data ?: false) }
-                        leaveReporter.resendUnsentLeaves()
-                    }
-                    // Only a vanished attempt (AND-96) stops the poll; any other failure, a stray 404 included (AND-133), is skipped.
-                    is Resource.Error -> {
-                        if (handleIfAttemptUnreachable(result.message)) break
-                        Log.w(TAG, "Microphone state poll failed: ${result.message}")
-                    }
-                    else -> Unit
-                }
-                delay(MIC_POLL_INTERVAL_MS)
             }
         }
     }
@@ -390,9 +356,9 @@ class ExamRunnerViewModel(
         _uiState.update { it.copy(integrityBlock = null) }
         if (_uiState.value.isLocked) return false
         _effect.trySend(ExamRunnerEffect.ShowIntegrityCleared(INTEGRITY_CLEARED_MESSAGE))
-        val attemptId = _uiState.value.attemptId
-        startMicPolling(attemptId)
-        startLocationReporting(attemptId)
+        // A leave left unsent stopped being resent at the block.
+        leaveReporter.resendUnsentLeaves()
+        startLocationReporting(_uiState.value.attemptId)
         return true
     }
 
@@ -526,28 +492,12 @@ class ExamRunnerViewModel(
                 when (result) {
                     is Resource.Loading -> Unit
 
-                    is Resource.Success -> {
-                        countdownJob?.cancel()
-                        micPollJob?.cancel()
-                        locationReportJob?.cancel()
-                        integrityJob?.cancel()
-                        _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
-                        _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
-                    }
+                    is Resource.Success -> onSubmitted(state.examId, state.attemptId)
 
                     is Resource.Error -> when {
                         handleIfAttemptUnreachable(result.message) -> Unit
 
-                        CbtErrors.isAttemptClosed(result.message) -> {
-                            countdownJob?.cancel()
-                            micPollJob?.cancel()
-                            locationReportJob?.cancel()
-                            integrityJob?.cancel()
-                            _uiState.update {
-                                it.copy(isSubmitting = false, isSubmitted = true, submitError = null)
-                            }
-                            _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId))
-                        }
+                        CbtErrors.isAttemptClosed(result.message) -> onSubmitted(state.examId, state.attemptId)
 
                         else -> _uiState.update { it.copy(isSubmitting = false, submitError = result.message) }
                     }
@@ -573,12 +523,22 @@ class ExamRunnerViewModel(
         }
     }
 
-    private fun lockOutOnAppSwitch() {
-        val state = _uiState.value
+    // Also reached when Core refuses the submit as already closed: the attempt is handed in either way.
+    private fun onSubmitted(examId: String, attemptId: String) {
+        stopLiveJobs()
+        _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
+        _effect.trySend(ExamRunnerEffect.NavigateToResult(examId, attemptId))
+    }
+
+    private fun stopLiveJobs() {
         countdownJob?.cancel()
-        micPollJob?.cancel()
         locationReportJob?.cancel()
         integrityJob?.cancel()
+    }
+
+    private fun lockOutOnAppSwitch() {
+        val state = _uiState.value
+        stopLiveJobs()
         _uiState.update { it.copy(isAppSwitchLocked = true) }
         _effect.trySend(ExamRunnerEffect.NavigateToResult(state.examId, state.attemptId, locked = true))
     }
@@ -588,53 +548,9 @@ class ExamRunnerViewModel(
         _uiState.update { it.copy(lockTaskRequest = it.lockTaskRequest + 1) }
     }
 
-    /** Fire-and-forget: a failure here must never interrupt the exam. */
-    fun onCameraFrameCaptured(jpegBytes: ByteArray) {
-        val state = _uiState.value
-        if (state.attemptId.isEmpty() || state.isLocked || isUploadingCameraFrame) return
-
-        isUploadingCameraFrame = true
-        viewModelScope.launch {
-            try {
-                when (val result = uploadCameraFrame(state.attemptId, jpegBytes)) {
-                    is Resource.Error -> {
-                        if (!handleIfAttemptUnreachable(result.message)) {
-                            Log.w(TAG, "Camera frame upload failed: ${result.message}")
-                        }
-                    }
-                    else -> Unit
-                }
-            } finally {
-                isUploadingCameraFrame = false
-            }
-        }
-    }
-
-    fun onAudioChunkCaptured(webmBytes: ByteArray) {
-        val state = _uiState.value
-        if (state.attemptId.isEmpty() || state.isLocked || isUploadingAudioChunk) return
-
-        isUploadingAudioChunk = true
-        viewModelScope.launch {
-            try {
-                when (val result = uploadAudioChunk(state.attemptId, webmBytes)) {
-                    is Resource.Error -> {
-                        if (!handleIfAttemptUnreachable(result.message)) {
-                            Log.w(TAG, "Audio chunk upload failed: ${result.message}")
-                        }
-                    }
-                    else -> Unit
-                }
-            } finally {
-                isUploadingAudioChunk = false
-            }
-        }
-    }
-
     private companion object {
         const val TAG = "ExamRunnerViewModel"
         const val AUTOSAVE_DEBOUNCE_MS = 800L
-        const val MIC_POLL_INTERVAL_MS = 5000L
         const val LOCATION_REPORT_INTERVAL_MS = 5 * 60 * 1000L
 
         const val UNSAVED_ANSWERS_MESSAGE =

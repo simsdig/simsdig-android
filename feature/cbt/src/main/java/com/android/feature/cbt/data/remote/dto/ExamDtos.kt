@@ -51,7 +51,6 @@ data class ExamDetailDto(
     @SerializedName("showResults") val showResults: Boolean? = null,
     @SerializedName("showPoints") val showPoints: Boolean? = null,
     @SerializedName("requiresPasscode") val requiresPasscode: Boolean? = null,
-    @SerializedName("cameraMode") val cameraMode: String? = null,
     @SerializedName("requireLocation") val requireLocation: Boolean? = null,
     @SerializedName("enforceIntegrity") val enforceIntegrity: Boolean? = null,
     @SerializedName("appSwitchLimit") val appSwitchLimit: Int? = null,

@@ -19,6 +19,7 @@ fun ExamStartScreen(
     examId: String,
     requireLocation: Boolean,
     enforceIntegrity: Boolean,
+    resume: Boolean,
     modifier: Modifier = Modifier,
     viewModel: ExamStartViewModel = koinViewModel(),
 ) {
@@ -30,11 +31,12 @@ fun ExamStartScreen(
         if (requireLocation) requestLocationPermission()
     }
 
-    LaunchedEffect(examId, requireLocation, enforceIntegrity) {
+    LaunchedEffect(examId, requireLocation, enforceIntegrity, resume) {
         viewModel.start(
             examId = examId,
             requireLocation = requireLocation,
             enforceIntegrity = enforceIntegrity,
+            resume = resume,
         )
     }
 

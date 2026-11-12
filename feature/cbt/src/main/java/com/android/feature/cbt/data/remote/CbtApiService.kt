@@ -13,8 +13,6 @@ import com.android.feature.cbt.data.remote.dto.ExamDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamIntegrityViolationRequestDto
 import com.android.feature.cbt.data.remote.dto.ExamIntegrityViolationResultDto
 import com.android.feature.cbt.data.remote.dto.ExamMeItemDto
-import com.android.feature.cbt.data.remote.dto.ExamMicrophoneStateDto
-import okhttp3.RequestBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -64,24 +62,6 @@ interface CbtApiService {
         @Path("attemptId") attemptId: String,
         @Body body: AppSwitchReportBody,
     ): Response<CbtObjectResponse<ExamAppSwitchResultDto>>
-
-    /** Raw JPEG, max 4MB. 403 means `cameraMode` is OFF: capture disabled, not an error. */
-    @POST("api/exam-attempts/{attemptId}/camera")
-    suspend fun uploadCameraFrame(
-        @Path("attemptId") attemptId: String,
-        @Body body: RequestBody,
-    ): Response<Unit>
-
-    @GET("api/exam-attempts/{attemptId}/mic")
-    suspend fun getMicrophoneState(
-        @Path("attemptId") attemptId: String,
-    ): Response<CbtObjectResponse<ExamMicrophoneStateDto>>
-
-    @POST("api/exam-attempts/{attemptId}/audio")
-    suspend fun uploadAudioChunk(
-        @Path("attemptId") attemptId: String,
-        @Body body: RequestBody,
-    ): Response<Unit>
 
     @POST("api/exam-attempts/{attemptId}/location")
     suspend fun reportExamLocation(

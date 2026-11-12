@@ -215,9 +215,9 @@ class ExamRunnerIntegrityTest {
         assertTrue(vm.uiState.value.isAppSwitchLocked)
         assertFalse("a locked attempt is already scored — there is nothing to hand in", vm.uiState.value.canFinish)
 
-        val pollsSoFar = repository.micStateCalls.size
+        val reportsSoFar = repository.locationReportCalls.size
         settleAfter(600_000)
-        assertEquals(pollsSoFar, repository.micStateCalls.size)
+        assertEquals(reportsSoFar, repository.locationReportCalls.size)
     }
 
     @Test
@@ -272,7 +272,7 @@ class ExamRunnerIntegrityTest {
             assertEquals(2, repository.appSwitchCalls.size)
 
             online = true
-            settleAfter(5_000)
+            settleAfter(30_000)
 
             assertEquals(3, repository.appSwitchCalls.size)
             assertEquals(1, repository.appSwitchReportIds.distinct().size)
@@ -287,7 +287,7 @@ class ExamRunnerIntegrityTest {
         vm.onAppBackgrounded()
         settle()
         vm.onAppForegrounded()
-        settleAfter(5_000)
+        settleAfter(60_000)
 
         assertEquals(1, repository.appSwitchCalls.size)
     }
@@ -898,7 +898,7 @@ class ExamRunnerIntegrityTest {
 
     /**
      * A student told to switch USB debugging off and "coba lagi" must be able to: the runner keeps
-     * watching while blocked, and once the setting is off the attempt is live again, polls included.
+     * watching while blocked, and once the setting is off the attempt is live again, reports included.
      */
     @Test
     fun `switching usb debugging off lifts the block and answering resumes`() = harness.runnerTest {
@@ -908,7 +908,7 @@ class ExamRunnerIntegrityTest {
         harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.USB_DEBUGGING, DebugSetting.DEVELOPER_OPTIONS)))
         settle()
         assertTrue(vm.uiState.value.isLocked)
-        val pollsWhileBlocked = repository.micStateCalls.size
+        val reportsWhileBlocked = repository.locationReportCalls.size
 
         harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.DEVELOPER_OPTIONS)))
         settle()
@@ -917,7 +917,10 @@ class ExamRunnerIntegrityTest {
         assertFalse(vm.uiState.value.isLocked)
         assertTrue(vm.uiState.value.integrityActive)
         assertTrue(effects.last() is ExamRunnerEffect.ShowIntegrityCleared)
-        assertTrue("the mic poll stopped at the block and has to start again", repository.micStateCalls.size > pollsWhileBlocked)
+        assertTrue(
+            "the location report stopped at the block and has to start again",
+            repository.locationReportCalls.size > reportsWhileBlocked,
+        )
     }
 
     @Test
