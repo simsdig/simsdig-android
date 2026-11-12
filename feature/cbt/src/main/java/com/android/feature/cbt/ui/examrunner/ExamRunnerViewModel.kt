@@ -115,7 +115,12 @@ class ExamRunnerViewModel(
 
     private var integrityJob: Job? = null
 
-    private val reportedIntegritySignals = mutableSetOf<ExamIntegritySignal>()
+    /** Keyed with the detail, so a debugging setting switched on after another is still reported. */
+    private val reportedIntegritySignals = mutableSetOf<Pair<ExamIntegritySignal, String?>>()
+
+    /** The observer's last reading, judged again when the student returns: a block only lifts in front of them. */
+    private var latestIntegrityFindings: List<ExamIntegrityFinding> = emptyList()
+    private var isInForeground = true
 
     private var attemptLoaded = false
     private var examSettingsLoaded = false
@@ -328,7 +333,9 @@ class ExamRunnerViewModel(
 
         integrityJob = viewModelScope.launch {
             integrityChecker.observe().collect { findings ->
-                if (_uiState.value.isLocked) return@collect
+                latestIntegrityFindings = findings
+                // Locked, the observer only watches for a liftable block's cause to go away.
+                if (_uiState.value.isLocked && !liftIntegrityBlockIfCleared(findings)) return@collect
                 onIntegrityFindings(findings)
             }
         }
@@ -343,7 +350,7 @@ class ExamRunnerViewModel(
         val attemptId = _uiState.value.attemptId
         if (findings.isEmpty() || attemptId.isEmpty()) return
 
-        findings.filter { reportedIntegritySignals.add(it.signal) }.forEach { finding ->
+        findings.filter { reportedIntegritySignals.add(it.signal to it.detail) }.forEach { finding ->
             viewModelScope.launch {
                 when (val result = reportIntegrityViolation(attemptId, finding)) {
                     is Resource.Error -> {
@@ -356,14 +363,37 @@ class ExamRunnerViewModel(
             }
         }
 
-        if (_uiState.value.enforceIntegrity) blockForIntegrity(findings.first())
+        val blocking = findings.firstOrNull { it.blocking } ?: return
+        if (_uiState.value.enforceIntegrity) blockForIntegrity(blocking)
     }
 
     private fun blockForIntegrity(finding: ExamIntegrityFinding) {
         if (_uiState.value.integrityBlock != null) return
         Log.w(TAG, "Integrity violation detected (${finding.signal}) — attempt blocked client-side")
         _uiState.update { it.copy(integrityBlock = finding) }
-        _effect.trySend(ExamRunnerEffect.ShowIntegrityBlocked(finding.signal.message))
+        _effect.trySend(ExamRunnerEffect.ShowIntegrityBlocked(finding.message))
+    }
+
+    /**
+     * Lifts a block whose cause is gone (SG-460), once nothing else would block and the student is back in the
+     * exam. Lifting while they are still in Settings would make the attempt live again with the leave already
+     * missed, since it was not reported while blocked. Returns true when the attempt is live again.
+     */
+    private fun liftIntegrityBlockIfCleared(findings: List<ExamIntegrityFinding>): Boolean {
+        val block = _uiState.value.integrityBlock ?: return false
+        if (!block.liftsByItself || !isInForeground) return false
+        if (findings.any { it.blocking }) return false
+
+        Log.i(TAG, "Integrity violation cleared (${block.signal}) — attempt unblocked client-side")
+        // Forgotten so that switching it on again is evidence again.
+        reportedIntegritySignals.remove(block.signal to block.detail)
+        _uiState.update { it.copy(integrityBlock = null) }
+        if (_uiState.value.isLocked) return false
+        _effect.trySend(ExamRunnerEffect.ShowIntegrityCleared(INTEGRITY_CLEARED_MESSAGE))
+        val attemptId = _uiState.value.attemptId
+        startMicPolling(attemptId)
+        startLocationReporting(attemptId)
+        return true
     }
 
     private fun blockForMockLocation() {
@@ -530,9 +560,18 @@ class ExamRunnerViewModel(
 
     fun leave() = leaveReporter.leave()
 
-    fun onAppBackgrounded() = leaveReporter.onAppBackgrounded()
+    fun onAppBackgrounded() {
+        isInForeground = false
+        leaveReporter.onAppBackgrounded()
+    }
 
-    fun onAppForegrounded() = leaveReporter.onAppForegrounded()
+    fun onAppForegrounded() {
+        isInForeground = true
+        leaveReporter.onAppForegrounded()
+        if (_uiState.value.integrityBlock != null && liftIntegrityBlockIfCleared(latestIntegrityFindings)) {
+            onIntegrityFindings(latestIntegrityFindings)
+        }
+    }
 
     private fun lockOutOnAppSwitch() {
         val state = _uiState.value
@@ -600,6 +639,8 @@ class ExamRunnerViewModel(
 
         const val UNSAVED_ANSWERS_MESSAGE =
             "Ada jawaban yang belum tersimpan. Periksa koneksi internet, lalu coba lagi."
+
+        const val INTEGRITY_CLEARED_MESSAGE = "Pengaturan sudah aman. Ujian bisa dilanjutkan."
 
         const val MOCK_LOCATION_MESSAGE =
             "Lokasi palsu terdeteksi. Ujian dihentikan — matikan aplikasi lokasi palsu, lalu hubungi pengawas."

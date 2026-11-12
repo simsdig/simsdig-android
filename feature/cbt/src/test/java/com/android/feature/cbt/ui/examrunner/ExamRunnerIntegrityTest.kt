@@ -6,6 +6,7 @@ import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.ExamRunnerHarness
 import com.android.feature.cbt.appSwitchResult
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
+import com.android.feature.cbt.domain.model.DebugSetting
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.feature.cbt.examAttemptDetail
@@ -849,6 +850,38 @@ class ExamRunnerIntegrityTest {
     }
 
     @Test
+    fun `developer options on its own is reported but does not stop the attempt`() = harness.runnerTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+        val vm = loadedRunner()
+
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.DEVELOPER_OPTIONS)))
+        settle()
+
+        assertNull(vm.uiState.value.integrityBlock)
+        assertEquals(listOf("DEBUGGING" to "developer_options"), repository.integrityViolationCalls)
+    }
+
+    @Test
+    fun `usb debugging switched on after developer options is reported again and stops the attempt`() =
+        harness.runnerTest {
+            repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+            val vm = loadedRunner()
+
+            harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.DEVELOPER_OPTIONS)))
+            settle()
+            harness.integritySignals.tryEmit(
+                listOf(debugging(DebugSetting.USB_DEBUGGING, DebugSetting.DEVELOPER_OPTIONS)),
+            )
+            settle()
+
+            assertEquals(
+                listOf("DEBUGGING" to "developer_options", "DEBUGGING" to "adb,developer_options"),
+                repository.integrityViolationCalls,
+            )
+            assertEquals(ExamIntegritySignal.DEBUGGING, vm.uiState.value.integrityBlock?.signal)
+        }
+
+    @Test
     fun `a blocked attempt stops feeding the monitor anything more to judge`() = harness.runnerTest {
         repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
         loadedRunner()
@@ -859,6 +892,150 @@ class ExamRunnerIntegrityTest {
         settle()
 
         assertEquals(listOf("ROOT"), repository.integrityViolationCalls.map { it.first })
+    }
+
+    // ---- a block that lifts (SG-460) ------------------------------------------------------------
+
+    /**
+     * A student told to switch USB debugging off and "coba lagi" must be able to: the runner keeps
+     * watching while blocked, and once the setting is off the attempt is live again, polls included.
+     */
+    @Test
+    fun `switching usb debugging off lifts the block and answering resumes`() = harness.runnerTest {
+        val vm = integrityRunner()
+        val effects = record(vm.effect)
+
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.USB_DEBUGGING, DebugSetting.DEVELOPER_OPTIONS)))
+        settle()
+        assertTrue(vm.uiState.value.isLocked)
+        val pollsWhileBlocked = repository.micStateCalls.size
+
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.DEVELOPER_OPTIONS)))
+        settle()
+
+        assertNull(vm.uiState.value.integrityBlock)
+        assertFalse(vm.uiState.value.isLocked)
+        assertTrue(vm.uiState.value.integrityActive)
+        assertTrue(effects.last() is ExamRunnerEffect.ShowIntegrityCleared)
+        assertTrue("the mic poll stopped at the block and has to start again", repository.micStateCalls.size > pollsWhileBlocked)
+    }
+
+    @Test
+    fun `switching debugging on again after the block lifted is reported and blocks again`() =
+        harness.runnerTest {
+            val vm = integrityRunner()
+
+            harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.USB_DEBUGGING)))
+            settle()
+            harness.integritySignals.tryEmit(emptyList())
+            settle()
+            harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.USB_DEBUGGING)))
+            settle()
+
+            assertEquals(listOf("DEBUGGING" to "adb", "DEBUGGING" to "adb"), repository.integrityViolationCalls)
+            assertEquals(ExamIntegritySignal.DEBUGGING, vm.uiState.value.integrityBlock?.signal)
+        }
+
+    /**
+     * The Developer Options button takes the student out of the exam while blocked, so that leave is not
+     * reported. Lifting while they are still out would make the attempt live with nobody counting the time.
+     */
+    @Test
+    fun `a block cleared while the student is in settings lifts only when they come back`() = harness.runnerTest {
+        val vm = integrityRunner()
+
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.USB_DEBUGGING)))
+        settle()
+        vm.onAppBackgrounded()
+        settle()
+        harness.integritySignals.tryEmit(emptyList())
+        settle()
+
+        assertEquals(ExamIntegritySignal.DEBUGGING, vm.uiState.value.integrityBlock?.signal)
+        assertFalse(vm.uiState.value.isLive)
+
+        vm.onAppForegrounded()
+        settle()
+
+        assertNull(vm.uiState.value.integrityBlock)
+        assertTrue(vm.uiState.value.isLive)
+        assertTrue("the leave happened while blocked, so it is not counted", repository.appSwitchCalls.isEmpty())
+    }
+
+    @Test
+    fun `a block stays while another blocking finding is still on`() = harness.runnerTest {
+        val vm = integrityRunner()
+        val effects = record(vm.effect)
+        val remote = ExamIntegrityFinding(ExamIntegritySignal.ACCESSIBILITY_SERVICE, detail = "com.example.remote")
+
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.USB_DEBUGGING), remote))
+        settle()
+        harness.integritySignals.tryEmit(listOf(remote))
+        settle()
+
+        assertEquals(ExamIntegritySignal.DEBUGGING, vm.uiState.value.integrityBlock?.signal)
+        assertTrue(effects.none { it is ExamRunnerEffect.ShowIntegrityCleared })
+    }
+
+    @Test
+    fun `a debuggable build stays blocked`() = harness.runnerTest {
+        val vm = integrityRunner()
+
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.DEBUGGABLE_BUILD)))
+        settle()
+        harness.integritySignals.tryEmit(emptyList())
+        settle()
+
+        assertEquals(ExamIntegritySignal.DEBUGGING, vm.uiState.value.integrityBlock?.signal)
+    }
+
+    @Test
+    fun `wireless debugging switched on after usb debugging is reported too`() = harness.runnerTest {
+        loadedRunner()
+
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.USB_DEBUGGING)))
+        settle()
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.USB_DEBUGGING, DebugSetting.WIRELESS_DEBUGGING)))
+        settle()
+
+        assertEquals(listOf("DEBUGGING" to "adb", "DEBUGGING" to "adb,adb_wifi"), repository.integrityViolationCalls)
+    }
+
+    @Test
+    fun `a rooted device stays blocked whatever the monitor sees next`() = harness.runnerTest {
+        val vm = integrityRunner()
+
+        harness.integritySignals.tryEmit(listOf(ExamIntegrityFinding(ExamIntegritySignal.ROOT)))
+        settle()
+        harness.integritySignals.tryEmit(emptyList())
+        settle()
+
+        assertEquals(ExamIntegritySignal.ROOT, vm.uiState.value.integrityBlock?.signal)
+    }
+
+    /** Screen recording comes from a window callback the monitor never re-reads, so its silence proves nothing. */
+    @Test
+    fun `screen recording is not lifted by a clean monitor reading`() = harness.runnerTest {
+        val vm = integrityRunner()
+
+        vm.onScreenRecordingDetected()
+        settle()
+        harness.integritySignals.tryEmit(emptyList())
+        settle()
+
+        assertEquals(ExamIntegritySignal.SCREEN_RECORDING, vm.uiState.value.integrityBlock?.signal)
+    }
+
+    @Test
+    fun `a block stays while the same setting is still on`() = harness.runnerTest {
+        val vm = integrityRunner()
+
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.WIRELESS_DEBUGGING)))
+        settle()
+        harness.integritySignals.tryEmit(listOf(debugging(DebugSetting.WIRELESS_DEBUGGING, DebugSetting.DEVELOPER_OPTIONS)))
+        settle()
+
+        assertEquals(ExamIntegritySignal.DEBUGGING, vm.uiState.value.integrityBlock?.signal)
     }
 
     // ---- a simulated position --------------------------------------------------------------------
@@ -936,6 +1113,12 @@ class ExamRunnerIntegrityTest {
         repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
         return loadedRunner().also { assertTrue(it.uiState.value.integrityActive) }
     }
+
+    private fun debugging(vararg on: DebugSetting) = ExamIntegrityFinding(
+        ExamIntegritySignal.DEBUGGING,
+        detail = on.joinToString(",") { it.key },
+        debugSettings = on.toSet(),
+    )
 
     // A leave that counted nothing leaves the back-out's cost as the dialog showed it.
     private fun uncounted() = appSwitchResult(appSwitchCount = 0, remainingWarnings = 3)

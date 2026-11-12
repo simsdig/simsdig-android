@@ -116,7 +116,14 @@ class ExamDetailViewModel(
 
     private fun beginStart() {
         if (_uiState.value.starting) return
-        _uiState.update { it.copy(starting = true, startError = null, integrityRecheckable = false) }
+        _uiState.update {
+            it.copy(
+                starting = true,
+                startError = null,
+                integrityRecheckable = false,
+                integrityOpensDeveloperOptions = false,
+            )
+        }
 
         viewModelScope.launch {
             // Before the location fix, so a phone that cannot save the id is told without a GPS wait.
@@ -150,8 +157,9 @@ class ExamDetailViewModel(
             is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
                 it.copy(
                     starting = false,
-                    startError = clearance.findings.joinToString("\n\n") { finding -> finding.signal.message },
-                    integrityRecheckable = clearance.findings.all { finding -> finding.signal.recoverable },
+                    startError = clearance.findings.joinToString("\n\n") { finding -> finding.message },
+                    integrityRecheckable = clearance.findings.all { finding -> finding.recoverable },
+                    integrityOpensDeveloperOptions = clearance.findings.any { finding -> finding.opensDeveloperOptions },
                 )
             }
 

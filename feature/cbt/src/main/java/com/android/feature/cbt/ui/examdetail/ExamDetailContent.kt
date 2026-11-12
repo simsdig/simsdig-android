@@ -83,6 +83,7 @@ import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.ui.components.CbtErrorState
 import com.android.feature.cbt.ui.components.ExamListSection
 import com.android.feature.cbt.ui.components.ExamStatusVisual
+import com.android.feature.cbt.ui.components.DeveloperOptionsButton
 import com.android.feature.cbt.ui.components.IntegrityRecheckButton
 import com.android.feature.cbt.ui.components.LocationSettingsButton
 import com.android.feature.cbt.ui.components.StatusPill
@@ -101,6 +102,7 @@ fun ExamDetailContent(
     onRefresh: () -> Unit,
     onPrimaryAction: () -> Unit,
     onRecheckIntegrity: () -> Unit,
+    onOpenDeveloperOptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -135,6 +137,7 @@ fun ExamDetailContent(
                     uiState = uiState,
                     onPrimaryAction = onPrimaryAction,
                     onRecheckIntegrity = onRecheckIntegrity,
+                    onOpenDeveloperOptions = onOpenDeveloperOptions,
                 )
             }
         },
@@ -464,6 +467,7 @@ private fun ExamDetailActionBar(
     uiState: ExamDetailUiState,
     onPrimaryAction: () -> Unit,
     onRecheckIntegrity: () -> Unit,
+    onOpenDeveloperOptions: () -> Unit,
 ) {
     Surface(color = BackgroundPaperLight, shadowElevation = 8.dp) {
         Column(
@@ -477,6 +481,10 @@ private fun ExamDetailActionBar(
                 if (uiState.integrityRecheckable) {
                     Spacer(Modifier.height(8.dp))
                     IntegrityRecheckButton(onClick = onRecheckIntegrity, enabled = !uiState.starting)
+                    if (uiState.integrityOpensDeveloperOptions) {
+                        Spacer(Modifier.height(8.dp))
+                        DeveloperOptionsButton(onClick = onOpenDeveloperOptions, enabled = !uiState.starting)
+                    }
                 }
                 Spacer(Modifier.height(10.dp))
             }

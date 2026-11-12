@@ -5,6 +5,7 @@ import com.android.feature.cbt.FakeCbtRepository
 import com.android.feature.cbt.attemptStart
 import com.android.feature.cbt.data.local.CbtDevicePreferences
 import com.android.feature.cbt.data.repository.CbtErrors
+import com.android.feature.cbt.domain.model.DebugSetting
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
@@ -253,11 +254,49 @@ class ExamStartViewModelTest {
     }
 
     @Test
+    fun `debugging left on names the setting and offers to open developer options`() = runTest {
+        val usb = ExamIntegrityFinding(
+            ExamIntegritySignal.DEBUGGING,
+            detail = "adb",
+            debugSettings = setOf(DebugSetting.USB_DEBUGGING),
+        )
+        coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(listOf(usb))
+        val vm = started(enforceIntegrity = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(usb.message, vm.uiState.value.submitError)
+        assertTrue(vm.uiState.value.integrityOpensDeveloperOptions)
+    }
+
+    @Test
     fun `a recheck is not offered when any finding is terminal for that device`() = runTest {
         coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
             listOf(
                 ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING),
                 ExamIntegrityFinding(ExamIntegritySignal.EMULATOR),
+            ),
+        )
+        val vm = started(enforceIntegrity = true)
+
+        vm.onPasscodeChange("ABC123")
+        vm.submit()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.integrityRecheckable)
+    }
+
+    @Test
+    fun `a recheck is not offered for a debuggable build, which no setting clears`() = runTest {
+        coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
+            listOf(
+                ExamIntegrityFinding(
+                    ExamIntegritySignal.DEBUGGING,
+                    detail = "debuggable_build",
+                    debugSettings = setOf(DebugSetting.DEBUGGABLE_BUILD),
+                ),
             ),
         )
         val vm = started(enforceIntegrity = true)

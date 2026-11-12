@@ -1,5 +1,6 @@
 package com.android.feature.cbt.util
 
+import com.android.feature.cbt.domain.model.DebugSetting
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import io.mockk.coEvery
@@ -65,6 +66,37 @@ class ExamStartIntegrityGateTest {
         val cleared = clear(enforceIntegrity = false) as ExamStartIntegrityGate.Clearance.Cleared
 
         assertEquals(listOf("ROOT", "DEBUGGING"), cleared.signals)
+    }
+
+    // ---- Developer Options alone (SG-460) --------------------------------------------------------
+
+    @Test
+    fun `developer options on its own never refuses the start but is still sent`() = runTest {
+        every { checker.check() } returns listOf(
+            ExamIntegrityFinding(
+                ExamIntegritySignal.DEBUGGING,
+                detail = "developer_options",
+                debugSettings = setOf(DebugSetting.DEVELOPER_OPTIONS),
+            ),
+        )
+
+        val cleared = clear(enforceIntegrity = true) as ExamStartIntegrityGate.Clearance.Cleared
+
+        assertEquals(listOf("DEBUGGING"), cleared.signals)
+    }
+
+    @Test
+    fun `usb debugging still on refuses the start with only the blocking findings`() = runTest {
+        val usb = ExamIntegrityFinding(
+            ExamIntegritySignal.DEBUGGING,
+            detail = "adb",
+            debugSettings = setOf(DebugSetting.USB_DEBUGGING),
+        )
+        every { checker.check() } returns listOf(usb)
+
+        val blocked = clear(enforceIntegrity = true) as ExamStartIntegrityGate.Clearance.Blocked
+
+        assertEquals(listOf(usb), blocked.findings)
     }
 
     /** The warm-up handshake is expensive and the server would not verify the token anyway. */

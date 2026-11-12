@@ -4,7 +4,7 @@ import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Shared by both start paths so they cannot drift. Findings are sent even when `enforceIntegrity` is off; only the refusal is withheld. */
+/** Shared by both start paths so they cannot drift. Findings are sent even when `enforceIntegrity` is off, and non-blocking ones always; only the refusal is withheld. */
 class ExamStartIntegrityGate(
     private val checker: DeviceIntegrityChecker,
     private val playIntegrity: PlayIntegrityProvider,
@@ -18,7 +18,8 @@ class ExamStartIntegrityGate(
 
     suspend fun clear(examId: String, deviceId: String, enforceIntegrity: Boolean): Clearance {
         val findings = withContext(Dispatchers.IO) { checker.check() }
-        if (enforceIntegrity && findings.isNotEmpty()) return Clearance.Blocked(findings)
+        val blocking = findings.filter { it.blocking }
+        if (enforceIntegrity && blocking.isNotEmpty()) return Clearance.Blocked(blocking)
 
         return Clearance.Cleared(
             signals = findings.map { it.signal.name }.distinct(),

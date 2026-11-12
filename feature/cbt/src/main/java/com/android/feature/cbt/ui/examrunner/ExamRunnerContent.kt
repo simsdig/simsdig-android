@@ -92,6 +92,7 @@ import com.android.core.question.model.isAnswered
 import com.android.core.question.ui.QuestionAnswerField
 import com.android.feature.cbt.ui.components.CbtEmptyState
 import com.android.feature.cbt.ui.components.CbtErrorState
+import com.android.feature.cbt.ui.components.DeveloperOptionsButton
 import com.android.core.question.ui.QuestionRichText
 import com.android.feature.cbt.ui.util.ExamDateUtils
 
@@ -106,6 +107,7 @@ fun ExamRunnerContent(
     onNext: () -> Unit,
     onFinish: () -> Unit,
     onResponseChange: (questionId: String, AnswerResponse) -> Unit,
+    onOpenDeveloperOptions: () -> Unit,
     modifier: Modifier = Modifier,
     onRequestPin: () -> Unit = {},
     onContinueWithoutPin: () -> Unit = {},
@@ -195,6 +197,7 @@ fun ExamRunnerContent(
                             enabled = !uiState.isLocked,
                             onResponseChange = { onResponseChange(question.id, it) },
                             onShowNavigator = { showNavigator = true },
+                            onOpenDeveloperOptions = onOpenDeveloperOptions,
                         )
                         SaveStatusPill(
                             uiState = uiState,
@@ -486,6 +489,7 @@ private fun RunnerBody(
     enabled: Boolean,
     onResponseChange: (AnswerResponse) -> Unit,
     onShowNavigator: () -> Unit,
+    onOpenDeveloperOptions: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -495,18 +499,14 @@ private fun RunnerBody(
         verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING),
     ) {
         if (uiState.isLocked && !uiState.isSubmitting) {
+            val integrityBlockMessage = uiState.integrityBlockMessage
             val (lockIcon, lockColor, lockMessage) = when {
                 uiState.isAppSwitchLocked -> Triple(
                     Icons.Filled.Lock,
                     Error,
                     "Ujian dikunci karena kamu melebihi batas keluar dari aplikasi. Hubungi pengawas ujian untuk membuka kembali.",
                 )
-                uiState.integrityBlock != null -> Triple(
-                    Icons.Filled.Lock,
-                    Error,
-                    uiState.integrityBlock.signal.message +
-                        " Ketuk \"Selesai Ujian\" untuk mengumpulkan jawaban yang sudah tersimpan.",
-                )
+                integrityBlockMessage != null -> Triple(Icons.Filled.Lock, Error, integrityBlockMessage)
                 uiState.isMockLocationBlocked -> Triple(
                     Icons.Filled.LocationOff,
                     Error,
@@ -533,6 +533,9 @@ private fun RunnerBody(
                 Icon(imageVector = lockIcon, contentDescription = null, tint = lockColor, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(text = lockMessage, style = MaterialTheme.typography.bodySmall, color = lockColor)
+            }
+            if (uiState.offersDeveloperOptions) {
+                DeveloperOptionsButton(onClick = onOpenDeveloperOptions)
             }
         }
 
