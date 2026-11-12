@@ -34,12 +34,13 @@ class ExamStartViewModel(
     private var requireLocation: Boolean = false
     private var enforceIntegrity: Boolean = false
 
-    fun start(examId: String, requireLocation: Boolean, enforceIntegrity: Boolean) {
+    fun start(examId: String, requireLocation: Boolean, enforceIntegrity: Boolean, resume: Boolean = false) {
         if (started) return
         started = true
         this.examId = examId
         this.requireLocation = requireLocation
         this.enforceIntegrity = enforceIntegrity
+        _uiState.update { it.copy(resume = resume) }
     }
 
     fun onPasscodeChange(value: String) = _uiState.update {

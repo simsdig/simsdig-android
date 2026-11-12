@@ -88,8 +88,23 @@ class ExamDetailViewModel(
 
     fun onPrimaryAction() {
         val state = _uiState.value
-        when (state.primaryAction) {
-            ExamDetailAction.RESUME -> beginStart()
+        when (val action = state.primaryAction) {
+            ExamDetailAction.START, ExamDetailAction.RESUME -> {
+                val exam = state.exam
+                // Core checks the code on every start call, and a resume is one (SG-480).
+                if (exam?.requiresPasscode == true) {
+                    _effect.trySend(
+                        ExamDetailEffect.NavigateToPasscode(
+                            examId = examId,
+                            requireLocation = exam.requireLocation,
+                            enforceIntegrity = exam.enforceIntegrity,
+                            resume = action == ExamDetailAction.RESUME,
+                        )
+                    )
+                } else {
+                    beginStart()
+                }
+            }
             ExamDetailAction.VIEW_RESULT -> _effect.trySend(
                 ExamDetailEffect.NavigateToResult(
                     examId = examId,
@@ -97,17 +112,6 @@ class ExamDetailViewModel(
                     locked = state.attemptStatus == ExamAttemptStatus.LOCKED,
                 )
             )
-            ExamDetailAction.START -> if (state.exam?.requiresPasscode == true) {
-                _effect.trySend(
-                    ExamDetailEffect.NavigateToPasscode(
-                        examId = examId,
-                        requireLocation = state.exam.requireLocation,
-                        enforceIntegrity = state.exam.enforceIntegrity,
-                    )
-                )
-            } else {
-                beginStart()
-            }
             null -> Unit
         }
     }

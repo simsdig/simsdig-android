@@ -283,7 +283,14 @@ class ExamDetailViewModelTest {
         advanceUntilIdle()
 
         assertEquals(
-            listOf(ExamDetailEffect.NavigateToPasscode("exam-1", requireLocation = true, enforceIntegrity = true)),
+            listOf(
+                ExamDetailEffect.NavigateToPasscode(
+                    "exam-1",
+                    requireLocation = true,
+                    enforceIntegrity = true,
+                    resume = false,
+                ),
+            ),
             effects,
         )
         assertTrue("the attempt is not started from here", repository.startCalls.isEmpty())
@@ -303,18 +310,50 @@ class ExamDetailViewModelTest {
         assertFalse(vm.uiState.value.starting)
     }
 
+    /**
+     * Core checks the code on every start call, and a resume is one (SG-480), so a resume sent
+     * without the code is refused as a wrong one before the student has typed anything.
+     */
     @Test
-    fun `a resume never asks for a passcode, even on a passcode exam`() = runTest {
-        repository.examDetailAnswer = { Resource.Success(examDetail(requiresPasscode = true)) }
+    fun `a resume on a passcode exam asks for the code first, as a start does`() = runTest {
+        repository.examDetailAnswer = {
+            Resource.Success(examDetail(requiresPasscode = true, requireLocation = true, enforceIntegrity = true))
+        }
         val vm = started(attemptStatus = ExamAttemptStatus.IN_PROGRESS, attemptId = "attempt-1")
         val effects = record(vm.effect)
         advanceUntilIdle()
+        assertEquals(ExamDetailAction.RESUME, vm.uiState.value.primaryAction)
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                ExamDetailEffect.NavigateToPasscode(
+                    "exam-1",
+                    requireLocation = true,
+                    enforceIntegrity = true,
+                    resume = true,
+                ),
+            ),
+            effects,
+        )
+        assertTrue("the attempt is not resumed from here without the code", repository.startCalls.isEmpty())
+        assertFalse(vm.uiState.value.starting)
+    }
+
+    @Test
+    fun `a resume on an exam with no passcode goes straight back into the attempt`() = runTest {
+        val vm = started(attemptStatus = ExamAttemptStatus.IN_PROGRESS, attemptId = "attempt-1")
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+        assertEquals(ExamDetailAction.RESUME, vm.uiState.value.primaryAction)
 
         vm.onPrimaryAction()
         advanceUntilIdle()
 
         assertEquals(1, repository.startCalls.size)
-        assertNull("a resume sends no passcode — it is never re-checked", repository.startCalls.single().passcode)
+        assertNull(repository.startCalls.single().passcode)
         assertEquals(listOf(ExamDetailEffect.NavigateToRunner("exam-1", "attempt-1")), effects)
     }
 

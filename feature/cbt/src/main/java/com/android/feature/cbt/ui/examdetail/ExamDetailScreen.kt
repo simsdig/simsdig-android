@@ -47,7 +47,7 @@ fun ExamDetailScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is ExamDetailEffect.NavigateToPasscode -> navController.navigate(
-                    CbtRoutes.examStart(effect.examId, effect.requireLocation, effect.enforceIntegrity)
+                    CbtRoutes.examStart(effect.examId, effect.requireLocation, effect.enforceIntegrity, effect.resume)
                 )
 
                 is ExamDetailEffect.NavigateToRunner -> navController.navigate(

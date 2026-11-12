@@ -52,6 +52,7 @@ sealed interface ExamDetailEffect {
         val examId: String,
         val requireLocation: Boolean,
         val enforceIntegrity: Boolean,
+        val resume: Boolean,
     ) : ExamDetailEffect
     data class NavigateToRunner(val examId: String, val attemptId: String) : ExamDetailEffect
     data class NavigateToResult(val examId: String, val attemptId: String, val locked: Boolean) : ExamDetailEffect

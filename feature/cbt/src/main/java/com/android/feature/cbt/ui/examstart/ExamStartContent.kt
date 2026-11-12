@@ -61,7 +61,7 @@ fun ExamStartContent(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Mulai Ujian",
+                        text = uiState.actionLabel,
                         fontFamily = CustomFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 18.sp,
@@ -131,7 +131,7 @@ private fun PasscodeForm(
         )
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "Minta kode akses ujian ke pengawas ruangan sebelum memulai.",
+            text = uiState.instruction,
             style = MaterialTheme.typography.bodyMedium,
             color = TextSecondaryLight,
             textAlign = TextAlign.Center,
@@ -171,7 +171,7 @@ private fun PasscodeForm(
                 CircularProgressIndicator(modifier = Modifier.size(20.dp), color = Color.White, strokeWidth = 2.dp)
             } else {
                 Text(
-                    text = "Mulai Ujian",
+                    text = uiState.actionLabel,
                     fontFamily = CustomFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp,

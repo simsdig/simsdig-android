@@ -4,6 +4,7 @@ How to fill this in: CONTRIBUTING.md
 
 Version Name : 2.6.0
 
+- SG-480 "Lanjutkan Ujian" on an exam with an access code asks for the code again instead of failing with "Kode akses salah", an exam no longer asks for camera or microphone access or checks the microphone every five seconds, and a leave of the app that failed to send reaches the proctor within half a minute without waiting for the next saved answer
 - SG-479 During an exam that enforces integrity, the questions stay covered until the app is pinned, an unpin mid-exam is caught within a second, warns the student and covers the questions again, and SIMSDIG notifications are no longer shown or opened over an exam or quiz; a tap waits until the attempt ends. A device that cannot pin may continue after three tries
 - SG-460 An exam with device integrity enforced no longer refuses a phone whose Developer Options is merely on, and the refusal names the USB or Wireless debugging setting still on, says how to clear it when the menu is already off, and opens Developer Options; an exam stopped mid-way by debugging, a remote-control app or an external display carries on by itself once it is switched off and the student is back in the exam
 - SG-458 An LMS Word, Excel, PowerPoint or other attachment opens straight in the app installed for its type instead of the browser, image and PDF previews have a download button, and a file no installed app can open offers the download instead of failing silently
