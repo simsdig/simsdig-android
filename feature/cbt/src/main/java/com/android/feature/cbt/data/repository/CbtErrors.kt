@@ -72,6 +72,8 @@ internal object CbtErrors {
 
     fun isAttemptClosed(message: String?): Boolean = message.isFixedMessage(ATTEMPT_CLOSED)
 
+    fun isWrongPasscode(message: String?): Boolean = message.isFixedMessage(WRONG_PASSCODE)
+
     private const val HTTP_NOT_FOUND = 404
 
     private fun attemptTerminalMessage(code: Int, errorBody: String?, trustBare404: Boolean): String? {

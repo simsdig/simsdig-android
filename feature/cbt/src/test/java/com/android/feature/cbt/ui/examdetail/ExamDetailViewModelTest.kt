@@ -5,6 +5,7 @@ import com.android.feature.cbt.FakeCbtRepository
 import com.android.feature.cbt.attemptStart
 import com.android.feature.cbt.data.local.CbtDevicePreferences
 import com.android.feature.cbt.data.repository.CbtErrors
+import com.android.feature.cbt.domain.model.ExamAttemptStart
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
@@ -13,6 +14,7 @@ import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
+import com.android.feature.cbt.errorBody
 import com.android.feature.cbt.examDetail
 import com.android.feature.cbt.record
 import com.android.feature.cbt.silenceAndroidLog
@@ -76,6 +78,10 @@ class ExamDetailViewModelTest {
         locationService = locationService,
         integrityGate = integrityGate,
     )
+
+    /** What Core answers a start sent without the code an exam needs, through the real mapper. */
+    private fun passcodeRefusal(): Resource.Error<ExamAttemptStart> =
+        CbtErrors.attemptStartError(400, errorBody("E-310017", field = "passcode"))
 
     private fun started(
         displayStatus: ExamDisplayStatus = ExamDisplayStatus.ONGOING,
@@ -357,6 +363,58 @@ class ExamDetailViewModelTest {
         assertEquals(listOf(ExamDetailEffect.NavigateToRunner("exam-1", "attempt-1")), effects)
     }
 
+    /** The exam on screen can predate the code the proctor set; Core's refusal is what says so. */
+    @Test
+    fun `a start refused for its missing code goes to the code screen instead of showing the error`() =
+        runTest {
+            repository.startAnswer = { passcodeRefusal() }
+            val vm = started()
+            val effects = record(vm.effect)
+            advanceUntilIdle()
+
+            vm.onPrimaryAction()
+            advanceUntilIdle()
+
+            assertEquals(1, repository.startCalls.size)
+            assertEquals(
+                listOf(
+                    ExamDetailEffect.NavigateToPasscode(
+                        "exam-1",
+                        requireLocation = false,
+                        enforceIntegrity = false,
+                        resume = false,
+                    ),
+                ),
+                effects,
+            )
+            assertNull(vm.uiState.value.startError)
+            assertFalse(vm.uiState.value.starting)
+        }
+
+    @Test
+    fun `a resume refused for its missing code goes to the code screen as a resume`() = runTest {
+        repository.startAnswer = { passcodeRefusal() }
+        val vm = started(attemptStatus = ExamAttemptStatus.IN_PROGRESS, attemptId = "attempt-1")
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                ExamDetailEffect.NavigateToPasscode(
+                    "exam-1",
+                    requireLocation = false,
+                    enforceIntegrity = false,
+                    resume = true,
+                ),
+            ),
+            effects,
+        )
+        assertNull(vm.uiState.value.startError)
+    }
+
     @Test
     fun `viewing a result carries whether the attempt was locked`() = runTest {
         val vm = started(attemptStatus = ExamAttemptStatus.LOCKED, attemptId = "attempt-7")
@@ -518,6 +576,50 @@ class ExamDetailViewModelTest {
         advanceUntilIdle()
         assertFalse(terminal.uiState.value.integrityRecheckable)
     }
+
+    /** "Cek ulang" checks the device again before the code screen, which checks once more with the code. */
+    @Test
+    fun `a recheck on a passcode exam runs the check again and stays on the page while it fails`() =
+        runTest {
+            coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
+                listOf(ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING)),
+            )
+            repository.examDetailAnswer = {
+                Resource.Success(examDetail(requiresPasscode = true, requireLocation = true, enforceIntegrity = true))
+            }
+            val vm = started()
+            val effects = record(vm.effect)
+            advanceUntilIdle()
+
+            vm.recheckIntegrity()
+            advanceUntilIdle()
+
+            coVerify(exactly = 1) { integrityGate.clear("exam-1", "device-1", true) }
+            assertTrue(effects.isEmpty())
+            assertTrue(vm.uiState.value.integrityRecheckable)
+            assertEquals(ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING).message, vm.uiState.value.startError)
+
+            coEvery { integrityGate.clear(any(), any(), any()) } returns cleared()
+            vm.recheckIntegrity()
+            advanceUntilIdle()
+
+            coVerify(exactly = 2) { integrityGate.clear("exam-1", "device-1", true) }
+            assertEquals(
+                listOf(
+                    ExamDetailEffect.NavigateToPasscode(
+                        "exam-1",
+                        requireLocation = true,
+                        enforceIntegrity = true,
+                        resume = false,
+                    ),
+                ),
+                effects,
+            )
+            assertTrue("the code screen sends the start, with the code", repository.startCalls.isEmpty())
+            assertNull(vm.uiState.value.startError)
+            assertFalse(vm.uiState.value.starting)
+            coVerify(exactly = 0) { locationService.getCurrentLocation(any()) }
+        }
 
     @Test
     fun `a recheck re-runs the whole start path with a fresh check`() = runTest {

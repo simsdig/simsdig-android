@@ -34,7 +34,7 @@ class ExamStartViewModel(
     private var requireLocation: Boolean = false
     private var enforceIntegrity: Boolean = false
 
-    fun start(examId: String, requireLocation: Boolean, enforceIntegrity: Boolean, resume: Boolean = false) {
+    fun start(examId: String, requireLocation: Boolean, enforceIntegrity: Boolean, resume: Boolean) {
         if (started) return
         started = true
         this.examId = examId
