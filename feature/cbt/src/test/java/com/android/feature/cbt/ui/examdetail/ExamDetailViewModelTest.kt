@@ -63,6 +63,7 @@ class ExamDetailViewModelTest {
         coEvery { devicePreferences.getOrCreateDeviceId() } returns "device-1"
         coEvery { locationService.getCurrentLocation(any()) } returns ExamLocation(-0.5, 117.1)
         coEvery { integrityGate.clear(any(), any(), any()) } returns cleared()
+        coEvery { integrityGate.clearOnDevice(any()) } returns cleared(token = null)
     }
 
     @After
@@ -416,6 +417,46 @@ class ExamDetailViewModelTest {
     }
 
     @Test
+    fun `after a refusal for the code the next tap goes straight to the code screen`() = runTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
+        repository.startAnswer = { passcodeRefusal() }
+        val vm = started()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.exam!!.requiresPasscode)
+        vm.onResume()
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+
+        assertEquals(2, effects.filterIsInstance<ExamDetailEffect.NavigateToPasscode>().size)
+        assertEquals("no second start that can only be refused again", 1, repository.startCalls.size)
+        coVerify(exactly = 1) { devicePreferences.getOrCreateDeviceId() }
+        coVerify(exactly = 1) { locationService.getCurrentLocation(any()) }
+        coVerify(exactly = 1) { integrityGate.clear(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a double tap on a passcode exam opens one code screen`() = runTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(requiresPasscode = true)) }
+        val vm = started()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        vm.onPrimaryAction()
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+        assertEquals(1, effects.size)
+
+        vm.onResume()
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+        assertEquals("back on the page, a tap opens it again", 2, effects.size)
+    }
+
+    @Test
     fun `viewing a result carries whether the attempt was locked`() = runTest {
         val vm = started(attemptStatus = ExamAttemptStatus.LOCKED, attemptId = "attempt-7")
         val effects = record(vm.effect)
@@ -577,11 +618,14 @@ class ExamDetailViewModelTest {
         assertFalse(terminal.uiState.value.integrityRecheckable)
     }
 
-    /** "Cek ulang" checks the device again before the code screen, which checks once more with the code. */
+    /**
+     * "Cek ulang" checks the device again before the code screen, which runs the whole check with the
+     * code. The Play Integrity token is single-use, so none is asked for a check that sends no start.
+     */
     @Test
-    fun `a recheck on a passcode exam runs the check again and stays on the page while it fails`() =
+    fun `a recheck on a passcode exam checks only the device and stays on the page while it fails`() =
         runTest {
-            coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
+            coEvery { integrityGate.clearOnDevice(any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
                 listOf(ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING)),
             )
             repository.examDetailAnswer = {
@@ -594,16 +638,17 @@ class ExamDetailViewModelTest {
             vm.recheckIntegrity()
             advanceUntilIdle()
 
-            coVerify(exactly = 1) { integrityGate.clear("exam-1", "device-1", true) }
+            coVerify(exactly = 1) { integrityGate.clearOnDevice(true) }
             assertTrue(effects.isEmpty())
             assertTrue(vm.uiState.value.integrityRecheckable)
             assertEquals(ExamIntegrityFinding(ExamIntegritySignal.DEBUGGING).message, vm.uiState.value.startError)
 
-            coEvery { integrityGate.clear(any(), any(), any()) } returns cleared()
+            coEvery { integrityGate.clearOnDevice(any()) } returns cleared(token = null)
             vm.recheckIntegrity()
             advanceUntilIdle()
 
-            coVerify(exactly = 2) { integrityGate.clear("exam-1", "device-1", true) }
+            coVerify(exactly = 2) { integrityGate.clearOnDevice(true) }
+            coVerify(exactly = 0) { integrityGate.clear(any(), any(), any()) }
             assertEquals(
                 listOf(
                     ExamDetailEffect.NavigateToPasscode(
@@ -619,6 +664,7 @@ class ExamDetailViewModelTest {
             assertNull(vm.uiState.value.startError)
             assertFalse(vm.uiState.value.starting)
             coVerify(exactly = 0) { locationService.getCurrentLocation(any()) }
+            coVerify(exactly = 0) { devicePreferences.getOrCreateDeviceId() }
         }
 
     @Test

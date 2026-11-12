@@ -35,6 +35,9 @@ class ExamDetailViewModel(
     private var examId: String = ""
     private var started = false
 
+    // Until the student is back on this page, so a double tap does not stack two code screens.
+    private var passcodeScreenPending = false
+
     fun start(
         examId: String,
         displayStatus: ExamDisplayStatus,
@@ -105,17 +108,28 @@ class ExamDetailViewModel(
         }
     }
 
-    /** The check runs again first; a passcode exam goes on to the code screen only once it passes. */
+    /**
+     * Runs the integrity check again. A passcode exam checks only the device, with no Play Integrity token,
+     * and goes on to the code screen once that passes: the code screen runs the whole check with the code.
+     */
     fun recheckIntegrity() {
-        when (_uiState.value.primaryAction) {
-            ExamDetailAction.START -> beginStart(resume = false)
-            ExamDetailAction.RESUME -> beginStart(resume = true)
-            else -> Unit
+        val state = _uiState.value
+        val resume = when (state.primaryAction) {
+            ExamDetailAction.START -> false
+            ExamDetailAction.RESUME -> true
+            else -> return
         }
+        if (state.exam?.requiresPasscode == true) recheckBeforePasscode(resume) else beginStart(resume)
+    }
+
+    fun onResume() {
+        passcodeScreenPending = false
     }
 
     private fun askForPasscode(resume: Boolean) {
         val exam = _uiState.value.exam ?: return
+        if (passcodeScreenPending) return
+        passcodeScreenPending = true
         _effect.trySend(
             ExamDetailEffect.NavigateToPasscode(
                 examId = examId,
@@ -126,8 +140,23 @@ class ExamDetailViewModel(
         )
     }
 
-    private fun beginStart(resume: Boolean) {
-        if (_uiState.value.starting) return
+    private fun recheckBeforePasscode(resume: Boolean) {
+        if (!markStarting()) return
+        viewModelScope.launch {
+            val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
+            when (val clearance = integrityGate.clearOnDevice(enforceIntegrity)) {
+                is ExamStartIntegrityGate.Clearance.Blocked -> showBlocked(clearance)
+                is ExamStartIntegrityGate.Clearance.Cleared -> {
+                    _uiState.update { it.copy(starting = false) }
+                    askForPasscode(resume)
+                }
+            }
+        }
+    }
+
+    /** False when a start is already under way. */
+    private fun markStarting(): Boolean {
+        if (_uiState.value.starting) return false
         _uiState.update {
             it.copy(
                 starting = true,
@@ -136,6 +165,20 @@ class ExamDetailViewModel(
                 integrityOpensDeveloperOptions = false,
             )
         }
+        return true
+    }
+
+    private fun showBlocked(clearance: ExamStartIntegrityGate.Clearance.Blocked) = _uiState.update {
+        it.copy(
+            starting = false,
+            startError = clearance.findings.joinToString("\n\n") { finding -> finding.message },
+            integrityRecheckable = clearance.findings.all { finding -> finding.recoverable },
+            integrityOpensDeveloperOptions = clearance.findings.any { finding -> finding.opensDeveloperOptions },
+        )
+    }
+
+    private fun beginStart(resume: Boolean) {
+        if (!markStarting()) return
 
         viewModelScope.launch {
             // Before the location fix, so a phone that cannot save the id is told without a GPS wait.
@@ -143,9 +186,7 @@ class ExamDetailViewModel(
                 _uiState.update { it.copy(starting = false, startError = CbtErrors.DEVICE_ID_UNAVAILABLE) }
                 return@launch
             }
-            val exam = _uiState.value.exam
-            // A passcode exam starts from the code screen, which takes its own fix.
-            val location = if (exam?.requireLocation == true && !exam.requiresPasscode) {
+            val location = if (_uiState.value.exam?.requireLocation == true) {
                 locationService.getCurrentLocation(LocationService.START_TIMEOUT_MS)
             } else {
                 null
@@ -168,28 +209,16 @@ class ExamDetailViewModel(
         val enforceIntegrity = _uiState.value.exam?.enforceIntegrity == true
 
         when (val clearance = integrityGate.clear(examId, deviceId, enforceIntegrity)) {
-            is ExamStartIntegrityGate.Clearance.Blocked -> _uiState.update {
-                it.copy(
-                    starting = false,
-                    startError = clearance.findings.joinToString("\n\n") { finding -> finding.message },
-                    integrityRecheckable = clearance.findings.all { finding -> finding.recoverable },
-                    integrityOpensDeveloperOptions = clearance.findings.any { finding -> finding.opensDeveloperOptions },
-                )
-            }
+            is ExamStartIntegrityGate.Clearance.Blocked -> showBlocked(clearance)
 
-            is ExamStartIntegrityGate.Clearance.Cleared -> if (_uiState.value.exam?.requiresPasscode == true) {
-                _uiState.update { it.copy(starting = false) }
-                askForPasscode(resume)
-            } else {
-                sendStart(
-                    resume = resume,
-                    deviceId = deviceId,
-                    latitude = latitude,
-                    longitude = longitude,
-                    clearance = clearance,
-                    allowTokenRetry = true,
-                )
-            }
+            is ExamStartIntegrityGate.Clearance.Cleared -> sendStart(
+                resume = resume,
+                deviceId = deviceId,
+                latitude = latitude,
+                longitude = longitude,
+                clearance = clearance,
+                allowTokenRetry = true,
+            )
         }
     }
 
@@ -226,9 +255,9 @@ class ExamDetailViewModel(
                 }
 
                 is Resource.Error -> when {
-                    // The exam on screen predates the code the proctor set, so ask for it now.
+                    // The exam on screen predates the code the proctor set: ask for it now, and from now on.
                     CbtErrors.isWrongPasscode(result.message) -> {
-                        _uiState.update { it.copy(starting = false) }
+                        _uiState.update { it.copy(starting = false, exam = it.exam?.copy(requiresPasscode = true)) }
                         askForPasscode(resume)
                     }
 

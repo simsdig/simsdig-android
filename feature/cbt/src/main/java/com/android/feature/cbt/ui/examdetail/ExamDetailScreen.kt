@@ -5,6 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
@@ -34,6 +36,8 @@ fun ExamDetailScreen(
         if (requireLocation) requestLocationPermission()
     }
 
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
+
     LaunchedEffect(examId, displayStatus, attemptStatus, attemptId) {
         viewModel.start(
             examId = examId,
@@ -48,7 +52,9 @@ fun ExamDetailScreen(
             when (effect) {
                 is ExamDetailEffect.NavigateToPasscode -> navController.navigate(
                     CbtRoutes.examStart(effect.examId, effect.requireLocation, effect.enforceIntegrity, effect.resume)
-                )
+                ) {
+                    launchSingleTop = true
+                }
 
                 is ExamDetailEffect.NavigateToRunner -> navController.navigate(
                     CbtRoutes.examRunner(effect.examId, effect.attemptId)
