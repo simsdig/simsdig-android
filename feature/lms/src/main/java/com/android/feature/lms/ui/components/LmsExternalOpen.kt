@@ -15,7 +15,7 @@ import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import com.android.core.common.Resource
 import com.android.core.common.files.ResolveAssetUrlUseCase
-import com.android.core.designsystem.components.preview.downloadFile
+import com.android.core.designsystem.components.preview.rememberDownloadFile
 import com.android.feature.lms.domain.model.LmsAttachment
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -142,12 +142,13 @@ fun rememberFileDownloader(
 ): (reference: String, fileName: String) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    return remember(context, scope, resolveAssetUrl) {
+    val download = rememberDownloadFile()
+    return remember(context, scope, resolveAssetUrl, download) {
         { reference, fileName ->
             scope.launch {
                 when (val resolved = resolveAssetUrl(reference)) {
-                    // DownloadManager carries no session, which a presigned URL does not need.
-                    is Resource.Success -> downloadFile(context, resolved.data.orEmpty(), downloadName(fileName))
+                    // The download carries no session, which a presigned URL does not need.
+                    is Resource.Success -> download(resolved.data.orEmpty(), downloadName(fileName))
                     else -> context.toast(resolved.message ?: "Gagal mengunduh berkas")
                 }
             }

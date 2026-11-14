@@ -8,9 +8,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.android.core.designsystem.components.files.rememberSaveLocationPicker
+import com.android.core.designsystem.components.files.savesToPublicDownloads
+import com.android.core.designsystem.components.files.writeToDocument
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.feature.lms.navigation.TeacherLmsRoutes
 import com.android.feature.lms.util.ReportExporter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
@@ -25,6 +29,7 @@ fun TeacherCourseDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val savePicker = rememberSaveLocationPicker()
 
     LaunchedEffect(courseId) {
         viewModel.load(courseId)
@@ -46,11 +51,19 @@ fun TeacherCourseDetailScreen(
                     ToastManager.showToast(effect.message)
 
                 is TeacherCourseDetailEffect.SaveReport -> scope.launch {
+                    val report = effect.report
                     runCatching {
-                        val uri = ReportExporter.saveToDownloads(context, effect.report)
-                        ToastManager.showToast("Tersimpan: ${effect.report.fileName}")
-                        ReportExporter.share(context, uri, effect.report.mimeType)
+                        val uri = if (savesToPublicDownloads) {
+                            ReportExporter.saveToDownloads(context, report)
+                        } else {
+                            val target = savePicker.pick(report.fileName, report.mimeType) ?: return@launch
+                            writeToDocument(context, target) { it.write(report.bytes) }
+                            target
+                        }
+                        ToastManager.showToast("Tersimpan: ${report.fileName}")
+                        ReportExporter.share(context, uri, report.mimeType)
                     }.onFailure {
+                        if (it is CancellationException) throw it
                         ToastManager.showToast("Gagal menyimpan laporan")
                     }
                 }

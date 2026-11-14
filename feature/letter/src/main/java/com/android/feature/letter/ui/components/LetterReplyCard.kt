@@ -20,7 +20,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -30,6 +29,7 @@ import com.android.feature.letter.R
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextPrimaryLight
+import com.android.core.designsystem.components.preview.rememberDownloadFile
 import com.android.feature.letter.util.downloadFile
 
 @Composable
@@ -37,7 +37,7 @@ fun LetterReplyCard(result: String) {
     var showPreview by remember { mutableStateOf(false) }
     var previewUrl by remember { mutableStateOf("") }
     var previewFileName by remember { mutableStateOf("") }
-    val context = LocalContext.current
+    val download = rememberDownloadFile(enqueue = ::downloadFile)
     
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -90,7 +90,7 @@ fun LetterReplyCard(result: String) {
             fileName = previewFileName,
             onDismiss = { showPreview = false },
             onDownload = { downloadUrl ->
-                downloadFile(context, downloadUrl, previewFileName.substringAfterLast("/"))
+                download(downloadUrl, previewFileName.substringAfterLast("/"))
                 showPreview = false
             }
         )
