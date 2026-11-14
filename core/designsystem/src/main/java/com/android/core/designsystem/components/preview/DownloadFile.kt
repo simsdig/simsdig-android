@@ -61,12 +61,19 @@ fun rememberDownloadFile(
                 currentEnqueue(context, url, fileName)
             } else if (url.isNotBlank()) {
                 scope.launch {
+                    var started = false
                     try {
                         val target = picker.pick(fileName, mimeTypeForFileName(fileName)) ?: return@launch
                         ToastManager.showToastGlobal("Unduhan dimulai...", ToastType.INFO)
+                        started = true
                         downloadToDocument(context, target, url)
                         ToastManager.showToastGlobal("Berkas tersimpan: $fileName", ToastType.SUCCESS)
                     } catch (e: CancellationException) {
+                        // Unlike DownloadManager, this download stops with the screen; say so, since
+                        // "Unduhan dimulai..." was already shown.
+                        if (started) {
+                            ToastManager.showToastGlobal("Unduhan dibatalkan: $fileName", ToastType.ERROR)
+                        }
                         throw e
                     } catch (e: Exception) {
                         ToastManager.showToastGlobal("Gagal mengunduh berkas: ${e.message}", ToastType.ERROR)

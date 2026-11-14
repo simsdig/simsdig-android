@@ -14,10 +14,10 @@ import com.android.core.designsystem.components.toast.ToastManager
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.studentcard.navigation.StudentCardRoutes
 import com.android.feature.studentcard.util.StudentCardExporter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
-import java.io.IOException
 
 @Composable
 fun StudentCardScreen(
@@ -73,7 +73,9 @@ fun StudentCardScreen(
                 scope.launch {
                     val target = try {
                         savePicker.pick(card.fileName, card.mimeType)
-                    } catch (e: IOException) {
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
                         ToastManager.showToast(e.message ?: "Gagal menyimpan kartu pelajar", ToastType.ERROR)
                         null
                     } ?: return@launch

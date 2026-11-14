@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import com.android.core.common.AppUserAgent
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
@@ -107,45 +108,58 @@ private class CreateDocumentOfType : ActivityResultContract<SaveRequest, Uri?>()
 }
 
 /**
- * Writes into a document the picker just created. On failure or cancellation the document is
- * deleted, because the picker has already left an empty file behind.
+ * Writes into a document the picker just created. When this throws, including on cancellation,
+ * the document has been deleted, because the picker had already left an empty file behind.
  */
 suspend fun writeToDocument(context: Context, uri: Uri, write: (OutputStream) -> Unit) {
     val resolver = context.contentResolver
-    withContext(Dispatchers.IO) {
-        try {
+    try {
+        withContext(Dispatchers.IO) {
             resolver.openOutputStream(uri)?.use(write) ?: throw IOException("Gagal membuka berkas tujuan")
-        } catch (e: Throwable) {
-            withContext(NonCancellable) {
-                runCatching { DocumentsContract.deleteDocument(resolver, uri) }
-            }
-            throw e
         }
+    } catch (e: Throwable) {
+        discardDocument(context, uri)
+        throw e
     }
 }
 
-/** [url] must be directly fetchable, as for DownloadManager: no session is sent. */
+/** Deletes a document the picker created that will not be written after all. */
+suspend fun discardDocument(context: Context, uri: Uri) {
+    withContext(NonCancellable + Dispatchers.IO) {
+        runCatching { DocumentsContract.deleteDocument(context.contentResolver, uri) }
+    }
+}
+
+/**
+ * [url] must be directly fetchable, as for DownloadManager: no session is sent. When this throws,
+ * including on cancellation, the document has been deleted.
+ */
 suspend fun downloadToDocument(context: Context, uri: Uri, url: String) {
-    val request = Request.Builder()
-        .url(url)
-        .header("User-Agent", AppUserAgent.forOkHttp(context))
-        .build()
-    val call = downloadClient.newCall(request)
-    coroutineScope {
-        // execute() blocks and ignores coroutine cancellation; cancelling the call is what stops
-        // it, and a child is cancelled as soon as the caller is, without waiting for the fetch.
-        val cancelOnLeave = launch {
+    try {
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", AppUserAgent.forOkHttp(context))
+            .build()
+        val call = downloadClient.newCall(request)
+        coroutineScope {
+            // execute() blocks and ignores coroutine cancellation; cancelling the call is what
+            // stops it. UNDISPATCHED so the finally is armed before the fetch can start.
+            val cancelOnLeave = launch(start = CoroutineStart.UNDISPATCHED) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    call.cancel()
+                }
+            }
             try {
-                awaitCancellation()
+                fetchInto(context, uri, call)
             } finally {
-                call.cancel()
+                cancelOnLeave.cancel()
             }
         }
-        try {
-            fetchInto(context, uri, call)
-        } finally {
-            cancelOnLeave.cancel()
-        }
+    } catch (e: Throwable) {
+        discardDocument(context, uri)
+        throw e
     }
 }
 
