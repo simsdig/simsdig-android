@@ -72,6 +72,8 @@ fun LmsAttachmentList(
 ) {
     var previewed by remember { mutableStateOf<LmsAttachment?>(null) }
     val openLink = rememberLinkOpener()
+    // Out here, not in the dialog: closing the preview must not cancel a download in progress.
+    val download = rememberFileDownloader()
     // Keyed by reference, not id: an attachment row from an older schema can come without one.
     var opening by remember { mutableStateOf(emptySet<String>()) }
     // With no app installed for the type, the dialog's notice offers the download instead.
@@ -121,15 +123,17 @@ fun LmsAttachmentList(
     }
 
     previewed?.let { attachment ->
-        AttachmentPreviewDialog(attachment = attachment, onDismiss = { previewed = null })
+        AttachmentPreviewDialog(
+            attachment = attachment,
+            onDismiss = { previewed = null },
+            onDownload = { download(attachment.url, attachment.displayName) },
+        )
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AttachmentPreviewDialog(attachment: LmsAttachment, onDismiss: () -> Unit) {
-    val download = rememberFileDownloader()
-    val onDownload = { download(attachment.url, attachment.displayName) }
+private fun AttachmentPreviewDialog(attachment: LmsAttachment, onDismiss: () -> Unit, onDownload: () -> Unit) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
