@@ -103,12 +103,12 @@ class LeaveReporter(
     }
 
     // An overlay such as Gemini opens over an unpinned app without stopping it (SG-514).
-    fun onUnpinned() {
+    fun onLeftInFront() {
         if (leavingScreen || !host.reportsLeaves || !gate.tryOpen()) return
         if (isReportingLeave || isReportingBackOut) missedLeave = true else reportLeave()
     }
 
-    fun onRepinned() {
+    fun onBackInFront() {
         gate.onReturn()
     }
 

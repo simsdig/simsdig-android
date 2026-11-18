@@ -231,6 +231,77 @@ class ExamRunnerPinGateTest {
         assertEquals(2, repository.appSwitchCalls.size)
     }
 
+    @Test
+    fun `an overlay on an exam waived through unpinned is reported as an app switch`() = harness.runnerTest {
+        val vm = waivedRunner()
+
+        vm.onAppPaused()
+        settle()
+        vm.onAppResumed()
+
+        assertEquals(1, repository.appSwitchCalls.size)
+        assertEquals(1, vm.uiState.value.appSwitchCount)
+    }
+
+    @Test
+    fun `an overlay and then leaving the app is one app switch`() = harness.runnerTest {
+        val vm = waivedRunner()
+
+        vm.onAppPaused()
+        settle()
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+        vm.onAppResumed()
+        settle()
+
+        assertEquals(1, repository.appSwitchCalls.size)
+    }
+
+    @Test
+    fun `every overlay after the student is back counts`() = harness.runnerTest {
+        val vm = waivedRunner()
+
+        vm.onAppPaused()
+        settle()
+        vm.onAppResumed()
+        harness.elapsedRealtimeMs += 2_000
+        vm.onAppPaused()
+        settle()
+
+        assertEquals(2, repository.appSwitchCalls.size)
+    }
+
+    @Test
+    fun `a pause while pinned or behind the pin gate is not an app switch`() = harness.runnerTest {
+        val vm = integrityRunner()
+
+        vm.onAppPaused()
+        settle()
+        vm.onAppResumed()
+        vm.onLockTierChanged(ExamLockTier.PINNED)
+        vm.onAppPaused()
+        settle()
+
+        assertTrue(repository.appSwitchCalls.isEmpty())
+    }
+
+    @Test
+    fun `a pause on an exam that does not enforce integrity is not an app switch`() = harness.runnerTest {
+        val vm = loadedRunner()
+
+        vm.onAppPaused()
+        settle()
+
+        assertTrue(repository.appSwitchCalls.isEmpty())
+    }
+
+    private fun TestScope.waivedRunner(): ExamRunnerViewModel = integrityRunner().also {
+        repeat(PIN_ATTEMPTS_BEFORE_WAIVER) { _ -> it.requestPin() }
+        it.continueWithoutPin()
+        assertFalse(it.uiState.value.needsPin)
+    }
+
     private fun TestScope.loadedRunner(): ExamRunnerViewModel {
         harness.locationAnswer = { ExamLocation(latitude = -0.5, longitude = 117.1) }
         repository.attemptAnswer = {

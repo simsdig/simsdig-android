@@ -114,6 +114,7 @@ class ExamRunnerViewModel(
     private var isInForeground = true
 
     private var pinHeldInForeground = false
+    private var pausedWithoutPin = false
 
     private var attemptLoaded = false
     private var examSettingsLoaded = false
@@ -377,7 +378,7 @@ class ExamRunnerViewModel(
         // Checked on every reading: a pin kept through a screen-off reads the same on return.
         if (held && isInForeground && _uiState.value.integrityActive && !pinHeldInForeground) {
             pinHeldInForeground = true
-            leaveReporter.onRepinned()
+            leaveReporter.onBackInFront()
         }
         val previous = _uiState.value.lockTier
         if (previous == tier) return
@@ -389,7 +390,7 @@ class ExamRunnerViewModel(
         _effect.trySend(ExamRunnerEffect.ShowUnpinnedWarning(UNPINNED_MESSAGE))
         if (isInForeground && pinHeldInForeground) {
             pinHeldInForeground = false
-            leaveReporter.onUnpinned()
+            leaveReporter.onLeftInFront()
         }
     }
 
@@ -524,6 +525,20 @@ class ExamRunnerViewModel(
         isInForeground = false
         pinHeldInForeground = false
         leaveReporter.onAppBackgrounded()
+    }
+
+    // Waived through unpinned, the questions stay on screen under another app's overlay (SG-514).
+    fun onAppPaused() {
+        val state = _uiState.value
+        if (!isInForeground || !state.integrityActive || !state.pinWaived || state.lockTier != ExamLockTier.NONE) return
+        pausedWithoutPin = true
+        leaveReporter.onLeftInFront()
+    }
+
+    fun onAppResumed() {
+        if (!pausedWithoutPin) return
+        pausedWithoutPin = false
+        leaveReporter.onBackInFront()
     }
 
     fun onAppForegrounded() {
