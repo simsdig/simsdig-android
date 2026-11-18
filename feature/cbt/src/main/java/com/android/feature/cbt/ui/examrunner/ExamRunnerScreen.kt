@@ -120,7 +120,12 @@ fun ExamRunnerScreen(
 
         // The runner is the only foreground screen, so ON_STOP means the student left the app (AND-51).
         // ON_START closes the one-violation-per-leave window (AND-59).
-        AppLeaveObserver(onLeave = viewModel::onAppBackgrounded, onReturn = viewModel::onAppForegrounded)
+        AppLeaveObserver(
+            onLeave = viewModel::onAppBackgrounded,
+            onReturn = viewModel::onAppForegrounded,
+            onPause = viewModel::onAppPaused,
+            onResume = viewModel::onAppResumed,
+        )
 
         LaunchedEffect(Unit) {
             viewModel.effect.collectLatest { effect ->
