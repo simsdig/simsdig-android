@@ -37,7 +37,7 @@ sealed interface StudentCardEffect {
 
     data object NavigateBack : StudentCardEffect
 
-    data class CardSaved(val uri: Uri, val mimeType: String) : StudentCardEffect
+    data class CardSaved(val uri: Uri, val mimeType: String, val inDownloads: Boolean) : StudentCardEffect
 
     data class ShowToast(val message: String) : StudentCardEffect
 }

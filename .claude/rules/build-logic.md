@@ -23,8 +23,7 @@ share; a module's `build.gradle.kts` holds only its namespace, flavors, build ty
 | `coreapp.android.feature` | `library` + `compose`: the one line a feature module needs |
 
 - **SDK levels live in one place.** `KotlinAndroid.kt` sets `compileSdk`, `minSdk` and the Java /
-  Kotlin JVM target for every module; a module never sets its own. `minSdk` stays where it is until
-  the decision gate in [SG-A-16](https://reebel.youtrack.cloud/articles/SG-A-16) is passed.
+  Kotlin JVM target for every module; a module never sets its own.
 - **Versions live in `gradle/libs.versions.toml` only**, consumed as `libs.*` and the bundles
   (`libs.bundles.compose`, `libs.bundles.retrofit`, `libs.bundles.koin`, `libs.bundles.unit.test`).
   `settings.gradle.kts` is `FAIL_ON_PROJECT_REPOS`, so a module declares no `repositories {}`. A pin

@@ -14,7 +14,9 @@ internal fun Project.configureKotlinAndroid(
         compileSdk = 36
 
         defaultConfig {
-            minSdk = 29
+            // Android 9 (SG-150). Raising it strands those phones on their installed version with
+            // no update and no notice, since the app has no forced update; see SG-A-16.
+            minSdk = 28
         }
 
         compileOptions {

@@ -65,6 +65,15 @@ internal object CbtErrors {
     const val INTEGRITY_TOKEN_INVALID_CODE = "E-310049"
     const val INTEGRITY_TOKEN_INVALID = "Verifikasi perangkat gagal, mulai ulang aplikasi lalu coba lagi."
 
+    /** `E-310053` (400): the exam requires a position and the start carried none (SG-501). */
+    const val LOCATION_REQUIRED_CODE = "E-310053"
+    const val LOCATION_REQUIRED =
+        "Ujian ini wajib mengirim lokasi. Izinkan akses lokasi dan aktifkan GPS, lalu coba lagi."
+
+    /** No fix in time, so no start is sent: Core would refuse it with [LOCATION_REQUIRED_CODE]. */
+    const val LOCATION_UNAVAILABLE =
+        "Lokasimu belum terdeteksi. Pastikan GPS aktif, pindah ke dekat jendela atau tempat terbuka, lalu coba lagi."
+
     fun isAttemptGone(message: String?): Boolean = message.isFixedMessage(ATTEMPT_GONE)
 
     fun isAttemptAccessLost(message: String?): Boolean = message.isFixedMessage(ATTEMPT_ACCESS_LOST)
@@ -128,7 +137,7 @@ internal object CbtErrors {
         code == 400 && firstErrorField(errorBody) == PASSCODE_FIELD
 
     fun attemptStartMessage(code: Int, errorBody: String?): String = withCode(errorBody) {
-        integrityRefusalMessage(errorBody)
+        codedStartRefusalMessage(errorBody)
             ?: when (code) {
                 404 -> NOT_ROSTERED
                 400 -> if (isPasscodeFieldRefusal(code, errorBody)) WRONG_PASSCODE else EXAM_NOT_AVAILABLE
@@ -139,12 +148,13 @@ internal object CbtErrors {
             }
     }
 
-    private fun integrityRefusalMessage(errorBody: String?): String? {
+    private fun codedStartRefusalMessage(errorBody: String?): String? {
         val code = firstErrorCode(errorBody)
         return when {
             ApiErrorCode.matches(code, INTEGRITY_EMULATOR_CODE) -> INTEGRITY_EMULATOR
             ApiErrorCode.matches(code, INTEGRITY_DEVICE_UNTRUSTED_CODE) -> INTEGRITY_DEVICE_UNTRUSTED
             ApiErrorCode.matches(code, INTEGRITY_TOKEN_INVALID_CODE) -> INTEGRITY_TOKEN_INVALID
+            ApiErrorCode.matches(code, LOCATION_REQUIRED_CODE) -> LOCATION_REQUIRED
             else -> null
         }
     }

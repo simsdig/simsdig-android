@@ -17,7 +17,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -36,6 +35,7 @@ import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning
+import com.android.core.designsystem.components.preview.rememberDownloadFile
 import com.android.feature.letter.util.downloadFile
 import com.android.feature.letter.domain.model.History
 
@@ -104,7 +104,7 @@ private fun TimelineItem(
     var showPreview by remember { mutableStateOf(false) }
     var previewUrl by remember { mutableStateOf("") }
     var previewFileName by remember { mutableStateOf("") }
-    val context = LocalContext.current
+    val download = rememberDownloadFile(enqueue = ::downloadFile)
 
     val infiniteTransition = rememberInfiniteTransition(label = "breathe")
     val pulseScale by if (isLast) {
@@ -328,7 +328,7 @@ private fun TimelineItem(
             fileName = previewFileName,
             onDismiss = { showPreview = false },
             onDownload = { downloadUrl ->
-                downloadFile(context, downloadUrl, previewFileName)
+                download(downloadUrl, previewFileName)
                 showPreview = false
             }
         )

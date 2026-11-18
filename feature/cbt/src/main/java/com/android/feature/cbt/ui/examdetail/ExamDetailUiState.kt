@@ -3,6 +3,7 @@ package com.android.feature.cbt.ui.examdetail
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDetail
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
+import com.android.feature.cbt.ui.components.ExamLocationAccess
 
 data class ExamDetailUiState(
     val isLoading: Boolean = true,
@@ -16,7 +17,18 @@ data class ExamDetailUiState(
     val startError: String? = null,
     val integrityRecheckable: Boolean = false,
     val integrityOpensDeveloperOptions: Boolean = false,
+    val locationAccess: ExamLocationAccess = ExamLocationAccess.READY,
 ) {
+    /** Set while a start or resume of a location-required exam cannot get a position yet (SG-502). */
+    val locationBlock: ExamLocationAccess?
+        get() = locationAccess.takeIf {
+            exam?.requireLocation == true &&
+                it != ExamLocationAccess.READY &&
+                (primaryAction == ExamDetailAction.START || primaryAction == ExamDetailAction.RESUME)
+        }
+
+    val primaryActionEnabled: Boolean get() = !starting && locationBlock == null
+
     val primaryAction: ExamDetailAction?
         get() = when {
             exam == null -> null

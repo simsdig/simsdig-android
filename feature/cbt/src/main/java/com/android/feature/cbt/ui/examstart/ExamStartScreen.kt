@@ -9,6 +9,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.cbt.navigation.CbtRoutes
 import com.android.feature.cbt.ui.components.openDeveloperOptions
+import com.android.feature.cbt.ui.components.rememberExamLocationAccess
 import com.android.feature.cbt.ui.components.permission.rememberLocationPermissionRequester
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -26,10 +27,9 @@ fun ExamStartScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    val requestLocationPermission = rememberLocationPermissionRequester(onPermissionGranted = {})
-    LaunchedEffect(requireLocation) {
-        if (requireLocation) requestLocationPermission()
-    }
+    val locationAccess = rememberExamLocationAccess()
+    val requestLocationPermission = rememberLocationPermissionRequester(onPermissionGranted = locationAccess::refresh)
+    LaunchedEffect(locationAccess.value) { viewModel.onLocationAccessChange(locationAccess.value) }
 
     LaunchedEffect(examId, requireLocation, enforceIntegrity, resume) {
         viewModel.start(
@@ -59,6 +59,7 @@ fun ExamStartScreen(
         onSubmit = viewModel::submit,
         onRecheckIntegrity = viewModel::recheckIntegrity,
         onOpenDeveloperOptions = { openDeveloperOptions(context) },
+        onGrantLocationPermission = requestLocationPermission,
         modifier = modifier,
     )
 }

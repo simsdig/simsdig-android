@@ -113,7 +113,13 @@ class ExamRunnerViewModel(
     private var latestIntegrityFindings: List<ExamIntegrityFinding> = emptyList()
     private var isInForeground = true
 
+    private var pinHeldInForeground = false
+    private var pausedWithoutPin = false
+
     private var attemptLoaded = false
+
+    /** From the exam's `requireLocation`; true while unknown (SG-502). */
+    private var reportsLocation = false
     private var examSettingsLoaded = false
 
     fun start(examId: String, attemptId: String) {
@@ -196,11 +202,11 @@ class ExamRunnerViewModel(
                             )
                         }
                         startCountdown(attempt.deadline)
-                        // Started only once the true status is known; a resumed locked attempt must not report.
-                        startLocationReporting(attemptId)
                         // The resend tick ends while the attempt reloads, so a leave left unsent goes now (SG-480).
                         leaveReporter.resendUnsentLeaves()
                         attemptLoaded = true
+                        // Started only once the true status is known; a resumed locked attempt must not report.
+                        startLocationReporting(attemptId)
                         startIntegrityMonitoring()
                     }
 
@@ -242,6 +248,8 @@ class ExamRunnerViewModel(
             getExamDetail(examId).collect { result ->
                 when (result) {
                     is Resource.Success -> {
+                        // Unknown settings report anyway: Core drops a report for an exam without location.
+                        reportsLocation = result.data?.requireLocation ?: true
                         result.data?.let { detail ->
                             _uiState.update {
                                 it.copy(
@@ -252,12 +260,15 @@ class ExamRunnerViewModel(
                             }
                         }
                         examSettingsLoaded = true
+                        startLocationReporting(_uiState.value.attemptId)
                         startIntegrityMonitoring()
                     }
 
-                    // Fail-open: enforceIntegrity stays false, monitoring still reports.
+                    // Fail-open: enforceIntegrity stays false, monitoring and the location report still run.
                     is Resource.Error -> {
+                        reportsLocation = true
                         examSettingsLoaded = true
+                        startLocationReporting(_uiState.value.attemptId)
                         startIntegrityMonitoring()
                     }
 
@@ -267,9 +278,14 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** A failed fix or report just skips that tick; never surfaced to the student. */
-    private fun startLocationReporting(attemptId: String) {
-        locationReportJob?.cancel()
+    /**
+     * A failed fix or report just skips that tick; never surfaced to the student. Waits for both the attempt
+     * and the exam settings, since only an exam with `requireLocation` on may report (SG-502).
+     */
+    private fun startLocationReporting(attemptId: String, restart: Boolean = false) {
+        if (!attemptLoaded || !examSettingsLoaded || !reportsLocation) return
+        // A repeated load keeps the running loop; a lifted block restarts it so the position goes now.
+        if (restart) locationReportJob?.cancel() else if (locationReportJob?.isActive == true) return
         locationReportJob = viewModelScope.launch {
             while (isActive) {
                 if (_uiState.value.isLocked) break
@@ -358,7 +374,7 @@ class ExamRunnerViewModel(
         _effect.trySend(ExamRunnerEffect.ShowIntegrityCleared(INTEGRITY_CLEARED_MESSAGE))
         // A leave left unsent stopped being resent at the block.
         leaveReporter.resendUnsentLeaves()
-        startLocationReporting(_uiState.value.attemptId)
+        startLocationReporting(_uiState.value.attemptId, restart = true)
         return true
     }
 
@@ -371,15 +387,23 @@ class ExamRunnerViewModel(
 
     /** Re-reported when the student returns: pinning can be dropped while they are away. */
     fun onLockTierChanged(tier: ExamLockTier) {
+        val held = tier != ExamLockTier.NONE
+        // Checked on every reading: a pin kept through a screen-off reads the same on return.
+        if (held && isInForeground && _uiState.value.integrityActive && !pinHeldInForeground) {
+            pinHeldInForeground = true
+            leaveReporter.onBackInFront()
+        }
         val previous = _uiState.value.lockTier
         if (previous == tier) return
-        val held = tier != ExamLockTier.NONE
         // A device that has pinned once can pin again, so a waiver given before does not outlive it.
         _uiState.update {
             it.copy(lockTier = tier, pinEverHeld = it.pinEverHeld || held, pinWaived = it.pinWaived && !held)
         }
-        if (!held && _uiState.value.integrityActive) {
-            _effect.trySend(ExamRunnerEffect.ShowUnpinnedWarning(UNPINNED_MESSAGE))
+        if (held || !_uiState.value.integrityActive) return
+        _effect.trySend(ExamRunnerEffect.ShowUnpinnedWarning(UNPINNED_MESSAGE))
+        if (isInForeground && pinHeldInForeground) {
+            pinHeldInForeground = false
+            leaveReporter.onLeftInFront()
         }
     }
 
@@ -512,7 +536,22 @@ class ExamRunnerViewModel(
 
     fun onAppBackgrounded() {
         isInForeground = false
+        pinHeldInForeground = false
         leaveReporter.onAppBackgrounded()
+    }
+
+    // Waived through unpinned, the questions stay on screen under another app's overlay (SG-514).
+    fun onAppPaused() {
+        val state = _uiState.value
+        if (!isInForeground || !state.integrityActive || !state.pinWaived || state.lockTier != ExamLockTier.NONE) return
+        pausedWithoutPin = true
+        leaveReporter.onLeftInFront()
+    }
+
+    fun onAppResumed() {
+        if (!pausedWithoutPin) return
+        pausedWithoutPin = false
+        leaveReporter.onBackInFront()
     }
 
     fun onAppForegrounded() {

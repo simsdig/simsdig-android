@@ -4,7 +4,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
+import androidx.annotation.RequiresApi
 import com.android.feature.lms.domain.model.ReportDownload
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,6 +14,7 @@ import kotlinx.coroutines.withContext
 // Do not use FileProvider here: :app's file_paths.xml only maps the cache dir, not Downloads.
 object ReportExporter {
 
+    @RequiresApi(Build.VERSION_CODES.Q)
     suspend fun saveToDownloads(context: Context, report: ReportDownload): Uri = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val values = ContentValues().apply {

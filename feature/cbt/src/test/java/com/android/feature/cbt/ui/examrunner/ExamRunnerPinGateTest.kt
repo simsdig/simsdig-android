@@ -151,6 +151,155 @@ class ExamRunnerPinGateTest {
         settle()
 
         assertTrue(effects.filterIsInstance<ExamRunnerEffect.ShowUnpinnedWarning>().isEmpty())
+        assertTrue(repository.appSwitchCalls.isEmpty())
+    }
+
+    @Test
+    fun `an unpin mid-exam is reported as an app switch`() = harness.runnerTest {
+        val vm = integrityRunner()
+        val effects = record(vm.effect)
+        vm.onLockTierChanged(ExamLockTier.PINNED)
+
+        vm.onLockTierChanged(ExamLockTier.NONE)
+        settle()
+
+        assertEquals(1, repository.appSwitchCalls.size)
+        assertEquals(1, vm.uiState.value.appSwitchCount)
+        assertEquals(1, effects.filterIsInstance<ExamRunnerEffect.ShowAppSwitchWarning>().size)
+    }
+
+    @Test
+    fun `an unpin and then leaving the app is one app switch`() = harness.runnerTest {
+        val vm = integrityRunner()
+        vm.onLockTierChanged(ExamLockTier.PINNED)
+
+        vm.onLockTierChanged(ExamLockTier.NONE)
+        settle()
+        harness.elapsedRealtimeMs += 2_000
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+        settle()
+
+        assertEquals(1, repository.appSwitchCalls.size)
+    }
+
+    @Test
+    fun `an unpin read only after the student is back is not counted again`() = harness.runnerTest {
+        val vm = integrityRunner()
+        vm.onLockTierChanged(ExamLockTier.PINNED)
+
+        vm.onAppBackgrounded()
+        settle()
+        harness.elapsedRealtimeMs += 2_000
+        vm.onAppForegrounded()
+        vm.onLockTierChanged(ExamLockTier.NONE)
+        settle()
+
+        assertEquals(1, repository.appSwitchCalls.size)
+    }
+
+    @Test
+    fun `every unpin after a re-pin counts`() = harness.runnerTest {
+        val vm = integrityRunner()
+        vm.onLockTierChanged(ExamLockTier.PINNED)
+
+        vm.onLockTierChanged(ExamLockTier.NONE)
+        settle()
+        harness.elapsedRealtimeMs += 2_000
+        vm.onLockTierChanged(ExamLockTier.PINNED)
+        vm.onLockTierChanged(ExamLockTier.NONE)
+        settle()
+
+        assertEquals(2, repository.appSwitchCalls.size)
+    }
+
+    @Test
+    fun `a pin kept through the screen going off still counts its unpin`() = harness.runnerTest {
+        val vm = integrityRunner()
+        vm.onLockTierChanged(ExamLockTier.PINNED)
+        vm.onAppBackgrounded()
+        settle()
+        harness.elapsedRealtimeMs += 2_000
+        vm.onAppForegrounded()
+        settle()
+
+        vm.onLockTierChanged(ExamLockTier.PINNED)
+        vm.onLockTierChanged(ExamLockTier.NONE)
+        settle()
+
+        assertEquals(2, repository.appSwitchCalls.size)
+    }
+
+    @Test
+    fun `an overlay on an exam waived through unpinned is reported as an app switch`() = harness.runnerTest {
+        val vm = waivedRunner()
+
+        vm.onAppPaused()
+        settle()
+        vm.onAppResumed()
+
+        assertEquals(1, repository.appSwitchCalls.size)
+        assertEquals(1, vm.uiState.value.appSwitchCount)
+    }
+
+    @Test
+    fun `an overlay and then leaving the app is one app switch`() = harness.runnerTest {
+        val vm = waivedRunner()
+
+        vm.onAppPaused()
+        settle()
+        vm.onAppBackgrounded()
+        settle()
+        vm.onAppForegrounded()
+        vm.onAppResumed()
+        settle()
+
+        assertEquals(1, repository.appSwitchCalls.size)
+    }
+
+    @Test
+    fun `every overlay after the student is back counts`() = harness.runnerTest {
+        val vm = waivedRunner()
+
+        vm.onAppPaused()
+        settle()
+        vm.onAppResumed()
+        harness.elapsedRealtimeMs += 2_000
+        vm.onAppPaused()
+        settle()
+
+        assertEquals(2, repository.appSwitchCalls.size)
+    }
+
+    @Test
+    fun `a pause while pinned or behind the pin gate is not an app switch`() = harness.runnerTest {
+        val vm = integrityRunner()
+
+        vm.onAppPaused()
+        settle()
+        vm.onAppResumed()
+        vm.onLockTierChanged(ExamLockTier.PINNED)
+        vm.onAppPaused()
+        settle()
+
+        assertTrue(repository.appSwitchCalls.isEmpty())
+    }
+
+    @Test
+    fun `a pause on an exam that does not enforce integrity is not an app switch`() = harness.runnerTest {
+        val vm = loadedRunner()
+
+        vm.onAppPaused()
+        settle()
+
+        assertTrue(repository.appSwitchCalls.isEmpty())
+    }
+
+    private fun TestScope.waivedRunner(): ExamRunnerViewModel = integrityRunner().also {
+        repeat(PIN_ATTEMPTS_BEFORE_WAIVER) { _ -> it.requestPin() }
+        it.continueWithoutPin()
+        assertFalse(it.uiState.value.needsPin)
     }
 
     private fun TestScope.loadedRunner(): ExamRunnerViewModel {
