@@ -102,6 +102,16 @@ class LeaveReporter(
         if (isReportingLeave || isReportingBackOut) missedLeave = true else reportLeave()
     }
 
+    // An overlay such as Gemini opens over an unpinned app without stopping it (SG-514).
+    fun onUnpinned() {
+        if (leavingScreen || !host.reportsLeaves || !gate.tryOpen()) return
+        if (isReportingLeave || isReportingBackOut) missedLeave = true else reportLeave()
+    }
+
+    fun onRepinned() {
+        gate.onReturn()
+    }
+
     // No re-pin while a report is in flight: it may yet lock the attempt, or the student is leaving.
     fun onAppForegrounded() {
         isInForeground = true

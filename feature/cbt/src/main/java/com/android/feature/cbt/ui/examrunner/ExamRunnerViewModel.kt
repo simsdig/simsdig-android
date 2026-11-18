@@ -113,6 +113,8 @@ class ExamRunnerViewModel(
     private var latestIntegrityFindings: List<ExamIntegrityFinding> = emptyList()
     private var isInForeground = true
 
+    private var pinHeldInForeground = false
+
     private var attemptLoaded = false
     private var examSettingsLoaded = false
 
@@ -371,15 +373,23 @@ class ExamRunnerViewModel(
 
     /** Re-reported when the student returns: pinning can be dropped while they are away. */
     fun onLockTierChanged(tier: ExamLockTier) {
+        val held = tier != ExamLockTier.NONE
+        // Checked on every reading: a pin kept through a screen-off reads the same on return.
+        if (held && isInForeground && _uiState.value.integrityActive && !pinHeldInForeground) {
+            pinHeldInForeground = true
+            leaveReporter.onRepinned()
+        }
         val previous = _uiState.value.lockTier
         if (previous == tier) return
-        val held = tier != ExamLockTier.NONE
         // A device that has pinned once can pin again, so a waiver given before does not outlive it.
         _uiState.update {
             it.copy(lockTier = tier, pinEverHeld = it.pinEverHeld || held, pinWaived = it.pinWaived && !held)
         }
-        if (!held && _uiState.value.integrityActive) {
-            _effect.trySend(ExamRunnerEffect.ShowUnpinnedWarning(UNPINNED_MESSAGE))
+        if (held || !_uiState.value.integrityActive) return
+        _effect.trySend(ExamRunnerEffect.ShowUnpinnedWarning(UNPINNED_MESSAGE))
+        if (isInForeground && pinHeldInForeground) {
+            pinHeldInForeground = false
+            leaveReporter.onUnpinned()
         }
     }
 
@@ -512,6 +522,7 @@ class ExamRunnerViewModel(
 
     fun onAppBackgrounded() {
         isInForeground = false
+        pinHeldInForeground = false
         leaveReporter.onAppBackgrounded()
     }
 
