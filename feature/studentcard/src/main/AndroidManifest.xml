@@ -2,9 +2,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        No permission of its own. The card is fetched over the session's own HTTP client, and the
-        PDF is written to the public Downloads collection through MediaStore, which needs no
-        WRITE_EXTERNAL_STORAGE at minSdk 29.
+        No permission of its own. The card is fetched over the session's own HTTP client. From
+        API 29 the PDF is written to the public Downloads collection through MediaStore, which
+        needs no WRITE_EXTERNAL_STORAGE there; below API 29 the user picks the place through the
+        Storage Access Framework, which needs no permission at all.
     -->
 
 </manifest>

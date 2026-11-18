@@ -11,12 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.core.designsystem.components.preview.FilePreviewDialog
-import com.android.core.designsystem.components.preview.downloadFile
+import com.android.core.designsystem.components.preview.rememberDownloadFile
 import com.android.core.designsystem.components.toast.ErrorToast
 import com.android.feature.achievement.navigation.AchievementRoutes
 import kotlinx.coroutines.delay
@@ -73,7 +72,7 @@ fun AchievementDetailScreen(
     }
 
     var previewedCertificate by remember { mutableStateOf<String?>(null) }
-    val context = LocalContext.current
+    val download = rememberDownloadFile()
 
     Box(modifier = modifier.fillMaxSize()) {
         AchievementDetailContent(
@@ -100,11 +99,7 @@ fun AchievementDetailScreen(
             heading = "Sertifikat Prestasi",
             onDismiss = { previewedCertificate = null },
             onDownload = { resolvedUrl ->
-                downloadFile(
-                    context = context,
-                    url = resolvedUrl,
-                    fileName = reference.substringBefore('?').substringAfterLast('/')
-                )
+                download(resolvedUrl, reference.substringBefore('?').substringAfterLast('/'))
                 previewedCertificate = null
             }
         )

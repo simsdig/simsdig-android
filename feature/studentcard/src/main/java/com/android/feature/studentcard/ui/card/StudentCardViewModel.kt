@@ -1,8 +1,10 @@
 package com.android.feature.studentcard.ui.card
 
 import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.core.designsystem.components.files.discardDocument
 import com.android.feature.studentcard.domain.model.StudentCardOutcome
 import com.android.feature.studentcard.domain.usecase.GetStudentCardEligibilityUseCase
 import com.android.feature.studentcard.domain.usecase.GetStudentCardUseCase
@@ -64,15 +66,26 @@ class StudentCardViewModel(
         viewModelScope.launch { _effect.send(StudentCardEffect.NavigateBack) }
     }
 
-    fun onDownloadClick(context: Context) {
-        val document = _uiState.value.card ?: return
-        if (_uiState.value.isDownloading) return
+    /** [destination] is where the user chose to save below API 29; null saves to Downloads. */
+    fun onDownloadClick(context: Context, destination: Uri? = null) {
+        val document = _uiState.value.card
+        if (document == null || _uiState.value.isDownloading) {
+            // The picker already created this file; nothing will write it now.
+            if (destination != null) viewModelScope.launch { discardDocument(context, destination) }
+            return
+        }
 
         viewModelScope.launch {
             _uiState.update { it.copy(isDownloading = true) }
             try {
-                val uri = StudentCardExporter.saveToDownloads(context, document)
-                _effect.send(StudentCardEffect.CardSaved(uri = uri, mimeType = document.mimeType))
+                val uri = StudentCardExporter.save(context, document, destination)
+                _effect.send(
+                    StudentCardEffect.CardSaved(
+                        uri = uri,
+                        mimeType = document.mimeType,
+                        inDownloads = destination == null,
+                    ),
+                )
             } catch (e: Exception) {
                 _effect.send(
                     StudentCardEffect.ShowToast(e.message ?: "Gagal menyimpan kartu pelajar"),

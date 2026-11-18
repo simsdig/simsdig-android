@@ -29,6 +29,8 @@ dependencies {
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.core)
+    // Below API 29 files are saved through the Storage Access Framework picker (SaveLocation.kt).
+    implementation(libs.androidx.activity.compose)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.compose)

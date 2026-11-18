@@ -5,14 +5,29 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.MediaStore
+import androidx.annotation.RequiresApi
+import com.android.core.designsystem.components.files.savesToPublicDownloads
+import com.android.core.designsystem.components.files.writeToDocument
 import com.android.feature.studentcard.domain.model.StudentCardDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object StudentCardExporter {
 
-    suspend fun saveToDownloads(context: Context, document: StudentCardDocument): Uri =
+    /** Writes to [destination] when the user picked one, otherwise to the public Downloads folder. */
+    suspend fun save(context: Context, document: StudentCardDocument, destination: Uri?): Uri {
+        if (destination != null) {
+            writeToDocument(context, destination) { it.write(document.bytes) }
+            return destination
+        }
+        if (!savesToPublicDownloads) error("Pilih lokasi simpan kartu pelajar")
+        return saveToDownloads(context, document)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private suspend fun saveToDownloads(context: Context, document: StudentCardDocument): Uri =
         withContext(Dispatchers.IO) {
             val resolver = context.contentResolver
             val pending = ContentValues().apply {
