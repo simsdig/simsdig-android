@@ -9,6 +9,7 @@ import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
+import com.android.feature.cbt.ui.components.ExamLocationAccess
 import com.android.feature.cbt.util.ExamStartIntegrityGate
 import com.android.feature.cbt.util.LocationService
 import kotlinx.coroutines.channels.Channel
@@ -57,6 +58,15 @@ class ExamDetailViewModel(
     }
 
     fun retry() = load()
+
+    fun onLocationAccessChange(access: ExamLocationAccess) = _uiState.update {
+        when {
+            it.locationAccess == access -> it
+            // Only the no-fix message is about location; an integrity refusal keeps its buttons.
+            it.startError == CbtErrors.LOCATION_UNAVAILABLE -> it.copy(locationAccess = access, startError = null)
+            else -> it.copy(locationAccess = access)
+        }
+    }
 
     fun refresh() = load(refreshing = true)
 
@@ -115,6 +125,7 @@ class ExamDetailViewModel(
 
     // Core checks the code on every start call, and a resume is one (SG-480).
     private fun enterAttempt(recheck: Boolean) {
+        if (_uiState.value.locationBlock != null) return
         val resume = when (_uiState.value.primaryAction) {
             ExamDetailAction.START -> false
             ExamDetailAction.RESUME -> true
@@ -190,7 +201,10 @@ class ExamDetailViewModel(
                 return@launch
             }
             val location = if (_uiState.value.exam?.requireLocation == true) {
-                locationService.getCurrentLocation(LocationService.START_TIMEOUT_MS)
+                locationService.getStartLocation() ?: run {
+                    _uiState.update { it.copy(starting = false, startError = CbtErrors.LOCATION_UNAVAILABLE) }
+                    return@launch
+                }
             } else {
                 null
             }

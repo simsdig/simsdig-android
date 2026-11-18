@@ -37,6 +37,15 @@ class CbtIntegrityErrorsTest {
         )
     }
 
+    /** A 400 that is not about the code would otherwise read as "exam not available yet". */
+    @Test
+    fun `a start without the required location is told so, not that the exam is unavailable`() {
+        assertEquals(
+            withCode(CbtErrors.LOCATION_REQUIRED, CbtErrors.LOCATION_REQUIRED_CODE),
+            CbtErrors.attemptStartMessage(400, body(CbtErrors.LOCATION_REQUIRED_CODE)),
+        )
+    }
+
     @Test
     fun `an untrusted device beats the 403 surface guard`() {
         assertEquals(

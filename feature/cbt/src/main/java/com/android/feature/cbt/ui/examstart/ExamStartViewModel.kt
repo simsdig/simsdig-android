@@ -6,6 +6,7 @@ import com.android.core.common.Resource
 import com.android.feature.cbt.data.local.CbtDevicePreferences
 import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
+import com.android.feature.cbt.ui.components.ExamLocationAccess
 import com.android.feature.cbt.util.ExamStartIntegrityGate
 import com.android.feature.cbt.util.LocationService
 import kotlinx.coroutines.channels.Channel
@@ -31,16 +32,23 @@ class ExamStartViewModel(
     private var examId: String = ""
     private var started = false
 
-    private var requireLocation: Boolean = false
     private var enforceIntegrity: Boolean = false
 
     fun start(examId: String, requireLocation: Boolean, enforceIntegrity: Boolean, resume: Boolean) {
         if (started) return
         started = true
         this.examId = examId
-        this.requireLocation = requireLocation
         this.enforceIntegrity = enforceIntegrity
-        _uiState.update { it.copy(resume = resume) }
+        _uiState.update { it.copy(resume = resume, requireLocation = requireLocation) }
+    }
+
+    fun onLocationAccessChange(access: ExamLocationAccess) = _uiState.update {
+        when {
+            it.locationAccess == access -> it
+            // Only the no-fix message is about location; an integrity refusal keeps its buttons.
+            it.submitError == CbtErrors.LOCATION_UNAVAILABLE -> it.copy(locationAccess = access, submitError = null)
+            else -> it.copy(locationAccess = access)
+        }
     }
 
     fun onPasscodeChange(value: String) = _uiState.update {
@@ -49,7 +57,7 @@ class ExamStartViewModel(
 
     fun submit() {
         val state = _uiState.value
-        if (state.submitting) return
+        if (!state.canSubmit) return
         if (state.passcode.isBlank()) {
             _uiState.update {
                 it.copy(
@@ -78,8 +86,11 @@ class ExamStartViewModel(
                 _uiState.update { it.copy(submitting = false, submitError = CbtErrors.DEVICE_ID_UNAVAILABLE) }
                 return@launch
             }
-            val location = if (requireLocation) {
-                locationService.getCurrentLocation(LocationService.START_TIMEOUT_MS)
+            val location = if (_uiState.value.requireLocation) {
+                locationService.getStartLocation() ?: run {
+                    _uiState.update { it.copy(submitting = false, submitError = CbtErrors.LOCATION_UNAVAILABLE) }
+                    return@launch
+                }
             } else {
                 null
             }

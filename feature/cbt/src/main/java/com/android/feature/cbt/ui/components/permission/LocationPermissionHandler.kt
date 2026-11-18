@@ -88,8 +88,8 @@ fun rememberLocationPermissionRequester(
     if (showRationale) {
         PermissionRationaleDialog(
             title = "Izin Lokasi",
-            message = "Ujian ini meminta akses lokasi agar pengawas bisa memantau posisimu selama " +
-                "mengerjakan. Kamu tetap bisa memulai ujian tanpa mengizinkannya.",
+            message = "Ujian ini wajib mengirim lokasi agar pengawas bisa memantau posisimu selama " +
+                "mengerjakan. Tanpa izin lokasi, ujian tidak bisa dimulai.",
             confirmText = "Izinkan",
             onConfirm = {
                 showRationale = false
@@ -104,9 +104,8 @@ fun rememberLocationPermissionRequester(
     if (showSettingsDialog) {
         PermissionRationaleDialog(
             title = "Izin Lokasi Diblokir",
-            message = "Izin lokasi diblokir permanen, jadi posisimu tidak bisa dilaporkan ke " +
-                "pengawas. Ujian tetap bisa dikerjakan; buka Pengaturan kalau kamu ingin " +
-                "mengaktifkannya kembali.",
+            message = "Izin lokasi diblokir, jadi ujian yang wajib lokasi tidak bisa dimulai. Buka " +
+                "Pengaturan, pilih Izin, lalu izinkan Lokasi.",
             confirmText = "Buka Pengaturan",
             onConfirm = {
                 showSettingsDialog = false

@@ -11,6 +11,7 @@ import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.feature.cbt.examAttemptDetail
 import com.android.feature.cbt.examDetail
+import io.mockk.coVerify
 import com.android.feature.cbt.question
 import com.android.feature.cbt.record
 import com.android.feature.cbt.runnerTest
@@ -1051,7 +1052,9 @@ class ExamRunnerIntegrityTest {
     @Test
     fun `a simulated fix on an integrity exam stops the attempt and is never reported`() =
         harness.runnerTest {
-            repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+            repository.examDetailAnswer = {
+                Resource.Success(examDetail(enforceIntegrity = true, requireLocation = true))
+            }
             harness.locationAnswer = { ExamLocation(-0.5, 117.1, isMock = true) }
             val vm = harness.started()
             val effects = record(vm.effect)
@@ -1067,6 +1070,7 @@ class ExamRunnerIntegrityTest {
     @Test
     fun `a simulated fix on an ordinary exam is reported like any other position`() =
         harness.runnerTest {
+            repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
             harness.locationAnswer = { ExamLocation(-0.5, 117.1, isMock = true) }
             val vm = harness.started()
             settle()
@@ -1075,8 +1079,33 @@ class ExamRunnerIntegrityTest {
             assertEquals(listOf(-0.5 to 117.1), repository.locationReportCalls)
         }
 
+
+    @Test
+    fun `an exam that does not require location never looks one up or reports one`() =
+        harness.runnerTest {
+            repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = false)) }
+            harness.locationAnswer = { ExamLocation(-0.5, 117.1) }
+            harness.started()
+            settle()
+
+            coVerify(exactly = 0) { harness.locationService.getCurrentLocation(any()) }
+            assertTrue(repository.locationReportCalls.isEmpty())
+        }
+
+    /** Settings that never arrive may belong to a location-required exam; Core drops a report it does not want. */
+    @Test
+    fun `a failed settings fetch still reports the position`() = harness.runnerTest {
+        repository.examDetailAnswer = { Resource.Error("Masalah koneksi internet") }
+        harness.locationAnswer = { ExamLocation(-0.5, 117.1) }
+        harness.started()
+        settle()
+
+        assertEquals(listOf(-0.5 to 117.1), repository.locationReportCalls)
+    }
+
     @Test
     fun `no fix at all simply skips the tick`() = harness.runnerTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
         harness.locationAnswer = { null }
         harness.started()
         settle()
@@ -1087,6 +1116,7 @@ class ExamRunnerIntegrityTest {
 
     @Test
     fun `a live position is re-reported every five minutes`() = harness.runnerTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
         harness.locationAnswer = { ExamLocation(-0.5, 117.1) }
         harness.started()
         settle()
@@ -1113,7 +1143,9 @@ class ExamRunnerIntegrityTest {
 
     /** [loadedRunner] on an exam that enforces integrity, so the lockdown is in force. */
     private fun TestScope.integrityRunner(): ExamRunnerViewModel {
-        repository.examDetailAnswer = { Resource.Success(examDetail(enforceIntegrity = true)) }
+        repository.examDetailAnswer = {
+            Resource.Success(examDetail(enforceIntegrity = true, requireLocation = true))
+        }
         return loadedRunner().also { assertTrue(it.uiState.value.integrityActive) }
     }
 

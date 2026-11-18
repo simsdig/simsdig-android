@@ -6,6 +6,7 @@ Version Name : 2.7.0
 
 - SG-152 On Android 9, exporting an LMS grade recap, saving the student card and downloading an achievement certificate, an LMS attachment or a letter attachment ask where to save the file instead of crashing or failing with "Gagal mengunduh"
 - SG-153 The app installs on Android 9: the minimum Android version drops from 10 to 9
+- SG-502 An exam that requires location can only be started or resumed once the phone gives a position: Mulai stays disabled until location is allowed and turned on, and an exam without location never asks for it or reports it
 - SG-514 Opening Gemini or another app over an exam now counts as leaving the app, whether the student unpinned the app or carried on without pinning it
 
 ========================================================

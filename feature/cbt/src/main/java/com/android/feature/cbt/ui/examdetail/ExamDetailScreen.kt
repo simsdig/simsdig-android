@@ -11,6 +11,7 @@ import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.navigation.CbtRoutes
 import com.android.feature.cbt.ui.components.openDeveloperOptions
+import com.android.feature.cbt.ui.components.rememberExamLocationAccess
 import com.android.feature.cbt.ui.components.permission.rememberLocationPermissionRequester
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -28,11 +29,13 @@ fun ExamDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    val requestLocationPermission = rememberLocationPermissionRequester(onPermissionGranted = {})
+    val locationAccess = rememberExamLocationAccess()
+    val requestLocationPermission = rememberLocationPermissionRequester(onPermissionGranted = locationAccess::refresh)
     val requireLocation = uiState.exam?.requireLocation == true
     LaunchedEffect(requireLocation) {
         if (requireLocation) requestLocationPermission()
     }
+    LaunchedEffect(locationAccess.value) { viewModel.onLocationAccessChange(locationAccess.value) }
 
     LaunchedEffect(examId, displayStatus, attemptStatus, attemptId) {
         viewModel.start(
@@ -73,6 +76,7 @@ fun ExamDetailScreen(
         onPrimaryAction = viewModel::onPrimaryAction,
         onRecheckIntegrity = viewModel::recheckIntegrity,
         onOpenDeveloperOptions = { openDeveloperOptions(context) },
+        onGrantLocationPermission = requestLocationPermission,
         modifier = modifier,
     )
 }

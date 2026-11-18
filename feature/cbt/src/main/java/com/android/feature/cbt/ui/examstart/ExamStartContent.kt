@@ -42,6 +42,7 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.cbt.ui.components.DeveloperOptionsButton
 import com.android.feature.cbt.ui.components.IntegrityRecheckButton
+import com.android.feature.cbt.ui.components.LocationRequiredNotice
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,6 +53,7 @@ fun ExamStartContent(
     onSubmit: () -> Unit,
     onRecheckIntegrity: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
+    onGrantLocationPermission: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -92,6 +94,7 @@ fun ExamStartContent(
                 onSubmit = onSubmit,
                 onRecheckIntegrity = onRecheckIntegrity,
                 onOpenDeveloperOptions = onOpenDeveloperOptions,
+                onGrantLocationPermission = onGrantLocationPermission,
             )
         }
     }
@@ -104,6 +107,7 @@ private fun PasscodeForm(
     onSubmit: () -> Unit,
     onRecheckIntegrity: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
+    onGrantLocationPermission: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -157,11 +161,17 @@ private fun PasscodeForm(
             }
         }
 
+        val locationBlock = uiState.locationBlock
+        if (locationBlock != null) {
+            Spacer(Modifier.height(16.dp))
+            LocationRequiredNotice(access = locationBlock, onGrantPermission = onGrantLocationPermission)
+        }
+
         Spacer(Modifier.height(24.dp))
 
         Button(
             onClick = onSubmit,
-            enabled = !uiState.submitting,
+            enabled = uiState.canSubmit,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),

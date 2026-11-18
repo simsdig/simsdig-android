@@ -83,11 +83,10 @@ import com.android.feature.cbt.ui.components.ExamListSection
 import com.android.feature.cbt.ui.components.ExamStatusVisual
 import com.android.feature.cbt.ui.components.DeveloperOptionsButton
 import com.android.feature.cbt.ui.components.IntegrityRecheckButton
-import com.android.feature.cbt.ui.components.LocationSettingsButton
+import com.android.feature.cbt.ui.components.LocationRequiredNotice
 import com.android.feature.cbt.ui.components.StatusPill
 import com.android.feature.cbt.ui.components.examListSection
 import com.android.feature.cbt.ui.components.examStatusVisual
-import com.android.feature.cbt.ui.components.rememberLocationEnabledState
 import com.android.feature.cbt.ui.util.ExamDateUtils
 import com.android.core.question.ui.QuestionRichContent
 
@@ -101,6 +100,7 @@ fun ExamDetailContent(
     onPrimaryAction: () -> Unit,
     onRecheckIntegrity: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
+    onGrantLocationPermission: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -136,6 +136,7 @@ fun ExamDetailContent(
                     onPrimaryAction = onPrimaryAction,
                     onRecheckIntegrity = onRecheckIntegrity,
                     onOpenDeveloperOptions = onOpenDeveloperOptions,
+                    onGrantLocationPermission = onGrantLocationPermission,
                 )
             }
         },
@@ -224,24 +225,12 @@ private fun ExamDetailBody(
         if (exam.requireLocation || exam.enforceIntegrity) {
             InfoCard(title = "Pengawasan", icon = Icons.Filled.Shield) {
                 if (exam.requireLocation) {
-                    val locationEnabled = rememberLocationEnabledState()
-                    if (locationEnabled) {
-                        DetailInfoRow(
-                            icon = Icons.Filled.LocationOn,
-                            label = "Lokasi (opsional)",
-                            value = "Posisimu dilaporkan ke pengawas selama ujian",
-                        )
-                    } else {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            DetailInfoRow(
-                                icon = Icons.Filled.LocationOn,
-                                label = "Lokasi (opsional)",
-                                value = "Perangkatmu sedang nonaktif — ujian tetap bisa dimulai",
-                            )
-                            Spacer(Modifier.height(6.dp))
-                            LocationSettingsButton()
-                        }
-                    }
+                    DetailInfoRow(
+                        icon = Icons.Filled.LocationOn,
+                        label = "Lokasi (wajib)",
+                        value = "Ujian hanya bisa dimulai setelah lokasimu terdeteksi. Posisimu dilaporkan ke " +
+                            "pengawas selama ujian.",
+                    )
                 }
                 if (exam.enforceIntegrity) {
                     DetailInfoRow(
@@ -455,6 +444,7 @@ private fun ExamDetailActionBar(
     onPrimaryAction: () -> Unit,
     onRecheckIntegrity: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
+    onGrantLocationPermission: () -> Unit,
 ) {
     Surface(color = BackgroundPaperLight, shadowElevation = 8.dp) {
         Column(
@@ -483,6 +473,11 @@ private fun ExamDetailActionBar(
             }
 
             val action = uiState.primaryAction ?: return@Column
+            val locationBlock = uiState.locationBlock
+            if (locationBlock != null) {
+                LocationRequiredNotice(access = locationBlock, onGrantPermission = onGrantLocationPermission)
+                Spacer(Modifier.height(10.dp))
+            }
             val (label, icon) = when (action) {
                 ExamDetailAction.RESUME -> "Lanjutkan Ujian" to Icons.AutoMirrored.Filled.ArrowForward
                 ExamDetailAction.VIEW_RESULT -> "Lihat Hasil" to Icons.Filled.Visibility
@@ -491,7 +486,7 @@ private fun ExamDetailActionBar(
 
             Button(
                 onClick = onPrimaryAction,
-                enabled = !uiState.starting,
+                enabled = uiState.primaryActionEnabled,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Primary),
