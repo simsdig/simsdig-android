@@ -6,6 +6,7 @@ import com.android.feature.cbt.BARE_404_BODY
 import com.android.feature.cbt.EMPTY_ERRORS_404_BODY
 import com.android.feature.cbt.ExamRunnerHarness
 import com.android.feature.cbt.UNPARSEABLE_404_BODY
+import com.android.feature.cbt.examDetail
 import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
@@ -276,6 +277,7 @@ class ExamRunnerAttemptUnreachableTest {
      */
     private fun TestScope.loadedRunner(): ExamRunnerViewModel {
         harness.locationAnswer = { ExamLocation(latitude = -0.5, longitude = 117.1) }
+        repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
         repository.attemptAnswer = {
             Resource.Success(
                 examAttemptDetail(

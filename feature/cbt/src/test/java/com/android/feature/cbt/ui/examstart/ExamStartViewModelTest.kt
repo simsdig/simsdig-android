@@ -15,6 +15,7 @@ import com.android.feature.cbt.silenceAndroidLog
 import com.android.feature.cbt.startRefusal
 import com.android.feature.cbt.util.ExamLocation
 import com.android.feature.cbt.util.ExamStartIntegrityGate
+import com.android.feature.cbt.ui.components.ExamLocationAccess
 import com.android.feature.cbt.util.LocationService
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -55,7 +56,7 @@ class ExamStartViewModelTest {
         silenceAndroidLog()
         Dispatchers.setMain(StandardTestDispatcher())
         coEvery { devicePreferences.getOrCreateDeviceId() } returns "device-1"
-        coEvery { locationService.getCurrentLocation(any()) } returns ExamLocation(-0.5, 117.1)
+        coEvery { locationService.getStartLocation() } returns ExamLocation(-0.5, 117.1)
         coEvery { integrityGate.clear(any(), any(), any()) } returns cleared()
     }
 
@@ -224,14 +225,14 @@ class ExamStartViewModelTest {
     // ---- the location sample, which must not drift from the detail screen's ------------------------
 
     @Test
-    fun `a location-gated exam sends the fix it happened to get`() = runTest {
+    fun `a location-gated exam sends the fix it gets`() = runTest {
         val vm = started(requireLocation = true)
 
         vm.onPasscodeChange("ABC123")
         vm.submit()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { locationService.getCurrentLocation(LocationService.START_TIMEOUT_MS) }
+        coVerify(exactly = 1) { locationService.getStartLocation() }
         assertEquals(-0.5, repository.startCalls.single().latitude!!, 0.0001)
     }
 
@@ -243,13 +244,13 @@ class ExamStartViewModelTest {
         vm.submit()
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { locationService.getCurrentLocation(any()) }
+        coVerify(exactly = 0) { locationService.getStartLocation() }
         assertNull(repository.startCalls.single().latitude)
     }
 
     @Test
-    fun `no fix is not a refusal here either`() = runTest {
-        coEvery { locationService.getCurrentLocation(any()) } returns null
+    fun `no fix means no start, and the student is told why`() = runTest {
+        coEvery { locationService.getStartLocation() } returns null
         val vm = started(requireLocation = true)
         val effects = record(vm.effect)
 
@@ -257,8 +258,40 @@ class ExamStartViewModelTest {
         vm.submit()
         advanceUntilIdle()
 
-        assertNull(repository.startCalls.single().latitude)
-        assertEquals(listOf(ExamStartEffect.NavigateToRunner("exam-1", "attempt-1")), effects)
+        assertTrue(repository.startCalls.isEmpty())
+        assertTrue(effects.isEmpty())
+        assertFalse(vm.uiState.value.submitting)
+        assertEquals(CbtErrors.LOCATION_UNAVAILABLE, vm.uiState.value.submitError)
+    }
+
+    @Test
+    fun `location off or not allowed keeps the button disabled and sends nothing`() = runTest {
+        val vm = started(requireLocation = true)
+        vm.onPasscodeChange("ABC123")
+
+        for (access in listOf(ExamLocationAccess.SERVICE_OFF, ExamLocationAccess.PERMISSION_MISSING)) {
+            vm.onLocationAccessChange(access)
+            assertEquals(access, vm.uiState.value.locationBlock)
+            assertFalse(vm.uiState.value.canSubmit)
+
+            vm.submit()
+            advanceUntilIdle()
+        }
+
+        assertTrue(repository.startCalls.isEmpty())
+        coVerify(exactly = 0) { locationService.getStartLocation() }
+
+        vm.onLocationAccessChange(ExamLocationAccess.READY)
+        assertTrue(vm.uiState.value.canSubmit)
+    }
+
+    @Test
+    fun `an exam without location is not held back by the location state`() = runTest {
+        val vm = started(requireLocation = false)
+        vm.onLocationAccessChange(ExamLocationAccess.PERMISSION_MISSING)
+
+        assertNull(vm.uiState.value.locationBlock)
+        assertTrue(vm.uiState.value.canSubmit)
     }
 
     // ---- the device-integrity gate -----------------------------------------------------------------
@@ -469,7 +502,7 @@ class ExamStartViewModelTest {
         advanceUntilIdle()
 
         assertTrue(repository.startCalls.isEmpty())
-        coVerify(exactly = 0) { locationService.getCurrentLocation(any()) }
+        coVerify(exactly = 0) { locationService.getStartLocation() }
         coVerify(exactly = 0) { integrityGate.clear(any(), any(), any()) }
         assertFalse(vm.uiState.value.submitting)
         assertEquals(CbtErrors.DEVICE_ID_UNAVAILABLE, vm.uiState.value.submitError)

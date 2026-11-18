@@ -117,6 +117,9 @@ class ExamRunnerViewModel(
     private var pausedWithoutPin = false
 
     private var attemptLoaded = false
+
+    /** From the exam's `requireLocation`; true while unknown (SG-502). */
+    private var reportsLocation = false
     private var examSettingsLoaded = false
 
     fun start(examId: String, attemptId: String) {
@@ -199,11 +202,11 @@ class ExamRunnerViewModel(
                             )
                         }
                         startCountdown(attempt.deadline)
-                        // Started only once the true status is known; a resumed locked attempt must not report.
-                        startLocationReporting(attemptId)
                         // The resend tick ends while the attempt reloads, so a leave left unsent goes now (SG-480).
                         leaveReporter.resendUnsentLeaves()
                         attemptLoaded = true
+                        // Started only once the true status is known; a resumed locked attempt must not report.
+                        startLocationReporting(attemptId)
                         startIntegrityMonitoring()
                     }
 
@@ -245,6 +248,8 @@ class ExamRunnerViewModel(
             getExamDetail(examId).collect { result ->
                 when (result) {
                     is Resource.Success -> {
+                        // Unknown settings report anyway: Core drops a report for an exam without location.
+                        reportsLocation = result.data?.requireLocation ?: true
                         result.data?.let { detail ->
                             _uiState.update {
                                 it.copy(
@@ -255,12 +260,15 @@ class ExamRunnerViewModel(
                             }
                         }
                         examSettingsLoaded = true
+                        startLocationReporting(_uiState.value.attemptId)
                         startIntegrityMonitoring()
                     }
 
-                    // Fail-open: enforceIntegrity stays false, monitoring still reports.
+                    // Fail-open: enforceIntegrity stays false, monitoring and the location report still run.
                     is Resource.Error -> {
+                        reportsLocation = true
                         examSettingsLoaded = true
+                        startLocationReporting(_uiState.value.attemptId)
                         startIntegrityMonitoring()
                     }
 
@@ -270,9 +278,14 @@ class ExamRunnerViewModel(
         }
     }
 
-    /** A failed fix or report just skips that tick; never surfaced to the student. */
-    private fun startLocationReporting(attemptId: String) {
-        locationReportJob?.cancel()
+    /**
+     * A failed fix or report just skips that tick; never surfaced to the student. Waits for both the attempt
+     * and the exam settings, since only an exam with `requireLocation` on may report (SG-502).
+     */
+    private fun startLocationReporting(attemptId: String, restart: Boolean = false) {
+        if (!attemptLoaded || !examSettingsLoaded || !reportsLocation) return
+        // A repeated load keeps the running loop; a lifted block restarts it so the position goes now.
+        if (restart) locationReportJob?.cancel() else if (locationReportJob?.isActive == true) return
         locationReportJob = viewModelScope.launch {
             while (isActive) {
                 if (_uiState.value.isLocked) break
@@ -361,7 +374,7 @@ class ExamRunnerViewModel(
         _effect.trySend(ExamRunnerEffect.ShowIntegrityCleared(INTEGRITY_CLEARED_MESSAGE))
         // A leave left unsent stopped being resent at the block.
         leaveReporter.resendUnsentLeaves()
-        startLocationReporting(_uiState.value.attemptId)
+        startLocationReporting(_uiState.value.attemptId, restart = true)
         return true
     }
 

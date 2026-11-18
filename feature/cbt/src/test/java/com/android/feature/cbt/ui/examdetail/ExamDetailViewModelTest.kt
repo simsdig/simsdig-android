@@ -21,6 +21,7 @@ import com.android.feature.cbt.silenceAndroidLog
 import com.android.feature.cbt.startRefusal
 import com.android.feature.cbt.util.ExamLocation
 import com.android.feature.cbt.util.ExamStartIntegrityGate
+import com.android.feature.cbt.ui.components.ExamLocationAccess
 import com.android.feature.cbt.util.LocationService
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -61,7 +62,7 @@ class ExamDetailViewModelTest {
         silenceAndroidLog()
         Dispatchers.setMain(StandardTestDispatcher())
         coEvery { devicePreferences.getOrCreateDeviceId() } returns "device-1"
-        coEvery { locationService.getCurrentLocation(any()) } returns ExamLocation(-0.5, 117.1)
+        coEvery { locationService.getStartLocation() } returns ExamLocation(-0.5, 117.1)
         coEvery { integrityGate.clear(any(), any(), any()) } returns cleared()
         coEvery { integrityGate.clearOnDevice(any()) } returns cleared(token = null)
     }
@@ -437,7 +438,7 @@ class ExamDetailViewModelTest {
             assertEquals(2, effects.filterIsInstance<ExamDetailEffect.NavigateToPasscode>().size)
             assertEquals("no second start that can only be refused again", 1, repository.startCalls.size)
             coVerify(exactly = 1) { devicePreferences.getOrCreateDeviceId() }
-            coVerify(exactly = 1) { locationService.getCurrentLocation(any()) }
+            coVerify(exactly = 1) { locationService.getStartLocation() }
             coVerify(exactly = 1) { integrityGate.clear(any(), any(), any()) }
         }
 
@@ -572,10 +573,10 @@ class ExamDetailViewModelTest {
         assertEquals(1, repository.startCalls.size)
     }
 
-    // ---- the opportunistic location sample -------------------------------------------------------
+    // ---- the required location (SG-502) ----------------------------------------------------------
 
     @Test
-    fun `a location-gated exam sends the fix it happened to get`() = runTest {
+    fun `a location-gated exam sends the fix it gets`() = runTest {
         repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
         val vm = started()
         advanceUntilIdle()
@@ -583,19 +584,16 @@ class ExamDetailViewModelTest {
         vm.onPrimaryAction()
         advanceUntilIdle()
 
-        coVerify(exactly = 1) { locationService.getCurrentLocation(LocationService.START_TIMEOUT_MS) }
+        coVerify(exactly = 1) { locationService.getStartLocation() }
         assertEquals(-0.5, repository.startCalls.single().latitude!!, 0.0001)
         assertEquals(117.1, repository.startCalls.single().longitude!!, 0.0001)
     }
 
-    /**
-     * CR-706 makes location advisory on every surface: no client refuses a start for a missing fix,
-     * so a student in a room with poor reception is not the one who loses their exam slot.
-     */
+    /** Core refuses a location-required start without coordinates (E-310053), so none is sent. */
     @Test
-    fun `no fix is not a refusal — the start goes out without a coordinate`() = runTest {
+    fun `no fix means no start, and the student is told why`() = runTest {
         repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
-        coEvery { locationService.getCurrentLocation(any()) } returns null
+        coEvery { locationService.getStartLocation() } returns null
         val vm = started()
         val effects = record(vm.effect)
         advanceUntilIdle()
@@ -603,19 +601,80 @@ class ExamDetailViewModelTest {
         vm.onPrimaryAction()
         advanceUntilIdle()
 
-        assertNull(repository.startCalls.single().latitude)
-        assertEquals(listOf(ExamDetailEffect.NavigateToRunner("exam-1", "attempt-1")), effects)
+        assertTrue(repository.startCalls.isEmpty())
+        assertTrue(effects.isEmpty())
+        assertFalse(vm.uiState.value.starting)
+        assertEquals(CbtErrors.LOCATION_UNAVAILABLE, vm.uiState.value.startError)
     }
 
     @Test
-    fun `an exam that does not ask for a location never looks one up`() = runTest {
+    fun `a location change clears only the no-fix message, not an integrity refusal`() = runTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
+        coEvery { integrityGate.clear(any(), any(), any()) } returns ExamStartIntegrityGate.Clearance.Blocked(
+            listOf(
+                ExamIntegrityFinding(
+                    ExamIntegritySignal.DEBUGGING,
+                    detail = "adb",
+                    debugSettings = setOf(DebugSetting.USB_DEBUGGING),
+                ),
+            ),
+        )
+        val vm = started()
+        advanceUntilIdle()
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+        val refusal = vm.uiState.value.startError
+
+        vm.onLocationAccessChange(ExamLocationAccess.SERVICE_OFF)
+
+        assertEquals(refusal, vm.uiState.value.startError)
+        assertTrue(vm.uiState.value.integrityRecheckable)
+
+        coEvery { locationService.getStartLocation() } returns null
+        coEvery { integrityGate.clear(any(), any(), any()) } returns cleared()
+        vm.onLocationAccessChange(ExamLocationAccess.READY)
+        vm.onPrimaryAction()
+        advanceUntilIdle()
+        assertEquals(CbtErrors.LOCATION_UNAVAILABLE, vm.uiState.value.startError)
+
+        vm.onLocationAccessChange(ExamLocationAccess.SERVICE_OFF)
+        assertNull(vm.uiState.value.startError)
+    }
+
+    @Test
+    fun `location off or not allowed keeps the start disabled and sends nothing`() = runTest {
+        repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
         val vm = started()
         advanceUntilIdle()
 
+        for (access in listOf(ExamLocationAccess.SERVICE_OFF, ExamLocationAccess.PERMISSION_MISSING)) {
+            vm.onLocationAccessChange(access)
+            assertEquals(access, vm.uiState.value.locationBlock)
+            assertFalse(vm.uiState.value.primaryActionEnabled)
+
+            vm.onPrimaryAction()
+            advanceUntilIdle()
+        }
+
+        assertTrue(repository.startCalls.isEmpty())
+        coVerify(exactly = 0) { locationService.getStartLocation() }
+
+        vm.onLocationAccessChange(ExamLocationAccess.READY)
+        assertNull(vm.uiState.value.locationBlock)
+        assertTrue(vm.uiState.value.primaryActionEnabled)
+    }
+
+    @Test
+    fun `an exam that does not ask for a location ignores the location state and never looks one up`() = runTest {
+        val vm = started()
+        advanceUntilIdle()
+
+        vm.onLocationAccessChange(ExamLocationAccess.SERVICE_OFF)
+        assertNull(vm.uiState.value.locationBlock)
         vm.onPrimaryAction()
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { locationService.getCurrentLocation(any()) }
+        coVerify(exactly = 0) { locationService.getStartLocation() }
         assertNull(repository.startCalls.single().latitude)
     }
 
@@ -736,7 +795,7 @@ class ExamDetailViewModelTest {
             assertTrue("the code screen sends the start, with the code", repository.startCalls.isEmpty())
             assertNull(vm.uiState.value.startError)
             assertFalse(vm.uiState.value.starting)
-            coVerify(exactly = 0) { locationService.getCurrentLocation(any()) }
+            coVerify(exactly = 0) { locationService.getStartLocation() }
             coVerify(exactly = 0) { devicePreferences.getOrCreateDeviceId() }
         }
 
@@ -918,7 +977,7 @@ class ExamDetailViewModelTest {
         advanceUntilIdle()
 
         assertTrue(repository.startCalls.isEmpty())
-        coVerify(exactly = 0) { locationService.getCurrentLocation(any()) }
+        coVerify(exactly = 0) { locationService.getStartLocation() }
         coVerify(exactly = 0) { integrityGate.clear(any(), any(), any()) }
         assertFalse(vm.uiState.value.starting)
         assertEquals(CbtErrors.DEVICE_ID_UNAVAILABLE, vm.uiState.value.startError)
