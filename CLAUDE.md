@@ -89,7 +89,7 @@ credentials and how QA gets the PR build: `CONTRIBUTING.md`, "CI stages", and SG
 | This app: overview, package, current version, minimum and target Android | [SG-A-9](https://reebel.youtrack.cloud/articles/SG-A-9) |
 | Code coverage: what Kover measures, what a PR is expected to test | [SG-A-13](https://reebel.youtrack.cloud/articles/SG-A-13) |
 | Cutting a release: versionName, CHANGELOG, What's new, Play alpha to production, rollback | [SG-A-14](https://reebel.youtrack.cloud/articles/SG-A-14) |
-| Android research notes, e.g. the minSdk 29 to 26 analysis | [SG-A-15](https://reebel.youtrack.cloud/articles/SG-A-15), [SG-A-16](https://reebel.youtrack.cloud/articles/SG-A-16) |
+| Android research notes, e.g. the analysis for lowering minSdk | [SG-A-15](https://reebel.youtrack.cloud/articles/SG-A-15), [SG-A-16](https://reebel.youtrack.cloud/articles/SG-A-16) |
 | Per-PR version, pre-push guard, CI stages, Gradle commands, pipeline credentials | `CONTRIBUTING.md` |
 
 ## Rules that load themselves

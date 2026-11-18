@@ -33,7 +33,7 @@ private const val BLEED_FACTOR = 2
 
 private const val SHADOW_ALPHA = 0.08f
 
-/** Blur is rebuilt bottom-up since Compose cannot blur what is behind a layer; Modifier.blur needs API 31, so API 29/30 get ground and tint only. */
+/** Blur is rebuilt bottom-up since Compose cannot blur what is behind a layer; Modifier.blur needs API 31, so below API 31 gets ground and tint only. */
 @Composable
 fun OnboardingCard(
     backdropOrigin: Offset,
