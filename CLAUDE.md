@@ -36,8 +36,7 @@ split the KB itself makes (SG-A-13 overview, SG-A-14 section 5).
   leaves `build_info.gradle.kts` alone: `appVersionName` moves only in a release cut, and Play picks
   the `versionCode` at upload. Format and why: `CONTRIBUTING.md`, "Every PR writes its CHANGELOG
   line"; the release side: [SG-A-14](https://reebel.youtrack.cloud/articles/SG-A-14) sections 5 and
-  7. `build_info.gradle.kts` is the only file that carries a version, and Jenkins owns
-  `BUILD_HISTORY.md`.
+  7. `build_info.gradle.kts` is the only file that carries a version.
 - **Done is moved by hand here.** The `.github/workflows/youtrack.yml` automation SG-A-7 describes
   cannot run in this repository, because GitHub Actions is off by decision (`CONTRIBUTING.md`, "GitHub
   setup"). After the squash merge, set Stage Done yourself and delete the branch.

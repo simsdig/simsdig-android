@@ -38,7 +38,7 @@ share; a module's `build.gradle.kts` holds only its namespace, flavors, build ty
   both are what they are; the exclusion filters sit in the root `build.gradle.kts`. The whole story
   is [SG-A-13](https://reebel.youtrack.cloud/articles/SG-A-13).
 - **`build_info.gradle.kts` is the only source of the version** (`appVersionName`, `appVersionCode`)
-  and defines `printAppVersion`, `printChangelogSection` and `recordBuild`; `app/build.gradle.kts`
+  and defines `printAppVersion` and `printChangelogSection`; `app/build.gradle.kts`
   reads it from `rootProject.extra` (`CONTRIBUTING.md`, "File map").
 
 ## Registering a new module
