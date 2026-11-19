@@ -20,6 +20,11 @@ turbine = "1.1.0"
 json = "20231013"
 # Code coverage (AND-116). Needs Gradle >= 6.8.3, AGP >= 7.0.0, Kotlin >= 1.8.0.
 kover = "0.9.9"
+# Baseline profile (SG-486): macrobenchmark for :baselineprofile and the Gradle plugin that copies the
+# profile into :app. Both come from androidx.benchmark and move together.
+androidxBenchmark = "1.5.0"
+# Installs the profile on the device; its own release train, independent of androidxBenchmark.
+profileinstaller = "1.4.1"
 
 # Lifecycle & Activity
 lifecycleRuntime = "2.10.0"
@@ -94,6 +99,8 @@ androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version
 androidx-pdf-viewer-fragment = { module = "androidx.pdf:pdf-viewer-fragment", version.ref = "pdfViewerFragment" }
 dotlottie-android = { module = "com.github.LottieFiles:dotlottie-android", version.ref = "dotlottieAndroid" }
 lottie-compose = { module = "com.airbnb.android:lottie-compose", version.ref = "lottieCompose" }
+# Installs the baseline profile on devices that did not get it from Play (SG-486).
+androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 
 # ===============================
@@ -195,6 +202,7 @@ kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-t
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidxJunit" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
+androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "androidxBenchmark" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
 mockk-android = { module = "io.mockk:mockk-android", version.ref = "mockk" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
@@ -242,6 +250,10 @@ android-test = ["androidx-junit", "androidx-espresso-core"]
 # Android Gradle Plugin
 android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
+android-test = { id = "com.android.test", version.ref = "agp" }
+
+# Baseline profile: generates it from :baselineprofile and packages it into :app (SG-486)
+androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "androidxBenchmark" }
 
 # Kotlin
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }

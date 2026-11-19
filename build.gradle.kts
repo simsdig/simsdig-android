@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.compose) apply false
     alias(libs.plugins.android.library) apply false
+    alias(libs.plugins.android.test) apply false
+    alias(libs.plugins.androidx.baselineprofile) apply false
     alias(libs.plugins.play.publisher) apply false
     alias(libs.plugins.google.services) apply false
     alias(libs.plugins.firebase.appdistribution) apply false
@@ -60,4 +62,5 @@ dependencies {
     kover(project(":feature:classroster"))
     kover(project(":feature:directory"))
     kover(project(":feature:qrscan"))
+    // No line for :baselineprofile: a com.android.test module runs on a device and has no unit tests.
 }
