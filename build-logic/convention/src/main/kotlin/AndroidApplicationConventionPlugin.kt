@@ -1,4 +1,5 @@
 import com.android.build.api.dsl.ApplicationExtension
+import com.android.coreapp.convention.TARGET_SDK
 import com.android.coreapp.convention.configureKotlinAndroid
 import com.android.coreapp.convention.configureKover
 import org.gradle.api.Plugin
@@ -14,7 +15,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
             }
             extensions.configure<ApplicationExtension> {
                 configureKotlinAndroid(this)
-                defaultConfig.targetSdk = 36
+                defaultConfig.targetSdk = TARGET_SDK
             }
             configureKover()
         }
