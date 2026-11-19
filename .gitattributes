@@ -7,8 +7,3 @@
 # scripts. A CRLF blob makes `#!/usr/bin/env bash\r` an unknown interpreter on the Linux
 # agent, and every `set -euo pipefail\r` a syntax error. Keep it LF on any platform.
 Jenkinsfile text eol=lf
-
-# Release branches write their alpha rows here and main writes its production row on develop, so
-# the back-merge meets two sets of rows added at the top of the same table. Union keeps both
-# instead of stopping on a conflict nobody has to think about.
-BUILD_HISTORY.md merge=union
