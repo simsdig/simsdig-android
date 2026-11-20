@@ -1,22 +1,20 @@
 package com.android.coreapp.baselineprofile
 
 import androidx.benchmark.macro.MacrobenchmarkScope
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
 
-/** The application id under test, which the baseline profile plugin passes as `targetAppId`. */
-internal val targetPackage: String
-    get() = InstrumentationRegistry.getArguments().getString("targetAppId") ?: "com.simsdig.app"
+/** The application id under test: the flavor's, set in this module's build file. */
+internal const val targetPackage: String = BuildConfig.TARGET_PACKAGE
 
 // The splash waits 2 s before it leaves, and the school list comes over the network.
-private const val SCREEN_TIMEOUT_MS = 15_000L
+internal const val SCREEN_TIMEOUT_MS = 15_000L
 private const val SHEET_TIMEOUT_MS = 5_000L
 
 // Always on the picker, whatever the field shows: a device that signed in before shows its last
 // school there instead of "Pilih Sekolah".
-private const val PICKER_SUBTITLE = "Silakan pilih instansi sekolah Anda"
+internal const val PICKER_SUBTITLE = "Silakan pilih instansi sekolah Anda"
 private const val SEARCH_PLACEHOLDER = "Cari sekolah"
 private const val RETRY_LABEL = "Coba lagi"
 
@@ -33,10 +31,10 @@ internal fun MacrobenchmarkScope.awaitSchoolPicker() {
 }
 
 /**
- * Opens the school list, scrolls it both ways when it is long enough to scroll, and picks a school.
- * Stops before "Masuk": that opens the system browser, which this journey leaves to SG-516.
+ * Opens the school list, scrolls it both ways when it is long enough to scroll, and picks [name], or
+ * the first school when [name] is null. Stops before "Masuk": [ensureSignedIn] takes it from there.
  */
-internal fun MacrobenchmarkScope.pickSchool() {
+internal fun MacrobenchmarkScope.pickSchool(name: String? = null) {
     // The school field is the first thing to tap below the subtitle.
     val subtitleBottom = device.findObject(By.text(PICKER_SUBTITLE)).visibleBounds.bottom
     checkNotNull(device.findObjects(By.clickable(true)).firstOrNull { it.visibleBounds.top >= subtitleBottom }) {
@@ -65,7 +63,8 @@ internal fun MacrobenchmarkScope.pickSchool() {
         device.waitForIdle()
     }
 
-    checkNotNull(firstRow()).click()
+    val school = if (name == null) firstRow() else device.findObject(By.text(name))
+    checkNotNull(school) { "The school list has no \"$name\"." }.click()
     device.wait(Until.gone(By.text(SEARCH_PLACEHOLDER)), SHEET_TIMEOUT_MS)
     device.waitForIdle()
 }
