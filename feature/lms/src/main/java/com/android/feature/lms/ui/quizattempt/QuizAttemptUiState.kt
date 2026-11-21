@@ -5,6 +5,7 @@ import com.android.core.question.model.AnswerGrading
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.Question
 import com.android.core.question.model.isAnswered
+import com.android.core.question.model.pickLimitUnsavedNote
 import com.android.feature.lms.domain.model.QuizAttemptQuizRef
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 
@@ -22,6 +23,8 @@ data class QuizAttemptUiState(
     val submittedAt: String? = null,
     val isSaving: Boolean = false,
     val saveError: String? = null,
+    // Answers autosave refused for ticking past the pick limit and not stored since (SG-348).
+    val refusedQuestionIds: Set<String> = emptySet(),
     val isSubmitting: Boolean = false,
     val submitError: String? = null,
     val remainingSeconds: Long? = null,
@@ -51,10 +54,15 @@ data class QuizAttemptUiState(
 
     val leaveDialogCost: BackOutCost get() = leavingCost ?: backOutCost
 
+    // A refused answer is not on the server, so it does not count as answered when handing in.
     val answeredCount: Int
-        get() = questions.count { question -> answers[question.id]?.isAnswered(question) == true }
+        get() = questions.count { question ->
+            question.id !in refusedQuestionIds && answers[question.id]?.isAnswered(question) == true
+        }
 
     val unansweredCount: Int get() = questions.size - answeredCount
+
+    val unsavedPickNote: String? get() = pickLimitUnsavedNote(refusedQuestionIds, questions)
 
     val showResults: Boolean get() = quiz?.showResults == true
 
@@ -76,4 +84,6 @@ sealed interface QuizAttemptEffect {
     data class ShowAppSwitchWarning(val message: String) : QuizAttemptEffect
 
     data class ShowLeaveFailed(val message: String) : QuizAttemptEffect
+
+    data class ShowAnswersRefused(val message: String) : QuizAttemptEffect
 }

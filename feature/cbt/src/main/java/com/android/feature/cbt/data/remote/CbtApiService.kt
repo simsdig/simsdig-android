@@ -1,6 +1,7 @@
 package com.android.feature.cbt.data.remote
 
 import com.android.core.assessment.data.dto.AppSwitchReportBody
+import com.android.core.question.data.dto.AttemptAutosaveResultDto
 import com.android.feature.cbt.data.remote.dto.CbtListResponse
 import com.android.feature.cbt.data.remote.dto.CbtObjectResponse
 import com.android.feature.cbt.data.remote.dto.ExamAppSwitchResultDto
@@ -50,7 +51,7 @@ interface CbtApiService {
     suspend fun saveExamAnswers(
         @Path("attemptId") attemptId: String,
         @Body body: ExamAttemptAutosaveRequestDto,
-    ): Response<Unit>
+    ): Response<CbtObjectResponse<AttemptAutosaveResultDto>>
 
     @POST("api/exam-attempts/{attemptId}/submit")
     suspend fun submitExamAttempt(

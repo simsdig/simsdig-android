@@ -41,6 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -58,6 +59,8 @@ import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.Question
 import com.android.core.question.model.QuestionOption
 import com.android.core.question.model.QuestionType
+import com.android.core.question.model.isPickLimitReached
+import com.android.core.question.model.toggledPicks
 
 @Composable
 fun QuestionAnswerField(
@@ -76,17 +79,21 @@ fun QuestionAnswerField(
             modifier = modifier,
         )
 
-        QuestionType.MULTIPLE_ANSWER -> MultipleAnswerField(
-            options = question.options,
-            selectedIds = (response as? AnswerResponse.MultipleChoice)?.selectedOptionIds.orEmpty(),
-            enabled = enabled,
-            onToggle = { optionId, checked ->
-                val current = (response as? AnswerResponse.MultipleChoice)?.selectedOptionIds.orEmpty()
-                val next = if (checked) current + optionId else current - optionId
-                onResponseChange(AnswerResponse.MultipleChoice(next))
-            },
-            modifier = modifier,
-        )
+        QuestionType.MULTIPLE_ANSWER -> {
+            val selectedIds = (response as? AnswerResponse.MultipleChoice)?.selectedOptionIds.orEmpty()
+            MultipleAnswerField(
+                options = question.options,
+                selectedIds = selectedIds,
+                pickLimit = question.pickLimit,
+                isFull = question.isPickLimitReached(selectedIds),
+                enabled = enabled,
+                onToggle = { optionId, checked ->
+                    val next = question.toggledPicks(selectedIds, optionId, checked)
+                    if (next != selectedIds) onResponseChange(AnswerResponse.MultipleChoice(next))
+                },
+                modifier = modifier,
+            )
+        }
 
         QuestionType.TRUE_FALSE -> TrueFalseField(
             value = (response as? AnswerResponse.TrueFalseAnswer)?.value,
@@ -231,16 +238,32 @@ private fun SingleChoiceField(
 private fun MultipleAnswerField(
     options: List<QuestionOption>,
     selectedIds: Set<String>,
+    pickLimit: Int?,
+    isFull: Boolean,
     enabled: Boolean,
     onToggle: (optionId: String, checked: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (enabled) {
+            Text(
+                text = if (pickLimit != null) {
+                    "Pilih $pickLimit jawaban (${selectedIds.size}/$pickLimit dipilih)"
+                } else {
+                    "Pilih semua jawaban yang benar"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondaryLight,
+            )
+        }
         options.forEachIndexed { index, option ->
             val checked = option.id in selectedIds
+            // A full hand blocks the rest until one is unticked; a ticked option stays tappable to untick it.
+            val optionEnabled = enabled && (checked || !isFull)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .alpha(if (enabled && !optionEnabled) 0.5f else 1f)
                     .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
                     .background(if (checked) Primary.copy(alpha = 0.08f) else Color.Transparent)
                     .border(
@@ -250,14 +273,14 @@ private fun MultipleAnswerField(
                     )
                     .toggleable(
                         value = checked,
-                        enabled = enabled,
+                        enabled = optionEnabled,
                         role = Role.Checkbox,
                         onValueChange = { onToggle(option.id, it) },
                     )
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                OptionLetterBadge(letter = optionLetter(index), selected = checked, enabled = enabled)
+                OptionLetterBadge(letter = optionLetter(index), selected = checked, enabled = optionEnabled)
                 Spacer(Modifier.width(12.dp))
                 QuestionRichText(
                     html = option.text,

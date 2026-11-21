@@ -2,6 +2,7 @@ package com.android.feature.lms.data.remote
 
 import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.assessment.data.dto.AppSwitchResultDto
+import com.android.core.question.data.dto.AttemptAutosaveResultDto
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
 import com.android.feature.lms.data.remote.dto.AssignmentDetailDto
 import com.android.feature.lms.data.remote.dto.AssignmentDto
@@ -142,7 +143,7 @@ interface LmsApiService {
     suspend fun saveQuizAnswers(
         @Path("attemptId") attemptId: String,
         @Body body: QuizAutosaveRequestDto,
-    ): Response<Unit>
+    ): Response<LmsObjectResponse<AttemptAutosaveResultDto>>
 
     @POST("api/quiz-attempts/{attemptId}/submit")
     suspend fun submitQuizAttempt(

@@ -467,7 +467,7 @@ class FakeCbtRepository : CbtRepository {
     var attemptInFlight: CompletableDeferred<Unit>? = null
 
     val saveCalls = mutableListOf<Map<String, AnswerResponse>>()
-    var saveAnswer: (Int) -> Resource<Unit> = { Resource.Success(Unit) }
+    var saveAnswer: (Int) -> Resource<Set<String>> = { Resource.Success(emptySet()) }
     var saveInFlight: CompletableDeferred<Unit>? = null
 
     val submitCalls = mutableListOf<String>()
@@ -522,7 +522,7 @@ class FakeCbtRepository : CbtRepository {
     override suspend fun saveExamAnswers(
         attemptId: String,
         answers: Map<String, AnswerResponse>,
-    ): Resource<Unit> {
+    ): Resource<Set<String>> {
         saveCalls += answers
         saveInFlight?.await()
         return saveAnswer(saveCalls.size)

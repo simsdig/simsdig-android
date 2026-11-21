@@ -173,8 +173,8 @@ class CbtRepositoryImpl(
     override suspend fun saveExamAnswers(
         attemptId: String,
         answers: Map<String, AnswerResponse>,
-    ): Resource<Unit> {
-        if (answers.isEmpty()) return Resource.Success(Unit)
+    ): Resource<Set<String>> {
+        if (answers.isEmpty()) return Resource.Success(emptySet())
 
         return try {
             val response = retryWithBackoff {
@@ -197,7 +197,8 @@ class CbtRepositoryImpl(
                 return Resource.Error(message = message, isUnauthorized = response.code() == 401)
             }
 
-            Resource.Success(Unit)
+            // A 204 has no body and refused nothing.
+            Resource.Success(response.body()?.result?.refusedQuestionIds.orEmpty().toSet())
         } catch (e: IOException) {
             Resource.Error(CbtErrors.CONNECTION_ERROR)
         } catch (e: HttpException) {

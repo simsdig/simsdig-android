@@ -176,6 +176,9 @@ fun ExamRunnerScreen(
                     is ExamRunnerEffect.ShowIntegrityCleared ->
                         ToastManager.showToast(message = effect.message, type = ToastType.SUCCESS)
 
+                    is ExamRunnerEffect.ShowAnswersRefused ->
+                        ToastManager.showToast(message = effect.message, type = ToastType.WARNING, durationMs = 5000L)
+
                     is ExamRunnerEffect.ShowAppSwitchWarning ->
                         ToastManager.showToast(
                             message = effect.message,
@@ -257,6 +260,10 @@ fun ExamRunnerScreen(
                                 "Semua soal sudah kamu jawab. Setelah diselesaikan, jawaban tidak bisa diubah lagi."
                             },
                         )
+                        uiState.unsavedPickNote?.let { note ->
+                            Spacer(Modifier.height(8.dp))
+                            DialogBody(note)
+                        }
                         if (uiState.submitError != null) {
                             Spacer(Modifier.height(8.dp))
                             Text(

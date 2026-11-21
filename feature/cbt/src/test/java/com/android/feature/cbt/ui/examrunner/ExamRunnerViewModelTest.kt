@@ -392,7 +392,7 @@ class ExamRunnerViewModelTest {
     fun `a transient autosave failure is surfaced but keeps the loop alive`() = harness.runnerTest {
         val vm = threeQuestionRunner()
         repository.saveAnswer = { attempt ->
-            if (attempt == 1) Resource.Error("Masalah koneksi internet") else Resource.Success(Unit)
+            if (attempt == 1) Resource.Error("Masalah koneksi internet") else Resource.Success(emptySet())
         }
 
         vm.selectAnswer("q-1", AnswerResponse.SingleChoice("opt-a"))
@@ -503,7 +503,7 @@ class ExamRunnerViewModelTest {
         harness.runnerTest {
             val vm = threeQuestionRunner()
             repository.saveAnswer = { attempt ->
-                if (attempt == 1) Resource.Error("Masalah koneksi internet") else Resource.Success(Unit)
+                if (attempt == 1) Resource.Error("Masalah koneksi internet") else Resource.Success(emptySet())
             }
             val effects = record(vm.effect)
 
