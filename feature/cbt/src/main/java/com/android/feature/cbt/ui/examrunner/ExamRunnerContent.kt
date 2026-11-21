@@ -88,7 +88,6 @@ import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.Question
 import com.android.core.question.model.QuestionType
 import com.android.core.question.model.emptyResponseFor
-import com.android.core.question.model.isAnswered
 import com.android.core.question.ui.QuestionAnswerField
 import com.android.feature.cbt.ui.components.CbtEmptyState
 import com.android.feature.cbt.ui.components.CbtErrorState
@@ -382,7 +381,7 @@ private fun ExamNavigatorSheet(
             ) {
                 items(uiState.questions.size) { index ->
                     val question = uiState.questions[index]
-                    val answered = uiState.answers[question.id]?.isAnswered(question) == true
+                    val answered = uiState.isAnswered(question)
                     QuestionChip(
                         number = index + 1,
                         isCurrent = index == uiState.currentIndex,

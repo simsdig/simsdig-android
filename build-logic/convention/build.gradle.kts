@@ -28,6 +28,10 @@ gradlePlugin {
             id = "coreapp.android.compose"
             implementationClass = "AndroidComposeConventionPlugin"
         }
+        register("androidTest") {
+            id = "coreapp.android.test"
+            implementationClass = "AndroidTestConventionPlugin"
+        }
         register("androidFeature") {
             id = "coreapp.android.feature"
             implementationClass = "AndroidFeatureConventionPlugin"

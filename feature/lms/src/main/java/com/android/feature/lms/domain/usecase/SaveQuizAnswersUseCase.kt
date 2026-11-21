@@ -1,5 +1,6 @@
 package com.android.feature.lms.domain.usecase
 
+import com.android.core.common.Resource
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.domain.repository.LmsRepository
 
@@ -8,5 +9,5 @@ class SaveQuizAnswersUseCase(private val repository: LmsRepository) {
         attemptId: String,
         answers: Map<String, AnswerResponse>,
         flagged: Set<String>,
-    ) = repository.saveQuizAnswers(attemptId, answers, flagged)
+    ): Resource<Set<String>> = repository.saveQuizAnswers(attemptId, answers, flagged)
 }

@@ -9,6 +9,7 @@ import com.android.core.common.Resource
 import com.android.core.common.time.ServerClock
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.initialResponseFor
+import com.android.core.question.model.pickLimitRefusalMessage
 import com.android.feature.lms.domain.model.QuizAttemptDetail
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.usecase.GetQuizAttemptUseCase
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.time.Duration
@@ -151,6 +153,7 @@ class QuizAttemptViewModel(
                 status = attempt.status,
                 questions = attempt.questions,
                 answers = seeded,
+                refusedQuestionIds = emptySet(),
                 flagged = attempt.flagged,
                 grading = attempt.grading,
                 totalScore = attempt.totalScore,
@@ -257,10 +260,23 @@ class QuizAttemptViewModel(
         _uiState.update { it.copy(isSaving = true) }
         return when (val result = saveQuizAnswers(state.attemptId, payload, state.flagged)) {
             is Resource.Success -> {
-                _uiState.update { current ->
-                    // Ids edited mid-flight stay dirty for the next cycle.
+                val refused = result.data.orEmpty() intersect idsToSave
+                val updated = _uiState.updateAndGet { current ->
+                    // Ids edited mid-flight stay dirty for the next cycle. A refused one leaves the queue
+                    // like a stored one: resending it unchanged is refused every time.
                     dirtyQuestionIds -= idsToSave.filter { current.answers[it] == payload[it] }.toSet()
-                    current.copy(isSaving = false, saveError = null)
+                    current.copy(
+                        isSaving = false,
+                        saveError = null,
+                        // An answer edited while the save was in flight is no longer the one refused.
+                        refusedQuestionIds = current.refusedQuestionIds - idsToSave +
+                            refused.filter { current.answers[it] == payload[it] },
+                    )
+                }
+                if (refused.any { it in updated.refusedQuestionIds }) {
+                    pickLimitRefusalMessage(updated.refusedQuestionIds, updated.questions)?.let {
+                        _effect.trySend(QuizAttemptEffect.ShowAnswersRefused(it))
+                    }
                 }
                 leaveReporter.resendUnsentLeaves()
                 true

@@ -171,6 +171,24 @@ class NotificationViewModelTest {
         assertFalse(vm.uiState.value.isLoadingMore)
     }
 
+    /** A new notification between two loads pushes page one's last row onto page two (SG-435). */
+    @Test
+    fun `a row repeated by the next page is kept once`() = harness.notificationTest {
+        answering { p ->
+            if (p == 1) page(notifications(20)) else page(notifications(20, offset = 19))
+        }
+        val (vm, _) = startInbox(harness)
+
+        vm.loadMore()
+        advanceUntilIdle()
+
+        val ids = vm.uiState.value.notifications.map { it.id }
+        assertEquals(39, ids.size)
+        assertEquals(ids.distinct(), ids)
+        // The end is measured on the page as it came, not on what survived the de-duplication
+        assertFalse(vm.uiState.value.isEndReached)
+    }
+
     /**
      * `isEndReached = incoming.size < PAGE_SIZE`, so an exactly-full last page says "not ended" and
      * the empty page after it is what actually discovers the end.

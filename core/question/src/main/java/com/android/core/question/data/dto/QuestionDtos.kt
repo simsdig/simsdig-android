@@ -28,6 +28,8 @@ data class QuestionDto(
     @SerializedName("text") val text: String? = null,
     @SerializedName("content") val content: QuestionContentDto? = null,
     @SerializedName("points") val points: Int? = null,
+    // MULTIPLE_ANSWER only: how many options are correct, which is also the most a student may tick.
+    @SerializedName("correctCount") val correctCount: Int? = null,
 )
 
 data class MatchPairDto(
@@ -48,4 +50,9 @@ data class AnswerResponseDto(
     @SerializedName("pairs") val pairs: List<MatchPairDto>? = null,
     @SerializedName("order") val order: List<String>? = null,
     @SerializedName("blanks") val blanks: List<BlankAnswerDto>? = null,
+)
+
+/** The body of a quiz or exam autosave: the ids the server left unstored because they tick past the limit. */
+data class AttemptAutosaveResultDto(
+    @SerializedName("refusedQuestionIds") val refusedQuestionIds: List<String>? = null,
 )

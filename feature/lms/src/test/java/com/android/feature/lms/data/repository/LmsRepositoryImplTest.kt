@@ -2,6 +2,7 @@ package com.android.feature.lms.data.repository
 
 import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.assessment.data.dto.AppSwitchResultDto
+import com.android.core.question.data.dto.AttemptAutosaveResultDto
 import com.android.core.common.Resource
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.assignmentDetailDto
@@ -932,7 +933,7 @@ class LmsRepositoryImplTest {
     @Test
     fun `a dirty answer is upserted with its per-type response and an explicit flag`() = runTest {
         val body = slot<QuizAutosaveRequestDto>()
-        coEvery { api.saveQuizAnswers("attempt-1", capture(body)) } returns Response.success(Unit)
+        coEvery { api.saveQuizAnswers("attempt-1", capture(body)) } returns Response.success(LmsObjectResponse())
 
         val result = repository.saveQuizAnswers(
             "attempt-1",
@@ -948,9 +949,31 @@ class LmsRepositoryImplTest {
     }
 
     @Test
+    fun `an autosave that stored only part of the batch names the refused question ids`() = runTest {
+        coEvery { api.saveQuizAnswers(any(), any()) } returns
+            Response.success(LmsObjectResponse(result = AttemptAutosaveResultDto(refusedQuestionIds = listOf("question-1"))))
+
+        val result =
+            repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("x")), emptySet())
+
+        assertEquals(setOf("question-1"), (result as Resource.Success).data)
+    }
+
+    /** A 204 has no body and refused nothing. */
+    @Test
+    fun `an autosave answered with no body refused nothing`() = runTest {
+        coEvery { api.saveQuizAnswers(any(), any()) } returns Response.success<LmsObjectResponse<AttemptAutosaveResultDto>>(204, null)
+
+        val result =
+            repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("x")), emptySet())
+
+        assertEquals(emptySet<String>(), (result as Resource.Success).data)
+    }
+
+    @Test
     fun `an answer for a question nobody flagged travels with the flag cleared`() = runTest {
         val body = slot<QuizAutosaveRequestDto>()
-        coEvery { api.saveQuizAnswers("attempt-1", capture(body)) } returns Response.success(Unit)
+        coEvery { api.saveQuizAnswers("attempt-1", capture(body)) } returns Response.success(LmsObjectResponse())
 
         repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("Jawaban")), emptySet())
 

@@ -137,6 +137,7 @@ fun QuizAttemptContent(
         SubmitConfirmDialog(
             unanswered = uiState.unansweredCount,
             flagged = uiState.flagged.size,
+            unsavedPickNote = uiState.unsavedPickNote,
             onConfirm = {
                 showSubmitConfirm = false
                 onSubmit()
@@ -337,6 +338,7 @@ private fun CountdownLabel(remainingSeconds: Long) {
 private fun SubmitConfirmDialog(
     unanswered: Int,
     flagged: Int,
+    unsavedPickNote: String?,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -346,6 +348,7 @@ private fun SubmitConfirmDialog(
     }
     val message = buildString {
         if (warnings.isNotEmpty()) append("Masih ada ${warnings.joinToString(", ")}. ")
+        if (unsavedPickNote != null) append("$unsavedPickNote ")
         append("Jawaban tidak dapat diubah setelah dikumpulkan.")
     }
 

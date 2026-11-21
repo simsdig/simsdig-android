@@ -33,6 +33,7 @@ object QuestionMappers {
             blankIds = content.blanks.orEmpty().mapNotNull { it.id },
             numericUnit = content.unit?.takeIf { it.isNotBlank() },
             points = dto.points,
+            pickLimit = dto.correctCount?.takeIf { questionType == QuestionType.MULTIPLE_ANSWER && it > 0 },
         )
     }
 

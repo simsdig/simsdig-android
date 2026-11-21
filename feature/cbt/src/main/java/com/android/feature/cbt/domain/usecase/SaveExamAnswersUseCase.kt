@@ -10,5 +10,5 @@ class SaveExamAnswersUseCase(
     suspend operator fun invoke(
         attemptId: String,
         answers: Map<String, AnswerResponse>,
-    ): Resource<Unit> = repository.saveExamAnswers(attemptId, answers)
+    ): Resource<Set<String>> = repository.saveExamAnswers(attemptId, answers)
 }

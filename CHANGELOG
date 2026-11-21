@@ -2,6 +2,16 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Name : 2.8.0
+
+- SG-515 Jenkins no longer commits a build-history row back to the release branch or develop, so a release pull request ends with a green check and the back-merge after a release no longer conflicts. The tag vX.Y.Z-N and Play Console keep which build went where
+- SG-435 Scrolling down Notifikasi no longer closes the app when a notification arrives or is deleted while the list is open
+- SG-486 The app opens faster after an install or an update: a baseline profile for startup and the school picker now ships in every release
+- SG-516 Beranda and Presensi open faster after an install or an update: the baseline profile now covers them too
+- SG-348 A Pilihan Ganda Kompleks question in a quiz or exam says how many answers to pick and allows no more, an answer the server refuses for too many picks is named in a warning and in the submit confirmation instead of being lost silently, and results show a partly correct answer as "Sebagian benar" with its points
+
+========================================================
+
 Version Name : 2.7.0
 
 Release 2.7.0 — carrying SG-152, SG-153, SG-502 and SG-514. Production had 2.6.0 (257).
