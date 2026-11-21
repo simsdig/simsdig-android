@@ -66,12 +66,15 @@ interface LmsRepository {
 
     fun getQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>>
 
-    /** [flagged] is the full set of marked questions, not a delta. */
+    /**
+     * [flagged] is the full set of marked questions, not a delta. Succeeds with the ids the server refused to
+     * store for ticking past the pick limit, empty when none.
+     */
     suspend fun saveQuizAnswers(
         attemptId: String,
         answers: Map<String, AnswerResponse>,
         flagged: Set<String>,
-    ): Resource<Unit>
+    ): Resource<Set<String>>
 
     fun submitQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>>
 

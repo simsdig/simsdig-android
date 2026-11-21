@@ -150,8 +150,11 @@ class NotificationViewModel(
                         loadedPages = page
                         _uiState.update { state ->
                             state.copy(
+                                // Offset paging: a row added or removed between two loads shifts one onto
+                                // the next page, and a repeated id crashes the keyed list (SG-435)
                                 notifications =
-                                    if (page == 1) incoming else state.notifications + incoming,
+                                    if (page == 1) incoming
+                                    else (state.notifications + incoming).distinctBy { it.id },
                                 unreadCount = resource.data?.unreadCount ?: state.unreadCount,
                                 isLoading = false,
                                 isLoadingMore = false,

@@ -7,6 +7,7 @@ import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.core.question.model.Question
 import com.android.core.question.model.isAnswered
+import com.android.core.question.model.pickLimitUnsavedNote
 import java.time.LocalDateTime
 
 data class ExamRunnerUiState(
@@ -24,6 +25,8 @@ data class ExamRunnerUiState(
     val isReadOnly: Boolean = false,
     val isSaving: Boolean = false,
     val saveError: String? = null,
+    // Answers autosave refused for ticking past the pick limit and not stored since (SG-348).
+    val refusedQuestionIds: Set<String> = emptySet(),
     val autosaveBlocked: Boolean = false,
     val isSubmitting: Boolean = false,
     val submitError: String? = null,
@@ -79,8 +82,13 @@ data class ExamRunnerUiState(
     val offersDeveloperOptions: Boolean
         get() = integrityBlock?.opensDeveloperOptions == true && !isAppSwitchLocked
     val leaveDialogCost: BackOutCost get() = leavingCost ?: backOutCost
-    val answeredCount: Int get() = questions.count { answers[it.id]?.isAnswered(it) == true }
+    val answeredCount: Int get() = questions.count(::isAnswered)
     val unansweredCount: Int get() = questions.size - answeredCount
+    val unsavedPickNote: String? get() = pickLimitUnsavedNote(refusedQuestionIds, questions)
+
+    /** A refused answer is not on the server, so it is not answered as far as handing in goes. */
+    fun isAnswered(question: Question): Boolean =
+        question.id !in refusedQuestionIds && answers[question.id]?.isAnswered(question) == true
     val timerFraction: Float? get() {
         val total = totalSeconds ?: return null
         val remaining = remainingSeconds ?: return null
@@ -111,6 +119,8 @@ sealed interface ExamRunnerEffect {
     data class ShowUnpinnedWarning(val message: String) : ExamRunnerEffect
 
     data class ShowIntegrityCleared(val message: String) : ExamRunnerEffect
+
+    data class ShowAnswersRefused(val message: String) : ExamRunnerEffect
 
     data class AttemptUnreachable(
         val examId: String,

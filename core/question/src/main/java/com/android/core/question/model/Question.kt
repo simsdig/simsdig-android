@@ -26,7 +26,22 @@ data class Question(
     val blankIds: List<String> = emptyList(),
     val numericUnit: String? = null,
     val points: Int? = null,
+    /** MULTIPLE_ANSWER only: the most options the server stores, past which it refuses the answer. Null is no limit. */
+    val pickLimit: Int? = null,
 )
+
+/**
+ * The picks after ticking or unticking [optionId]. A tick past [Question.pickLimit] changes nothing, because the
+ * server would refuse the whole answer; unticking always works, so an answer stored over the limit can be fixed.
+ */
+fun Question.toggledPicks(current: Set<String>, optionId: String, checked: Boolean): Set<String> = when {
+    !checked -> current - optionId
+    optionId in current -> current
+    isPickLimitReached(current) -> current
+    else -> current + optionId
+}
+
+fun Question.isPickLimitReached(picks: Set<String>): Boolean = pickLimit?.let { picks.size >= it } == true
 
 sealed interface AnswerResponse {
     data class SingleChoice(val selectedOptionId: String?) : AnswerResponse
@@ -78,4 +93,49 @@ data class AnswerGrading(
     val feedback: String?,
 ) {
     val hasAnything: Boolean get() = isCorrect != null || earnedPoints != null || !feedback.isNullOrBlank()
+
+    /** Null while ungraded. Partial is the server's partial credit (SG-285): not correct, yet some points earned. */
+    val verdict: AnswerVerdict?
+        get() = when {
+            isCorrect == null -> null
+            isCorrect -> AnswerVerdict.CORRECT
+            (earnedPoints ?: 0) > 0 -> AnswerVerdict.PARTIAL
+            else -> AnswerVerdict.WRONG
+        }
+
+    /** "x/y poin", or "x poin" when the question's points are unknown; null when nothing was earned yet. */
+    fun pointsLabel(points: Int?): String? {
+        val earned = earnedPoints ?: return null
+        return if (points != null) "$earned/$points poin" else "$earned poin"
+    }
+}
+
+enum class AnswerVerdict(val label: String) {
+    CORRECT("Benar"),
+    PARTIAL("Sebagian benar"),
+    WRONG("Salah"),
+}
+
+/** The navigator numbers (1-based, paper order) of [ids]; an id not on the paper is skipped. */
+fun questionNumbersOf(ids: Set<String>, questions: List<Question>): List<Int> =
+    questions.mapIndexedNotNull { index, question -> (index + 1).takeIf { question.id in ids } }
+
+/** The warning for answers autosave refused for ticking past the limit, the same wording as web. Null when none. */
+fun pickLimitRefusalMessage(refusedIds: Set<String>, questions: List<Question>): String? {
+    if (refusedIds.isEmpty()) return null
+    val label = refusedLabel(refusedIds, questions)
+    return "Jawaban $label tidak tersimpan karena jumlah pilihannya melebihi yang diminta. " +
+        "Kurangi pilihan pada soal tersebut agar jawabannya tersimpan."
+}
+
+/** The submit confirmation's line for refused answers, as web lists them beside the unanswered count. */
+fun pickLimitUnsavedNote(refusedIds: Set<String>, questions: List<Question>): String? {
+    if (refusedIds.isEmpty()) return null
+    val label = refusedLabel(refusedIds, questions)
+    return "Jawaban $label belum tersimpan karena pilihannya melebihi batas."
+}
+
+private fun refusedLabel(refusedIds: Set<String>, questions: List<Question>): String {
+    val numbers = questionNumbersOf(refusedIds, questions)
+    return if (numbers.isNotEmpty()) "soal nomor ${numbers.joinToString(", ")}" else "salah satu soal"
 }

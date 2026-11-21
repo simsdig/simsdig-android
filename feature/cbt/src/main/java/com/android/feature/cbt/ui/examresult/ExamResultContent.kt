@@ -19,8 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.HourglassEmpty
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.RestartAlt
@@ -57,6 +55,7 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.designsystem.theme.Warning700
 import com.android.core.question.model.AnswerGrading
+import com.android.core.question.model.AnswerVerdict
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.QuestionOption
 import com.android.core.question.model.Question
@@ -64,6 +63,8 @@ import com.android.core.question.model.QuestionType
 import com.android.feature.cbt.ui.components.CbtErrorState
 import com.android.core.question.ui.QuestionRichText
 import com.android.core.question.ui.QuestionRichContent
+import com.android.core.question.ui.AnswerVerdictIcon
+import com.android.core.question.ui.color
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -315,15 +316,7 @@ private fun QuestionResultCard(
                     color = TextSecondaryLight,
                 )
             }
-            val isCorrect = grading.isCorrect
-            if (isCorrect != null) {
-                Icon(
-                    imageVector = if (isCorrect) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
-                    contentDescription = if (isCorrect) "Benar" else "Salah",
-                    tint = if (isCorrect) Success500 else Error,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
+            grading.verdict?.let { AnswerVerdictIcon(verdict = it) }
         }
 
         QuestionRichText(
@@ -348,14 +341,13 @@ private fun QuestionResultCard(
             }
         }
 
-        if (showPoints && grading.earnedPoints != null) {
-            val pointsLabel = question.points?.let { "${grading.earnedPoints} dari $it poin" }
-                ?: "${grading.earnedPoints} poin"
+        val pointsLabel = grading.pointsLabel(question.points)
+        if (showPoints && pointsLabel != null) {
             Text(
                 text = pointsLabel,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = if (grading.isCorrect == false) Error else Success500,
+                color = (grading.verdict ?: AnswerVerdict.CORRECT).color,
             )
         }
 

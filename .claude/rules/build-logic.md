@@ -21,6 +21,7 @@ share; a module's `build.gradle.kts` holds only its namespace, flavors, build ty
 | `coreapp.android.library` | AGP library + Kotlin, the shared config, Kover |
 | `coreapp.android.compose` | the Compose compiler plugin and `buildFeatures.compose`, on top of either |
 | `coreapp.android.feature` | `library` + `compose`: the one line a feature module needs |
+| `coreapp.android.test` | AGP test + Kotlin, the shared config, `targetSdk`; no Kover (`:baselineprofile` only) |
 
 - **SDK levels live in one place.** `KotlinAndroid.kt` sets `compileSdk`, `minSdk` and the Java /
   Kotlin JVM target for every module; a module never sets its own.
@@ -38,7 +39,7 @@ share; a module's `build.gradle.kts` holds only its namespace, flavors, build ty
   both are what they are; the exclusion filters sit in the root `build.gradle.kts`. The whole story
   is [SG-A-13](https://reebel.youtrack.cloud/articles/SG-A-13).
 - **`build_info.gradle.kts` is the only source of the version** (`appVersionName`, `appVersionCode`)
-  and defines `printAppVersion`, `printChangelogSection` and `recordBuild`; `app/build.gradle.kts`
+  and defines `printAppVersion` and `printChangelogSection`; `app/build.gradle.kts`
   reads it from `rootProject.extra` (`CONTRIBUTING.md`, "File map").
 
 ## Registering a new module
@@ -49,7 +50,8 @@ Three build files, then the `:app` touch points, which the last added feature mo
 2. `app/build.gradle.kts`: `implementation(project(":feature:<name>"))`.
 3. Root `build.gradle.kts`: `kover(project(":feature:<name>"))`. Forgotten, nothing fails and nothing
    warns; the module is just absent from the coverage report and its unit tests stop running in CI.
-   Check: every `include(` in `settings.gradle.kts` has a `kover(project(` line. The last added
+   Check: every `include(` in `settings.gradle.kts` has a `kover(project(` line, except
+   `:baselineprofile`, a device-only test module with no unit tests. The last added
    module, `:feature:studentcard`, skipped this step and still lacks the line (SG-A-13 section 8).
 4. The Koin module, the nav graph, the `Screen` route and the Beranda tile in `:app`, as the last
    added module did them:

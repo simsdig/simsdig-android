@@ -2,6 +2,7 @@ package com.android.feature.cbt.data.repository
 
 import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.common.Resource
+import com.android.core.question.data.dto.AttemptAutosaveResultDto
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.cbt.BARE_404_BODY
 import com.android.feature.cbt.EMPTY_ERRORS_404_BODY
@@ -612,9 +613,29 @@ class CbtRepositoryImplTest {
     }
 
     @Test
+    fun `an autosave that stored only part of the batch names the refused question ids`() = runTest {
+        coEvery { api.saveExamAnswers(any(), any()) } returns
+            Response.success(CbtObjectResponse(result = AttemptAutosaveResultDto(refusedQuestionIds = listOf("q-2"))))
+
+        val result = repository.saveExamAnswers("attempt-1", oneAnswer())
+
+        assertEquals(setOf("q-2"), (result as Resource.Success).data)
+    }
+
+    /** A 204 has no body and refused nothing. */
+    @Test
+    fun `an autosave answered with no body refused nothing`() = runTest {
+        coEvery { api.saveExamAnswers(any(), any()) } returns Response.success<CbtObjectResponse<AttemptAutosaveResultDto>>(204, null)
+
+        val result = repository.saveExamAnswers("attempt-1", oneAnswer())
+
+        assertEquals(emptySet<String>(), (result as Resource.Success).data)
+    }
+
+    @Test
     fun `the autosave sends one entry per answer, keyed by exam question id`() = runTest {
         val body = slot<ExamAttemptAutosaveRequestDto>()
-        coEvery { api.saveExamAnswers(any(), capture(body)) } returns Response.success(Unit)
+        coEvery { api.saveExamAnswers(any(), capture(body)) } returns Response.success(CbtObjectResponse())
 
         repository.saveExamAnswers(
             attemptId = "attempt-1",

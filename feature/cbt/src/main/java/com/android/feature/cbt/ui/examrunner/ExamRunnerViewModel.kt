@@ -15,6 +15,7 @@ import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal
 import com.android.core.question.model.QuestionType
 import com.android.core.question.model.emptyResponseFor
+import com.android.core.question.model.pickLimitRefusalMessage
 import com.android.feature.cbt.domain.usecase.GetExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.ReportAppSwitchUseCase
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -194,6 +196,7 @@ class ExamRunnerViewModel(
                                 error = null,
                                 questions = attempt.questions,
                                 answers = seededAnswers,
+                                refusedQuestionIds = emptySet(),
                                 currentIndex = 0,
                                 deadline = attempt.deadline,
                                 isReadOnly = attempt.status != ExamAttemptStatus.IN_PROGRESS,
@@ -475,9 +478,22 @@ class ExamRunnerViewModel(
         _uiState.update { it.copy(isSaving = true) }
         when (val result = saveExamAnswers(state.attemptId, payload)) {
             is Resource.Success -> {
-                _uiState.update { current ->
+                val refused = result.data.orEmpty() intersect idsToSave
+                val updated = _uiState.updateAndGet { current ->
+                    // A refused answer leaves the queue too: resending it unchanged is refused every time.
                     dirtyQuestionIds -= idsToSave.filter { current.answers[it] == payload[it] }.toSet()
-                    current.copy(isSaving = false, saveError = null)
+                    current.copy(
+                        isSaving = false,
+                        saveError = null,
+                        // An answer edited while the save was in flight is no longer the one refused.
+                        refusedQuestionIds = current.refusedQuestionIds - idsToSave +
+                            refused.filter { current.answers[it] == payload[it] },
+                    )
+                }
+                if (refused.any { it in updated.refusedQuestionIds }) {
+                    pickLimitRefusalMessage(updated.refusedQuestionIds, updated.questions)?.let {
+                        _effect.trySend(ExamRunnerEffect.ShowAnswersRefused(it))
+                    }
                 }
                 leaveReporter.resendUnsentLeaves()
             }

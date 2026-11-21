@@ -1,8 +1,7 @@
-Pembaruan v2.7.0
+Pembaruan v2.8.0
 
-• SIMSDIG kini bisa dipasang di HP Android 9
-• Di Android 9, unduh dan simpan berkas (rekap nilai, kartu pelajar, sertifikat, lampiran) menanyakan lokasi simpan, tidak lagi gagal
-• Ujian yang mewajibkan lokasi baru bisa dimulai setelah lokasi diizinkan dan GPS aktif
-• Membuka Gemini atau aplikasi lain di atas ujian kini tercatat sebagai keluar aplikasi
+• Aplikasi terbuka lebih cepat, termasuk Beranda dan Presensi
+• Soal Pilihan Ganda Kompleks menunjukkan berapa jawaban yang harus dipilih, dan hasilnya bisa "Sebagian benar"
+• Daftar Notifikasi tidak lagi menutup aplikasi saat digulir
 
 Terima kasih sudah memakai SIMSDIG!

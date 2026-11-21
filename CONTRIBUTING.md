@@ -80,7 +80,7 @@ Leave `build_info.gradle.kts` alone. `appVersionName` moves only in the release 
 `appVersionCode` is only a floor: every upload asks Play for the next free code
 (`resolutionStrategy` AUTO in `app/build.gradle.kts`), so pull requests open at the same time
 never compete for a number. That accepted code is what the Play Console release name,
-`BUILD_HISTORY.md`, the Discord message and the tag show. The release side is
+the Discord message and the tag show. The release side is
 [SG-A-14](https://reebel.youtrack.cloud/articles/SG-A-14), sections 5 and 7.
 
 ---
@@ -150,9 +150,8 @@ Reuse one when it fits. Add a new scope only when there really is a new module o
 |---|---|---|
 | `build_info.gradle.kts` | `appVersionName`, and `appVersionCode` as the floor Play counts up from — the only source of the version | by hand, at the release cut |
 | `CHANGELOG` | release notes, one block per `versionName`; the GitHub Release body is read from here | by hand, every PR |
-| `BUILD_HISTORY.md` | every published build, one row each | **automatic** (`recordBuild`) — do not edit |
 | `app/src/main/play/release-notes/id-ID/default.txt` | the Play "What's new" text, in Indonesian, max 500 characters | by hand, when cutting a release |
-| `Jenkinsfile` | the whole pipeline — every gate, publish, history and tag step | by hand, when the process changes |
+| `Jenkinsfile` | the whole pipeline — every gate, publish and tag step | by hand, when the process changes |
 | `.githooks/pre-push` | the guard that refuses a direct push to `develop` or `main` | by hand |
 
 `app/build.gradle.kts` only reads the version from `rootProject.extra`. Never write a version number
@@ -204,7 +203,7 @@ build node `10.3.0.33`, which carries the label `android` and holds JDK 17 and t
 
 | Stage | Runs on | What it does |
 |---|---|---|
-| `Context` | every build | derives the flavor from the **target** branch, and reads `[skip ci]` off the head commit's subject. A build-history commit the pipeline wrote itself carries that marker and skips every stage below. |
+| `Context` | every build | derives the flavor from the **target** branch, and, on a branch build, reads `[skip ci]` off the head commit's subject and skips every stage below. A pull request is never skipped, so its check always reports a result. The pipeline pushes no commit of its own. |
 | `Unit tests and coverage` | every PR and push | `./gradlew :koverXmlReportCoverage`. The task depends on the unit tests, so a failing test fails the stage. |
 | `Production-flavor unit tests` | flavor production | `./gradlew testProductionDebugUnitTest`. Coverage measures `developmentDebug`, so on `main` this is the only thing running the production branch of the tests that switch on `IS_DEVELOPMENT`. |
 | `Lint` | every PR and push | `./gradlew lint lint<Flavor>Debug`, both deliberately: `lint<Flavor>Debug` exists only in the three modules with the `environment` dimension, so running it alone would stop linting the rest. |
@@ -213,11 +212,10 @@ build node `10.3.0.33`, which carries the label `android` and holds JDK 17 and t
 | `Distribute to Firebase App Distribution` | every PR, and any build started with `DISTRIBUTE` | signs `developmentRelease` with the release keystore and uploads it to App Distribution group `qa`. Always the development flavor, whatever the target branch. |
 | `Publish the bundle to Play track alpha` | push to `release/*` | signs and uploads the bundle to `alpha` with the versionCode Play picks (`PLAY_TRACK` turns on `resolutionStrategy` AUTO), reads that code from the plugin's `available-version-codes.txt`, then names the release `<versionName> (<code>)` with `promoteProductionReleaseArtifact --update alpha`. |
 | `Promote the alpha artifact to production` | push to `main` | uploads nothing: builds the bundle only to keep its R8 `mapping.txt`, then promotes what alpha already holds and reads its versionCode off the promotion's log. |
-| `Record build history` | push to `release/*` / `main` | `recordBuild` with the version Play holds, committed to `BUILD_HISTORY.md` as `jenkins[bot]`: on the release branch for an alpha upload, on `develop` for a promotion. |
 | `Tag and GitHub Release` | push to `main` | the annotated tag `vX.Y.Z-N` and the GitHub Release `vX.Y.Z (N)`, `N` being the versionCode on production, with the CHANGELOG block of that `versionName` as its body and `mapping.txt` attached. Safe to re-run: any existing tag of that version stops it without overwriting. |
 
-Everything that reaches Play is skipped on a pull request, so a PR never reaches Play, never writes
-history and never tags. Its only upload is the staging APK for QA. The reporting in
+Everything that reaches Play is skipped on a pull request, so a PR never reaches Play and never
+tags. Its only upload is the staging APK for QA. The reporting in
 `post { always { … } }` — JUnit XML, coverage, the debug APK, `mapping.txt`, lint HTML — is wrapped
 so a reporter outage cannot turn a green build red.
 
@@ -296,12 +294,9 @@ on Play.
 ### `main` never takes a direct commit
 
 The only way in is a merge from a release branch. No direct commits, no hotfix pasted on, no manual
-tags. Because of that, *Record build history* never commits to `main`. An alpha upload writes its row
-on the release branch, which brings it to `main` with the release merge and to `develop` with the
-back-merge. A promotion writes its row on `develop`, which records the track used and the sha really
-built (`-Pcommit`), so `main` sees it only at the next release. Both add rows at the top of the
-same table, and `BUILD_HISTORY.md merge=union` in `.gitattributes` keeps the back-merge from
-stopping on that.
+tags. The pipeline itself pushes no commit to any branch: the only thing it writes to GitHub is the
+`vX.Y.Z-N` tag and its Release. Which versionCode each version reached is read off those tags and
+Play Console.
 
 ### Credentials the pipeline needs
 
@@ -310,7 +305,7 @@ fails at its last step, after the work is done.
 
 | Credential id | Used by |
 |---|---|
-| `github-token` | *CHANGELOG must have a new line*, *Record build history*, *Tag and GitHub Release* |
+| `github-token` | *CHANGELOG must have a new line*, *Tag and GitHub Release* |
 | `android-release-keystore`, `android-keystore-password`, `android-key-alias`, `android-key-password` | signing, in both Play stages and *Distribute to Firebase App Distribution* |
 | `play-service-account-json` | the Play upload and the promotion |
 | `firebase-app-distribution-json` | *Distribute to Firebase App Distribution* (file credential, the service account key) |
@@ -336,6 +331,44 @@ by another key, so uninstall it once (`adb uninstall com.simsdig.app.dev`) befor
 
 ---
 
+## Baseline profile
+
+Every release carries a baseline profile, so ART compiles the code the main journeys run before the
+first launch instead of interpreting it. The profile is
+`app/src/main/generated/baselineProfiles/baseline-prof.txt`, committed, and merged into both flavors.
+It is generated by hand, never by Jenkins, from `:baselineprofile`'s `BaselineProfileGenerator`:
+
+- on the production flavor, the signed-out journey: cold start, the splash, picking a school (SG-486);
+- on the development flavor, the signed-in journeys against staging: cold start into Beranda, scrolling
+  Beranda, opening Presensi (SG-516). It signs in once per run through the real browser sign-in page
+  and every later iteration reuses that session; the run uninstalls the app at the end. It opens Presensi only and never
+  presses the check-in or check-out button, so it writes no attendance record.
+
+Regenerate it in the PR that changes what those journeys run: startup (`CoreApplication`,
+`MainActivity`, Koin startup), the splash, the school picker, Beranda or Presensi, or a Compose or AGP
+upgrade.
+
+1. Put the staging test account in `local.properties` (never committed):
+
+   ```properties
+   benchmark.username=<staging student account>
+   benchmark.password=<its password>
+   ```
+
+   Use the team's shared staging student account, which has Presensi on Beranda; never a real user's
+   account. The build packs them into the test APK as an asset (`writeBenchmarkAccount`), not as
+   instrumentation arguments, which adbd would write to logcat.
+2. Start an emulator or connect a phone on Android 13 or newer, with Chrome; older ones must be rooted.
+   It must be online: the school list comes from the central host and the sign-in from staging.
+3. `./gradlew :app:generateBaselineProfile`. Uninstall a signed-in `com.simsdig.app` first, or the
+   signed-out journey lands on Beranda and fails.
+4. Commit the changed `baseline-prof.txt` and state the startup benchmark result in the PR.
+
+`assemble*` never runs the generator (`automaticGenerationDuringBuild = false`), so an outdated profile
+still builds; it just covers less.
+
+---
+
 ## Gradle commands to remember
 
 | Command | What it is for |
@@ -345,8 +378,10 @@ by another key, so uninstall it once (`adb uninstall com.simsdig.app.dev`) befor
 | `./gradlew :koverHtmlReportCoverage` | the same run, as a browsable line-by-line HTML report |
 | `./gradlew -q printAppVersion` | print `<versionName> <versionCode>` from `build_info.gradle.kts`; the code is the floor, not what Play holds |
 | `./gradlew -q printChangelogSection` | print the top CHANGELOG block; fails hard if it carries a `Version Code` line or is older than `appVersionName`. `-PchangelogVersion=x.y.z` prints that version's block, `-PchangelogBase=<file>` prints only the lines added to that file and fails when there are none |
-| `./gradlew recordBuild -Ptrack=local` | add one row to `BUILD_HISTORY.md` for a local build |
 | `./gradlew :app:tasks --group publishing` | the real list of Play Publisher tasks |
+| `./gradlew :app:generateBaselineProfile` | regenerate the baseline profile on a connected device or emulator; see "Baseline profile" |
+| `./gradlew :baselineprofile:connectedProductionBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.android.coreapp.baselineprofile.StartupBenchmark` | signed-out cold start without a profile against cold start with it |
+| `./gradlew :baselineprofile:connectedDevelopmentBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.android.coreapp.baselineprofile.StartupBenchmark` | the same, signed in to staging, splash to Beranda |
 
 Two settings keep the coverage build honest and belong nowhere else: `kover.android.excludes.disable`
 in `gradle.properties`, without which every module — all namespaced `com.android.*` — measures 0% and
@@ -384,16 +419,15 @@ that never starts makes a PR hang forever. In **Settings → General → Pull Re
 **Actions is disabled for this repository** and stays off, so that a workflow added later cannot
 quietly start publishing to Play a second time alongside Jenkins. AND-139 deleted what belonged to
 it: the five Actions secrets, the Gradle cache and the 198 old workflow runs. What those runs
-published is still on record in `BUILD_HISTORY.md`, in the rows whose Source reads `CI #<n>`.
+published is still on record in Play Console's release history.
 
 ```bash
 gh api repos/akhmadqasim/core-android/actions/permissions   # expect "enabled": false
 ```
 
 > **Do not lock CI out.** Whatever is set above must still let the account behind the Jenkins
-> `github-token` credential push the build-history commit to `develop` and `release/*` and push
-> `v*` tags. If it
-> cannot, *Record build history* and *Tag and GitHub Release* run to their last step and then fail —
-> and because the publish already succeeded, you only find out after the bundle reached Play. So:
-> that account on the ruleset's bypass list, no tag protection rule blocking `v*`, and the token
-> still carrying `repo` scope, which nothing in this repository grants.
+> `github-token` credential push `v*` tags. It pushes to no branch, so it needs no place on a branch
+> ruleset's bypass list. If it cannot push the tag, *Tag and GitHub Release* runs to its last step
+> and then fails — and because the promotion already succeeded, you only find out after the bundle
+> reached users. So: no tag protection rule blocking `v*`, and the token still carrying `repo`
+> scope, which nothing in this repository grants.

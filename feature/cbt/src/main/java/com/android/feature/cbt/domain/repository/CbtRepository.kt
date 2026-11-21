@@ -29,7 +29,8 @@ interface CbtRepository {
 
     suspend fun getExamAttempt(attemptId: String): Resource<ExamAttemptDetail>
 
-    suspend fun saveExamAnswers(attemptId: String, answers: Map<String, AnswerResponse>): Resource<Unit>
+    /** Succeeds with the ids the server refused to store for ticking past the pick limit, empty when none. */
+    suspend fun saveExamAnswers(attemptId: String, answers: Map<String, AnswerResponse>): Resource<Set<String>>
 
     suspend fun submitExamAttempt(attemptId: String): Resource<ExamAttemptSubmitResult>
 
