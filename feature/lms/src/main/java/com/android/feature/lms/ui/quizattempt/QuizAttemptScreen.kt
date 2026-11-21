@@ -66,6 +66,8 @@ fun QuizAttemptScreen(
                 }
                 is QuizAttemptEffect.ShowToast -> ToastManager.showToast(effect.message)
                 is QuizAttemptEffect.ShowLeaveFailed -> ToastManager.showToast(effect.message, ToastType.ERROR)
+                is QuizAttemptEffect.ShowAnswersRefused ->
+                    ToastManager.showToast(message = effect.message, type = ToastType.WARNING, durationMs = 5000L)
                 is QuizAttemptEffect.ShowAppSwitchWarning -> ToastManager.showToast(
                     message = effect.message,
                     type = ToastType.WARNING,

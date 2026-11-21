@@ -685,6 +685,17 @@ fun choiceQuestion(id: String = "question-1", order: Int = 1) = Question(
     points = 10,
 )
 
+/** Pilihan Ganda Kompleks with three options, two of them correct, so the server stores at most two picks. */
+fun multipleAnswerQuestion(id: String = "question-1", order: Int = 1) = Question(
+    id = id,
+    order = order,
+    type = QuestionType.MULTIPLE_ANSWER,
+    text = "Manakah yang termasuk bilangan prima?",
+    options = listOf(QuestionOption("opt-a", "2"), QuestionOption("opt-b", "3"), QuestionOption("opt-c", "4")),
+    points = 10,
+    pickLimit = 2,
+)
+
 /** ORDERING is the type whose *untouched* response already counts as answered — see `initialResponseFor`. */
 fun orderingQuestion(id: String = "question-1", order: Int = 1) = Question(
     id = id,
@@ -756,7 +767,7 @@ class FakeLmsRepository : LmsRepository {
     var quizAttemptsAnswer: () -> Resource<List<QuizAttemptSummary>> = { Resource.Success(emptyList()) }
     var startAttemptAnswer: () -> Resource<QuizAttemptDetail> = { Resource.Success(quizAttemptDetail()) }
     var getAttemptAnswer: () -> Resource<QuizAttemptDetail> = { Resource.Success(quizAttemptDetail()) }
-    var saveQuizAnswersAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
+    var saveQuizAnswersAnswer: () -> Resource<Set<String>> = { Resource.Success(emptySet()) }
     var submitQuizAnswer: () -> Resource<QuizAttemptDetail> =
         { Resource.Success(quizAttemptDetail(status = QuizAttemptStatus.SUBMITTED, totalScore = 80)) }
     var appSwitchAnswer: () -> Resource<AppSwitchResult> = { Resource.Success(appSwitchResult()) }
@@ -867,7 +878,7 @@ class FakeLmsRepository : LmsRepository {
         attemptId: String,
         answers: Map<String, AnswerResponse>,
         flagged: Set<String>,
-    ): Resource<Unit> {
+    ): Resource<Set<String>> {
         calls += "saveQuizAnswers"
         savedQuizAnswers += answers to flagged
         writeGate?.await()

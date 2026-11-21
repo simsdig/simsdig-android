@@ -311,8 +311,8 @@ class LmsRepositoryImpl(
         attemptId: String,
         answers: Map<String, AnswerResponse>,
         flagged: Set<String>,
-    ): Resource<Unit> {
-        if (answers.isEmpty()) return Resource.Success(Unit)
+    ): Resource<Set<String>> {
+        if (answers.isEmpty()) return Resource.Success(emptySet())
         return try {
             val body = QuizAutosaveRequestDto(
                 answers = answers.map { (questionId, response) ->
@@ -324,7 +324,8 @@ class LmsRepositoryImpl(
                 },
             )
             val response = api.saveQuizAnswers(attemptId, body)
-            if (response.isSuccessful) Resource.Success(Unit)
+            // A 204 has no body and refused nothing.
+            if (response.isSuccessful) Resource.Success(response.body()?.result?.refusedQuestionIds.orEmpty().toSet())
             else Resource.Error(stepError("quiz/autosave", response, ERR_QUIZ_SAVE))
         } catch (e: IOException) {
             Resource.Error(ERR_CONNECTION)

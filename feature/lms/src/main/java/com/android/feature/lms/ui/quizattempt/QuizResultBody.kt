@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Success500
 import com.android.core.question.model.Question
+import com.android.core.question.ui.AnswerVerdictIcon
 import com.android.core.question.ui.QuestionAnswerField
 import com.android.core.question.ui.QuestionRichText
 import com.android.feature.lms.domain.model.QuizAttemptStatus
@@ -212,27 +213,17 @@ private fun ReviewCard(
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 )
                 Spacer(Modifier.weight(1f))
-                if (uiState.showPoints) {
-                    val earned = grading?.earnedPoints
-                    val total = question.points
-                    if (earned != null && total != null) {
+                if (uiState.showPoints && question.points != null) {
+                    grading?.pointsLabel(question.points)?.let { label ->
                         Text(
-                            text = "$earned / $total poin",
+                            text = label,
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.size(8.dp))
                     }
                 }
-                val isCorrect = grading?.isCorrect
-                if (isCorrect != null) {
-                    Icon(
-                        imageVector = if (isCorrect) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
-                        contentDescription = if (isCorrect) "Benar" else "Salah",
-                        tint = if (isCorrect) Success500 else Error,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                grading?.verdict?.let { AnswerVerdictIcon(verdict = it, size = 20.dp) }
             }
 
             QuestionRichText(html = question.text, modifier = Modifier.fillMaxWidth())

@@ -8,6 +8,7 @@ Version Name : 2.8.0
 - SG-435 Scrolling down Notifikasi no longer closes the app when a notification arrives or is deleted while the list is open
 - SG-486 The app opens faster after an install or an update: a baseline profile for startup and the school picker now ships in every release
 - SG-516 Beranda and Presensi open faster after an install or an update: the baseline profile now covers them too
+- SG-348 A Pilihan Ganda Kompleks question in a quiz or exam says how many answers to pick and allows no more, an answer the server refuses for too many picks is named in a warning and in the submit confirmation instead of being lost silently, and results show a partly correct answer as "Sebagian benar" with its points
 
 ========================================================
 
