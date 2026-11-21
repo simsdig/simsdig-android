@@ -1,5 +1,5 @@
 
-extra["appVersionName"] = "2.6.0"
+extra["appVersionName"] = "2.7.0"
 // A floor, not the shipped code: Play picks one above the highest it holds at upload (SG-A-14 section 7).
 extra["appVersionCode"] = 252
 val buildInfoVersionName = extra["appVersionName"] as String
