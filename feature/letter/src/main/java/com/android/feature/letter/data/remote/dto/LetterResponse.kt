@@ -152,5 +152,12 @@ data class ResultLetter(
 	val endDate: String? = null,
 
 	@field:SerializedName("isPrinted")
-	val isPrinted: Boolean? = null
+	val isPrinted: Boolean? = null,
+
+	// A request filed under a letter type (SG-491): the list names it by `letterTypeDefinition`, the detail by `type`.
+	@field:SerializedName("letterTypeDefinition")
+	val letterTypeDefinition: LetterRequestTypeDto? = null,
+
+	@field:SerializedName("type")
+	val type: LetterRequestTypeDto? = null
 )

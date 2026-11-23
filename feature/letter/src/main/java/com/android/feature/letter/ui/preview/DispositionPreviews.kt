@@ -49,6 +49,7 @@ import com.android.feature.letter.ui.disposition.inbox.DispositionInboxUiState
 import com.android.feature.letter.ui.disposition.inbox.InboxRow
 import com.android.feature.letter.ui.disposition.inbox.InboxTab
 import com.android.feature.letter.ui.disposition.inbox.InboxTabState
+import com.android.feature.letter.ui.disposition.inbox.InboxTarget
 import com.android.feature.letter.domain.model.disposition.DispositionStatusChip
 import com.android.feature.letter.domain.model.disposition.ChipTone
 
@@ -130,12 +131,12 @@ private val can = DispositionCan(
 
 private val rows = listOf(
     InboxRow(
-        letterId = "il-1", subject = "Undangan rapat koordinasi kurikulum", sender = "Dinas Pendidikan",
+        target = InboxTarget.Disposition("il-1"), letterId = "il-1", subject = "Undangan rapat koordinasi kurikulum", sender = "Dinas Pendidikan",
         letterNumber = "012/SM/2026", instruction = "Tindak lanjuti", deadline = "Batas 27 Nov 2026",
         holder = "Pak Budi", chip = DispositionStatusChip("Didisposisi", ChipTone.INFO),
     ),
     InboxRow(
-        letterId = "il-2", subject = "Permohonan peminjaman aula", sender = "SMK Mitra",
+        target = InboxTarget.Disposition("il-2"), letterId = "il-2", subject = "Permohonan peminjaman aula", sender = "SMK Mitra",
         letterNumber = null, instruction = "Siapkan balasan", deadline = "Batas 24 Nov 2026",
         holder = "Bu Ratna", chip = DispositionStatusChip("Lewat batas waktu", ChipTone.ERROR),
     ),

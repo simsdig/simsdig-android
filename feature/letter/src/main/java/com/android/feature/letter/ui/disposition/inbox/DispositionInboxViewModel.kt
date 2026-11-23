@@ -4,10 +4,17 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
+import com.android.feature.letter.domain.model.outgoing.OutgoingRoles
+import com.android.feature.letter.domain.usecase.GetLetterApprovalsUseCase
+import com.android.feature.letter.domain.usecase.outgoing.GetOutgoingRolesUseCase
+import com.android.feature.letter.domain.usecase.outgoing.GetOutgoingTasksUseCase
 import com.android.feature.letter.domain.usecase.disposition.GetDispositionRolesUseCase
 import com.android.feature.letter.domain.usecase.disposition.GetDispositionsUseCase
 import com.android.feature.letter.domain.usecase.disposition.GetPendingLettersUseCase
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +26,9 @@ class DispositionInboxViewModel(
     private val getRoles: GetDispositionRolesUseCase,
     private val getDispositions: GetDispositionsUseCase,
     private val getPendingLetters: GetPendingLettersUseCase,
+    private val getOutgoingRoles: GetOutgoingRolesUseCase,
+    private val getOutgoingTasks: GetOutgoingTasksUseCase,
+    private val getLetterApprovals: GetLetterApprovalsUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DispositionInboxUiState())
@@ -36,9 +46,26 @@ class DispositionInboxViewModel(
     fun loadRoles() {
         _uiState.update { it.copy(isLoadingRoles = true, rolesError = null) }
         viewModelScope.launch {
-            when (val result = getRoles()) {
+            // Independent reads. Only the disposition roles are fatal: without the outgoing roles or the
+            // approvals probe the screen is the disposition inbox it was before, minus those tabs.
+            val (result, outgoing, probe) = coroutineScope {
+                val rolesCall = async { getRoles() }
+                val outgoingCall = async { getOutgoingRoles() }
+                val probeCall = async { getLetterApprovals(1) }
+                Triple(rolesCall.await(), outgoingCall.await(), probeCall.await())
+            }
+            when (result) {
                 is Resource.Success -> {
-                    _uiState.update { it.copy(isLoadingRoles = false, roles = result.data) }
+                    val outgoingRoles: OutgoingRoles? = (outgoing as? Resource.Success)?.data
+                    val probeTotal = (probe as? Resource.Success)?.data?.total ?: 0
+                    _uiState.update {
+                        it.copy(
+                            isLoadingRoles = false,
+                            roles = result.data,
+                            outgoingRoles = outgoingRoles,
+                            requestsVisible = it.requestsVisible || probeTotal > 0,
+                        )
+                    }
                     loadFirstPage(InboxTab.HELD)
                 }
                 else -> _uiState.update {
@@ -85,9 +112,15 @@ class DispositionInboxViewModel(
         loadFirstPage(current, refreshing = _uiState.value.current.rows.isNotEmpty())
     }
 
-    fun onRowClick(incomingLetterId: String) {
-        if (incomingLetterId.isBlank()) return
-        send(DispositionInboxEffect.NavigateToDetail(incomingLetterId))
+    fun onRowClick(target: InboxTarget) {
+        when (target) {
+            is InboxTarget.Disposition ->
+                if (target.incomingLetterId.isNotBlank()) send(DispositionInboxEffect.NavigateToDetail(target.incomingLetterId))
+            is InboxTarget.Outgoing ->
+                if (target.outgoingLetterId.isNotBlank()) send(DispositionInboxEffect.NavigateToOutgoing(target.outgoingLetterId))
+            is InboxTarget.Request ->
+                if (target.letterId.isNotBlank()) send(DispositionInboxEffect.NavigateToRequest(target.letterId))
+        }
     }
 
     fun navigateBack() = send(DispositionInboxEffect.NavigateBack)
@@ -105,7 +138,7 @@ class DispositionInboxViewModel(
                 is Resource.Success -> {
                     val data = result.data ?: DispositionPage(emptyList(), page, 0, false)
                     updateTab(tab) { old ->
-                        val rows = if (page == 1) data.items else (old.rows + data.items).distinctBy { it.letterId }
+                        val rows = if (page == 1) data.items else (old.rows + data.items).distinctBy { it.target }
                         old.copy(
                             rows = rows,
                             page = data.page,
@@ -137,6 +170,18 @@ class DispositionInboxViewModel(
     }
 
     private suspend fun request(tab: InboxTab, page: Int): Resource<DispositionPage<InboxRow>> {
+        when (tab) {
+            InboxTab.REVIEW -> return outgoingTasks(OutgoingLetterStatus.AWAITING_REVIEW, page)
+            InboxTab.APPROVAL -> return outgoingTasks(OutgoingLetterStatus.AWAITING_APPROVAL, page)
+            InboxTab.REQUESTS -> return when (val result = getLetterApprovals(page)) {
+                // A request without an id can be neither opened nor keyed in the list, so it is left out as outgoing rows are.
+                is Resource.Success -> Resource.Success(
+                    result.data.mapPage { it.toRequestRow() }.let { page -> page.copy(items = page.items.filter { row -> (row.target as? InboxTarget.Request)?.letterId?.isNotBlank() == true }) },
+                )
+                else -> Resource.Error(result.message ?: "Gagal memuat pengajuan")
+            }
+            else -> Unit
+        }
         val view = tab.view
         if (view == null) {
             return when (val result = getPendingLetters(page)) {
@@ -149,6 +194,14 @@ class DispositionInboxViewModel(
             is Resource.Success -> Resource.Success(result.data.mapPage { it.toRow() })
             else -> Resource.Error(result.message ?: "Gagal memuat disposisi")
         }
+    }
+
+    private suspend fun outgoingTasks(
+        status: OutgoingLetterStatus,
+        page: Int,
+    ): Resource<DispositionPage<InboxRow>> = when (val result = getOutgoingTasks(status, page)) {
+        is Resource.Success -> Resource.Success(result.data.mapPage { it.toRow() })
+        else -> Resource.Error(result.message ?: "Gagal memuat draf surat")
     }
 
     private fun <T, R> DispositionPage<T>?.mapPage(transform: (T) -> R): DispositionPage<R> =

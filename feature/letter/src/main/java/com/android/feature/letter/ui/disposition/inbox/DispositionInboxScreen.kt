@@ -38,6 +38,10 @@ fun DispositionInboxScreen(
                 DispositionInboxEffect.NavigateBack -> navController.popBackStack()
                 is DispositionInboxEffect.NavigateToDetail ->
                     navController.navigate(LetterRoutes.dispositionDetail(effect.incomingLetterId))
+                is DispositionInboxEffect.NavigateToOutgoing ->
+                    navController.navigate(LetterRoutes.outgoingDetail(effect.outgoingLetterId))
+                is DispositionInboxEffect.NavigateToRequest ->
+                    navController.navigate(LetterRoutes.detail(effect.letterId))
                 is DispositionInboxEffect.ShowToast ->
                     ToastManager.showToast(effect.message, if (effect.isError) ToastType.ERROR else ToastType.SUCCESS)
             }

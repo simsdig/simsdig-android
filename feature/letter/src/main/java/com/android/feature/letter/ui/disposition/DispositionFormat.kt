@@ -33,6 +33,23 @@ internal object DispositionFormat {
         return runCatching { stampFormat.format(Instant.parse(iso).atZone(zone)) }.getOrDefault(day(iso))
     }
 
+    private val timeFormat = DateTimeFormatter.ofPattern("HH.mm", indonesia)
+    private val shortDayFormat = DateTimeFormatter.ofPattern("d MMM", indonesia)
+
+    /** "Hari ini 14.09", "Kemarin", "23 Nov", or the full day when the year differs. */
+    fun relative(iso: String?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String {
+        if (iso.isNullOrBlank()) return "-"
+        val moment = runCatching { Instant.parse(iso).atZone(zone) }.getOrNull() ?: return day(iso)
+        val today = now.atZone(zone).toLocalDate()
+        val date = moment.toLocalDate()
+        return when {
+            date == today -> "Hari ini ${timeFormat.format(moment)}"
+            date == today.minusDays(1) -> "Kemarin"
+            date.year == today.year -> shortDayFormat.format(date)
+            else -> dayFormat.format(date)
+        }
+    }
+
     private fun nameOf(person: Person?): String = person?.name ?: "Akun dihapus"
 
     private fun recipientText(event: DispositionEvent): String {

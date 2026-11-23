@@ -2,6 +2,15 @@ package com.android.feature.letter.ui.disposition.inbox
 
 import com.android.core.common.Resource
 import com.android.feature.letter.FakeDispositionRepository
+import com.android.feature.letter.FakeLetterRepository
+import com.android.feature.letter.FakeOutgoingLetterRepository
+import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
+import com.android.feature.letter.domain.usecase.GetLetterApprovalsUseCase
+import com.android.feature.letter.domain.usecase.outgoing.GetOutgoingRolesUseCase
+import com.android.feature.letter.domain.usecase.outgoing.GetOutgoingTasksUseCase
+import com.android.feature.letter.letter
+import com.android.feature.letter.outgoingItem
+import com.android.feature.letter.outgoingRoles
 import com.android.feature.letter.dispositionItem
 import com.android.feature.letter.domain.model.disposition.DispositionListView
 import com.android.feature.letter.domain.model.disposition.DispositionPage
@@ -32,6 +41,8 @@ class DispositionInboxViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeDispositionRepository()
+    private val outgoing = FakeOutgoingLetterRepository().apply { rolesAnswer = { Resource.Error("offline") } }
+    private val letters = FakeLetterRepository().apply { approvalsAnswer = { Resource.Error("offline") } }
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -43,6 +54,9 @@ class DispositionInboxViewModelTest {
         getRoles = GetDispositionRolesUseCase(repository),
         getDispositions = GetDispositionsUseCase(repository),
         getPendingLetters = GetPendingLettersUseCase(repository),
+        getOutgoingRoles = GetOutgoingRolesUseCase(outgoing),
+        getOutgoingTasks = GetOutgoingTasksUseCase(outgoing),
+        getLetterApprovals = GetLetterApprovalsUseCase(letters),
     )
 
     private fun page(vararg ids: String, number: Int = 1, hasMore: Boolean = false) = Resource.Success(
@@ -173,7 +187,7 @@ class DispositionInboxViewModelTest {
         advanceUntilIdle()
         val effects = record(vm.effect)
 
-        vm.onRowClick("")
+        vm.onRowClick(InboxTarget.Disposition(""))
         advanceUntilIdle()
 
         assertTrue(effects.isEmpty())
@@ -238,5 +252,194 @@ class DispositionInboxViewModelTest {
         advanceUntilIdle()
         assertEquals(before + 2, repository.listCalls.size)
         assertNotNull(vm.uiState.value.tabStates[InboxTab.HELD])
+    }
+
+    // ---- SG-497: draft and request tabs ----
+
+    private fun approvals(total: Int, vararg ids: String, number: Int = 1, hasMore: Boolean = false) = Resource.Success(
+        DispositionPage(ids.map { letter(id = it, subject = "Pengajuan $it").copy(applicantName = "Fauzan", typeName = "Berkelakuan Baik") }, number, total, hasMore),
+    )
+
+    @Test
+    fun `without outgoing roles or approvals there are no new tabs`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(listOf(InboxTab.HELD, InboxTab.INVOLVED), vm.uiState.value.tabs)
+        assertFalse(vm.uiState.value.requestsVisible)
+    }
+
+    @Test
+    fun `the coordinator sees Pemeriksaan Draf only`() = runTest(dispatcher) {
+        outgoing.rolesAnswer = { Resource.Success(outgoingRoles(coordinator = true)) }
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(listOf(InboxTab.HELD, InboxTab.INVOLVED, InboxTab.REVIEW), vm.uiState.value.tabs)
+    }
+
+    @Test
+    fun `the principal sees Persetujuan Draf and Pengajuan even when the probe is empty`() = runTest(dispatcher) {
+        outgoing.rolesAnswer = { Resource.Success(outgoingRoles(principal = true)) }
+        letters.approvalsAnswer = { Resource.Success(DispositionPage(emptyList(), 1, 0, false)) }
+        repository.rolesAnswer = { Resource.Success(roles(principal = true)) }
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(InboxTab.HELD, InboxTab.INVOLVED, InboxTab.PENDING, InboxTab.APPROVAL, InboxTab.REQUESTS),
+            vm.uiState.value.tabs,
+        )
+    }
+
+    @Test
+    fun `an approver with something waiting sees Pengajuan, one with nothing does not`() = runTest(dispatcher) {
+        letters.approvalsAnswer = { approvals(1, "r-1") }
+        assertTrue(InboxTab.REQUESTS in viewModel().also { advanceUntilIdle() }.uiState.value.tabs)
+
+        letters.approvalsAnswer = { Resource.Success(DispositionPage(emptyList(), 1, 0, false)) }
+        assertFalse(InboxTab.REQUESTS in viewModel().also { advanceUntilIdle() }.uiState.value.tabs)
+    }
+
+    @Test
+    fun `Pengajuan stays once seen, even when a later probe finds nothing`() = runTest(dispatcher) {
+        letters.approvalsAnswer = { approvals(1, "r-1") }
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.requestsVisible)
+
+        letters.approvalsAnswer = { Resource.Success(DispositionPage(emptyList(), 1, 0, false)) }
+        vm.loadRoles()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.requestsVisible)
+        assertTrue(InboxTab.REQUESTS in vm.uiState.value.tabs)
+    }
+
+    @Test
+    fun `failing outgoing roles and a failing probe only hide the new tabs`() = runTest(dispatcher) {
+        outgoing.rolesAnswer = { Resource.Error("500") }
+        letters.approvalsAnswer = { Resource.Error("500") }
+        repository.listAnswer = { _, _, _ -> page("1") }
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertNull(state.rolesError)
+        assertNull(state.outgoingRoles)
+        assertEquals(listOf(InboxTab.HELD, InboxTab.INVOLVED), state.tabs)
+        assertEquals(1, state.current.rows.size)
+    }
+
+    @Test
+    fun `Pemeriksaan Draf lists the drafts awaiting review as outgoing rows`() = runTest(dispatcher) {
+        outgoing.rolesAnswer = { Resource.Success(outgoingRoles(coordinator = true)) }
+        outgoing.tasksAnswer = { _, p -> Resource.Success(DispositionPage(listOf(outgoingItem(id = "ol-7", subject = "Undangan")), p, 1, false)) }
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.onTabSelected(InboxTab.REVIEW)
+        advanceUntilIdle()
+
+        assertEquals(listOf(OutgoingLetterStatus.AWAITING_REVIEW to 1), outgoing.taskCalls)
+        val row = vm.uiState.value.current.rows.single()
+        assertEquals(InboxTarget.Outgoing("ol-7"), row.target)
+        assertEquals("Undangan", row.subject)
+        assertEquals("Kepada: Orang tua siswa", row.sender)
+        assertEquals("Menunggu pemeriksaan", row.chip?.label)
+        assertTrue(row.details.contains("Surat Undangan"))
+    }
+
+    @Test
+    fun `Persetujuan Draf asks for the drafts awaiting approval`() = runTest(dispatcher) {
+        outgoing.rolesAnswer = { Resource.Success(outgoingRoles(principal = true)) }
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.onTabSelected(InboxTab.APPROVAL)
+        advanceUntilIdle()
+
+        assertEquals(listOf(OutgoingLetterStatus.AWAITING_APPROVAL to 1), outgoing.taskCalls)
+    }
+
+    @Test
+    fun `Pengajuan rows target the request, and the next page loads on demand`() = runTest(dispatcher) {
+        // The first call is the probe, which is also page 1.
+        letters.approvalsAnswer = { approvals(3, "r-1", "r-2", number = 1, hasMore = true) }
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.onTabSelected(InboxTab.REQUESTS)
+        advanceUntilIdle()
+
+        val rows = vm.uiState.value.current.rows
+        assertEquals(listOf(InboxTarget.Request("r-1"), InboxTarget.Request("r-2")), rows.map { it.target })
+        assertEquals("Fauzan", rows[0].sender)
+        assertEquals("Pengajuan r-1", rows[0].subject)
+        assertTrue(rows[0].details.contains("Berkelakuan Baik"))
+
+        letters.approvalsAnswer = { approvals(3, "r-3", number = 2, hasMore = false) }
+        vm.onLoadMore()
+        advanceUntilIdle()
+
+        assertEquals(listOf("r-1", "r-2", "r-3"), vm.uiState.value.current.rows.map { it.letterId })
+        assertEquals(listOf(1, 1, 2), letters.approvalCalls)
+    }
+
+    @Test
+    fun `a request without an id is left out of Pengajuan, so no two rows share a key`() = runTest(dispatcher) {
+        letters.approvalsAnswer = { approvals(3, "", " ", "r-1") }
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.onTabSelected(InboxTab.REQUESTS)
+        advanceUntilIdle()
+
+        assertEquals(listOf(InboxTarget.Request("r-1")), vm.uiState.value.current.rows.map { it.target })
+    }
+
+    @Test
+    fun `a row routes to the screen of its own entity`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        val effects = record(vm.effect)
+
+        vm.onRowClick(InboxTarget.Disposition("il-1"))
+        vm.onRowClick(InboxTarget.Outgoing("ol-1"))
+        vm.onRowClick(InboxTarget.Request("r-1"))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf<DispositionInboxEffect>(
+                DispositionInboxEffect.NavigateToDetail("il-1"),
+                DispositionInboxEffect.NavigateToOutgoing("ol-1"),
+                DispositionInboxEffect.NavigateToRequest("r-1"),
+            ),
+            effects.toList(),
+        )
+    }
+
+    @Test
+    fun `a blank id never navigates, whichever entity it belongs to`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+        val effects = record(vm.effect)
+
+        vm.onRowClick(InboxTarget.Outgoing(""))
+        vm.onRowClick(InboxTarget.Request(" "))
+        advanceUntilIdle()
+
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test
+    fun `a tab only the new roles allow cannot be selected without them`() = runTest(dispatcher) {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.onTabSelected(InboxTab.REVIEW)
+        vm.onTabSelected(InboxTab.REQUESTS)
+        advanceUntilIdle()
+
+        assertEquals(InboxTab.HELD, vm.uiState.value.selected)
+        assertTrue(outgoing.taskCalls.isEmpty())
     }
 }

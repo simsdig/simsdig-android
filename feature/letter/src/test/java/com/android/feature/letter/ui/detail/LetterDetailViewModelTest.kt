@@ -4,6 +4,9 @@ import com.android.core.common.Resource
 import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
 import com.android.feature.letter.FakeLetterRepository
+import com.android.feature.letter.domain.model.LetterRequestCan
+import com.android.feature.letter.domain.model.RequestDecision
+import com.android.feature.letter.domain.usecase.DecideLetterRequestUseCase
 import com.android.feature.letter.domain.usecase.DeleteLetterUseCase
 import com.android.feature.letter.domain.usecase.GetLetterDetailUseCase
 import com.android.feature.letter.letterDetail
@@ -57,6 +60,7 @@ class LetterDetailViewModelTest {
         getLetterDetailUseCase = GetLetterDetailUseCase(repository),
         deleteLetterUseCase = DeleteLetterUseCase(repository),
         sessionRepository = session,
+        decideLetterRequestUseCase = DecideLetterRequestUseCase(repository),
     )
 
     private fun grant(vararg permissions: String) {
@@ -273,5 +277,130 @@ class LetterDetailViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(LetterDetailEffect.NavigateToRevise("letter-1")), effects)
+    }
+
+    // ---- SG-497: the approver's answer ----
+
+    private fun approverDetail(approve: Boolean = true, decline: Boolean = true) =
+        letterDetail().copy(can = LetterRequestCan(approve = approve, decline = decline))
+
+    private fun loadedAsApprover(approve: Boolean = true, decline: Boolean = true): LetterDetailViewModel {
+        repository.detailAnswer = { Resource.Success(approverDetail(approve, decline)) }
+        return viewModel().also {
+            it.loadDetail("letter-1")
+            dispatcher.scheduler.advanceUntilIdle()
+        }
+    }
+
+    @Test
+    fun `the decision actions follow can approve and can decline`() = runTest {
+        val vm = loadedAsApprover(approve = true, decline = false)
+
+        assertTrue(vm.uiState.value.canApprove)
+        assertFalse(vm.uiState.value.canDecline)
+        assertTrue(vm.uiState.value.hasDecisionActions)
+
+        vm.onDecisionClick(RequestDecisionKind.DECLINE)
+        assertNull("a decline the letter does not offer never opens", vm.uiState.value.decisionSheet)
+        vm.onDecisionClick(RequestDecisionKind.APPROVE)
+        assertEquals(RequestDecisionKind.APPROVE, vm.uiState.value.decisionSheet)
+    }
+
+    @Test
+    fun `a letter with no can block offers no decision`() = runTest {
+        val vm = viewModel()
+        vm.loadDetail("letter-1")
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.hasDecisionActions)
+        vm.onDecisionClick(RequestDecisionKind.APPROVE)
+        assertNull(vm.uiState.value.decisionSheet)
+    }
+
+    @Test
+    fun `an approval with a blank note is sent with no note, then reloads and marks changed`() = runTest {
+        val vm = loadedAsApprover()
+        val effects = record(vm.effect)
+        vm.onDecisionClick(RequestDecisionKind.APPROVE)
+
+        vm.decide("   ")
+        advanceUntilIdle()
+
+        assertEquals(listOf("letter-1" to RequestDecision.Approve(null)), repository.decisions)
+        assertEquals(2, repository.detailCalls.size)
+        assertTrue(vm.uiState.value.changed)
+        assertNull(vm.uiState.value.decisionSheet)
+        assertFalse(vm.uiState.value.isDeciding)
+        assertEquals(listOf<LetterDetailEffect>(LetterDetailEffect.ShowSuccess("Pengajuan disetujui")), effects.toList())
+    }
+
+    @Test
+    fun `an approval note is trimmed`() = runTest {
+        val vm = loadedAsApprover()
+        vm.onDecisionClick(RequestDecisionKind.APPROVE)
+
+        vm.decide(" Silakan ")
+        advanceUntilIdle()
+
+        assertEquals(RequestDecision.Approve("Silakan"), repository.decisions.single().second)
+    }
+
+    @Test
+    fun `a decline needs a note, and a blank one never reaches the repository`() = runTest {
+        val vm = loadedAsApprover()
+        val effects = record(vm.effect)
+        vm.onDecisionClick(RequestDecisionKind.DECLINE)
+
+        vm.decide("  ")
+        advanceUntilIdle()
+
+        assertTrue(repository.decisions.isEmpty())
+        assertEquals(listOf<LetterDetailEffect>(LetterDetailEffect.ShowToast("Catatan wajib diisi")), effects.toList())
+        assertEquals(RequestDecisionKind.DECLINE, vm.uiState.value.decisionSheet)
+        assertFalse(vm.uiState.value.changed)
+    }
+
+    @Test
+    fun `a decline with a note is sent`() = runTest {
+        val vm = loadedAsApprover()
+        vm.onDecisionClick(RequestDecisionKind.DECLINE)
+
+        vm.decide("Poin pelanggaran masih tinggi")
+        advanceUntilIdle()
+
+        assertEquals(RequestDecision.Decline("Poin pelanggaran masih tinggi"), repository.decisions.single().second)
+        assertTrue(vm.uiState.value.changed)
+    }
+
+    @Test
+    fun `an error toasts, keeps the sheet and does not mark changed or reload`() = runTest {
+        val vm = loadedAsApprover()
+        val effects = record(vm.effect)
+        repository.decideAnswer = { Resource.Error("Pengajuan ini tidak sedang menunggu persetujuan") }
+        vm.onDecisionClick(RequestDecisionKind.APPROVE)
+
+        vm.decide("")
+        advanceUntilIdle()
+
+        assertEquals(1, repository.detailCalls.size)
+        assertFalse(vm.uiState.value.changed)
+        assertFalse(vm.uiState.value.isDeciding)
+        assertEquals(RequestDecisionKind.APPROVE, vm.uiState.value.decisionSheet)
+        assertEquals(
+            listOf<LetterDetailEffect>(LetterDetailEffect.ShowToast("Pengajuan ini tidak sedang menunggu persetujuan")),
+            effects.toList(),
+        )
+    }
+
+    @Test
+    fun `a note over the limit is not sent, and deciding with no sheet open does nothing`() = runTest {
+        val vm = loadedAsApprover()
+
+        vm.decide("catatan")
+        vm.onDecisionClick(RequestDecisionKind.APPROVE)
+        vm.decide("x".repeat(REQUEST_NOTE_MAX_LENGTH + 1))
+        advanceUntilIdle()
+
+        assertTrue(repository.decisions.isEmpty())
     }
 }

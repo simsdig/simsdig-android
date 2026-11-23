@@ -235,7 +235,49 @@ class PushRouteResolverTest {
         assertNull(resolver.resolve(message(PushNotificationType.UNKNOWN, "post-1")))
     }
 
+    @Test
+    fun `every outgoing letter notice opens the draft it names`() = runTest {
+        OUTGOING_TYPES.forEach { type ->
+            assertEquals("letter/outgoing/ol-3", resolver.resolve(message(type, "ol-3")))
+        }
+    }
+
+    @Test
+    fun `every request approval notice opens that request through the letter detail`() = runTest {
+        REQUEST_TYPES.forEach { type ->
+            assertEquals(Screen.LetterDetail.createRoute("letter-5"), resolver.resolve(message(type, "letter-5")))
+        }
+    }
+
+    @Test
+    fun `an outgoing or request notice with a blank id has nowhere to go`() = runTest {
+        (OUTGOING_TYPES + REQUEST_TYPES).forEach { type ->
+            listOf("", "   ").forEach { entityId ->
+                assertNull("$type with \"$entityId\"", resolver.resolve(message(type, entityId)))
+            }
+        }
+    }
+
     private companion object {
+        val OUTGOING_TYPES = listOf(
+            PushNotificationType.OUTGOING_LETTER_REVIEW_REQUESTED,
+            PushNotificationType.OUTGOING_LETTER_RETURNED,
+            PushNotificationType.OUTGOING_LETTER_APPROVAL_REQUESTED,
+            PushNotificationType.OUTGOING_LETTER_APPROVED,
+            PushNotificationType.OUTGOING_LETTER_REJECTED,
+            PushNotificationType.OUTGOING_LETTER_COMPLETED,
+            PushNotificationType.OUTGOING_LETTER_SHARED,
+            PushNotificationType.OUTGOING_LETTER_CANCELLED,
+        )
+
+        val REQUEST_TYPES = listOf(
+            PushNotificationType.LETTER_APPROVAL_REQUESTED,
+            PushNotificationType.LETTER_REQUEST_APPROVED,
+            PushNotificationType.LETTER_SCHEDULED,
+            PushNotificationType.LETTER_FILED_ON_BEHALF,
+            PushNotificationType.LETTER_CLOSED,
+        )
+
         val DISPOSITION_TYPES = listOf(
             PushNotificationType.DISPOSITION_RECEIVED,
             PushNotificationType.DISPOSITION_REASSIGNED,

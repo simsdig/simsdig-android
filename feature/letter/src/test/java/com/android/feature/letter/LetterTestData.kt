@@ -30,6 +30,8 @@ import com.android.feature.letter.domain.model.LetterAttachment
 import com.android.feature.letter.domain.model.LetterDetail
 import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
+import com.android.feature.letter.domain.model.RequestDecision
+import com.android.feature.letter.domain.model.disposition.DispositionPage
 import com.android.feature.letter.domain.model.UserInfo
 import com.android.feature.letter.ui.components.DropdownOption
 import com.android.feature.letter.domain.repository.LetterRepository
@@ -303,6 +305,11 @@ class FakeLetterRepository : LetterRepository {
     var createAnswer: () -> Resource<Letter> = { Resource.Success(letter()) }
     var updateAnswer: () -> Resource<Letter> = { Resource.Success(letter()) }
     var deleteAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
+    val approvalCalls = mutableListOf<Int>()
+    val decisions = mutableListOf<Pair<String, RequestDecision>>()
+    var approvalsAnswer: () -> Resource<DispositionPage<Letter>> =
+        { Resource.Success(DispositionPage(emptyList(), 1, 0, false)) }
+    var decideAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
 
     /**
      * When set, a detail read stops before answering until the deferred completes — the difference
@@ -342,6 +349,16 @@ class FakeLetterRepository : LetterRepository {
     override suspend fun deleteLetter(letterId: String): Resource<Unit> {
         deleted += letterId
         return deleteAnswer()
+    }
+
+    override suspend fun getApprovals(page: Int): Resource<DispositionPage<Letter>> {
+        approvalCalls += page
+        return approvalsAnswer()
+    }
+
+    override suspend fun decideRequest(letterId: String, decision: RequestDecision): Resource<Unit> {
+        decisions += letterId to decision
+        return decideAnswer()
     }
 }
 

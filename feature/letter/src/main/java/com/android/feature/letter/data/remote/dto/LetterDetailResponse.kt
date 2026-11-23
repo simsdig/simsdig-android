@@ -1,5 +1,6 @@
 package com.android.feature.letter.data.remote.dto
 
+import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 
 data class LetterDetailResponse(
@@ -101,7 +102,76 @@ data class ResultDetail(
 	val endDate: String? = null,
 
 	@field:SerializedName("isPrinted")
-	val isPrinted: Boolean? = null
+	val isPrinted: Boolean? = null,
+
+	@field:SerializedName("can")
+	val can: LetterRequestCanDto? = null,
+
+	@field:SerializedName("approvalStatus")
+	val approvalStatus: String? = null,
+
+	@field:SerializedName("approver")
+	val approver: ActorDetail? = null,
+
+	@field:SerializedName("type")
+	val type: LetterRequestTypeDto? = null,
+
+	@field:SerializedName("fieldValues")
+	val fieldValues: JsonObject? = null,
+
+	@field:SerializedName("applicantProfile")
+	val applicantProfile: ApplicantProfileDto? = null
+)
+
+data class LetterRequestCanDto(
+
+	@field:SerializedName("approve")
+	val approve: Boolean? = null,
+
+	@field:SerializedName("decline")
+	val decline: Boolean? = null
+)
+
+data class LetterFieldDefinitionDto(
+
+	@field:SerializedName("key")
+	val key: String? = null,
+
+	@field:SerializedName("label")
+	val label: String? = null,
+
+	@field:SerializedName("type")
+	val type: String? = null
+)
+
+data class LetterRequestTypeDto(
+
+	@field:SerializedName("id")
+	val id: String? = null,
+
+	@field:SerializedName("name")
+	val name: String? = null,
+
+	@field:SerializedName("fields")
+	val fields: List<LetterFieldDefinitionDto?>? = null
+)
+
+data class ApplicantProfileDto(
+
+	@field:SerializedName("nisn")
+	val nisn: String? = null,
+
+	@field:SerializedName("className")
+	val className: String? = null,
+
+	@field:SerializedName("studentStatus")
+	val studentStatus: String? = null,
+
+	@field:SerializedName("graduationYear")
+	val graduationYear: Int? = null,
+
+	@field:SerializedName("violationPoints")
+	val violationPoints: Int? = null
 )
 
 data class HistoryDetailItem(

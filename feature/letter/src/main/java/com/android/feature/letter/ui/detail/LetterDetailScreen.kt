@@ -3,6 +3,7 @@ package com.android.feature.letter.ui.detail
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,6 +16,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.core.designsystem.components.toast.ErrorToast
+import com.android.core.designsystem.components.toast.ToastManager
+import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.letter.navigation.LetterRoutes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -30,6 +33,9 @@ fun LetterDetailScreen(
 
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
+    // Tell the inbox below to reload only when a decision actually went through.
+    BackHandler(enabled = uiState.changed) { viewModel.navigateBack() }
+
     LaunchedEffect(key1 = Unit) {
         val letterId = navController.currentBackStackEntry?.arguments?.getString("letterId")
         if (letterId != null) {
@@ -41,12 +47,18 @@ fun LetterDetailScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is LetterDetailEffect.NavigateBack -> {
+                    if (viewModel.uiState.value.changed) {
+                        navController.previousBackStackEntry?.savedStateHandle
+                            ?.set(LetterRoutes.DISPOSITION_CHANGED_KEY, true)
+                    }
                     navController.previousBackStackEntry?.savedStateHandle?.set("refresh", true)
                     navController.popBackStack()
                 }
                 is LetterDetailEffect.ShowToast -> {
                     toastMessage = effect.message
                 }
+                is LetterDetailEffect.ShowSuccess ->
+                    ToastManager.showToast(effect.message, ToastType.SUCCESS)
                 is LetterDetailEffect.NavigateToRevise -> {
                     navController.navigate(LetterRoutes.revise(effect.id))
                 }
@@ -76,7 +88,10 @@ fun LetterDetailScreen(
             onNavigateToRevise = viewModel::navigateToRevise,
             onRequestDelete = viewModel::requestDelete,
             onDismissDelete = viewModel::dismissDeleteDialog,
-            onConfirmDelete = viewModel::confirmDelete
+            onConfirmDelete = viewModel::confirmDelete,
+            onDecisionClick = viewModel::onDecisionClick,
+            onDismissDecision = viewModel::onDismissDecision,
+            onSubmitDecision = viewModel::decide
         )
 
         ErrorToast(
