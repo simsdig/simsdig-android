@@ -1,7 +1,10 @@
 package com.android.feature.letter.di
 
+import com.android.feature.letter.data.remote.DispositionApiService
 import com.android.feature.letter.data.remote.LetterApiService
+import com.android.feature.letter.data.repository.DispositionRepositoryImpl
 import com.android.feature.letter.data.repository.LetterRepositoryImpl
+import com.android.feature.letter.domain.repository.DispositionRepository
 import com.android.feature.letter.domain.repository.LetterRepository
 import com.android.feature.letter.domain.usecase.CreateLetterUseCase
 import com.android.feature.letter.domain.usecase.DeleteLetterUseCase
@@ -10,8 +13,23 @@ import com.android.feature.letter.domain.usecase.GetLetterDetailUseCase
 import com.android.feature.letter.domain.usecase.GetListrecipientsUseCase
 import com.android.feature.letter.domain.usecase.GetUserLettersUseCase
 import com.android.feature.letter.domain.usecase.UpdateLetterUseCase
+import com.android.feature.letter.domain.usecase.disposition.CloseDispositionUseCase
+import com.android.feature.letter.domain.usecase.disposition.CommentDispositionUseCase
+import com.android.feature.letter.domain.usecase.disposition.DisposeLetterUseCase
+import com.android.feature.letter.domain.usecase.disposition.ForwardDispositionUseCase
+import com.android.feature.letter.domain.usecase.disposition.GetDispositionRolesUseCase
+import com.android.feature.letter.domain.usecase.disposition.GetDispositionsUseCase
+import com.android.feature.letter.domain.usecase.disposition.GetIncomingLetterUseCase
+import com.android.feature.letter.domain.usecase.disposition.GetLetterDispositionUseCase
+import com.android.feature.letter.domain.usecase.disposition.GetPendingLettersUseCase
+import com.android.feature.letter.domain.usecase.disposition.GetRecipientOptionsUseCase
 import com.android.feature.letter.ui.create.LetterCreateViewModel
 import com.android.feature.letter.ui.detail.LetterDetailViewModel
+import com.android.feature.letter.ui.disposition.close.DispositionCloseViewModel
+import com.android.feature.letter.ui.disposition.detail.DispositionDetailViewModel
+import com.android.feature.letter.ui.disposition.dispose.DispositionDisposeViewModel
+import com.android.feature.letter.ui.disposition.forward.DispositionForwardViewModel
+import com.android.feature.letter.ui.disposition.inbox.DispositionInboxViewModel
 import com.android.feature.letter.ui.list.LetterListViewModel
 import com.android.feature.letter.ui.revise.LetterReviseViewModel
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -32,6 +50,21 @@ val letterModule = module {
     factory { UpdateLetterUseCase(get()) }
     factory { DeleteLetterUseCase(get()) }
 
+    single { get<Retrofit>(qualifier = named("retrofit")).create(DispositionApiService::class.java) }
+
+    single<DispositionRepository> { DispositionRepositoryImpl(apiService = get()) }
+
+    factory { CloseDispositionUseCase(get()) }
+    factory { CommentDispositionUseCase(get()) }
+    factory { DisposeLetterUseCase(get()) }
+    factory { ForwardDispositionUseCase(get()) }
+    factory { GetDispositionRolesUseCase(get()) }
+    factory { GetDispositionsUseCase(get()) }
+    factory { GetIncomingLetterUseCase(get()) }
+    factory { GetLetterDispositionUseCase(get()) }
+    factory { GetPendingLettersUseCase(get()) }
+    factory { GetRecipientOptionsUseCase(get()) }
+
     viewModel { LetterListViewModel(get(), get(), get()) }
     viewModel { LetterDetailViewModel(get(), get(), get()) }
     viewModel {
@@ -39,5 +72,13 @@ val letterModule = module {
     }
     viewModel {
         LetterReviseViewModel(get(), get(), get(), get(), get(named("uploadOkHttpClient")))
+    }
+
+    viewModel { DispositionInboxViewModel(get(), get(), get()) }
+    viewModel { DispositionDetailViewModel(get(), get(), get(), get()) }
+    viewModel { DispositionDisposeViewModel(get(), get(), get(), get(), get()) }
+    viewModel { DispositionForwardViewModel(get(), get(), get(), get()) }
+    viewModel {
+        DispositionCloseViewModel(get(), get(), get(), get(), get(), get(), get(named("uploadOkHttpClient")))
     }
 }

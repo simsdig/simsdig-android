@@ -2,6 +2,12 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Name : 2.9.0
+
+- SG-495 Staff can act on an incoming letter's disposition from the phone: a Disposisi inbox shows what they hold, what they took part in and, for the principal and the TAS coordinator, what awaits disposition or runs late. They can forward it to one person under the principal's deadline, close it as Dibalas, Ditugaskan, Dilaksanakan with a scanned proof photo, or Diarsip, answer TU's questions, and a disposition notification opens the letter it is about
+
+========================================================
+
 Version Name : 2.8.0
 
 Release 2.8.0 — carrying SG-348, SG-435, SG-486, SG-515 and SG-516. Production had 2.7.0 (258).

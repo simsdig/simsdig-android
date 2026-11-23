@@ -88,6 +88,24 @@ class PushPayloadTest {
         assertEquals(PushNotificationType.ATTENDANCE_PUNCH_REMINDER, message.type)
     }
 
+    /** SG-495: Core's seven disposition notices parse as themselves, so their tap is not lost as UNKNOWN. */
+    @Test
+    fun `the disposition types parse as themselves`() {
+        listOf(
+            "DISPOSITION_RECEIVED",
+            "DISPOSITION_REASSIGNED",
+            "DISPOSITION_DEADLINE_CHANGED",
+            "DISPOSITION_OVERDUE",
+            "DISPOSITION_REPLY_REQUESTED",
+            "DISPOSITION_REPLY_REMINDER",
+            "DISPOSITION_COMMENTED",
+        ).forEach { raw ->
+            val message = PushPayload.fromData(payload(type = raw))!!
+
+            assertEquals(raw, message.type.name)
+        }
+    }
+
     /** SG-205: the three holiday types parse as themselves, and their `entityId` is a school date. */
     @Test
     fun `the three holiday types parse as themselves, carrying the date as entityId`() {

@@ -38,6 +38,15 @@ enum class PushNotificationType {
     HOLIDAY_CHANGED,
     HOLIDAY_CANCELLED,
 
+    /** The disposition types (SG-489): `entityId` is the IncomingLetter id, whose disposition the tap opens (SG-495). */
+    DISPOSITION_RECEIVED,
+    DISPOSITION_REASSIGNED,
+    DISPOSITION_DEADLINE_CHANGED,
+    DISPOSITION_OVERDUE,
+    DISPOSITION_REPLY_REQUESTED,
+    DISPOSITION_REPLY_REMINDER,
+    DISPOSITION_COMMENTED,
+
     UNKNOWN;
 
     /** True for the holiday types, whose tap still works without an `entityId` (Kalender opens on today, SG-205). */

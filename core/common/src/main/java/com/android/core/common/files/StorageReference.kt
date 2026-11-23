@@ -2,7 +2,22 @@ package com.android.core.common.files
 
 object StorageReference {
 
-    private val PRIVATE_FOLDERS = listOf("letters", "submissions", "alumni/ijazah", "attendance", "temp")
+    // Mirrors Core's PRIVATE_FOLDERS (src/shared/utils/storage.ts): a folder missing here is fetched from the
+    // CDN, which answers 403 for a private object, so the preview stays blank (SG-495).
+    private val PRIVATE_FOLDERS = listOf(
+        "letters",
+        "submissions",
+        "alumni/ijazah",
+        "attendance",
+        "violations",
+        "incoming-letters",
+        "dispositions",
+        "outgoing-letters",
+        "outgoing-letter-drafts",
+        "data-requests",
+        "data-request-forms",
+        "temp",
+    )
 
     const val DOWNLOAD_ROUTE_PREFIX = "api/files/"
 

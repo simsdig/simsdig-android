@@ -10,6 +10,7 @@ import com.android.feature.calendar.navigation.CalendarRoutes
 import com.android.feature.cbt.domain.model.Exam
 import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
 import com.android.feature.cbt.navigation.CbtRoutes
+import com.android.feature.letter.navigation.LetterRoutes
 import com.android.feature.lms.navigation.LmsRoutes
 
 /**
@@ -59,6 +60,15 @@ class PushRouteResolver(
             PushNotificationType.HOLIDAY_CHANGED,
             PushNotificationType.HOLIDAY_CANCELLED,
             -> CalendarRoutes.calendar(CalendarRoutes.parseDate(entityId))
+
+            PushNotificationType.DISPOSITION_RECEIVED,
+            PushNotificationType.DISPOSITION_REASSIGNED,
+            PushNotificationType.DISPOSITION_DEADLINE_CHANGED,
+            PushNotificationType.DISPOSITION_OVERDUE,
+            PushNotificationType.DISPOSITION_REPLY_REQUESTED,
+            PushNotificationType.DISPOSITION_REPLY_REMINDER,
+            PushNotificationType.DISPOSITION_COMMENTED,
+            -> entityId.keyedRoute(LetterRoutes::dispositionDetail)
 
             PushNotificationType.UNKNOWN -> null
         }

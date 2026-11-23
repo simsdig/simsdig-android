@@ -40,6 +40,9 @@ dependencies {
     // Networking — reuse the shared Retrofit/OkHttp/Gson via Koin qualifiers (no :data / :core:network dep)
     implementation(libs.bundles.retrofit)
 
+    // Scan proof pages for a disposition
+    implementation(libs.mlkit.document.scanner)
+
     // Koin
     implementation(libs.bundles.koin)
 
