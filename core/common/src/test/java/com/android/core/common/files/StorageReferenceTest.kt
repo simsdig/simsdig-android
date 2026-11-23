@@ -66,6 +66,26 @@ class StorageReferenceTest {
     }
 
     @Test
+    fun `every E-Surat folder Core keeps private is private here too`() {
+        listOf(
+            "violations",
+            "incoming-letters",
+            "dispositions",
+            "outgoing-letters",
+            "outgoing-letter-drafts",
+            "data-requests",
+            "data-request-forms",
+        ).forEach { folder ->
+            assertTrue(folder, StorageReference.isPrivate("core/$folder/user1.ab12/scan.jpg"))
+        }
+    }
+
+    @Test
+    fun `a folder that only ends like a private one stays public`() {
+        assertFalse(StorageReference.isPrivate("core/posts/incoming-letters-banner/cover.jpg"))
+    }
+
+    @Test
     fun `multi-segment tenant prefix does not hide the private folder`() {
         assertTrue(StorageReference.isPrivate("core/dev/letters/1712-ab12/surat.pdf"))
     }

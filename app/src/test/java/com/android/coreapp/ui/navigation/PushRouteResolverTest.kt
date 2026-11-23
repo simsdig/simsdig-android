@@ -64,6 +64,16 @@ class PushRouteResolverTest {
     }
 
     @Test
+    fun `every disposition notice opens the disposition of the incoming letter it names`() = runTest {
+        DISPOSITION_TYPES.forEach { type ->
+            assertEquals(
+                "letter/dispositions/incoming-9",
+                resolver.resolve(message(type, "incoming-9")),
+            )
+        }
+    }
+
+    @Test
     fun `a booking verdict opens the booking list, the only booking surface there is`() = runTest {
         assertEquals(
             Screen.RoomBookingList.route,
@@ -199,7 +209,7 @@ class PushRouteResolverTest {
             PushNotificationType.ASSIGNMENT_RESULT_RELEASED,
             PushNotificationType.ASSIGNMENT_GRADED,
             PushNotificationType.ACHIEVEMENT_SUBMITTED,
-        ).forEach { type ->
+        ).plus(DISPOSITION_TYPES).forEach { type ->
             listOf("", "   ").forEach { entityId ->
                 assertNull("$type with \"$entityId\"", resolver.resolve(message(type, entityId)))
             }
@@ -223,5 +233,17 @@ class PushRouteResolverTest {
     @Test
     fun `a type this build does not know has nowhere to go, and says so instead of guessing`() = runTest {
         assertNull(resolver.resolve(message(PushNotificationType.UNKNOWN, "post-1")))
+    }
+
+    private companion object {
+        val DISPOSITION_TYPES = listOf(
+            PushNotificationType.DISPOSITION_RECEIVED,
+            PushNotificationType.DISPOSITION_REASSIGNED,
+            PushNotificationType.DISPOSITION_DEADLINE_CHANGED,
+            PushNotificationType.DISPOSITION_OVERDUE,
+            PushNotificationType.DISPOSITION_REPLY_REQUESTED,
+            PushNotificationType.DISPOSITION_REPLY_REMINDER,
+            PushNotificationType.DISPOSITION_COMMENTED,
+        )
     }
 }

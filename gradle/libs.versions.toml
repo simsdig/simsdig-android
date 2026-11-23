@@ -63,6 +63,8 @@ playIntegrity = "1.4.0"
 # Camera & QR scanning (lesson attendance scan)
 camerax = "1.6.1"
 mlkitBarcodeScanning = "17.3.0"
+# Document scanner for the disposition proof photos (SG-495)
+mlkitDocumentScanner = "16.0.0"
 
 # Networking
 pdfViewerFragment = "1.0.0-alpha12"
@@ -189,6 +191,7 @@ androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", 
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkitBarcodeScanning" }
+mlkit-document-scanner = { group = "com.google.android.gms", name = "play-services-mlkit-document-scanner", version.ref = "mlkitDocumentScanner" }
 
 # ===============================
 # Coroutines

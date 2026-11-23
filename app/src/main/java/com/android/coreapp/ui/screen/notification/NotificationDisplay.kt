@@ -60,6 +60,17 @@ fun notificationDisplay(type: PushNotificationType): NotificationDisplay = when 
     PushNotificationType.HOLIDAY_CANCELLED ->
         NotificationDisplay(R.drawable.ic_calendar_blank_fill_24, Warning)
 
+    PushNotificationType.DISPOSITION_RECEIVED,
+    PushNotificationType.DISPOSITION_COMMENTED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Info)
+    PushNotificationType.DISPOSITION_REASSIGNED,
+    PushNotificationType.DISPOSITION_DEADLINE_CHANGED,
+    PushNotificationType.DISPOSITION_REPLY_REQUESTED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Warning)
+    PushNotificationType.DISPOSITION_OVERDUE,
+    PushNotificationType.DISPOSITION_REPLY_REMINDER ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Error)
+
     PushNotificationType.UNKNOWN ->
         NotificationDisplay(R.drawable.ic_notification, TextSecondaryLight)
 }
