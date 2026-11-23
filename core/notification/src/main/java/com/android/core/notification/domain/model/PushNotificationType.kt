@@ -47,6 +47,23 @@ enum class PushNotificationType {
     DISPOSITION_REPLY_REMINDER,
     DISPOSITION_COMMENTED,
 
+    /** The outgoing letter types (SG-490, SG-497): `entityId` is the OutgoingLetter id, whose detail the tap opens. */
+    OUTGOING_LETTER_REVIEW_REQUESTED,
+    OUTGOING_LETTER_RETURNED,
+    OUTGOING_LETTER_APPROVAL_REQUESTED,
+    OUTGOING_LETTER_APPROVED,
+    OUTGOING_LETTER_REJECTED,
+    OUTGOING_LETTER_COMPLETED,
+    OUTGOING_LETTER_SHARED,
+    OUTGOING_LETTER_CANCELLED,
+
+    /** The request-approval types (SG-491): `entityId` is the Letter id, whose detail the tap opens. */
+    LETTER_APPROVAL_REQUESTED,
+    LETTER_REQUEST_APPROVED,
+    LETTER_SCHEDULED,
+    LETTER_FILED_ON_BEHALF,
+    LETTER_CLOSED,
+
     UNKNOWN;
 
     /** True for the holiday types, whose tap still works without an `entityId` (Kalender opens on today, SG-205). */

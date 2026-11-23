@@ -27,6 +27,11 @@ class PushRouteResolver(
             PushNotificationType.LETTER_APPROVED,
             PushNotificationType.LETTER_REJECTED,
             PushNotificationType.LETTER_REVISION,
+            PushNotificationType.LETTER_APPROVAL_REQUESTED,
+            PushNotificationType.LETTER_REQUEST_APPROVED,
+            PushNotificationType.LETTER_SCHEDULED,
+            PushNotificationType.LETTER_FILED_ON_BEHALF,
+            PushNotificationType.LETTER_CLOSED,
             -> entityId.keyedRoute(Screen.LetterDetail::createRoute)
 
             PushNotificationType.ROOM_BOOKING_APPROVED,
@@ -69,6 +74,16 @@ class PushRouteResolver(
             PushNotificationType.DISPOSITION_REPLY_REMINDER,
             PushNotificationType.DISPOSITION_COMMENTED,
             -> entityId.keyedRoute(LetterRoutes::dispositionDetail)
+
+            PushNotificationType.OUTGOING_LETTER_REVIEW_REQUESTED,
+            PushNotificationType.OUTGOING_LETTER_RETURNED,
+            PushNotificationType.OUTGOING_LETTER_APPROVAL_REQUESTED,
+            PushNotificationType.OUTGOING_LETTER_APPROVED,
+            PushNotificationType.OUTGOING_LETTER_REJECTED,
+            PushNotificationType.OUTGOING_LETTER_COMPLETED,
+            PushNotificationType.OUTGOING_LETTER_SHARED,
+            PushNotificationType.OUTGOING_LETTER_CANCELLED,
+            -> entityId.keyedRoute(LetterRoutes::outgoingDetail)
 
             PushNotificationType.UNKNOWN -> null
         }

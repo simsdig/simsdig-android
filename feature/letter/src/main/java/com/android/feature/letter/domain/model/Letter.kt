@@ -13,5 +13,8 @@ data class Letter(
     val createdAt: String? = null,
     val updatedAt: String? = null,
     val status: String? = null,
-    val reviewer: String? = null
+    val reviewer: String? = null,
+    val applicantName: String? = null,
+    /** The name of the letter type a request was filed under (SG-491); null on a letter of the older contract. */
+    val typeName: String? = null
 )

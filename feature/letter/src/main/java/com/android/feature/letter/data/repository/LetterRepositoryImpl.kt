@@ -11,8 +11,11 @@ import com.android.feature.letter.domain.model.LetterActions
 import com.android.feature.letter.domain.model.LetterDetail
 import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
+import com.android.feature.letter.domain.model.RequestDecision
+import com.android.feature.letter.domain.model.disposition.DispositionPage
 import com.android.feature.letter.domain.repository.LetterRepository
 import retrofit2.HttpException
+import kotlin.coroutines.cancellation.CancellationException
 import java.io.IOException
 
 // The picker asks the server for every query (SG-457), so one page is enough: typing narrows it.
@@ -220,6 +223,72 @@ class LetterRepositoryImpl(
         } catch (e: Exception) {
             Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
+    }
+
+    override suspend fun getApprovals(page: Int): Resource<DispositionPage<Letter>> {
+        return try {
+            val response = apiService.getApprovals(page = page)
+
+            if (!response.isSuccessful) {
+                return failure(response.code(), response.errorBody()?.string())
+            }
+
+            val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
+
+            if (body.success != true) {
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR, isRefused = true)
+            }
+
+            Resource.Success(LetterMapper.toApprovalsPage(body, page))
+        } catch (e: IOException) {
+            Resource.Error(ErrorMessages.CONNECTION_ERROR, isOffline = true)
+        } catch (e: HttpException) {
+            Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun decideRequest(letterId: String, decision: RequestDecision): Resource<Unit> {
+        return try {
+            val response = apiService.decideRequest(letterId, LetterMapper.toRequest(decision))
+
+            if (!response.isSuccessful) {
+                return failure(response.code(), response.errorBody()?.string())
+            }
+
+            val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
+
+            if (body.success != true) {
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR, isRefused = true)
+            }
+
+            invalidateCache()
+            Resource.Success(Unit)
+        } catch (e: IOException) {
+            Resource.Error(ErrorMessages.CONNECTION_ERROR, isOffline = true)
+        } catch (e: HttpException) {
+            Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
+    }
+
+    private fun <T> failure(httpCode: Int, raw: String?): Resource.Error<T> {
+        val envelope = ApiErrorEnvelope.parse(raw)
+        // The server's own text wins; the table only fills in when it sent none.
+        val fallback = LetterMessages.forCode(envelope.code) ?: ErrorMessages.httpError(httpCode)
+        return Resource.Error(
+            message = envelope.displayMessage(fallback),
+            isUnauthorized = httpCode == 401,
+            fieldErrors = envelope.toFieldErrors(),
+            isRefused = ApiErrorEnvelope.isRefusal(httpCode, raw),
+            code = envelope.code,
+        )
     }
 
     private fun invalidateCache() {

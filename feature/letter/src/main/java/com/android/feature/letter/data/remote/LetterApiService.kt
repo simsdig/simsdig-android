@@ -3,6 +3,7 @@ package com.android.feature.letter.data.remote
 import com.android.feature.letter.data.remote.dto.LetterActionRequest
 import com.android.feature.letter.data.remote.dto.LetterDetailResponse
 import com.android.feature.letter.data.remote.dto.LetterRequest
+import com.android.feature.letter.data.remote.dto.LetterRequestDecisionRequest
 import com.android.feature.letter.data.remote.dto.LetterResponse
 import com.android.feature.letter.data.remote.dto.LettersResponse
 import com.android.feature.letter.data.remote.dto.ListRecipientsResponse
@@ -48,6 +49,19 @@ interface LetterApiService {
     suspend fun updateLetter(
         @Path("letterId") letterId: String,
         @Body request: LetterActionRequest
+    ): Response<LetterResponse>
+
+    @GET("api/letters/approvals")
+    suspend fun getApprovals(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = DISPOSITION_PAGE_LIMIT
+    ): Response<LettersResponse>
+
+    // Same endpoint as updateLetter, with the body an approver sends (APPROVE_REQUEST / REJECT_REQUEST).
+    @POST("api/letters/{letterId}/actions")
+    suspend fun decideRequest(
+        @Path("letterId") letterId: String,
+        @Body request: LetterRequestDecisionRequest
     ): Response<LetterResponse>
 
     // 204 No Content: `body()` is null on success, check `isSuccessful` instead.

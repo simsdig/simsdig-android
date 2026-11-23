@@ -24,6 +24,17 @@ class DispositionFormatTest {
     ) = DispositionEvent("e", kind, actor, recipient, previous, position, instruction, null, deadline, result, "2026-11-23T01:00:00.000Z")
 
     @Test
+    fun `a relative date reads as today, yesterday, a short day or a full day`() {
+        val zone = ZoneId.of("Asia/Jakarta")
+        val now = java.time.Instant.parse("2026-11-23T08:00:00Z")
+        assertEquals("Hari ini 14.09", DispositionFormat.relative("2026-11-23T07:09:00Z", now, zone))
+        assertEquals("Kemarin", DispositionFormat.relative("2026-11-22T03:00:00Z", now, zone))
+        assertEquals("10 Nov", DispositionFormat.relative("2026-11-10T03:00:00Z", now, zone))
+        assertEquals("10 Nov 2025", DispositionFormat.relative("2025-11-10T03:00:00Z", now, zone))
+        assertEquals("-", DispositionFormat.relative(null, now, zone))
+    }
+
+    @Test
     fun `a day reads in Indonesian and a date-time keeps its date`() {
         assertEquals("25 Nov 2026", DispositionFormat.day("2026-11-25"))
         assertEquals("25 Nov 2026", DispositionFormat.day("2026-11-25T23:30:00.000Z"))

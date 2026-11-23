@@ -71,6 +71,29 @@ fun notificationDisplay(type: PushNotificationType): NotificationDisplay = when 
     PushNotificationType.DISPOSITION_REPLY_REMINDER ->
         NotificationDisplay(R.drawable.ic_file_text_fill_24, Error)
 
+    PushNotificationType.OUTGOING_LETTER_REVIEW_REQUESTED,
+    PushNotificationType.OUTGOING_LETTER_APPROVAL_REQUESTED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Info)
+    PushNotificationType.OUTGOING_LETTER_APPROVED,
+    PushNotificationType.OUTGOING_LETTER_COMPLETED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Success)
+    PushNotificationType.OUTGOING_LETTER_RETURNED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Warning)
+    PushNotificationType.OUTGOING_LETTER_REJECTED,
+    PushNotificationType.OUTGOING_LETTER_CANCELLED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Error)
+    PushNotificationType.OUTGOING_LETTER_SHARED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Info)
+
+    PushNotificationType.LETTER_APPROVAL_REQUESTED ->
+        NotificationDisplay(R.drawable.ic_envelope_simple_fill_24, Info)
+    PushNotificationType.LETTER_REQUEST_APPROVED ->
+        NotificationDisplay(R.drawable.ic_envelope_simple_fill_24, Success)
+    PushNotificationType.LETTER_SCHEDULED,
+    PushNotificationType.LETTER_FILED_ON_BEHALF,
+    PushNotificationType.LETTER_CLOSED ->
+        NotificationDisplay(R.drawable.ic_envelope_simple_fill_24, Info)
+
     PushNotificationType.UNKNOWN ->
         NotificationDisplay(R.drawable.ic_notification, TextSecondaryLight)
 }

@@ -5,8 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
+import com.android.feature.letter.domain.model.RequestDecision
+import com.android.feature.letter.domain.usecase.DecideLetterRequestUseCase
 import com.android.feature.letter.domain.usecase.DeleteLetterUseCase
 import com.android.feature.letter.domain.usecase.GetLetterDetailUseCase
+import com.android.feature.letter.ui.components.NOTE_REQUIRED_MESSAGE
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,13 +20,14 @@ import kotlinx.coroutines.launch
 class LetterDetailViewModel(
     private val getLetterDetailUseCase: GetLetterDetailUseCase,
     private val deleteLetterUseCase: DeleteLetterUseCase,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    private val decideLetterRequestUseCase: DecideLetterRequestUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LetterDetailUiState())
     val uiState = _uiState.asStateFlow()
 
-    private val _effect = Channel<LetterDetailEffect>()
+    private val _effect = Channel<LetterDetailEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
     private var currentLetterId: String? = null
@@ -52,6 +56,53 @@ class LetterDetailViewModel(
     fun navigateBack() = sendEffect(LetterDetailEffect.NavigateBack)
 
     fun navigateToRevise(id: String) = sendEffect(LetterDetailEffect.NavigateToRevise(id))
+
+    /** Opens the note sheet, but only for an answer the letter's `can` offers. */
+    fun onDecisionClick(kind: RequestDecisionKind) {
+        val state = _uiState.value
+        if (state.isDeciding) return
+        val allowed = if (kind == RequestDecisionKind.APPROVE) state.canApprove else state.canDecline
+        if (!allowed) return
+        _uiState.update { it.copy(decisionSheet = kind) }
+    }
+
+    fun onDismissDecision() {
+        if (_uiState.value.isDeciding) return
+        _uiState.update { it.copy(decisionSheet = null) }
+    }
+
+    /** Sends the open sheet's answer. A blank note on a rejection never reaches the server. */
+    fun decide(note: String) {
+        val state = _uiState.value
+        val kind = state.decisionSheet ?: return
+        val letterId = currentLetterId ?: return
+        if (state.isDeciding) return
+        val trimmed = note.trim()
+        if (kind.noteRequired && trimmed.isEmpty()) {
+            sendEffect(LetterDetailEffect.ShowToast(NOTE_REQUIRED_MESSAGE))
+            return
+        }
+        if (trimmed.length > REQUEST_NOTE_MAX_LENGTH) return
+        val decision = when (kind) {
+            RequestDecisionKind.APPROVE -> RequestDecision.Approve(trimmed.ifEmpty { null })
+            RequestDecisionKind.DECLINE -> RequestDecision.Decline(trimmed)
+        }
+
+        _uiState.update { it.copy(isDeciding = true) }
+        viewModelScope.launch {
+            when (val result = decideLetterRequestUseCase(letterId, decision)) {
+                is Resource.Success -> {
+                    _uiState.update { it.copy(isDeciding = false, decisionSheet = null, changed = true) }
+                    sendEffect(LetterDetailEffect.ShowSuccess(kind.successMessage))
+                    getDetailLetter(letterId, isRefresh = true)
+                }
+                else -> {
+                    _uiState.update { it.copy(isDeciding = false) }
+                    sendEffect(LetterDetailEffect.ShowToast(result.message ?: "Gagal memproses pengajuan"))
+                }
+            }
+        }
+    }
 
     fun requestDelete() {
         _uiState.update { it.copy(isDeleteDialogVisible = true) }
@@ -108,7 +159,7 @@ class LetterDetailViewModel(
 
     private fun sendEffect(effect: LetterDetailEffect) {
         viewModelScope.launch {
-            _effect.trySend(effect)
+            _effect.send(effect)
         }
     }
 }

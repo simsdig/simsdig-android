@@ -42,7 +42,9 @@ fun LetterInfoCard(
     status: LetterStatus,
     approvalDate: String?,
     letterResult: String?,
-    formatDate: (String?) -> String
+    formatDate: (String?) -> String,
+    // A request filed under a letter type (SG-491) is named by its type, not by the older kind.
+    typeLabel: String? = null
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -141,7 +143,7 @@ fun LetterInfoCard(
                         )
                     }
                     Text(
-                        text = getLetterTypeLabel(letterType),
+                        text = typeLabel ?: getLetterTypeLabel(letterType),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = Primary,

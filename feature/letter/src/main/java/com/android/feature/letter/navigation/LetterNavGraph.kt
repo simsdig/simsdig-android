@@ -11,6 +11,7 @@ import com.android.feature.letter.ui.disposition.dispose.DispositionDisposeScree
 import com.android.feature.letter.ui.disposition.forward.DispositionForwardScreen
 import com.android.feature.letter.ui.disposition.inbox.DispositionInboxScreen
 import com.android.feature.letter.ui.list.LetterListScreen
+import com.android.feature.letter.ui.outgoing.detail.OutgoingLetterDetailScreen
 import com.android.feature.letter.ui.revise.LetterReviseScreen
 
 fun NavGraphBuilder.letterNavGraph(navController: NavController) {
@@ -36,6 +37,10 @@ fun NavGraphBuilder.letterNavGraph(navController: NavController) {
 
     composable(route = LetterRoutes.DISPOSITION_DETAIL) { entry ->
         DispositionDetailScreen(navController = navController, backStackEntry = entry)
+    }
+
+    composable(route = LetterRoutes.OUTGOING_DETAIL) {
+        OutgoingLetterDetailScreen(navController = navController)
     }
 
     composable(route = LetterRoutes.DISPOSITION_DISPOSE) {
