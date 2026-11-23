@@ -18,6 +18,7 @@ import com.android.feature.letter.domain.model.outgoing.OutgoingRoles
 import com.android.feature.letter.domain.model.outgoing.OutgoingSource
 import com.android.feature.letter.domain.model.outgoing.OutgoingVersion
 import com.android.feature.letter.domain.model.outgoing.ReviewAction
+import com.android.feature.letter.domain.model.outgoing.SharedDocument
 import com.android.feature.letter.domain.model.outgoing.VersionReason
 import com.android.feature.letter.domain.repository.OutgoingLetterRepository
 import com.google.gson.reflect.TypeToken
@@ -101,7 +102,7 @@ const val LETTER_REQUEST_DETAIL_JSON = """
     "reason": "Untuk melamar beasiswa",
     "letterType": "GOOD_CONDUCT",
     "status": "PENDING",
-    "approvalStatus": "AWAITING_APPROVAL",
+    "approvalStatus": "PENDING",
     "beginDate": null,
     "endDate": null,
     "createdAt": "2026-11-23T01:00:00.000Z",
@@ -245,7 +246,21 @@ class FakeOutgoingLetterRepository : OutgoingLetterRepository {
         { _, page -> Resource.Success(DispositionPage(emptyList(), page, 0, false)) }
     val taskCalls = mutableListOf<Pair<OutgoingLetterStatus, Int>>()
 
+    var sharedAnswer: (Int) -> Resource<DispositionPage<SharedDocument>> =
+        { page -> Resource.Success(DispositionPage(emptyList(), page, 0, false)) }
+    val sharedCalls = mutableListOf<Int>()
+
+    /** When set, a shared read waits for it after reading its answer. */
+    var sharedGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
+
     override suspend fun getRoles() = rolesAnswer()
+
+    override suspend fun getSharedLetters(page: Int): Resource<DispositionPage<SharedDocument>> {
+        sharedCalls += page
+        val answer = sharedAnswer(page)
+        sharedGate?.await()
+        return answer
+    }
 
     override suspend fun getTasks(status: OutgoingLetterStatus, page: Int): Resource<DispositionPage<OutgoingLetterListItem>> {
         taskCalls += status to page
@@ -267,3 +282,6 @@ class FakeOutgoingLetterRepository : OutgoingLetterRepository {
         return decideAnswer()
     }
 }
+
+fun outgoingSharedEnvelope(json: String = OUTGOING_SHARED_JSON): DispositionEnvelope<List<OutgoingLetterDto?>> =
+    outgoingListEnvelope(json)

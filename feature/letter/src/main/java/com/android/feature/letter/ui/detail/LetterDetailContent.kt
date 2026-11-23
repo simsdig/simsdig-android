@@ -58,7 +58,7 @@ import com.android.feature.letter.ui.components.LetterHistoryTimeline
 import com.android.feature.letter.ui.components.LetterInfoCard
 import com.android.feature.letter.ui.components.LetterPeopleCard
 import com.android.feature.letter.ui.components.LetterRecipientsCard
-import com.android.feature.letter.ui.components.LetterStatus
+import com.android.feature.letter.ui.components.SignedLetterCard
 import com.android.feature.letter.ui.components.LetterTimePeriodCard
 import com.android.feature.letter.domain.model.LetterType
 import com.android.core.designsystem.theme.BackgroundDefaultLight
@@ -160,6 +160,9 @@ fun LetterDetailContent(
                     LetterDetailView(
                         letter = uiState.letter,
                         requestAnswers = uiState.requestAnswers,
+                        steps = uiState.steps,
+                        returnedNotice = uiState.returnedNotice,
+                        canRevise = uiState.canRevise,
                         onNavigateToRevise = onNavigateToRevise
                     )
                 }
@@ -256,9 +259,12 @@ private fun DeleteLetterDialog(
 private fun LetterDetailView(
     letter: LetterDetail,
     requestAnswers: List<Pair<String, String>>,
+    steps: List<RequestStep>,
+    returnedNotice: ReturnedNotice?,
+    canRevise: Boolean,
     onNavigateToRevise: (String) -> Unit
 ) {
-    val status = remember(letter.status) { mapStatus(letter.status) }
+    val stage = letter.stage
     val letterType = remember(letter.letterType) { mapLetterType(letter.letterType) }
 
     Column(
@@ -273,12 +279,36 @@ private fun LetterDetailView(
             subject = letter.subject ?: "Tanpa Subjek",
             letterNumber = letter.letterNumber ?: "-",
             letterType = letterType,
-            status = status,
+            stage = stage,
             approvalDate = letter.letterDate,
-            letterResult = letter.letterResult,
             formatDate = ::formatDate,
             typeLabel = letter.typeName
         )
+
+        RequestStepperCard(steps)
+
+        returnedNotice?.let { notice ->
+            ReturnedCard(
+                notice = notice,
+                title = stage.label,
+                onFix = if (canRevise) ({ letter.id?.let(onNavigateToRevise) }) else null,
+            )
+        }
+
+        letter.appointment?.let { AppointmentCard(it) }
+
+        letter.letterResult?.takeIf { it.isNotBlank() }?.let { key ->
+            SignedLetterCard(
+                title = "Surat",
+                fileKey = key,
+                validity = letter.validity,
+                detail = listOfNotNull(
+                    letter.letterNumber?.takeIf { it.isNotBlank() },
+                    letter.letterDate?.takeIf { it.isNotBlank() }?.let(::formatDate)
+                ).joinToString(" \u00b7 "),
+                invalidNote = INVALID_LETTER_NOTE
+            )
+        }
 
         letter.applicantProfile?.let { ApplicantProfileCard(it, letter.applicant?.name) }
 
@@ -307,7 +337,8 @@ private fun LetterDetailView(
 
         LetterDetailsCard(
             reason = letter.reason,
-            attachments = letter.attachments ?: emptyList()
+            attachments = letter.attachments ?: emptyList(),
+            attachmentLabel = letter::attachmentLabel
         )
 
         if (!letter.recipients.isNullOrEmpty()) {
@@ -320,17 +351,8 @@ private fun LetterDetailView(
         if (!letter.history.isNullOrEmpty()) {
             LetterHistoryTimeline(
                 history = letter.history!!,
-                mapStatus = ::mapStatus,
-                formatTimestamp = ::formatTimestamp
-            )
-        }
-
-        if (status == LetterStatus.REVISION && letter.id != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            ButtonCustom(
-                text = "Perbaiki Surat",
-                onClick = { onNavigateToRevise(letter.id!!) },
-                modifier = Modifier.fillMaxWidth()
+                formatTimestamp = ::formatTimestamp,
+                fulfillment = letter.fulfillment,
             )
         }
 

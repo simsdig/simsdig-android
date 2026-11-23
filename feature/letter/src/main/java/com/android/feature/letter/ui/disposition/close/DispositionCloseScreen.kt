@@ -1,10 +1,6 @@
 package com.android.feature.letter.ui.disposition.close
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,21 +11,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.android.core.common.files.PickedFile
 import com.android.core.common.files.readPickedFile
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.letter.navigation.LetterRoutes
-import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
-import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
+import com.android.feature.letter.ui.upload.MAX_READ_BYTES
+import com.android.feature.letter.ui.upload.rememberDocumentScanner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.androidx.compose.koinViewModel
-
-// Larger than the upload ceiling on purpose: a photo is read whole, then shrunk to 2 MiB.
-private const val MAX_READ_BYTES = 25L * 1024 * 1024
 
 private val PROOF_MIME_TYPES = arrayOf("application/pdf", "image/jpeg", "image/png")
 
@@ -58,16 +49,10 @@ fun DispositionCloseScreen(
         }
     }
 
-    val scanLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (result.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
-        val pages = GmsDocumentScanningResult.fromActivityResultIntent(result.data)?.pages.orEmpty()
-        pages.forEachIndexed { index, page ->
-            scope.launch(Dispatchers.IO) {
-                val picked = context.contentResolver.readPickedFile(page.imageUri, MAX_READ_BYTES)
-                withContext(Dispatchers.Main) { viewModel.onFilePicked(picked.asScannedPage(index)) }
-            }
-        }
-    }
+    val scan = rememberDocumentScanner(
+        onPages = { pages -> pages.forEach(viewModel::onFilePicked) },
+        onError = { message -> scope.launch { ToastManager.showToast(message, ToastType.ERROR) } },
+    )
 
     val pickLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { uri ->
@@ -92,22 +77,7 @@ fun DispositionCloseScreen(
             onAssigneeDismiss = viewModel.assigneePicker::dismiss,
             onAssigneeToggle = viewModel::onAssigneeToggle,
             onAssigneeRemove = viewModel::onAssigneeRemove,
-            onScan = {
-                val activity = context.findActivity()
-                if (activity == null || remainingSlots <= 0) return@DispositionCloseActions
-                val options = GmsDocumentScannerOptions.Builder()
-                    .setGalleryImportAllowed(true)
-                    .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
-                    .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-                    .setPageLimit(remainingSlots)
-                    .build()
-                GmsDocumentScanning.getClient(options)
-                    .getStartScanIntent(activity)
-                    .addOnSuccessListener { sender -> scanLauncher.launch(IntentSenderRequest.Builder(sender).build()) }
-                    .addOnFailureListener {
-                        scope.launch { ToastManager.showToast("Pemindai dokumen tidak bisa dibuka", ToastType.ERROR) }
-                    }
-            },
+            onScan = { if (remainingSlots > 0) scan(remainingSlots) },
             onPickFile = { pickLauncher.launch(PROOF_MIME_TYPES) },
             onProofRemove = viewModel::onProofRemove,
             onSubmit = viewModel::submit,
@@ -115,17 +85,4 @@ fun DispositionCloseScreen(
     }
 
     DispositionCloseContent(uiState = uiState, assigneePicker = assigneePicker, actions = actions)
-}
-
-// The scanner hands over a content URI that may have no display name or type; every page needs both.
-private fun PickedFile.asScannedPage(index: Int): PickedFile {
-    if (this !is PickedFile.Read || (!name.isNullOrBlank() && !mimeType.isNullOrBlank())) return this
-    val pageName = name?.takeIf { it.isNotBlank() } ?: "scan-${System.currentTimeMillis()}-${index + 1}.jpg"
-    return PickedFile.Read(pageName, mimeType?.takeIf { it.isNotBlank() } ?: "image/jpeg", bytes)
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }

@@ -120,7 +120,22 @@ data class ResultDetail(
 	val fieldValues: JsonObject? = null,
 
 	@field:SerializedName("applicantProfile")
-	val applicantProfile: ApplicantProfileDto? = null
+	val applicantProfile: ApplicantProfileDto? = null,
+
+	@field:SerializedName("appointment")
+	val appointment: LetterAppointmentDto? = null,
+
+	@field:SerializedName("fulfillment")
+	val fulfillment: String? = null,
+
+	@field:SerializedName("validity")
+	val validity: String? = null,
+
+	@field:SerializedName("startTime")
+	val startTime: String? = null,
+
+	@field:SerializedName("endTime")
+	val endTime: String? = null
 )
 
 data class LetterRequestCanDto(
@@ -130,30 +145,6 @@ data class LetterRequestCanDto(
 
 	@field:SerializedName("decline")
 	val decline: Boolean? = null
-)
-
-data class LetterFieldDefinitionDto(
-
-	@field:SerializedName("key")
-	val key: String? = null,
-
-	@field:SerializedName("label")
-	val label: String? = null,
-
-	@field:SerializedName("type")
-	val type: String? = null
-)
-
-data class LetterRequestTypeDto(
-
-	@field:SerializedName("id")
-	val id: String? = null,
-
-	@field:SerializedName("name")
-	val name: String? = null,
-
-	@field:SerializedName("fields")
-	val fields: List<LetterFieldDefinitionDto?>? = null
 )
 
 data class ApplicantProfileDto(
@@ -192,5 +183,14 @@ data class HistoryDetailItem(
 	val status: String? = null,
 
 	@field:SerializedName("timestamp")
-	val timestamp: String? = null
+	val timestamp: String? = null,
+
+	@field:SerializedName("kind")
+	val kind: String? = null,
+
+	@field:SerializedName("items")
+	val items: List<RevisionItemDto?>? = null,
+
+	@field:SerializedName("appointment")
+	val appointment: LetterAppointmentDto? = null
 )

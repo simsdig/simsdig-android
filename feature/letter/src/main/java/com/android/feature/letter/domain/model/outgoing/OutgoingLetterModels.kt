@@ -2,6 +2,7 @@ package com.android.feature.letter.domain.model.outgoing
 
 import com.android.feature.letter.domain.model.disposition.DispositionFile
 import com.android.feature.letter.domain.model.disposition.Person
+import com.android.feature.letter.domain.model.request.LetterValidity
 
 data class OutgoingRoles(
     val tu: Boolean,
@@ -29,6 +30,8 @@ data class OutgoingLetterListItem(
     val completedAt: String?,
     val createdAt: String,
     val updatedAt: String,
+    /** Whether the signed letter still holds; null when its type has no validity rule. */
+    val validity: LetterValidity? = null,
 )
 
 data class OutgoingVersion(

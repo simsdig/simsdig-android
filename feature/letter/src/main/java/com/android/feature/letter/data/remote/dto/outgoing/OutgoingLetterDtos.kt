@@ -66,6 +66,8 @@ data class OutgoingLetterDto(
     @field:SerializedName("dispositionId") val dispositionId: String? = null,
     @field:SerializedName("letterId") val letterId: String? = null,
     @field:SerializedName("completedAt") val completedAt: String? = null,
+    // VALID or INVALID on a completed letter; null for any other.
+    @field:SerializedName("validity") val validity: String? = null,
     @field:SerializedName("createdAt") val createdAt: String? = null,
     @field:SerializedName("updatedAt") val updatedAt: String? = null,
     @field:SerializedName("body") val body: String? = null,

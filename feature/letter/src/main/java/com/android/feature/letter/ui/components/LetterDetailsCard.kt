@@ -39,7 +39,9 @@ import com.android.feature.letter.domain.model.LetterAttachment
 @Composable
 fun LetterDetailsCard(
     reason: String?,
-    attachments: List<LetterAttachment>
+    attachments: List<LetterAttachment>,
+    // Names the upload requirement a file answers; the caller knows the type, this card does not.
+    attachmentLabel: (LetterAttachment) -> String = { "Lampiran" }
 ) {
     var showPreview by remember { mutableStateOf(false) }
     var previewUrl by remember { mutableStateOf("") }
@@ -115,15 +117,24 @@ fun LetterDetailsCard(
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         attachments.forEach { attachment ->
-                            AttachmentItem(
-                                fileName = attachment.key,
-                                url = attachment.key,
-                                onPreview = {
-                                    previewUrl = attachment.key
-                                    previewFileName = attachment.key
-                                    showPreview = true
-                                }
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(
+                                    text = attachmentLabel(attachment),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = TextPrimaryLight,
+                                    fontFamily = CustomFontFamily
+                                )
+                                AttachmentItem(
+                                    fileName = attachment.key,
+                                    url = attachment.key,
+                                    onPreview = {
+                                        previewUrl = attachment.key
+                                        previewFileName = attachment.key
+                                        showPreview = true
+                                    }
+                                )
+                            }
                         }
                     }
                 }

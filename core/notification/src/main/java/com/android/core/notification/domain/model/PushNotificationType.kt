@@ -64,6 +64,10 @@ enum class PushNotificationType {
     LETTER_FILED_ON_BEHALF,
     LETTER_CLOSED,
 
+    /** An attendance excused by an approved letter, and an approved early-leave request (SG-499): `entityId` is the Letter id. */
+    LETTER_ATTENDANCE_EXCUSED,
+    LETTER_EARLY_LEAVE_APPROVED,
+
     UNKNOWN;
 
     /** True for the holiday types, whose tap still works without an `entityId` (Kalender opens on today, SG-205). */

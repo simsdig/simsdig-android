@@ -1,25 +1,14 @@
 package com.android.feature.letter.ui.detail
 
 import com.android.feature.letter.domain.model.LetterType
-import com.android.feature.letter.ui.components.LetterStatus
+import com.android.feature.letter.domain.model.request.Appointment
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.text.SimpleDateFormat
 import java.util.Locale
 
 // Not DateUtils: the trailing `Z` is a literal and no zone is set, so the wall clock never shifts.
 // LetterReviseViewModel relies on the same convention to round-trip dates.
-
-// Unknown statuses fall back to PENDING.
-internal fun mapStatus(status: String?): LetterStatus {
-    return when (status?.uppercase()) {
-        "PENDING" -> LetterStatus.PENDING
-        "PROCESS" -> LetterStatus.PROCESS
-        "APPROVED" -> LetterStatus.APPROVED
-        "REJECTED" -> LetterStatus.REJECTED
-        "REVISION" -> LetterStatus.REVISION
-        "CANCELLED" -> LetterStatus.CANCELLED
-        else -> LetterStatus.PENDING
-    }
-}
 
 internal fun mapLetterType(type: String?): LetterType = LetterType.fromApiKey(type)
 
@@ -111,3 +100,15 @@ internal fun formatTime(dateString: String?): String {
 
     return "-"
 }
+
+private val APPOINTMENT_DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", INDONESIA_LOCALE)
+
+/** "Jumat, 20 November 2026" from the appointment's `YYYY-MM-DD`; anything else is shown as sent. */
+internal fun formatAppointmentDate(date: String?): String {
+    if (date.isNullOrBlank()) return "-"
+    return runCatching { LocalDate.parse(date.take(10)).format(APPOINTMENT_DAY) }.getOrDefault(date)
+}
+
+/** "08:00–11:00 WITA": the school's clock, whatever zone the phone is in. */
+internal fun appointmentTimeRange(appointment: Appointment): String =
+    "${appointment.startTime}\u2013${appointment.endTime} WITA"

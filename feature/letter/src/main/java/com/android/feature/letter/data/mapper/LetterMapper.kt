@@ -1,5 +1,6 @@
 package com.android.feature.letter.data.mapper
 
+import com.android.core.common.user.remote.dto.request.Patchable
 import com.android.feature.letter.data.remote.dto.Actor
 import com.android.feature.letter.data.remote.dto.ActorDetail
 import com.android.feature.letter.data.remote.dto.Applicant
@@ -14,6 +15,7 @@ import com.android.feature.letter.data.remote.dto.LetterRequest
 import com.android.feature.letter.data.remote.dto.LetterRequestCanDto
 import com.android.feature.letter.data.remote.dto.LetterRequestDecisionRequest
 import com.android.feature.letter.data.remote.dto.LetterResponse
+import com.android.feature.letter.data.remote.dto.LetterTypesResponse
 import com.android.feature.letter.data.remote.dto.LettersResponse
 import com.android.feature.letter.data.remote.dto.ListRecipientsResponse
 import com.android.feature.letter.data.remote.dto.RecipientsDetailItem
@@ -34,6 +36,11 @@ import com.android.feature.letter.domain.model.ListRecipients
 import com.android.feature.letter.domain.model.RequestDecision
 import com.android.feature.letter.domain.model.UserInfo
 import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.request.ApprovalStatus
+import com.android.feature.letter.domain.model.request.Fulfillment
+import com.android.feature.letter.domain.model.request.HistoryKind
+import com.android.feature.letter.domain.model.request.LetterValidity
+import com.android.feature.letter.domain.model.request.RequestType
 import com.google.gson.JsonElement
 import com.google.gson.JsonNull
 import com.google.gson.JsonObject
@@ -49,26 +56,38 @@ object LetterMapper {
     fun toRequest(createLetter: CreateLetter): LetterRequest {
         return LetterRequest(
             reason = createLetter.reason,
-            recipientIds = createLetter.recipientIds,
+            // A type that names nobody sends no key at all rather than an empty list.
+            recipientIds = createLetter.recipientIds.takeIf { it.isNotEmpty() },
             attachments = createLetter.attachments.map { it.toDto() },
             subject = createLetter.subject,
-            letterType = createLetter.letterType,
-            beginDate = createLetter.beginDate,
-            endDate = createLetter.endDate,
+            // Blank is the old "no kind chosen" sentinel; the type-driven form names `letterTypeId` instead.
+            letterType = createLetter.letterType?.takeIf { it.isNotBlank() },
+            // A request of an undated type has no range; blank must not reach the server as a malformed date.
+            beginDate = createLetter.beginDate.takeIf { it.isNotBlank() },
+            endDate = createLetter.endDate.takeIf { it.isNotBlank() },
             isPrinted = createLetter.isPrinted,
+            letterTypeId = createLetter.letterTypeId?.takeIf { it.isNotBlank() },
+            fieldValues = createLetter.fieldValues.takeIf { it.isNotEmpty() }?.let(RequestTypeMapper::toJson),
+            hours = RequestTypeMapper.toDto(createLetter.hours),
         )
     }
 
     fun toRequest(resubmitLetter: LetterActions): LetterActionRequest {
         return LetterActionRequest(
-            beginDate = resubmitLetter.beginDate,
+            beginDate = resubmitLetter.beginDate.takeIf { it.isNotBlank() },
             reason = resubmitLetter.reason,
-            recipientIds = resubmitLetter.recipientIds,
+            // RESUBMIT takes minItems 1 when present, so "names nobody" is an omitted key, never `[]`.
+            recipientIds = resubmitLetter.recipientIds.takeIf { it.isNotEmpty() },
             // Empty list becomes null so Gson omits the key; RESUBMIT requires minItems 1 when present.
             attachments = resubmitLetter.attachments.takeIf { it.isNotEmpty() }?.map { it.toDto() },
-            endDate = resubmitLetter.endDate,
+            endDate = resubmitLetter.endDate.takeIf { it.isNotBlank() },
             subject = resubmitLetter.subject,
-            action = resubmitLetter.actions
+            action = resubmitLetter.actions,
+            // A present map replaces the stored answers whole, even an empty one; null keeps them.
+            fieldValues = resubmitLetter.fieldValues?.let(RequestTypeMapper::toJson),
+            // Three cases on the wire: the object, an explicit null ("whole days again"), or no key (keep).
+            hours = RequestTypeMapper.toDto(resubmitLetter.hours)?.let { Patchable.Value(it) }
+                ?: if (resubmitLetter.clearHours) Patchable.Null else Patchable.Unset,
         )
     }
 
@@ -92,6 +111,9 @@ object LetterMapper {
         val hasMore = meta?.total != null && limit != null && page * limit < total
         return DispositionPage(items = items, page = page, total = total, hasMore = hasMore)
     }
+
+    fun toRequestTypes(response: LetterTypesResponse): List<RequestType> =
+        RequestTypeMapper.toRequestTypes(response)
 
     fun toDomain(response: LetterResponse): Letter? {
         return response.result?.toLetter()
@@ -138,11 +160,16 @@ object LetterMapper {
             status = status,
             reviewer = reviewer?.name,
             applicantName = applicant?.name,
-            typeName = (letterTypeDefinition ?: type)?.name?.takeIf { it.isNotBlank() }
+            typeName = (letterTypeDefinition ?: type)?.name?.takeIf { it.isNotBlank() },
+            approvalStatus = ApprovalStatus.from(approvalStatus),
+            appointment = RequestTypeMapper.toAppointment(appointment),
+            fulfillment = (fulfillment ?: (letterTypeDefinition ?: type)?.fulfillment)
+                ?.takeIf { it.isNotBlank() }?.let(Fulfillment::from),
         )
     }
 
     private fun ResultLetter.toLetterDetail(): LetterDetail {
+        val domainType = (type ?: letterTypeDefinition)?.let(RequestTypeMapper::toRequestType)
         return LetterDetail(
             id = id,
             subject = subject,
@@ -161,11 +188,19 @@ object LetterMapper {
             applicant = applicant?.toUserInfo(),
             reviewer = reviewer?.toUserInfo(),
             recipients = recipients?.mapNotNull { it?.toUserInfo() },
-            history = history?.mapNotNull { it?.toHistory() }
+            history = history?.mapNotNull { it?.toHistory() },
+            approvalStatus = ApprovalStatus.from(approvalStatus),
+            appointment = RequestTypeMapper.toAppointment(appointment),
+            validity = LetterValidity.from(validity),
+            type = domainType,
+            fieldValues = RequestTypeMapper.fromJson(domainType?.fields.orEmpty(), fieldValues),
+            hours = RequestTypeMapper.toHours(startTime, endTime),
+            rowFulfillment = fulfillment?.takeIf { it.isNotBlank() }?.let(Fulfillment::from),
         )
     }
 
     private fun ResultDetail.toLetterDetail(): LetterDetail {
+        val domainType = type?.let(RequestTypeMapper::toRequestType)
         return LetterDetail(
             id = id,
             subject = subject,
@@ -186,12 +221,17 @@ object LetterMapper {
             recipients = recipients?.mapNotNull { it?.toUserInfo() },
             history = history?.mapNotNull { it?.toHistory() },
             can = can?.toCan(),
-            approvalStatus = approvalStatus?.takeIf { it.isNotBlank() },
+            approvalStatus = ApprovalStatus.from(approvalStatus),
             approver = approver?.toUserInfo(),
             typeName = type?.name?.takeIf { it.isNotBlank() },
             answers = toAnswers(type?.fields, fieldValues),
-            applicantProfile = applicantProfile?.toDomain()
-
+            applicantProfile = applicantProfile?.toDomain(),
+            appointment = RequestTypeMapper.toAppointment(appointment),
+            validity = LetterValidity.from(validity),
+            type = domainType,
+            fieldValues = RequestTypeMapper.fromJson(domainType?.fields.orEmpty(), fieldValues),
+            hours = RequestTypeMapper.toHours(startTime, endTime),
+            rowFulfillment = fulfillment?.takeIf { it.isNotBlank() }?.let(Fulfillment::from),
         )
     }
 
@@ -307,7 +347,10 @@ object LetterMapper {
             attachment = attachment,
             attachments = attachments?.mapNotNull { it?.toDomain() },
             status = status,
-            timestamp = timestamp
+            timestamp = timestamp,
+            kind = HistoryKind.from(kind),
+            items = RequestTypeMapper.toRevisionItems(items),
+            appointment = RequestTypeMapper.toAppointment(appointment),
         )
     }
 
@@ -318,16 +361,19 @@ object LetterMapper {
             attachment = attachment,
             attachments = attachments?.mapNotNull { it?.toDomain() },
             status = status,
-            timestamp = timestamp
+            timestamp = timestamp,
+            kind = HistoryKind.from(kind),
+            items = RequestTypeMapper.toRevisionItems(items),
+            appointment = RequestTypeMapper.toAppointment(appointment),
         )
     }
 
     private fun LetterAttachmentDto.toDomain(): LetterAttachment? {
         if (type == null || key == null) return null
-        return LetterAttachment(type = type, key = key)
+        return LetterAttachment(type = type, key = key, requirement = requirement?.takeIf { it.isNotBlank() })
     }
 
     private fun LetterAttachment.toDto(): LetterAttachmentDto {
-        return LetterAttachmentDto(type = type, key = key)
+        return LetterAttachmentDto(type = type, key = key, requirement = requirement)
     }
 }

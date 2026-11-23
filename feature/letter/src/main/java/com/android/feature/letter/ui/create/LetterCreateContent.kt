@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,61 +12,55 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.android.feature.letter.R
-import com.android.feature.letter.ui.components.ButtonCustom
-import com.android.feature.letter.ui.components.DatePickerField
-import com.android.feature.letter.ui.components.DropdownField
-import com.android.feature.letter.ui.components.LoadingOverlay
-import com.android.feature.letter.ui.components.DropdownOption
-import com.android.feature.letter.ui.components.MultiPickerField
-import com.android.feature.letter.ui.components.SectionCard
-import com.android.feature.letter.ui.components.TextInputField
-import com.android.core.designsystem.components.TimePickerField
 import com.android.core.designsystem.components.Dimens
-import com.android.core.designsystem.components.FileUpload
-import com.android.feature.letter.domain.model.LetterType
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
+import com.android.core.designsystem.theme.TextSecondaryLight
+import com.android.feature.letter.R
+import com.android.feature.letter.domain.model.request.RequestType
+import com.android.feature.letter.ui.components.ButtonCustom
+import com.android.feature.letter.ui.components.LoadingOverlay
+import com.android.feature.letter.ui.request.form.RequestFormActions
+import com.android.feature.letter.ui.request.form.RequestFormSections
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LetterCreateContent(
     uiState: LetterCreateUiState,
-    actions: LetterCreateActions,
-    onPickAttachment: () -> Unit,
+    formActions: RequestFormActions,
+    onBack: () -> Unit,
+    onSelectType: (RequestType) -> Unit,
+    onRetryTypes: () -> Unit,
+    onSubmit: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val scrollState = rememberScrollState()
-
     Scaffold(
         modifier = modifier,
         topBar = {
             TopAppBar(
                 title = {
                     Text(
-                        "Buat Surat Baru",
+                        text = if (uiState.step == CreateStep.FORM) uiState.form.type?.name.orEmpty() else "Buat Surat Baru",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 18.sp,
                         fontFamily = CustomFontFamily,
@@ -75,7 +68,7 @@ fun LetterCreateContent(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = actions.onNavigateBack) {
+                    IconButton(onClick = onBack) {
                         Icon(
                             painter = painterResource(id = R.drawable.ic_back),
                             contentDescription = "Kembali",
@@ -83,246 +76,160 @@ fun LetterCreateContent(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = BackgroundPaperLight
-                )
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight)
             )
         },
         containerColor = BackgroundDefaultLight
     ) { innerPadding ->
-        Box(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(scrollState)
-                    .imePadding()
-                    .padding(
-                        horizontal = Dimens.CONTENT_HORIZONTAL_PADDING,
-                        vertical = Dimens.HEADER_SPACING
-                    ),
-                verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING)
-            ) {
-                val letterType = uiState.formState.letterType
-                val showDateFields = letterType == LetterType.DISPENSATION ||
-                        letterType == LetterType.DUTY_ASSIGNMENT ||
-                        letterType == LetterType.CUSTOM
-                val showTimeFields = letterType == LetterType.CUSTOM
-                val showWaktuPelaksanaanSection = showDateFields || showTimeFields
-
-                SectionCard(title = "Informasi Surat") {
-                    DropdownField(
-                        label = "Jenis Surat",
-                        selectedValue = uiState.formState.letterType,
-                        options = uiState.letterTypeOptions,
-                        onValueSelected = { type -> actions.onUpdateLetterType(type) },
-                        isError = uiState.formErrors.letterType != null,
-                        errorMessage = uiState.formErrors.letterType,
-                        showIconInDropdown = true,
-                        placeholder = "Pilih jenis keperluan surat"
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    TextInputField(
-                        label = "Judul Surat",
-                        value = uiState.formState.title,
-                        onValueChange = { actions.onUpdateTitle(it) },
-                        placeholder = "Contoh: Izin Sakit",
-                        isError = uiState.formErrors.title != null,
-                        errorMessage = uiState.formErrors.title,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    TextInputField(
-                        label = "Keterangan",
-                        value = uiState.formState.description,
-                        onValueChange = { actions.onUpdateDescription(it) },
-                        placeholder = "Jelaskan detail keperluan surat ini...",
-                        isError = uiState.formErrors.description != null,
-                        errorMessage = uiState.formErrors.description,
-                        minLines = 3,
-                        maxLines = 5,
-                        singleLine = false,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
-                    )
-                }
-
-                if (showWaktuPelaksanaanSection) {
-                    SectionCard(title = "Waktu Pelaksanaan") {
-                        if (showDateFields) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                DatePickerField(
-                                    label = "Tanggal Mulai",
-                                    value = uiState.formState.startDate,
-                                    onDateSelected = { actions.onSelectStartDate(it) },
-                                    isError = uiState.formErrors.startDate != null,
-                                    errorMessage = uiState.formErrors.startDate,
-                                    modifier = Modifier.weight(1f)
-                                )
-
-                                DatePickerField(
-                                    label = "Tanggal Selesai",
-                                    value = uiState.formState.endDate,
-                                    onDateSelected = { actions.onSelectEndDate(it) },
-                                    isError = uiState.formErrors.endDate != null,
-                                    errorMessage = uiState.formErrors.endDate,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-
-                        if (showDateFields && showTimeFields) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                        }
-
-                        if (showTimeFields) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                TimePickerField(
-                                    label = "Jam Mulai",
-                                    value = uiState.formState.startTime,
-                                    onTimeSelected = { actions.onSelectStartTime(it) },
-                                    isError = uiState.formErrors.startTime != null,
-                                    errorMessage = uiState.formErrors.startTime,
-                                    modifier = Modifier.weight(1f)
-                                )
-
-                                TimePickerField(
-                                    label = "Jam Selesai",
-                                    value = uiState.formState.endTime,
-                                    onTimeSelected = { actions.onSelectEndTime(it) },
-                                    isError = uiState.formErrors.endTime != null,
-                                    errorMessage = uiState.formErrors.endTime,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                SectionCard(title = "Nama dalam Surat") {
-                    MultiPickerField(
-                        label = "Nama dalam Surat",
-                        selectedOptions = uiState.formState.ccList,
-                        options = uiState.studentOptions,
-                        onValuesChanged = { actions.onUpdateCcList(it) },
-                        placeholder = "Cari nama siswa...",
-                        isError = uiState.formErrors.cc != null,
-                        errorMessage = uiState.formErrors.cc,
-                        lockedOption = uiState.applicant?.let { DropdownOption(it.id, it.name) },
-                        onSearchQueryChange = actions.onSearchRecipients,
-                        isSearching = uiState.isSearchingRecipients
-                    )
-                }
-
-                SectionCard(
-                    title = "Lampiran Pendukung (${uiState.formState.attachments.size}/$MAX_LETTER_ATTACHMENTS)"
-                ) {
-                    if (uiState.isUploadingAttachment) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Sedang mengupload lampiran...",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextPrimaryLight
-                            )
-                        }
-                    } else {
-                        uiState.formState.attachments.forEachIndexed { index, attachment ->
-                            if (index > 0) Spacer(modifier = Modifier.height(12.dp))
-                            TextInputField(
-                                label = "File Terlampir",
-                                value = attachment.fileName,
-                                onValueChange = {},
-                                readOnly = true,
-                                trailingIcon = {
-                                    IconButton(onClick = { actions.onRemoveAttachment(index) }) {
-                                        Icon(
-                                            painter = painterResource(id = R.drawable.ic_close_24),
-                                            contentDescription = "Hapus",
-                                            tint = TextPrimaryLight
-                                        )
-                                    }
-                                }
-                            )
-                        }
-
-                        if (uiState.formState.attachments.size < MAX_LETTER_ATTACHMENTS) {
-                            if (uiState.formState.attachments.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(12.dp))
-                            }
-                            FileUpload(
-                                title = "Upload Dokumen",
-                                subtitle = "Format File PNG, JPEG, JPG atau PDF (Maks. 5MB, maks. $MAX_LETTER_ATTACHMENTS file)",
-                                onClick = onPickAttachment,
-                                isError = uiState.formErrors.attachment != null,
-                                errorMessage = uiState.formErrors.attachment
-                            )
-                        }
-                    }
-                }
-
-                SectionCard(title = "Opsi Cetak") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { actions.onUpdateIsPrinted(!uiState.formState.isPrinted) }
-                            .padding(vertical = 4.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Checkbox(
-                            checked = uiState.formState.isPrinted,
-                            onCheckedChange = {
-                                actions.onUpdateIsPrinted(it)
-                            }
-                        )
-
-                        Text(
-                            text = "Ambil fisik surat di Tata Usaha",
-                            fontSize = 14.sp,
-                            fontFamily = CustomFontFamily,
-                            color = TextPrimaryLight,
-                            modifier = Modifier.padding(start = 8.dp)
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                ButtonCustom(
-                    text = if (uiState.isSubmitting) "Mengirim..." else "Kirim Pengajuan",
-                    onClick = actions.onSubmit,
-                    enabled = !uiState.isSubmitting && !uiState.isUploadingAttachment,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(24.dp))
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+            when (uiState.step) {
+                CreateStep.PICKER -> TypePicker(uiState, onSelectType, onRetryTypes)
+                CreateStep.FORM -> CreateForm(uiState, formActions, onSubmit)
             }
+        }
+    }
+}
 
-            if (uiState.isSubmitting) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable(enabled = false, onClick = {})
+@Composable
+private fun TypePicker(
+    uiState: LetterCreateUiState,
+    onSelectType: (RequestType) -> Unit,
+    onRetry: () -> Unit,
+) {
+    when {
+        uiState.isLoadingTypes -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(color = Primary)
+        }
+        uiState.typesError != null -> PickerMessage(
+            message = uiState.typesError,
+            actionLabel = "Coba Lagi",
+            onAction = onRetry,
+        )
+        uiState.isTypesEmpty -> PickerMessage(
+            message = "Belum ada jenis surat yang bisa diajukan.",
+            actionLabel = "Muat Ulang",
+            onAction = onRetry,
+        )
+        else -> Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Dimens.CONTENT_VERTICAL_PADDING),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "Pilih jenis surat yang ingin diajukan",
+                fontSize = 14.sp,
+                fontFamily = CustomFontFamily,
+                color = TextSecondaryLight,
+            )
+            uiState.groups.forEach { group ->
+                Text(
+                    text = group.heading,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = CustomFontFamily,
+                    color = TextPrimaryLight,
+                    modifier = Modifier.padding(top = 8.dp),
                 )
+                group.types.forEach { type -> TypeCard(type) { onSelectType(type) } }
             }
+            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
 
-            LoadingOverlay(
-                isLoading = uiState.isSubmitting,
-                message = "Sedang mengirim..."
+@Composable
+private fun TypeCard(type: RequestType, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS),
+        color = BackgroundPaperLight,
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = type.name,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = CustomFontFamily,
+                color = TextPrimaryLight,
+            )
+            type.description?.takeIf { it.isNotBlank() }?.let {
+                Text(text = it, fontSize = 13.sp, fontFamily = CustomFontFamily, color = TextSecondaryLight)
+            }
+            Text(
+                text = if (type.fastLane) "Langsung diproses TU" else "Perlu persetujuan dulu",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = CustomFontFamily,
+                color = Primary,
+                modifier = Modifier.padding(top = 4.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun PickerMessage(message: String, actionLabel: String, onAction: () -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = message,
+            fontSize = 14.sp,
+            fontFamily = CustomFontFamily,
+            color = TextSecondaryLight,
+        )
+        Spacer(Modifier.height(16.dp))
+        ButtonCustom(text = actionLabel, onClick = onAction)
+    }
+}
+
+@Composable
+private fun CreateForm(
+    uiState: LetterCreateUiState,
+    formActions: RequestFormActions,
+    onSubmit: () -> Unit,
+) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(
+                    horizontal = Dimens.CONTENT_HORIZONTAL_PADDING,
+                    vertical = Dimens.HEADER_SPACING
+                ),
+            verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING)
+        ) {
+            RequestFormSections(
+                state = uiState.form,
+                errors = uiState.errors,
+                notes = emptyMap(),
+                recipientOptions = uiState.studentOptions,
+                applicant = uiState.applicant,
+                isSearchingRecipients = uiState.isSearchingRecipients,
+                actions = formActions,
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            ButtonCustom(
+                text = if (uiState.isSubmitting) "Mengirim..." else "Kirim Pengajuan",
+                onClick = onSubmit,
+                enabled = !uiState.isSubmitting && !uiState.form.isUploading,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        if (uiState.isSubmitting) {
+            Box(Modifier.fillMaxSize().clickable(enabled = false, onClick = {}))
+        }
+
+        LoadingOverlay(isLoading = uiState.isSubmitting, message = "Sedang mengirim...")
     }
 }

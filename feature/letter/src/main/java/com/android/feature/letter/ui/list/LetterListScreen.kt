@@ -77,6 +77,9 @@ fun LetterListScreen(
                 is LetterListEffect.NavigateToDetail -> {
                     navController.navigate(LetterRoutes.detail(effect.letterId))
                 }
+                is LetterListEffect.NavigateToOutgoingDetail -> {
+                    navController.navigate(LetterRoutes.outgoingDetail(effect.outgoingLetterId))
+                }
                 is LetterListEffect.ShowToast -> {
                     toastMessage = effect.message
                 }
@@ -100,7 +103,11 @@ fun LetterListScreen(
             onRefresh = viewModel::refresh,
             onNavigateBack = viewModel::navigateBack,
             onNavigateToCreate = viewModel::navigateToCreate,
-            onNavigateToDetail = viewModel::navigateToDetail
+            onNavigateToDetail = viewModel::navigateToDetail,
+            onSelectTab = viewModel::selectTab,
+            onDocumentClick = viewModel::onDocumentClick,
+            onLoadMoreDocuments = viewModel::loadMoreDocuments,
+            onRetryDocuments = viewModel::retryDocuments
         )
 
         if (toastMessage != null) {
