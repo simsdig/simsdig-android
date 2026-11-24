@@ -40,6 +40,13 @@ class DirectoryListViewModel(
     private var loadJob: Job? = null
     private var appendJob: Job? = null
 
+    // Whether `loadJob` is a search typed in the box, the only kind a short query may cancel.
+    private var loadIsSearch = false
+
+    // A first load, filter or refresh that a search cancelled before its first page landed. Until one
+    // lands, the rows on screen do not match the filters, so a search cut short has to load them again.
+    private var baseLoadOwed = false
+
     private var started = false
     private var nextPage = 1
 
@@ -57,8 +64,22 @@ class DirectoryListViewModel(
     fun onQueryChange(query: String) {
         _uiState.update { it.copy(query = query) }
         val trimmed = query.trim()
+        if (trimmed.isNotEmpty() && trimmed.length < MIN_SEARCH_LENGTH) {
+            // Only a search may be dropped here. Any other load must reach its last emission, the one that
+            // takes its spinner down and lets loadMore run again.
+            if (loadIsSearch && loadJob?.isActive == true) {
+                loadJob?.cancel()
+                if (baseLoadOwed) {
+                    loadFirstPage(refresh = false)
+                } else {
+                    _uiState.update { it.copy(loading = false, refreshing = false) }
+                }
+            }
+            return
+        }
+        if (loadJob?.isActive == true && !loadIsSearch) baseLoadOwed = true
         loadJob?.cancel()
-        if (trimmed.isNotEmpty() && trimmed.length < MIN_SEARCH_LENGTH) return
+        loadIsSearch = true
         loadJob = viewModelScope.launch {
             if (trimmed.isNotEmpty()) delay(SEARCH_DEBOUNCE_MILLIS)
             loadFirstPageNow(refresh = false)
@@ -97,6 +118,7 @@ class DirectoryListViewModel(
 
     private fun loadFirstPage(refresh: Boolean) {
         loadJob?.cancel()
+        loadIsSearch = false
         loadJob = viewModelScope.launch { loadFirstPageNow(refresh) }
     }
 
@@ -129,6 +151,7 @@ class DirectoryListViewModel(
                 }
 
                 is Resource.Success -> {
+                    if (!append) baseLoadOwed = false
                     val data = result.data
                     val incoming = data?.people.orEmpty()
                     nextPage = (data?.page ?: page) + 1
