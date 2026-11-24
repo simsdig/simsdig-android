@@ -49,7 +49,9 @@ import com.android.feature.lms.ui.components.CourseGroupSection
 import com.android.feature.lms.ui.components.HtmlText
 import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
+import com.android.feature.lms.data.repository.LmsErrors
 import com.android.feature.lms.ui.components.LmsErrorState
+import com.android.feature.lms.ui.components.LmsUnavailableState
 import com.android.feature.lms.ui.components.formatDateTime
 import com.android.feature.lms.ui.components.LmsRowsShimmer
 
@@ -102,6 +104,17 @@ fun QuizDetailContent(
     ) { padding ->
         val quiz = uiState.quiz
         when {
+            uiState.isUnavailable -> Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center,
+            ) {
+                LmsUnavailableState(
+                    title = "Kuis belum tersedia",
+                    message = uiState.quizError ?: LmsErrors.QUIZ_UNAVAILABLE,
+                    onBack = onBack,
+                )
+            }
+
             quiz == null && uiState.quizError != null -> Box(
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentAlignment = Alignment.Center,

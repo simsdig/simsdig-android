@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
+import com.android.feature.lms.data.repository.LmsErrors
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.usecase.GetQuizAttemptsUseCase
 import com.android.feature.lms.domain.usecase.GetQuizDetailUseCase
@@ -111,7 +112,19 @@ class QuizDetailViewModel(
                     }
 
                     is Resource.Error -> _uiState.update {
-                        it.copy(isStarting = false, startError = resource.message)
+                        if (LmsErrors.isUnavailable(resource.code)) {
+                            it.copy(
+                                isStarting = false,
+                                passcodePromptVisible = false,
+                                passcode = "",
+                                startError = null,
+                                quiz = null,
+                                quizError = resource.message,
+                                isUnavailable = true,
+                            )
+                        } else {
+                            it.copy(isStarting = false, startError = resource.message)
+                        }
                     }
 
                     else -> Unit
@@ -137,9 +150,21 @@ class QuizDetailViewModel(
                 _uiState.update { state ->
                     when (resource) {
                         is Resource.Loading -> state.copy(isLoadingQuiz = state.quiz == null, quizError = null)
-                        is Resource.Success -> state.copy(isLoadingQuiz = false, quiz = resource.data, quizError = null)
-                        // A failed reload keeps the quiz on screen.
-                        is Resource.Error -> state.copy(
+                        // Sticky: the two reads race, and a quiz read that left before the 404 must not bring it back.
+                        is Resource.Success -> if (state.isUnavailable) {
+                            state.copy(isLoadingQuiz = false)
+                        } else {
+                            state.copy(isLoadingQuiz = false, quiz = resource.data, quizError = null)
+                        }
+                        // Unavailable beats "a failed reload keeps the quiz on screen": the quiz was
+                        // scheduled or removed meanwhile, and showing it would offer a start that 404s.
+                        is Resource.Error -> if (LmsErrors.isUnavailable(resource.code)) state.copy(
+                            isLoadingQuiz = false,
+                            isRefreshing = false,
+                            quiz = null,
+                            quizError = resource.message,
+                            isUnavailable = true,
+                        ) else state.copy(
                             isLoadingQuiz = false,
                             isRefreshing = false,
                             quizError = if (state.quiz == null) resource.message else null,
@@ -170,8 +195,15 @@ class QuizDetailViewModel(
                             attemptsLoaded = true,
                         )
 
-                        // `attemptsLoaded` stays false so `canStart` is not offered from an unconfirmed list.
-                        is Resource.Error -> state.copy(
+                        // The quiz read can succeed just before the teacher schedules it: the list's 404 hides it too.
+                        is Resource.Error -> if (LmsErrors.isUnavailable(resource.code)) state.copy(
+                            isLoadingAttempts = false,
+                            isRefreshing = false,
+                            quiz = null,
+                            quizError = resource.message,
+                            isUnavailable = true,
+                        ) else state.copy(
+                            // `attemptsLoaded` stays false so `canStart` is not offered from an unconfirmed list.
                             isLoadingAttempts = false,
                             isRefreshing = false,
                             attemptsError = if (state.attempts.isEmpty()) resource.message else null,

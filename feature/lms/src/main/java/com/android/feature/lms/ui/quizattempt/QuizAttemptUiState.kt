@@ -12,6 +12,8 @@ import com.android.feature.lms.domain.model.QuizAttemptStatus
 data class QuizAttemptUiState(
     val isLoading: Boolean = false,
     val error: String? = null,
+    // 404 on start/resume for a student: scheduled or gone (SG-353). Not a failure to retry.
+    val isUnavailable: Boolean = false,
     val attemptId: String = "",
     val quiz: QuizAttemptQuizRef? = null,
     val status: QuizAttemptStatus? = null,

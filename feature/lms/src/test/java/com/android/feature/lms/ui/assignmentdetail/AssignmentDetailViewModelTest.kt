@@ -127,6 +127,86 @@ class AssignmentDetailViewModelTest {
         assertEquals("assignment-1", vm.uiState.value.assignment?.id)
     }
 
+    // ---- unavailable (SG-353) ----
+
+    @Test
+    fun `a 404 on the first read is unavailable, not a retryable error`() = runTest {
+        repository.assignmentDetailAnswer = {
+            Resource.Error(LmsErrors.ASSIGNMENT_UNAVAILABLE, code = LmsErrors.ASSIGNMENT_NOT_FOUND_CODE)
+        }
+        val vm = viewModel()
+        vm.load("assignment-1")
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertTrue(state.isUnavailable)
+        assertNull(state.assignment)
+        assertFalse(state.isLoading)
+        assertEquals(LmsErrors.ASSIGNMENT_UNAVAILABLE, state.error)
+    }
+
+    @Test
+    fun `a refresh that meets the 404 clears the assignment that was on screen`() = runTest {
+        val vm = loaded()
+        repository.assignmentDetailAnswer = {
+            Resource.Error(LmsErrors.ASSIGNMENT_UNAVAILABLE, code = LmsErrors.ASSIGNMENT_NOT_FOUND_CODE)
+        }
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isUnavailable)
+        assertNull(vm.uiState.value.assignment)
+        assertFalse(vm.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `an answer typed just before the 404 is not saved into a new draft`() = runTest {
+        repository.assignmentDetailAnswer = { Resource.Success(assignmentDetail(submission = null)) }
+        val vm = viewModel()
+        vm.load("assignment-1")
+        advanceUntilIdle()
+        vm.onAnswerChange("Jawaban")
+        repository.assignmentDetailAnswer = {
+            Resource.Error(LmsErrors.ASSIGNMENT_UNAVAILABLE, code = LmsErrors.ASSIGNMENT_NOT_FOUND_CODE)
+        }
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isUnavailable)
+        assertEquals(0, repository.calls.count { it == "createSubmissionDraft" })
+        assertEquals(0, repository.calls.count { it == "saveSubmissionText" })
+    }
+
+    @Test
+    fun `any other failure is not unavailable`() = runTest {
+        repository.assignmentDetailAnswer = { Resource.Error("Terjadi kesalahan server") }
+        val vm = viewModel()
+        vm.load("assignment-1")
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isUnavailable)
+        assertEquals("Terjadi kesalahan server", vm.uiState.value.error)
+    }
+
+    @Test
+    fun `an assignment that opens again after being unavailable shows normally`() = runTest {
+        repository.assignmentDetailAnswer = {
+            Resource.Error(LmsErrors.ASSIGNMENT_UNAVAILABLE, code = LmsErrors.ASSIGNMENT_NOT_FOUND_CODE)
+        }
+        val vm = viewModel()
+        vm.load("assignment-1")
+        advanceUntilIdle()
+        repository.assignmentDetailAnswer = { Resource.Success(assignmentDetail()) }
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isUnavailable)
+        assertEquals("assignment-1", vm.uiState.value.assignment?.id)
+    }
+
     // ---- the lazy draft ----
 
     /**

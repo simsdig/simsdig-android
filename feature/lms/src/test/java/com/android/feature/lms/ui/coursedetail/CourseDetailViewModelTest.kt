@@ -218,6 +218,22 @@ class CourseDetailViewModelTest {
 
     // ---- harness ----
 
+    @Test
+    fun `refreshing the classwork rereads the lists without the header or the spinner`() = runTest {
+        val vm = loaded()
+        repository.calls.clear()
+
+        vm.refreshClasswork()
+        advanceUntilIdle()
+
+        assertEquals(0, repository.calls.count { it == "getCourseDetail" })
+        assertEquals(1, repository.calls.count { it == "getCourseTopics" })
+        assertEquals(1, repository.calls.count { it == "getCourseMaterials" })
+        assertEquals(1, repository.calls.count { it == "getCourseAssignments" })
+        assertEquals(1, repository.calls.count { it == "getCourseQuizzes" })
+        assertFalse(vm.uiState.value.isRefreshing)
+    }
+
     private fun viewModel() = CourseDetailViewModel(
         GetCourseDetailUseCase(repository),
         GetCourseMaterialsUseCase(repository),

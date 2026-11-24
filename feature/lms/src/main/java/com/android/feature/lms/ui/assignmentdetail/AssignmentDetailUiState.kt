@@ -11,6 +11,8 @@ data class AssignmentDetailUiState(
     val isRefreshing: Boolean = false,
     val assignment: AssignmentDetail? = null,
     val error: String? = null,
+    // 404 for a student: scheduled or gone (SG-353). Not a failure to retry.
+    val isUnavailable: Boolean = false,
     val answerDraft: String = "",
     val isSavingAnswer: Boolean = false,
     val isUploadingAttachment: Boolean = false,

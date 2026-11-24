@@ -16,6 +16,10 @@ object LmsRoutes {
     const val QUIZ_ATTEMPT = "lms/quiz/{$ARG_QUIZ_ID}/attempt"
     const val QUIZ_ATTEMPT_RESULT = "lms/quiz-attempt/{$ARG_ATTEMPT_ID}"
 
+    // Set on the previous entry when classwork turns out unavailable (SG-353): the list that opened it
+    // still shows it, so the course detail rereads its lists on return.
+    const val RESULT_CLASSWORK_CHANGED = "lms_classwork_changed"
+
     fun courseDetail(courseId: String) = "lms/course/$courseId"
     fun materialDetail(courseId: String, materialId: String) = "lms/material/$courseId/$materialId"
     fun assignmentDetail(assignmentId: String) = "lms/assignment/$assignmentId"
