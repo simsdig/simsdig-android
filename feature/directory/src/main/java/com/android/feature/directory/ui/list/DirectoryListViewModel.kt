@@ -43,6 +43,10 @@ class DirectoryListViewModel(
     // Whether `loadJob` is a search typed in the box, the only kind a short query may cancel.
     private var loadIsSearch = false
 
+    // A first load, filter or refresh that a search cancelled before its first page landed. Until one
+    // lands, the rows on screen do not match the filters, so a search cut short has to load them again.
+    private var baseLoadOwed = false
+
     private var started = false
     private var nextPage = 1
 
@@ -61,15 +65,19 @@ class DirectoryListViewModel(
         _uiState.update { it.copy(query = query) }
         val trimmed = query.trim()
         if (trimmed.isNotEmpty() && trimmed.length < MIN_SEARCH_LENGTH) {
-            // A refresh, a filter or the first load keeps running: cancelled, it never reached the branch
-            // that clears its spinner, and loadMore refused for as long as `refreshing` stayed up. A search
-            // is cancelled and clears the flags itself, since it may have replaced a refresh still showing.
+            // Only a search may be dropped here. Any other load must reach its last emission, the one that
+            // takes its spinner down and lets loadMore run again.
             if (loadIsSearch && loadJob?.isActive == true) {
                 loadJob?.cancel()
-                _uiState.update { it.copy(loading = false, refreshing = false) }
+                if (baseLoadOwed) {
+                    loadFirstPage(refresh = false)
+                } else {
+                    _uiState.update { it.copy(loading = false, refreshing = false) }
+                }
             }
             return
         }
+        if (loadJob?.isActive == true && !loadIsSearch) baseLoadOwed = true
         loadJob?.cancel()
         loadIsSearch = true
         loadJob = viewModelScope.launch {
@@ -143,6 +151,7 @@ class DirectoryListViewModel(
                 }
 
                 is Resource.Success -> {
+                    if (!append) baseLoadOwed = false
                     val data = result.data
                     val incoming = data?.people.orEmpty()
                     nextPage = (data?.page ?: page) + 1

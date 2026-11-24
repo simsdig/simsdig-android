@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -159,25 +160,83 @@ class DirectoryListViewModelTest {
     }
 
     @Test
-    fun `cutting a search short while it replaces a refresh stops both spinners`() = runTest {
+    fun `a search cut short after it replaced the first load loads the list again`() = runTest {
+        val firstPage = CompletableDeferred<Resource<DirectoryPage>>()
+        repository.peopleAnswer = { firstPage.await() }
+        val vm = viewModel()
+        vm.start(DirectoryKind.STUDENT)
+        runCurrent()
+
+        vm.onQueryChange("bud")
+        runCurrent()
+        vm.onQueryChange("bu")
+        repository.peopleAnswer = { Resource.Success(directoryPage(listOf(directoryPerson("1")))) }
+        advanceUntilIdle()
+
+        assertEquals(listOf("1"), vm.uiState.value.people.map { it.id })
+        assertFalse(vm.uiState.value.loading)
+        assertNull("a short query sends no search", repository.peopleCalls.last().search)
+    }
+
+    @Test
+    fun `a search cut short after it replaced a filter change loads the filtered list`() = runTest {
+        val vm = started()
+        val filtered = CompletableDeferred<Resource<DirectoryPage>>()
+        repository.peopleAnswer = { filtered.await() }
+
+        vm.onGenderChange(Gender.FEMALE)
+        runCurrent()
+        vm.onQueryChange("bud")
+        runCurrent()
+        vm.onQueryChange("bu")
+        repository.peopleAnswer = { Resource.Success(directoryPage(listOf(directoryPerson("f1")))) }
+        advanceUntilIdle()
+
+        assertEquals("FEMALE", repository.peopleCalls.last().gender)
+        assertEquals(listOf("f1"), vm.uiState.value.people.map { it.id })
+    }
+
+    @Test
+    fun `a search cut short over rows that match the filters reloads nothing`() = runTest {
+        val vm = started()
+        vm.onQueryChange("budi")
+        advanceUntilIdle()
+        val calls = repository.peopleCalls.size
+        repository.peopleAnswer = { CompletableDeferred<Resource<DirectoryPage>>().await() }
+
+        vm.onQueryChange("budix")
+        advanceTimeBy(DirectoryListViewModel.SEARCH_DEBOUNCE_MILLIS + 1)
+        runCurrent()
+        vm.onQueryChange("bu")
+        advanceUntilIdle()
+
+        assertEquals(calls + 1, repository.peopleCalls.size)
+        assertFalse(vm.uiState.value.loading)
+    }
+
+    @Test
+    fun `a search cut short after it replaced a refresh loads the list again and lets loadMore run`() = runTest {
         repository.peopleAnswer = { page ->
             Resource.Success(directoryPage(people = pageOf(page), page = page, total = 200))
         }
         val vm = started()
         val never = CompletableDeferred<Resource<DirectoryPage>>()
-        repository.peopleAnswer = { page ->
-            if (page == 1) never.await()
-            else Resource.Success(directoryPage(people = pageOf(page), page = page, total = 200))
+        val ok: suspend (Int) -> Resource<DirectoryPage> = { page ->
+            Resource.Success(directoryPage(people = pageOf(page), page = page, total = 200))
         }
+        repository.peopleAnswer = { page -> if (page == 1) never.await() else ok(page) }
 
         vm.refresh()
         runCurrent()
         vm.onQueryChange("budi")
         advanceUntilIdle()
         assertFalse("the search's own Loading takes the refresh spinner down", vm.uiState.value.refreshing)
+        repository.peopleAnswer = ok
         vm.onQueryChange("bu")
         advanceUntilIdle()
 
+        assertEquals(1, repository.peopleCalls.last().page)
+        assertNull(repository.peopleCalls.last().search)
         assertFalse(vm.uiState.value.loading)
         assertFalse(vm.uiState.value.refreshing)
         vm.loadMore()
