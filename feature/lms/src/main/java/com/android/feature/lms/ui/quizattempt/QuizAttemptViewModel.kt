@@ -6,6 +6,7 @@ import com.android.core.assessment.integrity.AppLeaveReportGate
 import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.assessment.integrity.LeaveReporter
 import com.android.core.common.Resource
+import com.android.feature.lms.data.repository.LmsErrors
 import com.android.core.common.time.ServerClock
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.initialResponseFor
@@ -130,7 +131,13 @@ class QuizAttemptViewModel(
                         apply(attempt)
                     }
 
-                    is Resource.Error -> _uiState.update { it.copy(isLoading = false, error = resource.message) }
+                    is Resource.Error -> _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            error = resource.message,
+                            isUnavailable = LmsErrors.isUnavailable(resource.code),
+                        )
+                    }
 
                     else -> Unit
                 }
@@ -148,6 +155,7 @@ class QuizAttemptViewModel(
             it.copy(
                 isLoading = false,
                 error = null,
+                isUnavailable = false,
                 attemptId = attempt.id,
                 quiz = attempt.quiz,
                 status = attempt.status,

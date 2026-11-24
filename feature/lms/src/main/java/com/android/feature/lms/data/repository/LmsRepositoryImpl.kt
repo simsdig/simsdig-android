@@ -100,7 +100,7 @@ class LmsRepositoryImpl(
         try {
             val response = api.getAssignmentDetail(assignmentId)
             if (!response.isSuccessful) {
-                emit(Resource.Error(httpError(response))); return@flow
+                emit(failure(response, ASSIGNMENT_NOT_FOUND)); return@flow
             }
             val detail = response.body()?.result?.toDomain()
                 ?: run { emit(Resource.Error(ERR_PARSE)); return@flow }
@@ -255,10 +255,11 @@ class LmsRepositoryImpl(
         apiObjectFlow(
             call = { api.getQuizDetail(quizId) },
             require = { it.result?.toDomainOrNull() },
+            notFound = QUIZ_NOT_FOUND,
         )
 
     override fun getQuizAttempts(quizId: String): Flow<Resource<List<QuizAttemptSummary>>> =
-        apiFlow({ api.getQuizAttempts(quizId) }) { body ->
+        apiFlow({ api.getQuizAttempts(quizId) }, QUIZ_NOT_FOUND) { body ->
             body.result?.mapNotNull { it.toDomainOrNull() }.orEmpty().sortedBy { it.attemptNumber }
         }
 
@@ -269,7 +270,7 @@ class LmsRepositoryImpl(
         try {
             val quizResponse = api.getQuizDetail(quizId)
             if (!quizResponse.isSuccessful) {
-                emit(Resource.Error(httpError(quizResponse))); return@flow
+                emit(failure(quizResponse, QUIZ_NOT_FOUND)); return@flow
             }
             val live = quizResponse.body()?.result?.toDomainOrNull()
                 ?.myLastAttempt?.takeIf { it.status == QuizAttemptStatus.IN_PROGRESS }
@@ -286,8 +287,14 @@ class LmsRepositoryImpl(
                 api.startQuizAttempt(quizId, QuizStartRequestDto(passcode = passcode))
             }
             if (!response.isSuccessful) {
+                // A resume that 404s with E-370005 lost its attempt, not the quiz: only QUIZ_NOT_FOUND hides it.
                 // Only the envelope message tells "belum dibuka" from "batas percobaan habis" (both 400/409).
-                emit(Resource.Error(stepError("quiz/start", response, ERR_QUIZ_START))); return@flow
+                val raw = runCatching { response.errorBody()?.string() }.getOrNull()
+                emit(
+                    unavailable(response.code(), raw, QUIZ_NOT_FOUND)
+                        ?: Resource.Error(stepError("quiz/start", response.code(), raw, ERR_QUIZ_START)),
+                )
+                return@flow
             }
             val detail = response.body()?.result?.toDomainOrNull()
                 ?: run { emit(Resource.Error(ERR_PARSE)); return@flow }
@@ -398,13 +405,14 @@ class LmsRepositoryImpl(
 
     private fun <Dto, Domain> apiFlow(
         call: suspend () -> Response<Dto>,
+        notFound: NotFound? = null,
         map: (Dto) -> Domain,
     ): Flow<Resource<Domain>> = flow {
         emit(Resource.Loading())
         try {
             val response = call()
             if (!response.isSuccessful) {
-                emit(Resource.Error(httpError(response))); return@flow
+                emit(failure(response, notFound)); return@flow
             }
             val body = response.body() ?: run { emit(Resource.Error(ERR_EMPTY)); return@flow }
             emit(Resource.Success(map(body)))
@@ -420,12 +428,13 @@ class LmsRepositoryImpl(
     private fun <Dto, Domain> apiObjectFlow(
         call: suspend () -> Response<Dto>,
         require: (Dto) -> Domain?,
+        notFound: NotFound? = null,
     ): Flow<Resource<Domain>> = flow {
         emit(Resource.Loading())
         try {
             val response = call()
             if (!response.isSuccessful) {
-                emit(Resource.Error(httpError(response))); return@flow
+                emit(failure(response, notFound)); return@flow
             }
             val body = response.body() ?: run { emit(Resource.Error(ERR_EMPTY)); return@flow }
             val mapped = require(body) ?: run { emit(Resource.Error(ERR_PARSE)); return@flow }
@@ -437,6 +446,25 @@ class LmsRepositoryImpl(
         } catch (e: Exception) {
             emit(Resource.Error(e.message ?: ERR_UNEXPECTED))
         }
+    }
+
+    private class NotFound(val code: String, val message: String)
+
+    // The body is read once here, so the fallback builds the same message httpError(response) would.
+    private fun <T> failure(response: Response<*>, notFound: NotFound?): Resource<T> {
+        val raw = runCatching { response.errorBody()?.string() }.getOrNull()
+        return unavailable(response.code(), raw, notFound)
+            ?: Resource.Error(ApiErrorEnvelope.parse(raw).displayMessage(httpError(response.code())))
+    }
+
+    // Scheduled classwork answers a student with the same 404 as an unknown id (SG-281). A 404 carrying
+    // another code (a lost attempt, say) keeps its own message; one with no envelope is read as the item.
+    private fun <T> unavailable(httpCode: Int, raw: String?, notFound: NotFound?): Resource.Error<T>? {
+        if (notFound == null || httpCode != 404) return null
+        val code = ApiErrorEnvelope.parse(raw).errors.firstOrNull()?.code
+        if (code != null && !ApiErrorCode.matches(code, notFound.code)) return null
+        Log.w(TAG, "classwork unavailable code=${code ?: "none"}")
+        return Resource.Error(notFound.message, code = notFound.code)
     }
 
     private fun actionFlow(call: suspend () -> Response<*>): Flow<Resource<Unit>> = flow {
@@ -495,6 +523,8 @@ class LmsRepositoryImpl(
     }
 
     private companion object {
+        val ASSIGNMENT_NOT_FOUND = NotFound(LmsErrors.ASSIGNMENT_NOT_FOUND_CODE, LmsErrors.ASSIGNMENT_UNAVAILABLE)
+        val QUIZ_NOT_FOUND = NotFound(LmsErrors.QUIZ_NOT_FOUND_CODE, LmsErrors.QUIZ_UNAVAILABLE)
         const val TAG = "LmsSubmit"
         const val ERR_EMPTY = "Data tidak ditemukan"
         const val ERR_SERVER = "Terjadi kesalahan server"

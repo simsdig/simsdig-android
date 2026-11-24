@@ -4,6 +4,7 @@ import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.assessment.data.dto.AppSwitchResultDto
 import com.android.core.question.data.dto.AttemptAutosaveResultDto
 import com.android.core.common.Resource
+import com.android.feature.lms.data.repository.LmsErrors
 import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.assignmentDetailDto
 import com.android.feature.lms.assignmentDto
@@ -405,9 +406,122 @@ class LmsRepositoryImplTest {
     fun `a quiz that cannot be read is not started at all`() = runTest {
         coEvery { api.getQuizDetail("quiz-1") } returns errorResponse(404, "")
 
-        assertEquals("Data tidak ditemukan", repository.startOrResumeQuizAttempt("quiz-1").error().message)
+        assertEquals(LmsErrors.QUIZ_UNAVAILABLE, repository.startOrResumeQuizAttempt("quiz-1").error().message)
         coVerify(exactly = 0) { api.startQuizAttempt(any(), any()) }
         coVerify(exactly = 0) { api.getQuizAttempt(any()) }
+    }
+
+    // ---- scheduled classwork is a 404 for a student (SG-353) ----
+
+    private fun <T> Resource.Error<T>.assertUnavailable(message: String, code: String) {
+        assertEquals(message, this.message)
+        assertEquals(code, this.code)
+    }
+
+    @Test
+    fun `a 404 on an assignment detail is unavailable whether or not it carries an envelope`() = runTest {
+        coEvery { api.getAssignmentDetail("assignment-1") } returns
+            errorResponse(404, errorEnvelope(code = "E-160001", message = "Tugas tidak ditemukan"))
+        repository.getAssignmentDetail("assignment-1").error()
+            .assertUnavailable(LmsErrors.ASSIGNMENT_UNAVAILABLE, "E-160001")
+
+        coEvery { api.getAssignmentDetail("assignment-1") } returns errorResponse(404, "")
+        repository.getAssignmentDetail("assignment-1").error()
+            .assertUnavailable(LmsErrors.ASSIGNMENT_UNAVAILABLE, "E-160001")
+    }
+
+    @Test
+    fun `a 500 on an assignment detail keeps its own message and no unavailable code`() = runTest {
+        coEvery { api.getAssignmentDetail("assignment-1") } returns errorResponse(500, "")
+
+        val error = repository.getAssignmentDetail("assignment-1").error()
+
+        assertEquals("Terjadi kesalahan server", error.message)
+        assertFalse(LmsErrors.isUnavailable(error.code))
+    }
+
+    @Test
+    fun `a 404 on a quiz detail or its attempts is unavailable`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            errorResponse(404, errorEnvelope(code = "E-370004", message = "Kuis tidak ditemukan"))
+        coEvery { api.getQuizAttempts("quiz-1") } returns errorResponse(404, "")
+
+        repository.getQuizDetail("quiz-1").error().assertUnavailable(LmsErrors.QUIZ_UNAVAILABLE, "E-370004")
+        repository.getQuizAttempts("quiz-1").error().assertUnavailable(LmsErrors.QUIZ_UNAVAILABLE, "E-370004")
+    }
+
+    @Test
+    fun `a 404 on the start call is unavailable`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(myLastAttempt = null)))
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
+            errorResponse(404, errorEnvelope(code = "E-370004", message = "Kuis tidak ditemukan"))
+
+        repository.startOrResumeQuizAttempt("quiz-1").error()
+            .assertUnavailable(LmsErrors.QUIZ_UNAVAILABLE, "E-370004")
+    }
+
+    @Test
+    fun `a 404 on the initial quiz read of a start is unavailable`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            errorResponse(404, errorEnvelope(code = "E-370004", message = "Kuis tidak ditemukan"))
+
+        repository.startOrResumeQuizAttempt("quiz-1").error()
+            .assertUnavailable(LmsErrors.QUIZ_UNAVAILABLE, "E-370004")
+    }
+
+    @Test
+    fun `an old server's not-yet-open start keeps its own message and is not unavailable`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(myLastAttempt = null)))
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
+            errorResponse(400, errorEnvelope(code = "E-370010", message = "Kuis belum dibuka"))
+
+        val error = repository.startOrResumeQuizAttempt("quiz-1").error()
+
+        assertEquals("Kuis belum dibuka (quiz/start E-370010 400)", error.message)
+        assertFalse(LmsErrors.isUnavailable(error.code))
+    }
+
+    @Test
+    fun `a resume whose attempt is gone keeps the attempt's own error, not an unavailable quiz`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
+            LmsObjectResponse(
+                result = quizDto(myLastAttempt = QuizLastAttemptDto(id = "attempt-9", status = "IN_PROGRESS")),
+            ),
+        )
+        coEvery { api.getQuizAttempt("attempt-9") } returns
+            errorResponse(404, errorEnvelope(code = "E-370005", message = "Pengerjaan tidak ditemukan"))
+
+        val error = repository.startOrResumeQuizAttempt("quiz-1").error()
+
+        assertEquals("Pengerjaan tidak ditemukan (quiz/start E-370005 404)", error.message)
+        assertFalse(LmsErrors.isUnavailable(error.code))
+    }
+
+    @Test
+    fun `a resume the server answers with QUIZ_NOT_FOUND is unavailable`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
+            LmsObjectResponse(
+                result = quizDto(myLastAttempt = QuizLastAttemptDto(id = "attempt-9", status = "IN_PROGRESS")),
+            ),
+        )
+        coEvery { api.getQuizAttempt("attempt-9") } returns
+            errorResponse(404, errorEnvelope(code = "E-370004", message = "Kuis tidak ditemukan"))
+
+        repository.startOrResumeQuizAttempt("quiz-1").error()
+            .assertUnavailable(LmsErrors.QUIZ_UNAVAILABLE, "E-370004")
+    }
+
+    @Test
+    fun `a 404 with another code keeps the server's message`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            errorResponse(404, errorEnvelope(code = "E-370099", message = "Kelompok tidak ditemukan"))
+
+        val error = repository.getQuizDetail("quiz-1").error()
+
+        assertFalse(LmsErrors.isUnavailable(error.code))
+        assertTrue(error.message.orEmpty().startsWith("Kelompok tidak ditemukan"))
     }
 
     // ---- group quizzes (SG-264) ----

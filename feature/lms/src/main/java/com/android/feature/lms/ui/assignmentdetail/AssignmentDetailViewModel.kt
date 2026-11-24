@@ -220,12 +220,26 @@ class AssignmentDetailViewModel(
                                 assignment = resource.data,
                                 answerDraft = if (hasUnsavedEdits) state.answerDraft else fromServer,
                                 error = null,
+                                isUnavailable = false,
                             )
                         }
                     }
 
-                    is Resource.Error ->
-                        _uiState.update { it.copy(isLoading = false, isRefreshing = false, error = resource.message) }
+                    // Also on a refresh: the assignment shown a moment ago is gone for this student now.
+                    is Resource.Error -> _uiState.update {
+                        if (LmsErrors.isUnavailable(resource.code)) {
+                            autosaveTimer?.cancel()
+                            it.copy(
+                                isLoading = false,
+                                isRefreshing = false,
+                                assignment = null,
+                                error = resource.message,
+                                isUnavailable = true,
+                            )
+                        } else {
+                            it.copy(isLoading = false, isRefreshing = false, error = resource.message)
+                        }
+                    }
 
                     else -> Unit
                 }
@@ -236,6 +250,8 @@ class AssignmentDetailViewModel(
     // False = the save failed. Serialized, so submit waits out a running save.
     private suspend fun persistAnswer(): Boolean = saveLock.withLock {
         val draft = _uiState.value.answerDraft
+        // Gone for this student: a save would only start a new draft the server refuses.
+        if (_uiState.value.isUnavailable) return@withLock false
         if (draft == syncedAnswer) return@withLock true
         val submissionId = requireSubmissionId() ?: return@withLock false
 

@@ -13,6 +13,8 @@ data class QuizDetailUiState(
     val isRefreshing: Boolean = false,
     val quiz: Quiz? = null,
     val quizError: String? = null,
+    // 404 for a student: scheduled or gone (SG-353). Not a failure to retry.
+    val isUnavailable: Boolean = false,
     val attempts: List<QuizAttemptSummary> = emptyList(),
     val attemptsError: String? = null,
     val attemptsLoaded: Boolean = false,
@@ -82,6 +84,7 @@ data class QuizDetailUiState(
     // client clock is not the authority on the window.
     val canStart: Boolean
         get() = isStudent &&
+            !isUnavailable &&
             attemptsLoaded &&
             attemptsError == null &&
             quiz?.status == QuizStatus.PUBLISHED &&

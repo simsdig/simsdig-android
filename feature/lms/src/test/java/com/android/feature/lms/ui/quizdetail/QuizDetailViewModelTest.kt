@@ -1,5 +1,6 @@
 package com.android.feature.lms.ui.quizdetail
 
+import com.android.feature.lms.data.repository.LmsErrors
 import com.android.core.common.Resource
 import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
@@ -276,6 +277,89 @@ class QuizDetailViewModelTest {
     }
 
     // ---- harness ----
+
+    // ---- unavailable (SG-353) ----
+
+    private fun notFound() = Resource.Error<Quiz>(LmsErrors.QUIZ_UNAVAILABLE, code = LmsErrors.QUIZ_NOT_FOUND_CODE)
+
+    @Test
+    fun `a 404 on the first read is unavailable and offers no start`() = runTest {
+        repository.quizDetailAnswer = { notFound() }
+        repository.quizAttemptsAnswer = {
+            Resource.Error(LmsErrors.QUIZ_UNAVAILABLE, code = LmsErrors.QUIZ_NOT_FOUND_CODE)
+        }
+        val vm = viewModel()
+        vm.load("quiz-1")
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isUnavailable)
+        assertNull(vm.uiState.value.quiz)
+        assertFalse(vm.uiState.value.canStart)
+    }
+
+    @Test
+    fun `a quiz read that succeeds while the attempts read meets the 404 still turns unavailable`() = runTest {
+        repository.quizAttemptsAnswer = {
+            Resource.Error(LmsErrors.QUIZ_UNAVAILABLE, code = LmsErrors.QUIZ_NOT_FOUND_CODE)
+        }
+        val vm = viewModel()
+        vm.load("quiz-1")
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isUnavailable)
+        assertNull(vm.uiState.value.quiz)
+        assertFalse(vm.uiState.value.canStart)
+    }
+
+    @Test
+    fun `a later quiz read does not bring an unavailable quiz back`() = runTest {
+        repository.quizAttemptsAnswer = {
+            Resource.Error(LmsErrors.QUIZ_UNAVAILABLE, code = LmsErrors.QUIZ_NOT_FOUND_CODE)
+        }
+        val vm = viewModel()
+        vm.load("quiz-1")
+        advanceUntilIdle()
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isUnavailable)
+        assertNull(vm.uiState.value.quiz)
+    }
+
+    @Test
+    fun `a reload that meets the 404 drops the quiz that was on screen`() = runTest {
+        val vm = loaded()
+        repository.quizDetailAnswer = { notFound() }
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isUnavailable)
+        assertNull(vm.uiState.value.quiz)
+        assertFalse(vm.uiState.value.canStart)
+        assertFalse(vm.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `canStart is false while unavailable even with everything else in place`() = runTest {
+        val vm = loaded()
+        assertTrue(vm.uiState.value.canStart)
+
+        assertFalse(vm.uiState.value.copy(isUnavailable = true).canStart)
+    }
+
+    @Test
+    fun `a server error that is not a 404 still keeps the quiz`() = runTest {
+        val vm = loaded()
+        repository.quizDetailAnswer = { Resource.Error("Terjadi kesalahan server") }
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isUnavailable)
+        assertEquals("quiz-1", vm.uiState.value.quiz?.id)
+    }
 
     private fun viewModel(permissions: List<String> = listOf("submit:coursework")): QuizDetailViewModel {
         val session = mockk<SessionRepository>()

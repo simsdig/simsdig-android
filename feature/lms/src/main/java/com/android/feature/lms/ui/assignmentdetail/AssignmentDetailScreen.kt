@@ -14,6 +14,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.android.feature.lms.navigation.LmsRoutes
 import com.android.feature.lms.ui.components.SuccessAnimationOverlay
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -30,6 +31,13 @@ fun AssignmentDetailScreen(
 
     LaunchedEffect(assignmentId) {
         viewModel.load(assignmentId)
+    }
+
+    // Set when the state appears, so the Kembali button and system back both carry it.
+    LaunchedEffect(uiState.isUnavailable) {
+        if (uiState.isUnavailable) {
+            navController.previousBackStackEntry?.savedStateHandle?.set(LmsRoutes.RESULT_CLASSWORK_CHANGED, true)
+        }
     }
 
     // Flush the autosave debounce so text typed just before leaving is not dropped.

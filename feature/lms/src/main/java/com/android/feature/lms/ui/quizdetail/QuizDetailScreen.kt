@@ -3,9 +3,8 @@ package com.android.feature.lms.ui.quizdetail
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.android.feature.lms.navigation.LmsRoutes
@@ -16,6 +15,9 @@ import org.koin.androidx.compose.koinViewModel
 fun QuizDetailScreen(
     navController: NavController,
     quizId: String,
+    // This destination's own handle, not `currentBackStackEntry`'s, which is still the attempt screen
+    // while a predictive back gesture runs.
+    resultHandle: SavedStateHandle,
     modifier: Modifier = Modifier,
     viewModel: QuizDetailViewModel = koinViewModel(),
 ) {
@@ -25,15 +27,18 @@ fun QuizDetailScreen(
         viewModel.load(quizId)
     }
 
-    val refreshNeeded by navController.currentBackStackEntry
-        ?.savedStateHandle
-        ?.getStateFlow(REFRESH_KEY, false)
-        ?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
+    val refreshNeeded by resultHandle.getStateFlow(REFRESH_KEY, false).collectAsStateWithLifecycle()
 
     LaunchedEffect(refreshNeeded) {
         if (refreshNeeded) {
             viewModel.refresh()
-            navController.currentBackStackEntry?.savedStateHandle?.set(REFRESH_KEY, false)
+            resultHandle[REFRESH_KEY] = false
+        }
+    }
+
+    LaunchedEffect(uiState.isUnavailable) {
+        if (uiState.isUnavailable) {
+            navController.previousBackStackEntry?.savedStateHandle?.set(LmsRoutes.RESULT_CLASSWORK_CHANGED, true)
         }
     }
 
