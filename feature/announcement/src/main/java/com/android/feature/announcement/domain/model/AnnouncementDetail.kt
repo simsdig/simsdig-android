@@ -12,4 +12,10 @@ data class AnnouncementDetail(
     val tags: List<PostTag>,
     val contentHtml: String,
     val attachments: List<PostAttachment>
-)
+) {
+    // The gallery keys its photos by URL, and the web lets the same photo be attached twice, so a repeat
+    // is shown once instead of crashing the list on a duplicate key.
+    val photos: List<PostAttachment> = attachments
+        .filter { it.type.equals("PHOTO", ignoreCase = true) && it.url.isNotBlank() }
+        .distinctBy { it.url }
+}

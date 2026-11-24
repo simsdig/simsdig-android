@@ -237,14 +237,12 @@ fun AnnouncementDetailContent(
                                 }
                             }
 
-                            val photos = announcement.attachments.filter {
-                                it.type.equals("PHOTO", ignoreCase = true) && it.url.isNotBlank()
-                            }
+                            val photos = announcement.photos
                             if (photos.isNotEmpty()) {
                                 HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
                                 SectionHeader(title = "Lampiran")
                                 AttachmentGallery(
-                                    attachments = announcement.attachments,
+                                    photos = photos,
                                     onImageClick = { url ->
                                         runCatching {
                                             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
