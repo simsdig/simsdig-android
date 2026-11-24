@@ -377,7 +377,7 @@ class HomeViewModel(
         viewModelScope.launch { validateSession() }
         loadUserData()
         loadTodayAgenda(forceRefresh = true)
-        loadAnnouncements()
+        loadAnnouncements(forceRefresh = true)
     }
 
     private fun loadTodayAgenda(forceRefresh: Boolean = false) {
@@ -535,9 +535,9 @@ class HomeViewModel(
             .sortedBy { it.order }
     }
 
-    private fun loadAnnouncements() {
+    private fun loadAnnouncements(forceRefresh: Boolean = false) {
         viewModelScope.launch {
-            getAnnouncementsUseCase(page = 1, limit = 5).collect { resource ->
+            getAnnouncementsUseCase(page = 1, limit = 5, forceRefresh = forceRefresh).collect { resource ->
                 when (resource) {
                     is Resource.Loading -> {
                         _uiState.update { it.copy(isAnnouncementsLoading = true) }

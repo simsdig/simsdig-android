@@ -379,6 +379,7 @@ class HomeViewModelHarness {
 
     /** One `page to limit` per announcement read. */
     val announcementCalls = mutableListOf<Pair<Int, Int>>()
+    val announcementRefreshes = mutableListOf<Boolean>()
 
     /** Everything the effect channel has emitted since the ViewModel was started. */
     val effects = mutableListOf<HomeEffect>()
@@ -405,8 +406,9 @@ class HomeViewModelHarness {
             scheduleCalls += firstArg<Boolean>()
             scheduleAnswer()
         }
-        every { getAnnouncementsUseCase(any(), any()) } answers {
+        every { getAnnouncementsUseCase(any(), any(), any()) } answers {
             announcementCalls += firstArg<Int>() to secondArg<Int>()
+            announcementRefreshes += thirdArg<Boolean>()
             announcementAnswer()
         }
         every { getSchoolSettingsUseCase() } answers { settingsAnswer() }

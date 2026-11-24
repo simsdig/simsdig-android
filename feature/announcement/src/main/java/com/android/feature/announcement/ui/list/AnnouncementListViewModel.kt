@@ -31,19 +31,19 @@ class AnnouncementListViewModel(
     }
 
     // A page still in flight belongs to the old generation and is dropped, so it can no longer hold loadMore back.
+    // The pull asks the server, not the cache, or a post published a minute ago would not show. The rows,
+    // `page` and `isEndReached` stay until the new first page lands: emptied here, every pull would show
+    // Belum ada Pengumuman for as long as the request takes, and a pull offline would leave nothing.
     fun refresh() {
         feedGeneration++
         _uiState.update {
             it.copy(
-                page = 1,
-                announcements = emptyList(),
-                isEndReached = false,
                 isRefreshing = true,
                 isLoadingMore = false,
                 loadMoreError = null,
             )
         }
-        loadAnnouncements(page = 1)
+        loadAnnouncements(page = 1, forceRefresh = true)
     }
 
     // `page` moves only when the next page lands, so a failed one is asked for again on the next scroll or
@@ -68,10 +68,10 @@ class AnnouncementListViewModel(
         _uiState.update { it.copy(error = null) }
     }
 
-    private fun loadAnnouncements(page: Int) {
+    private fun loadAnnouncements(page: Int, forceRefresh: Boolean = false) {
         val generation = feedGeneration
         viewModelScope.launch {
-            getAnnouncementsUseCase(page = page, limit = pageSize).collect { resource ->
+            getAnnouncementsUseCase(page = page, limit = pageSize, forceRefresh = forceRefresh).collect { resource ->
                 if (generation != feedGeneration) return@collect
                 when (resource) {
                     is Resource.Loading -> _uiState.update {
@@ -87,6 +87,7 @@ class AnnouncementListViewModel(
                             val loaded = if (page == 1) newList else it.announcements + newList
                             it.copy(
                                 page = page,
+                                firstPageLoads = if (page == 1) it.firstPageLoads + 1 else it.firstPageLoads,
                                 isLoading = false,
                                 isLoadingMore = false,
                                 loadMoreError = null,

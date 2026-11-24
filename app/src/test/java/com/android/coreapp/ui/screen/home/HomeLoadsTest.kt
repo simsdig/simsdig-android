@@ -247,6 +247,7 @@ class HomeLoadsTest {
             // both land on a pull rather than only at the next launch.
             assertEquals(listOf(false, true), harness.scheduleCalls)
             assertEquals(2, harness.announcementCalls.size)
+            assertEquals("a pull must show a post published a minute ago", listOf(false, true), harness.announcementRefreshes)
         }
 
     // ---- failures with nowhere to go ----

@@ -19,8 +19,15 @@ class AnnouncementRepositoryImpl(
     private val cachedAnnouncements =
         SessionScopedCache<String, List<Announcement>>(3 * 60 * 1000L)
 
-    override fun getAnnouncements(page: Int, limit: Int): Flow<Resource<List<Announcement>>> = flow {
+    // A refresh drops every page, not just the one asked for: a new post on top pushes the rest down,
+    // so a later page kept from before would miss the post that moved onto it.
+    override fun getAnnouncements(
+        page: Int,
+        limit: Int,
+        forceRefresh: Boolean,
+    ): Flow<Resource<List<Announcement>>> = flow {
         val cacheKey = "$page-$limit"
+        if (forceRefresh) cachedAnnouncements.clear()
         cachedAnnouncements.get(cacheKey)?.let { cached ->
             emit(Resource.Success(cached))
             return@flow

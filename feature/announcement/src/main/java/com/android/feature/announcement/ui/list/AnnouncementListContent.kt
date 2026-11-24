@@ -11,7 +11,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -53,6 +57,14 @@ fun AnnouncementListContent(
         if (shouldLoadMore.value && !uiState.isLoading && !uiState.isLoadingMore && !uiState.isRefreshing && !uiState.isEndReached) {
             onLoadMore()
         }
+    }
+
+    // Saved with the list's own position, so coming back from a detail or rotating does not count as a new
+    // first page and throw the reader back to the top.
+    var firstPageLoadsShown by rememberSaveable { mutableIntStateOf(uiState.firstPageLoads) }
+    LaunchedEffect(uiState.firstPageLoads) {
+        if (uiState.firstPageLoads > firstPageLoadsShown) listState.scrollToItem(0)
+        firstPageLoadsShown = uiState.firstPageLoads
     }
 
     Scaffold(

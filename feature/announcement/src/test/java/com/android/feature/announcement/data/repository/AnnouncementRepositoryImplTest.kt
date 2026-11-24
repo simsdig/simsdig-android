@@ -124,6 +124,45 @@ class AnnouncementRepositoryImplTest {
         coVerify(exactly = 2) { api.getPosts(any(), any()) }
     }
 
+    /** Pull-to-refresh is the reader asking for what was published since; the cache must not answer it. */
+    @Test
+    fun `a refresh asks the server even with the page cached`() = runTest {
+        var version = 1
+        coEvery { api.getPosts(any(), any()) } answers {
+            Response.success(AnnouncementFeedResponse(success = true, result = listOf(AnnouncementItemDto(id = "post-v$version"))))
+        }
+        repository.getAnnouncements(1, 15).emissions()
+        version = 2
+
+        val refreshed = repository.getAnnouncements(1, 15, forceRefresh = true).emissions()
+
+        assertTrue("a refresh shows its spinner like any read from the server", refreshed.first() is Resource.Loading)
+        assertEquals(listOf("post-v2"), (refreshed.last() as Resource.Success).data!!.map { it.id })
+        assertEquals(listOf("post-v2"), repository.getAnnouncements(1, 15).success().map { it.id })
+        coVerify(exactly = 2) { api.getPosts(any(), any()) }
+    }
+
+    /**
+     * A new post on top pushes the last post of page one onto page two, so a page two kept from
+     * before the refresh would never show it. The refresh drops every page, Beranda's short one too.
+     */
+    @Test
+    fun `a refresh drops the later pages too`() = runTest {
+        coEvery { api.getPosts(any(), any()) } returns Response.success(
+            AnnouncementFeedResponse(success = true, result = listOf(AnnouncementItemDto(id = "post-1"))),
+        )
+        repository.getAnnouncements(1, 15).emissions()
+        repository.getAnnouncements(2, 15).emissions()
+        repository.getAnnouncements(1, 5).emissions()
+
+        repository.getAnnouncements(1, 15, forceRefresh = true).emissions()
+        repository.getAnnouncements(2, 15).emissions()
+        repository.getAnnouncements(1, 5).emissions()
+
+        coVerify(exactly = 2) { api.getPosts(page = 2, limit = 15) }
+        coVerify(exactly = 2) { api.getPosts(page = 1, limit = 5) }
+    }
+
     // ---- getAnnouncementBySlug ----
 
     @Test

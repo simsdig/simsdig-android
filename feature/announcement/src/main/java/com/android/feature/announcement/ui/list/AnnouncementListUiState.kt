@@ -14,6 +14,9 @@ data class AnnouncementListUiState(
     val loadMoreError: String? = null,
     // The last page that landed, not the one being asked for.
     val page: Int = 1,
+    // Counts first pages that landed. The list keeps its place by the top row's key, so posts a refresh
+    // brings in above that row stay off screen unless the list goes back to the top when this moves.
+    val firstPageLoads: Int = 0,
     val isEndReached: Boolean = false
 ) {
     val isFiltering: Boolean
