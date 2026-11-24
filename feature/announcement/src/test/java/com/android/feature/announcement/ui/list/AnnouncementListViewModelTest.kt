@@ -328,6 +328,18 @@ class AnnouncementListViewModelTest {
     }
 
     @Test
+    fun `every landed page counts, even one whose rows were all on screen already`() = runTest {
+        repository.feedAnswer = { Resource.Success(fullPage(1)) }
+        val vm = started()
+
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(15, vm.uiState.value.announcements.size)
+        assertEquals("load-more re-arms on this, not on the row count", 2, vm.uiState.value.pagesLanded)
+    }
+
+    @Test
     fun `loadMore waits for a refresh to land`() = runTest {
         repository.feedAnswer = { page -> Resource.Success(fullPage(page)) }
         val vm = started()

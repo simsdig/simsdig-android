@@ -66,7 +66,7 @@ fun DirectoryListContent(
     LoadMoreEffect(
         listState = listState,
         rowCount = uiState.people.size,
-        loaded = uiState.people.size,
+        landed = uiState.people.size,
         hasMore = uiState.hasMore,
         loading = uiState.isBusy,
         threshold = DirectoryListViewModel.PREFETCH_DISTANCE,

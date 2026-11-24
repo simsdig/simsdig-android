@@ -44,14 +44,12 @@ fun AnnouncementListContent(
     val feed = uiState.feedAnnouncements
     val pinned = uiState.pinned
 
-    // Disematkan, its row and Terbaru sit above the feed's rows in the same list.
-    val headerItems = if (pinned.isNotEmpty()) 2 + (if (feed.isNotEmpty()) 1 else 0) else 0
     LoadMoreEffect(
         listState = listState,
-        rowCount = headerItems + feed.size,
-        loaded = uiState.announcements.size,
+        rowCount = uiState.listRowCount,
+        landed = uiState.pagesLanded,
         hasMore = !uiState.isEndReached,
-        loading = uiState.isLoading || uiState.isLoadingMore || uiState.isRefreshing,
+        loading = uiState.isBusy,
         threshold = LOAD_MORE_THRESHOLD,
         onLoadMore = onLoadMore,
     )

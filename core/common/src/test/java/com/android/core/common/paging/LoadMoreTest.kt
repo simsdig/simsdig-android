@@ -8,7 +8,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The cases come from Direktori (SG-392), the first list on this rule, at its prefetch distance of 5. */
 class LoadMoreTest {
 
     private val threshold = 5
@@ -18,14 +17,14 @@ class LoadMoreTest {
         rowCount: Int = 25,
         hasMore: Boolean = true,
         loading: Boolean = false,
-        loaded: Int = rowCount,
+        landed: Int = rowCount,
         gesture: Int = 0,
     ) = ListScroll(
         lastVisibleIndex = lastVisibleIndex,
         rowCount = rowCount,
         hasMore = hasMore,
         loading = loading,
-        loaded = loaded,
+        landed = landed,
         gesture = gesture,
     )
 
@@ -143,16 +142,13 @@ class LoadMoreTest {
         assertEquals(0, requests)
     }
 
-    /**
-     * Pengumuman filters the loaded rows by the search box, so a page can land without adding a row
-     * on screen. It still counts as landed, or the list would stop paging with the search open.
-     */
+    /** Pengumuman's search box can filter out every row a page brings. */
     @Test
     fun `a page that lands with no row on screen still re-arms the trigger`() = runTest {
         val requests = requestsFor(
-            scroll(lastVisibleIndex = 3, rowCount = 4, loaded = 15),
-            scroll(lastVisibleIndex = 3, rowCount = 4, loaded = 15, loading = true),
-            scroll(lastVisibleIndex = 3, rowCount = 4, loaded = 30),
+            scroll(lastVisibleIndex = 3, rowCount = 4, landed = 1),
+            scroll(lastVisibleIndex = 3, rowCount = 4, landed = 1, loading = true),
+            scroll(lastVisibleIndex = 3, rowCount = 4, landed = 2),
         )
 
         assertEquals(2, requests)
@@ -161,16 +157,16 @@ class LoadMoreTest {
     @Test
     fun `headers above the rows and footers below them do not count as a scroll`() = runTest {
         val requests = requestsFor(
-            scroll(lastVisibleIndex = 27, rowCount = 28, loaded = 25),
-            scroll(lastVisibleIndex = 29, rowCount = 28, loaded = 25, loading = true),
-            scroll(lastVisibleIndex = 30, rowCount = 28, loaded = 25),
-            scroll(lastVisibleIndex = 29, rowCount = 28, loaded = 25),
+            scroll(lastVisibleIndex = 27, rowCount = 28, landed = 1),
+            scroll(lastVisibleIndex = 29, rowCount = 28, landed = 1, loading = true),
+            scroll(lastVisibleIndex = 30, rowCount = 28, landed = 1),
+            scroll(lastVisibleIndex = 29, rowCount = 28, landed = 1),
         )
 
         assertEquals("the error row replacing the spinner below the rows is not a scroll", 1, requests)
     }
 
-    /** A Pengumuman card is about a screen tall, so a short scroll does not change the last visible row. */
+    /** A Pengumuman card is about a screen tall, so a short scroll keeps the same last visible row. */
     @Test
     fun `a new scroll gesture at the end asks again after a failure, holding still does not`() = runTest {
         val requests = requestsFor(
@@ -190,6 +186,17 @@ class LoadMoreTest {
         val requests = requestsFor(
             scroll(lastVisibleIndex = 5, gesture = 1),
             scroll(lastVisibleIndex = 6, gesture = 2),
+        )
+
+        assertEquals(0, requests)
+    }
+
+    @Test
+    fun `a list that left the screen asks for nothing on its last layout`() = runTest {
+        val requests = requestsFor(
+            scroll(lastVisibleIndex = 6, rowCount = 0, landed = 1),
+            scroll(lastVisibleIndex = 6, rowCount = 0, landed = 2),
+            scroll(lastVisibleIndex = 6, rowCount = 0, landed = 2, gesture = 1),
         )
 
         assertEquals(0, requests)

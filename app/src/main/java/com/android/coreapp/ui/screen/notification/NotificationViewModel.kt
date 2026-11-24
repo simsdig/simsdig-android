@@ -34,6 +34,10 @@ class NotificationViewModel(
 
     private var loadedPages = 0
 
+    // A refresh starts a new generation, and a page still in flight from the old one is dropped instead
+    // of landing on, or failing under, the list the refresh brought.
+    private var generation = 0
+
     init {
         refresh()
 
@@ -43,8 +47,11 @@ class NotificationViewModel(
     }
 
     fun refresh() {
+        generation++
         loadedPages = 0
-        _uiState.update { it.copy(isEndReached = false, error = null, loadMoreError = null) }
+        _uiState.update {
+            it.copy(isEndReached = false, error = null, isLoadingMore = false, loadMoreError = null)
+        }
         loadPage(page = 1)
     }
 
@@ -138,8 +145,10 @@ class NotificationViewModel(
     }
 
     private fun loadPage(page: Int) {
+        val pageGeneration = generation
         viewModelScope.launch {
             getNotifications(page = page, limit = PAGE_SIZE).collect { resource ->
+                if (pageGeneration != generation) return@collect
                 when (resource) {
                     is Resource.Loading -> _uiState.update {
                         if (page == 1) it.copy(isLoading = true) else it.copy(isLoadingMore = true, loadMoreError = null)
@@ -159,6 +168,7 @@ class NotificationViewModel(
                                 isLoading = false,
                                 isLoadingMore = false,
                                 loadMoreError = null,
+                                pagesLanded = state.pagesLanded + 1,
                                 isEndReached = incoming.size < PAGE_SIZE,
                                 error = null,
                             )

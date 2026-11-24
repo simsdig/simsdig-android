@@ -671,4 +671,80 @@ class NotificationViewModelTest {
         assertEquals(listOf(1 to 20, 1 to 20), harness.pageCalls)
         assertEquals(3, vm.uiState.value.notifications.size)
     }
+
+    // ---- a refresh over a later page in flight ----
+
+    @Test
+    fun `a later page that fails after a refresh leaves no row under the new list`() = harness.notificationTest {
+        val pageTwo = CompletableDeferred<Unit>()
+        answering { p ->
+            if (p == 1) page(notifications(20))
+            else flow {
+                emit(Resource.Loading())
+                pageTwo.await()
+                emit(Resource.Error("Tidak dapat terhubung ke server"))
+            }
+        }
+        val (vm, _) = startInbox(harness)
+        vm.loadMore()
+        advanceUntilIdle()
+
+        vm.refresh()
+        advanceUntilIdle()
+        pageTwo.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.loadMoreError)
+        assertFalse("the dropped page must not hold loadMore back", vm.uiState.value.isLoadingMore)
+        assertEquals(20, vm.uiState.value.notifications.size)
+    }
+
+    @Test
+    fun `a later page that lands after a refresh is not appended to the new list`() = harness.notificationTest {
+        val pageTwo = CompletableDeferred<Unit>()
+        answering { p ->
+            if (p == 1) page(notifications(20))
+            else flow {
+                emit(Resource.Loading())
+                pageTwo.await()
+                emit(Resource.Success(notificationPage(notifications(20, offset = 20), 0)))
+            }
+        }
+        val (vm, _) = startInbox(harness)
+        vm.loadMore()
+        advanceUntilIdle()
+
+        vm.refresh()
+        advanceUntilIdle()
+        pageTwo.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(20, vm.uiState.value.notifications.size)
+        vm.loadMore()
+        advanceUntilIdle()
+        assertEquals("the cursor is the new list's, so page two is asked again", 2, harness.pageCalls.last().first)
+    }
+
+    @Test
+    fun `a page of rows already shown still counts as landed`() = harness.notificationTest {
+        answering { page(notifications(20)) }
+        val (vm, _) = startInbox(harness)
+
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(20, vm.uiState.value.notifications.size)
+        assertEquals(2, vm.uiState.value.pagesLanded)
+    }
+
+    @Test
+    fun `a delete does not count as a landed page`() = harness.notificationTest {
+        answering { page(notifications(20)) }
+        val (vm, _) = startInbox(harness)
+
+        vm.delete(vm.uiState.value.notifications.last())
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.pagesLanded)
+    }
 }

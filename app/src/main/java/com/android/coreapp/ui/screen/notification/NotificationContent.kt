@@ -83,9 +83,9 @@ fun NotificationContent(
     LoadMoreEffect(
         listState = listState,
         rowCount = uiState.notifications.size,
-        loaded = uiState.notifications.size,
+        landed = uiState.pagesLanded,
         hasMore = !uiState.isEndReached,
-        loading = uiState.isLoading || uiState.isLoadingMore,
+        loading = uiState.isBusy,
         threshold = LOAD_MORE_THRESHOLD,
         onLoadMore = onLoadMore,
     )

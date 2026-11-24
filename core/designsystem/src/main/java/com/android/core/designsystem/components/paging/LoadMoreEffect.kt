@@ -14,26 +14,21 @@ import com.android.core.common.paging.loadMoreRequests
 import kotlinx.coroutines.flow.filter
 
 /**
- * Asks for the next page as the end of [listState] comes near. The rules are in
- * [loadMoreRequests]. The state is read through `rememberUpdatedState`, so a page that lands while the
- * effect runs is seen instead of the values it started with.
- *
- * @param rowCount the items up to and including the last loaded row, headers above them included.
- * @param loaded the rows the server has sent so far.
- * @param loading true while any page of the list, the first one included, is on its way.
+ * Calls [onLoadMore] as the end of [listState] comes near, by the rules of [loadMoreRequests].
+ * [landed] must move whenever a page lands, and [loading] covers every page, the first included.
  */
 @Composable
 fun LoadMoreEffect(
     listState: LazyListState,
     rowCount: Int,
-    loaded: Int,
+    landed: Int,
     hasMore: Boolean,
     loading: Boolean,
     threshold: Int,
     onLoadMore: () -> Unit,
 ) {
     val scroll by rememberUpdatedState(
-        ListScroll(lastVisibleIndex = null, rowCount = rowCount, hasMore = hasMore, loading = loading, loaded = loaded),
+        ListScroll(lastVisibleIndex = null, rowCount = rowCount, hasMore = hasMore, loading = loading, landed = landed),
     )
     val currentOnLoadMore by rememberUpdatedState(onLoadMore)
     var gestures by remember(listState) { mutableIntStateOf(0) }

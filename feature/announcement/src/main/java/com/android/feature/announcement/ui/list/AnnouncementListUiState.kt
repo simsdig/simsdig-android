@@ -17,6 +17,9 @@ data class AnnouncementListUiState(
     // Counts first pages that landed. The list keeps its place by the top row's key, so posts a refresh
     // brings in above that row stay off screen unless the list goes back to the top when this moves.
     val firstPageLoads: Int = 0,
+    // Counts every page that landed. Load-more re-arms on it, since the search box can hide every row a
+    // page brings and the shared ids are dropped, so the row count may not move.
+    val pagesLanded: Int = 0,
     val isEndReached: Boolean = false
 ) {
     val isFiltering: Boolean
@@ -34,6 +37,17 @@ data class AnnouncementListUiState(
 
     val feedAnnouncements: List<Announcement>
         get() = if (isFiltering) filtered else filtered.filter { !it.pinned }
+
+    val isBusy: Boolean
+        get() = isLoading || isLoadingMore || isRefreshing
+
+    // The list items up to the last feed row: Disematkan, its row and Terbaru sit above the feed.
+    val listRowCount: Int
+        get() {
+            val feed = feedAnnouncements.size
+            val headers = if (pinned.isNotEmpty()) 2 + (if (feed > 0) 1 else 0) else 0
+            return headers + feed
+        }
 }
 
 sealed interface AnnouncementListEffect {
