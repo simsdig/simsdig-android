@@ -87,4 +87,19 @@ class AnnouncementListUiStateTest {
         assertEquals(listOf("a1", "a2"), state.pinned.map { it.id })
         assertEquals(emptyList<Any>(), state.feedAnnouncements)
     }
+
+    @Test
+    fun `the list rows count the section headers above the feed`() {
+        assertEquals("Disematkan, its row, Terbaru and two rows", 5, AnnouncementListUiState(announcements = sample).listRowCount)
+        assertEquals("a search has no sections", 1, AnnouncementListUiState(announcements = sample, searchQuery = "libur").listRowCount)
+        assertEquals(0, AnnouncementListUiState(announcements = sample, searchQuery = "zzz").listRowCount)
+    }
+
+    @Test
+    fun `any page in flight makes the list busy`() {
+        assertFalse(AnnouncementListUiState().isBusy)
+        assertTrue(AnnouncementListUiState(isLoading = true).isBusy)
+        assertTrue(AnnouncementListUiState(isLoadingMore = true).isBusy)
+        assertTrue(AnnouncementListUiState(isRefreshing = true).isBusy)
+    }
 }

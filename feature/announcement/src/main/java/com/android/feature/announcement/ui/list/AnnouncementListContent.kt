@@ -10,10 +10,8 @@ import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -24,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.components.LoadingAnimation
+import com.android.core.designsystem.components.paging.LoadMoreEffect
 import com.android.core.designsystem.theme.*
 import com.android.feature.announcement.R
 import com.android.feature.announcement.ui.components.AnnouncementCard
@@ -45,19 +44,15 @@ fun AnnouncementListContent(
     val feed = uiState.feedAnnouncements
     val pinned = uiState.pinned
 
-    val shouldLoadMore = remember {
-        derivedStateOf {
-            val totalItemsCount = listState.layoutInfo.totalItemsCount
-            val lastVisibleItemIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            lastVisibleItemIndex >= totalItemsCount - 2
-        }
-    }
-
-    LaunchedEffect(shouldLoadMore.value) {
-        if (shouldLoadMore.value && !uiState.isLoading && !uiState.isLoadingMore && !uiState.isRefreshing && !uiState.isEndReached) {
-            onLoadMore()
-        }
-    }
+    LoadMoreEffect(
+        listState = listState,
+        rowCount = uiState.listRowCount,
+        landed = uiState.pagesLanded,
+        hasMore = !uiState.isEndReached,
+        loading = uiState.isBusy,
+        threshold = LOAD_MORE_THRESHOLD,
+        onLoadMore = onLoadMore,
+    )
 
     // Saved with the list's own position, so coming back from a detail or rotating does not count as a new
     // first page and throw the reader back to the top.
@@ -202,8 +197,8 @@ fun AnnouncementListContent(
                                 }
                             }
 
-                            // The scroll trigger only fires on reaching the bottom, so a reader still there after a
-                            // failure needs a button to ask again.
+                            // A scroll asks again after a failure, but a reader who stays still at the bottom needs a
+                            // button.
                             val loadMoreError = uiState.loadMoreError
                             if (loadMoreError != null && !uiState.isLoadingMore) {
                                 item(key = "load-more-error") {
@@ -250,3 +245,5 @@ fun AnnouncementListContent(
         }
     }
 }
+
+private const val LOAD_MORE_THRESHOLD = 3

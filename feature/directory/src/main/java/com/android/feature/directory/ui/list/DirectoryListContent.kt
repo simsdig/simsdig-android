@@ -26,16 +26,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.components.CoreSearchBar
+import com.android.core.designsystem.components.paging.LoadMoreEffect
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -66,20 +63,15 @@ fun DirectoryListContent(
 ) {
     val listState = rememberLazyListState()
 
-    val currentState by rememberUpdatedState(uiState)
-    val currentOnLoadMore by rememberUpdatedState(onLoadMore)
-    LaunchedEffect(listState) {
-        snapshotFlow {
-            DirectoryListScroll(
-                lastVisibleIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index,
-                loadedCount = currentState.people.size,
-                hasMore = currentState.hasMore,
-                loading = currentState.isBusy,
-            )
-        }
-            .loadMoreRequests(DirectoryListViewModel.PREFETCH_DISTANCE)
-            .collect { currentOnLoadMore() }
-    }
+    LoadMoreEffect(
+        listState = listState,
+        rowCount = uiState.people.size,
+        landed = uiState.people.size,
+        hasMore = uiState.hasMore,
+        loading = uiState.isBusy,
+        threshold = DirectoryListViewModel.PREFETCH_DISTANCE,
+        onLoadMore = onLoadMore,
+    )
 
     Scaffold(
         modifier = modifier,

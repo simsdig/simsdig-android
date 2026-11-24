@@ -88,6 +88,7 @@ class AnnouncementListViewModel(
                             it.copy(
                                 page = page,
                                 firstPageLoads = if (page == 1) it.firstPageLoads + 1 else it.firstPageLoads,
+                                pagesLanded = it.pagesLanded + 1,
                                 isLoading = false,
                                 isLoadingMore = false,
                                 loadMoreError = null,

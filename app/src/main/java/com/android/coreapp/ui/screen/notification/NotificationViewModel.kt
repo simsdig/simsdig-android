@@ -34,6 +34,10 @@ class NotificationViewModel(
 
     private var loadedPages = 0
 
+    // A refresh starts a new generation, and a page still in flight from the old one is dropped instead
+    // of landing on, or failing under, the list the refresh brought.
+    private var generation = 0
+
     init {
         refresh()
 
@@ -43,8 +47,11 @@ class NotificationViewModel(
     }
 
     fun refresh() {
+        generation++
         loadedPages = 0
-        _uiState.update { it.copy(isEndReached = false, error = null) }
+        _uiState.update {
+            it.copy(isEndReached = false, error = null, isLoadingMore = false, loadMoreError = null)
+        }
         loadPage(page = 1)
     }
 
@@ -138,11 +145,13 @@ class NotificationViewModel(
     }
 
     private fun loadPage(page: Int) {
+        val pageGeneration = generation
         viewModelScope.launch {
             getNotifications(page = page, limit = PAGE_SIZE).collect { resource ->
+                if (pageGeneration != generation) return@collect
                 when (resource) {
                     is Resource.Loading -> _uiState.update {
-                        if (page == 1) it.copy(isLoading = true) else it.copy(isLoadingMore = true)
+                        if (page == 1) it.copy(isLoading = true) else it.copy(isLoadingMore = true, loadMoreError = null)
                     }
 
                     is Resource.Success -> {
@@ -158,25 +167,28 @@ class NotificationViewModel(
                                 unreadCount = resource.data?.unreadCount ?: state.unreadCount,
                                 isLoading = false,
                                 isLoadingMore = false,
+                                loadMoreError = null,
+                                pagesLanded = state.pagesLanded + 1,
                                 isEndReached = incoming.size < PAGE_SIZE,
                                 error = null,
                             )
                         }
                     }
 
+                    // A later page answers on its own row with Coba lagi, so retrying it offline does not
+                    // raise a toast each time.
                     is Resource.Error -> {
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
                                 isLoadingMore = false,
                                 error = if (page == 1) resource.message else it.error,
-                            )
-                        }
-                        if (page > 1) {
-                            _effect.trySend(
-                                NotificationEffect.ShowToast(
-                                    resource.message ?: "Gagal memuat notifikasi"
-                                )
+                                loadMoreError = if (page > 1) {
+                                    resource.message?.takeIf { message -> message.isNotBlank() }
+                                        ?: "Gagal memuat notifikasi"
+                                } else {
+                                    it.loadMoreError
+                                },
                             )
                         }
                     }

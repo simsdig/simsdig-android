@@ -12,7 +12,6 @@ import com.android.feature.directory.domain.model.DirectoryPerson
 import com.android.feature.directory.domain.model.DirectoryUserDetail
 import com.android.feature.directory.domain.model.Gender
 import com.android.feature.directory.domain.repository.DirectoryRepository
-import com.android.feature.directory.ui.list.DirectoryListScroll
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -56,18 +55,6 @@ fun directoryPage(
     limit: Int = 25,
     total: Int = people.size,
 ) = DirectoryPage(people = people, page = page, limit = limit, total = total)
-
-internal fun directoryScroll(
-    lastVisibleIndex: Int?,
-    loadedCount: Int = 25,
-    hasMore: Boolean = true,
-    loading: Boolean = false,
-) = DirectoryListScroll(
-    lastVisibleIndex = lastVisibleIndex,
-    loadedCount = loadedCount,
-    hasMore = hasMore,
-    loading = loading,
-)
 
 fun directoryAccount(
     id: String = "user-1",
