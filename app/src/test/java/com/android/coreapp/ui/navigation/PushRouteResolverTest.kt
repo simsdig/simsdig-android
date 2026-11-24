@@ -276,6 +276,8 @@ class PushRouteResolverTest {
             PushNotificationType.LETTER_SCHEDULED,
             PushNotificationType.LETTER_FILED_ON_BEHALF,
             PushNotificationType.LETTER_CLOSED,
+            PushNotificationType.LETTER_ATTENDANCE_EXCUSED,
+            PushNotificationType.LETTER_EARLY_LEAVE_APPROVED,
         )
 
         val DISPOSITION_TYPES = listOf(

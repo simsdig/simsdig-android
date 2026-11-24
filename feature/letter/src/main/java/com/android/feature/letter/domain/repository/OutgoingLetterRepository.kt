@@ -8,6 +8,7 @@ import com.android.feature.letter.domain.model.outgoing.OutgoingLetterListItem
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
 import com.android.feature.letter.domain.model.outgoing.OutgoingRoles
 import com.android.feature.letter.domain.model.outgoing.ReviewAction
+import com.android.feature.letter.domain.model.outgoing.SharedDocument
 
 interface OutgoingLetterRepository {
 
@@ -18,6 +19,9 @@ interface OutgoingLetterRepository {
         status: OutgoingLetterStatus,
         page: Int = 1,
     ): Resource<DispositionPage<OutgoingLetterListItem>>
+
+    /** The signed letters shared with the caller (`view=SHARED`), newest first as the server sorts them. */
+    suspend fun getSharedLetters(page: Int = 1): Resource<DispositionPage<SharedDocument>>
 
     suspend fun getOutgoingLetter(outgoingLetterId: String): Resource<OutgoingLetterDetail>
 

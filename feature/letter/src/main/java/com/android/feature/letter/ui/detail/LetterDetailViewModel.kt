@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
+import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.feature.letter.domain.model.RequestDecision
 import com.android.feature.letter.domain.usecase.DecideLetterRequestUseCase
 import com.android.feature.letter.domain.usecase.DeleteLetterUseCase
@@ -21,7 +22,8 @@ class LetterDetailViewModel(
     private val getLetterDetailUseCase: GetLetterDetailUseCase,
     private val deleteLetterUseCase: DeleteLetterUseCase,
     private val sessionRepository: SessionRepository,
-    private val decideLetterRequestUseCase: DecideLetterRequestUseCase
+    private val decideLetterRequestUseCase: DecideLetterRequestUseCase,
+    private val getCurrentUserUseCase: GetCurrentUserUseCase,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LetterDetailUiState())
@@ -34,6 +36,25 @@ class LetterDetailViewModel(
 
     init {
         observeDeleteAccess()
+        loadCurrentUser()
+    }
+
+    // A failed read leaves the id unknown, which hides the applicant-only fix rather than showing it to anyone.
+    private fun loadCurrentUser() {
+        viewModelScope.launch {
+            getCurrentUserUseCase().collect { resource ->
+                if (resource is Resource.Success) {
+                    val id = resource.data?.user?.id
+                    _uiState.update { it.copy(currentUserId = id) }
+                }
+            }
+        }
+    }
+
+    /** A screen above (the revise form) changed this request: read it again and tell the lists below on the way out. */
+    fun onChangedBelow() {
+        _uiState.update { it.copy(changed = true) }
+        refresh()
     }
 
     private fun observeDeleteAccess() {

@@ -18,6 +18,8 @@ import com.android.feature.letter.domain.model.outgoing.OutgoingRoles
 import com.android.feature.letter.domain.model.outgoing.OutgoingSource
 import com.android.feature.letter.domain.model.outgoing.OutgoingVersion
 import com.android.feature.letter.domain.model.outgoing.ReviewAction
+import com.android.feature.letter.domain.model.outgoing.SharedDocument
+import com.android.feature.letter.domain.model.request.LetterValidity
 import com.android.feature.letter.domain.model.outgoing.VersionReason
 
 object OutgoingLetterMapper {
@@ -55,7 +57,23 @@ object OutgoingLetterMapper {
         completedAt = dto.completedAt?.takeIf { it.isNotBlank() },
         createdAt = dto.createdAt.orEmpty(),
         updatedAt = dto.updatedAt.orEmpty(),
+        validity = LetterValidity.from(dto.validity),
     )
+
+    /** A shared row without an id cannot open its detail, so it is dropped like a task row. */
+    fun toSharedDocument(dto: OutgoingLetterDto): SharedDocument? {
+        val id = dto.id?.takeIf { it.isNotBlank() } ?: return null
+        return SharedDocument(
+            id = id,
+            subject = dto.subject.orEmpty(),
+            number = dto.number?.takeIf { it.isNotBlank() },
+            letterDate = dto.letterDate?.takeIf { it.isNotBlank() },
+            typeName = dto.letterType?.name.orEmpty(),
+            signedFileKey = DispositionMapper.toFile(dto.signedFile)?.key,
+            validity = LetterValidity.from(dto.validity),
+            completedAt = dto.completedAt?.takeIf { it.isNotBlank() },
+        )
+    }
 
     /** A list row without an id cannot open its detail, so it is dropped rather than shown dead. */
     fun toNavigableListItem(dto: OutgoingLetterDto): OutgoingLetterListItem? =

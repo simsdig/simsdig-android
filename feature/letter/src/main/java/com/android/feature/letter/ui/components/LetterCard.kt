@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,17 +28,11 @@ import androidx.compose.ui.unit.sp
 import com.android.feature.letter.R
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
-import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Info
-import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.core.designsystem.theme.Warning
-import com.android.feature.letter.domain.model.LetterType
-
-enum class LetterStatus {
-    PROCESS, PENDING, APPROVED, REJECTED, REVISION, CANCELLED
-}
+import com.android.feature.letter.domain.model.request.RequestStage
+import com.android.feature.letter.ui.disposition.components.chipColors
 
 data class LetterItemData(
     val id: String,
@@ -47,9 +40,14 @@ data class LetterItemData(
     val description: String,
     val createdAt: Long,
     val formattedDate: String,
-    val status: LetterStatus,
-    val letterType: LetterType,
-    val reviewerName: String?
+    val stage: RequestStage,
+    /** The type's own name, or the older kind's label on a letter filed before SG-491. */
+    val typeLabel: String,
+    val reviewerName: String?,
+    /** "20 Nov, 08:00" while a visit is booked. */
+    val appointmentLabel: String? = null,
+    /** Set once the request has a signed letter, so the Dokumen tab can list it without a detail read. */
+    val document: DocumentRow? = null,
 )
 
 @Composable
@@ -58,8 +56,9 @@ fun LetterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val (statusColor, _, statusText) = getStatusInfo(letter.status)
-    val letterTypeText = getLetterTypeText(letter.letterType)
+    val (fill, statusColor) = chipColors(letter.stage.tone())
+    val statusText = letter.stage.label
+    val letterTypeText = letter.typeLabel
 
     Surface(
         modifier = modifier
@@ -96,7 +95,7 @@ fun LetterCard(
 
                 Box(
                     modifier = Modifier
-                        .background(statusColor.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
+                        .background(fill.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
@@ -179,21 +178,26 @@ fun LetterCard(
                     }
                 }
             }
+
+            if (letter.appointmentLabel != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_calendar_24),
+                        contentDescription = null,
+                        tint = Info,
+                        modifier = Modifier.size(12.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = "Jadwal: ${letter.appointmentLabel}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = Info,
+                        fontFamily = CustomFontFamily
+                    )
+                }
+            }
         }
     }
 }
-
-@Composable
-private fun getStatusInfo(status: LetterStatus): Triple<Color, Int, String> {
-    return when (status) {
-        LetterStatus.PENDING -> Triple(TextSecondaryLight, R.drawable.ic_pending_24, "Menunggu")
-        LetterStatus.PROCESS -> Triple(Warning, R.drawable.ic_process_24, "Diproses")
-        LetterStatus.APPROVED -> Triple(Success, R.drawable.ic_check_circle_24, "Disetujui")
-        LetterStatus.REJECTED -> Triple(Error, R.drawable.ic_cancel_24, "Ditolak")
-        LetterStatus.REVISION -> Triple(Info, R.drawable.ic_revision_24, "Revisi")
-        LetterStatus.CANCELLED -> Triple(Error, R.drawable.ic_cancel_24, "Dibatalkan")
-    }
-}
-
-private fun getLetterTypeText(type: LetterType): String = type.label
-

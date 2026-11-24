@@ -11,7 +11,11 @@ import com.android.core.common.user.model.UserInfo
 import com.android.core.common.user.model.UserProfile
 import com.android.core.common.user.model.UserType
 import com.android.feature.letter.FakeLetterRepository
+import com.android.feature.letter.FakeOutgoingLetterRepository
+import com.android.feature.letter.domain.usecase.outgoing.GetSharedDocumentsUseCase
 import com.android.feature.letter.domain.usecase.GetUserLettersUseCase
+import com.android.feature.letter.domain.model.request.Appointment
+import com.android.feature.letter.domain.model.request.ApprovalStatus
 import com.android.feature.letter.letter
 import com.android.feature.letter.record
 import com.android.feature.letter.silenceAndroidLog
@@ -49,6 +53,7 @@ class LetterListViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeLetterRepository()
+    private val outgoing = FakeOutgoingLetterRepository()
     /**
      * The screen re-reads `GET api/users/me` and `GET api/users/me/session` to pick up a permission
      * change, not `/api/auth/get-session`, which answers 401 to an OAuth access token since SG-4.
@@ -76,6 +81,7 @@ class LetterListViewModelTest {
         getUserLettersUseCase = GetUserLettersUseCase(repository),
         sessionRepository = session,
         syncSessionUseCase = SyncSessionUseCase(users, session),
+        getSharedDocumentsUseCase = GetSharedDocumentsUseCase(outgoing),
     )
 
     private fun currentUser() = CurrentUser(
@@ -110,12 +116,16 @@ class LetterListViewModelTest {
         repository.lettersAnswer = {
             Resource.Success(
                 listOf(
-                    letter(id = "l-1", subject = "Izin Lomba", reason = "OSN provinsi", status = "PENDING"),
+                    letter(id = "l-1", subject = "Izin Lomba", reason = "OSN provinsi", status = "PENDING", approvalStatus = ApprovalStatus.PENDING),
                     letter(id = "l-2", subject = "Surat Tugas", reason = "Pelatihan guru", status = "PROCESS"),
                     letter(id = "l-3", subject = "Keterangan Aktif", reason = "Beasiswa", status = "APPROVED"),
                     letter(id = "l-4", subject = "Rekomendasi", reason = "Pendaftaran kampus", status = "REJECTED"),
                     letter(id = "l-5", subject = "Dispensasi", reason = "Lomba futsal", status = "REVISION"),
                     letter(id = "l-6", subject = "Izin Keluar", reason = "Kontrol dokter", status = "CANCELLED"),
+                    letter(
+                        id = "l-7", subject = "Legalisir", reason = "Melamar kerja", status = "PROCESS",
+                        appointment = Appointment("2026-11-20", "08:00", "11:00", "Ijazah asli"),
+                    ),
                 )
             )
         }
@@ -137,8 +147,8 @@ class LetterListViewModelTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        assertEquals(6, vm.uiState.value.letters.size)
-        assertEquals(6, vm.uiState.value.filteredLetters.size)
+        assertEquals(7, vm.uiState.value.letters.size)
+        assertEquals(7, vm.uiState.value.filteredLetters.size)
         assertFalse(vm.uiState.value.isLoading)
     }
 
@@ -165,6 +175,39 @@ class LetterListViewModelTest {
         assertEquals(listOf(false, true), repository.userLetterCalls)
         coVerify(exactly = 1) { users.getCurrentUser(true) }
         assertFalse(vm.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `every refresh flag goes to the network, so a second create reloads the list again`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        repeat(2) {
+            repository.lettersAnswer = { Resource.Success(listOf(letter(id = "new-$it"))) }
+            vm.refresh()
+            advanceUntilIdle()
+            assertEquals(listOf("new-$it"), vm.uiState.value.letters.map { row -> row.id })
+        }
+
+        assertEquals(listOf(false, true, true), repository.userLetterCalls)
+    }
+
+    @Test
+    fun `a slow earlier read cannot overwrite the reload that came after it`() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        repository.lettersGate = gate
+        repository.lettersAnswer = { Resource.Success(listOf(letter(id = "old"))) }
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        repository.lettersGate = null
+        repository.lettersAnswer = { Resource.Success(listOf(letter(id = "created"))) }
+        vm.refresh()
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("created"), vm.uiState.value.letters.map { it.id })
     }
 
     @Test
@@ -204,12 +247,13 @@ class LetterListViewModelTest {
         advanceUntilIdle()
 
         val expected = mapOf(
-            "Menunggu" to "l-1",
+            "Menunggu persetujuan" to "l-1",
             "Diproses" to "l-2",
-            "Disetujui" to "l-3",
+            "Selesai" to "l-3",
             "Ditolak" to "l-4",
-            "Revisi" to "l-5",
+            "Dikembalikan" to "l-5",
             "Dibatalkan" to "l-6",
+            "Dijadwalkan" to "l-7",
         )
 
         expected.forEach { (label, id) ->
@@ -225,13 +269,13 @@ class LetterListViewModelTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        // "Semua" shows all six; each of the other six shows exactly one. A label added to
+        // "Semua" shows all seven; each of the other seven shows exactly one. A label added to
         // `filterOptions` without a branch in `filterLetters` would show all six and look right.
         vm.uiState.value.filterOptions.forEach { label ->
             vm.selectFilter(label)
             advanceUntilIdle()
             val shown = vm.uiState.value.filteredLetters.size
-            assertEquals(label, if (label == "Semua") 6 else 1, shown)
+            assertEquals(label, if (label == "Semua") 7 else 1, shown)
         }
     }
 
@@ -244,7 +288,7 @@ class LetterListViewModelTest {
         vm.selectFilter("Kadaluarsa")
         advanceUntilIdle()
 
-        assertEquals(6, vm.uiState.value.filteredLetters.size)
+        assertEquals(7, vm.uiState.value.filteredLetters.size)
     }
 
     @Test
@@ -256,11 +300,11 @@ class LetterListViewModelTest {
         vm.toggleFilterMenu(true)
         assertTrue(vm.uiState.value.isFilterMenuExpanded)
 
-        vm.selectFilter("Revisi")
+        vm.selectFilter("Dikembalikan")
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.isFilterMenuExpanded)
-        assertEquals("Revisi", vm.uiState.value.selectedFilter)
+        assertEquals("Dikembalikan", vm.uiState.value.selectedFilter)
     }
 
     // ---- the search box ----
@@ -302,7 +346,7 @@ class LetterListViewModelTest {
 
         vm.updateSearchQuery("")
         advanceUntilIdle()
-        assertEquals(6, vm.uiState.value.filteredLetters.size)
+        assertEquals(7, vm.uiState.value.filteredLetters.size)
     }
 
     @Test
@@ -311,7 +355,7 @@ class LetterListViewModelTest {
         val vm = viewModel()
         advanceUntilIdle()
 
-        vm.selectFilter("Menunggu")
+        vm.selectFilter("Menunggu persetujuan")
         vm.updateSearchQuery("izin")
         advanceUntilIdle()
 

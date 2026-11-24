@@ -3,8 +3,12 @@ package com.android.feature.letter.ui
 import com.android.feature.letter.WITA
 import com.android.feature.letter.domain.model.Letter
 import com.android.feature.letter.domain.model.LetterType
+import com.android.feature.letter.domain.model.request.Fulfillment
 import com.android.feature.letter.letter
-import com.android.feature.letter.ui.components.LetterStatus
+import com.android.feature.letter.domain.model.request.ApprovalStatus
+import com.android.feature.letter.domain.model.request.Appointment
+import com.android.feature.letter.domain.model.request.RequestStage
+import com.android.feature.letter.ui.components.DocumentSource
 import com.android.feature.letter.util.DateUtils
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -38,8 +42,8 @@ class LetterUiMapperTest {
         assertEquals("letter-1", ui.id)
         assertEquals("Permohonan Dispensasi", ui.title)
         assertEquals("Mengikuti lomba olimpiade sains tingkat provinsi", ui.description)
-        assertEquals(LetterStatus.PENDING, ui.status)
-        assertEquals(LetterType.DISPENSATION, ui.letterType)
+        assertEquals(RequestStage.SUBMITTED, ui.stage)
+        assertEquals(LetterType.DISPENSATION.label, ui.typeLabel)
         assertEquals("Sri Wahyuni", ui.reviewerName)
     }
 
@@ -50,8 +54,8 @@ class LetterUiMapperTest {
         assertEquals("", ui.id)
         assertEquals("Tanpa Judul", ui.title)
         assertEquals("-", ui.description)
-        assertEquals(LetterStatus.PENDING, ui.status)
-        assertEquals(LetterType.CUSTOM, ui.letterType)
+        assertEquals(RequestStage.WAITING, ui.stage)
+        assertEquals(LetterType.CUSTOM.label, ui.typeLabel)
         assertNull(ui.reviewerName)
     }
 
@@ -74,41 +78,78 @@ class LetterUiMapperTest {
         assertEquals("28 Agu 2026", ui.formattedDate)
     }
 
-    // ---- mapStatus, the list-card copy ----
+    // ---- the stage on the card ----
 
     @Test
-    fun `every status the server sends has a badge`() {
-        val expected = mapOf(
-            "PENDING" to LetterStatus.PENDING,
-            "PROCESS" to LetterStatus.PROCESS,
-            "APPROVED" to LetterStatus.APPROVED,
-            "REJECTED" to LetterStatus.REJECTED,
-            "REVISION" to LetterStatus.REVISION,
-            "CANCELLED" to LetterStatus.CANCELLED,
+    fun `the card carries the request stage, not the raw status`() {
+        val expected = listOf(
+            letter(status = "PENDING", approvalStatus = ApprovalStatus.PENDING) to RequestStage.AWAITING_APPROVAL,
+            letter(status = "PENDING", approvalStatus = ApprovalStatus.APPROVED) to RequestStage.APPROVED_AWAITING_TU,
+            letter(status = "PROCESS") to RequestStage.PROCESSING,
+            letter(status = "REVISION") to RequestStage.RETURNED,
+            letter(status = "APPROVED") to RequestStage.DONE,
+            letter(status = "REJECTED") to RequestStage.REJECTED,
+            letter(status = "CANCELLED") to RequestStage.CANCELLED,
+            letter(status = "ESCALATED") to RequestStage.SUBMITTED,
+        )
+        expected.forEach { (letter, stage) -> assertEquals(stage, LetterUiMapper.toUiModel(letter).stage) }
+    }
+
+    @Test
+    fun `a booked visit shows as a schedule line and a scheduled stage`() {
+        val ui = LetterUiMapper.toUiModel(
+            letter(
+                status = "PROCESS",
+                appointment = Appointment("2026-11-20", "08:00", "11:00", "Ijazah asli"),
+            )
         )
 
-        expected.forEach { (raw, status) ->
-            assertEquals(raw, status, LetterUiMapper.toUiModel(letter(status = raw)).status)
+        assertEquals(RequestStage.SCHEDULED, ui.stage)
+        assertEquals("20 Nov, 08:00", ui.appointmentLabel)
+    }
+
+    @Test
+    fun `no appointment means no schedule line`() {
+        assertNull(LetterUiMapper.toUiModel(letter()).appointmentLabel)
+    }
+
+    @Test
+    fun `the type's own name replaces the older kind's label`() {
+        val ui = LetterUiMapper.toUiModel(letter(letterType = "CUSTOM", typeName = "Legalisir Ijazah"))
+
+        assertEquals("Legalisir Ijazah", ui.typeLabel)
+    }
+
+    // ---- Dokumen ----
+
+    @Test
+    fun `a finished request that ends in a letter is a document without the list carrying the pdf`() {
+        assertNull(LetterUiMapper.toUiModel(letter(status = "PROCESS")).document)
+        assertNull(LetterUiMapper.toUiModel(letter(status = "REJECTED")).document)
+
+        val document = LetterUiMapper.toUiModel(
+            letter(status = "APPROVED", updatedAt = "2026-11-20T03:00:00.000Z")
+        ).document!!
+
+        assertEquals("request:letter-1", document.key)
+        assertEquals(DocumentSource.REQUEST, document.source)
+        assertEquals("20 Nov 2026", document.detail)
+        assertNull(document.validity)
+    }
+
+    @Test
+    fun `a request that produces no letter is no document, a review letter is`() {
+        listOf(Fulfillment.APPOINTMENT, Fulfillment.SERVICE, Fulfillment.APPROVAL).forEach {
+            assertNull(it.name, LetterUiMapper.toUiModel(letter(status = "APPROVED", fulfillment = it)).document)
         }
-    }
-
-    @Test
-    fun `status matching ignores case`() {
         assertEquals(
-            LetterStatus.APPROVED,
-            LetterUiMapper.toUiModel(letter(status = "approved")).status
+            "request:letter-1",
+            LetterUiMapper.toUiModel(letter(status = "APPROVED", fulfillment = Fulfillment.REVIEW)).document?.key,
         )
-    }
-
-    @Test
-    fun `an unknown status falls back to Menunggu rather than failing`() {
-        // A status added server-side after this build shipped renders as PENDING — the letter is
-        // still readable, but the badge silently understates where it actually is.
         assertEquals(
-            LetterStatus.PENDING,
-            LetterUiMapper.toUiModel(letter(status = "ESCALATED")).status
+            "request:letter-1",
+            LetterUiMapper.toUiModel(letter(status = "APPROVED", fulfillment = null)).document?.key,
         )
-        assertEquals(LetterStatus.PENDING, LetterUiMapper.toUiModel(letter(status = null)).status)
     }
 
     // ---- LetterType.fromApiKey ----
@@ -144,10 +185,9 @@ class LetterUiMapperTest {
     }
 
     @Test
-    fun `an unknown type reads as Kustomisasi Surat on the card`() {
+    fun `an unknown type reads as Kustomisasi Surat on the card when it has no type name`() {
         val ui = LetterUiMapper.toUiModel(letter(letterType = "SURAT_SAKTI"))
 
-        assertEquals(LetterType.CUSTOM, ui.letterType)
-        assertEquals("Kustomisasi Surat", ui.letterType.label)
+        assertEquals("Kustomisasi Surat", ui.typeLabel)
     }
 }

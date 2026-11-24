@@ -33,6 +33,19 @@ fun LetterDetailScreen(
 
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
+    // The revise form pops with "refresh" once it resubmitted: read the request again and tell the lists below.
+    val reviseDone by navController.currentBackStackEntry
+        ?.savedStateHandle
+        ?.getStateFlow("refresh", false)
+        ?.collectAsStateWithLifecycle() ?: remember { mutableStateOf(false) }
+
+    LaunchedEffect(reviseDone) {
+        if (reviseDone) {
+            navController.currentBackStackEntry?.savedStateHandle?.set("refresh", false)
+            viewModel.onChangedBelow()
+        }
+    }
+
     // Tell the inbox below to reload only when a decision actually went through.
     BackHandler(enabled = uiState.changed) { viewModel.navigateBack() }
 

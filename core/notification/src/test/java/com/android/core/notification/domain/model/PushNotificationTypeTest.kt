@@ -20,6 +20,8 @@ class PushNotificationTypeTest {
         "LETTER_SCHEDULED",
         "LETTER_FILED_ON_BEHALF",
         "LETTER_CLOSED",
+        "LETTER_ATTENDANCE_EXCUSED",
+        "LETTER_EARLY_LEAVE_APPROVED",
     )
 
     @Test

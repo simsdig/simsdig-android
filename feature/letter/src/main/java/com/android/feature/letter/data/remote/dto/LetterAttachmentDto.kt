@@ -7,5 +7,9 @@ data class LetterAttachmentDto(
     val type: String? = null,
 
     @field:SerializedName("key")
-    val key: String? = null
+    val key: String? = null,
+
+    // The upload requirement of the letter type this file answers; null omits the key.
+    @field:SerializedName("requirement")
+    val requirement: String? = null
 )

@@ -2,7 +2,7 @@ package com.android.feature.letter.ui.detail
 
 import com.android.feature.letter.WITA
 import com.android.feature.letter.domain.model.LetterType
-import com.android.feature.letter.ui.components.LetterStatus
+import com.android.feature.letter.domain.model.request.Appointment
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -33,31 +33,24 @@ class LetterDetailFormattersTest {
     @After
     fun restoreZone() = TimeZone.setDefault(systemZone)
 
-    // ---- mapStatus, the detail-screen copy ----
+    // ---- appointment ----
 
     @Test
-    fun `every status the server sends has a badge`() {
-        assertEquals(LetterStatus.PENDING, mapStatus("PENDING"))
-        assertEquals(LetterStatus.PROCESS, mapStatus("PROCESS"))
-        assertEquals(LetterStatus.APPROVED, mapStatus("APPROVED"))
-        assertEquals(LetterStatus.REJECTED, mapStatus("REJECTED"))
-        assertEquals(LetterStatus.REVISION, mapStatus("REVISION"))
-        assertEquals(LetterStatus.CANCELLED, mapStatus("CANCELLED"))
+    fun `an appointment day reads as the weekday and the full date`() {
+        assertEquals("Jumat, 20 November 2026", formatAppointmentDate("2026-11-20"))
     }
 
     @Test
-    fun `status matching ignores case`() {
-        assertEquals(LetterStatus.REVISION, mapStatus("revision"))
-        assertEquals(LetterStatus.CANCELLED, mapStatus("Cancelled"))
+    fun `an appointment day that is not a date is shown as sent, a blank one as a dash`() {
+        assertEquals("segera", formatAppointmentDate("segera"))
+        assertEquals("-", formatAppointmentDate(null))
+        assertEquals("-", formatAppointmentDate(" "))
     }
 
     @Test
-    fun `an unknown status falls back to Menunggu`() {
-        // Same fallback as `LetterUiMapper.mapStatus`, and deliberately asserted twice: they are
-        // two separate copies of one six-way `when`, free to drift apart.
-        assertEquals(LetterStatus.PENDING, mapStatus("ESCALATED"))
-        assertEquals(LetterStatus.PENDING, mapStatus(""))
-        assertEquals(LetterStatus.PENDING, mapStatus(null))
+    fun `the appointment hours carry the school's zone`() {
+        val appointment = Appointment(date = "2026-11-20", startTime = "08:00", endTime = "11:00", bring = "Ijazah asli")
+        assertEquals("08:00\u201311:00 WITA", appointmentTimeRange(appointment))
     }
 
     @Test

@@ -86,6 +86,7 @@ import com.android.feature.letter.ui.components.ApprovalCloseIcon
 import com.android.feature.letter.ui.components.ApprovalSendIcon
 import com.android.feature.letter.ui.components.ApprovalUndoIcon
 import com.android.feature.letter.ui.components.NoteActionSheet
+import com.android.feature.letter.ui.components.SignedLetterCard
 import com.android.feature.letter.ui.disposition.DispositionFormat
 import com.android.feature.letter.ui.disposition.components.DispositionChip
 import com.android.feature.letter.ui.disposition.components.DispositionErrorState
@@ -228,7 +229,22 @@ private fun DetailBody(
         HeroBlock(detail)
         detail.lastReturnNote?.let { ReturnNoteCard(it, detail.lastReturn) }
 
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        detail.signedFile?.takeIf { it.key.isNotBlank() }?.let { signed ->
+            SignedLetterCard(
+                title = "Surat bertanda tangan",
+                fileKey = signed.key,
+                validity = detail.item.validity,
+                detail = listOfNotNull(
+                    detail.item.number,
+                    detail.item.letterDate?.let { DispositionFormat.stamp(it) }
+                ).joinToString(" \u00b7 "),
+                invalidNote = "Surat ini tidak berlaku lagi."
+            )
+        }
+
+        // A shared reader gets the signed letter alone: no body, concept, versions or events to draw.
+        val showBody = detail.body.isNotBlank() || detail.draftFile != null || detail.signedFile == null
+        if (showBody) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             SectionLabel("Isi Surat")
             if (detail.body.isBlank()) {
                 Text(
@@ -306,9 +322,11 @@ private fun HeroBlock(detail: OutgoingLetterDetail) {
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                InfoLine("Kepada", item.recipient) { LineIcon(Icons.Rounded.Groups) }
+                if (item.recipient.isNotBlank()) InfoLine("Kepada", item.recipient) { LineIcon(Icons.Rounded.Groups) }
                 InfoLine("Dibuat oleh", item.createdBy?.name ?: "Akun dihapus") { InitialAvatar(item.createdBy?.name, 22.dp) }
-                InfoLine("Diperbarui", DispositionFormat.relative(item.updatedAt)) { LineIcon(Icons.Rounded.Schedule) }
+                if (item.updatedAt.isNotBlank()) {
+                    InfoLine("Diperbarui", DispositionFormat.relative(item.updatedAt)) { LineIcon(Icons.Rounded.Schedule) }
+                }
             }
             if (approvalStepStates(item.status).isNotEmpty()) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

@@ -9,12 +9,16 @@ import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
 import com.android.feature.letter.domain.model.RequestDecision
 import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.request.RequestType
 
 interface LetterRepository {
 
     suspend fun createLetter(
         reqLetter: CreateLetter
     ) : Resource<Letter>
+
+    /** The types a request may be filed under, in the server's order; inactive and REVIEW types included. */
+    suspend fun getRequestTypes(): Resource<List<RequestType>>
 
     suspend fun getUserLetters(forceRefresh: Boolean = false) : Resource<List<Letter>>
 

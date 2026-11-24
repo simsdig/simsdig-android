@@ -1,7 +1,6 @@
 package com.android.feature.letter.ui.create
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -10,21 +9,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import com.android.core.common.files.readPickedFile
 import com.android.core.designsystem.components.toast.ErrorToast
 import com.android.core.designsystem.components.toast.SuccessToast
-import kotlinx.coroutines.Dispatchers
+import com.android.feature.letter.ui.request.form.rememberFormUploadLaunchers
+import com.android.feature.letter.ui.request.form.requestFormActions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -34,8 +30,6 @@ fun LetterCreateScreen(
     viewModel: LetterCreateViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     var toastMessage by remember { mutableStateOf<String?>(null) }
     var isToastError by remember { mutableStateOf(false) }
@@ -62,39 +56,23 @@ fun LetterCreateScreen(
         }
     }
 
-    val attachmentLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri ->
-        uri?.let {
-            scope.launch(Dispatchers.IO) {
-                viewModel.pickAttachment(context.contentResolver.readPickedFile(it, MAX_LETTER_ATTACHMENT_BYTES))
-            }
-        }
-    }
+    BackHandler(enabled = uiState.step == CreateStep.FORM) { viewModel.onBack() }
 
-    val actions = remember(viewModel) {
-        LetterCreateActions(
-            onUpdateLetterType = viewModel::updateLetterType,
-            onUpdateTitle = viewModel::updateTitle,
-            onUpdateDescription = viewModel::updateDescription,
-            onUpdateCcList = viewModel::updateCcList,
-            onSearchRecipients = viewModel::searchRecipients,
-            onUpdateIsPrinted = viewModel::updateIsPrinted,
-            onSelectStartDate = viewModel::selectStartDate,
-            onSelectEndDate = viewModel::selectEndDate,
-            onSelectStartTime = viewModel::selectStartTime,
-            onSelectEndTime = viewModel::selectEndTime,
-            onRemoveAttachment = viewModel::removeAttachment,
-            onSubmit = viewModel::submit,
-            onNavigateBack = viewModel::navigateBack,
-        )
-    }
+    val launchers = rememberFormUploadLaunchers(
+        remainingSlots = uiState.form.remainingSlots,
+        onFiles = viewModel::onFilesPicked,
+        onError = viewModel::showError,
+    )
+    val formActions = requestFormActions(viewModel.editor, viewModel::searchRecipients, launchers)
 
     Box(modifier = modifier.fillMaxSize()) {
         LetterCreateContent(
             uiState = uiState,
-            actions = actions,
-            onPickAttachment = { attachmentLauncher.launch("*/*") }
+            formActions = formActions,
+            onBack = viewModel::onBack,
+            onSelectType = viewModel::selectType,
+            onRetryTypes = viewModel::loadTypes,
+            onSubmit = viewModel::submit,
         )
 
         SuccessToast(

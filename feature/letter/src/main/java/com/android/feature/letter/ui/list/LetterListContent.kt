@@ -40,7 +40,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.feature.letter.R
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextAlign
 import com.android.feature.letter.ui.components.CreateLetterFAB
+import com.android.feature.letter.ui.components.DocumentRow
+import com.android.feature.letter.ui.components.LetterDocumentRow
 import com.android.feature.letter.ui.components.EmptyLetterState
 import com.android.feature.letter.ui.components.LetterCard
 import com.android.feature.letter.ui.components.LetterCardShimmer
@@ -64,7 +77,11 @@ fun LetterListContent(
     onNavigateBack: () -> Unit,
     onNavigateToCreate: () -> Unit,
     onNavigateToDetail: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSelectTab: (LetterListTab) -> Unit = {},
+    onDocumentClick: (DocumentRow) -> Unit = {},
+    onLoadMoreDocuments: () -> Unit = {},
+    onRetryDocuments: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -93,7 +110,7 @@ fun LetterListContent(
             )
         },
         floatingActionButton = {
-            if (uiState.canCreateLetter) {
+            if (uiState.canCreateLetter && uiState.selectedTab == LetterListTab.REQUESTS) {
                 CreateLetterFAB(
                     onClick = onNavigateToCreate
                 )
@@ -106,6 +123,25 @@ fun LetterListContent(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            TabRow(
+                selectedTabIndex = uiState.selectedTab.ordinal,
+                containerColor = BackgroundPaperLight
+            ) {
+                LetterListTab.entries.forEach { tab ->
+                    Tab(
+                        selected = uiState.selectedTab == tab,
+                        onClick = { onSelectTab(tab) },
+                        text = {
+                            Text(
+                                text = tab.label,
+                                fontFamily = CustomFontFamily,
+                                fontWeight = if (uiState.selectedTab == tab) FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        }
+                    )
+                }
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -116,13 +152,13 @@ fun LetterListContent(
                 CoreSearchBar(
                     query = uiState.searchQuery,
                     onQueryChange = onSearchQueryChange,
-                    placeholder = "Cari surat",
+                    placeholder = if (uiState.selectedTab == LetterListTab.DOCUMENTS) "Cari dokumen" else "Cari surat",
                     modifier = Modifier.weight(1f)
                 )
 
                 val filterActive = uiState.selectedFilter != "Semua"
 
-                Box {
+                if (uiState.selectedTab == LetterListTab.REQUESTS) Box {
                     IconButton(
                         onClick = { onToggleFilterMenu(true) },
                         modifier = Modifier
@@ -175,54 +211,174 @@ fun LetterListContent(
                 }
             }
 
-            PullToRefreshBox(
-                isRefreshing = uiState.isRefreshing,
-                onRefresh = onRefresh,
-                modifier = Modifier
-                    .fillMaxSize()
-            ) {
-                if (uiState.isLoading) {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            horizontal = 20.dp,
-                            vertical = 8.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(5) {
-                            LetterCardShimmer()
+            if (uiState.selectedTab == LetterListTab.DOCUMENTS) {
+                DocumentsPane(
+                    uiState = uiState,
+                    onRefresh = onRefresh,
+                    onDocumentClick = onDocumentClick,
+                    onLoadMore = onLoadMoreDocuments,
+                    onRetry = onRetryDocuments
+                )
+            } else {
+                PullToRefreshBox(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = onRefresh,
+                    modifier = Modifier
+                        .fillMaxSize()
+                ) {
+                    if (uiState.isLoading) {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                horizontal = 20.dp,
+                                vertical = 8.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(5) {
+                                LetterCardShimmer()
+                            }
                         }
-                    }
-                } else if (uiState.filteredLetters.isEmpty()) {
-                    EmptyLetterState(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(16.dp)
-                            .verticalScroll(rememberScrollState())
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(
-                            horizontal = 20.dp,
-                            vertical = 8.dp
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(uiState.filteredLetters, key = { it.id }) { letter ->
-                            LetterCard(
-                                letter = letter,
-                                onClick = {
-                                    onNavigateToDetail(letter.id)
-                                }
-                            )
-                        }
+                    } else if (uiState.filteredLetters.isEmpty()) {
+                        EmptyLetterState(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(16.dp)
+                                .verticalScroll(rememberScrollState())
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(
+                                horizontal = 20.dp,
+                                vertical = 8.dp
+                            ),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            items(uiState.filteredLetters, key = { it.id }) { letter ->
+                                LetterCard(
+                                    letter = letter,
+                                    onClick = {
+                                        onNavigateToDetail(letter.id)
+                                    }
+                                )
+                            }
 
-                        item {
-                            Spacer(modifier = Modifier.height(80.dp))
+                            item {
+                                Spacer(modifier = Modifier.height(80.dp))
+                            }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DocumentsPane(
+    uiState: LetterListUiState,
+    onRefresh: () -> Unit,
+    onDocumentClick: (DocumentRow) -> Unit,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit
+) {
+    val documents = uiState.documents
+    val documentsError = uiState.documentsError
+    val listState = rememberLazyListState()
+
+    // The next page is asked for when the last row comes into view; the ViewModel ignores a call
+    // while one is in flight.
+    val reachedEnd by remember {
+        derivedStateOf {
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            last >= listState.layoutInfo.totalItemsCount - 2
+        }
+    }
+    LaunchedEffect(reachedEnd, documents.size) {
+        if (reachedEnd && documents.isNotEmpty()) onLoadMore()
+    }
+
+    PullToRefreshBox(
+        isRefreshing = uiState.isRefreshing || uiState.shared.isRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        when {
+            uiState.isDocumentsLoading && documents.isEmpty() -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(5) { LetterCardShimmer() }
+                }
+            }
+
+            documentsError != null -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = documentsError,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    OutlinedButton(onClick = onRetry) { Text("Coba Lagi") }
+                }
+            }
+
+            documents.isEmpty() -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Belum ada dokumen",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Surat yang sudah terbit dan surat yang dibagikan kepada Anda muncul di sini.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(documents, key = { it.key }) { document ->
+                        LetterDocumentRow(document = document, onClick = { onDocumentClick(document) })
+                    }
+                    if (uiState.shared.isLoadingMore) {
+                        item {
+                            Box(modifier = Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            }
+                        }
+                    }
+                    item { Spacer(modifier = Modifier.height(80.dp)) }
                 }
             }
         }

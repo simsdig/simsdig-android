@@ -14,12 +14,14 @@ import com.android.feature.letter.domain.model.outgoing.OutgoingLetterListItem
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
 import com.android.feature.letter.domain.model.outgoing.OutgoingRoles
 import com.android.feature.letter.domain.model.outgoing.ReviewAction
+import com.android.feature.letter.domain.model.outgoing.SharedDocument
 import com.android.feature.letter.domain.repository.OutgoingLetterRepository
 import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
 
 private const val VIEW_TASKS = "TASKS"
+private const val VIEW_SHARED = "SHARED"
 
 class OutgoingLetterRepositoryImpl(
     private val apiService: OutgoingLetterApiService,
@@ -34,6 +36,10 @@ class OutgoingLetterRepositoryImpl(
     ): Resource<DispositionPage<OutgoingLetterListItem>> = execute(
         call = { apiService.getOutgoingLetters(view = VIEW_TASKS, status = status.name, page = page) },
     ) { DispositionMapper.toPage(it, page, OutgoingLetterMapper::toNavigableListItem) }
+
+    override suspend fun getSharedLetters(page: Int): Resource<DispositionPage<SharedDocument>> = execute(
+        call = { apiService.getOutgoingLetters(view = VIEW_SHARED, page = page) },
+    ) { DispositionMapper.toPage(it, page, OutgoingLetterMapper::toSharedDocument) }
 
     override suspend fun getOutgoingLetter(outgoingLetterId: String): Resource<OutgoingLetterDetail> =
         execute({ apiService.getOutgoingLetter(outgoingLetterId) }) { envelope ->

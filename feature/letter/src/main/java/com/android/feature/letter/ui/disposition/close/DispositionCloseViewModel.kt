@@ -15,9 +15,9 @@ import com.android.feature.letter.domain.usecase.disposition.GetIncomingLetterUs
 import com.android.feature.letter.domain.usecase.disposition.GetLetterDispositionUseCase
 import com.android.feature.letter.domain.usecase.disposition.GetRecipientOptionsUseCase
 import com.android.feature.letter.navigation.LetterRoutes
-import com.android.feature.letter.ui.disposition.DispositionUploadResult
-import com.android.feature.letter.ui.disposition.DispositionUploader
 import com.android.feature.letter.ui.disposition.components.RecipientPickerController
+import com.android.feature.letter.ui.upload.LetterFileUploader
+import com.android.feature.letter.ui.upload.LetterUploadResult
 import com.android.feature.letter.util.DispositionImage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -60,7 +60,7 @@ class DispositionCloseViewModel(
 
     val assigneePicker = RecipientPickerController(viewModelScope, getRecipientOptions, withPositions = false)
 
-    private val uploader = DispositionUploader(createPresignedUrl, uploadOkHttpClient, workDispatcher)
+    private val uploader = LetterFileUploader(createPresignedUrl, uploadOkHttpClient, workDispatcher, "DISPOSITION")
     private val nextProofId = AtomicInteger(0)
 
     init {
@@ -230,12 +230,12 @@ class DispositionCloseViewModel(
                 uploadName = name.substringBeforeLast('.', name) + ".jpg"
             }
             when (val result = uploader.upload(payload, uploadName, uploadMime)) {
-                is DispositionUploadResult.Done -> _uiState.update { state ->
+                is LetterUploadResult.Done -> _uiState.update { state ->
                     state.copy(proofs = state.proofs.map {
                         if (it.id == id) it.copy(status = ProofStatus.DONE, key = result.key, name = uploadName) else it
                     })
                 }
-                is DispositionUploadResult.Failed -> {
+                is LetterUploadResult.Failed -> {
                     dropProof(id)
                     toast(result.message)
                 }

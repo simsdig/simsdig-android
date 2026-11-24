@@ -38,12 +38,20 @@ import com.android.core.designsystem.theme.Warning
 import com.android.core.designsystem.components.preview.rememberDownloadFile
 import com.android.feature.letter.util.downloadFile
 import com.android.feature.letter.domain.model.History
+import com.android.feature.letter.domain.model.request.ApprovalStatus
+import com.android.feature.letter.domain.model.request.Fulfillment
+import com.android.feature.letter.domain.model.request.requestStageOf
+import com.android.feature.letter.ui.detail.appointmentTimeRange
+import com.android.feature.letter.ui.detail.formatAppointmentDate
+import com.android.feature.letter.ui.detail.historyLabel
+import com.android.feature.letter.ui.detail.historyNoteOf
+import com.android.feature.letter.ui.disposition.components.chipColors
 
 @Composable
 fun LetterHistoryTimeline(
     history: List<History>,
-    mapStatus: (String?) -> LetterStatus,
-    formatTimestamp: (String?) -> String
+    formatTimestamp: (String?) -> String,
+    fulfillment: Fulfillment? = null,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -82,8 +90,8 @@ fun LetterHistoryTimeline(
                         historyItem = item,
                         isFirst = index == 0,
                         isLast = index == history.lastIndex,
-                        mapStatus = mapStatus,
-                        formatTimestamp = formatTimestamp
+                        formatTimestamp = formatTimestamp,
+                        fulfillment = fulfillment,
                     )
                 }
             }
@@ -96,11 +104,16 @@ private fun TimelineItem(
     historyItem: History,
     isFirst: Boolean,
     isLast: Boolean,
-    mapStatus: (String?) -> LetterStatus,
-    formatTimestamp: (String?) -> String
+    formatTimestamp: (String?) -> String,
+    fulfillment: Fulfillment?,
 ) {
-    val status = remember(historyItem.status) { mapStatus(historyItem.status) }
-    val (statusColor, statusIcon, statusLabel) = getStatusAttributes(status)
+    // A history entry names no approval, so the stage is read from its status and appointment alone.
+    val stage = remember(historyItem.status, historyItem.appointment, fulfillment) {
+        requestStageOf(historyItem.status, ApprovalStatus.NOT_REQUIRED, historyItem.appointment != null, fulfillment)
+    }
+    val statusColor = chipColors(stage.tone()).second
+    val statusIcon = stage.iconRes()
+    val statusLabel = historyLabel(historyItem) ?: stage.label
     var showPreview by remember { mutableStateOf(false) }
     var previewUrl by remember { mutableStateOf("") }
     var previewFileName by remember { mutableStateOf("") }
@@ -258,7 +271,8 @@ private fun TimelineItem(
                     }
                 }
 
-                if (!historyItem.note.isNullOrEmpty()) {
+                val note = historyNoteOf(historyItem)
+                if (note != null) {
                     Surface(
                         color = if (isLast) statusColor.withAlpha(0.05f) else BackgroundBodySolid.copy(alpha = 0.5f),
                         shape = RoundedCornerShape(topStart = 0.dp, topEnd = 12.dp, bottomEnd = 12.dp, bottomStart = 12.dp),
@@ -282,7 +296,7 @@ private fun TimelineItem(
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = historyItem.note!!,
+                                text = note,
                                 fontSize = 13.sp,
                                 color = TextPrimaryLight.copy(alpha = 0.8f),
                                 fontFamily = CustomFontFamily,
@@ -291,6 +305,41 @@ private fun TimelineItem(
                         }
                     }
                 }
+            }
+
+            if (historyItem.items.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    historyItem.items.forEach { revision ->
+                        Column {
+                            Text(
+                                text = revision.item,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimaryLight,
+                                fontFamily = CustomFontFamily
+                            )
+                            Text(
+                                text = revision.note,
+                                fontSize = 12.sp,
+                                color = TextSecondaryLight,
+                                fontFamily = CustomFontFamily
+                            )
+                        }
+                    }
+                }
+            }
+
+            historyItem.appointment?.let { appointment ->
+                Text(
+                    text = listOfNotNull(
+                        formatAppointmentDate(appointment.date),
+                        appointmentTimeRange(appointment),
+                        appointment.bring.takeIf { it.isNotBlank() }?.let { "Bawa: $it" }
+                    ).joinToString(" \u00b7 "),
+                    fontSize = 12.sp,
+                    color = TextSecondaryLight,
+                    fontFamily = CustomFontFamily
+                )
             }
 
             val historyAttachments = historyItem.attachments
@@ -336,18 +385,6 @@ private fun TimelineItem(
 }
 
 private fun Color.withAlpha(alpha: Float): Color = this.copy(alpha = alpha)
-
-@Composable
-private fun getStatusAttributes(status: LetterStatus): Triple<Color, Int, String> {
-    return when (status) {
-        LetterStatus.PENDING -> Triple(Secondary, R.drawable.ic_pending_24, "Menunggu")
-        LetterStatus.PROCESS -> Triple(Warning, R.drawable.ic_process_24, "Diproses")
-        LetterStatus.APPROVED -> Triple(Success, R.drawable.ic_check_circle_24, "Disetujui")
-        LetterStatus.REJECTED -> Triple(Error, R.drawable.ic_cancel_24, "Ditolak")
-        LetterStatus.REVISION -> Triple(Info, R.drawable.ic_revision_24, "Revisi")
-        LetterStatus.CANCELLED -> Triple(Error, R.drawable.ic_cancel_24, "Dibatalkan")
-    }
-}
 
 private fun getFileNameFromUrl(url: String): String {
     return url.substringAfterLast('/')

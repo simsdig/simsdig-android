@@ -91,8 +91,11 @@ fun notificationDisplay(type: PushNotificationType): NotificationDisplay = when 
         NotificationDisplay(R.drawable.ic_envelope_simple_fill_24, Success)
     PushNotificationType.LETTER_SCHEDULED,
     PushNotificationType.LETTER_FILED_ON_BEHALF,
-    PushNotificationType.LETTER_CLOSED ->
+    PushNotificationType.LETTER_CLOSED,
+    PushNotificationType.LETTER_ATTENDANCE_EXCUSED ->
         NotificationDisplay(R.drawable.ic_envelope_simple_fill_24, Info)
+    PushNotificationType.LETTER_EARLY_LEAVE_APPROVED ->
+        NotificationDisplay(R.drawable.ic_envelope_simple_fill_24, Success)
 
     PushNotificationType.UNKNOWN ->
         NotificationDisplay(R.drawable.ic_notification, TextSecondaryLight)

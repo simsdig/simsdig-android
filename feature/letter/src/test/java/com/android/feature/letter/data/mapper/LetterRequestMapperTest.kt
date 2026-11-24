@@ -2,6 +2,7 @@ package com.android.feature.letter.data.mapper
 
 import com.android.feature.letter.LETTER_APPROVALS_JSON
 import com.android.feature.letter.domain.model.RequestDecision
+import com.android.feature.letter.domain.model.request.ApprovalStatus
 import com.android.feature.letter.letterRequestDetailResponse
 import com.android.feature.letter.lettersResponse
 import com.google.gson.Gson
@@ -20,7 +21,7 @@ class LetterRequestMapperTest {
     @Test
     fun `the detail maps can, approval status, approver and type name`() {
         assertEquals("letter-9", detail.id)
-        assertEquals("AWAITING_APPROVAL", detail.approvalStatus)
+        assertEquals(ApprovalStatus.PENDING, detail.approvalStatus)
         assertEquals("Waka Kesiswaan", detail.approver?.name)
         assertEquals("Berkelakuan Baik", detail.typeName)
         assertTrue(detail.can!!.approve)

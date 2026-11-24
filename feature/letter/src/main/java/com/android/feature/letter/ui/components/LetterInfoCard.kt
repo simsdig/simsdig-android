@@ -33,15 +33,15 @@ import com.android.core.designsystem.theme.Success
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.letter.domain.model.LetterType
+import com.android.feature.letter.domain.model.request.RequestStage
 
 @Composable
 fun LetterInfoCard(
     subject: String,
     letterNumber: String,
     letterType: LetterType,
-    status: LetterStatus,
+    stage: RequestStage,
     approvalDate: String?,
-    letterResult: String?,
     formatDate: (String?) -> String,
     // A request filed under a letter type (SG-491) is named by its type, not by the older kind.
     typeLabel: String? = null
@@ -58,7 +58,7 @@ fun LetterInfoCard(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            LetterStatusBadge(status = status)
+            LetterStatusBadge(stage = stage)
             
             HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
             
@@ -185,10 +185,6 @@ fun LetterInfoCard(
                         fontFamily = CustomFontFamily
                     )
                 }
-            }
-
-            if (!letterResult.isNullOrEmpty()) {
-                LetterReplyCard(result = letterResult)
             }
         }
     }

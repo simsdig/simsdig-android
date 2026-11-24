@@ -3,6 +3,7 @@ package com.android.feature.letter.ui.detail
 import com.android.core.common.Resource
 import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
+import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.feature.letter.FakeLetterRepository
 import com.android.feature.letter.domain.model.LetterRequestCan
 import com.android.feature.letter.domain.model.RequestDecision
@@ -43,6 +44,7 @@ class LetterDetailViewModelTest {
 
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeLetterRepository()
+    private val users = com.android.feature.letter.FakeUserRepository()
 
     /** The one thing the screen reads off the session; the rest of that interface is inert here. */
     private val ability = MutableStateFlow(Ability.EMPTY)
@@ -61,10 +63,44 @@ class LetterDetailViewModelTest {
         deleteLetterUseCase = DeleteLetterUseCase(repository),
         sessionRepository = session,
         decideLetterRequestUseCase = DecideLetterRequestUseCase(repository),
+        getCurrentUserUseCase = GetCurrentUserUseCase(users),
     )
 
     private fun grant(vararg permissions: String) {
         ability.value = Ability.from(permissions.toList())
+    }
+
+    // ---- who may fix, and a child screen that changed the request ----
+
+    @Test
+    fun `only the applicant is offered the fix of a returned request`() = runTest {
+        repository.detailAnswer = { Resource.Success(letterDetail(status = "REVISION")) }
+        val vm = viewModel()
+        vm.loadDetail("letter-1")
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.canRevise)
+
+        users.answer = { Resource.Success(com.android.feature.letter.currentUser(id = "user-9", name = "Sri")) }
+        val other = viewModel()
+        other.loadDetail("letter-1")
+        advanceUntilIdle()
+        assertFalse(other.uiState.value.canRevise)
+    }
+
+    @Test
+    fun `a resubmit from the form above re-reads the request and marks it changed`() = runTest {
+        repository.detailAnswer = { Resource.Success(letterDetail(status = "REVISION")) }
+        val vm = viewModel()
+        vm.loadDetail("letter-1")
+        advanceUntilIdle()
+        assertEquals("REVISION", vm.uiState.value.letter?.status)
+
+        repository.detailAnswer = { Resource.Success(letterDetail(status = "PROCESS")) }
+        vm.onChangedBelow()
+        advanceUntilIdle()
+
+        assertEquals("PROCESS", vm.uiState.value.letter?.status)
+        assertTrue(vm.uiState.value.changed)
     }
 
     // ---- loading ----

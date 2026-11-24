@@ -14,11 +14,22 @@ data class LetterDetailUiState(
     val decisionSheet: RequestDecisionKind? = null,
     val isDeciding: Boolean = false,
     /** Set once a decision went through, so going back tells the inbox to reload. */
-    val changed: Boolean = false
+    val changed: Boolean = false,
+    /** Who is signed in; RESUBMIT is the applicant's alone, so only they are offered the fix. */
+    val currentUserId: String? = null,
 ) {
+    val canRevise: Boolean
+        get() = currentUserId != null && letter?.applicant?.id == currentUserId
+
     val canApprove: Boolean get() = letter?.can?.approve == true
     val canDecline: Boolean get() = letter?.can?.decline == true
     val hasDecisionActions: Boolean get() = canApprove || canDecline
+
+    val steps: List<RequestStep>
+        get() = letter?.let { requestSteps(it.stage, it.approvalStatus, it.fulfillment, it.appointment != null) }.orEmpty()
+
+    /** Set only while the request is Dikembalikan; carries TU's note and the note per item. */
+    val returnedNotice: ReturnedNotice? get() = letter?.returnedNotice
 
     /** The request's answers worth a row; an empty answer is left out rather than shown as a dash. */
     val requestAnswers: List<Pair<String, String>>

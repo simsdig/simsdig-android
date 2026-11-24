@@ -16,6 +16,8 @@ import com.android.feature.letter.data.remote.dto.Applicant
 import com.android.feature.letter.data.remote.dto.HistoryDetailItem
 import com.android.feature.letter.data.remote.dto.HistoryItem
 import com.android.feature.letter.data.remote.dto.LetterAttachmentDto
+import com.android.feature.letter.data.remote.dto.LetterDetailResponse
+import com.android.feature.letter.data.remote.dto.LetterTypesResponse
 import com.android.feature.letter.data.remote.dto.RecipientsDetailItem
 import com.android.feature.letter.data.remote.dto.RecipientsItem
 import com.android.feature.letter.data.remote.dto.ResultDetail
@@ -32,6 +34,11 @@ import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
 import com.android.feature.letter.domain.model.RequestDecision
 import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.request.Appointment
+import com.android.feature.letter.domain.model.request.ApprovalStatus
+import com.android.feature.letter.domain.model.request.Fulfillment
+import com.android.feature.letter.domain.model.request.LetterValidity
+import com.android.feature.letter.domain.model.request.RequestType
 import com.android.feature.letter.domain.model.UserInfo
 import com.android.feature.letter.ui.components.DropdownOption
 import com.android.feature.letter.domain.repository.LetterRepository
@@ -214,6 +221,12 @@ fun letter(
     status: String? = "PENDING",
     createdAt: String? = "2026-08-27T08:30:00.000Z",
     reviewer: String? = "Sri Wahyuni",
+    typeName: String? = null,
+    approvalStatus: ApprovalStatus = ApprovalStatus.NOT_REQUIRED,
+    appointment: Appointment? = null,
+    updatedAt: String? = "2026-08-27T09:00:00.000Z",
+    /** A request by default; pass REVIEW for a letter of the older flow. */
+    fulfillment: Fulfillment? = Fulfillment.LETTER,
 ) = Letter(
     id = id,
     subject = subject,
@@ -225,9 +238,13 @@ fun letter(
     attachments = listOf(letterAttachment()),
     isPrinted = true,
     createdAt = createdAt,
-    updatedAt = "2026-08-27T09:00:00.000Z",
+    updatedAt = updatedAt,
     status = status,
     reviewer = reviewer,
+    typeName = typeName,
+    approvalStatus = approvalStatus,
+    appointment = appointment,
+    fulfillment = fulfillment,
 )
 
 fun history(
@@ -254,6 +271,13 @@ fun letterDetail(
     recipients: List<UserInfo>? = listOf(UserInfo(id = "user-2", name = "Budi Santoso")),
     history: List<History>? = listOf(history()),
     isPrinted: Boolean? = true,
+    approvalStatus: ApprovalStatus = ApprovalStatus.NOT_REQUIRED,
+    appointment: Appointment? = null,
+    validity: LetterValidity? = null,
+    type: RequestType? = null,
+    letterResult: String? = "letters/result/surat-dispensasi.pdf",
+    /** A request by default (the type's own when it has one); pass REVIEW for a letter of the older flow. */
+    fulfillment: Fulfillment? = type?.fulfillment ?: Fulfillment.LETTER,
 ) = LetterDetail(
     id = id,
     subject = subject,
@@ -263,7 +287,7 @@ fun letterDetail(
     endDate = endDate,
     letterDate = "2026-08-28",
     letterNumber = "421/SMA-1/VIII/2026",
-    letterResult = "letters/result/surat-dispensasi.pdf",
+    letterResult = letterResult,
     attachments = attachments,
     isPrinted = isPrinted,
     status = status,
@@ -273,6 +297,11 @@ fun letterDetail(
     reviewer = UserInfo(id = "user-9", name = "Sri Wahyuni"),
     recipients = recipients,
     history = history,
+    approvalStatus = approvalStatus,
+    appointment = appointment,
+    validity = validity,
+    type = type,
+    rowFulfillment = fulfillment,
 )
 
 fun listRecipients(id: String? = "user-2", name: String? = "Budi Santoso") =
@@ -299,6 +328,9 @@ class FakeLetterRepository : LetterRepository {
     /** Every candidate read, as (search, letterType), in order. */
     val recipientQueries = mutableListOf<Pair<String?, LetterType?>>()
 
+    /** When set, a list read waits for it before answering. */
+    var lettersGate: CompletableDeferred<Unit>? = null
+
     var lettersAnswer: () -> Resource<List<Letter>> = { Resource.Success(emptyList()) }
     var detailAnswer: () -> Resource<LetterDetail> = { Resource.Success(letterDetail()) }
     var recipientsAnswer: () -> Resource<List<ListRecipients>> = { Resource.Success(emptyList()) }
@@ -322,8 +354,13 @@ class FakeLetterRepository : LetterRepository {
         return createAnswer()
     }
 
+    var requestTypesAnswer: () -> Resource<List<RequestType>> = { Resource.Success(emptyList()) }
+
+    override suspend fun getRequestTypes(): Resource<List<RequestType>> = requestTypesAnswer()
+
     override suspend fun getUserLetters(forceRefresh: Boolean): Resource<List<Letter>> {
         userLetterCalls += forceRefresh
+        lettersGate?.await()
         return lettersAnswer()
     }
 
@@ -406,3 +443,122 @@ class FakeUserRepository : UserRepository {
 
     override fun clearCache() = Unit
 }
+
+// ---- SG-499: letter types, the new request states and shared documents ----
+
+/** `GET /letters/types`: a dated kind with every field kind, a REVIEW type, an inactive one, a null and a nameless row. */
+const val LETTER_TYPES_JSON = """
+{
+  "success": true,
+  "message": "OK",
+  "errors": [],
+  "result": [
+    {"id": "ltd-dispensation", "name": "Surat Dispensasi", "category": "STUDENT", "description": "Izin tidak mengikuti KBM",
+     "legacyType": "DISPENSATION", "fastLane": false, "fulfillment": "APPROVAL", "validityRule": "UNTIL_END_DATE", "isActive": true,
+     "fields": [
+       {"key": "acara", "label": "Nama acara", "type": "TEXT", "required": true, "helperText": "Tulis lengkap", "maxLength": 100},
+       {"key": "uraian", "label": "Uraian", "type": "TEXTAREA", "required": false, "maxLength": null},
+       {"key": "jumlah", "label": "Jumlah", "type": "NUMBER", "required": true, "min": 1, "max": 9},
+       {"key": "tanggal", "label": "Tanggal", "type": "DATE", "required": true},
+       {"key": "periode", "label": "Periode", "type": "DATE_RANGE", "required": false},
+       {"key": "jam", "label": "Jam", "type": "TIME", "required": false},
+       {"key": "tingkat", "label": "Tingkat", "type": "SELECT", "required": true, "options": ["Kota", "Provinsi", null, ""]},
+       {"key": "surel", "label": "Surel", "type": "EMAIL"},
+       {"key": "telepon", "label": "Telepon", "type": "PHONE"},
+       {"key": "aneh", "label": "Aneh", "type": "FILE"},
+       {"label": "Tanpa kunci", "type": "TEXT"},
+       null
+     ],
+     "uploadRequirements": [
+       {"key": "surat", "label": "Surat undangan", "required": true, "description": "PDF atau foto"},
+       {"key": "ktp", "label": "KTP", "required": false},
+       {"key": "default", "label": "Tanpa flag"},
+       {"label": "Tanpa kunci"},
+       null
+     ]},
+    {"id": "ltd-alumni-legalisir", "name": "Legalisir Ijazah", "category": "ALUMNI", "description": "",
+     "legacyType": null, "fastLane": true, "fulfillment": "APPOINTMENT", "validityRule": "NONE", "isActive": true,
+     "fields": [], "uploadRequirements": []},
+    {"id": "ltd-old-review", "name": "Surat Lama", "category": "STAFF", "legacyType": "CUSTOM", "fastLane": false,
+     "fulfillment": "REVIEW", "validityRule": "WHILE_STAFF_ACTIVE", "isActive": true, "fields": [], "uploadRequirements": []},
+    {"id": "ltd-off", "name": "Dimatikan", "category": "STUDENT", "fastLane": false, "fulfillment": "LETTER",
+     "validityRule": "NONE", "isActive": false, "fields": [], "uploadRequirements": []},
+    null,
+    {"id": "ltd-nameless", "fulfillment": "LETTER"}
+  ]
+}
+"""
+
+/** A returned, scheduled-then-issued request detail with every SG-491 block the app reads. */
+const val LETTER_FLOW_DETAIL_JSON = """
+{
+  "success": true,
+  "result": {
+    "id": "letter-20",
+    "subject": "Legalisir Ijazah",
+    "reason": "Melamar kerja",
+    "letterType": "CUSTOM",
+    "status": "PROCESS",
+    "approvalStatus": "APPROVED",
+    "fulfillment": "APPOINTMENT",
+    "validity": "INVALID",
+    "startTime": "13:00",
+    "endTime": "15:00",
+    "appointment": {"date": "2026-11-20", "startTime": "08:00", "endTime": "11:00",
+                    "bring": "Ijazah asli", "deadline": "2026-11-27"},
+    "type": {
+      "id": "ltd-dispensation", "name": "Surat Dispensasi", "category": "STUDENT", "fulfillment": "APPROVAL",
+      "validityRule": "UNTIL_END_DATE", "legacyType": "DISPENSATION", "fastLane": false, "isActive": true,
+      "fields": [
+        {"key": "acara", "label": "Nama acara", "type": "TEXT"},
+        {"key": "jumlah", "label": "Jumlah", "type": "NUMBER"},
+        {"key": "tanggal", "label": "Tanggal", "type": "DATE"},
+        {"key": "periode", "label": "Periode", "type": "DATE_RANGE"},
+        {"key": "jam", "label": "Jam", "type": "TIME"}
+      ],
+      "uploadRequirements": [{"key": "surat", "label": "Surat undangan", "required": true}]
+    },
+    "fieldValues": {"acara": "Olimpiade", "jumlah": 3, "tanggal": "2026-11-21T00:00:00.000Z",
+                    "periode": {"start": "2026-11-21", "end": "2026-11-23"}, "jam": "09:30", "lainnya": "x"},
+    "attachments": [
+      {"type": "PHOTO", "key": "letters/a.jpg", "requirement": "surat"},
+      {"type": "DOCUMENT", "key": "letters/b.pdf"}
+    ],
+    "history": [
+      {"status": "PENDING", "kind": "FILED_ON_BEHALF", "timestamp": "2026-11-10T01:00:00.000Z",
+       "actor": {"id": "tu-1", "name": "TU"}},
+      {"status": "REVISION", "timestamp": "2026-11-11T01:00:00.000Z", "note": "Perbaiki",
+       "items": [{"item": "Surat undangan", "note": "Buram"}, {"item": "", "note": "dibuang"}, null]},
+      {"status": "PROCESS", "kind": "SCHEDULED", "timestamp": "2026-11-12T01:00:00.000Z",
+       "appointment": {"date": "2026-11-20", "startTime": "08:00", "endTime": "11:00", "bring": "Ijazah asli"}},
+      {"status": "PROCESS", "kind": "SOMETHING_NEW", "timestamp": "2026-11-13T01:00:00.000Z"}
+    ]
+  }
+}
+"""
+
+fun letterTypesResponse(json: String = LETTER_TYPES_JSON): LetterTypesResponse =
+    dispositionGson.fromJson(json, LetterTypesResponse::class.java)
+
+fun letterFlowDetailResponse(json: String = LETTER_FLOW_DETAIL_JSON): LetterDetailResponse =
+    dispositionGson.fromJson(json, LetterDetailResponse::class.java)
+
+/** `GET /outgoing-letters?view=SHARED`: a completed signed letter, an invalid one, a bare one, a null and a row without an id. */
+const val OUTGOING_SHARED_JSON = """
+{
+  "success": true,
+  "meta": {"page": 1, "limit": 20, "total": 40},
+  "result": [
+    {"id": "ol-9", "status": "COMPLETED", "subject": "Undangan rapat", "number": "421/001/SMAN1SMR/2026",
+     "letterDate": "2026-11-20", "letterType": {"id": "t1", "name": "Surat Undangan"},
+     "signedFile": {"type": "DOCUMENT", "key": "outgoing/signed.pdf"}, "validity": "VALID",
+     "completedAt": "2026-11-21T03:00:00.000Z"},
+    {"id": "ol-10", "status": "COMPLETED", "subject": "Surat Tugas", "number": "",
+     "letterType": {"id": "t2", "name": "Surat Tugas"}, "signedFile": {"type": "DOCUMENT", "key": ""},
+     "validity": "INVALID"},
+    {"id": "ol-11", "validity": "SOMETHING"},
+    null,
+    {"subject": "Tanpa id"}
+  ]
+}
+"""

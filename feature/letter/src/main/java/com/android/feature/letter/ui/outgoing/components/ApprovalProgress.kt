@@ -59,7 +59,12 @@ fun approvalStepStates(status: OutgoingLetterStatus): List<StepState> {
 
 @Composable
 fun ApprovalProgress(status: OutgoingLetterStatus, modifier: Modifier = Modifier) {
-    val states = approvalStepStates(status)
+    StepProgress(APPROVAL_STEPS, approvalStepStates(status), modifier)
+}
+
+/** A row of numbered dots joined by a line; [labels] and [states] line up by index, and no states draws nothing. */
+@Composable
+fun StepProgress(labels: List<String>, states: List<StepState>, modifier: Modifier = Modifier) {
     if (states.isEmpty()) return
     val colors = LocalAppColors.current
     val primary = MaterialTheme.colorScheme.primary
@@ -97,7 +102,7 @@ fun ApprovalProgress(status: OutgoingLetterStatus, modifier: Modifier = Modifier
                     )
                 }
                 Text(
-                    text = APPROVAL_STEPS[index],
+                    text = labels[index],
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = if (state == StepState.UPCOMING || state == StepState.DONE) FontWeight.Normal else FontWeight.SemiBold,
                     color = when (state) {

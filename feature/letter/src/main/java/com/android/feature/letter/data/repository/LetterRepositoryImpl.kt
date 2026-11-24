@@ -13,6 +13,7 @@ import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
 import com.android.feature.letter.domain.model.RequestDecision
 import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.request.RequestType
 import com.android.feature.letter.domain.repository.LetterRepository
 import retrofit2.HttpException
 import kotlin.coroutines.cancellation.CancellationException
@@ -34,9 +35,12 @@ class LetterRepositoryImpl(
 
             if (!response.isSuccessful) {
                 val envelope = ApiErrorEnvelope.parse(response.errorBody()?.string())
+                // The server's own text wins; the table only fills in when it sent none.
+                val fallback = LetterMessages.forCode(envelope.code) ?: ErrorMessages.httpError(response.code())
                 return Resource.Error(
-                    message = envelope.displayMessage(ErrorMessages.httpError(response.code())),
-                    fieldErrors = envelope.toFieldErrors()
+                    message = envelope.displayMessage(fallback),
+                    fieldErrors = envelope.toFieldErrors(),
+                    code = envelope.code,
                 )
             }
 
@@ -60,6 +64,32 @@ class LetterRepositoryImpl(
             Resource.Error(ErrorMessages.CONNECTION_ERROR)
         } catch (e: HttpException) {
             Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun getRequestTypes(): Resource<List<RequestType>> {
+        return try {
+            val response = apiService.getRequestTypes()
+
+            if (!response.isSuccessful) {
+                return failure(response.code(), response.errorBody()?.string())
+            }
+
+            val body = response.body() ?: return Resource.Error(ErrorMessages.EMPTY_RESPONSE)
+
+            if (body.success != true) {
+                return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR, isRefused = true)
+            }
+
+            Resource.Success(LetterMapper.toRequestTypes(body))
+        } catch (e: IOException) {
+            Resource.Error(ErrorMessages.CONNECTION_ERROR, isOffline = true)
+        } catch (e: HttpException) {
+            Resource.Error(ErrorMessages.SERVER_ERROR)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Resource.Error(e.message ?: ErrorMessages.UNEXPECTED_ERROR)
         }
@@ -174,9 +204,12 @@ class LetterRepositoryImpl(
 
             if (!response.isSuccessful) {
                 val envelope = ApiErrorEnvelope.parse(response.errorBody()?.string())
+                // The server's own text wins; the table only fills in when it sent none.
+                val fallback = LetterMessages.forCode(envelope.code) ?: ErrorMessages.httpError(response.code())
                 return Resource.Error(
-                    message = envelope.displayMessage(ErrorMessages.httpError(response.code())),
-                    fieldErrors = envelope.toFieldErrors()
+                    message = envelope.displayMessage(fallback),
+                    fieldErrors = envelope.toFieldErrors(),
+                    code = envelope.code,
                 )
             }
 
