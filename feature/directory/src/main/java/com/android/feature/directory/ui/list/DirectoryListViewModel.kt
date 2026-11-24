@@ -40,6 +40,9 @@ class DirectoryListViewModel(
     private var loadJob: Job? = null
     private var appendJob: Job? = null
 
+    // Whether `loadJob` is a search typed in the box, the only kind a short query may cancel.
+    private var loadIsSearch = false
+
     private var started = false
     private var nextPage = 1
 
@@ -57,8 +60,18 @@ class DirectoryListViewModel(
     fun onQueryChange(query: String) {
         _uiState.update { it.copy(query = query) }
         val trimmed = query.trim()
+        if (trimmed.isNotEmpty() && trimmed.length < MIN_SEARCH_LENGTH) {
+            // A refresh, a filter or the first load keeps running: cancelled, it never reached the branch
+            // that clears its spinner, and loadMore refused for as long as `refreshing` stayed up. A search
+            // is cancelled and clears the flags itself, since it may have replaced a refresh still showing.
+            if (loadIsSearch && loadJob?.isActive == true) {
+                loadJob?.cancel()
+                _uiState.update { it.copy(loading = false, refreshing = false) }
+            }
+            return
+        }
         loadJob?.cancel()
-        if (trimmed.isNotEmpty() && trimmed.length < MIN_SEARCH_LENGTH) return
+        loadIsSearch = true
         loadJob = viewModelScope.launch {
             if (trimmed.isNotEmpty()) delay(SEARCH_DEBOUNCE_MILLIS)
             loadFirstPageNow(refresh = false)
@@ -97,6 +110,7 @@ class DirectoryListViewModel(
 
     private fun loadFirstPage(refresh: Boolean) {
         loadJob?.cancel()
+        loadIsSearch = false
         loadJob = viewModelScope.launch { loadFirstPageNow(refresh) }
     }
 

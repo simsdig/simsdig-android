@@ -116,6 +116,75 @@ class DirectoryListViewModelTest {
         assertNull(repository.peopleCalls.last().search)
     }
 
+    @Test
+    fun `a short query typed during a refresh lets the refresh land and loadMore run`() = runTest {
+        repository.peopleAnswer = { page ->
+            Resource.Success(directoryPage(people = pageOf(page), page = page, total = 200))
+        }
+        val vm = started()
+        val refreshed = CompletableDeferred<Resource<DirectoryPage>>()
+        repository.peopleAnswer = { page ->
+            if (page == 1) refreshed.await()
+            else Resource.Success(directoryPage(people = pageOf(page), page = page, total = 200))
+        }
+
+        vm.refresh()
+        runCurrent()
+        vm.onQueryChange("bu")
+        runCurrent()
+        refreshed.complete(Resource.Success(directoryPage(people = pageOf(1), page = 1, total = 200)))
+        advanceUntilIdle()
+
+        assertFalse("the spinner must not outlive the refresh", vm.uiState.value.refreshing)
+        vm.loadMore()
+        advanceUntilIdle()
+        assertEquals(listOf(1, 1, 2), repository.peopleCalls.map { it.page })
+    }
+
+    @Test
+    fun `a short query typed while the first page loads does not leave an empty list`() = runTest {
+        val firstPage = CompletableDeferred<Resource<DirectoryPage>>()
+        repository.peopleAnswer = { firstPage.await() }
+        val vm = viewModel()
+        vm.start(DirectoryKind.STUDENT)
+        runCurrent()
+
+        vm.onQueryChange("b")
+        runCurrent()
+        firstPage.complete(Resource.Success(directoryPage(listOf(directoryPerson("1")))))
+        advanceUntilIdle()
+
+        assertEquals(listOf("1"), vm.uiState.value.people.map { it.id })
+        assertFalse(vm.uiState.value.loading)
+    }
+
+    @Test
+    fun `cutting a search short while it replaces a refresh stops both spinners`() = runTest {
+        repository.peopleAnswer = { page ->
+            Resource.Success(directoryPage(people = pageOf(page), page = page, total = 200))
+        }
+        val vm = started()
+        val never = CompletableDeferred<Resource<DirectoryPage>>()
+        repository.peopleAnswer = { page ->
+            if (page == 1) never.await()
+            else Resource.Success(directoryPage(people = pageOf(page), page = page, total = 200))
+        }
+
+        vm.refresh()
+        runCurrent()
+        vm.onQueryChange("budi")
+        advanceUntilIdle()
+        assertFalse("the search's own Loading takes the refresh spinner down", vm.uiState.value.refreshing)
+        vm.onQueryChange("bu")
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.loading)
+        assertFalse(vm.uiState.value.refreshing)
+        vm.loadMore()
+        advanceUntilIdle()
+        assertEquals(2, repository.peopleCalls.last().page)
+    }
+
     // ---- filters ----
 
     @Test
