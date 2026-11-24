@@ -44,7 +44,7 @@ class NotificationViewModel(
 
     fun refresh() {
         loadedPages = 0
-        _uiState.update { it.copy(isEndReached = false, error = null) }
+        _uiState.update { it.copy(isEndReached = false, error = null, loadMoreError = null) }
         loadPage(page = 1)
     }
 
@@ -142,7 +142,7 @@ class NotificationViewModel(
             getNotifications(page = page, limit = PAGE_SIZE).collect { resource ->
                 when (resource) {
                     is Resource.Loading -> _uiState.update {
-                        if (page == 1) it.copy(isLoading = true) else it.copy(isLoadingMore = true)
+                        if (page == 1) it.copy(isLoading = true) else it.copy(isLoadingMore = true, loadMoreError = null)
                     }
 
                     is Resource.Success -> {
@@ -158,25 +158,27 @@ class NotificationViewModel(
                                 unreadCount = resource.data?.unreadCount ?: state.unreadCount,
                                 isLoading = false,
                                 isLoadingMore = false,
+                                loadMoreError = null,
                                 isEndReached = incoming.size < PAGE_SIZE,
                                 error = null,
                             )
                         }
                     }
 
+                    // A later page answers on its own row with Coba lagi, so retrying it offline does not
+                    // raise a toast each time.
                     is Resource.Error -> {
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
                                 isLoadingMore = false,
                                 error = if (page == 1) resource.message else it.error,
-                            )
-                        }
-                        if (page > 1) {
-                            _effect.trySend(
-                                NotificationEffect.ShowToast(
-                                    resource.message ?: "Gagal memuat notifikasi"
-                                )
+                                loadMoreError = if (page > 1) {
+                                    resource.message?.takeIf { message -> message.isNotBlank() }
+                                        ?: "Gagal memuat notifikasi"
+                                } else {
+                                    it.loadMoreError
+                                },
                             )
                         }
                     }

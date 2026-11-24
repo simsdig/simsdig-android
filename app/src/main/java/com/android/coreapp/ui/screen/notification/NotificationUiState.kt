@@ -7,6 +7,8 @@ data class NotificationUiState(
     val unreadCount: Int = 0,
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
+    // Why the last page after the first failed. Shown below the rows with Coba lagi.
+    val loadMoreError: String? = null,
     val isEndReached: Boolean = false,
     val error: String? = null,
 ) {

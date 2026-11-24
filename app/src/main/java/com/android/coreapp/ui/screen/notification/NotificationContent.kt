@@ -32,7 +32,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +49,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.components.LoadingAnimation
+import com.android.core.designsystem.components.paging.LoadMoreEffect
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -80,23 +80,15 @@ fun NotificationContent(
 
     var confirmingClear by remember { mutableStateOf(false) }
 
-    val shouldLoadMore = remember {
-        derivedStateOf {
-            val totalItemsCount = listState.layoutInfo.totalItemsCount
-            val lastVisibleItemIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            lastVisibleItemIndex >= totalItemsCount - 2
-        }
-    }
-
-    LaunchedEffect(shouldLoadMore.value) {
-        if (shouldLoadMore.value &&
-            !uiState.isLoading &&
-            !uiState.isLoadingMore &&
-            !uiState.isEndReached
-        ) {
-            onLoadMore()
-        }
-    }
+    LoadMoreEffect(
+        listState = listState,
+        rowCount = uiState.notifications.size,
+        loaded = uiState.notifications.size,
+        hasMore = !uiState.isEndReached,
+        loading = uiState.isLoading || uiState.isLoadingMore,
+        threshold = LOAD_MORE_THRESHOLD,
+        onLoadMore = onLoadMore,
+    )
 
     Scaffold(
         modifier = modifier,
@@ -216,6 +208,31 @@ fun NotificationContent(
                                     modifier = Modifier.size(24.dp),
                                     strokeWidth = 2.dp,
                                 )
+                            }
+                        }
+                    }
+
+                    // A scroll asks again after a failure, but a reader who stays still at the bottom needs
+                    // a button.
+                    val loadMoreError = uiState.loadMoreError
+                    if (loadMoreError != null && !uiState.isLoadingMore) {
+                        item(key = "load-more-error") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = loadMoreError,
+                                    fontFamily = CustomFontFamily,
+                                    fontSize = 12.sp,
+                                    color = TextSecondaryLight,
+                                    textAlign = TextAlign.Center,
+                                )
+                                TextButton(onClick = onLoadMore) {
+                                    Text(text = "Coba lagi", fontFamily = CustomFontFamily)
+                                }
                             }
                         }
                     }
@@ -544,3 +561,5 @@ private fun NotificationMessage(
         }
     }
 }
+
+private const val LOAD_MORE_THRESHOLD = 3

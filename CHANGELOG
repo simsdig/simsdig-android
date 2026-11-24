@@ -10,6 +10,7 @@ Version Name : 2.9.0
 - SG-353 A student who opens an assignment or quiz that is not open yet, from a class list loaded before the teacher scheduled it or an older link, sees that it is not open yet or no longer available, with Kembali, instead of a server error; the class list then reloads without it
 - SG-436 Pengumuman no longer skips a page of announcements that failed to load, for example offline: the end of the list shows the error with Coba lagi, and the next scroll to the bottom asks for the same page again. A scroll while a page is still loading or the list is refreshing no longer starts a second request
 - SG-438 Pulling to refresh Pengumuman or Beranda shows an announcement published moments ago, at the top of the list, instead of the list kept from the last three minutes
+- SG-439 Notifikasi and Pengumuman ask again for a next page that failed once the reader scrolls, even a little, at the end of the list, and load the next page on their own when the first one ends on screen. A failed next page of Notifikasi shows its error at the end of the list with Coba lagi instead of a toast
 
 ========================================================
 

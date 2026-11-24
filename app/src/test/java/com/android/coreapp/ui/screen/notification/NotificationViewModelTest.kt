@@ -347,11 +347,12 @@ class NotificationViewModelTest {
     }
 
     /**
-     * A failed page two keeps what page one already showed — there is a list on screen and it is
-     * still correct — so the failure is a toast, and `error` is left holding whatever it held.
+     * A failed page two keeps what page one already showed, since there is a list on screen and it is
+     * still correct. The failure sits below the rows with Coba lagi, and `error` is left holding
+     * whatever it held. A toast would repeat on every retry made offline.
      */
     @Test
-    fun `a failed later page keeps the rows and says so in a toast`() = harness.notificationTest {
+    fun `a failed later page keeps the rows and says so on its own row`() = harness.notificationTest {
         answering { p -> if (p == 1) page(notifications(20)) else failure("Server sedang sibuk") }
         val (vm, effects) = startInbox(harness)
 
@@ -361,26 +362,57 @@ class NotificationViewModelTest {
         assertEquals(20, vm.uiState.value.notifications.size)
         assertNull(vm.uiState.value.error)
         assertFalse(vm.uiState.value.isLoadingMore)
-        assertEquals(listOf("Server sedang sibuk"), toasts(effects))
+        assertEquals("Server sedang sibuk", vm.uiState.value.loadMoreError)
+        assertTrue(toasts(effects).isEmpty())
     }
 
-    /**
-     * `resource.message ?: "Gagal memuat notifikasi"` — the fallback is belt-and-braces, since
-     * `Resource.Error` cannot be built without a message. What the toast actually carries is the
-     * server's own words, whatever they are.
-     */
     @Test
-    fun `the later-page toast carries the message verbatim, blank or not`() = harness.notificationTest {
+    fun `a blank failure on a later page still says what failed`() = harness.notificationTest {
         answering { p ->
             if (p == 1) page(notifications(20)) else flowOf(Resource.Loading(), Resource.Error(""))
         }
-        val (vm, effects) = startInbox(harness)
+        val (vm, _) = startInbox(harness)
 
         vm.loadMore()
         advanceUntilIdle()
 
-        assertEquals(listOf(""), toasts(effects))
+        assertEquals("Gagal memuat notifikasi", vm.uiState.value.loadMoreError)
         assertEquals(20, vm.uiState.value.notifications.size)
+    }
+
+    @Test
+    fun `the row goes once the page is asked for again and lands`() = harness.notificationTest {
+        var online = false
+        answering { p ->
+            when {
+                p == 1 -> page(notifications(20))
+                online -> page(notifications(20, offset = 20))
+                else -> failure("Masalah koneksi internet")
+            }
+        }
+        val (vm, _) = startInbox(harness)
+        vm.loadMore()
+        advanceUntilIdle()
+
+        online = true
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.loadMoreError)
+        assertEquals(40, vm.uiState.value.notifications.size)
+    }
+
+    @Test
+    fun `a refresh clears the row a failed later page left`() = harness.notificationTest {
+        answering { p -> if (p == 1) page(notifications(20)) else failure("Masalah koneksi internet") }
+        val (vm, _) = startInbox(harness)
+        vm.loadMore()
+        advanceUntilIdle()
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.loadMoreError)
     }
 
     // ---- open(), the write that does not roll back ----
