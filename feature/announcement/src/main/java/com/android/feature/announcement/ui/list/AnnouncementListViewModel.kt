@@ -27,22 +27,31 @@ class AnnouncementListViewModel(
     private var feedGeneration = 0
 
     init {
-        loadAnnouncements()
+        loadAnnouncements(page = 1)
     }
 
+    // A page still in flight belongs to the old generation and is dropped, so it can no longer hold loadMore back.
     fun refresh() {
         feedGeneration++
         _uiState.update {
-            it.copy(page = 1, announcements = emptyList(), isEndReached = false, isRefreshing = true)
+            it.copy(
+                page = 1,
+                announcements = emptyList(),
+                isEndReached = false,
+                isRefreshing = true,
+                isLoadingMore = false,
+                loadMoreError = null,
+            )
         }
-        loadAnnouncements()
+        loadAnnouncements(page = 1)
     }
 
+    // `page` moves only when the next page lands, so a failed one is asked for again on the next scroll or
+    // from its Coba lagi row. Held back during a refresh too, or page two could race the new page one.
     fun loadMore() {
-        if (!_uiState.value.isLoading && !_uiState.value.isEndReached) {
-            _uiState.update { it.copy(page = it.page + 1) }
-            loadAnnouncements()
-        }
+        val state = _uiState.value
+        if (state.isLoading || state.isLoadingMore || state.isRefreshing || state.isEndReached) return
+        loadAnnouncements(page = state.page + 1)
     }
 
     fun selectAnnouncement(slug: String) {
@@ -59,23 +68,28 @@ class AnnouncementListViewModel(
         _uiState.update { it.copy(error = null) }
     }
 
-    private fun loadAnnouncements() {
+    private fun loadAnnouncements(page: Int) {
         val generation = feedGeneration
         viewModelScope.launch {
-            getAnnouncementsUseCase(page = _uiState.value.page, limit = pageSize).collect { resource ->
+            getAnnouncementsUseCase(page = page, limit = pageSize).collect { resource ->
                 if (generation != feedGeneration) return@collect
                 when (resource) {
-                    is Resource.Loading -> {
-                        if (_uiState.value.page == 1 && !_uiState.value.isRefreshing) {
-                            _uiState.update { it.copy(isLoading = true) }
+                    is Resource.Loading -> _uiState.update {
+                        when {
+                            page > 1 -> it.copy(isLoadingMore = true, loadMoreError = null)
+                            !it.isRefreshing -> it.copy(isLoading = true)
+                            else -> it
                         }
                     }
                     is Resource.Success -> {
                         val newList = resource.data ?: emptyList()
                         _uiState.update {
-                            val loaded = if (it.page == 1) newList else it.announcements + newList
+                            val loaded = if (page == 1) newList else it.announcements + newList
                             it.copy(
+                                page = page,
                                 isLoading = false,
+                                isLoadingMore = false,
+                                loadMoreError = null,
                                 isRefreshing = false,
                                 announcements = loaded.filter { item -> item.id.isNotBlank() }.distinctBy { item -> item.id },
                                 isEndReached = newList.size < pageSize,
@@ -83,13 +97,19 @@ class AnnouncementListViewModel(
                             )
                         }
                     }
+                    // A later page answers on its own row with Coba lagi, so a retry offline does not toast each time.
                     is Resource.Error -> {
+                        val message = resource.message ?: "Gagal memuat pengumuman"
                         _uiState.update {
-                            it.copy(isLoading = false, isRefreshing = false, error = resource.message)
+                            it.copy(
+                                isLoading = false,
+                                isLoadingMore = false,
+                                isRefreshing = false,
+                                error = message,
+                                loadMoreError = if (page > 1) message else null,
+                            )
                         }
-                        _effect.trySend(
-                            AnnouncementListEffect.ShowToast(resource.message ?: "Gagal memuat pengumuman")
-                        )
+                        if (page == 1) _effect.trySend(AnnouncementListEffect.ShowToast(message))
                     }
                     else -> {}
                 }

@@ -8,6 +8,11 @@ data class AnnouncementListUiState(
     val searchQuery: String = "",
     val error: String? = null,
     val isRefreshing: Boolean = false,
+    // A page after the first in flight. `isLoading` stays the first page's, which owns the full-screen spinner.
+    val isLoadingMore: Boolean = false,
+    // Why the last page after the first failed. Shown at the end of the list with Coba lagi.
+    val loadMoreError: String? = null,
+    // The last page that landed, not the one being asked for.
     val page: Int = 1,
     val isEndReached: Boolean = false
 ) {
