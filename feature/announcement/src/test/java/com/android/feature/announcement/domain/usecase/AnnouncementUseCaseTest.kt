@@ -34,6 +34,16 @@ class AnnouncementUseCaseTest {
     }
 
     @Test
+    fun `a refresh reaches the repository as a refresh`() = runTest {
+        GetAnnouncementsUseCase(repository)(page = 1, limit = 15, forceRefresh = true).toList()
+
+        assertEquals(
+            listOf(FakeAnnouncementRepository.FeedCall(page = 1, limit = 15, forceRefresh = true)),
+            repository.feedCalls,
+        )
+    }
+
+    @Test
     fun `the detail use case carries the slug and hands back what the repository said`() = runTest {
         repository.detailAnswer = { Resource.Success(announcementDetail(slug = "libur-idul-adha-2026")) }
 

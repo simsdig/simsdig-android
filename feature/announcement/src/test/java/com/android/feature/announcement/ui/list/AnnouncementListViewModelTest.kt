@@ -255,6 +255,79 @@ class AnnouncementListViewModelTest {
     }
 
     @Test
+    fun `only a pull to refresh asks past the cache`() = runTest {
+        repository.feedAnswer = { page -> Resource.Success(fullPage(page)) }
+        val vm = started()
+
+        vm.loadMore()
+        advanceUntilIdle()
+        vm.refresh()
+        advanceUntilIdle()
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(1 to false, 2 to false, 1 to true, 2 to false),
+            repository.feedCalls.map { it.page to it.forceRefresh },
+        )
+    }
+
+    @Test
+    fun `a refresh that lands counts as a new first page, a later page does not`() = runTest {
+        repository.feedAnswer = { page -> Resource.Success(fullPage(page)) }
+        val vm = started()
+        assertEquals(1, vm.uiState.value.firstPageLoads)
+
+        vm.loadMore()
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.firstPageLoads)
+
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals("the list goes back to the top to show what the refresh brought in", 2, vm.uiState.value.firstPageLoads)
+    }
+
+    @Test
+    fun `a refresh keeps the rows on screen until the new first page lands`() = runTest {
+        repository.feedAnswer = { page -> Resource.Success(fullPage(page)) }
+        val vm = started()
+        vm.loadMore()
+        advanceUntilIdle()
+        val pageOne = CompletableDeferred<Unit>()
+        repository.pageGates[1] = pageOne
+        repository.feedAnswer = { Resource.Success(listOf(announcement("new"))) }
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isRefreshing)
+        assertEquals("an empty list here reads as Belum ada Pengumuman", 30, vm.uiState.value.announcements.size)
+
+        pageOne.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("new"), vm.uiState.value.announcements.map { it.id })
+        assertEquals(1, vm.uiState.value.page)
+        assertTrue(vm.uiState.value.isEndReached)
+    }
+
+    @Test
+    fun `a refresh that fails keeps the rows and the page they reached`() = runTest {
+        repository.feedAnswer = { page -> Resource.Success(fullPage(page)) }
+        val vm = started()
+        vm.loadMore()
+        advanceUntilIdle()
+        repository.feedAnswer = { Resource.Error("Masalah koneksi internet") }
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals(30, vm.uiState.value.announcements.size)
+        assertEquals("the next scroll must ask for page three, not page two again", 2, vm.uiState.value.page)
+        assertEquals(1, vm.uiState.value.firstPageLoads)
+    }
+
+    @Test
     fun `loadMore waits for a refresh to land`() = runTest {
         repository.feedAnswer = { page -> Resource.Success(fullPage(page)) }
         val vm = started()

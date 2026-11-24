@@ -84,7 +84,7 @@ fun announcementDetail(
  */
 class FakeAnnouncementRepository : AnnouncementRepository {
 
-    data class FeedCall(val page: Int, val limit: Int)
+    data class FeedCall(val page: Int, val limit: Int, val forceRefresh: Boolean = false)
 
     val feedCalls = mutableListOf<FeedCall>()
     val slugCalls = mutableListOf<String>()
@@ -101,8 +101,12 @@ class FakeAnnouncementRepository : AnnouncementRepository {
 
     val pageGates = mutableMapOf<Int, CompletableDeferred<Unit>>()
 
-    override fun getAnnouncements(page: Int, limit: Int): Flow<Resource<List<Announcement>>> = flow {
-        feedCalls += FeedCall(page, limit)
+    override fun getAnnouncements(
+        page: Int,
+        limit: Int,
+        forceRefresh: Boolean,
+    ): Flow<Resource<List<Announcement>>> = flow {
+        feedCalls += FeedCall(page, limit, forceRefresh)
         emit(Resource.Loading())
         inFlight?.await()
         pageGates[page]?.await()
