@@ -50,7 +50,7 @@ fun AnnouncementListContent(
     }
 
     LaunchedEffect(shouldLoadMore.value) {
-        if (shouldLoadMore.value && !uiState.isLoading && !uiState.isEndReached) {
+        if (shouldLoadMore.value && !uiState.isLoading && !uiState.isLoadingMore && !uiState.isRefreshing && !uiState.isEndReached) {
             onLoadMore()
         }
     }
@@ -179,13 +179,35 @@ fun AnnouncementListContent(
                                 )
                             }
 
-                            if (uiState.isLoading && uiState.announcements.isNotEmpty()) {
+                            if (uiState.isLoadingMore) {
                                 item(key = "loading-more") {
                                     Box(
                                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                    }
+                                }
+                            }
+
+                            // The scroll trigger only fires on reaching the bottom, so a reader still there after a
+                            // failure needs a button to ask again.
+                            val loadMoreError = uiState.loadMoreError
+                            if (loadMoreError != null && !uiState.isLoadingMore) {
+                                item(key = "load-more-error") {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = loadMoreError,
+                                            fontSize = 12.sp,
+                                            color = TextSecondaryLight,
+                                            fontFamily = CustomFontFamily
+                                        )
+                                        TextButton(onClick = onLoadMore) {
+                                            Text(text = "Coba lagi", fontFamily = CustomFontFamily)
+                                        }
                                     }
                                 }
                             }

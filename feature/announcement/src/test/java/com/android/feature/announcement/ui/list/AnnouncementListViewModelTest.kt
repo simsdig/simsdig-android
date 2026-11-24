@@ -168,33 +168,148 @@ class AnnouncementListViewModelTest {
         advanceUntilIdle()
     }
 
-    /**
-     * Known defect, tracked as AND-127: the in-flight guard only holds for the first page.
-     *
-     * `loadMore` refuses to fire while `isLoading` is set, but `isLoading` is only ever set in the
-     * `Loading` branch under `page == 1`, so from page two onward the flag stays false for the whole
-     * request and every further scroll to the bottom starts another page. The rows are appended in
-     * arrival order and nothing is lost, which is why this reads on a device as a feed that loads
-     * fast rather than as a bug — it is one read per scroll event against a route capped at 50 rows.
-     *
-     * This test states what the code does today. When AND-127 lands it should fail, and the fix is
-     * to have it assert `listOf(1, 2)`.
-     */
+    /** The in-flight guard holds for every page, not only the first (AND-127). */
     @Test
-    fun `a later page in flight does not hold loadMore back`() = runTest {
+    fun `a later page in flight holds loadMore back`() = runTest {
         repository.feedAnswer = { page -> Resource.Success(fullPage(page)) }
         val vm = started()
         repository.inFlight = CompletableDeferred()
 
         vm.loadMore()
         advanceUntilIdle()
+        assertTrue(vm.uiState.value.isLoadingMore)
+        assertFalse("page two owns no full-screen spinner", vm.uiState.value.isLoading)
         vm.loadMore()
         advanceUntilIdle()
 
-        assertEquals(listOf(1, 2, 3), repository.feedCalls.map { it.page })
+        assertEquals(listOf(1, 2), repository.feedCalls.map { it.page })
 
         repository.inFlight!!.complete(Unit)
         advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isLoadingMore)
+        assertEquals(2, vm.uiState.value.page)
+    }
+
+    // ---- a page that fails (SG-436) ----
+
+    @Test
+    fun `a page that fails is asked for again on the next scroll, not skipped`() = runTest {
+        var online = true
+        repository.feedAnswer = { page ->
+            if (online) Resource.Success(fullPage(page)) else Resource.Error("Masalah koneksi internet")
+        }
+        val vm = started()
+
+        online = false
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals("the failed page has not landed", 1, vm.uiState.value.page)
+        assertFalse(vm.uiState.value.isLoadingMore)
+        assertEquals("Masalah koneksi internet", vm.uiState.value.error)
+
+        online = true
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 2, 2), repository.feedCalls.map { it.page })
+        assertEquals(2, vm.uiState.value.page)
+        assertEquals(fullPage(1).map { it.id } + fullPage(2).map { it.id }, vm.uiState.value.announcements.map { it.id })
+        assertNull(vm.uiState.value.error)
+    }
+
+    @Test
+    fun `a later page that fails shows on its own row and raises no toast`() = runTest {
+        var online = true
+        repository.feedAnswer = { page ->
+            if (online) Resource.Success(fullPage(page)) else Resource.Error("Masalah koneksi internet")
+        }
+        val vm = started()
+        val effects = record(vm.effect)
+
+        online = false
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals("Masalah koneksi internet", vm.uiState.value.loadMoreError)
+        assertTrue("the row asks again, a toast per retry would repeat", effects.isEmpty())
+
+        online = true
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.loadMoreError)
+        assertEquals(2, vm.uiState.value.page)
+    }
+
+    @Test
+    fun `a first page that fails is a toast, not a row at the end of the list`() = runTest {
+        repository.feedAnswer = { Resource.Error("Masalah koneksi internet") }
+        val vm = viewModel()
+        val effects = record(vm.effect)
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.loadMoreError)
+        assertEquals(listOf(AnnouncementListEffect.ShowToast("Masalah koneksi internet")), effects)
+    }
+
+    @Test
+    fun `loadMore waits for a refresh to land`() = runTest {
+        repository.feedAnswer = { page -> Resource.Success(fullPage(page)) }
+        val vm = started()
+        val pageOne = CompletableDeferred<Unit>()
+        repository.pageGates[1] = pageOne
+
+        vm.refresh()
+        advanceUntilIdle()
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals("page two must not race the new page one", listOf(1, 1), repository.feedCalls.map { it.page })
+
+        pageOne.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.page)
+    }
+
+    @Test
+    fun `a failed page keeps the rows already loaded`() = runTest {
+        repository.feedAnswer = { page ->
+            if (page == 1) Resource.Success(fullPage(1)) else Resource.Error("Masalah koneksi internet")
+        }
+        val vm = started()
+
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(fullPage(1).map { it.id }, vm.uiState.value.announcements.map { it.id })
+        assertFalse(vm.uiState.value.isEndReached)
+    }
+
+    @Test
+    fun `a refresh that drops a page in flight lets loadMore run again`() = runTest {
+        repository.feedAnswer = { page -> Resource.Success(fullPage(page)) }
+        val vm = started()
+        val stuck = CompletableDeferred<Unit>()
+        repository.pageGates[2] = stuck
+
+        vm.loadMore()
+        advanceUntilIdle()
+        vm.refresh()
+        advanceUntilIdle()
+        repository.pageGates.remove(2)
+
+        assertFalse(vm.uiState.value.isLoadingMore)
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 2, 1, 2), repository.feedCalls.map { it.page })
+        assertEquals(2, vm.uiState.value.page)
+        assertEquals(30, vm.uiState.value.announcements.size)
+        stuck.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("the dropped request must not append a third copy", 30, vm.uiState.value.announcements.size)
     }
 
     // ---- refresh ----
