@@ -2,7 +2,6 @@ package com.android.feature.announcement.ui.detail
 
 import android.annotation.SuppressLint
 import android.content.Intent
-import android.net.Uri
 import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
@@ -27,18 +26,22 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.net.toUri
+import androidx.core.text.HtmlCompat
 import coil3.compose.AsyncImage
 import com.android.core.designsystem.components.LoadingAnimation
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.core.designsystem.theme.*
 import com.android.feature.announcement.R
+import com.android.feature.announcement.domain.model.PostAttachment
+import com.android.feature.announcement.ui.components.AttachmentDocumentList
 import com.android.feature.announcement.ui.components.AttachmentGallery
 import com.android.feature.announcement.ui.components.CategoryBadge
 import com.android.feature.announcement.ui.components.PinnedBadge
@@ -55,6 +58,7 @@ import java.util.Locale
 fun AnnouncementDetailContent(
     uiState: AnnouncementDetailUiState,
     onBack: () -> Unit,
+    onOpenAttachment: (PostAttachment) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val scrollState = rememberScrollState()
@@ -123,9 +127,10 @@ fun AnnouncementDetailContent(
                 }
 
                 announcement != null -> {
-                    // Skipped when system animations are off (reduced motion).
+                    // Skipped when system animations are off (reduced motion), and in a preview, which has no settings.
+                    val inspection = LocalInspectionMode.current
                     val animationsEnabled = remember {
-                        Settings.Global.getFloat(
+                        !inspection && Settings.Global.getFloat(
                             context.contentResolver,
                             Settings.Global.ANIMATOR_DURATION_SCALE,
                             1f
@@ -238,17 +243,12 @@ fun AnnouncementDetailContent(
                             }
 
                             val photos = announcement.photos
-                            if (photos.isNotEmpty()) {
+                            val documents = announcement.documents
+                            if (photos.isNotEmpty() || documents.isNotEmpty()) {
                                 HorizontalDivider(color = DividerLight, thickness = 0.5.dp)
                                 SectionHeader(title = "Lampiran")
-                                AttachmentGallery(
-                                    photos = photos,
-                                    onImageClick = { url ->
-                                        runCatching {
-                                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                                        }
-                                    }
-                                )
+                                AttachmentGallery(photos = photos, onPhotoClick = onOpenAttachment)
+                                AttachmentDocumentList(documents = documents, onDocumentClick = onOpenAttachment)
                             }
 
                             Spacer(modifier = Modifier.height(32.dp))
@@ -370,6 +370,18 @@ fun HtmlText(html: String, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val palette = rememberHtmlPalette()
+
+    // A preview cannot host a WebView, so it shows the body as plain text.
+    if (LocalInspectionMode.current) {
+        Text(
+            text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim(),
+            modifier = modifier.fillMaxWidth(),
+            fontSize = 16.sp,
+            color = TextPrimaryLight,
+            fontFamily = CustomFontFamily
+        )
+        return
+    }
 
     val styledHtml = remember(html, palette) {
         """
