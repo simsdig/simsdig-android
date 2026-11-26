@@ -17,6 +17,7 @@ import com.android.feature.achievement.domain.model.AchievementRank
 import com.android.feature.achievement.domain.model.AchievementType
 import com.android.feature.achievement.domain.model.CreateAchievement
 import com.android.feature.achievement.domain.model.ParticipantType
+import com.android.feature.achievement.domain.model.TeamMemberCandidate
 import com.android.feature.achievement.domain.model.UpdateAchievement
 import com.android.feature.achievement.domain.usecase.CreateAchievementUseCase
 import com.android.feature.achievement.domain.usecase.GetAchievementDetailUseCase
@@ -60,6 +61,15 @@ class AchievementCreateViewModel(
     private var currentUserId: String? = null
 
     private var baseline: AchievementFormState? = null
+
+    private var allCandidates: List<TeamMemberCandidate> = emptyList()
+
+    /**
+     * Who an individual record belongs to when the editor is not a member of it. The form cannot
+     * carry it for INDIVIDUAL (the picker is hidden and switching type clears the picks), yet the
+     * save must keep it.
+     */
+    private var recordOwnerId: String? = null
 
     private var isStarted = false
 
@@ -120,7 +130,7 @@ class AchievementCreateViewModel(
         }
     }
 
-    fun updateType(value: com.android.feature.achievement.domain.model.AchievementType) {
+    fun updateType(value: AchievementType) {
         _uiState.update {
             it.copy(
                 formState = it.formState.copy(type = value),
@@ -129,7 +139,7 @@ class AchievementCreateViewModel(
         }
     }
 
-    fun updateLevel(value: com.android.feature.achievement.domain.model.AchievementLevel) {
+    fun updateLevel(value: AchievementLevel) {
         _uiState.update {
             it.copy(
                 formState = it.formState.copy(level = value),
@@ -267,17 +277,23 @@ class AchievementCreateViewModel(
         _uiState.update { it.copy(isLoadingMemberCandidates = true) }
         when (val resource = getTeamMemberCandidatesUseCase()) {
             is Resource.Success -> {
-                val options = resource.data
-                    .orEmpty()
-                    .filter { it.id != currentUserId }
-                    .map { DropdownOption(it.id, it.name) }
-                _uiState.update { it.copy(isLoadingMemberCandidates = false, memberCandidates = options) }
+                allCandidates = resource.data.orEmpty()
+                _uiState.update { it.copy(isLoadingMemberCandidates = false) }
+                publishCandidates()
             }
             is Resource.Error -> {
                 _uiState.update { it.copy(isLoadingMemberCandidates = false) }
             }
             else -> {}
         }
+    }
+
+    private fun publishCandidates() {
+        val hidden = if (_uiState.value.hasImplicitSelf) currentUserId else null
+        val options = allCandidates
+            .filter { it.id != hidden }
+            .map { DropdownOption(it.id, it.name) }
+        _uiState.update { it.copy(memberCandidates = options) }
     }
 
     private suspend fun loadRecord(achievementId: String) {
@@ -294,11 +310,19 @@ class AchievementCreateViewModel(
                             it.copy(isLoadingRecord = false, loadError = "Prestasi tidak ditemukan")
                         }
                     } else {
-                        val form = achievement.toFormState()
+                        val implicitSelf = achievement.hasImplicitSelf()
+                        val form = achievement.toFormState(implicitSelf)
                         baseline = form
+                        recordOwnerId = if (implicitSelf) null else achievement.owner()
                         _uiState.update {
-                            it.copy(isLoadingRecord = false, loadError = null, formState = form)
+                            it.copy(
+                                isLoadingRecord = false,
+                                loadError = null,
+                                formState = form,
+                                hasImplicitSelf = implicitSelf
+                            )
                         }
+                        publishCandidates()
                     }
                 }
 
@@ -311,11 +335,29 @@ class AchievementCreateViewModel(
         }
     }
 
-    private fun Achievement.toFormState(): AchievementFormState {
+    /**
+     * A verifier can amend a record they are not part of. Treating them as its implicit member
+     * there would write them in as a participant and drop the real one on the next type or member
+     * change.
+     */
+    private fun Achievement.hasImplicitSelf(): Boolean {
+        if (ParticipantType.fromApiKey(participantType) == ParticipantType.SCHOOL) return true
+        val userId = currentUserId ?: return false
+        return userId in members.mapNotNull { it.id }
+    }
+
+    // The submitter is the participant a verifier's INDIVIDUAL edit must keep; the first member is
+    // only a fallback for a record whose submitter is not among its members.
+    private fun Achievement.owner(): String? {
+        val ids = members.mapNotNull { it.id }
+        return submittedById?.takeIf { it in ids } ?: ids.firstOrNull()
+    }
+
+    private fun Achievement.toFormState(implicitSelf: Boolean): AchievementFormState {
         val participant = ParticipantType.fromApiKey(participantType)
         return AchievementFormState(
             participantType = participant.takeIf { it != ParticipantType.UNKNOWN },
-            members = members.mapNotNull { it.id }.filter { it != currentUserId },
+            members = members.mapNotNull { it.id }.filter { !implicitSelf || it != currentUserId },
             type = type?.let(AchievementType::fromApiKey),
             level = level?.let(AchievementLevel::fromApiKey),
             name = name.orEmpty(),
@@ -469,9 +511,12 @@ class AchievementCreateViewModel(
                     "Hanya verifikator yang dapat mencatat prestasi sekolah"
                 else -> null
             },
-            members = if (form.participantType == ParticipantType.TEAM && form.members.isEmpty()) {
-                "Pilih minimal 1 anggota tim lainnya"
-            } else null,
+            members = when {
+                form.participantType != ParticipantType.TEAM -> null
+                state.hasImplicitSelf && form.members.isEmpty() -> "Pilih minimal 1 anggota tim lainnya"
+                !state.hasImplicitSelf && form.members.distinct().size < 2 -> "Pilih minimal 2 anggota tim"
+                else -> null
+            },
             type = if (form.type == null) "Pilih bidang prestasi" else null,
             level = if (form.level == null) "Pilih tingkat prestasi" else null,
             name = when {
@@ -511,10 +556,20 @@ class AchievementCreateViewModel(
         if (editedId != null) saveEdit(editedId) else saveNew()
     }
 
-    private fun memberIdsFor(form: AchievementFormState): List<String> = when (form.participantType) {
-        ParticipantType.SCHOOL -> emptyList()
-        ParticipantType.TEAM -> (listOfNotNull(currentUserId) + form.members).distinct()
-        else -> listOfNotNull(currentUserId)
+    private fun memberIdsFor(form: AchievementFormState): List<String> {
+        if (form.participantType == ParticipantType.SCHOOL) return emptyList()
+        if (!_uiState.value.hasImplicitSelf) {
+            return if (form.participantType == ParticipantType.TEAM) {
+                form.members.distinct()
+            } else {
+                listOfNotNull(recordOwnerId)
+            }
+        }
+        return if (form.participantType == ParticipantType.TEAM) {
+            (listOfNotNull(currentUserId) + form.members).distinct()
+        } else {
+            listOfNotNull(currentUserId)
+        }
     }
 
     private fun saveNew() {
@@ -633,6 +688,6 @@ class AchievementCreateViewModel(
     }
 
     private fun sendEffect(effect: AchievementCreateEffect) {
-        viewModelScope.launch { _effect.trySend(effect) }
+        viewModelScope.launch { _effect.send(effect) }
     }
 }

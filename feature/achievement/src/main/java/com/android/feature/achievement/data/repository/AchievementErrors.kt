@@ -22,7 +22,17 @@ internal object AchievementErrors {
 
     private const val NOT_MEMBER_CODE = "E-120009"
 
-    private const val RECORD_NOT_FOUND_CODE = "E-100011"
+    const val RECORD_NOT_FOUND_CODE = "E-100011"
+
+    const val VERIFY_NOT_PENDING_CODE = "E-120003"
+
+    /**
+     * The code a caller branches on. A 404 that arrives without an envelope still means the row is
+     * gone, so it is reported as the registry's not-found code rather than left for the caller to
+     * guess from a status.
+     */
+    fun actionCode(httpCode: Int, envelope: ApiErrorEnvelope): String? =
+        envelope.code ?: RECORD_NOT_FOUND_CODE.takeIf { httpCode == HTTP_NOT_FOUND }
 
     /**
      * A 403 on the detail route. Deliberately says the row is out of reach rather than absent —

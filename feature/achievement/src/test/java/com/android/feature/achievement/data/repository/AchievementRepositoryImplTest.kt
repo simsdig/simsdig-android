@@ -3,10 +3,13 @@ package com.android.feature.achievement.data.repository
 import com.android.core.common.FieldError
 import com.android.core.common.Resource
 import com.android.feature.achievement.data.remote.AchievementApiService
+import com.android.feature.achievement.data.remote.dto.AchievementDeleteResponse
 import com.android.feature.achievement.data.remote.dto.AchievementMemberDto
 import com.android.feature.achievement.data.remote.dto.AchievementMemberUserDto
 import com.android.feature.achievement.data.remote.dto.AchievementResponse
 import com.android.feature.achievement.data.remote.dto.AchievementsResponse
+import com.android.feature.achievement.data.remote.dto.AchievementVerifyRequest
+import com.android.feature.achievement.data.remote.dto.DeletedAchievement
 import com.android.feature.achievement.data.remote.dto.ResultAchievement
 import com.android.feature.achievement.data.remote.dto.TeamMemberCandidateDto
 import com.android.feature.achievement.data.remote.dto.TeamMemberCandidatesResponse
@@ -480,6 +483,184 @@ class AchievementRepositoryImplTest {
         repository.getMyAchievements()
 
         coVerify(exactly = 1) { api.getMyAchievements(any(), any()) }
+    }
+
+    // ---- moderation ----
+
+    @Test
+    fun `the school-wide list carries the status and is never answered from the cache`() = runTest {
+        coEvery { api.getAchievements(any(), any(), any()) } returns
+            Response.success(AchievementsResponse(success = true, result = listOf(row("ach-1"))))
+
+        repository.getAchievements(status = "PENDING")
+        val second = repository.getAchievements(status = "PENDING").success()
+
+        assertEquals(listOf("ach-1"), second.map { it.id })
+        coVerify(exactly = 2) { api.getAchievements(page = 1, limit = 1000, status = "PENDING") }
+    }
+
+    @Test
+    fun `no status is a null query rather than an empty one`() = runTest {
+        coEvery { api.getAchievements(any(), any(), any()) } returns
+            Response.success(AchievementsResponse(success = true, result = emptyList()))
+
+        repository.getAchievements(status = null).success()
+
+        coVerify(exactly = 1) { api.getAchievements(page = 1, limit = 1000, status = null) }
+    }
+
+    @Test
+    fun `a refused school-wide read arrives as the server's copy`() = runTest {
+        coEvery { api.getAchievements(any(), any(), any()) } returns
+            errorResponse(403, envelope("E-120002", "_root", "Tidak berwenang"))
+
+        assertEquals("Tidak berwenang (E-120002)", repository.getAchievements().error().message)
+    }
+
+    @Test
+    fun `a dropped connection on the school-wide read is a connection error after three attempts`() = runTest {
+        coEvery { api.getAchievements(any(), any(), any()) } throws IOException("unreachable")
+
+        assertEquals(AchievementErrors.CONNECTION_ERROR, repository.getAchievements().error().message)
+        coVerify(exactly = 3) { api.getAchievements(any(), any(), any()) }
+    }
+
+    @Test
+    fun `a school-wide read with no body reports the empty response`() = runTest {
+        coEvery { api.getAchievements(any(), any(), any()) } returns Response.success<AchievementsResponse>(null)
+
+        assertEquals(AchievementErrors.EMPTY_RESPONSE, repository.getAchievements().error().message)
+    }
+
+    @Test
+    fun `a school-wide read the server calls a failure is one`() = runTest {
+        coEvery { api.getAchievements(any(), any(), any()) } returns
+            Response.success(AchievementsResponse(success = false, message = "Gagal memuat prestasi"))
+
+        assertEquals("Gagal memuat prestasi", repository.getAchievements().error().message)
+    }
+
+    @Test
+    fun `an approval sends APPROVED with no note and returns the new state`() = runTest {
+        coEvery { api.verifyAchievement(any(), any()) } returns
+            Response.success(AchievementResponse(success = true, result = row("ach-1").copy(status = "APPROVED")))
+
+        val achievement = repository.verifyAchievement("ach-1", approve = true, note = null).success()
+
+        assertEquals("APPROVED", achievement.status)
+        coVerify(exactly = 1) { api.verifyAchievement("ach-1", AchievementVerifyRequest("APPROVED", null)) }
+    }
+
+    @Test
+    fun `a rejection sends REJECTED with its note`() = runTest {
+        coEvery { api.verifyAchievement(any(), any()) } returns
+            Response.success(AchievementResponse(success = true, result = row("ach-1").copy(status = "REJECTED")))
+
+        repository.verifyAchievement("ach-1", approve = false, note = "Foto buram").success()
+
+        coVerify(exactly = 1) { api.verifyAchievement("ach-1", AchievementVerifyRequest("REJECTED", "Foto buram")) }
+    }
+
+    @Test
+    fun `a refused verification names the input at fault`() = runTest {
+        coEvery { api.verifyAchievement(any(), any()) } returns
+            errorResponse(400, envelope("E-120011", "note", "Catatan wajib diisi"))
+
+        val error = repository.verifyAchievement("ach-1", approve = false, note = "x").error()
+
+        assertEquals(listOf(FieldError("note", "Catatan wajib diisi (E-120011)")), error.fieldErrors)
+    }
+
+    @Test
+    fun `verifying an achievement that is no longer pending surfaces the server's message`() = runTest {
+        coEvery { api.verifyAchievement(any(), any()) } returns
+            errorResponse(409, envelope("E-120003", "_root", "Prestasi sudah diverifikasi"))
+
+        val error = repository.verifyAchievement("ach-1", approve = true, note = null).error()
+
+        assertEquals("Prestasi sudah diverifikasi (E-120003)", error.message)
+        assertEquals("E-120003", error.code)
+    }
+
+    @Test
+    fun `a verification is not retried when the connection drops`() = runTest {
+        coEvery { api.verifyAchievement(any(), any()) } throws IOException("boom")
+
+        assertEquals(AchievementErrors.CONNECTION_ERROR, repository.verifyAchievement("ach-1", true, null).error().message)
+        coVerify(exactly = 1) { api.verifyAchievement(any(), any()) }
+    }
+
+    @Test
+    fun `a verification with no result is a parse failure`() = runTest {
+        coEvery { api.verifyAchievement(any(), any()) } returns
+            Response.success(AchievementResponse(success = true, result = null))
+
+        assertEquals(AchievementErrors.PARSE_ERROR, repository.verifyAchievement("ach-1", true, null).error().message)
+    }
+
+    @Test
+    fun `a verification drops the cached list`() = runTest {
+        coEvery { api.getMyAchievements(any(), any()) } returns
+            Response.success(AchievementsResponse(success = true, result = emptyList()))
+        coEvery { api.verifyAchievement(any(), any()) } returns
+            Response.success(AchievementResponse(success = true, result = row("ach-1")))
+
+        repository.getMyAchievements()
+        repository.verifyAchievement("ach-1", approve = true, note = null).success()
+        repository.getMyAchievements()
+
+        coVerify(exactly = 2) { api.getMyAchievements(any(), any()) }
+    }
+
+    @Test
+    fun `a deletion addresses the record and drops the cached list`() = runTest {
+        coEvery { api.getMyAchievements(any(), any()) } returns
+            Response.success(AchievementsResponse(success = true, result = emptyList()))
+        coEvery { api.deleteAchievement(any()) } returns
+            Response.success(AchievementDeleteResponse(success = true, result = DeletedAchievement("ach-1")))
+
+        repository.getMyAchievements()
+        repository.deleteAchievement("ach-1").success()
+        repository.getMyAchievements()
+
+        coVerify(exactly = 1) { api.deleteAchievement("ach-1") }
+        coVerify(exactly = 2) { api.getMyAchievements(any(), any()) }
+    }
+
+    @Test
+    fun `a refused deletion carries the server's message and keeps the cache`() = runTest {
+        coEvery { api.getMyAchievements(any(), any()) } returns
+            Response.success(AchievementsResponse(success = true, result = emptyList()))
+        coEvery { api.deleteAchievement(any()) } returns
+            errorResponse(403, envelope("E-120002", "_root", "Tidak dapat menghapus"))
+
+        repository.getMyAchievements()
+        val error = repository.deleteAchievement("ach-1").error()
+        repository.getMyAchievements()
+
+        assertEquals("Tidak dapat menghapus (E-120002)", error.message)
+        coVerify(exactly = 1) { api.getMyAchievements(any(), any()) }
+    }
+
+    @Test
+    fun `a 404 on a deletion with no envelope still carries the not-found code`() = runTest {
+        coEvery { api.deleteAchievement(any()) } returns errorResponse(404, "<html>not found</html>")
+
+        assertEquals(AchievementErrors.RECORD_NOT_FOUND_CODE, repository.deleteAchievement("ach-1").error().code)
+    }
+
+    @Test
+    fun `a deletion is not retried and reports an empty or failed answer`() = runTest {
+        coEvery { api.deleteAchievement(any()) } throws IOException("boom")
+        assertEquals(AchievementErrors.CONNECTION_ERROR, repository.deleteAchievement("ach-1").error().message)
+        coVerify(exactly = 1) { api.deleteAchievement(any()) }
+
+        coEvery { api.deleteAchievement(any()) } returns Response.success(null)
+        assertEquals(AchievementErrors.EMPTY_RESPONSE, repository.deleteAchievement("ach-1").error().message)
+
+        coEvery { api.deleteAchievement(any()) } returns
+            Response.success(AchievementDeleteResponse(success = false, message = "Gagal"))
+        assertEquals("Gagal", repository.deleteAchievement("ach-1").error().message)
     }
 
     // ---- getTeamMemberCandidates ----

@@ -74,6 +74,7 @@ fun AchievementListScreen(
         AchievementListContent(
             uiState = uiState,
             onSelectFilter = viewModel::selectFilter,
+            onSelectStatus = viewModel::selectStatus,
             onRefresh = viewModel::refresh,
             onNavigateBack = viewModel::navigateBack,
             onNavigateToCreate = viewModel::navigateToCreate,

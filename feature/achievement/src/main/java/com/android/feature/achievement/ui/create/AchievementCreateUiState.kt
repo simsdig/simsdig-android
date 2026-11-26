@@ -16,6 +16,8 @@ data class AchievementCreateUiState(
     val formState: AchievementFormState = AchievementFormState(),
     val formErrors: AchievementFormErrors = AchievementFormErrors(),
     val holdsVerifyAchievement: Boolean = false,
+    /** True when the editor is a member of the record, or the record is new; false when a verifier edits someone else's. */
+    val hasImplicitSelf: Boolean = true,
     val memberCandidates: List<DropdownOption<String>> = emptyList(),
     val typeOptions: List<DropdownOption<AchievementType>> =
         AchievementType.entries.map { DropdownOption(it, it.label) },

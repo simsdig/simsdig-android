@@ -5,6 +5,7 @@ import com.android.core.common.error.ApiErrorEnvelope
 import com.android.core.common.cache.SessionScopedValue
 import com.android.feature.achievement.data.mapper.AchievementMapper
 import com.android.feature.achievement.data.remote.AchievementApiService
+import com.android.feature.achievement.data.remote.dto.AchievementVerifyRequest
 import com.android.feature.achievement.domain.model.Achievement
 import com.android.feature.achievement.domain.model.CreateAchievement
 import com.android.feature.achievement.domain.model.TeamMemberCandidate
@@ -43,6 +44,33 @@ class AchievementRepositoryImpl(
             cachedAchievements.put(achievements)
 
             Resource.Success(achievements)
+        } catch (e: IOException) {
+            Resource.Error(AchievementErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(AchievementErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: AchievementErrors.UNEXPECTED_ERROR)
+        }
+    }
+
+    // Never cached: a moderator acts on this list and must see what the server holds now.
+    override suspend fun getAchievements(status: String?): Resource<List<Achievement>> {
+        return try {
+            val response = retryWithBackoff { apiService.getAchievements(status = status) }
+
+            if (!response.isSuccessful) {
+                val msg = response.errorBody()?.string()
+                return Resource.Error(AchievementErrors.httpErrorWithDetail(response.code(), msg))
+            }
+
+            val body = response.body()
+                ?: return Resource.Error(AchievementErrors.EMPTY_RESPONSE)
+
+            if (body.success != true) {
+                return Resource.Error(body.message ?: AchievementErrors.UNEXPECTED_ERROR)
+            }
+
+            Resource.Success(AchievementMapper.toDomainList(body))
         } catch (e: IOException) {
             Resource.Error(AchievementErrors.CONNECTION_ERROR)
         } catch (e: HttpException) {
@@ -170,6 +198,79 @@ class AchievementRepositoryImpl(
 
             invalidateCache()
             Resource.Success(achievement)
+        } catch (e: IOException) {
+            Resource.Error(AchievementErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(AchievementErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: AchievementErrors.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun verifyAchievement(
+        achievementId: String,
+        approve: Boolean,
+        note: String?
+    ): Resource<Achievement> {
+        return try {
+            val request = AchievementVerifyRequest(
+                status = if (approve) "APPROVED" else "REJECTED",
+                note = note
+            )
+            val response = apiService.verifyAchievement(achievementId, request)
+
+            if (!response.isSuccessful) {
+                val envelope = ApiErrorEnvelope.parse(response.errorBody()?.string())
+                return Resource.Error(
+                    message = envelope.displayMessage(AchievementErrors.httpError(response.code())),
+                    fieldErrors = envelope.toFieldErrors(),
+                    code = AchievementErrors.actionCode(response.code(), envelope)
+                )
+            }
+
+            val body = response.body()
+                ?: return Resource.Error(AchievementErrors.EMPTY_RESPONSE)
+
+            if (body.success != true) {
+                return Resource.Error(body.message ?: AchievementErrors.UNEXPECTED_ERROR)
+            }
+
+            val achievement = AchievementMapper.toDomain(body)
+                ?: return Resource.Error(AchievementErrors.PARSE_ERROR)
+
+            invalidateCache()
+            Resource.Success(achievement)
+        } catch (e: IOException) {
+            Resource.Error(AchievementErrors.CONNECTION_ERROR)
+        } catch (e: HttpException) {
+            Resource.Error(AchievementErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: AchievementErrors.UNEXPECTED_ERROR)
+        }
+    }
+
+    override suspend fun deleteAchievement(achievementId: String): Resource<Unit> {
+        return try {
+            val response = apiService.deleteAchievement(achievementId)
+
+            if (!response.isSuccessful) {
+                val envelope = ApiErrorEnvelope.parse(response.errorBody()?.string())
+                return Resource.Error(
+                    message = envelope.displayMessage(AchievementErrors.httpError(response.code())),
+                    fieldErrors = envelope.toFieldErrors(),
+                    code = AchievementErrors.actionCode(response.code(), envelope)
+                )
+            }
+
+            val body = response.body()
+                ?: return Resource.Error(AchievementErrors.EMPTY_RESPONSE)
+
+            if (body.success != true) {
+                return Resource.Error(body.message ?: AchievementErrors.UNEXPECTED_ERROR)
+            }
+
+            invalidateCache()
+            Resource.Success(Unit)
         } catch (e: IOException) {
             Resource.Error(AchievementErrors.CONNECTION_ERROR)
         } catch (e: HttpException) {

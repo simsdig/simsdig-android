@@ -163,7 +163,11 @@ fun AchievementCreateContent(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "Kamu otomatis ikut sebagai anggota. Pilih minimal 1 anggota lain.",
+                            text = if (uiState.hasImplicitSelf) {
+                                "Kamu otomatis ikut sebagai anggota. Pilih minimal 1 anggota lain."
+                            } else {
+                                "Pilih minimal 2 anggota."
+                            },
                             fontFamily = CustomFontFamily,
                             fontSize = 12.sp,
                             color = TextSecondaryLight
