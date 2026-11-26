@@ -14,6 +14,7 @@ Version Name : 2.9.0
 - SG-440 Typing one or two letters in the Direktori search while the list refreshes no longer leaves the refresh spinner up forever with no more people loading on scroll, and no longer empties a list that was still loading
 - SG-437 An announcement with the same photo attached twice opens and shows the photo once, instead of closing the app
 - SG-505 Photos attached to an announcement open in a preview inside the app instead of another app, and attached files such as a PDF are listed under Lampiran, open in the same preview and download to the phone
+- SG-521 Admins and staff who verify achievements see every achievement in Prestasi with a status filter, approve or reject a waiting one with a required reason, delete one after confirming, and edit one submitted by someone else without becoming its participant
 
 ========================================================
 

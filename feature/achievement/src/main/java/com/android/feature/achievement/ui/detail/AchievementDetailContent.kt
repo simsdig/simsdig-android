@@ -1,5 +1,6 @@
 package com.android.feature.achievement.ui.detail
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,10 +20,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -56,6 +61,18 @@ import com.android.feature.achievement.ui.components.AchievementStatus
 import com.android.feature.achievement.ui.components.AchievementStatusBadge
 import com.android.feature.achievement.ui.components.ButtonCustom
 
+/** What the moderation controls report; defaulted so a preview names only what it shows. */
+data class AchievementModerationActions(
+    val onApprove: () -> Unit = {},
+    val onOpenReject: () -> Unit = {},
+    val onRejectNoteChange: (String) -> Unit = {},
+    val onDismissReject: () -> Unit = {},
+    val onSubmitReject: () -> Unit = {},
+    val onRequestDelete: () -> Unit = {},
+    val onDismissDelete: () -> Unit = {},
+    val onConfirmDelete: () -> Unit = {}
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AchievementDetailContent(
@@ -64,6 +81,7 @@ fun AchievementDetailContent(
     onNavigateBack: () -> Unit,
     onEdit: () -> Unit = {},
     onOpenAttachment: (String) -> Unit = {},
+    moderation: AchievementModerationActions = AchievementModerationActions(),
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -105,6 +123,15 @@ fun AchievementDetailContent(
                 )
             )
         },
+        bottomBar = {
+            if (uiState.canVerify) {
+                VerifyBar(
+                    isActing = uiState.isActing,
+                    onApprove = moderation.onApprove,
+                    onReject = moderation.onOpenReject
+                )
+            }
+        },
         containerColor = BackgroundDefaultLight
     ) { innerPadding ->
         PullToRefreshBox(
@@ -127,7 +154,10 @@ fun AchievementDetailContent(
                 uiState.achievement != null -> {
                     AchievementDetailView(
                         achievement = uiState.achievement,
-                        onOpenAttachment = onOpenAttachment
+                        onOpenAttachment = onOpenAttachment,
+                        canDelete = uiState.canDelete,
+                        isActing = uiState.isActing,
+                        onDelete = moderation.onRequestDelete
                     )
                 }
 
@@ -137,12 +167,157 @@ fun AchievementDetailContent(
             }
         }
     }
+
+    if (uiState.rejectDialog.isVisible) {
+        RejectDialog(
+            state = uiState.rejectDialog,
+            isActing = uiState.isActing,
+            onNoteChange = moderation.onRejectNoteChange,
+            onDismiss = moderation.onDismissReject,
+            onSubmit = moderation.onSubmitReject
+        )
+    }
+
+    if (uiState.isDeleteConfirmVisible) {
+        AlertDialog(
+            onDismissRequest = moderation.onDismissDelete,
+            title = {
+                Text(
+                    text = "Hapus Prestasi?",
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = CustomFontFamily
+                )
+            },
+            text = {
+                Text(
+                    text = "Prestasi \"${uiState.achievement?.name.orEmpty()}\" akan dihapus permanen " +
+                        "beserta foto dan sertifikatnya.",
+                    fontSize = 14.sp,
+                    fontFamily = CustomFontFamily,
+                    color = TextSecondaryLight
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = moderation.onConfirmDelete, enabled = !uiState.isActing) {
+                    Text(
+                        text = "Hapus",
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = CustomFontFamily,
+                        color = Error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = moderation.onDismissDelete) {
+                    Text(text = "Batal", fontFamily = CustomFontFamily, color = TextSecondaryLight)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun VerifyBar(isActing: Boolean, onApprove: () -> Unit, onReject: () -> Unit) {
+    Surface(color = BackgroundPaperLight, shadowElevation = 8.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedButton(
+                onClick = onReject,
+                enabled = !isActing,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Error.copy(alpha = if (isActing) 0.4f else 1f))
+            ) {
+                Text(
+                    text = "Tolak",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = CustomFontFamily,
+                    color = Error.copy(alpha = if (isActing) 0.4f else 1f)
+                )
+            }
+
+            ButtonCustom(
+                text = "Setujui",
+                onClick = onApprove,
+                enabled = !isActing,
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun RejectDialog(
+    state: RejectDialogState,
+    isActing: Boolean,
+    onNoteChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onSubmit: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Tolak Prestasi",
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = CustomFontFamily
+            )
+        },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = state.note,
+                    onValueChange = onNoteChange,
+                    label = { Text("Alasan penolakan", fontFamily = CustomFontFamily) },
+                    isError = state.error != null,
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                state.error?.let { error ->
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = error,
+                        fontSize = 12.sp,
+                        fontFamily = CustomFontFamily,
+                        color = Error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onSubmit, enabled = state.canSubmit && !isActing) {
+                Text(
+                    text = "Tolak",
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = CustomFontFamily,
+                    color = if (state.canSubmit && !isActing) Error else TextSecondaryLight
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isActing) {
+                Text(text = "Batal", fontFamily = CustomFontFamily, color = TextSecondaryLight)
+            }
+        }
+    )
 }
 
 @Composable
 private fun AchievementDetailView(
     achievement: AchievementDetailData,
-    onOpenAttachment: (String) -> Unit
+    onOpenAttachment: (String) -> Unit,
+    canDelete: Boolean,
+    isActing: Boolean,
+    onDelete: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -229,6 +404,26 @@ private fun AchievementDetailView(
                 onClick = { onOpenAttachment(attachmentUrl) },
                 modifier = Modifier.fillMaxWidth()
             )
+        }
+
+        if (canDelete) {
+            OutlinedButton(
+                onClick = onDelete,
+                enabled = !isActing,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Error.copy(alpha = if (isActing) 0.4f else 1f))
+            ) {
+                Text(
+                    text = "Hapus",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = CustomFontFamily,
+                    color = Error.copy(alpha = if (isActing) 0.4f else 1f)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(16.dp))

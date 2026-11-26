@@ -11,7 +11,9 @@ import com.android.feature.achievement.SELF_ID
 import com.android.feature.achievement.achievement
 import com.android.feature.achievement.currentUser
 import com.android.feature.achievement.data.repository.AchievementErrors
+import com.android.feature.achievement.domain.usecase.DeleteAchievementUseCase
 import com.android.feature.achievement.domain.usecase.GetAchievementDetailUseCase
+import com.android.feature.achievement.domain.usecase.VerifyAchievementUseCase
 import com.android.feature.achievement.recordEffects
 import io.mockk.coEvery
 import io.mockk.every
@@ -84,7 +86,9 @@ class AchievementDetailViewModelTest {
     private fun viewModel() = AchievementDetailViewModel(
         getAchievementDetailUseCase = GetAchievementDetailUseCase(repository),
         getCurrentUserUseCase = GetCurrentUserUseCase(userRepository),
-        sessionRepository = session
+        sessionRepository = session,
+        verifyAchievementUseCase = VerifyAchievementUseCase(repository),
+        deleteAchievementUseCase = DeleteAchievementUseCase(repository)
     )
 
     // ---- loading the row ----
