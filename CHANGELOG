@@ -13,6 +13,7 @@ Version Name : 2.9.0
 - SG-439 Notifikasi and Pengumuman ask again for a next page that failed once the reader scrolls, even a little, at the end of the list, and load the next page on their own when the first one ends on screen. A failed next page of Notifikasi shows its error at the end of the list with Coba lagi instead of a toast
 - SG-440 Typing one or two letters in the Direktori search while the list refreshes no longer leaves the refresh spinner up forever with no more people loading on scroll, and no longer empties a list that was still loading
 - SG-437 An announcement with the same photo attached twice opens and shows the photo once, instead of closing the app
+- SG-505 Photos attached to an announcement open in a preview inside the app instead of another app, and attached files such as a PDF are listed under Lampiran, open in the same preview and download to the phone
 
 ========================================================
 

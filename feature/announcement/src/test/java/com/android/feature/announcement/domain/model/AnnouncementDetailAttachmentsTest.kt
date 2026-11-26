@@ -4,8 +4,8 @@ import com.android.feature.announcement.announcementDetail
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The gallery keys its photos by URL, and the web lets the same photo be attached twice. */
-class AnnouncementDetailPhotosTest {
+/** What reaches the Lampiran section: photos in the gallery, documents in the list below it. */
+class AnnouncementDetailAttachmentsTest {
 
     private val spanduk = "https://cdn01-sgp.janjianaja.net/core/post/spanduk.webp"
     private val denah = "https://cdn01-sgp.janjianaja.net/core/post/denah.webp"
@@ -35,5 +35,33 @@ class AnnouncementDetailPhotosTest {
         )
 
         assertEquals(listOf(denah), detail.photos.map { it.url })
+    }
+
+    @Test
+    fun `documents are listed apart from the photos, each address once`() {
+        val surat = "https://cdn01-sgp.janjianaja.net/core/post/surat.pdf"
+        val tatib = "https://cdn01-sgp.janjianaja.net/core/post/tata-tertib.docx"
+        val detail = announcementDetail(
+            attachments = listOf(
+                PostAttachment(type = "PHOTO", url = denah),
+                PostAttachment(type = "DOCUMENT", url = surat),
+                PostAttachment(type = "document", url = tatib),
+                PostAttachment(type = "DOCUMENT", url = surat),
+                PostAttachment(type = "DOCUMENT", url = " "),
+            ),
+        )
+
+        assertEquals(listOf(denah), detail.photos.map { it.url })
+        assertEquals(listOf(surat, tatib), detail.documents.map { it.url })
+    }
+
+    @Test
+    fun `an attachment of an unknown type reaches neither list`() {
+        val detail = announcementDetail(
+            attachments = listOf(PostAttachment(type = "VIDEO", url = "https://cdn01-sgp.janjianaja.net/core/post/klip.mp4")),
+        )
+
+        assertEquals(emptyList<PostAttachment>(), detail.photos)
+        assertEquals(emptyList<PostAttachment>(), detail.documents)
     }
 }

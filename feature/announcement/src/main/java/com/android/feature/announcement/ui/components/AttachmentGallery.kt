@@ -18,7 +18,7 @@ import com.android.feature.announcement.domain.model.PostAttachment
 @Composable
 fun AttachmentGallery(
     photos: List<PostAttachment>,
-    onImageClick: (String) -> Unit,
+    onPhotoClick: (PostAttachment) -> Unit,
     modifier: Modifier = Modifier
 ) {
     if (photos.isEmpty()) return
@@ -31,11 +31,11 @@ fun AttachmentGallery(
         items(photos, key = { it.url }) { photo ->
             AsyncImage(
                 model = photo.url,
-                contentDescription = null,
+                contentDescription = photo.fileName,
                 modifier = Modifier
                     .size(150.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable { onImageClick(photo.url) },
+                    .clickable { onPhotoClick(photo) },
                 contentScale = ContentScale.Crop
             )
         }
