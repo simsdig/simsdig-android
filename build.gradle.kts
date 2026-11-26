@@ -12,7 +12,7 @@ plugins {
     alias(libs.plugins.kotlinx.kover)
 }
 
-apply(from = "build_info.gradle.kts")
+apply(from = "build_info.gradle")
 
 kover {
     currentProject {
@@ -62,5 +62,4 @@ dependencies {
     kover(project(":feature:classroster"))
     kover(project(":feature:directory"))
     kover(project(":feature:qrscan"))
-    // No line for :baselineprofile: a com.android.test module runs on a device and has no unit tests.
 }

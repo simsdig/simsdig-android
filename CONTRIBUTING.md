@@ -54,7 +54,7 @@ This is the one rule the pipeline enforces and the knowledge base cannot: the *C
 a new line* stage fails a PR that adds no line to the top block of `CHANGELOG`.
 
 Write your line under the **top** block. It is named after the version being prepared, the next
-release, which is newer than the `appVersionName` in `build_info.gradle.kts` until the cut:
+release, which is newer than the `appVersionName` in `build_info.gradle` until the cut:
 
 ```
 Version Name : 2.4.0
@@ -76,7 +76,7 @@ Version Name : 2.4.0
 - Once the top block's version is cut, start a new block on top for the version after it. Gradle
   refuses a top block older than `appVersionName`, and CI one whose version already has a tag.
 
-Leave `build_info.gradle.kts` alone. `appVersionName` moves only in the release cut.
+Leave `build_info.gradle` alone. `appVersionName` moves only in the release cut.
 `appVersionCode` is only a floor: every upload asks Play for the next free code
 (`resolutionStrategy` AUTO in `app/build.gradle.kts`), so pull requests open at the same time
 never compete for a number. That accepted code is what the Play Console release name,
@@ -148,7 +148,7 @@ Reuse one when it fits. Add a new scope only when there really is a new module o
 
 | File | What it holds | Written by |
 |---|---|---|
-| `build_info.gradle.kts` | `appVersionName`, and `appVersionCode` as the floor Play counts up from — the only source of the version | by hand, at the release cut |
+| `build_info.gradle` | `appVersionName`, and `appVersionCode` as the floor Play counts up from — the only source of the version | by hand, at the release cut |
 | `CHANGELOG` | release notes, one block per `versionName`; the GitHub Release body is read from here | by hand, every PR |
 | `app/src/main/play/release-notes/id-ID/default.txt` | the Play "What's new" text, in Indonesian, max 500 characters | by hand, when cutting a release |
 | `Jenkinsfile` | the whole pipeline — every gate, publish and tag step | by hand, when the process changes |
@@ -376,7 +376,7 @@ still builds; it just covers less.
 | `./gradlew :feature:<name>:assembleDevelopmentDebug` | required build check before a PR |
 | `./gradlew :koverXmlReportCoverage` | run the unit tests and write the merged coverage report CI reads |
 | `./gradlew :koverHtmlReportCoverage` | the same run, as a browsable line-by-line HTML report |
-| `./gradlew -q printAppVersion` | print `<versionName> <versionCode>` from `build_info.gradle.kts`; the code is the floor, not what Play holds |
+| `./gradlew -q printAppVersion` | print `<versionName> <versionCode>` from `build_info.gradle`; the code is the floor, not what Play holds |
 | `./gradlew -q printChangelogSection` | print the top CHANGELOG block; fails hard if it carries a `Version Code` line or is older than `appVersionName`. `-PchangelogVersion=x.y.z` prints that version's block, `-PchangelogBase=<file>` prints only the lines added to that file and fails when there are none |
 | `./gradlew :app:tasks --group publishing` | the real list of Play Publisher tasks |
 | `./gradlew :app:generateBaselineProfile` | regenerate the baseline profile on a connected device or emulator; see "Baseline profile" |

@@ -33,10 +33,10 @@ split the KB itself makes (SG-A-13 overview, SG-A-14 section 5).
   bodies, issues or the CHANGELOG.
 - UI strings in Indonesian. Code, comments, commits, PRs, issues and the CHANGELOG in English.
 - **Every PR adds its line to the top CHANGELOG block**, named after the upcoming `versionName`, and
-  leaves `build_info.gradle.kts` alone: `appVersionName` moves only in a release cut, and Play picks
+  leaves `build_info.gradle` alone: `appVersionName` moves only in a release cut, and Play picks
   the `versionCode` at upload. Format and why: `CONTRIBUTING.md`, "Every PR writes its CHANGELOG
   line"; the release side: [SG-A-14](https://reebel.youtrack.cloud/articles/SG-A-14) sections 5 and
-  7. `build_info.gradle.kts` is the only file that carries a version.
+  7. `build_info.gradle` is the only file that carries a version.
 - **Done is moved by hand here.** The `.github/workflows/youtrack.yml` automation SG-A-7 describes
   cannot run in this repository, because GitHub Actions is off by decision (`CONTRIBUTING.md`, "GitHub
   setup"). After the squash merge, set Stage Done yourself and delete the branch.
