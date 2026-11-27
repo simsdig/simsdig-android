@@ -22,27 +22,18 @@ android {
 }
 
 dependencies {
-    // Blueprint-compliant feature: depends only on :core:* (self-contained domain/data/ui).
     implementation(project(":core:common"))
     implementation(project(":core:designsystem"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.activity.compose)
-
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.bundles.compose)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
-
-    // Image loading — room cover photos.
     implementation(libs.bundles.coil)
-
-    // Networking — reuse the shared Retrofit/OkHttp/Gson via Koin qualifiers (no :data / :core:network dep)
     implementation(libs.bundles.retrofit)
-
-    // Koin
     implementation(libs.bundles.koin)
-
     testImplementation(libs.bundles.unit.test)
 }

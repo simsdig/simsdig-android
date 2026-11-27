@@ -1,0 +1,128 @@
+
+project.ext.appVersionName = "2.8.0"
+project.ext.appVersionCode = 252
+def buildInfoVersionName = project.ext.appVersionName as String
+def buildInfoVersionCode = project.ext.appVersionCode as int
+
+tasks.register("printAppVersion") {
+    group = "build info"
+    description = "Prints \"<versionName> <versionCode>\" for CI and manual checks."
+
+    def line = "$buildInfoVersionName $buildInfoVersionCode".toString()
+    doLast { println(line) }
+}
+
+tasks.register("printChangelogSection") {
+    group = "build info"
+    description = "Prints the top CHANGELOG block, or the one named by -PchangelogVersion. " +
+        "With -PchangelogBase=<file> prints only the lines the top block adds to that file, and fails without one."
+
+    def changelog = rootProject.layout.projectDirectory.file("CHANGELOG").asFile
+    def versionName = buildInfoVersionName
+    def requestedVersion = providers.gradleProperty("changelogVersion").orNull
+    def basePath = providers.gradleProperty("changelogBase").orNull
+    def baseFile = basePath != null ? rootProject.file(basePath) : null
+    def released = providers.gradleProperty("changelogReleased").orElse("").get()
+        .split(",").collect { it.trim() }.findAll { !it.isEmpty() }.toSet()
+
+    doLast {
+        def isBlank = { String text -> text.trim().isEmpty() }
+
+        def blocksOf = { List<String> text ->
+            def blocks = []
+            int index = 0
+            while (index < text.size()) {
+                def heading = text[index].trim()
+                if (!heading.startsWith("Version Name :")) {
+                    index++
+                    continue
+                }
+                List<String> body = text.drop(index + 1).takeWhile { String entry ->
+                    def line = entry.trim()
+                    !line.startsWith("====") && !line.startsWith("Version Code :") && !line.startsWith("Version Name :")
+                }
+                def previous = index > 0 ? text[index - 1] : null
+                blocks << [
+                    versionName   : heading.substring(heading.indexOf(":") + 1).trim(),
+                    hasVersionCode: previous != null && previous.trim().startsWith("Version Code :"),
+                    lines         : body.dropWhile(isBlank).reverse().dropWhile(isBlank).reverse(),
+                ]
+                index += body.size() + 1
+            }
+            blocks
+        }
+
+        def partsOf = { String name ->
+            def parts = name.split("\\.", -1).collect { it.isInteger() ? it.toInteger() : null }
+            (parts.size() == 3 && !parts.contains(null)) ? parts : null
+        }
+
+        def isOlder = { List<Integer> a, List<Integer> b ->
+            def comparison = [a, b].transpose().collect { pair -> pair[0] <=> pair[1] }.find { it != 0 } ?: 0
+            comparison < 0
+        }
+
+        if (!changelog.isFile()) {
+            throw new GradleException("CHANGELOG not found at ${changelog.absolutePath}.")
+        }
+
+        def blocks = blocksOf(changelog.readLines())
+        if (blocks.isEmpty()) {
+            throw new GradleException("CHANGELOG has no \"Version Name : <x.y.z>\" block.")
+        }
+        def top = blocks.first()
+
+        def block
+        if (requestedVersion != null) {
+            block = blocks.find { it.versionName == requestedVersion }
+            if (block == null) {
+                throw new GradleException("CHANGELOG has no block for \"Version Name : $requestedVersion\".")
+            }
+        } else {
+            if (top.hasVersionCode) {
+                throw new GradleException(
+                    "The top CHANGELOG block carries a \"Version Code\" line.\n" +
+                        "Play picks the versionCode at upload, so a block is headed by \"Version Name : <x.y.z>\" only."
+                )
+            }
+            def topVersion = partsOf(top.versionName)
+            def buildVersion = partsOf(versionName)
+            if (topVersion == null || buildVersion == null || isOlder(topVersion, buildVersion)) {
+                throw new GradleException(
+                    "The top CHANGELOG block is \"Version Name : ${top.versionName}\", " +
+                        "older than appVersionName $versionName in build_info.gradle.\n" +
+                        "Start a new block on top for the version being prepared."
+                )
+            }
+            if (top.versionName in released) {
+                throw new GradleException(
+                    "The top CHANGELOG block is \"Version Name : ${top.versionName}\", which is already released.\n" +
+                        "Start a new block on top for the next version and write your line there."
+                )
+            }
+            block = top
+        }
+
+        def lines
+        if (baseFile != null) {
+            def baseLines = baseFile.isFile()
+                ? (blocksOf(baseFile.readLines()).find { it.versionName == block.versionName }?.lines ?: []).toSet()
+                : [] as Set
+            def added = block.lines.findAll { !isBlank(it) && !(it in baseLines) }
+            if (added.isEmpty()) {
+                throw new GradleException(
+                    "This pull request adds no line to the top CHANGELOG block.\n" +
+                        "Write one line per ticket under \"Version Name : ${block.versionName}\" at the top of CHANGELOG, " +
+                        "for example:\n" +
+                        "  - SG-112 Return to the exam page instead of retrying when a teacher resets an attempt\n" +
+                        "See CONTRIBUTING.md, \"Every PR writes its CHANGELOG line\"."
+                )
+            }
+            lines = added
+        } else {
+            lines = block.lines
+        }
+
+        println(lines.join("\n"))
+    }
+}

@@ -33,9 +33,6 @@
 -dontwarn com.airbnb.lottie.**
 -keep class com.airbnb.lottie.** { *; }
 
-# ---- Vico Charts ----
--dontwarn com.patrykandpatrick.vico.**
-
 # ---- Play Services Location ----
 -keep class com.google.android.gms.location.** { *; }
 

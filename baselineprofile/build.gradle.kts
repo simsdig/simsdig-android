@@ -1,7 +1,5 @@
 import java.util.Properties
 
-// Generates :app's baseline profile and benchmarks cold start against it (SG-486, SG-516). Runs on a
-// connected device or emulator only, never in Jenkins: see CONTRIBUTING.md, "Baseline profile".
 plugins {
     id("coreapp.android.test")
     alias(libs.plugins.androidx.baselineprofile)
@@ -13,15 +11,9 @@ android {
 
     defaultConfig {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // The team has no spare low-end phone, so the profile and the benchmark run on an emulator.
-        // Its timings are indicative only; without this the benchmark refuses to run there.
         testInstrumentationRunnerArguments["androidx.benchmark.suppressErrors"] = "EMULATOR"
     }
 
-    // production records the signed-out journey: its school list is the central one. development
-    // records the signed-in journeys against staging, the only host with a test account. Both
-    // profiles merge into app/src/main and so ship in both flavors. TARGET_PACKAGE is the flavor's
-    // application id, which the instrumentation does not otherwise tell the test.
     flavorDimensions += "environment"
     productFlavors {
         create("development") {
