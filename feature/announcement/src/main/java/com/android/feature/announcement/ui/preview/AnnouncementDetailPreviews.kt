@@ -65,3 +65,15 @@ private fun DetailWithoutAttachmentsPreview() {
         )
     }
 }
+
+@DetailPreviews
+@Composable
+private fun DetailNotFoundPreview() {
+    CoreAppTheme {
+        AnnouncementDetailContent(
+            uiState = AnnouncementDetailUiState(isNotFound = true),
+            onBack = {},
+            onOpenAttachment = {}
+        )
+    }
+}

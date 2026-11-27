@@ -5,6 +5,7 @@ import com.android.core.common.Resource
 import com.android.core.notification.domain.model.PushMessage
 import com.android.core.notification.domain.model.PushNotificationType
 import com.android.feature.achievement.navigation.AchievementRoutes
+import com.android.feature.announcement.navigation.AnnouncementRoutes
 import com.android.feature.attendance.navigation.AttendanceRoutes
 import com.android.feature.calendar.navigation.CalendarRoutes
 import com.android.feature.cbt.domain.model.Exam
@@ -58,6 +59,8 @@ class PushRouteResolver(
             -> examDetailRoute(entityId)
 
             PushNotificationType.EXAM_GRADED -> examResultRoute(entityId)
+
+            PushNotificationType.POST_PUBLISHED -> entityId.keyedRoute(AnnouncementRoutes::detailById)
 
             PushNotificationType.ACHIEVEMENT_SUBMITTED -> entityId.keyedRoute(AchievementRoutes::detail)
 

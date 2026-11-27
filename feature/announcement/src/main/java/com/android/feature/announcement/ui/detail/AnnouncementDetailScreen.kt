@@ -18,14 +18,14 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun AnnouncementDetailScreen(
     navController: NavController,
-    slug: String,
+    ref: AnnouncementRef,
     modifier: Modifier = Modifier,
     viewModel: AnnouncementDetailViewModel = koinViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    LaunchedEffect(slug) {
-        viewModel.load(slug)
+    LaunchedEffect(ref) {
+        viewModel.load(ref)
     }
 
     LaunchedEffect(Unit) {

@@ -3,6 +3,7 @@ package com.android.feature.announcement.di
 import com.android.feature.announcement.data.remote.AnnouncementApiService
 import com.android.feature.announcement.data.repository.AnnouncementRepositoryImpl
 import com.android.feature.announcement.domain.repository.AnnouncementRepository
+import com.android.feature.announcement.domain.usecase.GetAnnouncementByIdUseCase
 import com.android.feature.announcement.domain.usecase.GetAnnouncementBySlugUseCase
 import com.android.feature.announcement.domain.usecase.GetAnnouncementsUseCase
 import com.android.feature.announcement.ui.detail.AnnouncementDetailViewModel
@@ -19,7 +20,8 @@ val announcementModule = module {
 
     factory { GetAnnouncementsUseCase(get()) }
     factory { GetAnnouncementBySlugUseCase(get()) }
+    factory { GetAnnouncementByIdUseCase(get()) }
 
     viewModel { AnnouncementListViewModel(get()) }
-    viewModel { AnnouncementDetailViewModel(get()) }
+    viewModel { AnnouncementDetailViewModel(get(), get()) }
 }

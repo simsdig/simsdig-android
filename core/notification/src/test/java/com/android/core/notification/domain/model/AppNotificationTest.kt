@@ -70,7 +70,7 @@ class AppNotificationTest {
     @Test
     fun `a type this build does not know degrades identically on both paths`() {
         val row = appNotification(type = PushNotificationType.UNKNOWN)
-        val push = PushPayload.fromData(pushData(type = "POST_PUBLISHED"))!!
+        val push = PushPayload.fromData(pushData(type = "BRAND_NEW_TYPE"))!!
 
         assertEquals(push, row.toPushMessage())
         assertEquals(PushNotificationType.UNKNOWN, row.toPushMessage().type)

@@ -3,6 +3,7 @@ package com.android.feature.announcement.ui.detail
 import com.android.core.common.Resource
 import com.android.feature.announcement.FakeAnnouncementRepository
 import com.android.feature.announcement.announcementDetail
+import com.android.feature.announcement.domain.usecase.GetAnnouncementByIdUseCase
 import com.android.feature.announcement.domain.usecase.GetAnnouncementBySlugUseCase
 import com.android.feature.announcement.record
 import kotlinx.coroutines.CompletableDeferred
@@ -33,7 +34,10 @@ class AnnouncementDetailViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = AnnouncementDetailViewModel(GetAnnouncementBySlugUseCase(repository))
+    private fun viewModel() = AnnouncementDetailViewModel(
+        GetAnnouncementBySlugUseCase(repository),
+        GetAnnouncementByIdUseCase(repository),
+    )
 
     @Test
     fun `the article is read by the slug the card carried`() = runTest {
@@ -42,7 +46,7 @@ class AnnouncementDetailViewModelTest {
         }
         val vm = viewModel()
 
-        vm.load("libur-idul-adha-2026")
+        vm.load(AnnouncementRef.Slug("libur-idul-adha-2026"))
         advanceUntilIdle()
 
         assertEquals(listOf("libur-idul-adha-2026"), repository.slugCalls)
@@ -56,7 +60,7 @@ class AnnouncementDetailViewModelTest {
         repository.inFlight = CompletableDeferred()
         val vm = viewModel()
 
-        vm.load("libur-idul-adha-2026")
+        vm.load(AnnouncementRef.Slug("libur-idul-adha-2026"))
         advanceUntilIdle()
 
         assertTrue(vm.uiState.value.isLoading)
@@ -77,9 +81,9 @@ class AnnouncementDetailViewModelTest {
     fun `opening the screen again does not read the article again`() = runTest {
         val vm = viewModel()
 
-        vm.load("libur-idul-adha-2026")
+        vm.load(AnnouncementRef.Slug("libur-idul-adha-2026"))
         advanceUntilIdle()
-        vm.load("libur-idul-adha-2026")
+        vm.load(AnnouncementRef.Slug("libur-idul-adha-2026"))
         advanceUntilIdle()
 
         assertEquals(1, repository.slugCalls.size)
@@ -90,9 +94,9 @@ class AnnouncementDetailViewModelTest {
     fun `a different slug on the same ViewModel is still the same one read`() = runTest {
         val vm = viewModel()
 
-        vm.load("libur-idul-adha-2026")
+        vm.load(AnnouncementRef.Slug("libur-idul-adha-2026"))
         advanceUntilIdle()
-        vm.load("jadwal-ujian-tengah-semester")
+        vm.load(AnnouncementRef.Slug("jadwal-ujian-tengah-semester"))
         advanceUntilIdle()
 
         assertEquals(listOf("libur-idul-adha-2026"), repository.slugCalls)
@@ -104,7 +108,7 @@ class AnnouncementDetailViewModelTest {
         val vm = viewModel()
         val effects = record(vm.effect)
 
-        vm.load("sudah-dihapus")
+        vm.load(AnnouncementRef.Slug("sudah-dihapus"))
         advanceUntilIdle()
 
         assertEquals("Konten tidak ditemukan (E-240003)", vm.uiState.value.error)
@@ -117,10 +121,76 @@ class AnnouncementDetailViewModelTest {
     }
 
     @Test
+    fun `a post id is read by id and never by slug`() = runTest {
+        val vm = viewModel()
+
+        vm.load(AnnouncementRef.Id("post-1"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("post-1"), repository.idCalls)
+        assertTrue(repository.slugCalls.isEmpty())
+        assertEquals("a1", vm.uiState.value.announcement?.id)
+    }
+
+    @Test
+    fun `a slug is read by slug and never by id`() = runTest {
+        val vm = viewModel()
+
+        vm.load(AnnouncementRef.Slug("libur-idul-adha-2026"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("libur-idul-adha-2026"), repository.slugCalls)
+        assertTrue(repository.idCalls.isEmpty())
+    }
+
+    @Test
+    fun `a post that is gone is the not-found state, with no error text and no toast`() = runTest {
+        repository.detailAnswer = { Resource.Error("Konten tidak ditemukan (E-240003)", code = "E-240003") }
+        val vm = viewModel()
+        val effects = record(vm.effect)
+
+        vm.load(AnnouncementRef.Id("post-1"))
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isNotFound)
+        assertNull(vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isLoading)
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test
+    fun `a slug that is gone is the not-found state too`() = runTest {
+        repository.detailAnswer = { Resource.Error("Konten tidak ditemukan (CR-240003)", code = "CR-240003") }
+        val vm = viewModel()
+        val effects = record(vm.effect)
+
+        vm.load(AnnouncementRef.Slug("sudah-dihapus"))
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isNotFound)
+        assertNull(vm.uiState.value.error)
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test
+    fun `an ordinary error is not the not-found state and still toasts`() = runTest {
+        repository.detailAnswer = { Resource.Error("Terjadi kesalahan server", code = "E-100001") }
+        val vm = viewModel()
+        val effects = record(vm.effect)
+
+        vm.load(AnnouncementRef.Id("post-1"))
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isNotFound)
+        assertEquals("Terjadi kesalahan server", vm.uiState.value.error)
+        assertEquals(listOf(AnnouncementDetailEffect.ShowToast("Terjadi kesalahan server")), effects)
+    }
+
+    @Test
     fun `a dismissed error stays dismissed`() = runTest {
         repository.detailAnswer = { Resource.Error("Masalah koneksi internet") }
         val vm = viewModel()
-        vm.load("libur-idul-adha-2026")
+        vm.load(AnnouncementRef.Slug("libur-idul-adha-2026"))
         advanceUntilIdle()
 
         vm.clearError()

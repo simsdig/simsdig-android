@@ -47,6 +47,8 @@ fun notificationDisplay(type: PushNotificationType): NotificationDisplay = when 
     PushNotificationType.ASSIGNMENT_RESULT_RELEASED -> NotificationDisplay(R.drawable.ic_task, Primary)
     PushNotificationType.ASSIGNMENT_GRADED -> NotificationDisplay(R.drawable.ic_task, Primary)
 
+    PushNotificationType.POST_PUBLISHED -> NotificationDisplay(R.drawable.ic_megaphone_fill, Info)
+
     PushNotificationType.ACHIEVEMENT_SUBMITTED ->
         NotificationDisplay(R.drawable.ic_trophy_fill_24, Warning)
 

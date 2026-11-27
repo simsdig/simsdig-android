@@ -88,6 +88,7 @@ class FakeAnnouncementRepository : AnnouncementRepository {
 
     val feedCalls = mutableListOf<FeedCall>()
     val slugCalls = mutableListOf<String>()
+    val idCalls = mutableListOf<String>()
 
     var feedAnswer: (Int) -> Resource<List<Announcement>> = { Resource.Success(emptyList()) }
     var detailAnswer: () -> Resource<AnnouncementDetail> = { Resource.Success(announcementDetail()) }
@@ -115,6 +116,13 @@ class FakeAnnouncementRepository : AnnouncementRepository {
 
     override fun getAnnouncementBySlug(slug: String): Flow<Resource<AnnouncementDetail>> = flow {
         slugCalls += slug
+        emit(Resource.Loading())
+        inFlight?.await()
+        emit(detailAnswer())
+    }
+
+    override fun getAnnouncementById(postId: String): Flow<Resource<AnnouncementDetail>> = flow {
+        idCalls += postId
         emit(Resource.Loading())
         inFlight?.await()
         emit(detailAnswer())
