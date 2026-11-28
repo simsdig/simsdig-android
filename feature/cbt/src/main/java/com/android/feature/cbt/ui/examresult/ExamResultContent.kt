@@ -1,5 +1,6 @@
 package com.android.feature.cbt.ui.examresult
 
+import com.android.core.designsystem.components.zoom.ImageViewerHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -74,89 +75,91 @@ fun ExamResultContent(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Scaffold(
-        modifier = modifier,
-        containerColor = BackgroundDefaultLight,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = if (uiState.effectiveLocked) "Ujian Terkunci" else "Hasil Ujian",
-                        fontFamily = CustomFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 18.sp,
-                        color = TextPrimaryLight,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali",
-                            tint = TextPrimaryLight,
+    ImageViewerHost {
+        Scaffold(
+            modifier = modifier,
+            containerColor = BackgroundDefaultLight,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = if (uiState.effectiveLocked) "Ujian Terkunci" else "Hasil Ujian",
+                            fontFamily = CustomFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 18.sp,
+                            color = TextPrimaryLight,
                         )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Kembali",
+                                tint = TextPrimaryLight,
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight),
+                )
+            },
+        ) { innerPadding ->
+            Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                when {
+                    uiState.isLoading && uiState.status == null -> Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularProgressIndicator(color = Primary)
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight),
-            )
-        },
-    ) { innerPadding ->
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            when {
-                uiState.isLoading && uiState.status == null -> Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CircularProgressIndicator(color = Primary)
+
+                    uiState.attemptUnreachable -> ResultMessageState(
+                        icon = Icons.Filled.RestartAlt,
+                        color = Warning700,
+                        title = "Pengerjaan Tidak Ditemukan",
+                        message = uiState.error
+                            ?: "Pengerjaan ini sudah tidak ada. Buka ujian lagi dari daftar ujian.",
+                    )
+
+                    uiState.error != null && uiState.status == null -> Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CbtErrorState(message = uiState.error, onRetry = onRetry)
+                    }
+
+                    uiState.effectiveLocked -> ResultMessageState(
+                        icon = Icons.Filled.Lock,
+                        color = Secondary500,
+                        title = "Ujian Terkunci",
+                        message = "Ujian ini dikunci karena kamu melebihi batas keluar dari aplikasi selama " +
+                            "ujian. Jawabanmu tetap tersimpan dan sudah dinilai; hubungi pengawas ujian " +
+                            "untuk membuka kembali.",
+                    )
+
+                    uiState.isWaitingForGrading -> ResultMessageState(
+                        icon = Icons.Filled.HourglassEmpty,
+                        color = Warning700,
+                        title = "Menunggu Penilaian",
+                        message = "Jawabanmu sudah tersimpan. Hasilnya akan tampil di sini setelah " +
+                            "pengajar selesai menilai.",
+                    )
+
+                    uiState.isHiddenByTeacher -> ResultMessageState(
+                        icon = Icons.Filled.VisibilityOff,
+                        color = Secondary500,
+                        title = "Hasil Tidak Ditampilkan",
+                        message = "Pengajar tidak menampilkan hasil untuk ujian ini.",
+                    )
+
+                    uiState.resultsVisible -> ExamResultBody(uiState = uiState)
+
+                    else -> ResultMessageState(
+                        icon = Icons.Filled.HourglassEmpty,
+                        color = Secondary500,
+                        title = "Hasil Belum Tersedia",
+                        message = "Hasil ujian ini belum bisa ditampilkan.",
+                    )
                 }
-
-                uiState.attemptUnreachable -> ResultMessageState(
-                    icon = Icons.Filled.RestartAlt,
-                    color = Warning700,
-                    title = "Pengerjaan Tidak Ditemukan",
-                    message = uiState.error
-                        ?: "Pengerjaan ini sudah tidak ada. Buka ujian lagi dari daftar ujian.",
-                )
-
-                uiState.error != null && uiState.status == null -> Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    CbtErrorState(message = uiState.error, onRetry = onRetry)
-                }
-
-                uiState.effectiveLocked -> ResultMessageState(
-                    icon = Icons.Filled.Lock,
-                    color = Secondary500,
-                    title = "Ujian Terkunci",
-                    message = "Ujian ini dikunci karena kamu melebihi batas keluar dari aplikasi selama " +
-                        "ujian. Jawabanmu tetap tersimpan dan sudah dinilai; hubungi pengawas ujian " +
-                        "untuk membuka kembali.",
-                )
-
-                uiState.isWaitingForGrading -> ResultMessageState(
-                    icon = Icons.Filled.HourglassEmpty,
-                    color = Warning700,
-                    title = "Menunggu Penilaian",
-                    message = "Jawabanmu sudah tersimpan. Hasilnya akan tampil di sini setelah " +
-                        "pengajar selesai menilai.",
-                )
-
-                uiState.isHiddenByTeacher -> ResultMessageState(
-                    icon = Icons.Filled.VisibilityOff,
-                    color = Secondary500,
-                    title = "Hasil Tidak Ditampilkan",
-                    message = "Pengajar tidak menampilkan hasil untuk ujian ini.",
-                )
-
-                uiState.resultsVisible -> ExamResultBody(uiState = uiState)
-
-                else -> ResultMessageState(
-                    icon = Icons.Filled.HourglassEmpty,
-                    color = Secondary500,
-                    title = "Hasil Belum Tersedia",
-                    message = "Hasil ujian ini belum bisa ditampilkan.",
-                )
             }
         }
     }
@@ -323,6 +326,7 @@ private fun QuestionResultCard(
             html = question.text,
             style = MaterialTheme.typography.titleSmall,
             fontWeight = FontWeight.SemiBold,
+            zoomableImages = true,
         )
 
         Column {
