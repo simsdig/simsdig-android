@@ -199,7 +199,10 @@ All of them live in `Jenkinsfile`. Jenkins runs it as a **Multibranch Pipeline**
 `develop`, `release/*`, `main` and pull requests, and builds a release branch as a branch also while
 its pull request to `main` is open; it is at `http://10.3.0.13:8080`, and every stage runs on the
 build node `10.3.0.33`, which carries the label `android` and holds JDK 17 and the Android SDK at
-`/opt/android-sdk`.
+`/opt/android-sdk`. Through `GRADLE_OPTS` the `Jenkinsfile` caps the Gradle daemon at 3 GB, the
+Kotlin daemon at 1.5 GB and the workers at 4: with the 4 GB per daemon of `gradle.properties` and a
+worker per CPU, a change to a shared module that rebuilds every module ran the node out of memory
+(SG-652).
 
 | Stage | Runs on | What it does |
 |---|---|---|

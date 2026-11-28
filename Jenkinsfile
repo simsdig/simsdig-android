@@ -65,6 +65,18 @@ pipeline {
         ANDROID_SDK_ROOT = '/opt/android-sdk'
         PATH = "/usr/lib/jvm/java-17-openjdk-amd64/bin:${env.PATH}"
 
+        // Memory caps for the Gradle and Kotlin daemons (SG-652). They live here and not in
+        // gradle.properties because developers tune their own machines in ~/.gradle/gradle.properties
+        // and the node has no such file. With the repository's 4 GB for each daemon and one worker per
+        // CPU, a change to a shared module that forces a full rebuild exceeds the node's RAM and the OS
+        // kills the build ("Gradle build daemon disappeared unexpectedly", no OutOfMemoryError in its
+        // log). The Kotlin limit rides inside org.gradle.jvmargs as -Dkotlin.daemon.jvm.options so that
+        // one environment variable reaches every ./gradlew call; a kotlin.daemon.jvmargs line added to
+        // gradle.properties would take precedence over it. A daemon keeps the idle timeout it started
+        // with, so the 10 minutes, instead of the default 3 hours, only frees memory between builds for
+        // daemons started with these settings.
+        GRADLE_OPTS = "-Dorg.gradle.jvmargs='-Xmx3072m -XX:MaxMetaspaceSize=1g -Dkotlin.daemon.jvm.options=-Xmx1536m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8' -Dorg.gradle.workers.max=4 -Dorg.gradle.daemon.idletimeout=600000"
+
         // GRADLE_USER_HOME is deliberately left at the agent's default (~/.gradle): it is what
         // makes the Gradle cache survive between builds, and that is what took the place of
         // gradle/actions/setup-gradle together with the whole prune-caches job.
