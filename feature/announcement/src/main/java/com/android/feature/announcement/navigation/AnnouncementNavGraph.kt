@@ -12,6 +12,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.android.feature.announcement.ui.detail.AnnouncementDetailScreen
+import com.android.feature.announcement.ui.detail.AnnouncementRef
 import com.android.feature.announcement.ui.list.AnnouncementListContent
 import com.android.feature.announcement.ui.list.AnnouncementListEffect
 import com.android.feature.announcement.ui.list.AnnouncementListViewModel
@@ -55,6 +56,14 @@ fun NavGraphBuilder.announcementNavGraph(navController: NavController) {
         arguments = listOf(navArgument(AnnouncementRoutes.ARG_SLUG) { type = NavType.StringType }),
     ) { backStackEntry ->
         val slug = backStackEntry.arguments?.getString(AnnouncementRoutes.ARG_SLUG).orEmpty()
-        AnnouncementDetailScreen(navController = navController, slug = slug)
+        AnnouncementDetailScreen(navController = navController, ref = AnnouncementRef.Slug(slug))
+    }
+
+    composable(
+        route = AnnouncementRoutes.DETAIL_BY_ID,
+        arguments = listOf(navArgument(AnnouncementRoutes.ARG_POST_ID) { type = NavType.StringType }),
+    ) { backStackEntry ->
+        val postId = backStackEntry.arguments?.getString(AnnouncementRoutes.ARG_POST_ID).orEmpty()
+        AnnouncementDetailScreen(navController = navController, ref = AnnouncementRef.Id(postId))
     }
 }

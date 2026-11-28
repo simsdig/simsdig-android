@@ -160,6 +160,14 @@ class PushRouteResolverTest {
         )
     }
 
+    @Test
+    fun `a published post opens its announcement by id`() = runTest {
+        assertEquals(
+            "announcement/post/post-1",
+            resolver.resolve(message(PushNotificationType.POST_PUBLISHED, "post-1")),
+        )
+    }
+
     /** The reminder names the person's group, which the punch screen does not need to open today's day. */
     @Test
     fun `a punch reminder opens the attendance screen`() = runTest {
@@ -209,6 +217,7 @@ class PushRouteResolverTest {
             PushNotificationType.ASSIGNMENT_RESULT_RELEASED,
             PushNotificationType.ASSIGNMENT_GRADED,
             PushNotificationType.ACHIEVEMENT_SUBMITTED,
+            PushNotificationType.POST_PUBLISHED,
         ).plus(DISPOSITION_TYPES).forEach { type ->
             listOf("", "   ").forEach { entityId ->
                 assertNull("$type with \"$entityId\"", resolver.resolve(message(type, entityId)))

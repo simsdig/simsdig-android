@@ -68,6 +68,9 @@ enum class PushNotificationType {
     LETTER_ATTENDANCE_EXCUSED,
     LETTER_EARLY_LEAVE_APPROVED,
 
+    /** `entityId` is the post id; the tap opens it through `/posts/{postId}/feed` because a post is re-slugged when its title changes. */
+    POST_PUBLISHED,
+
     UNKNOWN;
 
     /** True for the holiday types, whose tap still works without an `entityId` (Kalender opens on today, SG-205). */

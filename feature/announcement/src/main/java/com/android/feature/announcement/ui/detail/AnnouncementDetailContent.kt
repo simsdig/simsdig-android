@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -252,6 +253,43 @@ fun AnnouncementDetailContent(
                             }
 
                             Spacer(modifier = Modifier.height(32.dp))
+                        }
+                    }
+                }
+
+                uiState.isNotFound -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 32.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_megaphone),
+                            contentDescription = null,
+                            tint = TextSecondaryLight,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Text(
+                            text = "Pengumuman tidak ditemukan",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = TextPrimaryLight,
+                            fontFamily = CustomFontFamily
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Pengumuman ini mungkin sudah dihapus, belum terbit, atau tidak ditujukan untuk Anda.",
+                            fontSize = 14.sp,
+                            color = TextSecondaryLight,
+                            textAlign = TextAlign.Center,
+                            fontFamily = CustomFontFamily
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        TextButton(onClick = onBack) {
+                            Text(text = "Kembali", fontFamily = CustomFontFamily)
                         }
                     }
                 }

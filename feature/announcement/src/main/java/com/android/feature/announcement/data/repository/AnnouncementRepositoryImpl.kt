@@ -2,14 +2,17 @@ package com.android.feature.announcement.data.repository
 
 import com.android.core.common.Resource
 import com.android.core.common.cache.SessionScopedCache
+import com.android.core.common.error.ApiErrorEnvelope
 import com.android.feature.announcement.data.mapper.AnnouncementMapper
 import com.android.feature.announcement.data.remote.AnnouncementApiService
+import com.android.feature.announcement.data.remote.dto.AnnouncementDetailResponse
 import com.android.feature.announcement.domain.model.Announcement
 import com.android.feature.announcement.domain.model.AnnouncementDetail
 import com.android.feature.announcement.domain.repository.AnnouncementRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import retrofit2.HttpException
+import retrofit2.Response
 import java.io.IOException
 
 class AnnouncementRepositoryImpl(
@@ -62,13 +65,26 @@ class AnnouncementRepositoryImpl(
         }
     }
 
-    override fun getAnnouncementBySlug(slug: String): Flow<Resource<AnnouncementDetail>> = flow {
+    override fun getAnnouncementBySlug(slug: String): Flow<Resource<AnnouncementDetail>> =
+        readDetail { apiService.getPostBySlug(slug) }
+
+    override fun getAnnouncementById(postId: String): Flow<Resource<AnnouncementDetail>> =
+        readDetail { apiService.getPostById(postId) }
+
+    private fun readDetail(
+        call: suspend () -> Response<AnnouncementDetailResponse>
+    ): Flow<Resource<AnnouncementDetail>> = flow {
         emit(Resource.Loading())
         try {
-            val response = apiService.getPostBySlug(slug)
+            val response = call()
             if (!response.isSuccessful) {
-                val msg = response.errorBody()?.string()
-                emit(Resource.Error(AnnouncementErrors.httpErrorWithDetail(response.code(), msg)))
+                val raw = response.errorBody()?.string()
+                emit(
+                    Resource.Error(
+                        AnnouncementErrors.httpErrorWithDetail(response.code(), raw),
+                        code = ApiErrorEnvelope.parse(raw).code,
+                    )
+                )
                 return@flow
             }
             val body = response.body()

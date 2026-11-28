@@ -18,4 +18,10 @@ interface AnnouncementApiService {
     suspend fun getPostBySlug(
         @Path("slug") slug: String
     ): Response<AnnouncementDetailResponse>
+
+    // Keyed by id because a post is re-slugged when its title changes, which a stored notification outlives.
+    @GET("api/posts/{postId}/feed")
+    suspend fun getPostById(
+        @Path("postId") postId: String
+    ): Response<AnnouncementDetailResponse>
 }

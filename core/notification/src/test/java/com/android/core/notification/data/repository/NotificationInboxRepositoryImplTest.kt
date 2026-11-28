@@ -221,7 +221,7 @@ class NotificationInboxRepositoryImplTest {
                 notificationDto(id = "keep-1"),
                 notificationDto(id = null),
                 notificationDto(id = "keep-2", entityId = null),
-                notificationDto(id = "keep-3", type = "POST_PUBLISHED"),
+                notificationDto(id = "keep-3", type = "BRAND_NEW_TYPE"),
                 notificationDto(id = "keep-4", type = null),
                 notificationDto(id = "keep-5", title = null, body = null, createdAt = null),
             ),
