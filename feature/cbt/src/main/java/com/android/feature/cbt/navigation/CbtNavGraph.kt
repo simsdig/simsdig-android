@@ -9,6 +9,7 @@ import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.ui.examdetail.ExamDetailScreen
 import com.android.feature.cbt.ui.examlist.ExamListScreen
+import com.android.feature.cbt.ui.examproof.ExamProofScreen
 import com.android.feature.cbt.ui.examresult.ExamResultScreen
 import com.android.feature.cbt.ui.examrunner.ExamRunnerScreen
 import com.android.feature.cbt.ui.examstart.ExamStartScreen
@@ -68,6 +69,22 @@ fun NavGraphBuilder.cbtNavGraph(navController: NavController) {
             navController = navController,
             examId = backStackEntry.arguments?.getString("examId").orEmpty(),
             attemptId = backStackEntry.arguments?.getString("attemptId").orEmpty(),
+        )
+    }
+
+    composable(
+        route = CbtRoutes.EXAM_PROOF,
+        arguments = listOf(
+            navArgument("examId") { type = NavType.StringType },
+            navArgument("attemptId") { type = NavType.StringType },
+            navArgument("fromDetail") { type = NavType.BoolType; defaultValue = false },
+        ),
+    ) { backStackEntry ->
+        ExamProofScreen(
+            navController = navController,
+            examId = backStackEntry.arguments?.getString("examId").orEmpty(),
+            attemptId = backStackEntry.arguments?.getString("attemptId").orEmpty(),
+            fromDetail = backStackEntry.arguments?.getBoolean("fromDetail") ?: false,
         )
     }
 
