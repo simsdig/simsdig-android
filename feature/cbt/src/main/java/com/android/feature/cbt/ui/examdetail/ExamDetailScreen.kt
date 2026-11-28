@@ -62,6 +62,11 @@ fun ExamDetailScreen(
                     popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
                 }
 
+                is ExamDetailEffect.NavigateToProof ->
+                    navController.navigate(CbtRoutes.examProof(effect.examId, effect.attemptId, fromDetail = true)) {
+                        launchSingleTop = true
+                    }
+
                 is ExamDetailEffect.NavigateToResult ->
                     navController.navigate(CbtRoutes.examResult(effect.examId, effect.attemptId, effect.locked))
             }
@@ -74,6 +79,7 @@ fun ExamDetailScreen(
         onRetry = viewModel::retry,
         onRefresh = viewModel::refresh,
         onPrimaryAction = viewModel::onPrimaryAction,
+        onViewProof = viewModel::onViewProof,
         onRecheckIntegrity = viewModel::recheckIntegrity,
         onOpenDeveloperOptions = { openDeveloperOptions(context) },
         onGrantLocationPermission = requestLocationPermission,

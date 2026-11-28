@@ -106,6 +106,8 @@ sealed interface ExamRunnerEffect {
     data class NavigateToResult(val examId: String, val attemptId: String, val locked: Boolean = false) :
         ExamRunnerEffect
 
+    data class NavigateToProof(val examId: String, val attemptId: String) : ExamRunnerEffect
+
     data class ShowAppSwitchWarning(val message: String) : ExamRunnerEffect
 
     data object Leave : ExamRunnerEffect

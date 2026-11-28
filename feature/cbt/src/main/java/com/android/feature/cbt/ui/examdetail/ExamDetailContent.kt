@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
@@ -49,6 +50,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -98,6 +100,7 @@ fun ExamDetailContent(
     onRetry: () -> Unit,
     onRefresh: () -> Unit,
     onPrimaryAction: () -> Unit,
+    onViewProof: () -> Unit,
     onRecheckIntegrity: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
     onGrantLocationPermission: () -> Unit,
@@ -134,6 +137,7 @@ fun ExamDetailContent(
                 ExamDetailActionBar(
                     uiState = uiState,
                     onPrimaryAction = onPrimaryAction,
+                    onViewProof = onViewProof,
                     onRecheckIntegrity = onRecheckIntegrity,
                     onOpenDeveloperOptions = onOpenDeveloperOptions,
                     onGrantLocationPermission = onGrantLocationPermission,
@@ -442,6 +446,7 @@ private fun NoteBox(icon: ImageVector, color: Color, text: String, modifier: Mod
 private fun ExamDetailActionBar(
     uiState: ExamDetailUiState,
     onPrimaryAction: () -> Unit,
+    onViewProof: () -> Unit,
     onRecheckIntegrity: () -> Unit,
     onOpenDeveloperOptions: () -> Unit,
     onGrantLocationPermission: () -> Unit,
@@ -497,6 +502,26 @@ private fun ExamDetailActionBar(
                     Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(text = label, fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                }
+            }
+
+            if (uiState.proofAvailable) {
+                Spacer(Modifier.height(10.dp))
+                OutlinedButton(
+                    onClick = onViewProof,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Primary),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                ) {
+                    Icon(imageVector = Icons.Filled.Verified, contentDescription = null, modifier = Modifier.size(18.dp), tint = Primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "Lihat Bukti Selesai",
+                        fontFamily = CustomFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        color = Primary,
+                    )
                 }
             }
         }

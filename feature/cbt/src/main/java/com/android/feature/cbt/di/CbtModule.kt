@@ -15,6 +15,7 @@ import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
 import com.android.feature.cbt.ui.examdetail.ExamDetailViewModel
 import com.android.feature.cbt.ui.examlist.ExamListViewModel
+import com.android.feature.cbt.ui.examproof.ExamProofViewModel
 import com.android.feature.cbt.ui.examresult.ExamResultViewModel
 import com.android.feature.cbt.ui.examrunner.ExamRunnerViewModel
 import com.android.feature.cbt.ui.examstart.ExamStartViewModel
@@ -66,6 +67,7 @@ val cbtModule = module {
             integrityGate = get(),
         )
     }
+    viewModel { ExamProofViewModel(getExamAttempt = get(), getExamDetail = get()) }
     viewModel { ExamResultViewModel(getExamAttempt = get(), getExamDetail = get()) }
     viewModel {
         ExamRunnerViewModel(

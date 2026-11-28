@@ -575,7 +575,7 @@ class ExamRunnerViewModelTest {
         settle()
 
         assertEquals(
-            listOf(ExamRunnerEffect.NavigateToResult("exam-1", "attempt-1", locked = false)),
+            listOf(ExamRunnerEffect.NavigateToProof("exam-1", "attempt-1")),
             effects,
         )
         assertTrue(vm.uiState.value.isSubmitted)
@@ -605,7 +605,7 @@ class ExamRunnerViewModelTest {
             assertFalse(vm.uiState.value.isSubmitting)
             assertNull(vm.uiState.value.submitError)
             assertEquals(
-                listOf(ExamRunnerEffect.NavigateToResult("exam-1", "attempt-1", locked = false)),
+                listOf(ExamRunnerEffect.NavigateToProof("exam-1", "attempt-1")),
                 effects,
             )
         }

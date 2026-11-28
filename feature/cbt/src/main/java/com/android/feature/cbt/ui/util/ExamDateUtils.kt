@@ -10,9 +10,12 @@ internal object ExamDateUtils {
     private val windowFormatter = DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm", idLocale)
     private val dayFormatter = DateTimeFormatter.ofPattern("EEE", idLocale)
     private val monthFormatter = DateTimeFormatter.ofPattern("MMM", idLocale)
+    private val proofFormatter = DateTimeFormatter.ofPattern("dd MMMM yyyy, HH:mm", idLocale)
     private val clockFormatter = DateTimeFormatter.ofPattern("HH:mm", idLocale)
 
     fun windowDateTime(dateTime: LocalDateTime): String = dateTime.format(windowFormatter)
+
+    fun proofDateTime(dateTime: LocalDateTime): String = dateTime.format(proofFormatter)
 
     fun dayName(dateTime: LocalDateTime): String = dateTime.format(dayFormatter).trimEnd('.')
 

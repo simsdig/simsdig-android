@@ -8,6 +8,7 @@ import com.android.feature.cbt.data.remote.dto.ExamSubjectDto
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.examAnswerDto
+import com.android.feature.cbt.data.remote.dto.ExamAttemptParticipantDto
 import com.android.feature.cbt.examAttemptDetailDto
 import com.android.feature.cbt.examAttemptDto
 import com.android.feature.cbt.examAttemptSummaryDto
@@ -259,6 +260,35 @@ class ExamMappersTest {
 
         val detail = ExamMappers.toExamDetailOrNull(examDetailDto(dueAt = "2026-07-21T10:00:00Z"))!!
         assertEquals(LocalDateTime.of(2026, 7, 21, 18, 0), detail.dueAt)
+    }
+
+    @Test
+    fun `the proof fields of an attempt are mapped through the same conversion`() {
+        val attempt = ExamMappers.toAttemptDetailOrNull(
+            examAttemptDetailDto(
+                participant = ExamAttemptParticipantDto(userId = "u-1", name = "Siti Aminah", nisn = "0012345678"),
+                startedAt = "2026-07-21T08:00:00Z",
+                submittedAt = "2026-07-21T09:30:00Z",
+            ),
+        )!!
+        assertEquals("Siti Aminah", attempt.participantName)
+        assertEquals("0012345678", attempt.participantNisn)
+        assertEquals(LocalDateTime.of(2026, 7, 21, 16, 0), attempt.startedAt)
+        assertEquals(LocalDateTime.of(2026, 7, 21, 17, 30), attempt.submittedAt)
+    }
+
+    @Test
+    fun `a missing or blank participant and a missing submit time map to null`() {
+        val none = ExamMappers.toAttemptDetailOrNull(examAttemptDetailDto(startedAt = "2026-07-21T08:00:00Z"))!!
+        assertNull(none.participantName)
+        assertNull(none.participantNisn)
+        assertNull(none.submittedAt)
+
+        val blank = ExamMappers.toAttemptDetailOrNull(
+            examAttemptDetailDto(participant = ExamAttemptParticipantDto(name = "  ", nisn = "")),
+        )!!
+        assertNull(blank.participantName)
+        assertNull(blank.participantNisn)
     }
 
     // ---- toExamDetailOrNull ----

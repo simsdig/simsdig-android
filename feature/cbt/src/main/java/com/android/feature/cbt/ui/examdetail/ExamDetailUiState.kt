@@ -41,6 +41,10 @@ data class ExamDetailUiState(
             else -> null
         }
 
+    val proofAvailable: Boolean
+        get() = exam != null && attemptId != null &&
+            (attemptStatus == ExamAttemptStatus.SUBMITTED || attemptStatus == ExamAttemptStatus.GRADED)
+
     val blockedMessage: String?
         get() = if (primaryAction != null || exam == null) {
             null
@@ -68,4 +72,5 @@ sealed interface ExamDetailEffect {
     ) : ExamDetailEffect
     data class NavigateToRunner(val examId: String, val attemptId: String) : ExamDetailEffect
     data class NavigateToResult(val examId: String, val attemptId: String, val locked: Boolean) : ExamDetailEffect
+    data class NavigateToProof(val examId: String, val attemptId: String) : ExamDetailEffect
 }
