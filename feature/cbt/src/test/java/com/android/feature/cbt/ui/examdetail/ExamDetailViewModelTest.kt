@@ -157,6 +157,44 @@ class ExamDetailViewModelTest {
     }
 
     @Test
+    fun `the proof is offered for a handed-in attempt only`() {
+        fun proof(status: ExamAttemptStatus?, attemptId: String? = "attempt-1", exam: ExamDetail? = examDetail()) =
+            state(ExamDisplayStatus.FINISHED, status, exam = exam).copy(attemptId = attemptId).proofAvailable
+
+        assertTrue(proof(ExamAttemptStatus.SUBMITTED))
+        assertTrue(proof(ExamAttemptStatus.GRADED))
+        assertFalse(proof(ExamAttemptStatus.IN_PROGRESS))
+        assertFalse(proof(ExamAttemptStatus.LOCKED))
+        assertFalse(proof(null))
+        assertFalse(proof(ExamAttemptStatus.SUBMITTED, attemptId = null))
+        assertFalse(proof(ExamAttemptStatus.SUBMITTED, exam = null))
+    }
+
+    @Test
+    fun `viewing the proof sends the attempt to the proof screen`() = runTest {
+        val vm = started(ExamDisplayStatus.FINISHED, ExamAttemptStatus.SUBMITTED, "attempt-1")
+        advanceUntilIdle()
+        val effects = record(vm.effect)
+
+        vm.onViewProof()
+        advanceUntilIdle()
+
+        assertEquals(listOf<ExamDetailEffect>(ExamDetailEffect.NavigateToProof("exam-1", "attempt-1")), effects)
+    }
+
+    @Test
+    fun `an attempt still in progress has no proof to view`() = runTest {
+        val vm = started(ExamDisplayStatus.ONGOING, ExamAttemptStatus.IN_PROGRESS, "attempt-1")
+        advanceUntilIdle()
+        val effects = record(vm.effect)
+
+        vm.onViewProof()
+        advanceUntilIdle()
+
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test
     fun `an exam not yet open offers nothing and names the reason`() {
         assertNull(state(ExamDisplayStatus.SCHEDULED, null).primaryAction)
         assertEquals(

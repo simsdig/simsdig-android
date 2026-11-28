@@ -2,6 +2,12 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
+Version Name : 2.9.0
+
+- SG-568 A student who hands in an exam sees an Ujian Selesai screen with their name, NISN, the exam, start and submit times, answered questions and a proof code, which can be screenshotted and reopened later from the exam detail
+
+========================================================
+
 Version Name : 2.8.0
 
 Release 2.8.0 — carrying SG-348, SG-435, SG-486, SG-515 and SG-516. Production had 2.7.0 (258).

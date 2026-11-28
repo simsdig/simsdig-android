@@ -255,6 +255,7 @@ class ExamRunnerAttemptUnreachableTest {
             assertFalse(vm.uiState.value.isSubmitted)
             assertEquals(null, vm.uiState.value.submitError)
             assertEquals(1, effects.filterIsInstance<ExamRunnerEffect.AttemptUnreachable>().size)
+            assertTrue(effects.filterIsInstance<ExamRunnerEffect.NavigateToProof>().isEmpty())
             assertTrue(effects.filterIsInstance<ExamRunnerEffect.NavigateToResult>().isEmpty())
         }
 

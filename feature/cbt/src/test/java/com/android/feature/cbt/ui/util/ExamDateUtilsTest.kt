@@ -23,6 +23,12 @@ class ExamDateUtilsTest {
 
     private fun at(day: Int, hour: Int, minute: Int = 0) = LocalDateTime.of(2026, 7, day, hour, minute)
 
+    @Test
+    fun `a proof time is a zero-padded day, the full Indonesian month and a 24-hour clock`() {
+        assertEquals("05 Juli 2026, 08:05", ExamDateUtils.proofDateTime(at(5, 8, 5)))
+        assertEquals("21 Juli 2026, 17:30", ExamDateUtils.proofDateTime(at(21, 17, 30)))
+    }
+
     // ---- the window line -------------------------------------------------------------------------
 
     @Test

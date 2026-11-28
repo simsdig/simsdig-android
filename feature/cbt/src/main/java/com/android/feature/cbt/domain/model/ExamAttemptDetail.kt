@@ -15,4 +15,8 @@ data class ExamAttemptDetail(
     val answerGrading: Map<String, AnswerGrading> = emptyMap(),
     val totalScore: Int? = null,
     val appSwitchCount: Int,
+    val participantName: String? = null,
+    val participantNisn: String? = null,
+    val startedAt: LocalDateTime? = null,
+    val submittedAt: LocalDateTime? = null,
 )

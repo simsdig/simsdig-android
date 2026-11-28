@@ -43,6 +43,7 @@ import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.cbt.navigation.CbtRoutes
+import com.android.feature.cbt.navigation.popExamSitting
 import com.android.feature.cbt.ui.components.openDeveloperOptions
 import com.android.feature.cbt.ui.components.permission.LocationPermissionRequest
 import kotlinx.coroutines.flow.collectLatest
@@ -133,7 +134,14 @@ fun ExamRunnerScreen(
                     is ExamRunnerEffect.NavigateToResult -> {
                         showFinishConfirm = false
                         navController.navigate(CbtRoutes.examResult(effect.examId, effect.attemptId, effect.locked)) {
-                            popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
+                            popExamSitting(navController)
+                        }
+                    }
+
+                    is ExamRunnerEffect.NavigateToProof -> {
+                        showFinishConfirm = false
+                        navController.navigate(CbtRoutes.examProof(effect.examId, effect.attemptId)) {
+                            popExamSitting(navController)
                         }
                     }
 
@@ -153,7 +161,7 @@ fun ExamRunnerScreen(
                                 attemptId = null,
                             )
                         ) {
-                            popUpTo(CbtRoutes.EXAM_LIST) { inclusive = false }
+                            popExamSitting(navController)
                         }
                     }
 

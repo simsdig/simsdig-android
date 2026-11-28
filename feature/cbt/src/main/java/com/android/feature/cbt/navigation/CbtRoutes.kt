@@ -20,6 +20,10 @@ object CbtRoutes {
     const val EXAM_RUNNER = "cbt/exam/{examId}/runner/{attemptId}"
     fun examRunner(examId: String, attemptId: String) = "cbt/exam/$examId/runner/$attemptId"
 
+    const val EXAM_PROOF = "cbt/exam/{examId}/proof/{attemptId}?fromDetail={fromDetail}"
+    fun examProof(examId: String, attemptId: String, fromDetail: Boolean = false) =
+        "cbt/exam/$examId/proof/$attemptId?fromDetail=$fromDetail"
+
     const val EXAM_RESULT = "cbt/exam/{examId}/result/{attemptId}?locked={locked}"
     fun examResult(examId: String, attemptId: String, locked: Boolean = false) =
         "cbt/exam/$examId/result/$attemptId?locked=$locked"
