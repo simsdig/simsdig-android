@@ -18,6 +18,7 @@ Version Name : 2.9.0
 - SG-613 The build no longer declares nine libraries the app never ships, such as AppCompat, Vico and Firebase Analytics, and its build files drop their comments; nothing on the phone changes
 - SG-522 Tapping the notification of a new announcement, or its row in Notifikasi, opens that announcement even after its title changed, and one that was deleted or is not meant for the reader says it was not found
 - SG-568 A student who hands in an exam sees an Ujian Selesai screen with their name, NISN, the exam, start and submit times, answered questions and a proof code, which can be screenshotted and reopened later from the exam detail
+- SG-612 Students can tap an image in a question on the CBT exam, CBT result, LMS quiz and quiz result screens to see it fullscreen, zoom in with a pinch or a double tap and drag to look around, with the exam or quiz timer still in view, while tapping an image inside an answer option still just selects that option
 
 ========================================================
 

@@ -1,6 +1,7 @@
 package com.android.core.question.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,15 +10,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrokenImage
+import androidx.compose.material.icons.filled.ZoomIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.text.HtmlCompat
 import coil3.compose.SubcomposeAsyncImage
 import com.android.core.designsystem.components.Dimens
+import com.android.core.designsystem.components.zoom.LocalImageViewer
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
@@ -47,6 +54,7 @@ fun QuestionRichText(
     color: Color = TextPrimaryLight,
     fontWeight: FontWeight? = null,
     imageMaxHeight: Dp = 220.dp,
+    zoomableImages: Boolean = false,
 ) {
     val nodes = remember(html) { QuestionRichContent.parse(html) }
     if (nodes.isEmpty()) return
@@ -65,6 +73,7 @@ fun QuestionRichText(
                     src = node.src,
                     alt = node.alt,
                     maxHeight = imageMaxHeight,
+                    zoomable = zoomableImages,
                 )
 
                 is RichNode.Formula -> Formula(latex = node.latex, style = style)
@@ -84,45 +93,86 @@ private fun styledOrPlain(html: String): AnnotatedString =
         .getOrElse { AnnotatedString(QuestionRichContent.plainText(html)) }
 
 @Composable
-private fun RichImage(src: String, alt: String?, maxHeight: Dp) {
-    SubcomposeAsyncImage(
-        model = src,
-        contentDescription = alt,
-        contentScale = ContentScale.Fit,
-        alignment = Alignment.CenterStart,
+private fun RichImage(
+    src: String,
+    alt: String?,
+    maxHeight: Dp,
+    zoomable: Boolean,
+) {
+    var loaded by remember(src) { mutableStateOf(false) }
+    val viewer = if (zoomable) LocalImageViewer.current else null
+    val canZoom = viewer != null && loaded
+
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 72.dp, max = maxHeight)
-            .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS)),
-        loading = {
-            Box(modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Primary)
-            }
-        },
-        error = {
-            Row(
+            .clip(RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS))
+            .then(
+                if (canZoom) Modifier.clickable(onClickLabel = "Perbesar gambar") { viewer?.open(src, alt) } else Modifier,
+            ),
+    ) {
+        SubcomposeAsyncImage(
+            model = src,
+            contentDescription = alt,
+            contentScale = ContentScale.Fit,
+            alignment = Alignment.CenterStart,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 72.dp, max = maxHeight),
+            onLoading = { loaded = false },
+            onSuccess = { loaded = true },
+            onError = { loaded = false },
+            loading = {
+                Box(modifier = Modifier.fillMaxWidth().heightIn(min = 72.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = Primary)
+                }
+            },
+            error = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 72.dp)
+                        .background(DividerLight.copy(alpha = 0.35f))
+                        .padding(horizontal = 12.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.BrokenImage,
+                        contentDescription = null,
+                        tint = TextSecondaryLight,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        text = alt?.takeIf { it.isNotBlank() } ?: "Gambar gagal dimuat",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondaryLight,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            },
+        )
+
+        if (canZoom) {
+            // Start, not end: the picture is drawn from the start edge, so a tall narrow one leaves the
+            // end of the row empty and a badge there would float beside it.
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 72.dp)
-                    .background(DividerLight.copy(alpha = 0.35f))
-                    .padding(horizontal = 12.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .align(Alignment.BottomStart)
+                    .padding(6.dp)
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f)),
+                contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = Icons.Filled.BrokenImage,
+                    imageVector = Icons.Filled.ZoomIn,
                     contentDescription = null,
-                    tint = TextSecondaryLight,
-                    modifier = Modifier.size(20.dp),
-                )
-                Text(
-                    text = alt?.takeIf { it.isNotBlank() } ?: "Gambar gagal dimuat",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondaryLight,
-                    modifier = Modifier.padding(start = 8.dp),
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
                 )
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
