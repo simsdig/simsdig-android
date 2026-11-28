@@ -1,5 +1,7 @@
 package com.android.feature.lms.ui.quizattempt
 
+import com.android.core.designsystem.theme.BorderRadius
+import com.android.core.designsystem.components.zoom.ImageViewerHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,82 +69,97 @@ fun QuizAttemptContent(
 ) {
     var showSubmitConfirm by remember { mutableStateOf(false) }
 
-    Scaffold(
-        modifier = modifier,
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = uiState.quiz?.title ?: "Kuis",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = if (uiState.isFinished) "Selesai" else "Tutup",
-                        )
-                    }
-                },
-                actions = {
-                    if (!uiState.isFinished) {
-                        uiState.remainingSeconds?.let { CountdownLabel(it) }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface,
-                ),
-            )
-        },
-    ) { padding ->
-        when {
-            uiState.isLoading && uiState.questions.isEmpty() -> Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center,
-            ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator()
-                    Spacer(Modifier.height(12.dp))
-                    Text("Menyiapkan kuis...", style = MaterialTheme.typography.bodyMedium)
-                }
+    val remaining = uiState.remainingSeconds
+    ImageViewerHost(
+        overlay = if (!uiState.isFinished && remaining != null) {
+            {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(BorderRadius.full))
+                        .background(MaterialTheme.colorScheme.surface),
+                ) { CountdownLabel(remaining, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) }
             }
+        } else {
+            null
+        },
+    ) {
+        Scaffold(
+            modifier = modifier,
+            containerColor = MaterialTheme.colorScheme.background,
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = uiState.quiz?.title ?: "Kuis",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = if (uiState.isFinished) "Selesai" else "Tutup",
+                            )
+                        }
+                    },
+                    actions = {
+                        if (!uiState.isFinished) {
+                            uiState.remainingSeconds?.let { CountdownLabel(it, Modifier.padding(end = 12.dp)) }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        titleContentColor = MaterialTheme.colorScheme.onSurface,
+                    ),
+                )
+            },
+        ) { padding ->
+            when {
+                uiState.isLoading && uiState.questions.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.height(12.dp))
+                        Text("Menyiapkan kuis...", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
 
-            uiState.isUnavailable -> Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center,
-            ) {
-                LmsUnavailableState(
-                    title = "Kuis belum tersedia",
-                    message = uiState.error ?: LmsErrors.QUIZ_UNAVAILABLE,
-                    onBack = onBack,
+                uiState.isUnavailable -> Box(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LmsUnavailableState(
+                        title = "Kuis belum tersedia",
+                        message = uiState.error ?: LmsErrors.QUIZ_UNAVAILABLE,
+                        onBack = onBack,
+                    )
+                }
+
+                uiState.error != null && uiState.questions.isEmpty() -> Box(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LmsErrorState(message = uiState.error, onRetry = onRetry)
+                }
+
+                uiState.isFinished -> QuizResultBody(
+                    uiState = uiState,
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                )
+
+                else -> TakingBody(
+                    uiState = uiState,
+                    onAnswerChange = onAnswerChange,
+                    onToggleFlag = onToggleFlag,
+                    onRequestSubmit = { showSubmitConfirm = true },
+                    modifier = Modifier.fillMaxSize().padding(padding),
                 )
             }
-
-            uiState.error != null && uiState.questions.isEmpty() -> Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                contentAlignment = Alignment.Center,
-            ) {
-                LmsErrorState(message = uiState.error, onRetry = onRetry)
-            }
-
-            uiState.isFinished -> QuizResultBody(
-                uiState = uiState,
-                modifier = Modifier.fillMaxSize().padding(padding),
-            )
-
-            else -> TakingBody(
-                uiState = uiState,
-                onAnswerChange = onAnswerChange,
-                onToggleFlag = onToggleFlag,
-                onRequestSubmit = { showSubmitConfirm = true },
-                modifier = Modifier.fillMaxSize().padding(padding),
-            )
         }
     }
 
@@ -301,7 +318,7 @@ private fun QuestionCard(
                 }
             }
 
-            QuestionRichText(html = question.text, modifier = Modifier.fillMaxWidth())
+            QuestionRichText(html = question.text, modifier = Modifier.fillMaxWidth(), zoomableImages = true)
 
             if (response != null) {
                 QuestionAnswerField(
@@ -317,7 +334,7 @@ private fun QuestionCard(
 }
 
 @Composable
-private fun CountdownLabel(remainingSeconds: Long) {
+private fun CountdownLabel(remainingSeconds: Long, modifier: Modifier = Modifier) {
     val total = remainingSeconds.coerceAtLeast(0)
     val hours = total / 3600
     val minutes = (total % 3600) / 60
@@ -328,7 +345,7 @@ private fun CountdownLabel(remainingSeconds: Long) {
         "%02d:%02d".format(minutes, seconds)
     }
     Row(
-        modifier = Modifier.padding(end = 12.dp),
+        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(

@@ -1,5 +1,7 @@
 package com.android.feature.cbt.ui.examrunner
 
+import com.android.core.designsystem.theme.BorderRadius
+import com.android.core.designsystem.components.zoom.ImageViewerHost
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -114,113 +116,127 @@ fun ExamRunnerContent(
     var showNavigator by remember { mutableStateOf(false) }
     val showProgress = !uiState.isLoading && uiState.error == null && uiState.questions.isNotEmpty()
 
-    Scaffold(
-        modifier = modifier,
-        containerColor = BackgroundDefaultLight,
-        topBar = {
-            Column {
-                TopAppBar(
-                    title = {
-                        Text(
-                            text = if (uiState.questions.isEmpty()) {
-                                "Mengerjakan Ujian"
-                            } else {
-                                "Soal ${uiState.currentIndex + 1} dari ${uiState.questions.size}"
-                            },
-                            fontFamily = CustomFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 18.sp,
-                            color = TextPrimaryLight,
+    ImageViewerHost(
+        overlay = if (!uiState.isLoading && uiState.error == null) {
+            {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(BorderRadius.full))
+                        .background(MaterialTheme.colorScheme.surface),
+                ) { ExamTimerBadge(uiState = uiState) }
+            }
+        } else {
+            null
+        },
+    ) {
+        Scaffold(
+            modifier = modifier,
+            containerColor = BackgroundDefaultLight,
+            topBar = {
+                Column {
+                    TopAppBar(
+                        title = {
+                            Text(
+                                text = if (uiState.questions.isEmpty()) {
+                                    "Mengerjakan Ujian"
+                                } else {
+                                    "Soal ${uiState.currentIndex + 1} dari ${uiState.questions.size}"
+                                },
+                                fontFamily = CustomFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 18.sp,
+                                color = TextPrimaryLight,
+                            )
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onBack) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Kembali",
+                                    tint = TextPrimaryLight,
+                                )
+                            }
+                        },
+                        actions = {
+                            if (!uiState.isLoading && uiState.error == null) {
+                                ExamTimerBadge(uiState = uiState, modifier = Modifier.padding(end = 12.dp))
+                            }
+                        },
+                        colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight),
+                    )
+                    if (showProgress) {
+                        val progress by animateFloatAsState(
+                            targetValue = uiState.answeredCount.toFloat() / uiState.questions.size.toFloat(),
+                            animationSpec = tween(300),
+                            label = "answerProgress",
                         )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Kembali",
-                                tint = TextPrimaryLight,
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier.fillMaxWidth().height(3.dp),
+                            color = Primary,
+                            trackColor = DividerLight,
+                            strokeCap = StrokeCap.Butt,
+                            drawStopIndicator = {},
+                        )
+                    }
+                }
+            },
+        ) { innerPadding ->
+            val question = uiState.currentQuestion
+            Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                when {
+                    uiState.isLoading -> Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CircularProgressIndicator(color = Primary)
+                    }
+
+                    uiState.error != null -> Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CbtErrorState(message = uiState.error, onRetry = onRetry)
+                    }
+
+                    question != null && uiState.needsPin ->
+                        Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            PinRequiredPanel(
+                                canWaive = uiState.canWaivePin,
+                                onRequestPin = onRequestPin,
+                                onContinueWithoutPin = onContinueWithoutPin,
                             )
                         }
-                    },
-                    actions = {
-                        if (!uiState.isLoading && uiState.error == null) {
-                            ExamTimerBadge(uiState = uiState, modifier = Modifier.padding(end = 12.dp))
+
+                    question != null -> {
+                        Box(modifier = Modifier.weight(1f)) {
+                            RunnerBody(
+                                uiState = uiState,
+                                question = question,
+                                response = uiState.answers[question.id] ?: emptyResponseFor(question.type),
+                                enabled = !uiState.isLocked,
+                                onResponseChange = { onResponseChange(question.id, it) },
+                                onShowNavigator = { showNavigator = true },
+                                onOpenDeveloperOptions = onOpenDeveloperOptions,
+                            )
+                            SaveStatusPill(
+                                uiState = uiState,
+                                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                            )
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight),
-                )
-                if (showProgress) {
-                    val progress by animateFloatAsState(
-                        targetValue = uiState.answeredCount.toFloat() / uiState.questions.size.toFloat(),
-                        animationSpec = tween(300),
-                        label = "answerProgress",
-                    )
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.fillMaxWidth().height(3.dp),
-                        color = Primary,
-                        trackColor = DividerLight,
-                        strokeCap = StrokeCap.Butt,
-                        drawStopIndicator = {},
-                    )
-                }
-            }
-        },
-    ) { innerPadding ->
-        val question = uiState.currentQuestion
-        Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            when {
-                uiState.isLoading -> Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = Primary)
-                }
-
-                uiState.error != null -> Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CbtErrorState(message = uiState.error, onRetry = onRetry)
-                }
-
-                question != null && uiState.needsPin ->
-                    Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        PinRequiredPanel(
-                            canWaive = uiState.canWaivePin,
-                            onRequestPin = onRequestPin,
-                            onContinueWithoutPin = onContinueWithoutPin,
+                        RunnerNavigationBar(
+                            canGoPrevious = uiState.currentIndex > 0,
+                            canGoNext = uiState.currentIndex < uiState.questions.lastIndex,
+                            isLastQuestion = uiState.currentIndex == uiState.questions.lastIndex,
+                            canFinish = uiState.canFinish,
+                            isSubmitting = uiState.isSubmitting,
+                            onPrevious = onPrevious,
+                            onNext = onNext,
+                            onFinish = onFinish,
                         )
                     }
 
-                question != null -> {
-                    Box(modifier = Modifier.weight(1f)) {
-                        RunnerBody(
-                            uiState = uiState,
-                            question = question,
-                            response = uiState.answers[question.id] ?: emptyResponseFor(question.type),
-                            enabled = !uiState.isLocked,
-                            onResponseChange = { onResponseChange(question.id, it) },
-                            onShowNavigator = { showNavigator = true },
-                            onOpenDeveloperOptions = onOpenDeveloperOptions,
-                        )
-                        SaveStatusPill(
-                            uiState = uiState,
-                            modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp),
+                    else -> Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        CbtEmptyState(
+                            icon = Icons.AutoMirrored.Filled.HelpOutline,
+                            title = "Tidak ada soal",
+                            message = "Ujian ini belum memiliki soal untuk dikerjakan.",
                         )
                     }
-                    RunnerNavigationBar(
-                        canGoPrevious = uiState.currentIndex > 0,
-                        canGoNext = uiState.currentIndex < uiState.questions.lastIndex,
-                        isLastQuestion = uiState.currentIndex == uiState.questions.lastIndex,
-                        canFinish = uiState.canFinish,
-                        isSubmitting = uiState.isSubmitting,
-                        onPrevious = onPrevious,
-                        onNext = onNext,
-                        onFinish = onFinish,
-                    )
-                }
-
-                else -> Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CbtEmptyState(
-                        icon = Icons.AutoMirrored.Filled.HelpOutline,
-                        title = "Tidak ada soal",
-                        message = "Ujian ini belum memiliki soal untuk dikerjakan.",
-                    )
                 }
             }
         }
@@ -595,6 +611,7 @@ private fun RunnerBody(
                 html = question.text,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+                zoomableImages = true,
             )
             QuestionAnswerField(
                 question = question,
