@@ -5,7 +5,7 @@ How to fill this in: CONTRIBUTING.md
 Version Name : 2.9.0
 
 - SG-568 A student who hands in an exam sees an Ujian Selesai screen with their name, NISN, the exam, start and submit times, answered questions and a proof code, which can be screenshotted and reopened later from the exam detail
-- SG-612 Students can tap an image in a question on the CBT exam, CBT result, LMS quiz and quiz result screens to open it fullscreen, pinch or double tap to zoom and drag to look around, with the exam or quiz timer still in view; images in answer options still just select the option
+- SG-612 Students can tap an image in a question on the CBT exam, CBT result, LMS quiz and quiz result screens to see it fullscreen, zoom in with a pinch or a double tap and drag to look around, with the exam or quiz timer still in view, while tapping an image inside an answer option still just selects that option
 
 ========================================================
 
