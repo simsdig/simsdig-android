@@ -582,7 +582,7 @@ class ExamRunnerViewModel(
     private fun onSubmitted(examId: String, attemptId: String) {
         stopLiveJobs()
         _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
-        _effect.trySend(ExamRunnerEffect.NavigateToResult(examId, attemptId))
+        _effect.trySend(ExamRunnerEffect.NavigateToProof(examId, attemptId))
     }
 
     private fun stopLiveJobs() {

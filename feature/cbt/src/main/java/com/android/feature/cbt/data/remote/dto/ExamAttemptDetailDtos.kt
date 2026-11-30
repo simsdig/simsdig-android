@@ -13,6 +13,15 @@ data class ExamAttemptDetailDto(
     @SerializedName("answers") val answers: List<ExamAnswerDto>? = null,
     @SerializedName("appSwitchCount") val appSwitchCount: Int? = null,
     @SerializedName("totalScore") val totalScore: Int? = null,
+    @SerializedName("participant") val participant: ExamAttemptParticipantDto? = null,
+    @SerializedName("startedAt") val startedAt: String? = null,
+    @SerializedName("submittedAt") val submittedAt: String? = null,
+)
+
+data class ExamAttemptParticipantDto(
+    @SerializedName("userId") val userId: String? = null,
+    @SerializedName("name") val name: String? = null,
+    @SerializedName("nisn") val nisn: String? = null,
 )
 
 data class ExamAnswerDto(

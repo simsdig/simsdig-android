@@ -121,6 +121,10 @@ object ExamMappers {
             answerGrading = answerGrading,
             totalScore = dto.totalScore,
             appSwitchCount = dto.appSwitchCount ?: 0,
+            participantName = dto.participant?.name?.takeIf { it.isNotBlank() },
+            participantNisn = dto.participant?.nisn?.takeIf { it.isNotBlank() },
+            startedAt = parseDateTime(dto.startedAt),
+            submittedAt = parseDateTime(dto.submittedAt),
         )
     }
 

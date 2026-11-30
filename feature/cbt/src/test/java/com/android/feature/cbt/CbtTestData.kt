@@ -19,6 +19,7 @@ import com.android.core.question.model.Question
 import com.android.core.question.model.QuestionOption
 import com.android.core.question.model.QuestionType
 import com.android.feature.cbt.data.remote.dto.ExamAnswerDto
+import com.android.feature.cbt.data.remote.dto.ExamAttemptParticipantDto
 import com.android.feature.cbt.data.remote.dto.ExamAppSwitchResultDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDetailDto
 import com.android.feature.cbt.data.remote.dto.ExamAttemptDto
@@ -253,6 +254,9 @@ fun examAttemptDetailDto(
     answers: List<ExamAnswerDto>? = null,
     appSwitchCount: Int? = 0,
     totalScore: Int? = null,
+    participant: ExamAttemptParticipantDto? = null,
+    startedAt: String? = null,
+    submittedAt: String? = null,
 ) = ExamAttemptDetailDto(
     id = id,
     examId = examId,
@@ -262,6 +266,9 @@ fun examAttemptDetailDto(
     answers = answers,
     appSwitchCount = appSwitchCount,
     totalScore = totalScore,
+    participant = participant,
+    startedAt = startedAt,
+    submittedAt = submittedAt,
 )
 
 fun appSwitchResultDto(
@@ -407,6 +414,10 @@ fun examAttemptDetail(
     answerGrading: Map<String, AnswerGrading> = emptyMap(),
     totalScore: Int? = null,
     appSwitchCount: Int = 0,
+    participantName: String? = null,
+    participantNisn: String? = null,
+    startedAt: LocalDateTime? = null,
+    submittedAt: LocalDateTime? = null,
 ) = ExamAttemptDetail(
     attemptId = attemptId,
     examId = examId,
@@ -417,6 +428,10 @@ fun examAttemptDetail(
     answerGrading = answerGrading,
     totalScore = totalScore,
     appSwitchCount = appSwitchCount,
+    participantName = participantName,
+    participantNisn = participantNisn,
+    startedAt = startedAt,
+    submittedAt = submittedAt,
 )
 
 fun appSwitchResult(appSwitchCount: Int = 1, remainingWarnings: Int = 2, locked: Boolean = false) =

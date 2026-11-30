@@ -226,7 +226,7 @@ private fun ReviewCard(
                 grading?.verdict?.let { AnswerVerdictIcon(verdict = it, size = 20.dp) }
             }
 
-            QuestionRichText(html = question.text, modifier = Modifier.fillMaxWidth())
+            QuestionRichText(html = question.text, modifier = Modifier.fillMaxWidth(), zoomableImages = true)
 
             if (response != null) {
                 QuestionAnswerField(

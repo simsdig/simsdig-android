@@ -117,6 +117,12 @@ class ExamDetailViewModel(
         }
     }
 
+    fun onViewProof() {
+        val state = _uiState.value
+        if (!state.proofAvailable) return
+        _effect.trySend(ExamDetailEffect.NavigateToProof(examId, state.attemptId.orEmpty()))
+    }
+
     /**
      * Runs the integrity check again. A passcode exam checks only the device, with no Play Integrity token,
      * and goes on to the code screen once that passes: the code screen runs the whole check with the code.

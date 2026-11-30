@@ -4,12 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,19 +29,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -52,6 +46,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.android.core.designsystem.components.zoom.rememberZoomState
+import com.android.core.designsystem.components.zoom.zoomLayer
+import com.android.core.designsystem.components.zoom.zoomable
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextSecondaryLight
@@ -69,11 +66,6 @@ private const val TWO_UP_ASPECT_RATIO = 2.2f
 private const val BLANK_CHANNEL_FLOOR = 245
 
 private val PAGE_CORNER_RADIUS = 12.dp
-
-private const val MIN_SCALE = 1f
-private const val MAX_SCALE = 6f
-
-private const val DOUBLE_TAP_SCALE = 3f
 
 private val VIEWER_INSET = 16.dp
 
@@ -202,56 +194,21 @@ private fun FullScreenPage(
 
 @Composable
 private fun ZoomablePage(page: ImageBitmap, aspectRatio: Float) {
-    var scale by remember(page) { mutableFloatStateOf(MIN_SCALE) }
-    var offset by remember(page) { mutableStateOf(Offset.Zero) }
-
-    // Only the double-tap is animated. A pinch is already the reader's own finger movement, and
-    // animating that would put the page a frame behind where they are holding it.
-    var animate by remember(page) { mutableStateOf(false) }
-    val settledScale by animateFloatAsState(targetValue = scale, label = "cardZoom")
-    val drawnScale = if (animate) settledScale else scale
-
-    fun clamp(candidate: Offset, forScale: Float, width: Float, height: Float): Offset {
-        if (forScale <= MIN_SCALE) return Offset.Zero
-        val maxX = width * (forScale - 1f) / 2f
-        val maxY = height * (forScale - 1f) / 2f
-        return Offset(candidate.x.coerceIn(-maxX, maxX), candidate.y.coerceIn(-maxY, maxY))
-    }
+    val zoom = rememberZoomState(key = page, maxScale = 6f, doubleTapScale = 3f)
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(aspectRatio)
             .background(Color.White)
-            .pointerInput(page) {
-                detectTapGestures(
-                    onDoubleTap = {
-                        animate = true
-                        scale = if (scale > MIN_SCALE) MIN_SCALE else DOUBLE_TAP_SCALE
-                        offset = Offset.Zero
-                    },
-                )
-            }
-            .pointerInput(page) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    animate = false
-                    val next = (scale * zoom).coerceIn(MIN_SCALE, MAX_SCALE)
-                    offset = clamp(offset + pan, next, size.width.toFloat(), size.height.toFloat())
-                    scale = next
-                }
-            },
+            .zoomable(zoom),
     ) {
         Image(
             bitmap = page,
             contentDescription = "Kartu pelajar",
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = drawnScale
-                    scaleY = drawnScale
-                    translationX = offset.x
-                    translationY = offset.y
-                },
+                .zoomLayer(zoom),
             contentScale = ContentScale.Fit,
         )
     }
