@@ -70,6 +70,9 @@ class CourseDetailViewModel(
         refreshLists()
     }
 
+    // Back from classwork that turned out unavailable: no spinner, the header did not change.
+    fun refreshClasswork() = refreshLists()
+
     private fun refreshLists() {
         loadTopics(force = true)
         loadMaterials(force = true)

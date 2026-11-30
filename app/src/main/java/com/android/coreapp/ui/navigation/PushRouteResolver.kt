@@ -5,11 +5,13 @@ import com.android.core.common.Resource
 import com.android.core.notification.domain.model.PushMessage
 import com.android.core.notification.domain.model.PushNotificationType
 import com.android.feature.achievement.navigation.AchievementRoutes
+import com.android.feature.announcement.navigation.AnnouncementRoutes
 import com.android.feature.attendance.navigation.AttendanceRoutes
 import com.android.feature.calendar.navigation.CalendarRoutes
 import com.android.feature.cbt.domain.model.Exam
 import com.android.feature.cbt.domain.usecase.GetMyExamsUseCase
 import com.android.feature.cbt.navigation.CbtRoutes
+import com.android.feature.letter.navigation.LetterRoutes
 import com.android.feature.lms.navigation.LmsRoutes
 
 /**
@@ -26,6 +28,13 @@ class PushRouteResolver(
             PushNotificationType.LETTER_APPROVED,
             PushNotificationType.LETTER_REJECTED,
             PushNotificationType.LETTER_REVISION,
+            PushNotificationType.LETTER_APPROVAL_REQUESTED,
+            PushNotificationType.LETTER_REQUEST_APPROVED,
+            PushNotificationType.LETTER_SCHEDULED,
+            PushNotificationType.LETTER_FILED_ON_BEHALF,
+            PushNotificationType.LETTER_CLOSED,
+            PushNotificationType.LETTER_ATTENDANCE_EXCUSED,
+            PushNotificationType.LETTER_EARLY_LEAVE_APPROVED,
             -> entityId.keyedRoute(Screen.LetterDetail::createRoute)
 
             PushNotificationType.ROOM_BOOKING_APPROVED,
@@ -51,6 +60,8 @@ class PushRouteResolver(
 
             PushNotificationType.EXAM_GRADED -> examResultRoute(entityId)
 
+            PushNotificationType.POST_PUBLISHED -> entityId.keyedRoute(AnnouncementRoutes::detailById)
+
             PushNotificationType.ACHIEVEMENT_SUBMITTED -> entityId.keyedRoute(AchievementRoutes::detail)
 
             PushNotificationType.ATTENDANCE_PUNCH_REMINDER -> AttendanceRoutes.MAIN
@@ -59,6 +70,25 @@ class PushRouteResolver(
             PushNotificationType.HOLIDAY_CHANGED,
             PushNotificationType.HOLIDAY_CANCELLED,
             -> CalendarRoutes.calendar(CalendarRoutes.parseDate(entityId))
+
+            PushNotificationType.DISPOSITION_RECEIVED,
+            PushNotificationType.DISPOSITION_REASSIGNED,
+            PushNotificationType.DISPOSITION_DEADLINE_CHANGED,
+            PushNotificationType.DISPOSITION_OVERDUE,
+            PushNotificationType.DISPOSITION_REPLY_REQUESTED,
+            PushNotificationType.DISPOSITION_REPLY_REMINDER,
+            PushNotificationType.DISPOSITION_COMMENTED,
+            -> entityId.keyedRoute(LetterRoutes::dispositionDetail)
+
+            PushNotificationType.OUTGOING_LETTER_REVIEW_REQUESTED,
+            PushNotificationType.OUTGOING_LETTER_RETURNED,
+            PushNotificationType.OUTGOING_LETTER_APPROVAL_REQUESTED,
+            PushNotificationType.OUTGOING_LETTER_APPROVED,
+            PushNotificationType.OUTGOING_LETTER_REJECTED,
+            PushNotificationType.OUTGOING_LETTER_COMPLETED,
+            PushNotificationType.OUTGOING_LETTER_SHARED,
+            PushNotificationType.OUTGOING_LETTER_CANCELLED,
+            -> entityId.keyedRoute(LetterRoutes::outgoingDetail)
 
             PushNotificationType.UNKNOWN -> null
         }

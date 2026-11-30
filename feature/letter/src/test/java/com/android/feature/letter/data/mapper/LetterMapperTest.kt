@@ -15,7 +15,8 @@ import com.android.feature.letter.letterAttachment
 import com.android.feature.letter.resultDetail
 import com.android.feature.letter.resultLetter
 import com.android.feature.letter.resultListRecipients
-import com.google.gson.Gson
+import com.android.core.common.user.remote.serializer.PatchableTypeAdapterFactory
+import com.google.gson.GsonBuilder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -34,7 +35,7 @@ import org.junit.Test
  */
 class LetterMapperTest {
 
-    private val gson = Gson()
+    private val gson = GsonBuilder().registerTypeAdapterFactory(PatchableTypeAdapterFactory()).create()
 
     private fun createLetter(
         attachments: List<LetterAttachment> = listOf(letterAttachment()),

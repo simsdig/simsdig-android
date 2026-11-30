@@ -47,6 +47,8 @@ fun notificationDisplay(type: PushNotificationType): NotificationDisplay = when 
     PushNotificationType.ASSIGNMENT_RESULT_RELEASED -> NotificationDisplay(R.drawable.ic_task, Primary)
     PushNotificationType.ASSIGNMENT_GRADED -> NotificationDisplay(R.drawable.ic_task, Primary)
 
+    PushNotificationType.POST_PUBLISHED -> NotificationDisplay(R.drawable.ic_megaphone_fill, Info)
+
     PushNotificationType.ACHIEVEMENT_SUBMITTED ->
         NotificationDisplay(R.drawable.ic_trophy_fill_24, Warning)
 
@@ -59,6 +61,43 @@ fun notificationDisplay(type: PushNotificationType): NotificationDisplay = when 
         NotificationDisplay(R.drawable.ic_calendar_blank_fill_24, Warning)
     PushNotificationType.HOLIDAY_CANCELLED ->
         NotificationDisplay(R.drawable.ic_calendar_blank_fill_24, Warning)
+
+    PushNotificationType.DISPOSITION_RECEIVED,
+    PushNotificationType.DISPOSITION_COMMENTED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Info)
+    PushNotificationType.DISPOSITION_REASSIGNED,
+    PushNotificationType.DISPOSITION_DEADLINE_CHANGED,
+    PushNotificationType.DISPOSITION_REPLY_REQUESTED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Warning)
+    PushNotificationType.DISPOSITION_OVERDUE,
+    PushNotificationType.DISPOSITION_REPLY_REMINDER ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Error)
+
+    PushNotificationType.OUTGOING_LETTER_REVIEW_REQUESTED,
+    PushNotificationType.OUTGOING_LETTER_APPROVAL_REQUESTED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Info)
+    PushNotificationType.OUTGOING_LETTER_APPROVED,
+    PushNotificationType.OUTGOING_LETTER_COMPLETED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Success)
+    PushNotificationType.OUTGOING_LETTER_RETURNED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Warning)
+    PushNotificationType.OUTGOING_LETTER_REJECTED,
+    PushNotificationType.OUTGOING_LETTER_CANCELLED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Error)
+    PushNotificationType.OUTGOING_LETTER_SHARED ->
+        NotificationDisplay(R.drawable.ic_file_text_fill_24, Info)
+
+    PushNotificationType.LETTER_APPROVAL_REQUESTED ->
+        NotificationDisplay(R.drawable.ic_envelope_simple_fill_24, Info)
+    PushNotificationType.LETTER_REQUEST_APPROVED ->
+        NotificationDisplay(R.drawable.ic_envelope_simple_fill_24, Success)
+    PushNotificationType.LETTER_SCHEDULED,
+    PushNotificationType.LETTER_FILED_ON_BEHALF,
+    PushNotificationType.LETTER_CLOSED,
+    PushNotificationType.LETTER_ATTENDANCE_EXCUSED ->
+        NotificationDisplay(R.drawable.ic_envelope_simple_fill_24, Info)
+    PushNotificationType.LETTER_EARLY_LEAVE_APPROVED ->
+        NotificationDisplay(R.drawable.ic_envelope_simple_fill_24, Success)
 
     PushNotificationType.UNKNOWN ->
         NotificationDisplay(R.drawable.ic_notification, TextSecondaryLight)

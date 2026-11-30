@@ -7,7 +7,7 @@ paths:
   - 'settings.gradle.kts'
   - 'gradle.properties'
   - 'gradle/libs.versions.toml'
-  - 'build_info.gradle.kts'
+  - 'build_info.gradle'
 ---
 
 # Build logic
@@ -38,7 +38,7 @@ share; a module's `build.gradle.kts` holds only its namespace, flavors, build ty
   The KDoc there and the comment on `kover.android.excludes.disable` in `gradle.properties` say why
   both are what they are; the exclusion filters sit in the root `build.gradle.kts`. The whole story
   is [SG-A-13](https://reebel.youtrack.cloud/articles/SG-A-13).
-- **`build_info.gradle.kts` is the only source of the version** (`appVersionName`, `appVersionCode`)
+- **`build_info.gradle` is the only source of the version** (`appVersionName`, `appVersionCode`)
   and defines `printAppVersion` and `printChangelogSection`; `app/build.gradle.kts`
   reads it from `rootProject.extra` (`CONTRIBUTING.md`, "File map").
 

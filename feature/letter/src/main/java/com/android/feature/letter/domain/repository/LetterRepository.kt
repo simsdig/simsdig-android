@@ -7,12 +7,18 @@ import com.android.feature.letter.domain.model.LetterActions
 import com.android.feature.letter.domain.model.LetterDetail
 import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
+import com.android.feature.letter.domain.model.RequestDecision
+import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.request.RequestType
 
 interface LetterRepository {
 
     suspend fun createLetter(
         reqLetter: CreateLetter
     ) : Resource<Letter>
+
+    /** The types a request may be filed under, in the server's order; inactive and REVIEW types included. */
+    suspend fun getRequestTypes(): Resource<List<RequestType>>
 
     suspend fun getUserLetters(forceRefresh: Boolean = false) : Resource<List<Letter>>
 
@@ -33,6 +39,14 @@ interface LetterRepository {
 
     suspend fun deleteLetter(
         letterId: String
+    ): Resource<Unit>
+
+    /** The requests waiting for the caller's approval, oldest first. */
+    suspend fun getApprovals(page: Int = 1): Resource<DispositionPage<Letter>>
+
+    suspend fun decideRequest(
+        letterId: String,
+        decision: RequestDecision
     ): Resource<Unit>
 
 }

@@ -4,9 +4,6 @@ plugins {
 
 group = "com.android.coreapp.buildlogic"
 
-// AGP/Kotlin/Compose/Kover plugin artifacts are compileOnly here: the convention plugins only
-// reference their DSL types. The actual plugin implementations come from the root build's
-// `plugins { ... }` classpath at runtime.
 dependencies {
     compileOnly(libs.android.gradlePlugin)
     compileOnly(libs.kotlin.gradlePlugin)

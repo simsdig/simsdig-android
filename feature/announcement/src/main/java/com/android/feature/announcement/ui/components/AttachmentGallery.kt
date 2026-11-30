@@ -17,13 +17,10 @@ import com.android.feature.announcement.domain.model.PostAttachment
 
 @Composable
 fun AttachmentGallery(
-    attachments: List<PostAttachment>,
-    onImageClick: (String) -> Unit,
+    photos: List<PostAttachment>,
+    onPhotoClick: (PostAttachment) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val photos = attachments.filter {
-        it.type.equals("PHOTO", ignoreCase = true) && it.url.isNotBlank()
-    }
     if (photos.isEmpty()) return
 
     LazyRow(
@@ -34,11 +31,11 @@ fun AttachmentGallery(
         items(photos, key = { it.url }) { photo ->
             AsyncImage(
                 model = photo.url,
-                contentDescription = null,
+                contentDescription = photo.fileName,
                 modifier = Modifier
                     .size(150.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable { onImageClick(photo.url) },
+                    .clickable { onPhotoClick(photo) },
                 contentScale = ContentScale.Crop
             )
         }

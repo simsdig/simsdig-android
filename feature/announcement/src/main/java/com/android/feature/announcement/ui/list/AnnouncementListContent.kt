@@ -10,8 +10,10 @@ import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -20,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.components.LoadingAnimation
+import com.android.core.designsystem.components.paging.LoadMoreEffect
 import com.android.core.designsystem.theme.*
 import com.android.feature.announcement.R
 import com.android.feature.announcement.ui.components.AnnouncementCard
@@ -41,18 +44,22 @@ fun AnnouncementListContent(
     val feed = uiState.feedAnnouncements
     val pinned = uiState.pinned
 
-    val shouldLoadMore = remember {
-        derivedStateOf {
-            val totalItemsCount = listState.layoutInfo.totalItemsCount
-            val lastVisibleItemIndex = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            lastVisibleItemIndex >= totalItemsCount - 2
-        }
-    }
+    LoadMoreEffect(
+        listState = listState,
+        rowCount = uiState.listRowCount,
+        landed = uiState.pagesLanded,
+        hasMore = !uiState.isEndReached,
+        loading = uiState.isBusy,
+        threshold = LOAD_MORE_THRESHOLD,
+        onLoadMore = onLoadMore,
+    )
 
-    LaunchedEffect(shouldLoadMore.value) {
-        if (shouldLoadMore.value && !uiState.isLoading && !uiState.isEndReached) {
-            onLoadMore()
-        }
+    // Saved with the list's own position, so coming back from a detail or rotating does not count as a new
+    // first page and throw the reader back to the top.
+    var firstPageLoadsShown by rememberSaveable { mutableIntStateOf(uiState.firstPageLoads) }
+    LaunchedEffect(uiState.firstPageLoads) {
+        if (uiState.firstPageLoads > firstPageLoadsShown) listState.scrollToItem(0)
+        firstPageLoadsShown = uiState.firstPageLoads
     }
 
     Scaffold(
@@ -179,13 +186,35 @@ fun AnnouncementListContent(
                                 )
                             }
 
-                            if (uiState.isLoading && uiState.announcements.isNotEmpty()) {
+                            if (uiState.isLoadingMore) {
                                 item(key = "loading-more") {
                                     Box(
                                         modifier = Modifier.fillMaxWidth().padding(16.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                    }
+                                }
+                            }
+
+                            // A scroll asks again after a failure, but a reader who stays still at the bottom needs a
+                            // button.
+                            val loadMoreError = uiState.loadMoreError
+                            if (loadMoreError != null && !uiState.isLoadingMore) {
+                                item(key = "load-more-error") {
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        Text(
+                                            text = loadMoreError,
+                                            fontSize = 12.sp,
+                                            color = TextSecondaryLight,
+                                            fontFamily = CustomFontFamily
+                                        )
+                                        TextButton(onClick = onLoadMore) {
+                                            Text(text = "Coba lagi", fontFamily = CustomFontFamily)
+                                        }
                                     }
                                 }
                             }
@@ -216,3 +245,5 @@ fun AnnouncementListContent(
         }
     }
 }
+
+private const val LOAD_MORE_THRESHOLD = 3

@@ -1,5 +1,6 @@
 package com.android.feature.letter.data.remote.dto
 
+import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 
 data class LetterResponse(
@@ -50,7 +51,16 @@ data class HistoryItem(
 	val status: String? = null,
 
 	@field:SerializedName("timestamp")
-	val timestamp: String? = null
+	val timestamp: String? = null,
+
+	@field:SerializedName("kind")
+	val kind: String? = null,
+
+	@field:SerializedName("items")
+	val items: List<RevisionItemDto?>? = null,
+
+	@field:SerializedName("appointment")
+	val appointment: LetterAppointmentDto? = null
 )
 
 data class Applicant(
@@ -152,5 +162,33 @@ data class ResultLetter(
 	val endDate: String? = null,
 
 	@field:SerializedName("isPrinted")
-	val isPrinted: Boolean? = null
+	val isPrinted: Boolean? = null,
+
+	// A request filed under a letter type (SG-491): the list names it by `letterTypeDefinition`, the detail by `type`.
+	@field:SerializedName("letterTypeDefinition")
+	val letterTypeDefinition: LetterRequestTypeDto? = null,
+
+	@field:SerializedName("type")
+	val type: LetterRequestTypeDto? = null,
+
+	@field:SerializedName("approvalStatus")
+	val approvalStatus: String? = null,
+
+	@field:SerializedName("appointment")
+	val appointment: LetterAppointmentDto? = null,
+
+	@field:SerializedName("fulfillment")
+	val fulfillment: String? = null,
+
+	@field:SerializedName("validity")
+	val validity: String? = null,
+
+	@field:SerializedName("startTime")
+	val startTime: String? = null,
+
+	@field:SerializedName("endTime")
+	val endTime: String? = null,
+
+	@field:SerializedName("fieldValues")
+	val fieldValues: JsonObject? = null
 )

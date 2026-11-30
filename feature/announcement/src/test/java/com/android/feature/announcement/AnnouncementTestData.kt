@@ -84,10 +84,11 @@ fun announcementDetail(
  */
 class FakeAnnouncementRepository : AnnouncementRepository {
 
-    data class FeedCall(val page: Int, val limit: Int)
+    data class FeedCall(val page: Int, val limit: Int, val forceRefresh: Boolean = false)
 
     val feedCalls = mutableListOf<FeedCall>()
     val slugCalls = mutableListOf<String>()
+    val idCalls = mutableListOf<String>()
 
     var feedAnswer: (Int) -> Resource<List<Announcement>> = { Resource.Success(emptyList()) }
     var detailAnswer: () -> Resource<AnnouncementDetail> = { Resource.Success(announcementDetail()) }
@@ -101,8 +102,12 @@ class FakeAnnouncementRepository : AnnouncementRepository {
 
     val pageGates = mutableMapOf<Int, CompletableDeferred<Unit>>()
 
-    override fun getAnnouncements(page: Int, limit: Int): Flow<Resource<List<Announcement>>> = flow {
-        feedCalls += FeedCall(page, limit)
+    override fun getAnnouncements(
+        page: Int,
+        limit: Int,
+        forceRefresh: Boolean,
+    ): Flow<Resource<List<Announcement>>> = flow {
+        feedCalls += FeedCall(page, limit, forceRefresh)
         emit(Resource.Loading())
         inFlight?.await()
         pageGates[page]?.await()
@@ -111,6 +116,13 @@ class FakeAnnouncementRepository : AnnouncementRepository {
 
     override fun getAnnouncementBySlug(slug: String): Flow<Resource<AnnouncementDetail>> = flow {
         slugCalls += slug
+        emit(Resource.Loading())
+        inFlight?.await()
+        emit(detailAnswer())
+    }
+
+    override fun getAnnouncementById(postId: String): Flow<Resource<AnnouncementDetail>> = flow {
+        idCalls += postId
         emit(Resource.Loading())
         inFlight?.await()
         emit(detailAnswer())

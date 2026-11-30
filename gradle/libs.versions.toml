@@ -2,14 +2,71 @@
 
 # Android & Kotlin
 agp = "8.13.2"
-dotlottieAndroid = "0.5.0"
 kotlin = "2.0.21"
 
 # AndroidX Core
 coreKtx = "1.17.0"
-appcompat = "1.7.1"
+
+# Lifecycle & Activity
+lifecycleRuntime = "2.10.0"
+activityCompose = "1.12.2"
+
+# Jetpack Compose
+composeBom = "2025.12.01"
+foundationLayout = "1.10.1"
+materialIconsExtended = "1.7.8"
+navigationCompose = "2.9.6"
+
+# Animation
 lottieCompose = "6.7.1"
-material = "1.13.0"
+
+# Image Loading
+coilCompose = "3.2.0"
+
+# Dependency Injection
+koin = "3.5.6"
+
+# Networking
+retrofit = "2.11.0"
+loggingInterceptor = "4.12.0"
+
+# Web
+webkit = "1.15.0"
+browser = "1.8.0"
+
+# Coroutines
+kotlinxCoroutines = "1.9.0"
+
+# DataStore
+datastorePreferences = "1.1.7"
+
+# Background work
+androidxWork = "2.10.0"
+
+# Firebase
+firebaseBom = "33.5.1"
+googleServices = "4.4.2"
+firebaseAppDistribution = "5.3.0"
+firebaseCrashlytics = "3.0.8"
+
+# Play Store publishing
+playPublisher = "3.13.0"
+
+# Location
+playServicesLocation = "21.3.0"
+osmdroid = "6.1.20"
+
+# Play Integrity
+playIntegrity = "1.4.0"
+
+# Camera & QR scanning
+camerax = "1.6.1"
+mlkitBarcodeScanning = "17.3.0"
+mlkitDocumentScanner = "16.0.0"
+
+# Baseline profile
+androidxBenchmark = "1.5.0"
+profileinstaller = "1.4.1"
 
 # Testing
 junit = "4.13.2"
@@ -18,100 +75,20 @@ espressoCore = "3.7.0"
 mockk = "1.13.12"
 turbine = "1.1.0"
 json = "20231013"
-# Code coverage (AND-116). Needs Gradle >= 6.8.3, AGP >= 7.0.0, Kotlin >= 1.8.0.
 kover = "0.9.9"
-# Baseline profile (SG-486): macrobenchmark for :baselineprofile and the Gradle plugin that copies the
-# profile into :app. Both come from androidx.benchmark and move together.
-androidxBenchmark = "1.5.0"
-# Installs the profile on the device; its own release train, independent of androidxBenchmark.
-profileinstaller = "1.4.1"
-
-# Lifecycle & Activity
-lifecycleRuntime = "2.10.0"
-activityCompose = "1.12.2"
-
-# Jetpack Compose
-composeBom = "2025.12.01"
-materialIconsExtended = "1.7.8"
-navigationCompose = "2.9.6"
-
-# Image Loading
-coilCompose = "3.2.0"
-
-# Dependency Injection
-koin = "3.5.6"
-
-# Firebase
-firebaseBom = "33.5.1"
-firebaseMessaging = "25.0.1"
-googleServices = "4.4.2"
-# Pull-request builds for QA, development flavor only (SG-116). Jenkinsfile reads the App Tester
-# link from this plugin's log line (testerLink, SG-117): check that line still prints on an upgrade.
-firebaseAppDistribution = "5.3.0"
-firebaseCrashlytics = "3.0.8"
-
-# Play Store publishing (pinned to 3.x: 4.x requires AGP 9)
-playPublisher = "3.13.0"
-
-# Location
-playServicesLocation = "21.3.0"
-osmdroid = "6.1.20"
-
-# Play Integrity (CBT exam device attestation, AND-66)
-playIntegrity = "1.4.0"
-
-# Camera & QR scanning (lesson attendance scan)
-camerax = "1.6.1"
-mlkitBarcodeScanning = "17.3.0"
-
-# Networking
-pdfViewerFragment = "1.0.0-alpha12"
-retrofit = "2.11.0"
-converterGson = "2.11.0"
-loggingInterceptor = "4.12.0"
-
-# Coroutines
-kotlinxCoroutines = "1.9.0"
-kotlinxCoroutinesTest = "1.9.0"
-
-# DataStore
-datastorePreferences = "1.1.7"
-
-# Background work (attendance offline punch queue)
-androidxWork = "2.10.0"
-
-# Accompanist
-accompanistNavigationAnimation = "0.34.0"
-foundationLayout = "1.10.1"
-vico = "2.1.2"
-webkit = "1.15.0"
-# Chrome Custom Tabs: the system browser hosts the OAuth2 sign-in page (SG-4).
-browser = "1.8.0"
 
 [libraries]
 
 # ===============================
 # AndroidX Core
 # ===============================
-androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "materialIconsExtended" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
-androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
-androidx-pdf-viewer-fragment = { module = "androidx.pdf:pdf-viewer-fragment", version.ref = "pdfViewerFragment" }
-dotlottie-android = { module = "com.github.LottieFiles:dotlottie-android", version.ref = "dotlottieAndroid" }
-lottie-compose = { module = "com.airbnb.android:lottie-compose", version.ref = "lottieCompose" }
-# Installs the baseline profile on devices that did not get it from Play (SG-486).
-androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
-material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 
 # ===============================
-# Lifecycle
+# Lifecycle & Activity
 # ===============================
 androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycleRuntime" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycleRuntime" }
-
-# ===============================
-# Activity
-# ===============================
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 
 # ===============================
@@ -120,17 +97,22 @@ androidx-activity-compose = { group = "androidx.activity", name = "activity-comp
 androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
 androidx-ui = { group = "androidx.compose.ui", name = "ui" }
 androidx-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
-androidx-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 androidx-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 androidx-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-compose-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayout" }
+androidx-compose-material-icons-extended = { module = "androidx.compose.material:material-icons-extended", version.ref = "materialIconsExtended" }
 
 # ===============================
 # Navigation
 # ===============================
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
-accompanist-navigation-animation = { module = "com.google.accompanist:accompanist-navigation-animation", version.ref = "accompanistNavigationAnimation" }
+
+# ===============================
+# Animation (Lottie)
+# ===============================
+lottie-compose = { module = "com.airbnb.android:lottie-compose", version.ref = "lottieCompose" }
 
 # ===============================
 # Image Loader (Coil)
@@ -149,13 +131,20 @@ koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", versi
 # Networking (Retrofit & OkHttp)
 # ===============================
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
-converter-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "converterGson" }
+converter-gson = { module = "com.squareup.retrofit2:converter-gson", version.ref = "retrofit" }
 logging-interceptor = { module = "com.squareup.okhttp3:logging-interceptor", version.ref = "loggingInterceptor" }
 
 # ===============================
-# Background work (WorkManager)
+# Web (WebView & Custom Tabs)
 # ===============================
-androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "androidxWork" }
+androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
+
+# ===============================
+# Coroutines
+# ===============================
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutines" }
 
 # ===============================
 # DataStore
@@ -163,11 +152,15 @@ androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx"
 androidx-datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastorePreferences" }
 
 # ===============================
+# Background work (WorkManager)
+# ===============================
+androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx", version.ref = "androidxWork" }
+
+# ===============================
 # Firebase
 # ===============================
 firebase-bom = { group = "com.google.firebase", name = "firebase-bom", version.ref = "firebaseBom" }
 firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging-ktx" }
-firebase-analytics = { group = "com.google.firebase", name = "firebase-analytics-ktx" }
 firebase-crashlytics = { group = "com.google.firebase", name = "firebase-crashlytics" }
 
 # ===============================
@@ -189,12 +182,12 @@ androidx-camera-camera2 = { group = "androidx.camera", name = "camera-camera2", 
 androidx-camera-lifecycle = { group = "androidx.camera", name = "camera-lifecycle", version.ref = "camerax" }
 androidx-camera-view = { group = "androidx.camera", name = "camera-view", version.ref = "camerax" }
 mlkit-barcode-scanning = { group = "com.google.mlkit", name = "barcode-scanning", version.ref = "mlkitBarcodeScanning" }
+mlkit-document-scanner = { group = "com.google.android.gms", name = "play-services-mlkit-document-scanner", version.ref = "mlkitDocumentScanner" }
 
 # ===============================
-# Coroutines
+# Baseline profile
 # ===============================
-kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
-kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesTest" }
+androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstaller", version.ref = "profileinstaller" }
 
 # ===============================
 # Testing
@@ -204,18 +197,11 @@ androidx-junit = { group = "androidx.test.ext", name = "junit", version.ref = "a
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
 androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "androidxBenchmark" }
 mockk = { module = "io.mockk:mockk", version.ref = "mockk" }
-mockk-android = { module = "io.mockk:mockk-android", version.ref = "mockk" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }
-# Real org.json impl for unit tests — the JVM unit-test classpath otherwise gets AGP's throwing
-# android.jar stub for org.json.JSONObject, which breaks any repository code that parses error bodies.
 json = { module = "org.json:json", version.ref = "json" }
-androidx-compose-foundation-layout = { group = "androidx.compose.foundation", name = "foundation-layout", version.ref = "foundationLayout" }
-androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
-androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
-vico-compose-m3 = { module = "com.patrykandpatrick.vico:compose-m3", version.ref = "vico" }
 
 # ===============================
-# Gradle plugin artifacts (consumed only by :build-logic convention plugins)
+# Gradle plugin artifacts
 # ===============================
 android-gradlePlugin = { group = "com.android.tools.build", name = "gradle", version.ref = "agp" }
 kotlin-gradlePlugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -224,7 +210,7 @@ kover-gradlePlugin = { group = "org.jetbrains.kotlinx", name = "kover-gradle-plu
 
 [bundles]
 
-# Core Compose UI libs shared by every Compose module (BOM + tooling/test/icons/nav added per-module).
+# Core Compose UI libs shared by every Compose module
 compose = [
     "androidx-ui",
     "androidx-ui-graphics",
@@ -232,17 +218,12 @@ compose = [
     "androidx-material3",
     "androidx-compose-foundation-layout",
 ]
-# Koin DI (core + android + compose).
+
 koin = ["koin-core", "koin-android", "koin-androidx-compose"]
-# Retrofit/OkHttp/Gson networking stack.
 retrofit = ["retrofit", "converter-gson", "logging-interceptor"]
-# Coil image loading (compose + okhttp fetcher).
 coil = ["coil-compose", "coil-network-okhttp"]
-# CameraX stack (preview + analysis) for the lesson-attendance QR scanner.
 camerax = ["androidx-camera-core", "androidx-camera-camera2", "androidx-camera-lifecycle", "androidx-camera-view"]
-# JVM unit-test stack (mockk + coroutines-test + turbine + real org.json impl).
 unit-test = ["junit", "mockk", "kotlinx-coroutines-test", "turbine", "json"]
-# Instrumented android-test stack.
 android-test = ["androidx-junit", "androidx-espresso-core"]
 
 [plugins]
@@ -252,7 +233,7 @@ android-application = { id = "com.android.application", version.ref = "agp" }
 android-library = { id = "com.android.library", version.ref = "agp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
 
-# Baseline profile: generates it from :baselineprofile and packages it into :app (SG-486)
+# Baseline profile
 androidx-baselineprofile = { id = "androidx.baselineprofile", version.ref = "androidxBenchmark" }
 
 # Kotlin
@@ -262,15 +243,14 @@ kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "ko
 # Google Services
 google-services = { id = "com.google.gms.google-services", version.ref = "googleServices" }
 
-# Firebase App Distribution: the staging build of every pull request, for QA
+# Firebase App Distribution
 firebase-appdistribution = { id = "com.google.firebase.appdistribution", version.ref = "firebaseAppDistribution" }
 
-# Crashlytics: crashes and ANRs of both flavors, and the R8 mapping of every build that ships (SG-316)
+# Crashlytics
 firebase-crashlytics = { id = "com.google.firebase.crashlytics", version.ref = "firebaseCrashlytics" }
 
 # Play Store publishing
 play-publisher = { id = "com.github.triplet.play", version.ref = "playPublisher" }
 
-# Code coverage — applied to the root project, which merges every module's report (AND-116)
+# Code coverage
 kotlinx-kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
-

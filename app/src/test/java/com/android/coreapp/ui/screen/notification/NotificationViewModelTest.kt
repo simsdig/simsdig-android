@@ -347,11 +347,12 @@ class NotificationViewModelTest {
     }
 
     /**
-     * A failed page two keeps what page one already showed — there is a list on screen and it is
-     * still correct — so the failure is a toast, and `error` is left holding whatever it held.
+     * A failed page two keeps what page one already showed, since there is a list on screen and it is
+     * still correct. The failure sits below the rows with Coba lagi, and `error` is left holding
+     * whatever it held. A toast would repeat on every retry made offline.
      */
     @Test
-    fun `a failed later page keeps the rows and says so in a toast`() = harness.notificationTest {
+    fun `a failed later page keeps the rows and says so on its own row`() = harness.notificationTest {
         answering { p -> if (p == 1) page(notifications(20)) else failure("Server sedang sibuk") }
         val (vm, effects) = startInbox(harness)
 
@@ -361,26 +362,57 @@ class NotificationViewModelTest {
         assertEquals(20, vm.uiState.value.notifications.size)
         assertNull(vm.uiState.value.error)
         assertFalse(vm.uiState.value.isLoadingMore)
-        assertEquals(listOf("Server sedang sibuk"), toasts(effects))
+        assertEquals("Server sedang sibuk", vm.uiState.value.loadMoreError)
+        assertTrue(toasts(effects).isEmpty())
     }
 
-    /**
-     * `resource.message ?: "Gagal memuat notifikasi"` — the fallback is belt-and-braces, since
-     * `Resource.Error` cannot be built without a message. What the toast actually carries is the
-     * server's own words, whatever they are.
-     */
     @Test
-    fun `the later-page toast carries the message verbatim, blank or not`() = harness.notificationTest {
+    fun `a blank failure on a later page still says what failed`() = harness.notificationTest {
         answering { p ->
             if (p == 1) page(notifications(20)) else flowOf(Resource.Loading(), Resource.Error(""))
         }
-        val (vm, effects) = startInbox(harness)
+        val (vm, _) = startInbox(harness)
 
         vm.loadMore()
         advanceUntilIdle()
 
-        assertEquals(listOf(""), toasts(effects))
+        assertEquals("Gagal memuat notifikasi", vm.uiState.value.loadMoreError)
         assertEquals(20, vm.uiState.value.notifications.size)
+    }
+
+    @Test
+    fun `the row goes once the page is asked for again and lands`() = harness.notificationTest {
+        var online = false
+        answering { p ->
+            when {
+                p == 1 -> page(notifications(20))
+                online -> page(notifications(20, offset = 20))
+                else -> failure("Masalah koneksi internet")
+            }
+        }
+        val (vm, _) = startInbox(harness)
+        vm.loadMore()
+        advanceUntilIdle()
+
+        online = true
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.loadMoreError)
+        assertEquals(40, vm.uiState.value.notifications.size)
+    }
+
+    @Test
+    fun `a refresh clears the row a failed later page left`() = harness.notificationTest {
+        answering { p -> if (p == 1) page(notifications(20)) else failure("Masalah koneksi internet") }
+        val (vm, _) = startInbox(harness)
+        vm.loadMore()
+        advanceUntilIdle()
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.loadMoreError)
     }
 
     // ---- open(), the write that does not roll back ----
@@ -638,5 +670,81 @@ class NotificationViewModelTest {
 
         assertEquals(listOf(1 to 20, 1 to 20), harness.pageCalls)
         assertEquals(3, vm.uiState.value.notifications.size)
+    }
+
+    // ---- a refresh over a later page in flight ----
+
+    @Test
+    fun `a later page that fails after a refresh leaves no row under the new list`() = harness.notificationTest {
+        val pageTwo = CompletableDeferred<Unit>()
+        answering { p ->
+            if (p == 1) page(notifications(20))
+            else flow {
+                emit(Resource.Loading())
+                pageTwo.await()
+                emit(Resource.Error("Tidak dapat terhubung ke server"))
+            }
+        }
+        val (vm, _) = startInbox(harness)
+        vm.loadMore()
+        advanceUntilIdle()
+
+        vm.refresh()
+        advanceUntilIdle()
+        pageTwo.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.loadMoreError)
+        assertFalse("the dropped page must not hold loadMore back", vm.uiState.value.isLoadingMore)
+        assertEquals(20, vm.uiState.value.notifications.size)
+    }
+
+    @Test
+    fun `a later page that lands after a refresh is not appended to the new list`() = harness.notificationTest {
+        val pageTwo = CompletableDeferred<Unit>()
+        answering { p ->
+            if (p == 1) page(notifications(20))
+            else flow {
+                emit(Resource.Loading())
+                pageTwo.await()
+                emit(Resource.Success(notificationPage(notifications(20, offset = 20), 0)))
+            }
+        }
+        val (vm, _) = startInbox(harness)
+        vm.loadMore()
+        advanceUntilIdle()
+
+        vm.refresh()
+        advanceUntilIdle()
+        pageTwo.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(20, vm.uiState.value.notifications.size)
+        vm.loadMore()
+        advanceUntilIdle()
+        assertEquals("the cursor is the new list's, so page two is asked again", 2, harness.pageCalls.last().first)
+    }
+
+    @Test
+    fun `a page of rows already shown still counts as landed`() = harness.notificationTest {
+        answering { page(notifications(20)) }
+        val (vm, _) = startInbox(harness)
+
+        vm.loadMore()
+        advanceUntilIdle()
+
+        assertEquals(20, vm.uiState.value.notifications.size)
+        assertEquals(2, vm.uiState.value.pagesLanded)
+    }
+
+    @Test
+    fun `a delete does not count as a landed page`() = harness.notificationTest {
+        answering { page(notifications(20)) }
+        val (vm, _) = startInbox(harness)
+
+        vm.delete(vm.uiState.value.notifications.last())
+        advanceUntilIdle()
+
+        assertEquals(1, vm.uiState.value.pagesLanded)
     }
 }

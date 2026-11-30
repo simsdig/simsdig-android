@@ -1,5 +1,6 @@
 package com.android.feature.lms.ui.quizattempt
 
+import com.android.feature.lms.data.repository.LmsErrors
 import androidx.lifecycle.ViewModel
 import com.android.core.common.Resource
 import com.android.core.common.time.ServerClock
@@ -113,6 +114,33 @@ class QuizAttemptViewModelTest {
         assertEquals("Kuis tidak ditemukan", vm.uiState.value.error)
         assertFalse(vm.uiState.value.isLoading)
         assertTrue(repository.calls.isEmpty())
+    }
+
+    @Test
+    fun `a 404 on start is unavailable, not a retryable error`() = quizTest {
+        repository.startAttemptAnswer = {
+            Resource.Error(LmsErrors.QUIZ_UNAVAILABLE, code = LmsErrors.QUIZ_NOT_FOUND_CODE)
+        }
+        val vm = viewModel()
+
+        vm.start(quizId = "quiz-1", attemptId = null)
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isUnavailable)
+        assertFalse(vm.uiState.value.isLoading)
+        assertEquals(LmsErrors.QUIZ_UNAVAILABLE, vm.uiState.value.error)
+    }
+
+    @Test
+    fun `an old server's not-yet-open refusal stays a plain error`() = quizTest {
+        repository.startAttemptAnswer = { Resource.Error("Kuis belum dibuka (quiz/start E-370010 400)") }
+        val vm = viewModel()
+
+        vm.start(quizId = "quiz-1", attemptId = null)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isUnavailable)
+        assertEquals("Kuis belum dibuka (quiz/start E-370010 400)", vm.uiState.value.error)
     }
 
     @Test

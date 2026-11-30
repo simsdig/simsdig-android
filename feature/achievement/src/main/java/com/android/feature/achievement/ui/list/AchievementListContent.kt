@@ -32,6 +32,8 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.feature.achievement.R
 import com.android.feature.achievement.ui.components.AchievementCard
 import com.android.feature.achievement.ui.components.AchievementCategoryChips
+import com.android.feature.achievement.ui.components.AchievementStatusTabs
+import com.android.feature.achievement.ui.components.AchievementStatusFilter
 import com.android.feature.achievement.ui.components.CreateAchievementFAB
 import com.android.feature.achievement.ui.components.EmptyAchievementState
 import com.android.feature.achievement.ui.components.LetterCardShimmer
@@ -41,6 +43,7 @@ import com.android.feature.achievement.ui.components.LetterCardShimmer
 fun AchievementListContent(
     uiState: AchievementListUiState,
     onSelectFilter: (String) -> Unit,
+    onSelectStatus: (AchievementStatusFilter) -> Unit,
     onRefresh: () -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToCreate: () -> Unit,
@@ -52,7 +55,7 @@ fun AchievementListContent(
             TopAppBar(
                 title = {
                     Text(
-                        "Prestasi Saya",
+                        if (uiState.isVerifier) "Prestasi" else "Prestasi Saya",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 18.sp,
                         fontFamily = CustomFontFamily,
@@ -85,6 +88,13 @@ fun AchievementListContent(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            if (uiState.isVerifier) {
+                AchievementStatusTabs(
+                    selected = uiState.selectedStatus,
+                    onSelected = onSelectStatus
+                )
+            }
+
             Spacer(modifier = Modifier.height(12.dp))
 
             AchievementCategoryChips(
@@ -109,6 +119,7 @@ fun AchievementListContent(
                     }
                 } else if (uiState.filteredAchievements.isEmpty()) {
                     EmptyAchievementState(
+                        description = uiState.emptyDescription,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(16.dp)

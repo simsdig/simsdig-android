@@ -36,6 +36,12 @@ class FakeAchievementRepository : AchievementRepository {
     /** What `/me` answers with. Empty by default, which is what the create form expects. */
     var listResult: Resource<List<Achievement>> = Resource.Success(emptyList())
 
+    /** What the school-wide list answers with. */
+    var allResult: Resource<List<Achievement>> = Resource.Success(emptyList())
+
+    var verifyResult: Resource<Achievement> = Resource.Success(Achievement(id = "ach-1", status = "APPROVED"))
+    var deleteResult: Resource<Unit> = Resource.Success(Unit)
+
     /** What the team-member picker is offered. Empty by default. */
     var candidatesResult: Resource<List<TeamMemberCandidate>> = Resource.Success(emptyList())
 
@@ -54,6 +60,22 @@ class FakeAchievementRepository : AchievementRepository {
     /** And for the two writes, which the form waits on as `isSubmitting`. */
     var writeGate: CompletableDeferred<Unit>? = null
 
+    /** Per-status answers for the school-wide list; [allResult] covers any status not named. */
+    val allByStatus = mutableMapOf<String?, Resource<List<Achievement>>>()
+
+    /** Held open per status, a school-wide read parks here, which is how a slow answer is staged. */
+    val allGates = mutableMapOf<String?, CompletableDeferred<Unit>>()
+
+    /** Held open, a verification or deletion parks here: the screen is "acting" only then. */
+    var actionGate: CompletableDeferred<Unit>? = null
+
+    /** The status each school-wide read carried, null for "all". */
+    val allCalls = mutableListOf<String?>()
+
+    /** One entry per verification: the id, whether it approved, and the note. */
+    val verified = mutableListOf<Triple<String, Boolean, String?>>()
+    val deleted = mutableListOf<String>()
+
     val created = mutableListOf<CreateAchievement>()
     val updated = mutableListOf<UpdateAchievement>()
 
@@ -70,6 +92,28 @@ class FakeAchievementRepository : AchievementRepository {
         listCalls += forceRefresh
         listGate?.await()
         return listResult
+    }
+
+    override suspend fun getAchievements(status: String?): Resource<List<Achievement>> {
+        allCalls += status
+        allGates[status]?.await()
+        return allByStatus[status] ?: allResult
+    }
+
+    override suspend fun verifyAchievement(
+        achievementId: String,
+        approve: Boolean,
+        note: String?
+    ): Resource<Achievement> {
+        verified += Triple(achievementId, approve, note)
+        actionGate?.await()
+        return verifyResult
+    }
+
+    override suspend fun deleteAchievement(achievementId: String): Resource<Unit> {
+        deleted += achievementId
+        actionGate?.await()
+        return deleteResult
     }
 
     override suspend fun getAchievement(achievementId: String): Resource<Achievement> {
@@ -154,16 +198,8 @@ fun achievement(
 )
 
 /**
- * Attaches a collector to a ViewModel's effect channel and hands back the list it fills.
- *
- * Not a convenience. The detail and list screens publish effects over a **rendezvous** channel,
- * where `trySend` lands only while a receiver is already parked on it — so a test that acts first
- * and reads the channel afterwards observes nothing, and would pass just as happily against a
- * ViewModel that emitted nothing at all. Call this before the act step.
- *
- * Unconfined for the same reason: the collector has to be parked before the first effect is sent,
- * and parked again the instant it takes one. On a queueing dispatcher its re-subscribe is a task
- * like any other, and a second effect sent in the same turn finds nobody waiting and is dropped.
+ * Attaches a collector to a ViewModel's effect channel and hands back the list it fills. Unconfined,
+ * so each effect lands in the list the moment it is sent and their order is the order asserted.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 fun <T> TestScope.recordEffects(source: Flow<T>): List<T> {
@@ -173,3 +209,29 @@ fun <T> TestScope.recordEffects(source: Flow<T>): List<T> {
     }
     return effects
 }
+
+/** A record someone else owns, opened by a verifier who is not a member of it. */
+fun foreignIndividual() = achievement(
+    participantType = "INDIVIDUAL",
+    members = listOf(AchievementMember(id = "owner", name = "Aulia")),
+    submittedById = "owner"
+)
+
+fun foreignTeam() = achievement(
+    participantType = "GROUP",
+    members = listOf(
+        AchievementMember(id = "owner", name = "Aulia"),
+        AchievementMember(id = "mate", name = "Bima")
+    ),
+    submittedById = "owner"
+)
+
+/** The submitter is not the first member, which is where "first member" and "owner" part ways. */
+fun foreignTeamSubmittedBySecond() = achievement(
+    participantType = "GROUP",
+    members = listOf(
+        AchievementMember(id = "owner", name = "Aulia"),
+        AchievementMember(id = "mate", name = "Bima")
+    ),
+    submittedById = "mate"
+)

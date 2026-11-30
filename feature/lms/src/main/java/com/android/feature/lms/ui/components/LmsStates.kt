@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.EventBusy
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -85,5 +86,24 @@ fun LmsErrorState(
         modifier = modifier,
         actionLabel = "Coba lagi",
         onAction = onRetry,
+    )
+}
+
+// Scheduled or removed classwork is not an error to retry: the server answers a student with the same
+// 404 as an unknown id, so the only useful action is leaving.
+@Composable
+fun LmsUnavailableState(
+    title: String,
+    message: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LmsEmptyState(
+        icon = Icons.Filled.EventBusy,
+        title = title,
+        message = message,
+        modifier = modifier,
+        actionLabel = "Kembali",
+        onAction = onBack,
     )
 }

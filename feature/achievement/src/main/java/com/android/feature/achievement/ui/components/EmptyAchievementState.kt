@@ -24,6 +24,7 @@ import com.android.feature.achievement.R
 
 @Composable
 fun EmptyAchievementState(
+    description: String,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -54,7 +55,7 @@ fun EmptyAchievementState(
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text = "Anda belum memiliki prestasi.\nAjukan prestasi baru dengan menekan tombol di bawah.",
+            text = description,
             fontSize = 14.sp,
             fontWeight = FontWeight.Normal,
             fontFamily = CustomFontFamily,

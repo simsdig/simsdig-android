@@ -66,4 +66,11 @@ class NotificationUiStateTest {
         assertNull(state.error)
         assertTrue(state.notifications.isEmpty())
     }
+
+    @Test
+    fun `either page in flight makes the list busy`() {
+        assertFalse(NotificationUiState().isBusy)
+        assertTrue(NotificationUiState(isLoading = true).isBusy)
+        assertTrue(NotificationUiState(isLoadingMore = true).isBusy)
+    }
 }

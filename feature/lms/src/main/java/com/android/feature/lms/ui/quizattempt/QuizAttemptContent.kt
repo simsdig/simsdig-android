@@ -52,7 +52,9 @@ import com.android.core.question.ui.QuestionAnswerField
 import com.android.core.question.ui.QuestionRichText
 import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
+import com.android.feature.lms.data.repository.LmsErrors
 import com.android.feature.lms.ui.components.LmsErrorState
+import com.android.feature.lms.ui.components.LmsUnavailableState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -125,6 +127,17 @@ fun QuizAttemptContent(
                         Spacer(Modifier.height(12.dp))
                         Text("Menyiapkan kuis...", style = MaterialTheme.typography.bodyMedium)
                     }
+                }
+
+                uiState.isUnavailable -> Box(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LmsUnavailableState(
+                        title = "Kuis belum tersedia",
+                        message = uiState.error ?: LmsErrors.QUIZ_UNAVAILABLE,
+                        onBack = onBack,
+                    )
                 }
 
                 uiState.error != null && uiState.questions.isEmpty() -> Box(

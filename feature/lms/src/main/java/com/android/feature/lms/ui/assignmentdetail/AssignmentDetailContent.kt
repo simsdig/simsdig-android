@@ -63,7 +63,9 @@ import com.android.feature.lms.ui.components.LmsAttachmentList
 import com.android.feature.lms.ui.components.LmsAttachmentStyle
 import com.android.feature.lms.ui.components.LmsCard
 import com.android.feature.lms.ui.components.LmsColors
+import com.android.feature.lms.data.repository.LmsErrors
 import com.android.feature.lms.ui.components.LmsErrorState
+import com.android.feature.lms.ui.components.LmsUnavailableState
 import com.android.feature.lms.ui.components.SectionContainer
 import com.android.feature.lms.ui.components.SubmissionStatusChip
 import com.android.feature.lms.ui.components.formatDate
@@ -126,6 +128,13 @@ fun AssignmentDetailContent(
         ) {
             when {
                 uiState.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
+
+                uiState.isUnavailable -> LmsUnavailableState(
+                    title = "Tugas belum tersedia",
+                    message = uiState.error ?: LmsErrors.ASSIGNMENT_UNAVAILABLE,
+                    onBack = onBack,
+                    modifier = Modifier.fillMaxSize(),
+                )
 
                 uiState.assignment == null ->
                     LmsErrorState(

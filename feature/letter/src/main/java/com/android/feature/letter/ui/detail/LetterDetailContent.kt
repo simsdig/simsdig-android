@@ -1,6 +1,25 @@
 package com.android.feature.letter.ui.detail
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import com.android.core.designsystem.components.Dimens
+import com.android.core.designsystem.theme.BorderRadius
+import com.android.core.designsystem.theme.LocalAppColors
+import com.android.feature.letter.ui.components.ApprovalActionBar
+import com.android.feature.letter.ui.components.ApprovalBarAction
+import com.android.feature.letter.ui.components.ApprovalButtonStyle
+import com.android.feature.letter.ui.components.ApprovalCheckIcon
+import com.android.feature.letter.ui.components.ApprovalCloseIcon
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import com.android.feature.letter.domain.model.ApplicantProfile
+import com.android.feature.letter.ui.components.NoteActionSheet
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -39,7 +58,7 @@ import com.android.feature.letter.ui.components.LetterHistoryTimeline
 import com.android.feature.letter.ui.components.LetterInfoCard
 import com.android.feature.letter.ui.components.LetterPeopleCard
 import com.android.feature.letter.ui.components.LetterRecipientsCard
-import com.android.feature.letter.ui.components.LetterStatus
+import com.android.feature.letter.ui.components.SignedLetterCard
 import com.android.feature.letter.ui.components.LetterTimePeriodCard
 import com.android.feature.letter.domain.model.LetterType
 import com.android.core.designsystem.theme.BackgroundDefaultLight
@@ -60,6 +79,9 @@ fun LetterDetailContent(
     onRequestDelete: () -> Unit,
     onDismissDelete: () -> Unit,
     onConfirmDelete: () -> Unit,
+    onDecisionClick: (RequestDecisionKind) -> Unit = {},
+    onDismissDecision: () -> Unit = {},
+    onSubmitDecision: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -110,6 +132,11 @@ fun LetterDetailContent(
                 )
             )
         },
+        bottomBar = {
+            if (uiState.hasDecisionActions) {
+                DecisionBar(uiState, onDecisionClick)
+            }
+        },
         containerColor = BackgroundDefaultLight
     ) { innerPadding ->
         PullToRefreshBox(
@@ -132,6 +159,10 @@ fun LetterDetailContent(
                 uiState.letter != null -> {
                     LetterDetailView(
                         letter = uiState.letter,
+                        requestAnswers = uiState.requestAnswers,
+                        steps = uiState.steps,
+                        returnedNotice = uiState.returnedNotice,
+                        canRevise = uiState.canRevise,
                         onNavigateToRevise = onNavigateToRevise
                     )
                 }
@@ -141,6 +172,25 @@ fun LetterDetailContent(
                 }
             }
         }
+    }
+
+    uiState.decisionSheet?.let { kind ->
+        NoteActionSheet(
+            title = kind.title,
+            confirmLabel = kind.confirmLabel,
+            noteRequired = kind.noteRequired,
+            maxLength = REQUEST_NOTE_MAX_LENGTH,
+            isSubmitting = uiState.isDeciding,
+            destructive = kind == RequestDecisionKind.DECLINE,
+            description = if (kind == RequestDecisionKind.APPROVE) {
+                "Pengajuan akan disetujui dan pemohon diberi tahu."
+            } else {
+                "Pemohon akan menerima catatan ini sebagai alasan penolakan."
+            },
+            confirmIcon = if (kind == RequestDecisionKind.APPROVE) ApprovalCheckIcon else ApprovalCloseIcon,
+            onSubmit = onSubmitDecision,
+            onDismiss = onDismissDecision
+        )
     }
 
     if (uiState.isDeleteDialogVisible) {
@@ -208,9 +258,13 @@ private fun DeleteLetterDialog(
 @Composable
 private fun LetterDetailView(
     letter: LetterDetail,
+    requestAnswers: List<Pair<String, String>>,
+    steps: List<RequestStep>,
+    returnedNotice: ReturnedNotice?,
+    canRevise: Boolean,
     onNavigateToRevise: (String) -> Unit
 ) {
-    val status = remember(letter.status) { mapStatus(letter.status) }
+    val stage = letter.stage
     val letterType = remember(letter.letterType) { mapLetterType(letter.letterType) }
 
     Column(
@@ -225,11 +279,42 @@ private fun LetterDetailView(
             subject = letter.subject ?: "Tanpa Subjek",
             letterNumber = letter.letterNumber ?: "-",
             letterType = letterType,
-            status = status,
+            stage = stage,
             approvalDate = letter.letterDate,
-            letterResult = letter.letterResult,
-            formatDate = ::formatDate
+            formatDate = ::formatDate,
+            typeLabel = letter.typeName
         )
+
+        RequestStepperCard(steps)
+
+        returnedNotice?.let { notice ->
+            ReturnedCard(
+                notice = notice,
+                title = stage.label,
+                onFix = if (canRevise) ({ letter.id?.let(onNavigateToRevise) }) else null,
+            )
+        }
+
+        letter.appointment?.let { AppointmentCard(it) }
+
+        letter.letterResult?.takeIf { it.isNotBlank() }?.let { key ->
+            SignedLetterCard(
+                title = "Surat",
+                fileKey = key,
+                validity = letter.validity,
+                detail = listOfNotNull(
+                    letter.letterNumber?.takeIf { it.isNotBlank() },
+                    letter.letterDate?.takeIf { it.isNotBlank() }?.let(::formatDate)
+                ).joinToString(" \u00b7 "),
+                invalidNote = INVALID_LETTER_NOTE
+            )
+        }
+
+        letter.applicantProfile?.let { ApplicantProfileCard(it, letter.applicant?.name) }
+
+        if (requestAnswers.isNotEmpty()) {
+            RequestAnswersCard(answers = requestAnswers)
+        }
 
         if (letter.applicant != null || letter.reviewer != null) {
             LetterPeopleCard(
@@ -252,7 +337,8 @@ private fun LetterDetailView(
 
         LetterDetailsCard(
             reason = letter.reason,
-            attachments = letter.attachments ?: emptyList()
+            attachments = letter.attachments ?: emptyList(),
+            attachmentLabel = letter::attachmentLabel
         )
 
         if (!letter.recipients.isNullOrEmpty()) {
@@ -265,22 +351,178 @@ private fun LetterDetailView(
         if (!letter.history.isNullOrEmpty()) {
             LetterHistoryTimeline(
                 history = letter.history!!,
-                mapStatus = ::mapStatus,
-                formatTimestamp = ::formatTimestamp
-            )
-        }
-
-        if (status == LetterStatus.REVISION && letter.id != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            ButtonCustom(
-                text = "Perbaiki Surat",
-                onClick = { onNavigateToRevise(letter.id!!) },
-                modifier = Modifier.fillMaxWidth()
+                formatTimestamp = ::formatTimestamp,
+                fulfillment = letter.fulfillment,
             )
         }
 
         Spacer(modifier = Modifier.height(16.dp))
     }
+}
+
+@Composable
+private fun InfoCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(Dimens.CARD_CORNER_RADIUS),
+        shadowElevation = 1.dp,
+        content = content
+    )
+}
+
+@Composable
+private fun ApplicantProfileCard(profile: ApplicantProfile, name: String?) {
+    val colors = LocalAppColors.current
+    InfoCard {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(
+                text = "DATA PEMOHON",
+                style = MaterialTheme.typography.labelSmall,
+                letterSpacing = 1.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = name?.trim()?.take(1)?.uppercase() ?: "?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Column {
+                    Text(
+                        text = name ?: "-",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                profile.nisn?.takeIf { it.isNotBlank() }?.let {
+                    StatTile("NISN", it, MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.surfaceVariant, Modifier.weight(1f))
+                }
+                profile.className?.takeIf { it.isNotBlank() }?.let {
+                    StatTile("Kelas", it, MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.surfaceVariant, Modifier.weight(1f))
+                }
+            }
+            profile.violationPoints?.let { points ->
+                // Shown whenever it is known and given the full width: the approver decides a Berkelakuan Baik on this number.
+                val tone = if (points > 0) colors.errorText else colors.successText
+                val fill = (if (points > 0) colors.error else colors.success).copy(alpha = 0.14f)
+                StatTile("Poin pelanggaran", points.toString(), tone, fill, Modifier.fillMaxWidth(), emphasized = true)
+            }
+            val extras = listOfNotNull(
+                profile.studentStatus?.takeIf { it.isNotBlank() }?.let { "Status murid" to studentStatusLabel(it) },
+                profile.graduationYear?.let { "Tahun lulus" to it.toString() }
+            )
+            extras.forEach { (label, value) -> LabelValueRow(label, value) }
+        }
+    }
+}
+
+@Composable
+private fun StatTile(
+    label: String,
+    value: String,
+    valueColor: Color,
+    fill: Color,
+    modifier: Modifier = Modifier,
+    emphasized: Boolean = false
+) {
+    Column(
+        modifier = modifier
+            .background(fill, RoundedCornerShape(BorderRadius.md))
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            style = if (emphasized) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun LabelValueRow(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(0.4f)
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.weight(0.6f)
+        )
+    }
+}
+
+@Composable
+private fun RequestAnswersCard(answers: List<Pair<String, String>>) {
+    val rows = answers
+    InfoCard {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(
+                text = "Isian Pengajuan",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            rows.forEachIndexed { index, (label, value) ->
+                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                LabelValueRow(label, value)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DecisionBar(uiState: LetterDetailUiState, onClick: (RequestDecisionKind) -> Unit) {
+    val primary = if (uiState.canApprove) {
+        ApprovalBarAction(
+            RequestDecisionKind.APPROVE, "Setujui", ApprovalCheckIcon, ApprovalButtonStyle.PRIMARY
+        ) { onClick(RequestDecisionKind.APPROVE) }
+    } else {
+        null
+    }
+    val secondary = if (uiState.canDecline) {
+        listOf(
+            ApprovalBarAction(
+                RequestDecisionKind.DECLINE, "Tolak", ApprovalCloseIcon, ApprovalButtonStyle.ERROR_OUTLINED
+            ) { onClick(RequestDecisionKind.DECLINE) }
+        )
+    } else {
+        emptyList()
+    }
+    ApprovalActionBar(
+        primary = primary,
+        secondary = secondary,
+        isSubmitting = uiState.isDeciding,
+        submittingId = uiState.decisionSheet
+    )
 }
 
 @Composable
@@ -315,4 +557,14 @@ private fun ErrorView(error: String) {
             textAlign = TextAlign.Center
         )
     }
+}
+
+/** Core's `Student.status`, read as the school says it; an unknown value is shown as sent. */
+internal fun studentStatusLabel(raw: String): String = when (raw.uppercase()) {
+    "ACTIVE" -> "Aktif"
+    "GRADUATED" -> "Lulus"
+    "TRANSFERRED", "MOVED_OUT", "TRANSFERRED_OUT" -> "Mutasi keluar"
+    "DROPPED_OUT", "DROPOUT" -> "Keluar"
+    "INACTIVE" -> "Tidak aktif"
+    else -> raw
 }

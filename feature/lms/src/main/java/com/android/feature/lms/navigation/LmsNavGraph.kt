@@ -58,7 +58,11 @@ fun NavGraphBuilder.lmsNavGraph(navController: NavController) {
         arguments = listOf(navArgument(LmsRoutes.ARG_COURSE_ID) { type = NavType.StringType }),
     ) { backStackEntry ->
         val courseId = backStackEntry.arguments?.getString(LmsRoutes.ARG_COURSE_ID).orEmpty()
-        CourseDetailScreen(navController = navController, courseId = courseId)
+        CourseDetailScreen(
+            navController = navController,
+            courseId = courseId,
+            resultHandle = backStackEntry.savedStateHandle,
+        )
     }
 
     composable(
@@ -86,7 +90,11 @@ fun NavGraphBuilder.lmsNavGraph(navController: NavController) {
         arguments = listOf(navArgument(LmsRoutes.ARG_QUIZ_ID) { type = NavType.StringType }),
     ) { backStackEntry ->
         val quizId = backStackEntry.arguments?.getString(LmsRoutes.ARG_QUIZ_ID).orEmpty()
-        QuizDetailScreen(navController = navController, quizId = quizId)
+        QuizDetailScreen(
+            navController = navController,
+            quizId = quizId,
+            resultHandle = backStackEntry.savedStateHandle,
+        )
     }
 
     composable(

@@ -88,6 +88,32 @@ class PushPayloadTest {
         assertEquals(PushNotificationType.ATTENDANCE_PUNCH_REMINDER, message.type)
     }
 
+    /** SG-495: Core's seven disposition notices parse as themselves, so their tap is not lost as UNKNOWN. */
+    @Test
+    fun `the disposition types parse as themselves`() {
+        listOf(
+            "DISPOSITION_RECEIVED",
+            "DISPOSITION_REASSIGNED",
+            "DISPOSITION_DEADLINE_CHANGED",
+            "DISPOSITION_OVERDUE",
+            "DISPOSITION_REPLY_REQUESTED",
+            "DISPOSITION_REPLY_REMINDER",
+            "DISPOSITION_COMMENTED",
+        ).forEach { raw ->
+            val message = PushPayload.fromData(payload(type = raw))!!
+
+            assertEquals(raw, message.type.name)
+        }
+    }
+
+    @Test
+    fun `a published post parses as itself, carrying the post id as entityId`() {
+        val message = PushPayload.fromData(payload(type = "POST_PUBLISHED", entityId = "post-1"))!!
+
+        assertEquals(PushNotificationType.POST_PUBLISHED, message.type)
+        assertEquals("post-1", message.entityId)
+    }
+
     /** SG-205: the three holiday types parse as themselves, and their `entityId` is a school date. */
     @Test
     fun `the three holiday types parse as themselves, carrying the date as entityId`() {
@@ -132,7 +158,7 @@ class PushPayloadTest {
 
     @Test
     fun `a type this build does not know still parses, so the tap degrades instead of crashing`() {
-        val message = PushPayload.fromData(payload(type = "POST_PUBLISHED"))!!
+        val message = PushPayload.fromData(payload(type = "BRAND_NEW_TYPE"))!!
 
         assertEquals(PushNotificationType.UNKNOWN, message.type)
         assertEquals("letter-1", message.entityId)
@@ -220,7 +246,7 @@ class PushPayloadTest {
     fun `an unknown type survives the round-trip as the literal UNKNOWN`() {
         val extras = mutableMapOf<String, String>()
         val intent = intentWith(extras)
-        val unrecognised = PushPayload.fromData(payload(type = "POST_PUBLISHED"))!!
+        val unrecognised = PushPayload.fromData(payload(type = "BRAND_NEW_TYPE"))!!
 
         PushPayload.writeTo(intent, unrecognised)
 

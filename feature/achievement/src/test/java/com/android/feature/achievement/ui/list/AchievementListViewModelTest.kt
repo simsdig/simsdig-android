@@ -2,6 +2,12 @@ package com.android.feature.achievement.ui.list
 
 import android.util.Log
 import com.android.core.common.Resource
+import com.android.core.common.access.Ability
+import com.android.core.common.session.SessionRepository
+import com.android.feature.achievement.domain.usecase.GetAchievementsUseCase
+import com.android.feature.achievement.ui.components.AchievementStatusFilter
+import kotlinx.coroutines.flow.MutableStateFlow
+import io.mockk.mockk
 import com.android.feature.achievement.FakeAchievementRepository
 import com.android.feature.achievement.achievement
 import com.android.feature.achievement.domain.usecase.GetMyAchievementsUseCase
@@ -58,7 +64,21 @@ class AchievementListViewModelTest {
         unmockkStatic(Log::class)
     }
 
-    private fun viewModel() = AchievementListViewModel(GetMyAchievementsUseCase(repository))
+    private val ability = MutableStateFlow(Ability.EMPTY)
+
+    private val session: SessionRepository = mockk(relaxed = true) {
+        every { getAbilityFlow() } returns ability
+    }
+
+    private fun grantVerifier() {
+        ability.value = Ability.from(listOf("verify:achievement"))
+    }
+
+    private fun viewModel() = AchievementListViewModel(
+        getMyAchievementsUseCase = GetMyAchievementsUseCase(repository),
+        getAchievementsUseCase = GetAchievementsUseCase(repository),
+        sessionRepository = session
+    )
 
     private fun stored() = listOf(
         achievement(id = "ach-1", name = "Juara 1 OSN", type = "SAINS"),
@@ -81,6 +101,14 @@ class AchievementListViewModelTest {
         assertEquals(3, vm.uiState.value.filteredAchievements.size)
         assertFalse(vm.uiState.value.isLoading)
         assertNull(vm.uiState.value.error)
+    }
+
+    @Test
+    fun `the state is loading before the ability flow has emitted`() = runTest {
+        val vm = viewModel()
+
+        assertTrue(vm.uiState.value.isLoading)
+        assertEquals(emptyList<Any>(), vm.uiState.value.achievements)
     }
 
     @Test
@@ -315,5 +343,172 @@ class AchievementListViewModelTest {
 
         assertNull(vm.uiState.value.error)
         assertEquals(3, vm.uiState.value.filteredAchievements.size)
+    }
+
+    // ---- the verifier's view ----
+
+    @Test
+    fun `a verifier reads the school-wide list and never the personal one`() = runTest {
+        grantVerifier()
+        repository.allResult = Resource.Success(stored())
+        val vm = viewModel()
+
+        advanceUntilIdle()
+
+        assertEquals(listOf<String?>(null), repository.allCalls)
+        assertEquals(emptyList<Boolean>(), repository.listCalls)
+        assertTrue(vm.uiState.value.isVerifier)
+        assertEquals(3, vm.uiState.value.filteredAchievements.size)
+    }
+
+    @Test
+    fun `nothing is read until the grant is known, and then only once`() = runTest {
+        val vm = viewModel()
+
+        advanceUntilIdle()
+
+        assertEquals(1, repository.listCalls.size + repository.allCalls.size)
+        assertFalse(vm.uiState.value.isVerifier)
+    }
+
+    @Test
+    fun `someone without the grant keeps the personal list and has no status row`() = runTest {
+        repository.listResult = Resource.Success(stored())
+        val vm = viewModel()
+
+        advanceUntilIdle()
+        vm.selectStatus(AchievementStatusFilter.PENDING)
+        advanceUntilIdle()
+
+        assertEquals(listOf(false), repository.listCalls)
+        assertEquals(emptyList<String?>(), repository.allCalls)
+        assertFalse(vm.uiState.value.isVerifier)
+        assertEquals(AchievementStatusFilter.ALL, vm.uiState.value.selectedStatus)
+    }
+
+    @Test
+    fun `a status chip asks the server for that status`() = runTest {
+        grantVerifier()
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.selectStatus(AchievementStatusFilter.PENDING)
+        advanceUntilIdle()
+        vm.selectStatus(AchievementStatusFilter.ALL)
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, "PENDING", null), repository.allCalls)
+        assertEquals(AchievementStatusFilter.ALL, vm.uiState.value.selectedStatus)
+    }
+
+    @Test
+    fun `choosing the status already chosen reads nothing`() = runTest {
+        grantVerifier()
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.selectStatus(AchievementStatusFilter.ALL)
+        advanceUntilIdle()
+
+        assertEquals(1, repository.allCalls.size)
+    }
+
+    @Test
+    fun `the category chip stays when the status changes and narrows the new rows`() = runTest {
+        grantVerifier()
+        repository.allByStatus["PENDING"] = Resource.Success(
+            listOf(
+                achievement(id = "p-1", type = "SAINS"),
+                achievement(id = "p-2", type = "SENI")
+            )
+        )
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.selectFilter("Sains")
+        vm.selectStatus(AchievementStatusFilter.PENDING)
+        advanceUntilIdle()
+
+        assertEquals("Sains", vm.uiState.value.selectedFilter)
+        assertEquals(listOf("p-1"), vm.uiState.value.filteredAchievements.map { it.id })
+    }
+
+    @Test
+    fun `a status change shows the loading state while the new rows are read`() = runTest {
+        grantVerifier()
+        val vm = viewModel()
+        advanceUntilIdle()
+        repository.allGates["APPROVED"] = CompletableDeferred()
+
+        vm.selectStatus(AchievementStatusFilter.APPROVED)
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.isLoading)
+        repository.allGates.getValue("APPROVED").complete(Unit)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `a slow answer for an old status cannot overwrite the newer one`() = runTest {
+        grantVerifier()
+        repository.allByStatus["PENDING"] = Resource.Success(listOf(achievement(id = "old")))
+        repository.allByStatus["REJECTED"] = Resource.Success(listOf(achievement(id = "new")))
+        val slow = CompletableDeferred<Unit>()
+        repository.allGates["PENDING"] = slow
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        vm.selectStatus(AchievementStatusFilter.PENDING)
+        advanceUntilIdle()
+        vm.selectStatus(AchievementStatusFilter.REJECTED)
+        advanceUntilIdle()
+        slow.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("new"), vm.uiState.value.achievements.map { it.id })
+    }
+
+    @Test
+    fun `a refresh keeps the chosen status`() = runTest {
+        grantVerifier()
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.selectStatus(AchievementStatusFilter.PENDING)
+        advanceUntilIdle()
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals(listOf(null, "PENDING", "PENDING"), repository.allCalls)
+    }
+
+    @Test
+    fun `gaining the grant later reloads from the school-wide route`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        grantVerifier()
+        advanceUntilIdle()
+
+        assertEquals(listOf(false), repository.listCalls)
+        assertEquals(listOf<String?>(null), repository.allCalls)
+        assertTrue(vm.uiState.value.isVerifier)
+    }
+
+    @Test
+    fun `losing the grant falls back to the personal list and clears the status`() = runTest {
+        grantVerifier()
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.selectStatus(AchievementStatusFilter.PENDING)
+        advanceUntilIdle()
+
+        ability.value = Ability.EMPTY
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isVerifier)
+        assertEquals(AchievementStatusFilter.ALL, vm.uiState.value.selectedStatus)
+        assertEquals(listOf(false), repository.listCalls)
     }
 }

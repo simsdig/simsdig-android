@@ -18,6 +18,8 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.HttpException
@@ -124,6 +126,45 @@ class AnnouncementRepositoryImplTest {
         coVerify(exactly = 2) { api.getPosts(any(), any()) }
     }
 
+    /** Pull-to-refresh is the reader asking for what was published since; the cache must not answer it. */
+    @Test
+    fun `a refresh asks the server even with the page cached`() = runTest {
+        var version = 1
+        coEvery { api.getPosts(any(), any()) } answers {
+            Response.success(AnnouncementFeedResponse(success = true, result = listOf(AnnouncementItemDto(id = "post-v$version"))))
+        }
+        repository.getAnnouncements(1, 15).emissions()
+        version = 2
+
+        val refreshed = repository.getAnnouncements(1, 15, forceRefresh = true).emissions()
+
+        assertTrue("a refresh shows its spinner like any read from the server", refreshed.first() is Resource.Loading)
+        assertEquals(listOf("post-v2"), (refreshed.last() as Resource.Success).data!!.map { it.id })
+        assertEquals(listOf("post-v2"), repository.getAnnouncements(1, 15).success().map { it.id })
+        coVerify(exactly = 2) { api.getPosts(any(), any()) }
+    }
+
+    /**
+     * A new post on top pushes the last post of page one onto page two, so a page two kept from
+     * before the refresh would never show it. The refresh drops every page, Beranda's short one too.
+     */
+    @Test
+    fun `a refresh drops the later pages too`() = runTest {
+        coEvery { api.getPosts(any(), any()) } returns Response.success(
+            AnnouncementFeedResponse(success = true, result = listOf(AnnouncementItemDto(id = "post-1"))),
+        )
+        repository.getAnnouncements(1, 15).emissions()
+        repository.getAnnouncements(2, 15).emissions()
+        repository.getAnnouncements(1, 5).emissions()
+
+        repository.getAnnouncements(1, 15, forceRefresh = true).emissions()
+        repository.getAnnouncements(2, 15).emissions()
+        repository.getAnnouncements(1, 5).emissions()
+
+        coVerify(exactly = 2) { api.getPosts(page = 2, limit = 15) }
+        coVerify(exactly = 2) { api.getPosts(page = 1, limit = 5) }
+    }
+
     // ---- getAnnouncementBySlug ----
 
     @Test
@@ -165,6 +206,97 @@ class AnnouncementRepositoryImplTest {
             Response.success(AnnouncementDetailResponse(success = true, result = null))
 
         assertEquals("Gagal memproses data", repository.getAnnouncementBySlug("libur").error().message)
+    }
+
+    // ---- getAnnouncementById ----
+
+    @Test
+    fun `a detail is fetched by the post id it was given`() = runTest {
+        coEvery { api.getPostById(any()) } returns Response.success(
+            AnnouncementDetailResponse(
+                success = true,
+                result = AnnouncementDetailDto(
+                    id = "post-1",
+                    slug = "libur-idul-adha-2026",
+                    title = "Libur Idul Adha",
+                    contentHtml = "<p>Libur</p>",
+                ),
+            ),
+        )
+
+        val detail = repository.getAnnouncementById("post-1").success()
+
+        assertEquals("post-1", detail.id)
+        assertEquals("Libur Idul Adha", detail.title)
+        coVerify { api.getPostById("post-1") }
+        coVerify(exactly = 0) { api.getPostBySlug(any()) }
+    }
+
+    @Test
+    fun `a 404 without Core's envelope is an ordinary error, not a missing post`() = runTest {
+        listOf("", "<html>Not Found</html>").forEach { body ->
+            coEvery { api.getPostById(any()) } returns errorResponse(code = 404, body = body)
+
+            val error = repository.getAnnouncementById("post-1").error()
+
+            assertNull(error.code)
+            assertFalse(AnnouncementErrors.isNotFound(error.code))
+            assertEquals("Terjadi kesalahan: 404", error.message)
+        }
+    }
+
+    @Test
+    fun `the 404 Core sends for a missing post is the not-found code`() = runTest {
+        coEvery { api.getPostById(any()) } returns errorResponse(
+            code = 404,
+            body = envelope(code = "E-240003", field = "_root", message = "Konten tidak ditemukan"),
+        )
+
+        val error = repository.getAnnouncementById("post-1").error()
+
+        assertEquals("E-240003", error.code)
+        assertTrue(AnnouncementErrors.isNotFound(error.code))
+        assertEquals(ApiError.withCode("Konten tidak ditemukan", "E-240003"), error.message)
+    }
+
+    @Test
+    fun `Core's generic record-not-found also means the post is gone`() = runTest {
+        coEvery { api.getPostById(any()) } returns errorResponse(
+            code = 404,
+            body = envelope(code = "E-100011", field = "_root", message = "Data tidak ditemukan"),
+        )
+
+        val error = repository.getAnnouncementById("post-1").error()
+
+        assertEquals("E-100011", error.code)
+        assertTrue(AnnouncementErrors.isNotFound(error.code))
+    }
+
+    @Test
+    fun `a slug that is gone carries Core's code too`() = runTest {
+        coEvery { api.getPostBySlug(any()) } returns errorResponse(
+            code = 404,
+            body = envelope(code = "CR-240003", field = "_root", message = "Konten tidak ditemukan"),
+        )
+
+        assertTrue(AnnouncementErrors.isNotFound(repository.getAnnouncementBySlug("sudah-dihapus").error().code))
+    }
+
+    @Test
+    fun `another refusal is not a missing post`() = runTest {
+        coEvery { api.getPostById(any()) } returns errorResponse(
+            code = 400,
+            body = envelope(code = "E-100001", field = "postId", message = "Id tidak valid"),
+        )
+
+        assertFalse(AnnouncementErrors.isNotFound(repository.getAnnouncementById("bad").error().code))
+    }
+
+    @Test
+    fun `a failure without an envelope carries no code`() = runTest {
+        coEvery { api.getPostById(any()) } returns errorResponse(code = 502, body = "<html>gateway</html>")
+
+        assertNull(repository.getAnnouncementById("post-1").error().code)
     }
 
     // ---- failures ----

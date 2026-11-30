@@ -1,5 +1,6 @@
 package com.android.feature.lms.ui.quizdetail
 
+import com.android.feature.lms.data.repository.LmsErrors
 import com.android.core.common.Resource
 import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
@@ -185,6 +186,25 @@ class QuizDetailPasscodeTest {
     }
 
     // ---- harness ----
+
+    @Test
+    fun `a start the server answers with 404 closes the prompt and turns unavailable`() = runTest {
+        repository.startAttemptAnswer = {
+            Resource.Error(LmsErrors.QUIZ_UNAVAILABLE, code = LmsErrors.QUIZ_NOT_FOUND_CODE)
+        }
+        val vm = prompted()
+        val effects = record(vm.effect)
+
+        vm.onPasscodeChange("ABCDEF")
+        vm.submitPasscode()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertTrue(state.isUnavailable)
+        assertFalse(state.passcodePromptVisible)
+        assertFalse(state.isStarting)
+        assertTrue(effects.isEmpty())
+    }
 
     private fun TestScope.loaded(quiz: Quiz): QuizDetailViewModel {
         repository.quizDetailAnswer = { Resource.Success(quiz) }

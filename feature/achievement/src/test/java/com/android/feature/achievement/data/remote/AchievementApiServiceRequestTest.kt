@@ -2,6 +2,7 @@ package com.android.feature.achievement.data.remote
 
 import com.android.feature.achievement.data.remote.dto.AchievementRequest
 import com.android.feature.achievement.data.remote.dto.AchievementUpdateRequest
+import com.android.feature.achievement.data.remote.dto.AchievementVerifyRequest
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -9,6 +10,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okio.Buffer
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -137,5 +139,47 @@ class AchievementApiServiceRequestTest {
 
         assertEquals("PATCH", request.method)
         assertEquals("/api/achievements/ach-1", request.url.encodedPath)
+    }
+
+    // ---- moderation ----
+
+    @Test
+    fun `the school-wide list is one wide page with no status unless one is chosen`() {
+        val all = capture { getAchievements() }
+        val pending = capture { getAchievements(status = "PENDING") }
+
+        assertEquals("GET", all.method)
+        assertEquals("https://example.test/api/achievements?page=1&limit=1000", all.url.toString())
+        assertEquals("PENDING", pending.url.queryParameter("status"))
+    }
+
+    @Test
+    fun `an approval posts to the verify route and leaves the note out`() {
+        val request = capture { verifyAchievement("ach-1", AchievementVerifyRequest("APPROVED")) }
+
+        assertEquals("POST", request.method)
+        assertEquals("/api/achievements/ach-1/verify", request.url.encodedPath)
+        assertEquals("""{"status":"APPROVED"}""", request.bodyText())
+    }
+
+    @Test
+    fun `a rejection carries its note`() {
+        val request = capture { verifyAchievement("ach-1", AchievementVerifyRequest("REJECTED", "Foto buram")) }
+
+        assertEquals("""{"status":"REJECTED","note":"Foto buram"}""", request.bodyText())
+    }
+
+    @Test
+    fun `a deletion is a DELETE on the record`() {
+        val request = capture { deleteAchievement("ach-1") }
+
+        assertEquals("DELETE", request.method)
+        assertEquals("/api/achievements/ach-1", request.url.encodedPath)
+    }
+
+    private fun Request.bodyText(): String {
+        val buffer = Buffer()
+        requireNotNull(body).writeTo(buffer)
+        return buffer.readUtf8()
     }
 }
