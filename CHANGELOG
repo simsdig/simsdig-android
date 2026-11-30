@@ -4,10 +4,11 @@ How to fill this in: CONTRIBUTING.md
 
 Version Name : 2.9.0
 
-Release 2.9.0 — carrying SG-568 and SG-612. Production had 2.8.0 (258).
+Release 2.9.0 — carrying SG-568, SG-612 and SG-658. Production had 2.8.0 (258).
 
 - SG-568 A student who hands in an exam sees an Ujian Selesai screen with their name, NISN, the exam, start and submit times, answered questions and a proof code, which can be screenshotted and reopened later from the exam detail
 - SG-612 Students can tap an image in a question on the CBT exam, CBT result, LMS quiz and quiz result screens to see it fullscreen, zoom in with a pinch or a double tap and drag to look around, with the exam or quiz timer still in view, while tapping an image inside an answer option still just selects that option
+- SG-658 A formula in an exam or quiz question written with the web editor's integral, constant and arrow keys shows its dx, e, i and ⇔ instead of losing them, and a command the app cannot read shows as written instead of disappearing
 
 ========================================================
 

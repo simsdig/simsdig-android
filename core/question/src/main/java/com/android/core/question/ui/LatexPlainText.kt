@@ -1,8 +1,8 @@
 package com.android.core.question.ui
 
 /**
- * Reads a formula's LaTeX as one line of plain Unicode text. Never throws: an unknown command is dropped
- * and its argument read as text, and what cannot be parsed at all comes back as the source. Parsed by hand, not with regexes: Android compiles a pattern with ICU, which
+ * Reads a formula's LaTeX as one line of plain Unicode text. Never throws: an unknown command stays as
+ * written, and what cannot be parsed at all comes back as the source. Parsed by hand, not with regexes: Android compiles a pattern with ICU, which
  * rejects some the JVM accepts, so a unit test cannot catch one that crashes on a phone (SG-325).
  */
 object LatexPlainText {
@@ -234,7 +234,7 @@ object LatexPlainText {
                 "choose" -> CHOOSE.toString()
                 "circ" -> CIRC.toString()
                 "not" -> negate(readArgument())
-                "mathbb" -> readArgument().map { BLACKBOARD[it] ?: it }.joinToString("")
+                "mathbb", "Bbb" -> readArgument().map { BLACKBOARD[it] ?: it }.joinToString("")
                 in ACCENTS -> accent(readArgument(), ACCENTS.getValue(name))
                 in FUNCTIONS -> if (startsWord()) "$name " else name
                 in OPERATORS -> " ${OPERATORS.getValue(name)} "
@@ -267,8 +267,16 @@ object LatexPlainText {
                     val arrow = if (name == "xrightarrow") "→" else "←"
                     if (label.isEmpty()) " $arrow " else " $arrow[$label] "
                 }
-                // Mostly a decoration such as `\overleftrightarrow{AB}`: its argument, read next as a group, is the content.
-                else -> ""
+                // The web editor's differential, `\int f(x)\differentialD x`: spaced off like the `\,` that precedes a d.
+                "differentialD" -> " d"
+                "capitalDifferentialD" -> " D"
+                // Dropping it would show another formula without a sign that anything is missing (SG-658).
+                else -> {
+                    if (src.getOrNull(pos) == '{') return "\\$name{${readArgument().trim()}}"
+                    // `\foo b` must not run together into `\foob`, a different command.
+                    val spaced = pos > nameEnd || src.getOrNull(pos)?.isLetter() == true
+                    if (spaced) "\\$name " else "\\$name"
+                }
             }
         }
 
@@ -579,6 +587,7 @@ object LatexPlainText {
         "Alpha" to "Α", "Beta" to "Β", "Epsilon" to "Ε", "Zeta" to "Ζ", "Eta" to "Η", "Iota" to "Ι",
         "Kappa" to "Κ", "Mu" to "Μ", "Nu" to "Ν", "Omicron" to "Ο", "omicron" to "ο", "Rho" to "Ρ",
         "Tau" to "Τ", "Chi" to "Χ",
+        "exponentialE" to "e", "imaginaryI" to "i", "imaginaryJ" to "j", "lparen" to "(", "rparen" to ")",
     )
 
     private val OPERATORS = mapOf(
@@ -603,6 +612,7 @@ object LatexPlainText {
         "lesssim" to "≲", "gtrsim" to "≳", "sdot" to "⋅", "plusmn" to "±", "isin" to "∈",
         "rarr" to "→", "larr" to "←", "harr" to "↔", "uarr" to "↑", "darr" to "↓",
         "Rarr" to "⇒", "Larr" to "⇐", "Harr" to "⇔", "rArr" to "⇒", "lArr" to "⇐", "hArr" to "⇔",
+        "lrArr" to "⇔", "Lrarr" to "⇔", "lrarr" to "↔",
     )
 
     private val FRACTIONS = setOf("frac", "dfrac", "tfrac", "cfrac")
@@ -638,6 +648,8 @@ object LatexPlainText {
         "boldsymbol", "bm", "pmb", "operatorname", "mbox", "hbox", "fbox", "boxed",
         "underbrace", "overbrace", "cancel", "bcancel", "xcancel", "ce", "pu",
         "textsc", "textsl", "mathop", "mathbin", "mathrel", "mathord", "smash",
+        "overbracket", "underbracket", "sout", "ensuremath", "bold",
+        "mathclap", "mathllap", "mathrlap", "clap", "llap", "rlap",
     )
 
     /** Commands whose first argument is a length or a colour, not content: `\color{red}`, `\hspace{1cm}`. */
@@ -649,6 +661,10 @@ object LatexPlainText {
         "overline" to "\u0305", "bar" to "\u0305", "underline" to "\u0332",
         "overleftarrow" to "\u20d6", "overleftrightarrow" to "\u20e1", "mathring" to "\u030a",
         "check" to "\u030c", "breve" to "\u0306", "acute" to "\u0301", "grave" to "\u0300",
+        "overparen" to "\u0311", "overgroup" to "\u0311", "underparen" to "\u032f", "undergroup" to "\u032f",
+        "utilde" to "\u0330", "widecheck" to "\u030c", "Overrightarrow" to "\u20d7",
+        "underleftarrow" to "\u20ee", "underrightarrow" to "\u20ef", "underleftrightarrow" to "\u034d",
+        "overleftharpoon" to "\u20d0", "overrightharpoon" to "\u20d1",
     )
 
     private val BLACKBOARD = mapOf('R' to 'ℝ', 'N' to 'ℕ', 'Z' to 'ℤ', 'Q' to 'ℚ', 'C' to 'ℂ', 'P' to 'ℙ')
