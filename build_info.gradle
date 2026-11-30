@@ -1,5 +1,5 @@
 
-project.ext.appVersionName = "2.8.0"
+project.ext.appVersionName = "2.9.0"
 project.ext.appVersionCode = 252
 def buildInfoVersionName = project.ext.appVersionName as String
 def buildInfoVersionCode = project.ext.appVersionCode as int

@@ -2,7 +2,7 @@ Change Log SIMSDIG Android
 
 How to fill this in: CONTRIBUTING.md
 
-Version Name : 2.9.0
+Version Name : 2.10.0
 
 - SG-495 Staff can act on an incoming letter's disposition from the phone: a Disposisi inbox shows what they hold, what they took part in and, for the principal and the TAS coordinator, what awaits disposition or runs late. They can forward it to one person under the principal's deadline, close it as Dibalas, Ditugaskan, Dilaksanakan with a scanned proof photo, or Diarsip, answer TU's questions, and a disposition notification opens the letter it is about
 - SG-497 The TAS coordinator, the principal and the approvers of a request can act from the phone: the Disposisi inbox gains Pemeriksaan Draf, Persetujuan Draf and Pengajuan tabs. The coordinator reads a draft with its versions and forwards it to the principal or returns it with a note, the principal approves, returns or rejects a forwarded draft, a Waka, homeroom teacher or principal approves or declines a request with the applicant's violation points in view, and an outgoing letter or approval notification opens what it is about
@@ -17,8 +17,16 @@ Version Name : 2.9.0
 - SG-521 Admins and staff who verify achievements see every achievement in Prestasi with a status filter, approve or reject a waiting one with a required reason, delete one after confirming, and edit one submitted by someone else without becoming its participant
 - SG-613 The build no longer declares nine libraries the app never ships, such as AppCompat, Vico and Firebase Analytics, and its build files drop their comments; nothing on the phone changes
 - SG-522 Tapping the notification of a new announcement, or its row in Notifikasi, opens that announcement even after its title changed, and one that was deleted or is not meant for the reader says it was not found
+
+========================================================
+
+Version Name : 2.9.0
+
+Release 2.9.0 — carrying SG-568, SG-612 and SG-658. Production had 2.8.0 (258).
+
 - SG-568 A student who hands in an exam sees an Ujian Selesai screen with their name, NISN, the exam, start and submit times, answered questions and a proof code, which can be screenshotted and reopened later from the exam detail
 - SG-612 Students can tap an image in a question on the CBT exam, CBT result, LMS quiz and quiz result screens to see it fullscreen, zoom in with a pinch or a double tap and drag to look around, with the exam or quiz timer still in view, while tapping an image inside an answer option still just selects that option
+- SG-658 A formula in an exam or quiz question written with the web editor's integral, constant and arrow keys shows its dx, e, i and ⇔ instead of losing them, and a command the app cannot read shows as written instead of disappearing
 
 ========================================================
 
