@@ -2,5 +2,6 @@ Pembaruan v2.9.0
 
 • Gambar di soal ujian dan kuis bisa diperbesar: ketuk gambarnya, lalu cubit atau ketuk dua kali untuk zoom
 • Setelah mengumpulkan ujian, muncul layar Ujian Selesai sebagai bukti yang bisa di-screenshot
+• Rumus di soal ujian dan kuis tidak lagi kehilangan simbol, seperti dx pada integral
 
 Terima kasih sudah memakai SIMSDIG!

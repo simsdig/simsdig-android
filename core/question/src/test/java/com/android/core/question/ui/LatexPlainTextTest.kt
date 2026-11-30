@@ -123,15 +123,60 @@ class LatexPlainTextTest {
     }
 
     @Test
-    fun `layout commands drop their arguments and an unknown command only its name`() {
+    fun `the web editor's own macros read`() {
+        assertEquals("∫f(x) dx", LatexPlainText.render("\\int f(x)\\differentialD x"))
+        assertEquals("∫f(x) dx", LatexPlainText.render("\\int f(x)\\,\\differentialD x"))
+        assertEquals("∫₀¹ x dx", LatexPlainText.render("\\int_0^1 x\\differentialD x"))
+        assertEquals(
+            LatexPlainText.render("\\frac{dy}{dx}"),
+            LatexPlainText.render("\\frac{\\differentialD y}{\\differentialD x}"),
+        )
+        assertEquals("(dx)", LatexPlainText.render("(\\differentialD x)"))
+        assertEquals("Dy", LatexPlainText.render("\\capitalDifferentialD y"))
+        assertEquals("e²", LatexPlainText.render("\\exponentialE^{2}"))
+        assertEquals("e^(iπ) + 1 = 0", LatexPlainText.render("\\exponentialE^{\\imaginaryI\\pi} + 1 = 0"))
+        assertEquals("3 + 2j", LatexPlainText.render("3 + 2\\imaginaryJ"))
+        assertEquals("p ⇔ q", LatexPlainText.render("p \\lrArr q"))
+        assertEquals("p ⇔ q", LatexPlainText.render("p \\Lrarr q"))
+        assertEquals("a ↔ b", LatexPlainText.render("a \\lrarr b"))
+    }
+
+    /** Valid KaTeX the web shows: once dropped and read through their argument, they must not turn into source. */
+    @Test
+    fun `KaTeX decorations and wrappers read their argument`() {
+        assertEquals("ȂB̑", LatexPlainText.render("\\overparen{AB}"))
+        assertEquals("ȂB̑", LatexPlainText.render("\\overgroup{AB}"))
+        assertEquals("A̯B̯", LatexPlainText.render("\\underparen{AB}"))
+        assertEquals("x̰", LatexPlainText.render("\\utilde{x}"))
+        assertEquals("x̌", LatexPlainText.render("\\widecheck{x}"))
+        assertEquals("F⃗", LatexPlainText.render("\\Overrightarrow{F}"))
+        assertEquals("A⃯B⃯", LatexPlainText.render("\\underrightarrow{AB}"))
+        assertEquals("v⃑", LatexPlainText.render("\\overrightharpoon{v}"))
+        assertEquals("a + b", LatexPlainText.render("\\overbracket{a + b}"))
+        assertEquals("x", LatexPlainText.render("\\sout{x}"))
+        assertEquals("x²", LatexPlainText.render("\\ensuremath{x^2}"))
+        assertEquals("i = 1", LatexPlainText.render("\\mathclap{i = 1}"))
+        assertEquals("ℝ", LatexPlainText.render("\\Bbb{R}"))
+        assertEquals("v", LatexPlainText.render("\\bold{v}"))
+        assertEquals("(a, b]", LatexPlainText.render("\\lparen a, b \\rbrack"))
+        assertEquals("f(x)", LatexPlainText.render("f\\lparen x\\rparen"))
+    }
+
+    @Test
+    fun `layout commands drop their arguments and an unknown command shows as written`() {
         assertEquals("a < b", LatexPlainText.render("a \\lt b"))
         assertEquals("p ⟹ q", LatexPlainText.render("p \\Longrightarrow q"))
         assertEquals("x", LatexPlainText.render("\\color{red}{x}"))
         assertEquals("x", LatexPlainText.render("\\textcolor{red}{x}"))
         assertEquals("x y", LatexPlainText.render("x\\hspace{1cm}y"))
         assertEquals("x y", LatexPlainText.render("x\\hspace*{1cm}y"))
-        assertEquals("a b", LatexPlainText.render("a \\foo b"))
-        assertEquals("AB", LatexPlainText.render("\\foo{AB}"))
+        assertEquals("a \\foo b", LatexPlainText.render("a \\foo b"))
+        assertEquals("a + \\foo{AB}", LatexPlainText.render("a + \\foo{AB}"))
+        assertEquals("(\\foo)", LatexPlainText.render("(\\foo)"))
+        assertEquals("a \\foo = b", LatexPlainText.render("a \\foo = b"))
+        assertEquals("\\foo{}b", LatexPlainText.render("\\foo{}b"))
+        assertEquals("\\foo{a}²", LatexPlainText.render("\\foo{a}^2"))
+        assertEquals("\\foo+1", LatexPlainText.render("\\foo+1"))
         assertEquals("x", LatexPlainText.render("\\colorbox{yellow}{x}"))
         assertEquals("\\foo", LatexPlainText.render("\\foo"))
     }
