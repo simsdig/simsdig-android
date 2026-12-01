@@ -62,4 +62,5 @@ dependencies {
     kover(project(":feature:classroster"))
     kover(project(":feature:directory"))
     kover(project(":feature:qrscan"))
+    kover(project(":feature:studentcard"))
 }

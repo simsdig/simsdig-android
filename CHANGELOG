@@ -17,6 +17,7 @@ Version Name : 2.10.0
 - SG-521 Admins and staff who verify achievements see every achievement in Prestasi with a status filter, approve or reject a waiting one with a required reason, delete one after confirming, and edit one submitted by someone else without becoming its participant
 - SG-613 The build no longer declares nine libraries the app never ships, such as AppCompat, Vico and Firebase Analytics, and its build files drop their comments; nothing on the phone changes
 - SG-522 Tapping the notification of a new announcement, or its row in Notifikasi, opens that announcement even after its title changed, and one that was deleted or is not meant for the reader says it was not found
+- SG-647 The student card module's unit tests now run in the CI gate and count in the coverage report; nothing on the phone changes
 
 ========================================================
 
