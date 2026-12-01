@@ -84,7 +84,6 @@ fun QuestionAnswerField(
             MultipleAnswerField(
                 options = question.options,
                 selectedIds = selectedIds,
-                pickLimit = question.pickLimit,
                 isFull = question.isPickLimitReached(selectedIds),
                 enabled = enabled,
                 onToggle = { optionId, checked ->
@@ -238,7 +237,6 @@ private fun SingleChoiceField(
 private fun MultipleAnswerField(
     options: List<QuestionOption>,
     selectedIds: Set<String>,
-    pickLimit: Int?,
     isFull: Boolean,
     enabled: Boolean,
     onToggle: (optionId: String, checked: Boolean) -> Unit,
@@ -247,11 +245,7 @@ private fun MultipleAnswerField(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (enabled) {
             Text(
-                text = if (pickLimit != null) {
-                    "Pilih $pickLimit jawaban (${selectedIds.size}/$pickLimit dipilih)"
-                } else {
-                    "Pilih semua jawaban yang benar"
-                },
+                text = "Pilih jawaban yang benar",
                 style = MaterialTheme.typography.bodySmall,
                 color = TextSecondaryLight,
             )
