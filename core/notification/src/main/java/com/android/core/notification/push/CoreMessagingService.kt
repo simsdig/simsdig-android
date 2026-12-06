@@ -19,7 +19,9 @@ class CoreMessagingService : FirebaseMessagingService() {
     /**
      * A rotation replaces the session's row server-side, so re-registering is enough.
      * [runBlocking] is deliberate: the service may be torn down on return, so a fire-and-forget launch would race the POST.
+     * Kept over its replacement onRegistered, which hands over a Firebase installation ID that Core cannot send to (SG-637).
      */
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun onNewToken(token: String) {
         Log.d(TAG, "FCM token rotated")
         runBlocking { pushTokenLifecycle.onSignedIn() }
