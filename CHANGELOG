@@ -20,6 +20,7 @@ Version Name : 2.10.0
 - SG-677 A Pilihan Ganda Kompleks question in a quiz or exam asks to pick the correct answers without saying how many there are
 - SG-647 The student card module's unit tests now run in the CI gate and count in the coverage report; nothing on the phone changes
 - SG-637 Push notifications and crash reports run on the current Firebase libraries instead of ones from 2024 that no longer receive fixes; nothing on the phone changes
+- SG-701 The Provinsi, Kabupaten/Kota, Kecamatan, Kelurahan/Desa and Negara pickers in Edit Profil and in Direktori load their lists again in the release app, instead of always showing Terjadi kesalahan tidak terduga
 
 ========================================================
 
