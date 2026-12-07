@@ -16,6 +16,9 @@ internal suspend fun currentFcmToken(): String? {
     }
 
     return suspendCancellableCoroutine { continuation ->
+        // Kept over its replacement register(): Core sends to this FCM token and cannot target the installation ID that
+        // register() yields (SG-637). Never set firebase_messaging_installation_id_enabled: with it on, getToken() throws.
+        @Suppress("DEPRECATION")
         messaging.token.addOnCompleteListener { task ->
             if (task.isSuccessful) {
                 continuation.resume(task.result)
