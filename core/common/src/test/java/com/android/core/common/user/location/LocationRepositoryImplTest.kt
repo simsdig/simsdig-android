@@ -3,6 +3,7 @@ package com.android.core.common.user.location
 import com.android.core.common.Resource
 import com.android.core.common.user.model.LocationItem
 import com.android.core.common.user.remote.dto.response.LocationDto
+import com.android.core.common.user.remote.dto.response.LocationListResponse
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
