@@ -22,6 +22,7 @@ Version Name : 2.10.0
 - SG-637 Push notifications and crash reports run on the current Firebase libraries instead of ones from 2024 that no longer receive fixes; nothing on the phone changes
 - SG-701 The Provinsi, Kabupaten/Kota, Kecamatan, Kelurahan/Desa and Negara pickers in Edit Profil and in Direktori load their lists again in the release app, instead of always showing Terjadi kesalahan tidak terduga
 - SG-699 The unit tests read JSON with the current org.json release instead of the 2023 one that dependency scans flag for CVE-2026-59171; nothing on the phone changes
+- SG-700 The app drops the code, icons and template files that nothing used; nothing on the phone changes
 
 ========================================================
 

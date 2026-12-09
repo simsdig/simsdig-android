@@ -89,11 +89,6 @@ fun Activity.setAssessmentHideOverlayWindows(enabled: Boolean) {
     }
 }
 
-fun Activity.setAssessmentLockdown(enabled: Boolean) {
-    setAssessmentWindowLockdown(enabled)
-    setAssessmentLockTask(enabled)
-}
-
 /** Everything but lock task, which only [AssessmentLockdownEffect] may time. */
 private fun Activity.setAssessmentWindowLockdown(enabled: Boolean) {
     setAssessmentFullscreen(enabled)
