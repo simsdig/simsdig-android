@@ -46,8 +46,6 @@ object DispositionMapper {
     private const val RECIPIENT_POSITION = "POSITION"
     private const val MODE_DIRECT = "DIRECT"
 
-    // ---- responses ----
-
     fun toPerson(dto: PersonDto?): Person? {
         val id = dto?.id?.takeIf { it.isNotBlank() } ?: return null
         return Person(id = id, name = dto.name.orEmpty())
@@ -189,8 +187,6 @@ object DispositionMapper {
         }
         return DispositionPage(items = items, page = page, total = total, hasMore = hasMore)
     }
-
-    // ---- requests ----
 
     fun toRecipientDto(recipient: DispositionRecipient): DispositionRecipientDto = when (recipient) {
         is DispositionRecipient.Person ->

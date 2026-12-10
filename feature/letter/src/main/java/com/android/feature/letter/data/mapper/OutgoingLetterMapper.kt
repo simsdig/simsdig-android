@@ -29,8 +29,6 @@ object OutgoingLetterMapper {
     private const val APPROVE = "APPROVE"
     private const val REJECT = "REJECT"
 
-    // ---- responses ----
-
     fun toRoles(dto: OutgoingRolesDto?): OutgoingRoles = OutgoingRoles(
         tu = dto?.tu ?: false,
         principal = dto?.principal ?: false,
@@ -121,8 +119,6 @@ object OutgoingLetterMapper {
         events = dto.events.orEmpty().filterNotNull().map(::toEvent).sortedBy { it.createdAt },
         can = toCan(dto.can),
     )
-
-    // ---- requests ----
 
     fun toReviewRequest(action: ReviewAction): OutgoingReviewRequest = when (action) {
         is ReviewAction.Forward -> OutgoingReviewRequest(FORWARD, optionalNote(action.note))

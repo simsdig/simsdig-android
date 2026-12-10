@@ -9,9 +9,6 @@ import kotlinx.coroutines.withContext
 /** The server's ceiling on one letter upload. */
 const val MAX_UPLOAD_BYTES: Int = DispositionImage.MAX_BYTES
 
-/** A request carries at most this many files, requirements and extras together. */
-const val MAX_LETTER_ATTACHMENTS = 10
-
 /** Larger than the upload ceiling on purpose: a photo is read whole, then shrunk to 2 MiB. */
 const val MAX_READ_BYTES: Long = 25L * 1024 * 1024
 

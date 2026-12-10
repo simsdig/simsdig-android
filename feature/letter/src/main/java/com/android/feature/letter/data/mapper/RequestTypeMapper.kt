@@ -31,8 +31,6 @@ object RequestTypeMapper {
     private const val START = "start"
     private const val END = "end"
 
-    // ---- type master ----
-
     fun toRequestTypes(response: LetterTypesResponse): List<RequestType> =
         response.result.orEmpty().mapNotNull { it?.let(::toRequestType) }
 
@@ -81,8 +79,6 @@ object RequestTypeMapper {
         )
     }
 
-    // ---- small blocks ----
-
     fun toAppointment(dto: LetterAppointmentDto?): Appointment? {
         val date = dto?.date?.takeIf { it.isNotBlank() } ?: return null
         return Appointment(
@@ -108,8 +104,6 @@ object RequestTypeMapper {
 
     fun toDto(hours: Hours?): LetterHoursDto? =
         hours?.let { LetterHoursDto(startTime = it.startTime, endTime = it.endTime) }
-
-    // ---- answers ----
 
     /** A blank text answer is left out, so an optional field the applicant skipped is not sent as "". */
     fun toJson(values: Map<String, RequestFieldValue>): JsonObject {

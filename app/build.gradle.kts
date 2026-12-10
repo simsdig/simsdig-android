@@ -43,8 +43,6 @@ android {
         applicationId = "com.simsdig.app"
         versionCode = appVersionCode
         versionName = appVersionName
-
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -186,10 +184,6 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
 
     testImplementation(libs.bundles.unit.test)
-    androidTestImplementation(libs.bundles.android.test)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.ui.test.junit4)
-    debugImplementation(libs.androidx.ui.test.manifest)
 
     implementation(libs.bundles.koin)
     implementation(libs.bundles.coil)

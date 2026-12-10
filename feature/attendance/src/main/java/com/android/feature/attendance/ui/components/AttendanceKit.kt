@@ -152,13 +152,6 @@ internal fun EvidenceThumbnail(model: Any, isPdf: Boolean, onClick: () -> Unit) 
 }
 
 @Composable
-internal fun TopBarTextAction(label: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, shape = RoundedCornerShape(BorderRadius.md)) {
-        Text(text = label, style = MaterialTheme.typography.titleSmall, color = Primary)
-    }
-}
-
-@Composable
 internal fun AttendanceCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit

@@ -5,10 +5,6 @@ plugins {
 android {
     namespace = "com.android.feature.auth"
 
-    defaultConfig {
-        consumerProguardFiles("consumer-rules.pro")
-    }
-
     flavorDimensions += "environment"
     productFlavors {
         create("development") {
@@ -31,16 +27,6 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
-    }
-
-    buildTypes {
-        release {
-            isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
-        }
     }
 }
 
