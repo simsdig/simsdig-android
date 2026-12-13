@@ -20,8 +20,9 @@ private val WIT: TimeZone = TimeZone.getTimeZone("Asia/Jayapura")
  * coverage next to the Compose tree that hid them. `LetterDetailFormatters.kt` is the same code
  * moved verbatim and marked `internal` — the `DirectoryDetailSections.kt` precedent.
  *
- * Every attempt in all three date functions sets `isLenient = false`, so an impossible date is
- * refused rather than rolled forward. In `formatDate` and `formatTime` the trailing `Z` in the two
+ * Every attempt in all three date functions is strict (`isLenient = false` in `formatDate` and
+ * `formatTime`, a strict java.time parser in `formatTimestamp`), so an impossible date is refused
+ * rather than rolled forward. In `formatDate` and `formatTime` the trailing `Z` in the two
  * ISO patterns is a **literal**, with no zone set anywhere, so the wall clock of a period date is the
  * wall clock on the screen. `formatTimestamp` is the exception since SG-702: a Riwayat Status entry
  * is a moment, so its `Z` is UTC and the screen shows the phone's clock. The zone is pinned below,
@@ -128,14 +129,43 @@ class LetterDetailFormattersTest {
     }
 
     @Test
+    fun `a timestamp keeps its zone whatever its fraction of a second`() {
+        // SimpleDateFormat's SSS refused six digits and fell back to a pattern with no zone, so a
+        // server sending microseconds would have shown the UTC 09:54 again.
+        listOf(
+            "2026-12-07T09:54:00.5Z",
+            "2026-12-07T09:54:00.000000Z",
+            "2026-12-07T09:54:00.123456Z",
+            "2026-12-07T09:54:00.123456789Z",
+            "2026-12-07T17:54:00.123456+08:00",
+        ).forEach { input ->
+            assertEquals(input, "7 Des, 17:54", formatTimestamp(input))
+        }
+    }
+
+    @Test
+    fun `an offset written without a colon is still read as a zone`() {
+        assertEquals("7 Des, 17:54", formatTimestamp("2026-12-07T17:54:00+0800"))
+        assertEquals("7 Des, 17:54", formatTimestamp("2026-12-07T16:54:00.000+0700"))
+    }
+
+    @Test
     fun `a timestamp with no zone keeps the wall clock in the string`() {
         // Nothing says which zone these are in, so there is nothing to convert.
         listOf(
             "2026-08-27T08:30:00",
+            "2026-08-27T08:30:00.000",
             "2026-08-27 08:30:00",
         ).forEach { input ->
             assertEquals(input, "27 Agu, 08:30", formatTimestamp(input))
         }
+    }
+
+    @Test
+    fun `a timestamp with something after its zone is handed back unchanged`() {
+        // The whole string has to be a timestamp, so a stray suffix is not quietly dropped.
+        assertEquals("2026-12-07T09:54:00Z[UTC]x", formatTimestamp("2026-12-07T09:54:00Z[UTC]x"))
+        assertEquals("2026-12-07T09:54:00 WITA", formatTimestamp("2026-12-07T09:54:00 WITA"))
     }
 
     @Test
