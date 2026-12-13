@@ -7,8 +7,10 @@ import java.time.format.DateTimeFormatter
 import java.text.SimpleDateFormat
 import java.util.Locale
 
-// Not DateUtils: the trailing `Z` is a literal and no zone is set, so the wall clock never shifts.
-// LetterReviseViewModel relies on the same convention to round-trip dates.
+// Not DateUtils: in formatDate and formatTime the trailing `Z` is a literal and no zone is set, so
+// the wall clock of a period date never shifts. LetterReviseViewModel relies on the same convention
+// to round-trip dates. formatTimestamp is the exception: a history entry is a moment, so its `Z` is
+// read as UTC and shown on the phone's clock.
 
 internal fun mapLetterType(type: String?): LetterType = LetterType.fromApiKey(type)
 
@@ -46,12 +48,14 @@ internal fun formatDate(dateString: String?): String {
 }
 
 // Blank is "" (not "-"): the timeline hides the line.
+// `XXX` reads the server's `Z` (or an offset) as a zone, so a history entry made at 17:54 WITA, sent
+// as 09:54Z, shows as 17:54. A string with no zone has nothing to convert and keeps its wall clock.
 internal fun formatTimestamp(timestamp: String?): String {
     if (timestamp.isNullOrBlank()) return ""
 
     val inputFormats = listOf(
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", INDONESIA_LOCALE),
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", INDONESIA_LOCALE),
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", INDONESIA_LOCALE),
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", INDONESIA_LOCALE),
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", INDONESIA_LOCALE)
     )

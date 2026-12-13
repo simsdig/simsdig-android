@@ -24,6 +24,7 @@ Version Name : 2.10.0
 - SG-699 The unit tests read JSON with the current org.json release instead of the 2023 one that dependency scans flag for CVE-2026-59171; nothing on the phone changes
 - SG-698 The app's network requests run on the current Retrofit and Gson libraries, which no longer ask for an OkHttp version that stopped receiving fixes in 2021; nothing on the phone changes
 - SG-700 The app drops the code, icons and template files that nothing used; nothing on the phone changes
+- SG-702 Riwayat Status in Detail Surat shows each entry at the phone's own time, for example 17:54 in WITA instead of 09:54, and an entry made between midnight and 07:59 WITA no longer shows the previous day
 
 ========================================================
 
