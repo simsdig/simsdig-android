@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class DispositionImageTest {
+class ImageCompressorTest {
 
     @Test
     fun `the first quality that fits is the one kept`() {
@@ -44,6 +44,6 @@ class DispositionImageTest {
 
     @Test
     fun `the ceiling is 2 MiB`() {
-        assertEquals(2 * 1024 * 1024, DispositionImage.MAX_BYTES)
+        assertEquals(2 * 1024 * 1024, ImageCompressor.MAX_BYTES)
     }
 }

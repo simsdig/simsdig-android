@@ -6,7 +6,7 @@ import com.android.feature.letter.data.remote.dto.LettersResponse
 import com.android.feature.letter.data.remote.dto.disposition.DispositionEnvelope
 import com.android.feature.letter.data.remote.dto.outgoing.OutgoingLetterDto
 import com.android.feature.letter.data.remote.dto.outgoing.OutgoingRolesDto
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.outgoing.DecisionAction
 import com.android.feature.letter.domain.model.outgoing.OutgoingCan
 import com.android.feature.letter.domain.model.outgoing.OutgoingEvent
@@ -242,12 +242,12 @@ class FakeOutgoingLetterRepository : OutgoingLetterRepository {
     var reviewAnswer: () -> Resource<OutgoingLetterDetail?> = { Resource.Success(outgoingDetail()) }
     var decideAnswer: () -> Resource<OutgoingLetterDetail?> = { Resource.Success(outgoingDetail()) }
     var rolesAnswer: () -> Resource<OutgoingRoles> = { Resource.Success(outgoingRoles()) }
-    var tasksAnswer: (OutgoingLetterStatus, Int) -> Resource<DispositionPage<OutgoingLetterListItem>> =
-        { _, page -> Resource.Success(DispositionPage(emptyList(), page, 0, false)) }
+    var tasksAnswer: (OutgoingLetterStatus, Int) -> Resource<LetterPage<OutgoingLetterListItem>> =
+        { _, page -> Resource.Success(LetterPage(emptyList(), page, 0, false)) }
     val taskCalls = mutableListOf<Pair<OutgoingLetterStatus, Int>>()
 
-    var sharedAnswer: (Int) -> Resource<DispositionPage<SharedDocument>> =
-        { page -> Resource.Success(DispositionPage(emptyList(), page, 0, false)) }
+    var sharedAnswer: (Int) -> Resource<LetterPage<SharedDocument>> =
+        { page -> Resource.Success(LetterPage(emptyList(), page, 0, false)) }
     val sharedCalls = mutableListOf<Int>()
 
     /** When set, a shared read waits for it after reading its answer. */
@@ -255,14 +255,14 @@ class FakeOutgoingLetterRepository : OutgoingLetterRepository {
 
     override suspend fun getRoles() = rolesAnswer()
 
-    override suspend fun getSharedLetters(page: Int): Resource<DispositionPage<SharedDocument>> {
+    override suspend fun getSharedLetters(page: Int): Resource<LetterPage<SharedDocument>> {
         sharedCalls += page
         val answer = sharedAnswer(page)
         sharedGate?.await()
         return answer
     }
 
-    override suspend fun getTasks(status: OutgoingLetterStatus, page: Int): Resource<DispositionPage<OutgoingLetterListItem>> {
+    override suspend fun getTasks(status: OutgoingLetterStatus, page: Int): Resource<LetterPage<OutgoingLetterListItem>> {
         taskCalls += status to page
         return tasksAnswer(status, page)
     }

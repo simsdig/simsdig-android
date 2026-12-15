@@ -35,7 +35,7 @@ import com.android.feature.letter.domain.model.LetterRequestCan
 import com.android.feature.letter.domain.model.ListRecipients
 import com.android.feature.letter.domain.model.RequestDecision
 import com.android.feature.letter.domain.model.UserInfo
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.request.ApprovalStatus
 import com.android.feature.letter.domain.model.request.Fulfillment
 import com.android.feature.letter.domain.model.request.HistoryKind
@@ -102,14 +102,14 @@ object LetterMapper {
         )
     }
 
-    fun toApprovalsPage(response: LettersResponse, requestedPage: Int): DispositionPage<Letter> {
+    fun toApprovalsPage(response: LettersResponse, requestedPage: Int): LetterPage<Letter> {
         val items = toDomainList(response)
         val meta = response.meta
         val page = meta?.page ?: requestedPage
         val limit = meta?.limit
         val total = meta?.total ?: ((page - 1) * (limit ?: items.size) + items.size)
         val hasMore = meta?.total != null && limit != null && page * limit < total
-        return DispositionPage(items = items, page = page, total = total, hasMore = hasMore)
+        return LetterPage(items = items, page = page, total = total, hasMore = hasMore)
     }
 
     fun toRequestTypes(response: LetterTypesResponse): List<RequestType> =

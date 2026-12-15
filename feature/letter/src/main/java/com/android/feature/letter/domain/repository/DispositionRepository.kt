@@ -5,7 +5,7 @@ import com.android.feature.letter.domain.model.disposition.CloseDisposition
 import com.android.feature.letter.domain.model.disposition.Disposition
 import com.android.feature.letter.domain.model.disposition.DispositionListItem
 import com.android.feature.letter.domain.model.disposition.DispositionListView
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.disposition.DispositionRecipient
 import com.android.feature.letter.domain.model.disposition.DispositionRoles
 import com.android.feature.letter.domain.model.disposition.DispositionView
@@ -23,9 +23,9 @@ interface DispositionRepository {
         view: DispositionListView,
         overdueOnly: Boolean = false,
         page: Int = 1,
-    ): Resource<DispositionPage<DispositionListItem>>
+    ): Resource<LetterPage<DispositionListItem>>
 
-    suspend fun getPendingLetters(page: Int = 1): Resource<DispositionPage<IncomingLetter>>
+    suspend fun getPendingLetters(page: Int = 1): Resource<LetterPage<IncomingLetter>>
 
     suspend fun getIncomingLetter(incomingLetterId: String): Resource<IncomingLetter>
 

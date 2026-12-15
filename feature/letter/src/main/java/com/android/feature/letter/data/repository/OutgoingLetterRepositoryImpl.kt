@@ -7,7 +7,7 @@ import com.android.feature.letter.data.mapper.DispositionMapper
 import com.android.feature.letter.data.mapper.OutgoingLetterMapper
 import com.android.feature.letter.data.remote.OutgoingLetterApiService
 import com.android.feature.letter.data.remote.dto.disposition.DispositionEnvelope
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.outgoing.DecisionAction
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterDetail
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterListItem
@@ -33,11 +33,11 @@ class OutgoingLetterRepositoryImpl(
     override suspend fun getTasks(
         status: OutgoingLetterStatus,
         page: Int,
-    ): Resource<DispositionPage<OutgoingLetterListItem>> = execute(
+    ): Resource<LetterPage<OutgoingLetterListItem>> = execute(
         call = { apiService.getOutgoingLetters(view = VIEW_TASKS, status = status.name, page = page) },
     ) { DispositionMapper.toPage(it, page, OutgoingLetterMapper::toNavigableListItem) }
 
-    override suspend fun getSharedLetters(page: Int): Resource<DispositionPage<SharedDocument>> = execute(
+    override suspend fun getSharedLetters(page: Int): Resource<LetterPage<SharedDocument>> = execute(
         call = { apiService.getOutgoingLetters(view = VIEW_SHARED, page = page) },
     ) { DispositionMapper.toPage(it, page, OutgoingLetterMapper::toSharedDocument) }
 

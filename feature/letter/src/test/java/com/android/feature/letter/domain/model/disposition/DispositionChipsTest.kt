@@ -1,12 +1,14 @@
 package com.android.feature.letter.domain.model.disposition
 
+import com.android.feature.letter.domain.model.ChipTone
+import com.android.feature.letter.domain.model.StatusChip
 import com.android.feature.letter.domain.model.disposition.DeadlineState.MET
 import com.android.feature.letter.domain.model.disposition.DeadlineState.ON_TRACK
 import com.android.feature.letter.domain.model.disposition.DeadlineState.OVERDUE
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class DispositionStatusChipTest {
+class DispositionChipsTest {
 
     private fun chip(
         status: DispositionStatus,
@@ -14,13 +16,13 @@ class DispositionStatusChipTest {
         deadline: DeadlineState = ON_TRACK,
         reply: OutgoingLetterStatus? = null,
         forwarded: Boolean = false,
-    ) = DispositionStatusChip.of(status, result, deadline, reply, forwarded)
+    ) = dispositionChip(status, result, deadline, reply, forwarded)
 
     @Test
     fun `open reads Didisposisi and an overdue one reads Lewat batas waktu`() {
-        assertEquals(DispositionStatusChip("Didisposisi", ChipTone.INFO), chip(DispositionStatus.OPEN))
+        assertEquals(StatusChip("Didisposisi", ChipTone.INFO), chip(DispositionStatus.OPEN))
         assertEquals(
-            DispositionStatusChip("Lewat batas waktu", ChipTone.ERROR),
+            StatusChip("Lewat batas waktu", ChipTone.ERROR),
             chip(DispositionStatus.OPEN, deadline = OVERDUE),
         )
     }
@@ -40,7 +42,7 @@ class DispositionStatusChipTest {
             OutgoingLetterStatus.RETURNED_BY_PRINCIPAL,
         ).forEach {
             assertEquals(
-                DispositionStatusChip("Menunggu surat balasan", ChipTone.WARNING),
+                StatusChip("Menunggu surat balasan", ChipTone.WARNING),
                 chip(DispositionStatus.AWAITING_REPLY, reply = it),
             )
         }
@@ -66,10 +68,10 @@ class DispositionStatusChipTest {
     @Test
     fun `closed carries the result when there is one`() {
         assertEquals(
-            DispositionStatusChip("Tertutup · Dibalas", ChipTone.SUCCESS),
+            StatusChip("Tertutup · Dibalas", ChipTone.SUCCESS),
             chip(DispositionStatus.CLOSED, DispositionResult.REPLIED, MET),
         )
-        assertEquals(DispositionStatusChip("Tertutup", ChipTone.SUCCESS), chip(DispositionStatus.CLOSED))
+        assertEquals(StatusChip("Tertutup", ChipTone.SUCCESS), chip(DispositionStatus.CLOSED))
     }
 
     @Test
@@ -85,7 +87,7 @@ class DispositionStatusChipTest {
             draftByHolder = false, pointsSentAt = null, closedAt = null, createdAt = "", updatedAt = "",
             letter = IncomingLetter("l", null, "", "", null, "", "", Nature.ORDINARY, "", ""),
         )
-        assertEquals("Menunggu surat balasan", DispositionStatusChip.of(item).label)
+        assertEquals("Menunggu surat balasan", dispositionChip(item).label)
     }
 
     @Test
@@ -100,6 +102,6 @@ class DispositionStatusChipTest {
             item, null, null, null, null, emptyList(), null, emptyList(), null, emptyList(), emptyList(),
             ReplyLetter("r", OutgoingLetterStatus.AWAITING_APPROVAL),
         )
-        assertEquals("Menunggu persetujuan", DispositionStatusChip.of(detail).label)
+        assertEquals("Menunggu persetujuan", dispositionChip(detail).label)
     }
 }

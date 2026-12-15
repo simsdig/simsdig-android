@@ -12,10 +12,10 @@ import java.io.ByteArrayOutputStream
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/** Brings a picked or scanned image under the 2 MiB `/presigned` ceiling for `DISPOSITION` uploads. */
-internal object DispositionImage {
+/** Brings a picked or scanned image under the 2 MiB `/presigned` upload ceiling. */
+internal object ImageCompressor {
 
-    private const val TAG = "DispositionImage"
+    private const val TAG = "ImageCompressor"
 
     const val MAX_BYTES = 2 * 1024 * 1024
 

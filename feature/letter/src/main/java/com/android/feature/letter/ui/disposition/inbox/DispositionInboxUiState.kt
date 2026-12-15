@@ -2,11 +2,12 @@ package com.android.feature.letter.ui.disposition.inbox
 
 import com.android.feature.letter.domain.model.Letter
 import com.android.feature.letter.domain.model.LetterType
-import com.android.feature.letter.domain.model.disposition.ChipTone
+import com.android.feature.letter.domain.model.ChipTone
 import com.android.feature.letter.domain.model.disposition.DispositionListItem
 import com.android.feature.letter.domain.model.disposition.DispositionListView
 import com.android.feature.letter.domain.model.disposition.DispositionRoles
-import com.android.feature.letter.domain.model.disposition.DispositionStatusChip
+import com.android.feature.letter.domain.model.StatusChip
+import com.android.feature.letter.domain.model.disposition.dispositionChip
 import com.android.feature.letter.domain.model.disposition.IncomingLetter
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterListItem
 import com.android.feature.letter.domain.model.outgoing.OutgoingRoles
@@ -41,7 +42,7 @@ data class InboxRow(
     val holder: String? = null,
     val received: String? = null,
     val nature: String? = null,
-    val chip: DispositionStatusChip? = null,
+    val chip: StatusChip? = null,
     /** Secondary lines of an outgoing draft or a request (recipient, type, author, applicant, date). */
     val details: List<String> = emptyList(),
     val style: InboxRowStyle = InboxRowStyle.DISPOSITION,
@@ -113,7 +114,7 @@ internal fun DispositionListItem.toRow(): InboxRow = InboxRow(
     instruction = instruction.label,
     deadline = DispositionFormat.deadline(deadline),
     holder = holder?.name,
-    chip = DispositionStatusChip.of(this),
+    chip = dispositionChip(this),
 )
 
 internal fun IncomingLetter.toPendingRow(): InboxRow = InboxRow(
@@ -137,7 +138,7 @@ internal fun OutgoingLetterListItem.toRow(): InboxRow = InboxRow(
         createdBy?.let { "Dibuat oleh ${it.name}" },
         "Diperbarui ${DispositionFormat.day(updatedAt)}",
     ),
-    chip = DispositionStatusChip(status.label, if (status.isReturned) ChipTone.WARNING else ChipTone.INFO),
+    chip = StatusChip(status.label, if (status.isReturned) ChipTone.WARNING else ChipTone.INFO),
     style = InboxRowStyle.OUTGOING,
     typeName = letterTypeName.takeIf { it.isNotBlank() },
     author = createdBy?.name,

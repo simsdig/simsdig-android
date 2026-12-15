@@ -33,10 +33,10 @@ import com.android.core.designsystem.components.preview.FilePreviewDialog
 import com.android.core.designsystem.components.preview.rememberDownloadFile
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.core.designsystem.components.toast.ToastType
-import com.android.feature.letter.domain.model.disposition.ChipTone
-import com.android.feature.letter.domain.model.disposition.DispositionStatusChip
+import com.android.feature.letter.domain.model.ChipTone
+import com.android.feature.letter.domain.model.StatusChip
 import com.android.feature.letter.domain.model.request.LetterValidity
-import com.android.feature.letter.ui.disposition.components.DispositionChip
+import com.android.feature.letter.ui.components.ToneChip
 import com.android.feature.letter.util.downloadFile
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
@@ -46,7 +46,7 @@ const val INVALID_CHIP_LABEL = "Tidak berlaku"
 /** The "Tidak berlaku" chip; the error tone is the only thing that says the letter no longer holds. */
 @Composable
 fun InvalidLetterChip(modifier: Modifier = Modifier) {
-    DispositionChip(DispositionStatusChip(INVALID_CHIP_LABEL, ChipTone.ERROR), modifier)
+    ToneChip(StatusChip(INVALID_CHIP_LABEL, ChipTone.ERROR), modifier)
 }
 
 /**

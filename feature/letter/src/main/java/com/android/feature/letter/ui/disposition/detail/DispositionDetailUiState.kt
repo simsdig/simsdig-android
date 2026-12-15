@@ -5,7 +5,8 @@ import com.android.feature.letter.domain.model.disposition.Disposition
 import com.android.feature.letter.domain.model.disposition.DispositionEvent
 import com.android.feature.letter.domain.model.disposition.DispositionResult
 import com.android.feature.letter.domain.model.disposition.DispositionStatus
-import com.android.feature.letter.domain.model.disposition.DispositionStatusChip
+import com.android.feature.letter.domain.model.StatusChip
+import com.android.feature.letter.domain.model.disposition.dispositionChip
 import com.android.feature.letter.domain.model.disposition.DispositionView
 import com.android.feature.letter.domain.model.disposition.IncomingLetter
 
@@ -26,7 +27,7 @@ data class DispositionDetailUiState(
 
     val can: DispositionCan? get() = view?.can
 
-    val chip: DispositionStatusChip? get() = disposition?.let { DispositionStatusChip.of(it) }
+    val chip: StatusChip? get() = disposition?.let { dispositionChip(it) }
 
     val showNotDisposed: Boolean get() = view != null && disposition == null && can?.dispose != true
 

@@ -123,13 +123,6 @@ data class DispositionView(
     val defaultDeadlines: Map<Nature, String>?,
 )
 
-data class DispositionPage<T>(
-    val items: List<T>,
-    val page: Int,
-    val total: Int,
-    val hasMore: Boolean,
-)
-
 sealed class DispositionRecipient {
     data class Person(val userId: String) : DispositionRecipient()
     data class Position(val positionId: String) : DispositionRecipient()

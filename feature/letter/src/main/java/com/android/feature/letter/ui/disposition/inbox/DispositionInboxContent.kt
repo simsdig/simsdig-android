@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.LocalAppColors
 import com.android.feature.letter.ui.components.LetterCardShimmer
-import com.android.feature.letter.ui.disposition.components.DispositionChip
+import com.android.feature.letter.ui.components.ToneChip
 import com.android.feature.letter.ui.disposition.components.DispositionEmptyState
 import com.android.feature.letter.ui.disposition.components.DispositionErrorState
 import com.android.feature.letter.ui.disposition.components.DispositionTopBar
@@ -205,7 +205,7 @@ private fun DispositionRowContent(row: InboxRow, showHolder: Boolean) {
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RowTitle(row.subject, Modifier.weight(1f))
-            row.chip?.let { DispositionChip(it) }
+            row.chip?.let { ToneChip(it) }
         }
         Meta(row.sender)
         row.letterNumber?.let { Meta("No. $it") }
@@ -223,7 +223,7 @@ private fun OutgoingRowContent(row: InboxRow) {
     Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // The status sits on its own line with the date, so a long subject keeps the card's full width.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            row.chip?.let { DispositionChip(it) }
+            row.chip?.let { ToneChip(it) }
             Spacer(Modifier.weight(1f))
             row.dateLabel?.let {
                 Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)

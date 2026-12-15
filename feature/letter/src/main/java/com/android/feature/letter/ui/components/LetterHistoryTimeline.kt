@@ -45,7 +45,7 @@ import com.android.feature.letter.ui.detail.appointmentTimeRange
 import com.android.feature.letter.ui.detail.formatAppointmentDate
 import com.android.feature.letter.ui.detail.historyLabel
 import com.android.feature.letter.ui.detail.historyNoteOf
-import com.android.feature.letter.ui.disposition.components.chipColors
+import com.android.feature.letter.ui.components.chipColors
 
 @Composable
 fun LetterHistoryTimeline(

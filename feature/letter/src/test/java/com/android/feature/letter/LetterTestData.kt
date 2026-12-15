@@ -33,7 +33,7 @@ import com.android.feature.letter.domain.model.LetterDetail
 import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
 import com.android.feature.letter.domain.model.RequestDecision
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.request.Appointment
 import com.android.feature.letter.domain.model.request.ApprovalStatus
 import com.android.feature.letter.domain.model.request.Fulfillment
@@ -339,8 +339,8 @@ class FakeLetterRepository : LetterRepository {
     var deleteAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
     val approvalCalls = mutableListOf<Int>()
     val decisions = mutableListOf<Pair<String, RequestDecision>>()
-    var approvalsAnswer: () -> Resource<DispositionPage<Letter>> =
-        { Resource.Success(DispositionPage(emptyList(), 1, 0, false)) }
+    var approvalsAnswer: () -> Resource<LetterPage<Letter>> =
+        { Resource.Success(LetterPage(emptyList(), 1, 0, false)) }
     var decideAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
 
     /**
@@ -388,7 +388,7 @@ class FakeLetterRepository : LetterRepository {
         return deleteAnswer()
     }
 
-    override suspend fun getApprovals(page: Int): Resource<DispositionPage<Letter>> {
+    override suspend fun getApprovals(page: Int): Resource<LetterPage<Letter>> {
         approvalCalls += page
         return approvalsAnswer()
     }

@@ -17,8 +17,6 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
-internal const val DISPOSITION_PAGE_LIMIT = 20
-
 interface DispositionApiService {
 
     @GET("api/incoming-letters/{incomingLetterId}")
@@ -42,13 +40,13 @@ interface DispositionApiService {
         @Query("view") view: String,
         @Query("overdue") overdue: Boolean? = null,
         @Query("page") page: Int = 1,
-        @Query("limit") limit: Int = DISPOSITION_PAGE_LIMIT
+        @Query("limit") limit: Int = LETTER_PAGE_LIMIT
     ): Response<DispositionEnvelope<List<DispositionDto?>>>
 
     @GET("api/dispositions/pending-letters")
     suspend fun getPendingLetters(
         @Query("page") page: Int = 1,
-        @Query("limit") limit: Int = DISPOSITION_PAGE_LIMIT
+        @Query("limit") limit: Int = LETTER_PAGE_LIMIT
     ): Response<DispositionEnvelope<List<IncomingLetterDto?>>>
 
     @GET("api/dispositions/roles")

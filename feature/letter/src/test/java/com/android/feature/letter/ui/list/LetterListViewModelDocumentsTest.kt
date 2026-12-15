@@ -7,7 +7,7 @@ import com.android.core.common.session.SyncSessionUseCase
 import com.android.core.common.user.UserRepository
 import com.android.feature.letter.FakeLetterRepository
 import com.android.feature.letter.FakeOutgoingLetterRepository
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.outgoing.SharedDocument
 import com.android.feature.letter.domain.model.request.Fulfillment
 import com.android.feature.letter.domain.model.request.LetterValidity
@@ -74,7 +74,7 @@ class LetterListViewModelDocumentsTest {
     )
 
     private fun page(items: List<SharedDocument>, page: Int = 1, hasMore: Boolean = false) =
-        Resource.Success(DispositionPage(items, page, items.size, hasMore))
+        Resource.Success(LetterPage(items, page, items.size, hasMore))
 
     private fun ownDone(id: String, updatedAt: String) = letter(
         id = id, subject = "Ket. Aktif $id", status = "APPROVED", updatedAt = updatedAt,

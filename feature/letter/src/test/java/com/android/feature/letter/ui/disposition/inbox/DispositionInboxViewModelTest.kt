@@ -13,7 +13,7 @@ import com.android.feature.letter.outgoingItem
 import com.android.feature.letter.outgoingRoles
 import com.android.feature.letter.dispositionItem
 import com.android.feature.letter.domain.model.disposition.DispositionListView
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.usecase.disposition.GetDispositionRolesUseCase
 import com.android.feature.letter.domain.usecase.disposition.GetDispositionsUseCase
 import com.android.feature.letter.domain.usecase.disposition.GetPendingLettersUseCase
@@ -60,7 +60,7 @@ class DispositionInboxViewModelTest {
     )
 
     private fun page(vararg ids: String, number: Int = 1, hasMore: Boolean = false) = Resource.Success(
-        DispositionPage(ids.map { dispositionItem(id = "d-$it", letterId = "il-$it") }, number, 40, hasMore),
+        LetterPage(ids.map { dispositionItem(id = "d-$it", letterId = "il-$it") }, number, 40, hasMore),
     )
 
     @Test
@@ -211,7 +211,7 @@ class DispositionInboxViewModelTest {
     @Test
     fun `Menunggu Disposisi lists pending letters and Pantauan filters by overdue`() = runTest(dispatcher) {
         repository.rolesAnswer = { Resource.Success(roles(principal = true, watch = true)) }
-        repository.pendingAnswer = { Resource.Success(DispositionPage(listOf(incomingLetter(id = "il-9")), 1, 1, false)) }
+        repository.pendingAnswer = { Resource.Success(LetterPage(listOf(incomingLetter(id = "il-9")), 1, 1, false)) }
         val vm = viewModel()
         advanceUntilIdle()
 
@@ -257,7 +257,7 @@ class DispositionInboxViewModelTest {
     // ---- SG-497: draft and request tabs ----
 
     private fun approvals(total: Int, vararg ids: String, number: Int = 1, hasMore: Boolean = false) = Resource.Success(
-        DispositionPage(ids.map { letter(id = it, subject = "Pengajuan $it").copy(applicantName = "Fauzan", typeName = "Berkelakuan Baik") }, number, total, hasMore),
+        LetterPage(ids.map { letter(id = it, subject = "Pengajuan $it").copy(applicantName = "Fauzan", typeName = "Berkelakuan Baik") }, number, total, hasMore),
     )
 
     @Test
@@ -281,7 +281,7 @@ class DispositionInboxViewModelTest {
     @Test
     fun `the principal sees Persetujuan Draf and Pengajuan even when the probe is empty`() = runTest(dispatcher) {
         outgoing.rolesAnswer = { Resource.Success(outgoingRoles(principal = true)) }
-        letters.approvalsAnswer = { Resource.Success(DispositionPage(emptyList(), 1, 0, false)) }
+        letters.approvalsAnswer = { Resource.Success(LetterPage(emptyList(), 1, 0, false)) }
         repository.rolesAnswer = { Resource.Success(roles(principal = true)) }
         val vm = viewModel()
         advanceUntilIdle()
@@ -297,7 +297,7 @@ class DispositionInboxViewModelTest {
         letters.approvalsAnswer = { approvals(1, "r-1") }
         assertTrue(InboxTab.REQUESTS in viewModel().also { advanceUntilIdle() }.uiState.value.tabs)
 
-        letters.approvalsAnswer = { Resource.Success(DispositionPage(emptyList(), 1, 0, false)) }
+        letters.approvalsAnswer = { Resource.Success(LetterPage(emptyList(), 1, 0, false)) }
         assertFalse(InboxTab.REQUESTS in viewModel().also { advanceUntilIdle() }.uiState.value.tabs)
     }
 
@@ -308,7 +308,7 @@ class DispositionInboxViewModelTest {
         advanceUntilIdle()
         assertTrue(vm.uiState.value.requestsVisible)
 
-        letters.approvalsAnswer = { Resource.Success(DispositionPage(emptyList(), 1, 0, false)) }
+        letters.approvalsAnswer = { Resource.Success(LetterPage(emptyList(), 1, 0, false)) }
         vm.loadRoles()
         advanceUntilIdle()
 
@@ -334,7 +334,7 @@ class DispositionInboxViewModelTest {
     @Test
     fun `Pemeriksaan Draf lists the drafts awaiting review as outgoing rows`() = runTest(dispatcher) {
         outgoing.rolesAnswer = { Resource.Success(outgoingRoles(coordinator = true)) }
-        outgoing.tasksAnswer = { _, p -> Resource.Success(DispositionPage(listOf(outgoingItem(id = "ol-7", subject = "Undangan")), p, 1, false)) }
+        outgoing.tasksAnswer = { _, p -> Resource.Success(LetterPage(listOf(outgoingItem(id = "ol-7", subject = "Undangan")), p, 1, false)) }
         val vm = viewModel()
         advanceUntilIdle()
 

@@ -18,7 +18,7 @@ import com.android.feature.letter.navigation.LetterRoutes
 import com.android.feature.letter.ui.disposition.components.RecipientPickerController
 import com.android.feature.letter.ui.upload.LetterFileUploader
 import com.android.feature.letter.ui.upload.LetterUploadResult
-import com.android.feature.letter.util.DispositionImage
+import com.android.feature.letter.util.ImageCompressor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -47,7 +47,7 @@ class DispositionCloseViewModel(
     uploadOkHttpClient: OkHttpClient,
     private val workDispatcher: CoroutineDispatcher = Dispatchers.IO,
     // Android's bitmap codecs are out of reach on the JVM, so the tests swap this one.
-    private val compressImage: (ByteArray) -> ByteArray? = DispositionImage::compress,
+    private val compressImage: (ByteArray) -> ByteArray? = ImageCompressor::compress,
 ) : ViewModel() {
 
     private val incomingLetterId: String = savedStateHandle[LetterRoutes.INCOMING_LETTER_ID_ARG] ?: ""
@@ -147,7 +147,7 @@ class DispositionCloseViewModel(
         val mime = read.mimeType.orEmpty()
         when {
             mime == PDF_MIME -> {
-                if (read.bytes.size > DispositionImage.MAX_BYTES) return toast(PROOF_PDF_TOO_LARGE)
+                if (read.bytes.size > ImageCompressor.MAX_BYTES) return toast(PROOF_PDF_TOO_LARGE)
                 startUpload(read.bytes, read.name ?: "bukti.pdf", PDF_MIME, DispositionFileType.DOCUMENT, compress = false)
             }
             mime in IMAGE_MIMES -> startUpload(
@@ -155,7 +155,7 @@ class DispositionCloseViewModel(
                 read.name ?: "bukti.jpg",
                 if (mime == "image/png") "image/png" else "image/jpeg",
                 DispositionFileType.PHOTO,
-                compress = read.bytes.size > DispositionImage.MAX_BYTES,
+                compress = read.bytes.size > ImageCompressor.MAX_BYTES,
             )
             else -> toast("Format file tidak didukung.")
         }

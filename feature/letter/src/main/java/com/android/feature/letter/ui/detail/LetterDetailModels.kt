@@ -9,7 +9,7 @@ import com.android.feature.letter.domain.model.request.HistoryKind
 import com.android.feature.letter.domain.model.request.RequestStage
 import com.android.feature.letter.domain.model.request.isRequestFlow
 import com.android.feature.letter.domain.model.request.RevisionItem
-import com.android.feature.letter.ui.outgoing.components.StepState
+import com.android.feature.letter.ui.components.StepState
 
 const val DEFAULT_ATTACHMENT_LABEL = "Lampiran"
 const val INVALID_LETTER_NOTE = "Surat ini tidak berlaku lagi karena status murid sudah berubah."

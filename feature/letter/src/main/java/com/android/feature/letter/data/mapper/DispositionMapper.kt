@@ -24,7 +24,7 @@ import com.android.feature.letter.domain.model.disposition.DispositionEvent
 import com.android.feature.letter.domain.model.disposition.DispositionFile
 import com.android.feature.letter.domain.model.disposition.DispositionFileType
 import com.android.feature.letter.domain.model.disposition.DispositionListItem
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.disposition.DispositionRecipient
 import com.android.feature.letter.domain.model.disposition.DispositionResult
 import com.android.feature.letter.domain.model.disposition.DispositionRoles
@@ -174,7 +174,7 @@ object DispositionMapper {
         envelope: DispositionEnvelope<List<D?>>,
         requestedPage: Int,
         map: (D) -> T?,
-    ): DispositionPage<T> {
+    ): LetterPage<T> {
         val items = envelope.result.orEmpty().filterNotNull().mapNotNull(map)
         val page = envelope.meta?.page ?: requestedPage
         val limit = envelope.meta?.limit
@@ -185,7 +185,7 @@ object DispositionMapper {
         } else {
             false
         }
-        return DispositionPage(items = items, page = page, total = total, hasMore = hasMore)
+        return LetterPage(items = items, page = page, total = total, hasMore = hasMore)
     }
 
     fun toRecipientDto(recipient: DispositionRecipient): DispositionRecipientDto = when (recipient) {

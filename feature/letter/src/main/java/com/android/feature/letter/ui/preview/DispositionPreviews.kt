@@ -50,8 +50,8 @@ import com.android.feature.letter.ui.disposition.inbox.InboxRow
 import com.android.feature.letter.ui.disposition.inbox.InboxTab
 import com.android.feature.letter.ui.disposition.inbox.InboxTabState
 import com.android.feature.letter.ui.disposition.inbox.InboxTarget
-import com.android.feature.letter.domain.model.disposition.DispositionStatusChip
-import com.android.feature.letter.domain.model.disposition.ChipTone
+import com.android.feature.letter.domain.model.StatusChip
+import com.android.feature.letter.domain.model.ChipTone
 
 @Preview(name = "Light", widthDp = 412, heightDp = 915, showBackground = true)
 @Preview(
@@ -133,12 +133,12 @@ private val rows = listOf(
     InboxRow(
         target = InboxTarget.Disposition("il-1"), letterId = "il-1", subject = "Undangan rapat koordinasi kurikulum", sender = "Dinas Pendidikan",
         letterNumber = "012/SM/2026", instruction = "Tindak lanjuti", deadline = "Batas 27 Nov 2026",
-        holder = "Pak Budi", chip = DispositionStatusChip("Didisposisi", ChipTone.INFO),
+        holder = "Pak Budi", chip = StatusChip("Didisposisi", ChipTone.INFO),
     ),
     InboxRow(
         target = InboxTarget.Disposition("il-2"), letterId = "il-2", subject = "Permohonan peminjaman aula", sender = "SMK Mitra",
         letterNumber = null, instruction = "Siapkan balasan", deadline = "Batas 24 Nov 2026",
-        holder = "Bu Ratna", chip = DispositionStatusChip("Lewat batas waktu", ChipTone.ERROR),
+        holder = "Bu Ratna", chip = StatusChip("Lewat batas waktu", ChipTone.ERROR),
     ),
 )
 

@@ -1,7 +1,7 @@
 package com.android.feature.letter.domain.repository
 
 import com.android.core.common.Resource
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.outgoing.DecisionAction
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterDetail
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterListItem
@@ -18,10 +18,10 @@ interface OutgoingLetterRepository {
     suspend fun getTasks(
         status: OutgoingLetterStatus,
         page: Int = 1,
-    ): Resource<DispositionPage<OutgoingLetterListItem>>
+    ): Resource<LetterPage<OutgoingLetterListItem>>
 
     /** The signed letters shared with the caller (`view=SHARED`), newest first as the server sorts them. */
-    suspend fun getSharedLetters(page: Int = 1): Resource<DispositionPage<SharedDocument>>
+    suspend fun getSharedLetters(page: Int = 1): Resource<LetterPage<SharedDocument>>
 
     suspend fun getOutgoingLetter(outgoingLetterId: String): Resource<OutgoingLetterDetail>
 

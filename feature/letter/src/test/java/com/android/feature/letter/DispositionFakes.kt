@@ -7,7 +7,7 @@ import com.android.feature.letter.domain.model.disposition.Disposition
 import com.android.feature.letter.domain.model.disposition.DispositionCan
 import com.android.feature.letter.domain.model.disposition.DispositionListItem
 import com.android.feature.letter.domain.model.disposition.DispositionListView
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.disposition.DispositionRecipient
 import com.android.feature.letter.domain.model.disposition.DispositionRoles
 import com.android.feature.letter.domain.model.disposition.DispositionStatus
@@ -46,10 +46,10 @@ class FakeDispositionRepository : DispositionRepository {
     val closed = mutableListOf<Pair<String, CloseDisposition>>()
 
     var rolesAnswer: () -> Resource<DispositionRoles> = { Resource.Success(roles()) }
-    var listAnswer: (DispositionListView, Boolean, Int) -> Resource<DispositionPage<DispositionListItem>> =
-        { _, _, page -> Resource.Success(DispositionPage(emptyList(), page, 0, false)) }
-    var pendingAnswer: (Int) -> Resource<DispositionPage<IncomingLetter>> =
-        { page -> Resource.Success(DispositionPage(emptyList(), page, 0, false)) }
+    var listAnswer: (DispositionListView, Boolean, Int) -> Resource<LetterPage<DispositionListItem>> =
+        { _, _, page -> Resource.Success(LetterPage(emptyList(), page, 0, false)) }
+    var pendingAnswer: (Int) -> Resource<LetterPage<IncomingLetter>> =
+        { page -> Resource.Success(LetterPage(emptyList(), page, 0, false)) }
     var letterAnswer: () -> Resource<IncomingLetter> = { Resource.Success(incomingLetter()) }
     var viewAnswer: () -> Resource<DispositionView> = { Resource.Success(dispositionView()) }
     var optionsAnswer: (String?) -> Resource<RecipientOptions> = { Resource.Success(RecipientOptions(emptyList(), emptyList())) }
@@ -59,12 +59,12 @@ class FakeDispositionRepository : DispositionRepository {
 
     override suspend fun getRoles() = rolesAnswer()
 
-    override suspend fun getDispositions(view: DispositionListView, overdueOnly: Boolean, page: Int): Resource<DispositionPage<DispositionListItem>> {
+    override suspend fun getDispositions(view: DispositionListView, overdueOnly: Boolean, page: Int): Resource<LetterPage<DispositionListItem>> {
         listCalls += Triple(view, overdueOnly, page)
         return listAnswer(view, overdueOnly, page)
     }
 
-    override suspend fun getPendingLetters(page: Int): Resource<DispositionPage<IncomingLetter>> {
+    override suspend fun getPendingLetters(page: Int): Resource<LetterPage<IncomingLetter>> {
         pendingCalls += page
         return pendingAnswer(page)
     }

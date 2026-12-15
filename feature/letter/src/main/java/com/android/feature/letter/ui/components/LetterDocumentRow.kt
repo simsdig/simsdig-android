@@ -23,10 +23,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.components.Dimens
-import com.android.feature.letter.domain.model.disposition.ChipTone
-import com.android.feature.letter.domain.model.disposition.DispositionStatusChip
+import com.android.feature.letter.domain.model.ChipTone
+import com.android.feature.letter.domain.model.StatusChip
 import com.android.feature.letter.domain.model.request.LetterValidity
-import com.android.feature.letter.ui.disposition.components.DispositionChip
+import com.android.feature.letter.ui.components.ToneChip
 
 enum class DocumentSource(val label: String) {
     /** The signed result of one of my own requests. */
@@ -103,7 +103,7 @@ fun LetterDocumentRow(document: DocumentRow, onClick: () -> Unit, modifier: Modi
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DispositionChip(DispositionStatusChip(document.source.label, ChipTone.INFO))
+                    ToneChip(StatusChip(document.source.label, ChipTone.INFO))
                     if (document.validity == LetterValidity.INVALID) InvalidLetterChip()
                 }
             }

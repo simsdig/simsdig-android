@@ -54,7 +54,7 @@ import com.android.feature.letter.domain.model.disposition.IncomingLetter
 import com.android.feature.letter.ui.components.SectionCard
 import com.android.feature.letter.ui.components.TextInputField
 import com.android.feature.letter.ui.disposition.DispositionFormat
-import com.android.feature.letter.ui.disposition.components.DispositionChip
+import com.android.feature.letter.ui.components.ToneChip
 import com.android.feature.letter.ui.disposition.components.DispositionErrorState
 import com.android.feature.letter.ui.disposition.components.FileList
 import com.android.feature.letter.ui.disposition.components.InfoRow
@@ -180,7 +180,7 @@ private fun DispositionSection(
 ) {
     SectionCard(title = "Disposisi") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            uiState.chip?.let { DispositionChip(it) }
+            uiState.chip?.let { ToneChip(it) }
             InfoRow("Pemegang", disposition.item.holder?.name)
             InfoRow("Instruksi", disposition.item.instruction.label)
             InfoRow("Catatan", disposition.note)

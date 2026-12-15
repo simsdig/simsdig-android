@@ -33,9 +33,9 @@ import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BorderRadius
 import com.android.core.designsystem.theme.LocalAppColors
 import com.android.feature.letter.R
-import com.android.feature.letter.domain.model.disposition.ChipTone
+import com.android.feature.letter.domain.model.ChipTone
 import com.android.feature.letter.domain.model.disposition.DispositionFile
-import com.android.feature.letter.domain.model.disposition.DispositionStatusChip
+import com.android.feature.letter.domain.model.StatusChip
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,33 +54,6 @@ fun DispositionTopBar(title: String, onBack: () -> Unit) {
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
-    )
-}
-
-/** Fill colours of the tone, with the text step so the label keeps its contrast in dark mode. */
-@Composable
-fun chipColors(tone: ChipTone): Pair<Color, Color> {
-    val colors = LocalAppColors.current
-    return when (tone) {
-        ChipTone.INFO -> colors.info to colors.infoText
-        ChipTone.WARNING -> colors.warning to colors.warningText
-        ChipTone.SUCCESS -> colors.success to colors.successText
-        ChipTone.ERROR -> colors.error to colors.errorText
-        ChipTone.NEUTRAL -> colors.textSecondary to colors.textSecondary
-    }
-}
-
-@Composable
-fun DispositionChip(chip: DispositionStatusChip, modifier: Modifier = Modifier) {
-    val (fill, text) = chipColors(chip.tone)
-    Text(
-        text = chip.label,
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        color = text,
-        modifier = modifier
-            .background(fill.copy(alpha = 0.15f), RoundedCornerShape(BorderRadius.xs))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
 

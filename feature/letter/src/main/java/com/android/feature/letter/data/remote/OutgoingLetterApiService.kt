@@ -22,7 +22,7 @@ interface OutgoingLetterApiService {
         @Query("view") view: String,
         @Query("status") status: String? = null,
         @Query("page") page: Int = 1,
-        @Query("limit") limit: Int = DISPOSITION_PAGE_LIMIT
+        @Query("limit") limit: Int = LETTER_PAGE_LIMIT
     ): Response<DispositionEnvelope<List<OutgoingLetterDto?>>>
 
     @GET("api/outgoing-letters/{outgoingLetterId}")

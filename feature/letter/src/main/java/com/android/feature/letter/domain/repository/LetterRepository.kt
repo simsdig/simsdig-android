@@ -8,7 +8,7 @@ import com.android.feature.letter.domain.model.LetterDetail
 import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
 import com.android.feature.letter.domain.model.RequestDecision
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.request.RequestType
 
 interface LetterRepository {
@@ -42,7 +42,7 @@ interface LetterRepository {
     ): Resource<Unit>
 
     /** The requests waiting for the caller's approval, oldest first. */
-    suspend fun getApprovals(page: Int = 1): Resource<DispositionPage<Letter>>
+    suspend fun getApprovals(page: Int = 1): Resource<LetterPage<Letter>>
 
     suspend fun decideRequest(
         letterId: String,

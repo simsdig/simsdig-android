@@ -3,7 +3,7 @@ package com.android.feature.letter.ui.disposition.inbox
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
 import com.android.feature.letter.domain.model.outgoing.OutgoingRoles
 import com.android.feature.letter.domain.usecase.GetLetterApprovalsUseCase
@@ -136,7 +136,7 @@ class DispositionInboxViewModel(
         jobs[tab] = viewModelScope.launch {
             when (val result = request(tab, page)) {
                 is Resource.Success -> {
-                    val data = result.data ?: DispositionPage(emptyList(), page, 0, false)
+                    val data = result.data ?: LetterPage(emptyList(), page, 0, false)
                     updateTab(tab) { old ->
                         val rows = if (page == 1) data.items else (old.rows + data.items).distinctBy { it.target }
                         old.copy(
@@ -169,7 +169,7 @@ class DispositionInboxViewModel(
         }
     }
 
-    private suspend fun request(tab: InboxTab, page: Int): Resource<DispositionPage<InboxRow>> {
+    private suspend fun request(tab: InboxTab, page: Int): Resource<LetterPage<InboxRow>> {
         when (tab) {
             InboxTab.REVIEW -> return outgoingTasks(OutgoingLetterStatus.AWAITING_REVIEW, page)
             InboxTab.APPROVAL -> return outgoingTasks(OutgoingLetterStatus.AWAITING_APPROVAL, page)
@@ -199,14 +199,14 @@ class DispositionInboxViewModel(
     private suspend fun outgoingTasks(
         status: OutgoingLetterStatus,
         page: Int,
-    ): Resource<DispositionPage<InboxRow>> = when (val result = getOutgoingTasks(status, page)) {
+    ): Resource<LetterPage<InboxRow>> = when (val result = getOutgoingTasks(status, page)) {
         is Resource.Success -> Resource.Success(result.data.mapPage { it.toRow() })
         else -> Resource.Error(result.message ?: "Gagal memuat draf surat")
     }
 
-    private fun <T, R> DispositionPage<T>?.mapPage(transform: (T) -> R): DispositionPage<R> =
-        if (this == null) DispositionPage(emptyList(), 1, 0, false)
-        else DispositionPage(items.map(transform), page, total, hasMore)
+    private fun <T, R> LetterPage<T>?.mapPage(transform: (T) -> R): LetterPage<R> =
+        if (this == null) LetterPage(emptyList(), 1, 0, false)
+        else LetterPage(items.map(transform), page, total, hasMore)
 
     private fun updateTab(tab: InboxTab, transform: (InboxTabState) -> InboxTabState) {
         _uiState.update { state ->

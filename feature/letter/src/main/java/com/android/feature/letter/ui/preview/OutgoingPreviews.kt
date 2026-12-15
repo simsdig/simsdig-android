@@ -10,8 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.CoreAppTheme
-import com.android.feature.letter.domain.model.disposition.ChipTone
-import com.android.feature.letter.domain.model.disposition.DispositionStatusChip
+import com.android.feature.letter.domain.model.ChipTone
+import com.android.feature.letter.domain.model.StatusChip
 import com.android.feature.letter.domain.model.disposition.Person
 import com.android.feature.letter.domain.model.outgoing.OutgoingCan
 import com.android.feature.letter.domain.model.outgoing.OutgoingEvent
@@ -161,7 +161,7 @@ private fun ApprovalInboxPreview() = Frame {
     val rows = listOf(
         InboxRow(
             target = InboxTarget.Outgoing("ol-1"), letterId = "ol-1", subject = "Undangan rapat orang tua kelas X", sender = "Kepada: Orang Tua/Wali Murid Kelas X",
-            letterNumber = null, chip = DispositionStatusChip("Menunggu pemeriksaan", ChipTone.INFO),
+            letterNumber = null, chip = StatusChip("Menunggu pemeriksaan", ChipTone.INFO),
             style = InboxRowStyle.OUTGOING, typeName = "Surat Pemberitahuan", author = "Developer Account",
             recipient = "Orang Tua/Wali Murid Kelas X", dateLabel = "Hari ini 14.09",
         ),

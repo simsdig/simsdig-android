@@ -71,9 +71,9 @@ import com.android.core.designsystem.components.preview.FilePreviewDialog
 import com.android.core.designsystem.components.preview.rememberDownloadFile
 import com.android.core.designsystem.theme.BorderRadius
 import com.android.core.designsystem.theme.LocalAppColors
-import com.android.feature.letter.domain.model.disposition.ChipTone
+import com.android.feature.letter.domain.model.ChipTone
 import com.android.feature.letter.domain.model.disposition.DispositionFile
-import com.android.feature.letter.domain.model.disposition.DispositionStatusChip
+import com.android.feature.letter.domain.model.StatusChip
 import com.android.feature.letter.domain.model.outgoing.OutgoingEvent
 import com.android.feature.letter.domain.model.outgoing.OutgoingEventKind
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterDetail
@@ -88,7 +88,7 @@ import com.android.feature.letter.ui.components.ApprovalUndoIcon
 import com.android.feature.letter.ui.components.NoteActionSheet
 import com.android.feature.letter.ui.components.SignedLetterCard
 import com.android.feature.letter.ui.disposition.DispositionFormat
-import com.android.feature.letter.ui.disposition.components.DispositionChip
+import com.android.feature.letter.ui.components.ToneChip
 import com.android.feature.letter.ui.disposition.components.DispositionErrorState
 import com.android.feature.letter.ui.disposition.components.DispositionTopBar
 import com.android.feature.letter.ui.disposition.components.FileList
@@ -303,7 +303,7 @@ private fun HeroBlock(detail: OutgoingLetterDetail) {
     val tone = if (item.status.isReturned) ChipTone.WARNING else ChipTone.INFO
     Card {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            DispositionChip(DispositionStatusChip(item.status.label, tone))
+            ToneChip(StatusChip(item.status.label, tone))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = listOf(item.letterTypeName, item.source.label)

@@ -11,7 +11,7 @@ import com.android.feature.letter.domain.model.disposition.CloseDisposition
 import com.android.feature.letter.domain.model.disposition.Disposition
 import com.android.feature.letter.domain.model.disposition.DispositionListItem
 import com.android.feature.letter.domain.model.disposition.DispositionListView
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.disposition.DispositionRecipient
 import com.android.feature.letter.domain.model.disposition.DispositionRoles
 import com.android.feature.letter.domain.model.disposition.DispositionView
@@ -35,7 +35,7 @@ class DispositionRepositoryImpl(
         view: DispositionListView,
         overdueOnly: Boolean,
         page: Int,
-    ): Resource<DispositionPage<DispositionListItem>> = execute(
+    ): Resource<LetterPage<DispositionListItem>> = execute(
         call = {
             apiService.getDispositions(
                 view = view.name,
@@ -46,7 +46,7 @@ class DispositionRepositoryImpl(
         },
     ) { DispositionMapper.toPage(it, page, DispositionMapper::toNavigableListItem) }
 
-    override suspend fun getPendingLetters(page: Int): Resource<DispositionPage<IncomingLetter>> = execute(
+    override suspend fun getPendingLetters(page: Int): Resource<LetterPage<IncomingLetter>> = execute(
         call = { apiService.getPendingLetters(page = page) },
     ) { DispositionMapper.toPage(it, page, DispositionMapper::toNavigableLetter) }
 
