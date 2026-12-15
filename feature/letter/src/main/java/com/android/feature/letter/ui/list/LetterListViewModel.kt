@@ -74,7 +74,10 @@ class LetterListViewModel(
         if (_uiState.value.shared.requested) loadShared(page = 1, isRefresh = true)
         // Back from a decision on Detail Surat lands here too: the request answered leaves Persetujuan.
         val approvals = _uiState.value.approvals
-        if (approvals.visible && approvals.requested) loadApprovals(page = 1, isRefresh = true)
+        when {
+            approvals.visible && approvals.requested -> loadApprovals(page = 1, isRefresh = true)
+            !approvals.visible -> probeApprovals()
+        }
     }
 
     /** Pull to refresh on Persetujuan reads only its own list. */
@@ -90,8 +93,11 @@ class LetterListViewModel(
     }
 
     // A student's phone never asks. A failed read, including a 404 from a Core without the endpoint, only leaves the tab out.
+    private var probeJob: Job? = null
+
     private fun probeApprovals() {
-        viewModelScope.launch {
+        if (probeJob?.isActive == true) return
+        probeJob = viewModelScope.launch {
             if (UserType.fromString(sessionRepository.getCachedUserType()) == UserType.STUDENT) return@launch
             val (roles, probe) = coroutineScope {
                 val rolesCall = async { getOutgoingRolesUseCase() }

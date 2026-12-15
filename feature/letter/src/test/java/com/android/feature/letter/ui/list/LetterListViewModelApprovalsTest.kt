@@ -130,6 +130,22 @@ class LetterListViewModelApprovalsTest {
     }
 
     @Test
+    fun `a refresh asks again while the tab is hidden, so a request that arrives later shows it`() = runTest {
+        repository.approvalsAnswer = { Resource.Error("Tidak ada koneksi") }
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertFalse(LetterListTab.APPROVALS in vm.uiState.value.tabs)
+
+        repository.approvalsAnswer = { approvals(1, "r-1") }
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals(listOf(1, 1), repository.approvalCalls)
+        assertTrue(LetterListTab.APPROVALS in vm.uiState.value.tabs)
+        assertEquals(listOf("r-1"), vm.uiState.value.approvals.rows.map { it.id })
+    }
+
+    @Test
     fun `failing roles and a failing probe only hide the tab`() = runTest {
         outgoing.rolesAnswer = { Resource.Error("500") }
         repository.approvalsAnswer = { Resource.Error("404") }

@@ -420,7 +420,8 @@ private fun ApprovalsPane(
             last >= listState.layoutInfo.totalItemsCount - 2
         }
     }
-    LaunchedEffect(reachedEnd, state.rows.size) {
+    // Keyed on the page too: a page whose rows were all already shown leaves the row count unchanged.
+    LaunchedEffect(reachedEnd, state.rows.size, state.page) {
         if (reachedEnd && state.rows.isNotEmpty()) onLoadMore()
     }
 
