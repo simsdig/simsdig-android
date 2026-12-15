@@ -38,7 +38,7 @@ val letterModule = module {
     // Letter attachments: presign as LETTER, shrink an image to 2 MiB, refuse a larger PDF.
     factory<AttachmentUploader> {
         LetterAttachmentUploader(
-            uploader = LetterFileUploader(get(), get(named("uploadOkHttpClient")), Dispatchers.IO, "LETTER"),
+            uploader = LetterFileUploader(get(), get(named("uploadOkHttpClient")), Dispatchers.IO),
             work = Dispatchers.IO,
         )
     }

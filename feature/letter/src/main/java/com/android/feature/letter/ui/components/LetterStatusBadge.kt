@@ -21,7 +21,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.feature.letter.domain.model.request.RequestStage
-import com.android.feature.letter.ui.components.chipColors
 
 @Composable
 fun LetterStatusBadge(stage: RequestStage) {

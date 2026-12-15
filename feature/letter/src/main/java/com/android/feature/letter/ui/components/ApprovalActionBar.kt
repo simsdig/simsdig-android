@@ -11,8 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Button
@@ -46,8 +44,6 @@ data class ApprovalBarAction(
 )
 
 val ApprovalCheckIcon: ImageVector get() = Icons.Rounded.Check
-val ApprovalSendIcon: ImageVector get() = Icons.AutoMirrored.Rounded.Send
-val ApprovalUndoIcon: ImageVector get() = Icons.AutoMirrored.Rounded.Undo
 val ApprovalCloseIcon: ImageVector get() = Icons.Rounded.Close
 
 /**

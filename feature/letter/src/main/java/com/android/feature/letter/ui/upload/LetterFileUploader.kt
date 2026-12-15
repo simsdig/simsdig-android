@@ -17,19 +17,18 @@ sealed interface LetterUploadResult {
     data class Failed(val message: String) : LetterUploadResult
 }
 
-/** Presign with [presignedType] (`LETTER`, `DISPOSITION`), then PUT the bytes; the staged key comes back. */
+/** Presign as a `LETTER` file, then PUT the bytes; the staged key comes back. */
 class LetterFileUploader(
     private val createPresigned: CreatePresignedUrlUseCase,
     private val client: OkHttpClient,
     private val io: CoroutineDispatcher,
-    private val presignedType: String,
 ) {
 
     suspend fun upload(bytes: ByteArray, fileName: String, mimeType: String): LetterUploadResult {
         val request = CreatePresigned(
             fileName = fileName,
             fileSize = bytes.size.toLong(),
-            type = presignedType,
+            type = "LETTER",
             fileType = mimeType,
         )
         val resource = createPresigned(request).firstOrNull { it !is Resource.Loading }

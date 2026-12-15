@@ -21,7 +21,7 @@ class OutgoingLetterMapperTest {
     private val detail = OutgoingLetterMapper.toDetail(outgoingEnvelope(OUTGOING_DETAIL_JSON).result!!)
 
     @Test
-    fun `the detail maps the row, the body and the capabilities`() {
+    fun `the detail maps the row and the body`() {
         assertEquals("ol-1", detail.id)
         assertEquals(OutgoingLetterStatus.RETURNED_BY_COORDINATOR, detail.status)
         assertEquals(OutgoingSource.SCHOOL_INITIATIVE, detail.item.source)
@@ -30,9 +30,6 @@ class OutgoingLetterMapperTest {
         assertNull(detail.item.number)
         assertTrue(detail.body.contains("{{surat.nomor}}"))
         assertEquals("outgoing/draft.pdf", detail.draftFile?.key)
-        assertTrue(detail.can.review)
-        assertTrue(detail.can.cancel)
-        assertFalse(detail.can.decide)
     }
 
     @Test
@@ -66,24 +63,21 @@ class OutgoingLetterMapperTest {
     }
 
     @Test
-    fun `an absent can block is all false and absent roles are no roles`() {
+    fun `a bare detail has no history and absent roles are no roles`() {
         val bare = OutgoingLetterMapper.toDetail(
             outgoingEnvelope("""{"success":true,"result":{"id":"ol-2","status":"BRAND_NEW"}}""").result!!,
         )
         assertEquals(OutgoingLetterStatus.UNKNOWN, bare.status)
-        assertFalse(bare.can.review || bare.can.decide || bare.can.cancel)
         assertTrue(bare.versions.isEmpty() && bare.events.isEmpty())
 
         val roles = OutgoingLetterMapper.toRoles(null)
-        assertFalse(roles.tu || roles.principal || roles.coordinator || roles.watch || roles.drafter)
+        assertFalse(roles.principal)
     }
 
     @Test
-    fun `roles read the flags and treat a null flag as false`() {
+    fun `roles read the principal flag`() {
         val roles = OutgoingLetterMapper.toRoles(outgoingRolesEnvelope(OUTGOING_ROLES_JSON).result)
         assertTrue(roles.principal)
-        assertFalse(roles.watch)
-        assertFalse(roles.coordinator)
     }
 
     @Test

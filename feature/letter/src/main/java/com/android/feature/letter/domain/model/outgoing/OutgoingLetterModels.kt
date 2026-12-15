@@ -5,11 +5,7 @@ import com.android.feature.letter.domain.model.Person
 import com.android.feature.letter.domain.model.request.LetterValidity
 
 data class OutgoingRoles(
-    val tu: Boolean,
     val principal: Boolean,
-    val coordinator: Boolean,
-    val watch: Boolean,
-    val drafter: Boolean,
 )
 
 data class OutgoingLetterListItem(
@@ -54,19 +50,6 @@ data class OutgoingEvent(
     val createdAt: String,
 )
 
-data class OutgoingCan(
-    val edit: Boolean,
-    val submit: Boolean,
-    val review: Boolean,
-    val decide: Boolean,
-    val number: Boolean,
-    val changeSignature: Boolean,
-    val complete: Boolean,
-    val share: Boolean,
-    val cancel: Boolean,
-    val invalidate: Boolean,
-)
-
 data class OutgoingLetterDetail(
     val item: OutgoingLetterListItem,
     /** Sanitized HTML; may still hold the `{{surat.nomor}}` style placeholders. */
@@ -76,7 +59,6 @@ data class OutgoingLetterDetail(
     val versions: List<OutgoingVersion>,
     /** Oldest first. */
     val events: List<OutgoingEvent>,
-    val can: OutgoingCan,
 ) {
     val id: String get() = item.id
     val status: OutgoingLetterStatus get() = item.status

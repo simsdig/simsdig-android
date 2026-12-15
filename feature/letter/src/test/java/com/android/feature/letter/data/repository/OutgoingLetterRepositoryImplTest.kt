@@ -42,7 +42,6 @@ class OutgoingLetterRepositoryImplTest {
 
         assertTrue(result is Resource.Success)
         assertEquals(2, result.data?.versions?.size)
-        assertTrue(result.data!!.can.review)
     }
 
     @Test
@@ -54,7 +53,7 @@ class OutgoingLetterRepositoryImplTest {
 
     @Test
     fun `every code in the table has its text`() {
-        listOf("E-620001", "E-620027").forEach {
+        listOf("E-620001").forEach {
             assertTrue(it, OutgoingLetterMessages.forCode(it) != null)
         }
         assertEquals(null, OutgoingLetterMessages.forCode("E-620099"))
@@ -63,7 +62,7 @@ class OutgoingLetterRepositoryImplTest {
 
     @Test
     fun `the server's own message wins over the table`() = runTest {
-        coEvery { api.getOutgoingLetter(any()) } returns failure(403, errorJson("E-620027", "Pesan server"))
+        coEvery { api.getOutgoingLetter(any()) } returns failure(403, errorJson("E-620001", "Pesan server"))
 
         val result = repository.getOutgoingLetter("ol-1")
 

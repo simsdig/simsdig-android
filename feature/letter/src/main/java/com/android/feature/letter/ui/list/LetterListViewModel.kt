@@ -5,9 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.core.common.access.AccessCatalog
+import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.SyncSessionUseCase
 import com.android.core.common.user.model.UserType
-import com.android.core.common.session.SessionRepository
 import com.android.feature.letter.domain.usecase.GetLetterApprovalsUseCase
 import com.android.feature.letter.domain.usecase.GetUserLettersUseCase
 import com.android.feature.letter.domain.usecase.outgoing.GetOutgoingRolesUseCase
@@ -89,8 +89,7 @@ class LetterListViewModel(
         loadApprovals(page = approvals.page + 1, isRefresh = false)
     }
 
-    // Persetujuan appears for a reader with a request waiting or the principal, and never for a student, whose
-    // phone does not ask. A failed read, including a 404 from a Core without the endpoint, only leaves the tab out.
+    // A student's phone never asks. A failed read, including a 404 from a Core without the endpoint, only leaves the tab out.
     private fun probeApprovals() {
         viewModelScope.launch {
             if (UserType.fromString(sessionRepository.getCachedUserType()) == UserType.STUDENT) return@launch
@@ -101,25 +100,21 @@ class LetterListViewModel(
             }
             val isPrincipal = (roles as? Resource.Success)?.data?.principal == true
             val first = (probe as? Resource.Success)?.data
-            val rows = first?.items.orEmpty().map { it.toApprovalRow() }.filter { it.id.isNotBlank() }
-            val hasRequest = first?.items.orEmpty().isNotEmpty()
-            if (!isPrincipal && !hasRequest) return@launch
+            if (!isPrincipal && first?.items.isNullOrEmpty()) return@launch
             _uiState.update {
                 // Once visible it stays, and a read the user already started is not overwritten.
-                if (it.approvals.requested) {
+                if (it.approvals.requested || first == null) {
                     it.copy(approvals = it.approvals.copy(visible = true))
-                } else if (first != null) {
+                } else {
                     it.copy(
                         approvals = it.approvals.copy(
                             visible = true,
                             requested = true,
-                            rows = rows.distinctBy { row -> row.id },
+                            rows = first.items.toApprovalRows(),
                             page = first.page,
                             hasMore = first.hasMore,
                         )
                     )
-                } else {
-                    it.copy(approvals = it.approvals.copy(visible = true))
                 }
             }
         }
@@ -149,8 +144,7 @@ class LetterListViewModel(
             when (result) {
                 is Resource.Success -> {
                     val data = result.data
-                    // A request without an id can be neither opened nor keyed in the list.
-                    val rows = data?.items.orEmpty().map { it.toApprovalRow() }.filter { it.id.isNotBlank() }
+                    val rows = data?.items.orEmpty().toApprovalRows()
                     _uiState.update {
                         val kept = if (page == 1) emptyList() else it.approvals.rows
                         it.copy(
@@ -174,7 +168,7 @@ class LetterListViewModel(
                                 isLoading = false,
                                 isRefreshing = false,
                                 isLoadingMore = false,
-                                // Rows already on screen stay; only an empty tab shows the error with Coba lagi.
+                                // Rows already on screen stay; only an empty tab shows the error with Coba Lagi.
                                 error = if (hadRows) null else message,
                             )
                         )

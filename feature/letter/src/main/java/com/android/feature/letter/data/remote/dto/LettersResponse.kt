@@ -1,6 +1,5 @@
 package com.android.feature.letter.data.remote.dto
 
-import com.android.feature.letter.data.remote.dto.PageMetaDto
 import com.google.gson.annotations.SerializedName
 
 data class LettersResponse(

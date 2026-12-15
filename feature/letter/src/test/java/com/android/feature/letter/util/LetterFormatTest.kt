@@ -30,4 +30,19 @@ class LetterFormatTest {
     fun `a timestamp is shown in the given zone`() {
         assertEquals("23 Nov 2026, 09.00", LetterFormat.stamp("2026-11-23T01:00:00.000Z", ZoneId.of("Asia/Makassar")))
     }
+
+    @Test
+    fun `a zoned day follows the phone's zone, not the UTC date in the string`() {
+        val jakarta = ZoneId.of("Asia/Jakarta")
+        assertEquals("27 Nov 2026", LetterFormat.zonedDay("2026-11-26T23:00:00.000Z", jakarta))
+        assertEquals("26 Nov 2026", LetterFormat.zonedDay("2026-11-26T23:00:00.000Z", ZoneId.of("UTC")))
+    }
+
+    @Test
+    fun `a zoned day falls back to the plain date when the string has no time`() {
+        val jakarta = ZoneId.of("Asia/Jakarta")
+        assertEquals("25 Nov 2026", LetterFormat.zonedDay("2026-11-25", jakarta))
+        assertEquals("-", LetterFormat.zonedDay(null, jakarta))
+        assertEquals("-", LetterFormat.zonedDay("kemarin", jakarta))
+    }
 }

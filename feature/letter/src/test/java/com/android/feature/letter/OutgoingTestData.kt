@@ -7,7 +7,6 @@ import com.android.feature.letter.data.remote.dto.LetterEnvelope
 import com.android.feature.letter.data.remote.dto.outgoing.OutgoingLetterDto
 import com.android.feature.letter.data.remote.dto.outgoing.OutgoingRolesDto
 import com.android.feature.letter.domain.model.LetterPage
-import com.android.feature.letter.domain.model.outgoing.OutgoingCan
 import com.android.feature.letter.domain.model.outgoing.OutgoingEvent
 import com.android.feature.letter.domain.model.outgoing.OutgoingEventKind
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterDetail
@@ -66,24 +65,22 @@ const val OUTGOING_DETAIL_JSON = """
        "note": null, "versionNumber": 1, "createdAt": "2026-11-23T01:00:00.000Z"},
       {"id": "e-3", "kind": "SOMETHING_NEW", "actor": null, "note": null, "versionNumber": null,
        "createdAt": "2026-11-23T06:00:00.000Z"}
-    ],
-    "can": {"edit": false, "submit": false, "review": true, "decide": false, "number": false,
-            "changeSignature": false, "complete": false, "share": false, "cancel": true, "invalidate": false}
+    ]
   }
 }
 """
 
 const val OUTGOING_ROLES_JSON = """
-{"success": true, "result": {"tu": false, "principal": true, "coordinator": false, "watch": null}}
+{"success": true, "result": {"principal": true}}
 """
 
-/** `GET /outgoing-letters?view=TASKS`: one full row, a null and a row without an id. */
+/** `GET /outgoing-letters?view=SHARED`: one completed row, a null and a row without an id. */
 const val OUTGOING_LIST_JSON = """
 {
   "success": true,
   "meta": {"page": 1, "limit": 20, "total": 3},
   "result": [
-    {"id": "ol-1", "source": "DISPOSITION_REPLY", "status": "AWAITING_REVIEW", "subject": "Balasan permohonan data",
+    {"id": "ol-1", "source": "SCHOOL_INITIATIVE", "status": "COMPLETED", "subject": "Balasan permohonan data",
      "recipient": "Dinas Pendidikan", "letterType": {"id": "ltd-out-reply", "name": "Surat Balasan"},
      "createdBy": {"id": "user-4", "name": "Bu Sari"}, "createdAt": "2026-11-23T01:00:00.000Z",
      "updatedAt": "2026-11-23T02:00:00.000Z"},
@@ -171,21 +168,7 @@ fun lettersResponse(json: String): LettersResponse =
 
 // ---- domain fixtures ----
 
-fun outgoingRoles(
-    tu: Boolean = false,
-    principal: Boolean = false,
-    coordinator: Boolean = false,
-    watch: Boolean = false,
-    drafter: Boolean = false,
-) = OutgoingRoles(tu = tu, principal = principal, coordinator = coordinator, watch = watch, drafter = drafter)
-
-fun outgoingCan(
-    review: Boolean = false,
-    decide: Boolean = false,
-) = OutgoingCan(
-    edit = false, submit = false, review = review, decide = decide, number = false,
-    changeSignature = false, complete = false, share = false, cancel = false, invalidate = false,
-)
+fun outgoingRoles(principal: Boolean = false) = OutgoingRoles(principal = principal)
 
 fun outgoingItem(
     id: String = "ol-1",
@@ -214,7 +197,6 @@ fun outgoingItem(
 fun outgoingDetail(
     id: String = "ol-1",
     status: OutgoingLetterStatus = OutgoingLetterStatus.AWAITING_REVIEW,
-    can: OutgoingCan = outgoingCan(review = true),
     versions: List<OutgoingVersion> = emptyList(),
 ) = OutgoingLetterDetail(
     item = outgoingItem(id = id, status = status),
@@ -222,7 +204,6 @@ fun outgoingDetail(
     draftFile = null,
     versions = versions,
     events = listOf(OutgoingEvent("e-1", OutgoingEventKind.SUBMITTED, null, null, 1, "2026-11-23T01:00:00.000Z")),
-    can = can,
 )
 
 fun outgoingVersion(number: Int, reason: VersionReason, note: String?) = OutgoingVersion(
@@ -244,7 +225,12 @@ class FakeOutgoingLetterRepository : OutgoingLetterRepository {
     /** When set, a shared read waits for it after reading its answer. */
     var sharedGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
-    override suspend fun getRoles() = rolesAnswer()
+    var rolesCalls = 0
+
+    override suspend fun getRoles(): Resource<OutgoingRoles> {
+        rolesCalls++
+        return rolesAnswer()
+    }
 
     override suspend fun getSharedLetters(page: Int): Resource<LetterPage<SharedDocument>> {
         sharedCalls += page

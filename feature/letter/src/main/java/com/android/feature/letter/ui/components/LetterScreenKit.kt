@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.BorderRadius
 import com.android.core.designsystem.theme.LocalAppColors
+import com.android.core.designsystem.theme.Spacing
 import com.android.feature.letter.R
 import com.android.feature.letter.domain.model.LetterFile
 
@@ -58,7 +59,7 @@ fun LetterErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(32.dp),
+            .padding(Spacing.xxl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -68,14 +69,14 @@ fun LetterErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = 
             tint = LocalAppColors.current.errorText,
             modifier = Modifier.size(56.dp),
         )
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(Spacing.sm))
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(Spacing.md))
         OutlinedButton(onClick = onRetry) { Text("Coba Lagi") }
     }
 }
@@ -90,7 +91,7 @@ fun FileList(files: List<LetterFile>, onOpen: (LetterFile) -> Unit, modifier: Mo
                     .fillMaxWidth()
                     .clickable { onOpen(file) }
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), RoundedCornerShape(BorderRadius.md))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = Spacing.sm, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {

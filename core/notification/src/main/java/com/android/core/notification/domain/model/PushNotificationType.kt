@@ -38,7 +38,7 @@ enum class PushNotificationType {
     HOLIDAY_CHANGED,
     HOLIDAY_CANCELLED,
 
-    /** The disposition types (SG-489): `entityId` is the IncomingLetter id, whose disposition the tap opens (SG-495). */
+    /** Kept so Notifikasi shows their text and icon; a tap only marks them read. */
     DISPOSITION_RECEIVED,
     DISPOSITION_REASSIGNED,
     DISPOSITION_DEADLINE_CHANGED,
@@ -47,7 +47,10 @@ enum class PushNotificationType {
     DISPOSITION_REPLY_REMINDER,
     DISPOSITION_COMMENTED,
 
-    /** The outgoing letter types (SG-490, SG-497): `entityId` is the OutgoingLetter id, whose detail the tap opens. */
+    /**
+     * The outgoing letter types: `entityId` is the OutgoingLetter id. Only [OUTGOING_LETTER_SHARED] opens the
+     * read-only detail; the others are kept so Notifikasi shows their text and icon, and a tap only marks them read.
+     */
     OUTGOING_LETTER_REVIEW_REQUESTED,
     OUTGOING_LETTER_RETURNED,
     OUTGOING_LETTER_APPROVAL_REQUESTED,

@@ -30,7 +30,7 @@ import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
 import com.android.feature.letter.ui.components.StepProgress
 import com.android.feature.letter.ui.components.StepState
 
-val APPROVAL_STEPS = listOf("Diajukan", "Diperiksa", "Disetujui", "TTD", "Selesai")
+private val APPROVAL_STEPS = listOf("Diajukan", "Diperiksa", "Disetujui", "TTD", "Selesai")
 
 /**
  * Where a draft stands in the five-step flow, derived from its status alone. A returned or rejected

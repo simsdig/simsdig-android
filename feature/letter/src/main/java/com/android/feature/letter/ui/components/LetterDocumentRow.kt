@@ -26,7 +26,6 @@ import com.android.core.designsystem.components.Dimens
 import com.android.feature.letter.domain.model.ChipTone
 import com.android.feature.letter.domain.model.StatusChip
 import com.android.feature.letter.domain.model.request.LetterValidity
-import com.android.feature.letter.ui.components.ToneChip
 
 enum class DocumentSource(val label: String) {
     /** The signed result of one of my own requests. */

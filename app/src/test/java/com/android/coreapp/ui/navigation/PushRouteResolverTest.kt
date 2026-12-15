@@ -64,13 +64,6 @@ class PushRouteResolverTest {
     }
 
     @Test
-    fun `a removed disposition or outgoing letter notice has nowhere to go, so a tap only marks it read`() = runTest {
-        REMOVED_TYPES.forEach { type ->
-            assertNull("$type", resolver.resolve(message(type, "incoming-9")))
-        }
-    }
-
-    @Test
     fun `a booking verdict opens the booking list, the only booking surface there is`() = runTest {
         assertEquals(
             Screen.RoomBookingList.route,
@@ -271,23 +264,6 @@ class PushRouteResolverTest {
             PushNotificationType.LETTER_CLOSED,
             PushNotificationType.LETTER_ATTENDANCE_EXCUSED,
             PushNotificationType.LETTER_EARLY_LEAVE_APPROVED,
-        )
-
-        val REMOVED_TYPES = listOf(
-            PushNotificationType.DISPOSITION_RECEIVED,
-            PushNotificationType.DISPOSITION_REASSIGNED,
-            PushNotificationType.DISPOSITION_DEADLINE_CHANGED,
-            PushNotificationType.DISPOSITION_OVERDUE,
-            PushNotificationType.DISPOSITION_REPLY_REQUESTED,
-            PushNotificationType.DISPOSITION_REPLY_REMINDER,
-            PushNotificationType.DISPOSITION_COMMENTED,
-            PushNotificationType.OUTGOING_LETTER_REVIEW_REQUESTED,
-            PushNotificationType.OUTGOING_LETTER_RETURNED,
-            PushNotificationType.OUTGOING_LETTER_APPROVAL_REQUESTED,
-            PushNotificationType.OUTGOING_LETTER_APPROVED,
-            PushNotificationType.OUTGOING_LETTER_REJECTED,
-            PushNotificationType.OUTGOING_LETTER_COMPLETED,
-            PushNotificationType.OUTGOING_LETTER_CANCELLED,
         )
     }
 }

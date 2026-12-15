@@ -5,29 +5,12 @@ import com.android.feature.letter.data.remote.dto.PersonDto
 import com.google.gson.annotations.SerializedName
 
 data class OutgoingRolesDto(
-    @field:SerializedName("tu") val tu: Boolean? = null,
     @field:SerializedName("principal") val principal: Boolean? = null,
-    @field:SerializedName("coordinator") val coordinator: Boolean? = null,
-    @field:SerializedName("watch") val watch: Boolean? = null,
-    @field:SerializedName("drafter") val drafter: Boolean? = null,
 )
 
 data class OutgoingLetterTypeDto(
     @field:SerializedName("id") val id: String? = null,
     @field:SerializedName("name") val name: String? = null,
-)
-
-data class OutgoingCanDto(
-    @field:SerializedName("edit") val edit: Boolean? = null,
-    @field:SerializedName("submit") val submit: Boolean? = null,
-    @field:SerializedName("review") val review: Boolean? = null,
-    @field:SerializedName("decide") val decide: Boolean? = null,
-    @field:SerializedName("number") val number: Boolean? = null,
-    @field:SerializedName("changeSignature") val changeSignature: Boolean? = null,
-    @field:SerializedName("complete") val complete: Boolean? = null,
-    @field:SerializedName("share") val share: Boolean? = null,
-    @field:SerializedName("cancel") val cancel: Boolean? = null,
-    @field:SerializedName("invalidate") val invalidate: Boolean? = null,
 )
 
 data class OutgoingVersionDto(
@@ -74,5 +57,4 @@ data class OutgoingLetterDto(
     @field:SerializedName("draftFile") val draftFile: LetterFileDto? = null,
     @field:SerializedName("versions") val versions: List<OutgoingVersionDto?>? = null,
     @field:SerializedName("events") val events: List<OutgoingEventDto?>? = null,
-    @field:SerializedName("can") val can: OutgoingCanDto? = null,
 )

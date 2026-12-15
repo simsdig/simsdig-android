@@ -32,7 +32,6 @@ import com.android.core.designsystem.theme.Info
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.letter.domain.model.request.RequestStage
-import com.android.feature.letter.ui.components.chipColors
 
 data class LetterItemData(
     val id: String,

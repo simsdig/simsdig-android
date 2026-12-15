@@ -36,7 +36,6 @@ import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.letter.domain.model.ChipTone
 import com.android.feature.letter.domain.model.StatusChip
 import com.android.feature.letter.domain.model.request.LetterValidity
-import com.android.feature.letter.ui.components.ToneChip
 import com.android.feature.letter.util.downloadFile
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject

@@ -6,7 +6,6 @@ import com.android.feature.letter.FakeOutgoingLetterRepository
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
 import com.android.feature.letter.domain.usecase.outgoing.GetOutgoingLetterUseCase
 import com.android.feature.letter.navigation.LetterRoutes
-import com.android.feature.letter.outgoingCan
 import com.android.feature.letter.outgoingDetail
 import com.android.feature.letter.outgoingVersion
 import com.android.feature.letter.domain.model.outgoing.VersionReason
@@ -88,7 +87,6 @@ class OutgoingLetterDetailViewModelTest {
             Resource.Success(
                 outgoingDetail(
                     status = OutgoingLetterStatus.RETURNED_BY_COORDINATOR,
-                    can = outgoingCan(),
                     versions = listOf(
                         outgoingVersion(1, VersionReason.SUBMITTED, null),
                         outgoingVersion(2, VersionReason.COORDINATOR_NOTE, "Perbaiki tanggal"),

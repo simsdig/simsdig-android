@@ -2,7 +2,6 @@ package com.android.feature.letter.data.mapper
 
 import com.android.feature.letter.data.remote.dto.LetterFileDto
 import com.android.feature.letter.data.remote.dto.PersonDto
-import com.android.feature.letter.data.remote.dto.outgoing.OutgoingCanDto
 import com.android.feature.letter.data.remote.dto.outgoing.OutgoingEventDto
 import com.android.feature.letter.data.remote.dto.outgoing.OutgoingLetterDto
 import com.android.feature.letter.data.remote.dto.outgoing.OutgoingRolesDto
@@ -10,7 +9,6 @@ import com.android.feature.letter.data.remote.dto.outgoing.OutgoingVersionDto
 import com.android.feature.letter.domain.model.LetterFile
 import com.android.feature.letter.domain.model.LetterFileType
 import com.android.feature.letter.domain.model.Person
-import com.android.feature.letter.domain.model.outgoing.OutgoingCan
 import com.android.feature.letter.domain.model.outgoing.OutgoingEvent
 import com.android.feature.letter.domain.model.outgoing.OutgoingEventKind
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterDetail
@@ -35,13 +33,7 @@ object OutgoingLetterMapper {
         return LetterFile(type = LetterFileType.from(dto.type), key = key)
     }
 
-    fun toRoles(dto: OutgoingRolesDto?): OutgoingRoles = OutgoingRoles(
-        tu = dto?.tu ?: false,
-        principal = dto?.principal ?: false,
-        coordinator = dto?.coordinator ?: false,
-        watch = dto?.watch ?: false,
-        drafter = dto?.drafter ?: false,
-    )
+    fun toRoles(dto: OutgoingRolesDto?): OutgoingRoles = OutgoingRoles(principal = dto?.principal ?: false)
 
     fun toListItem(dto: OutgoingLetterDto): OutgoingLetterListItem = OutgoingLetterListItem(
         id = dto.id.orEmpty(),
@@ -99,19 +91,6 @@ object OutgoingLetterMapper {
         createdAt = dto.createdAt.orEmpty(),
     )
 
-    fun toCan(dto: OutgoingCanDto?): OutgoingCan = OutgoingCan(
-        edit = dto?.edit ?: false,
-        submit = dto?.submit ?: false,
-        review = dto?.review ?: false,
-        decide = dto?.decide ?: false,
-        number = dto?.number ?: false,
-        changeSignature = dto?.changeSignature ?: false,
-        complete = dto?.complete ?: false,
-        share = dto?.share ?: false,
-        cancel = dto?.cancel ?: false,
-        invalidate = dto?.invalidate ?: false,
-    )
-
     fun toDetail(dto: OutgoingLetterDto): OutgoingLetterDetail = OutgoingLetterDetail(
         item = toListItem(dto),
         body = dto.body.orEmpty(),
@@ -119,6 +98,5 @@ object OutgoingLetterMapper {
         // Oldest first, which is the order the history is read in; ISO timestamps sort as text.
         versions = dto.versions.orEmpty().filterNotNull().map(::toVersion).sortedBy { it.number },
         events = dto.events.orEmpty().filterNotNull().map(::toEvent).sortedBy { it.createdAt },
-        can = toCan(dto.can),
     )
 }

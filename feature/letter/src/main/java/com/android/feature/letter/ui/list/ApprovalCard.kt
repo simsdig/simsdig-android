@@ -18,7 +18,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import com.android.core.designsystem.components.Dimens
+import com.android.core.designsystem.theme.BorderRadius
+import com.android.core.designsystem.theme.Elevation
+import com.android.core.designsystem.theme.Spacing
 
 /** A request waiting for the reader's approval: applicant, request type, subject, filing date. */
 @Composable
@@ -27,17 +30,17 @@ internal fun ApprovalCard(row: ApprovalRow, onClick: () -> Unit, modifier: Modif
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.surface,
-        shape = RoundedCornerShape(16.dp),
-        shadowElevation = 1.dp,
+        shape = RoundedCornerShape(BorderRadius.lg),
+        shadowElevation = Elevation.sm,
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(Spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             verticalAlignment = Alignment.Top,
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(Dimens.ICON_CONTAINER_SIZE)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f), CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
@@ -48,8 +51,8 @@ internal fun ApprovalCard(row: ApprovalRow, onClick: () -> Unit, modifier: Modif
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xxs)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     Text(
                         text = row.applicant,
                         style = MaterialTheme.typography.titleSmall,

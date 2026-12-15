@@ -10,6 +10,9 @@ internal fun Letter.toApprovalRow(): ApprovalRow = ApprovalRow(
     subject = subject ?: "Tanpa Judul",
     applicant = applicantName ?: "-",
     typeName = typeName ?: letterType?.let { LetterType.fromApiKey(it).label },
-    submitted = "Diajukan ${LetterFormat.day(createdAt)}",
+    submitted = "Diajukan ${LetterFormat.zonedDay(createdAt)}",
     relativeDate = LetterFormat.relative(createdAt),
 )
+
+internal fun List<Letter>.toApprovalRows(): List<ApprovalRow> =
+    map { it.toApprovalRow() }.filter { it.id.isNotBlank() }.distinctBy { it.id }

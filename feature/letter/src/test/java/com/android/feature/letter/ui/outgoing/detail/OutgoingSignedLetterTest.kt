@@ -6,7 +6,6 @@ import com.android.feature.letter.domain.model.LetterFileType
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterDetail
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
 import com.android.feature.letter.domain.model.request.LetterValidity
-import com.android.feature.letter.outgoingCan
 import com.android.feature.letter.outgoingItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -24,7 +23,6 @@ class OutgoingSignedLetterTest {
         draftFile = null,
         versions = emptyList(),
         events = emptyList(),
-        can = outgoingCan(),
     )
 
     @Test

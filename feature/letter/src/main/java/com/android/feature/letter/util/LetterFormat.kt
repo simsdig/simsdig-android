@@ -20,6 +20,13 @@ internal object LetterFormat {
         return dayFormat.format(date)
     }
 
+    /** The day the instant falls on in [zone]; a string without a time keeps its plain date. */
+    fun zonedDay(iso: String?, zone: ZoneId = ZoneId.systemDefault()): String {
+        if (iso.isNullOrBlank()) return "-"
+        val moment = runCatching { Instant.parse(iso).atZone(zone) }.getOrNull() ?: return day(iso)
+        return dayFormat.format(moment)
+    }
+
     fun parseDay(iso: String?): LocalDate? =
         iso?.takeIf { it.length >= 10 }?.let { runCatching { LocalDate.parse(it.substring(0, 10)) }.getOrNull() }
 

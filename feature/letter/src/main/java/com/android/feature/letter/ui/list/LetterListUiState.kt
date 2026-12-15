@@ -68,10 +68,10 @@ data class ApprovalRow(
     val relativeDate: String,
 )
 
-/** Persetujuan: the requests waiting for the reader's answer, paged. Hidden until [visible]. */
+/** Persetujuan: the requests waiting for the reader's answer, paged. */
 data class ApprovalsState(
     val rows: List<ApprovalRow> = emptyList(),
-    /** The probe found a request or the reader is the principal; once true the tab stays. */
+    /** Once true the tab stays, even if a later read comes back empty. */
     val visible: Boolean = false,
     /** Set once a first page was read, by the probe or by opening the tab. */
     val requested: Boolean = false,
@@ -98,7 +98,6 @@ data class LetterListUiState(
     val shared: SharedDocumentsState = SharedDocumentsState(),
     val approvals: ApprovalsState = ApprovalsState(),
 ) {
-    /** Pengajuan, Dokumen, then Persetujuan for a reader who has requests to answer. */
     val tabs: List<LetterListTab>
         get() = buildList {
             add(LetterListTab.REQUESTS)

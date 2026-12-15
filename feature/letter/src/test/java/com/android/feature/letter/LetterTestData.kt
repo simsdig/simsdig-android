@@ -562,3 +562,12 @@ const val OUTGOING_SHARED_JSON = """
   ]
 }
 """
+
+fun approvals(total: Int, vararg ids: String, number: Int = 1, hasMore: Boolean = false) = Resource.Success(
+    LetterPage(
+        ids.map { letter(id = it, subject = "Pengajuan $it").copy(applicantName = "Fauzan", typeName = "Berkelakuan Baik") },
+        number, total, hasMore,
+    ),
+)
+
+fun noApprovals() = Resource.Success(LetterPage(emptyList<Letter>(), 1, 0, false))

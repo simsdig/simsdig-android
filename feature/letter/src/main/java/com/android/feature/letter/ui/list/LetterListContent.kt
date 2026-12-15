@@ -57,12 +57,14 @@ import com.android.feature.letter.ui.components.LetterDocumentRow
 import com.android.feature.letter.ui.components.EmptyLetterState
 import com.android.feature.letter.ui.components.LetterCard
 import com.android.feature.letter.ui.components.LetterCardShimmer
+import com.android.feature.letter.ui.components.LetterErrorState
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.Primary
+import com.android.core.designsystem.theme.Spacing
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 
@@ -431,38 +433,28 @@ private fun ApprovalsPane(
             state.isLoading && state.rows.isEmpty() -> {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     items(5) { LetterCardShimmer() }
                 }
             }
 
             state.error != null && state.rows.isEmpty() -> {
-                Column(
+                LetterErrorState(
+                    message = state.error,
+                    onRetry = onRetry,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(32.dp)
                         .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = state.error,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedButton(onClick = onRetry) { Text("Coba Lagi") }
-                }
+                )
             }
 
             state.rows.isEmpty() -> {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(32.dp)
+                        .padding(Spacing.xxl)
                         .verticalScroll(rememberScrollState()),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
@@ -473,7 +465,7 @@ private fun ApprovalsPane(
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Spacing.xs))
                     Text(
                         text = "Tidak ada pengajuan yang menunggu persetujuan Anda",
                         style = MaterialTheme.typography.bodyMedium,
@@ -487,20 +479,20 @@ private fun ApprovalsPane(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     items(state.rows, key = { it.id }) { row ->
                         ApprovalCard(row = row, onClick = { onClick(row) })
                     }
                     if (state.isLoadingMore) {
                         item {
-                            Box(modifier = Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                            Box(modifier = Modifier.fillMaxWidth().padding(Spacing.xs), contentAlignment = Alignment.Center) {
                                 CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
                             }
                         }
                     }
-                    item { Spacer(modifier = Modifier.height(24.dp)) }
+                    item { Spacer(modifier = Modifier.height(Spacing.xl)) }
                 }
             }
         }
