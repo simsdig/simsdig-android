@@ -1,5 +1,6 @@
 package com.android.feature.letter.ui.preview
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,12 +8,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.CoreAppTheme
-import com.android.feature.letter.domain.model.ChipTone
-import com.android.feature.letter.domain.model.StatusChip
-import com.android.feature.letter.domain.model.disposition.Person
+import com.android.feature.letter.domain.model.Person
 import com.android.feature.letter.domain.model.outgoing.OutgoingCan
 import com.android.feature.letter.domain.model.outgoing.OutgoingEvent
 import com.android.feature.letter.domain.model.outgoing.OutgoingEventKind
@@ -29,20 +29,20 @@ import com.android.feature.letter.ui.components.ApprovalCheckIcon
 import com.android.feature.letter.ui.components.ApprovalCloseIcon
 import com.android.feature.letter.ui.components.ApprovalSendIcon
 import com.android.feature.letter.ui.components.ApprovalUndoIcon
-import com.android.feature.letter.ui.disposition.inbox.DispositionInboxActions
-import com.android.feature.letter.ui.disposition.inbox.DispositionInboxContent
-import com.android.feature.letter.ui.disposition.inbox.DispositionInboxUiState
-import com.android.feature.letter.ui.disposition.inbox.InboxRow
-import com.android.feature.letter.ui.disposition.inbox.InboxRowStyle
-import com.android.feature.letter.ui.disposition.inbox.InboxTab
-import com.android.feature.letter.ui.disposition.inbox.InboxTabState
-import com.android.feature.letter.ui.disposition.inbox.InboxTarget
-import com.android.feature.letter.domain.model.disposition.DispositionRoles
 import com.android.feature.letter.ui.outgoing.components.ApprovalProgress
-import com.android.feature.letter.ui.outgoing.detail.OutgoingAction
 import com.android.feature.letter.ui.outgoing.detail.OutgoingLetterDetailActions
 import com.android.feature.letter.ui.outgoing.detail.OutgoingLetterDetailContent
 import com.android.feature.letter.ui.outgoing.detail.OutgoingLetterDetailUiState
+
+@Preview(name = "Light", widthDp = 412, heightDp = 915, showBackground = true)
+@Preview(
+    name = "Dark",
+    widthDp = 412,
+    heightDp = 915,
+    showBackground = true,
+    uiMode = Configuration.UI_MODE_NIGHT_YES or Configuration.UI_MODE_TYPE_NORMAL,
+)
+private annotation class OutgoingStatePreviews
 
 @Composable
 private fun Frame(content: @Composable () -> Unit) {
@@ -96,7 +96,7 @@ private val detail = OutgoingLetterDetail(
     can = can,
 )
 
-@DispositionStatePreviews
+@OutgoingStatePreviews
 @Composable
 private fun OutgoingDetailReturnedPreview() = Frame {
     OutgoingLetterDetailContent(
@@ -105,7 +105,7 @@ private fun OutgoingDetailReturnedPreview() = Frame {
     )
 }
 
-@DispositionStatePreviews
+@OutgoingStatePreviews
 @Composable
 private fun OutgoingDetailAwaitingApprovalPreview() = Frame {
     OutgoingLetterDetailContent(
@@ -115,13 +115,12 @@ private fun OutgoingDetailAwaitingApprovalPreview() = Frame {
                 item = item.copy(status = OutgoingLetterStatus.AWAITING_APPROVAL),
                 can = can.copy(review = false, decide = true),
             ),
-            sheet = null,
         ),
         actions = OutgoingLetterDetailActions(),
     )
 }
 
-@DispositionStatePreviews
+@OutgoingStatePreviews
 @Composable
 private fun ApprovalProgressPreview() = Frame {
     Column(Modifier.padding(16.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)) {
@@ -135,7 +134,7 @@ private fun ApprovalProgressPreview() = Frame {
     }
 }
 
-@DispositionStatePreviews
+@OutgoingStatePreviews
 @Composable
 private fun ApprovalActionBarPreview() = Frame {
     Column {
@@ -153,29 +152,4 @@ private fun ApprovalActionBarPreview() = Frame {
             submittingId = "f",
         )
     }
-}
-
-@DispositionStatePreviews
-@Composable
-private fun ApprovalInboxPreview() = Frame {
-    val rows = listOf(
-        InboxRow(
-            target = InboxTarget.Outgoing("ol-1"), letterId = "ol-1", subject = "Undangan rapat orang tua kelas X", sender = "Kepada: Orang Tua/Wali Murid Kelas X",
-            letterNumber = null, chip = StatusChip("Menunggu pemeriksaan", ChipTone.INFO),
-            style = InboxRowStyle.OUTGOING, typeName = "Surat Pemberitahuan", author = "Developer Account",
-            recipient = "Orang Tua/Wali Murid Kelas X", dateLabel = "Hari ini 14.09",
-        ),
-        InboxRow(
-            target = InboxTarget.Request("l-1"), letterId = "l-1", subject = "Permohonan surat berkelakuan baik", sender = "Fauzan",
-            letterNumber = null, style = InboxRowStyle.REQUEST, typeName = "Berkelakuan Baik", dateLabel = "Kemarin",
-        ),
-    )
-    DispositionInboxContent(
-        uiState = DispositionInboxUiState(
-            isLoadingRoles = false,
-            roles = DispositionRoles(tu = false, reader = true, principal = false, coordinator = false, watch = false),
-            tabStates = mapOf(InboxTab.HELD to InboxTabState(rows = rows, loaded = true, page = 1)),
-        ),
-        actions = DispositionInboxActions(),
-    )
 }

@@ -11,7 +11,9 @@ import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.outgoing.SharedDocument
 import com.android.feature.letter.domain.model.request.Fulfillment
 import com.android.feature.letter.domain.model.request.LetterValidity
+import com.android.feature.letter.domain.usecase.GetLetterApprovalsUseCase
 import com.android.feature.letter.domain.usecase.GetUserLettersUseCase
+import com.android.feature.letter.domain.usecase.outgoing.GetOutgoingRolesUseCase
 import com.android.feature.letter.domain.usecase.outgoing.GetSharedDocumentsUseCase
 import com.android.feature.letter.letter
 import com.android.feature.letter.record
@@ -61,6 +63,8 @@ class LetterListViewModelDocumentsTest {
         sessionRepository = session,
         syncSessionUseCase = SyncSessionUseCase(users, session),
         getSharedDocumentsUseCase = GetSharedDocumentsUseCase(outgoing),
+        getLetterApprovalsUseCase = GetLetterApprovalsUseCase(repository),
+        getOutgoingRolesUseCase = GetOutgoingRolesUseCase(outgoing),
     )
 
     private fun shared(

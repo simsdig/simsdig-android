@@ -81,7 +81,11 @@ fun LetterListContent(
     onSelectTab: (LetterListTab) -> Unit = {},
     onDocumentClick: (DocumentRow) -> Unit = {},
     onLoadMoreDocuments: () -> Unit = {},
-    onRetryDocuments: () -> Unit = {}
+    onRetryDocuments: () -> Unit = {},
+    onApprovalClick: (ApprovalRow) -> Unit = {},
+    onRefreshApprovals: () -> Unit = {},
+    onLoadMoreApprovals: () -> Unit = {},
+    onRetryApprovals: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
@@ -124,10 +128,10 @@ fun LetterListContent(
                 .padding(innerPadding)
         ) {
             TabRow(
-                selectedTabIndex = uiState.selectedTab.ordinal,
+                selectedTabIndex = uiState.tabs.indexOf(uiState.selectedTab).coerceAtLeast(0),
                 containerColor = BackgroundPaperLight
             ) {
-                LetterListTab.entries.forEach { tab ->
+                uiState.tabs.forEach { tab ->
                     Tab(
                         selected = uiState.selectedTab == tab,
                         onClick = { onSelectTab(tab) },
@@ -142,76 +146,86 @@ fun LetterListContent(
                 }
             }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                CoreSearchBar(
-                    query = uiState.searchQuery,
-                    onQueryChange = onSearchQueryChange,
-                    placeholder = if (uiState.selectedTab == LetterListTab.DOCUMENTS) "Cari dokumen" else "Cari surat",
-                    modifier = Modifier.weight(1f)
-                )
+            if (uiState.selectedTab != LetterListTab.APPROVALS) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CoreSearchBar(
+                        query = uiState.searchQuery,
+                        onQueryChange = onSearchQueryChange,
+                        placeholder = if (uiState.selectedTab == LetterListTab.DOCUMENTS) "Cari dokumen" else "Cari surat",
+                        modifier = Modifier.weight(1f)
+                    )
 
-                val filterActive = uiState.selectedFilter != "Semua"
+                    val filterActive = uiState.selectedFilter != "Semua"
 
-                if (uiState.selectedTab == LetterListTab.REQUESTS) Box {
-                    IconButton(
-                        onClick = { onToggleFilterMenu(true) },
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .background(if (filterActive) Primary.copy(alpha = 0.12f) else BackgroundPaperLight)
-                            .border(1.dp, if (filterActive) Primary else DividerLight, CircleShape)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.FilterList,
-                            contentDescription = "Filter",
-                            tint = if (filterActive) Primary else TextSecondaryLight,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-
-                    DropdownMenu(
-                        expanded = uiState.isFilterMenuExpanded,
-                        onDismissRequest = { onToggleFilterMenu(false) },
-                        shape = RoundedCornerShape(16.dp),
-                        containerColor = BackgroundPaperLight
-                    ) {
-                        uiState.filterOptions.forEach { option ->
-                            DropdownMenuItem(
-                                text = {
-                                    Text(
-                                        text = option,
-                                        fontSize = 14.sp,
-                                        fontFamily = CustomFontFamily,
-                                        fontWeight = if (option == uiState.selectedFilter) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (option == uiState.selectedFilter) Primary else TextPrimaryLight
-                                    )
-                                },
-                                onClick = {
-                                    onSelectFilter(option)
-                                },
-                                trailingIcon = {
-                                    if (option == uiState.selectedFilter) {
-                                        Icon(
-                                            painter = painterResource(id = R.drawable.ic_check_24),
-                                            contentDescription = null,
-                                            tint = Primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
+                    if (uiState.selectedTab == LetterListTab.REQUESTS) Box {
+                        IconButton(
+                            onClick = { onToggleFilterMenu(true) },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(if (filterActive) Primary.copy(alpha = 0.12f) else BackgroundPaperLight)
+                                .border(1.dp, if (filterActive) Primary else DividerLight, CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.FilterList,
+                                contentDescription = "Filter",
+                                tint = if (filterActive) Primary else TextSecondaryLight,
+                                modifier = Modifier.size(20.dp)
                             )
+                        }
+
+                        DropdownMenu(
+                            expanded = uiState.isFilterMenuExpanded,
+                            onDismissRequest = { onToggleFilterMenu(false) },
+                            shape = RoundedCornerShape(16.dp),
+                            containerColor = BackgroundPaperLight
+                        ) {
+                            uiState.filterOptions.forEach { option ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = option,
+                                            fontSize = 14.sp,
+                                            fontFamily = CustomFontFamily,
+                                            fontWeight = if (option == uiState.selectedFilter) FontWeight.SemiBold else FontWeight.Normal,
+                                            color = if (option == uiState.selectedFilter) Primary else TextPrimaryLight
+                                        )
+                                    },
+                                    onClick = {
+                                        onSelectFilter(option)
+                                    },
+                                    trailingIcon = {
+                                        if (option == uiState.selectedFilter) {
+                                            Icon(
+                                                painter = painterResource(id = R.drawable.ic_check_24),
+                                                contentDescription = null,
+                                                tint = Primary,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
 
-            if (uiState.selectedTab == LetterListTab.DOCUMENTS) {
+            if (uiState.selectedTab == LetterListTab.APPROVALS) {
+                ApprovalsPane(
+                    state = uiState.approvals,
+                    onRefresh = onRefreshApprovals,
+                    onClick = onApprovalClick,
+                    onLoadMore = onLoadMoreApprovals,
+                    onRetry = onRetryApprovals
+                )
+            } else if (uiState.selectedTab == LetterListTab.DOCUMENTS) {
                 DocumentsPane(
                     uiState = uiState,
                     onRefresh = onRefresh,
@@ -379,6 +393,114 @@ private fun DocumentsPane(
                         }
                     }
                     item { Spacer(modifier = Modifier.height(80.dp)) }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ApprovalsPane(
+    state: ApprovalsState,
+    onRefresh: () -> Unit,
+    onClick: (ApprovalRow) -> Unit,
+    onLoadMore: () -> Unit,
+    onRetry: () -> Unit
+) {
+    val listState = rememberLazyListState()
+
+    // The next page is asked for when the last row comes into view; the ViewModel ignores a call
+    // while one is in flight.
+    val reachedEnd by remember {
+        derivedStateOf {
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            last >= listState.layoutInfo.totalItemsCount - 2
+        }
+    }
+    LaunchedEffect(reachedEnd, state.rows.size) {
+        if (reachedEnd && state.rows.isNotEmpty()) onLoadMore()
+    }
+
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = onRefresh,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        when {
+            state.isLoading && state.rows.isEmpty() -> {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(5) { LetterCardShimmer() }
+                }
+            }
+
+            state.error != null && state.rows.isEmpty() -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = state.error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                    OutlinedButton(onClick = onRetry) { Text("Coba Lagi") }
+                }
+            }
+
+            state.rows.isEmpty() -> {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(32.dp)
+                        .verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = "Tidak Ada Pengajuan",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Tidak ada pengajuan yang menunggu persetujuan Anda",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+
+            else -> {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(state.rows, key = { it.id }) { row ->
+                        ApprovalCard(row = row, onClick = { onClick(row) })
+                    }
+                    if (state.isLoadingMore) {
+                        item {
+                            Box(modifier = Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            }
+                        }
+                    }
+                    item { Spacer(modifier = Modifier.height(24.dp)) }
                 }
             }
         }

@@ -2,27 +2,18 @@ package com.android.feature.letter.data.repository
 
 import com.android.core.common.Resource
 import com.android.feature.letter.OUTGOING_DETAIL_JSON
-import com.android.feature.letter.OUTGOING_LIST_JSON
 import com.android.feature.letter.OUTGOING_ROLES_JSON
 import com.android.feature.letter.data.remote.OutgoingLetterApiService
-import com.android.feature.letter.data.remote.dto.disposition.DispositionEnvelope
-import com.android.feature.letter.data.remote.dto.outgoing.OutgoingDecisionRequest
+import com.android.feature.letter.data.remote.dto.LetterEnvelope
 import com.android.feature.letter.data.remote.dto.outgoing.OutgoingLetterDto
-import com.android.feature.letter.data.remote.dto.outgoing.OutgoingReviewRequest
-import com.android.feature.letter.domain.model.outgoing.DecisionAction
-import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
-import com.android.feature.letter.domain.model.outgoing.ReviewAction
 import com.android.feature.letter.outgoingEnvelope
-import com.android.feature.letter.outgoingListEnvelope
 import com.android.feature.letter.outgoingRolesEnvelope
 import io.mockk.coEvery
-import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
@@ -62,60 +53,12 @@ class OutgoingLetterRepositoryImplTest {
     }
 
     @Test
-    fun `tasks ask for the TASKS view with the status and page, and drop rows that cannot open`() = runTest {
-        coEvery { api.getOutgoingLetters(any(), any(), any(), any()) } returns Response.success(outgoingListEnvelope(OUTGOING_LIST_JSON))
-
-        val result = repository.getTasks(OutgoingLetterStatus.AWAITING_REVIEW, 1)
-
-        coVerify { api.getOutgoingLetters("TASKS", "AWAITING_REVIEW", 1, any()) }
-        assertEquals(listOf("ol-1"), result.data!!.items.map { it.id })
-        assertEquals(3, result.data!!.total)
-    }
-
-    @Test
-    fun `review and decide send the mapped request bodies`() = runTest {
-        coEvery { api.review(any(), any()) } returns Response.success(outgoingEnvelope(OUTGOING_DETAIL_JSON))
-        coEvery { api.decide(any(), any()) } returns Response.success(outgoingEnvelope(OUTGOING_DETAIL_JSON))
-
-        val reviewed = repository.review("ol-1", ReviewAction.Return(" Perbaiki "))
-        val decided = repository.decide("ol-1", DecisionAction.Approve())
-
-        coVerify { api.review("ol-1", match<OutgoingReviewRequest> { it.action == "RETURN" && it.note == "Perbaiki" }) }
-        coVerify { api.decide("ol-1", match<OutgoingDecisionRequest> { it.action == "APPROVE" && it.note == null }) }
-        assertTrue(reviewed is Resource.Success && decided is Resource.Success)
-    }
-
-    @Test
-    fun `E-620009 with no server message falls back to the Indonesian text and carries the code`() = runTest {
-        coEvery { api.review(any(), any()) } returns failure(409, errorJson("E-620009"))
-
-        val result = repository.review("ol-1", ReviewAction.Forward())
-
-        require(result is Resource.Error)
-        assertEquals("E-620009", result.code)
-        assertTrue(result.message!!.startsWith("Surat ini tidak sedang menunggu pemeriksaan koordinator TAS"))
-        assertFalse(result.isOffline)
-        assertFalse(result.isOutgoingLetterChanged)
-    }
-
-    @Test
     fun `every code in the table has its text`() {
-        listOf("E-620001", "E-620009", "E-620010", "E-620012", "E-620013", "E-620027", "E-620028").forEach {
+        listOf("E-620001", "E-620027").forEach {
             assertTrue(it, OutgoingLetterMessages.forCode(it) != null)
         }
         assertEquals(null, OutgoingLetterMessages.forCode("E-620099"))
         assertEquals(null, OutgoingLetterMessages.forCode(null))
-    }
-
-    @Test
-    fun `E-620028 is recognised as the letter having changed`() = runTest {
-        coEvery { api.decide(any(), any()) } returns failure(409, errorJson("E-620028"))
-
-        val result = repository.decide("ol-1", DecisionAction.Approve())
-
-        require(result is Resource.Error)
-        assertTrue(result.isOutgoingLetterChanged)
-        assertTrue(result.message!!.contains("baru saja berubah"))
     }
 
     @Test
@@ -157,12 +100,12 @@ class OutgoingLetterRepositoryImplTest {
         coEvery { api.getOutgoingLetter(any()) } returns Response.success(null)
         assertEquals(ErrorMessages.EMPTY_RESPONSE, repository.getOutgoingLetter("ol-1").message)
 
-        coEvery { api.getOutgoingLetter(any()) } returns Response.success(DispositionEnvelope<OutgoingLetterDto>(success = false, message = "Gagal"))
+        coEvery { api.getOutgoingLetter(any()) } returns Response.success(LetterEnvelope<OutgoingLetterDto>(success = false, message = "Gagal"))
         val refused = repository.getOutgoingLetter("ol-1") as Resource.Error
         assertEquals("Gagal", refused.message)
         assertTrue(refused.isRefused)
 
-        coEvery { api.getOutgoingLetter(any()) } returns Response.success(DispositionEnvelope<OutgoingLetterDto>(success = true))
+        coEvery { api.getOutgoingLetter(any()) } returns Response.success(LetterEnvelope<OutgoingLetterDto>(success = true))
         assertEquals(ErrorMessages.PARSE_ERROR, repository.getOutgoingLetter("ol-1").message)
     }
 }

@@ -60,7 +60,6 @@ import com.android.core.designsystem.theme.ServiceTeal
 import com.android.core.designsystem.theme.ServiceYellow
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
-import com.android.feature.letter.navigation.LetterRoutes
 import org.koin.compose.koinInject
 
 private const val GRID_COLUMNS = 4
@@ -94,19 +93,6 @@ fun MenuGridSection(
                 requiredAccess = AccessCatalog.submitLetter
             )
         )
-        // No permission names a disposition holder: the principal and coordinator are positions, and any
-        // staff member may be handed one, so everyone but a student gets the inbox (as on the web). Held back until the
-        // user type is known so a student never sees the tile flash in.
-        if (userType != null && !isStudent) {
-            add(
-                MenuItem(
-                    icon = R.drawable.ic_file_text_fill_24,
-                    title = "Disposisi",
-                    iconTint = ServiceIndigo,
-                    route = LetterRoutes.DISPOSITION_INBOX
-                )
-            )
-        }
         add(
             MenuItem(
                 icon = R.drawable.ic_calendar_blank_fill_24,

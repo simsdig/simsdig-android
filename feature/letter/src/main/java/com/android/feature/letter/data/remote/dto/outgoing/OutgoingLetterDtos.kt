@@ -1,7 +1,7 @@
 package com.android.feature.letter.data.remote.dto.outgoing
 
-import com.android.feature.letter.data.remote.dto.disposition.DispositionFileDto
-import com.android.feature.letter.data.remote.dto.disposition.PersonDto
+import com.android.feature.letter.data.remote.dto.LetterFileDto
+import com.android.feature.letter.data.remote.dto.PersonDto
 import com.google.gson.annotations.SerializedName
 
 data class OutgoingRolesDto(
@@ -35,7 +35,7 @@ data class OutgoingVersionDto(
     @field:SerializedName("number") val number: Int? = null,
     @field:SerializedName("reason") val reason: String? = null,
     @field:SerializedName("body") val body: String? = null,
-    @field:SerializedName("file") val file: DispositionFileDto? = null,
+    @field:SerializedName("file") val file: LetterFileDto? = null,
     @field:SerializedName("note") val note: String? = null,
     @field:SerializedName("author") val author: PersonDto? = null,
     @field:SerializedName("createdAt") val createdAt: String? = null,
@@ -62,7 +62,7 @@ data class OutgoingLetterDto(
     @field:SerializedName("letterType") val letterType: OutgoingLetterTypeDto? = null,
     @field:SerializedName("createdBy") val createdBy: PersonDto? = null,
     @field:SerializedName("approvedBy") val approvedBy: PersonDto? = null,
-    @field:SerializedName("signedFile") val signedFile: DispositionFileDto? = null,
+    @field:SerializedName("signedFile") val signedFile: LetterFileDto? = null,
     @field:SerializedName("dispositionId") val dispositionId: String? = null,
     @field:SerializedName("letterId") val letterId: String? = null,
     @field:SerializedName("completedAt") val completedAt: String? = null,
@@ -71,7 +71,7 @@ data class OutgoingLetterDto(
     @field:SerializedName("createdAt") val createdAt: String? = null,
     @field:SerializedName("updatedAt") val updatedAt: String? = null,
     @field:SerializedName("body") val body: String? = null,
-    @field:SerializedName("draftFile") val draftFile: DispositionFileDto? = null,
+    @field:SerializedName("draftFile") val draftFile: LetterFileDto? = null,
     @field:SerializedName("versions") val versions: List<OutgoingVersionDto?>? = null,
     @field:SerializedName("events") val events: List<OutgoingEventDto?>? = null,
     @field:SerializedName("can") val can: OutgoingCanDto? = null,

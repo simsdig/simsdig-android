@@ -1,8 +1,8 @@
 package com.android.feature.letter.ui.outgoing.detail
 
 import com.android.feature.letter.data.mapper.OutgoingLetterMapper
-import com.android.feature.letter.domain.model.disposition.DispositionFile
-import com.android.feature.letter.domain.model.disposition.DispositionFileType
+import com.android.feature.letter.domain.model.LetterFile
+import com.android.feature.letter.domain.model.LetterFileType
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterDetail
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
 import com.android.feature.letter.domain.model.request.LetterValidity
@@ -16,7 +16,7 @@ import org.junit.Test
 /** What the signed-letter card reads off a detail, including the thin one a shared reader gets. */
 class OutgoingSignedLetterTest {
 
-    private val signed = DispositionFile(DispositionFileType.DOCUMENT, "outgoing/signed.pdf")
+    private val signed = LetterFile(LetterFileType.DOCUMENT, "outgoing/signed.pdf")
 
     private fun sharedReaderDetail(validity: LetterValidity?) = OutgoingLetterDetail(
         item = outgoingItem(status = OutgoingLetterStatus.COMPLETED).copy(signedFile = signed, validity = validity),

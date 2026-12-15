@@ -60,10 +60,6 @@ fun LetterDetailScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is LetterDetailEffect.NavigateBack -> {
-                    if (viewModel.uiState.value.changed) {
-                        navController.previousBackStackEntry?.savedStateHandle
-                            ?.set(LetterRoutes.DISPOSITION_CHANGED_KEY, true)
-                    }
                     navController.previousBackStackEntry?.savedStateHandle?.set("refresh", true)
                     navController.popBackStack()
                 }

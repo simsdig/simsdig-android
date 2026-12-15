@@ -64,12 +64,9 @@ class PushRouteResolverTest {
     }
 
     @Test
-    fun `every disposition notice opens the disposition of the incoming letter it names`() = runTest {
-        DISPOSITION_TYPES.forEach { type ->
-            assertEquals(
-                "letter/dispositions/incoming-9",
-                resolver.resolve(message(type, "incoming-9")),
-            )
+    fun `a removed disposition or outgoing letter notice has nowhere to go, so a tap only marks it read`() = runTest {
+        REMOVED_TYPES.forEach { type ->
+            assertNull("$type", resolver.resolve(message(type, "incoming-9")))
         }
     }
 
@@ -218,7 +215,7 @@ class PushRouteResolverTest {
             PushNotificationType.ASSIGNMENT_GRADED,
             PushNotificationType.ACHIEVEMENT_SUBMITTED,
             PushNotificationType.POST_PUBLISHED,
-        ).plus(DISPOSITION_TYPES).forEach { type ->
+        ).forEach { type ->
             listOf("", "   ").forEach { entityId ->
                 assertNull("$type with \"$entityId\"", resolver.resolve(message(type, entityId)))
             }
@@ -245,10 +242,8 @@ class PushRouteResolverTest {
     }
 
     @Test
-    fun `every outgoing letter notice opens the draft it names`() = runTest {
-        OUTGOING_TYPES.forEach { type ->
-            assertEquals("letter/outgoing/ol-3", resolver.resolve(message(type, "ol-3")))
-        }
+    fun `a shared outgoing letter opens the read-only detail it names`() = runTest {
+        assertEquals("letter/outgoing/ol-3", resolver.resolve(message(PushNotificationType.OUTGOING_LETTER_SHARED, "ol-3")))
     }
 
     @Test
@@ -260,7 +255,7 @@ class PushRouteResolverTest {
 
     @Test
     fun `an outgoing or request notice with a blank id has nowhere to go`() = runTest {
-        (OUTGOING_TYPES + REQUEST_TYPES).forEach { type ->
+        (listOf(PushNotificationType.OUTGOING_LETTER_SHARED) + REQUEST_TYPES).forEach { type ->
             listOf("", "   ").forEach { entityId ->
                 assertNull("$type with \"$entityId\"", resolver.resolve(message(type, entityId)))
             }
@@ -268,17 +263,6 @@ class PushRouteResolverTest {
     }
 
     private companion object {
-        val OUTGOING_TYPES = listOf(
-            PushNotificationType.OUTGOING_LETTER_REVIEW_REQUESTED,
-            PushNotificationType.OUTGOING_LETTER_RETURNED,
-            PushNotificationType.OUTGOING_LETTER_APPROVAL_REQUESTED,
-            PushNotificationType.OUTGOING_LETTER_APPROVED,
-            PushNotificationType.OUTGOING_LETTER_REJECTED,
-            PushNotificationType.OUTGOING_LETTER_COMPLETED,
-            PushNotificationType.OUTGOING_LETTER_SHARED,
-            PushNotificationType.OUTGOING_LETTER_CANCELLED,
-        )
-
         val REQUEST_TYPES = listOf(
             PushNotificationType.LETTER_APPROVAL_REQUESTED,
             PushNotificationType.LETTER_REQUEST_APPROVED,
@@ -289,7 +273,7 @@ class PushRouteResolverTest {
             PushNotificationType.LETTER_EARLY_LEAVE_APPROVED,
         )
 
-        val DISPOSITION_TYPES = listOf(
+        val REMOVED_TYPES = listOf(
             PushNotificationType.DISPOSITION_RECEIVED,
             PushNotificationType.DISPOSITION_REASSIGNED,
             PushNotificationType.DISPOSITION_DEADLINE_CHANGED,
@@ -297,6 +281,13 @@ class PushRouteResolverTest {
             PushNotificationType.DISPOSITION_REPLY_REQUESTED,
             PushNotificationType.DISPOSITION_REPLY_REMINDER,
             PushNotificationType.DISPOSITION_COMMENTED,
+            PushNotificationType.OUTGOING_LETTER_REVIEW_REQUESTED,
+            PushNotificationType.OUTGOING_LETTER_RETURNED,
+            PushNotificationType.OUTGOING_LETTER_APPROVAL_REQUESTED,
+            PushNotificationType.OUTGOING_LETTER_APPROVED,
+            PushNotificationType.OUTGOING_LETTER_REJECTED,
+            PushNotificationType.OUTGOING_LETTER_COMPLETED,
+            PushNotificationType.OUTGOING_LETTER_CANCELLED,
         )
     }
 }

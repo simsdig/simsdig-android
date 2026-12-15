@@ -72,26 +72,18 @@ import com.android.core.designsystem.components.preview.rememberDownloadFile
 import com.android.core.designsystem.theme.BorderRadius
 import com.android.core.designsystem.theme.LocalAppColors
 import com.android.feature.letter.domain.model.ChipTone
-import com.android.feature.letter.domain.model.disposition.DispositionFile
+import com.android.feature.letter.domain.model.LetterFile
 import com.android.feature.letter.domain.model.StatusChip
 import com.android.feature.letter.domain.model.outgoing.OutgoingEvent
 import com.android.feature.letter.domain.model.outgoing.OutgoingEventKind
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterDetail
 import com.android.feature.letter.domain.model.outgoing.OutgoingVersion
-import com.android.feature.letter.ui.components.ApprovalActionBar
-import com.android.feature.letter.ui.components.ApprovalBarAction
-import com.android.feature.letter.ui.components.ApprovalButtonStyle
-import com.android.feature.letter.ui.components.ApprovalCheckIcon
-import com.android.feature.letter.ui.components.ApprovalCloseIcon
-import com.android.feature.letter.ui.components.ApprovalSendIcon
-import com.android.feature.letter.ui.components.ApprovalUndoIcon
-import com.android.feature.letter.ui.components.NoteActionSheet
 import com.android.feature.letter.ui.components.SignedLetterCard
-import com.android.feature.letter.ui.disposition.DispositionFormat
+import com.android.feature.letter.util.LetterFormat
 import com.android.feature.letter.ui.components.ToneChip
-import com.android.feature.letter.ui.disposition.components.DispositionErrorState
-import com.android.feature.letter.ui.disposition.components.DispositionTopBar
-import com.android.feature.letter.ui.disposition.components.FileList
+import com.android.feature.letter.ui.components.LetterErrorState
+import com.android.feature.letter.ui.components.LetterTopBar
+import com.android.feature.letter.ui.components.FileList
 import com.android.feature.letter.ui.outgoing.components.ApprovalProgress
 import com.android.feature.letter.ui.outgoing.components.LetterFullScreenDialog
 import com.android.feature.letter.ui.outgoing.components.LetterPaper
@@ -102,9 +94,6 @@ class OutgoingLetterDetailActions(
     val onBack: () -> Unit = {},
     val onRefresh: () -> Unit = {},
     val onRetry: () -> Unit = {},
-    val onActionClick: (OutgoingAction) -> Unit = {},
-    val onDismissSheet: () -> Unit = {},
-    val onSubmit: (String) -> Unit = {},
     val onVersionClick: (OutgoingVersion) -> Unit = {},
     val onDismissVersion: () -> Unit = {},
 )
@@ -116,12 +105,11 @@ fun OutgoingLetterDetailContent(
     actions: OutgoingLetterDetailActions,
     modifier: Modifier = Modifier,
 ) {
-    var preview by remember { mutableStateOf<DispositionFile?>(null) }
+    var preview by remember { mutableStateOf<LetterFile?>(null) }
     val download = rememberDownloadFile(enqueue = ::downloadFile)
 
     Scaffold(
-        topBar = { DispositionTopBar(title = "Detail Draf Surat", onBack = actions.onBack) },
-        bottomBar = { if (uiState.actions.isNotEmpty()) OutgoingActionBar(uiState, actions) },
+        topBar = { LetterTopBar(title = "Detail Draf Surat", onBack = actions.onBack) },
         containerColor = LocalAppColors.current.bodySolid,
         modifier = modifier,
     ) { padding ->
@@ -130,7 +118,7 @@ fun OutgoingLetterDetailContent(
             when {
                 uiState.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                 uiState.error != null ->
-                    DispositionErrorState(uiState.error, actions.onRetry, Modifier.align(Alignment.Center))
+                    LetterErrorState(uiState.error, actions.onRetry, Modifier.align(Alignment.Center))
                 detail != null -> PullToRefreshBox(
                     isRefreshing = uiState.isRefreshing,
                     onRefresh = actions.onRefresh,
@@ -140,22 +128,6 @@ fun OutgoingLetterDetailContent(
                 }
             }
         }
-    }
-
-    uiState.sheet?.let { action ->
-        NoteActionSheet(
-            title = action.title,
-            confirmLabel = action.confirmLabel,
-            noteRequired = action.noteRequired,
-            maxLength = OUTGOING_NOTE_MAX_LENGTH,
-            isSubmitting = uiState.isSubmitting,
-            destructive = action.isDestructive,
-            warning = if (action == OutgoingAction.REJECT) "Draf yang ditolak tidak dapat diajukan ulang." else null,
-            description = action.helper,
-            confirmIcon = action.icon,
-            onSubmit = actions.onSubmit,
-            onDismiss = actions.onDismissSheet,
-        )
     }
 
     uiState.selectedVersion?.let { version ->
@@ -176,46 +148,11 @@ fun OutgoingLetterDetailContent(
     }
 }
 
-private val OutgoingAction.helper: String
-    get() = when (this) {
-        OutgoingAction.FORWARD -> "Draf akan diteruskan ke kepala sekolah untuk disetujui."
-        OutgoingAction.APPROVE -> "Draf akan disetujui dan dilanjutkan ke penomoran dan tanda tangan."
-        OutgoingAction.RETURN -> "Pembuat draf akan menerima catatan ini untuk perbaikan."
-        OutgoingAction.REJECT -> "Pembuat draf akan menerima alasan penolakan ini."
-    }
-
-private val OutgoingAction.icon: ImageVector
-    get() = when (this) {
-        OutgoingAction.FORWARD -> ApprovalSendIcon
-        OutgoingAction.APPROVE -> ApprovalCheckIcon
-        OutgoingAction.RETURN -> ApprovalUndoIcon
-        OutgoingAction.REJECT -> ApprovalCloseIcon
-    }
-
-@Composable
-private fun OutgoingActionBar(uiState: OutgoingLetterDetailUiState, actions: OutgoingLetterDetailActions) {
-    fun bar(action: OutgoingAction, style: ApprovalButtonStyle, label: String = action.confirmLabel) =
-        ApprovalBarAction(action, label, action.icon, style) { actions.onActionClick(action) }
-
-    val primary = uiState.primaryAction?.let {
-        bar(it, ApprovalButtonStyle.PRIMARY, if (it == OutgoingAction.FORWARD) "Teruskan ke Kepsek" else "Setujui")
-    }
-    val secondary = uiState.secondaryActions.map {
-        bar(it, if (it == OutgoingAction.REJECT) ApprovalButtonStyle.ERROR_OUTLINED else ApprovalButtonStyle.NEUTRAL)
-    }
-    ApprovalActionBar(
-        primary = primary,
-        secondary = secondary,
-        isSubmitting = uiState.isSubmitting,
-        submittingId = uiState.sheet,
-    )
-}
-
 @Composable
 private fun DetailBody(
     detail: OutgoingLetterDetail,
     onVersionClick: (OutgoingVersion) -> Unit,
-    onOpenFile: (DispositionFile) -> Unit,
+    onOpenFile: (LetterFile) -> Unit,
 ) {
     var fullScreen by rememberSaveable { mutableStateOf(false) }
     Column(
@@ -236,7 +173,7 @@ private fun DetailBody(
                 validity = detail.item.validity,
                 detail = listOfNotNull(
                     detail.item.number,
-                    detail.item.letterDate?.let { DispositionFormat.stamp(it) }
+                    detail.item.letterDate?.let { LetterFormat.stamp(it) }
                 ).joinToString(" \u00b7 "),
                 invalidNote = "Surat ini tidak berlaku lagi."
             )
@@ -325,7 +262,7 @@ private fun HeroBlock(detail: OutgoingLetterDetail) {
                 if (item.recipient.isNotBlank()) InfoLine("Kepada", item.recipient) { LineIcon(Icons.Rounded.Groups) }
                 InfoLine("Dibuat oleh", item.createdBy?.name ?: "Akun dihapus") { InitialAvatar(item.createdBy?.name, 22.dp) }
                 if (item.updatedAt.isNotBlank()) {
-                    InfoLine("Diperbarui", DispositionFormat.relative(item.updatedAt)) { LineIcon(Icons.Rounded.Schedule) }
+                    InfoLine("Diperbarui", LetterFormat.relative(item.updatedAt)) { LineIcon(Icons.Rounded.Schedule) }
                 }
             }
             if (approvalStepStates(item.status).isNotEmpty()) {
@@ -398,7 +335,7 @@ private fun ReturnNoteCard(note: String, version: OutgoingVersion?) {
             )
             Text(text = note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             version?.let {
-                val by = listOfNotNull(it.author?.name, DispositionFormat.stamp(it.createdAt)).joinToString(", ")
+                val by = listOfNotNull(it.author?.name, LetterFormat.stamp(it.createdAt)).joinToString(", ")
                 Text(
                     text = "— $by",
                     style = MaterialTheme.typography.bodySmall,
@@ -469,7 +406,7 @@ private fun VersionRow(version: OutgoingVersion, onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = listOfNotNull(version.author?.name, DispositionFormat.stamp(version.createdAt)).joinToString(" · "),
+                text = listOfNotNull(version.author?.name, LetterFormat.stamp(version.createdAt)).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -579,7 +516,7 @@ private fun HistoryItem(event: OutgoingEvent, isLast: Boolean) {
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                DispositionFormat.stamp(event.createdAt),
+                LetterFormat.stamp(event.createdAt),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -1,7 +1,7 @@
 package com.android.feature.letter.domain.model.outgoing
 
-import com.android.feature.letter.domain.model.disposition.DispositionFile
-import com.android.feature.letter.domain.model.disposition.Person
+import com.android.feature.letter.domain.model.LetterFile
+import com.android.feature.letter.domain.model.Person
 import com.android.feature.letter.domain.model.request.LetterValidity
 
 data class OutgoingRoles(
@@ -24,7 +24,7 @@ data class OutgoingLetterListItem(
     val letterTypeName: String,
     val createdBy: Person?,
     val approvedBy: Person?,
-    val signedFile: DispositionFile?,
+    val signedFile: LetterFile?,
     val dispositionId: String?,
     val letterId: String?,
     val completedAt: String?,
@@ -39,7 +39,7 @@ data class OutgoingVersion(
     val number: Int,
     val reason: VersionReason,
     val body: String,
-    val file: DispositionFile?,
+    val file: LetterFile?,
     val note: String?,
     val author: Person?,
     val createdAt: String,
@@ -71,7 +71,7 @@ data class OutgoingLetterDetail(
     val item: OutgoingLetterListItem,
     /** Sanitized HTML; may still hold the `{{surat.nomor}}` style placeholders. */
     val body: String,
-    val draftFile: DispositionFile?,
+    val draftFile: LetterFile?,
     /** Oldest first. */
     val versions: List<OutgoingVersion>,
     /** Oldest first. */
@@ -80,7 +80,7 @@ data class OutgoingLetterDetail(
 ) {
     val id: String get() = item.id
     val status: OutgoingLetterStatus get() = item.status
-    val signedFile: DispositionFile? get() = item.signedFile
+    val signedFile: LetterFile? get() = item.signedFile
 
     /** The note of the newest return, shown to the author while the letter is returned. */
     val lastReturnNote: String?
@@ -93,20 +93,4 @@ data class OutgoingLetterDetail(
                 ?.note
                 ?.takeIf { it.isNotBlank() }
         }
-}
-
-/**
- * The coordinator's answer on a draft waiting for review. Android offers only Forward and Return;
- * the coordinator's CORRECT (return with an edited text or an uploaded concept) stays web-only (SG-497).
- */
-sealed interface ReviewAction {
-    data class Forward(val note: String? = null) : ReviewAction
-    data class Return(val note: String) : ReviewAction
-}
-
-/** The principal's answer on a draft waiting for approval. */
-sealed interface DecisionAction {
-    data class Approve(val note: String? = null) : DecisionAction
-    data class Return(val note: String) : DecisionAction
-    data class Reject(val note: String) : DecisionAction
 }

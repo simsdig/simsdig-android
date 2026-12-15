@@ -71,6 +71,8 @@ class PushRouteResolver(
             PushNotificationType.HOLIDAY_CANCELLED,
             -> CalendarRoutes.calendar(CalendarRoutes.parseDate(entityId))
 
+            PushNotificationType.OUTGOING_LETTER_SHARED -> entityId.keyedRoute(LetterRoutes::outgoingDetail)
+
             PushNotificationType.DISPOSITION_RECEIVED,
             PushNotificationType.DISPOSITION_REASSIGNED,
             PushNotificationType.DISPOSITION_DEADLINE_CHANGED,
@@ -78,17 +80,14 @@ class PushRouteResolver(
             PushNotificationType.DISPOSITION_REPLY_REQUESTED,
             PushNotificationType.DISPOSITION_REPLY_REMINDER,
             PushNotificationType.DISPOSITION_COMMENTED,
-            -> entityId.keyedRoute(LetterRoutes::dispositionDetail)
-
             PushNotificationType.OUTGOING_LETTER_REVIEW_REQUESTED,
             PushNotificationType.OUTGOING_LETTER_RETURNED,
             PushNotificationType.OUTGOING_LETTER_APPROVAL_REQUESTED,
             PushNotificationType.OUTGOING_LETTER_APPROVED,
             PushNotificationType.OUTGOING_LETTER_REJECTED,
             PushNotificationType.OUTGOING_LETTER_COMPLETED,
-            PushNotificationType.OUTGOING_LETTER_SHARED,
             PushNotificationType.OUTGOING_LETTER_CANCELLED,
-            -> entityId.keyedRoute(LetterRoutes::outgoingDetail)
+            -> null
 
             PushNotificationType.UNKNOWN -> null
         }

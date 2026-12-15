@@ -3,16 +3,13 @@ package com.android.feature.letter.data.mapper
 import com.android.feature.letter.OUTGOING_DETAIL_JSON
 import com.android.feature.letter.OUTGOING_LIST_JSON
 import com.android.feature.letter.OUTGOING_ROLES_JSON
-import com.android.feature.letter.domain.model.outgoing.DecisionAction
 import com.android.feature.letter.domain.model.outgoing.OutgoingEventKind
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
 import com.android.feature.letter.domain.model.outgoing.OutgoingSource
-import com.android.feature.letter.domain.model.outgoing.ReviewAction
 import com.android.feature.letter.domain.model.outgoing.VersionReason
 import com.android.feature.letter.outgoingEnvelope
 import com.android.feature.letter.outgoingListEnvelope
 import com.android.feature.letter.outgoingRolesEnvelope
-import com.google.gson.Gson
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -91,10 +88,8 @@ class OutgoingLetterMapperTest {
 
     @Test
     fun `a list drops a null row and a row without an id`() {
-        val rows = outgoingListEnvelope(OUTGOING_LIST_JSON).result!!.filterNotNull().mapNotNull(OutgoingLetterMapper::toNavigableListItem)
+        val rows = outgoingListEnvelope(OUTGOING_LIST_JSON).result!!.filterNotNull().mapNotNull(OutgoingLetterMapper::toSharedDocument)
         assertEquals(listOf("ol-1"), rows.map { it.id })
-        assertEquals(OutgoingSource.DISPOSITION_REPLY, rows.single().source)
-        assertEquals(OutgoingLetterStatus.AWAITING_REVIEW, rows.single().status)
     }
 
     @Test
@@ -110,38 +105,5 @@ class OutgoingLetterMapperTest {
         assertFalse(VersionReason.SUBMITTED.isReturn)
         assertEquals(OutgoingEventKind.APPROVED, OutgoingEventKind.from("APPROVED"))
         assertEquals("Diteruskan ke kepsek", OutgoingEventKind.FORWARDED.label)
-    }
-
-    private val gson = Gson()
-
-    @Test
-    fun `a forward without a note leaves the key out, with a note it is trimmed`() {
-        assertEquals("""{"action":"FORWARD"}""", gson.toJson(OutgoingLetterMapper.toReviewRequest(ReviewAction.Forward())))
-        assertEquals("""{"action":"FORWARD"}""", gson.toJson(OutgoingLetterMapper.toReviewRequest(ReviewAction.Forward("   "))))
-        assertEquals(
-            """{"action":"FORWARD","note":"ok"}""",
-            gson.toJson(OutgoingLetterMapper.toReviewRequest(ReviewAction.Forward(" ok "))),
-        )
-    }
-
-    @Test
-    fun `a return always carries its trimmed note`() {
-        assertEquals(
-            """{"action":"RETURN","note":"Perbaiki"}""",
-            gson.toJson(OutgoingLetterMapper.toReviewRequest(ReviewAction.Return(" Perbaiki "))),
-        )
-        assertEquals(
-            """{"action":"RETURN","note":"Perbaiki"}""",
-            gson.toJson(OutgoingLetterMapper.toDecisionRequest(DecisionAction.Return("Perbaiki "))),
-        )
-    }
-
-    @Test
-    fun `the decision actions use the server constants`() {
-        assertEquals("""{"action":"APPROVE"}""", gson.toJson(OutgoingLetterMapper.toDecisionRequest(DecisionAction.Approve())))
-        assertEquals(
-            """{"action":"REJECT","note":"Tidak sesuai"}""",
-            gson.toJson(OutgoingLetterMapper.toDecisionRequest(DecisionAction.Reject("Tidak sesuai"))),
-        )
     }
 }

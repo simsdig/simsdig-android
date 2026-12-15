@@ -3,11 +3,10 @@ package com.android.feature.letter
 import com.android.core.common.Resource
 import com.android.feature.letter.data.remote.dto.LetterDetailResponse
 import com.android.feature.letter.data.remote.dto.LettersResponse
-import com.android.feature.letter.data.remote.dto.disposition.DispositionEnvelope
+import com.android.feature.letter.data.remote.dto.LetterEnvelope
 import com.android.feature.letter.data.remote.dto.outgoing.OutgoingLetterDto
 import com.android.feature.letter.data.remote.dto.outgoing.OutgoingRolesDto
 import com.android.feature.letter.domain.model.LetterPage
-import com.android.feature.letter.domain.model.outgoing.DecisionAction
 import com.android.feature.letter.domain.model.outgoing.OutgoingCan
 import com.android.feature.letter.domain.model.outgoing.OutgoingEvent
 import com.android.feature.letter.domain.model.outgoing.OutgoingEventKind
@@ -17,11 +16,13 @@ import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
 import com.android.feature.letter.domain.model.outgoing.OutgoingRoles
 import com.android.feature.letter.domain.model.outgoing.OutgoingSource
 import com.android.feature.letter.domain.model.outgoing.OutgoingVersion
-import com.android.feature.letter.domain.model.outgoing.ReviewAction
 import com.android.feature.letter.domain.model.outgoing.SharedDocument
 import com.android.feature.letter.domain.model.outgoing.VersionReason
 import com.android.feature.letter.domain.repository.OutgoingLetterRepository
+import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+
+val letterGson = Gson()
 
 /** `GET /outgoing-letters/{id}` of a draft the coordinator returned once: two versions, newest last. */
 const val OUTGOING_DETAIL_JSON = """
@@ -153,20 +154,20 @@ const val LETTER_APPROVALS_JSON = """
 }
 """
 
-fun outgoingEnvelope(json: String): DispositionEnvelope<OutgoingLetterDto> =
-    dispositionGson.fromJson(json, object : TypeToken<DispositionEnvelope<OutgoingLetterDto>>() {}.type)
+fun outgoingEnvelope(json: String): LetterEnvelope<OutgoingLetterDto> =
+    letterGson.fromJson(json, object : TypeToken<LetterEnvelope<OutgoingLetterDto>>() {}.type)
 
-fun outgoingRolesEnvelope(json: String): DispositionEnvelope<OutgoingRolesDto> =
-    dispositionGson.fromJson(json, object : TypeToken<DispositionEnvelope<OutgoingRolesDto>>() {}.type)
+fun outgoingRolesEnvelope(json: String): LetterEnvelope<OutgoingRolesDto> =
+    letterGson.fromJson(json, object : TypeToken<LetterEnvelope<OutgoingRolesDto>>() {}.type)
 
-fun outgoingListEnvelope(json: String): DispositionEnvelope<List<OutgoingLetterDto?>> =
-    dispositionGson.fromJson(json, object : TypeToken<DispositionEnvelope<List<OutgoingLetterDto?>>>() {}.type)
+fun outgoingListEnvelope(json: String): LetterEnvelope<List<OutgoingLetterDto?>> =
+    letterGson.fromJson(json, object : TypeToken<LetterEnvelope<List<OutgoingLetterDto?>>>() {}.type)
 
 fun letterRequestDetailResponse(json: String = LETTER_REQUEST_DETAIL_JSON): LetterDetailResponse =
-    dispositionGson.fromJson(json, LetterDetailResponse::class.java)
+    letterGson.fromJson(json, LetterDetailResponse::class.java)
 
 fun lettersResponse(json: String): LettersResponse =
-    dispositionGson.fromJson(json, LettersResponse::class.java)
+    letterGson.fromJson(json, LettersResponse::class.java)
 
 // ---- domain fixtures ----
 
@@ -229,22 +230,12 @@ fun outgoingVersion(number: Int, reason: VersionReason, note: String?) = Outgoin
     author = null, createdAt = "2026-11-23T0$number:00:00.000Z",
 )
 
-data class ReviewCall(val id: String, val action: ReviewAction)
-data class DecideCall(val id: String, val action: DecisionAction)
-
 class FakeOutgoingLetterRepository : OutgoingLetterRepository {
 
     val loads = mutableListOf<String>()
-    val reviews = mutableListOf<ReviewCall>()
-    val decisions = mutableListOf<DecideCall>()
 
     var detailAnswer: () -> Resource<OutgoingLetterDetail> = { Resource.Success(outgoingDetail()) }
-    var reviewAnswer: () -> Resource<OutgoingLetterDetail?> = { Resource.Success(outgoingDetail()) }
-    var decideAnswer: () -> Resource<OutgoingLetterDetail?> = { Resource.Success(outgoingDetail()) }
     var rolesAnswer: () -> Resource<OutgoingRoles> = { Resource.Success(outgoingRoles()) }
-    var tasksAnswer: (OutgoingLetterStatus, Int) -> Resource<LetterPage<OutgoingLetterListItem>> =
-        { _, page -> Resource.Success(LetterPage(emptyList(), page, 0, false)) }
-    val taskCalls = mutableListOf<Pair<OutgoingLetterStatus, Int>>()
 
     var sharedAnswer: (Int) -> Resource<LetterPage<SharedDocument>> =
         { page -> Resource.Success(LetterPage(emptyList(), page, 0, false)) }
@@ -262,26 +253,11 @@ class FakeOutgoingLetterRepository : OutgoingLetterRepository {
         return answer
     }
 
-    override suspend fun getTasks(status: OutgoingLetterStatus, page: Int): Resource<LetterPage<OutgoingLetterListItem>> {
-        taskCalls += status to page
-        return tasksAnswer(status, page)
-    }
-
     override suspend fun getOutgoingLetter(outgoingLetterId: String): Resource<OutgoingLetterDetail> {
         loads += outgoingLetterId
         return detailAnswer()
     }
-
-    override suspend fun review(outgoingLetterId: String, action: ReviewAction): Resource<OutgoingLetterDetail?> {
-        reviews += ReviewCall(outgoingLetterId, action)
-        return reviewAnswer()
-    }
-
-    override suspend fun decide(outgoingLetterId: String, action: DecisionAction): Resource<OutgoingLetterDetail?> {
-        decisions += DecideCall(outgoingLetterId, action)
-        return decideAnswer()
-    }
 }
 
-fun outgoingSharedEnvelope(json: String = OUTGOING_SHARED_JSON): DispositionEnvelope<List<OutgoingLetterDto?>> =
+fun outgoingSharedEnvelope(json: String = OUTGOING_SHARED_JSON): LetterEnvelope<List<OutgoingLetterDto?>> =
     outgoingListEnvelope(json)

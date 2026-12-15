@@ -538,10 +538,10 @@ const val LETTER_FLOW_DETAIL_JSON = """
 """
 
 fun letterTypesResponse(json: String = LETTER_TYPES_JSON): LetterTypesResponse =
-    dispositionGson.fromJson(json, LetterTypesResponse::class.java)
+    letterGson.fromJson(json, LetterTypesResponse::class.java)
 
 fun letterFlowDetailResponse(json: String = LETTER_FLOW_DETAIL_JSON): LetterDetailResponse =
-    dispositionGson.fromJson(json, LetterDetailResponse::class.java)
+    letterGson.fromJson(json, LetterDetailResponse::class.java)
 
 /** `GET /outgoing-letters?view=SHARED`: a completed signed letter, an invalid one, a bare one, a null and a row without an id. */
 const val OUTGOING_SHARED_JSON = """
