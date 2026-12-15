@@ -27,10 +27,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.LocalAppColors
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
+import com.android.feature.letter.ui.components.StepProgress
+import com.android.feature.letter.ui.components.StepState
 
-enum class StepState { DONE, CURRENT, UPCOMING, RETURNED, REJECTED }
-
-val APPROVAL_STEPS = listOf("Diajukan", "Diperiksa", "Disetujui", "TTD", "Selesai")
+private val APPROVAL_STEPS = listOf("Diajukan", "Diperiksa", "Disetujui", "TTD", "Selesai")
 
 /**
  * Where a draft stands in the five-step flow, derived from its status alone. A returned or rejected
@@ -60,79 +60,4 @@ fun approvalStepStates(status: OutgoingLetterStatus): List<StepState> {
 @Composable
 fun ApprovalProgress(status: OutgoingLetterStatus, modifier: Modifier = Modifier) {
     StepProgress(APPROVAL_STEPS, approvalStepStates(status), modifier)
-}
-
-/** A row of numbered dots joined by a line; [labels] and [states] line up by index, and no states draws nothing. */
-@Composable
-fun StepProgress(labels: List<String>, states: List<StepState>, modifier: Modifier = Modifier) {
-    if (states.isEmpty()) return
-    val colors = LocalAppColors.current
-    val primary = MaterialTheme.colorScheme.primary
-    val idle = MaterialTheme.colorScheme.outlineVariant
-
-    @Composable
-    fun fill(state: StepState): Color = when (state) {
-        StepState.DONE -> colors.success
-        StepState.CURRENT -> primary
-        StepState.RETURNED -> colors.warning
-        StepState.REJECTED -> MaterialTheme.colorScheme.error
-        StepState.UPCOMING -> idle
-    }
-
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        states.forEachIndexed { index, state ->
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(2.dp)
-                            .background(when {
-                                index == 0 -> Color.Transparent
-                                states[index - 1] == StepState.DONE -> colors.success
-                                else -> idle
-                            }),
-                    )
-                    StepDot(state, index + 1, fill(state))
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(2.dp)
-                            .background(if (index == states.lastIndex) Color.Transparent else if (state == StepState.DONE) colors.success else idle),
-                    )
-                }
-                Text(
-                    text = labels[index],
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (state == StepState.UPCOMING || state == StepState.DONE) FontWeight.Normal else FontWeight.SemiBold,
-                    color = when (state) {
-                        StepState.UPCOMING -> MaterialTheme.colorScheme.onSurfaceVariant
-                        StepState.RETURNED -> colors.warningText
-                        StepState.REJECTED -> colors.errorText
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StepDot(state: StepState, number: Int, fill: Color) {
-    Box(
-        modifier = Modifier.size(24.dp).background(fill, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        val tint = if (state == StepState.UPCOMING) MaterialTheme.colorScheme.onSurfaceVariant else Color.White
-        when (state) {
-            StepState.DONE -> Icon(Icons.Rounded.Check, null, tint = tint, modifier = Modifier.size(14.dp))
-            StepState.RETURNED -> Icon(Icons.Rounded.Replay, null, tint = tint, modifier = Modifier.size(14.dp))
-            StepState.REJECTED -> Icon(Icons.Rounded.Close, null, tint = tint, modifier = Modifier.size(14.dp))
-            else -> Text(number.toString(), style = MaterialTheme.typography.labelSmall, color = tint, fontWeight = FontWeight.Bold)
-        }
-    }
 }

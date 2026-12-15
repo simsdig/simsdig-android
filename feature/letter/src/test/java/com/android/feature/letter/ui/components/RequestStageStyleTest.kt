@@ -1,6 +1,6 @@
 package com.android.feature.letter.ui.components
 
-import com.android.feature.letter.domain.model.disposition.ChipTone
+import com.android.feature.letter.domain.model.ChipTone
 import com.android.feature.letter.domain.model.request.RequestStage
 import org.junit.Assert.assertEquals
 import org.junit.Test

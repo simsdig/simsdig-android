@@ -88,7 +88,7 @@ class PushPayloadTest {
         assertEquals(PushNotificationType.ATTENDANCE_PUNCH_REMINDER, message.type)
     }
 
-    /** SG-495: Core's seven disposition notices parse as themselves, so their tap is not lost as UNKNOWN. */
+    /** Core's seven disposition notices parse as themselves, so Notifikasi keeps their text and icon. */
     @Test
     fun `the disposition types parse as themselves`() {
         listOf(

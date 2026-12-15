@@ -12,7 +12,7 @@ import com.android.feature.letter.domain.model.LetterDetail
 import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
 import com.android.feature.letter.domain.model.RequestDecision
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.request.RequestType
 import com.android.feature.letter.domain.repository.LetterRepository
 import retrofit2.HttpException
@@ -258,7 +258,7 @@ class LetterRepositoryImpl(
         }
     }
 
-    override suspend fun getApprovals(page: Int): Resource<DispositionPage<Letter>> {
+    override suspend fun getApprovals(page: Int): Resource<LetterPage<Letter>> {
         return try {
             val response = apiService.getApprovals(page = page)
 

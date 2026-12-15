@@ -107,7 +107,11 @@ fun LetterListScreen(
             onSelectTab = viewModel::selectTab,
             onDocumentClick = viewModel::onDocumentClick,
             onLoadMoreDocuments = viewModel::loadMoreDocuments,
-            onRetryDocuments = viewModel::retryDocuments
+            onRetryDocuments = viewModel::retryDocuments,
+            onApprovalClick = viewModel::onApprovalClick,
+            onRefreshApprovals = viewModel::refreshApprovals,
+            onLoadMoreApprovals = viewModel::loadMoreApprovals,
+            onRetryApprovals = viewModel::retryApprovals
         )
 
         if (toastMessage != null) {

@@ -1,6 +1,5 @@
 package com.android.feature.letter.data.remote.dto
 
-import com.android.feature.letter.data.remote.dto.disposition.DispositionMetaDto
 import com.google.gson.annotations.SerializedName
 
 data class LettersResponse(
@@ -16,7 +15,7 @@ data class LettersResponse(
 
 	// Only the paged endpoints (approvals) send it.
 	@field:SerializedName("meta")
-	val meta: DispositionMetaDto? = null,
+	val meta: PageMetaDto? = null,
 
 	@field:SerializedName("errors")
 	val errors: List<Any?>? = null

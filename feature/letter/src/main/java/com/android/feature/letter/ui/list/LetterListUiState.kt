@@ -7,6 +7,7 @@ import com.android.feature.letter.ui.components.LetterItemData
 enum class LetterListTab(val label: String) {
     REQUESTS("Pengajuan"),
     DOCUMENTS("Dokumen"),
+    APPROVALS("Persetujuan"),
 }
 
 /**
@@ -55,6 +56,33 @@ data class SharedDocumentsState(
     val error: String? = null,
 )
 
+/** One request waiting for the reader's approval, as the card shows it. */
+data class ApprovalRow(
+    val id: String,
+    val subject: String,
+    val applicant: String,
+    val typeName: String?,
+    /** "Diajukan 23 Nov 2026". */
+    val submitted: String,
+    /** "Hari ini 14.09", "Kemarin" or a short date. */
+    val relativeDate: String,
+)
+
+/** Persetujuan: the requests waiting for the reader's answer, paged. */
+data class ApprovalsState(
+    val rows: List<ApprovalRow> = emptyList(),
+    /** Once true the tab stays, even if a later read comes back empty. */
+    val visible: Boolean = false,
+    /** Set once a first page was read, by the probe or by opening the tab. */
+    val requested: Boolean = false,
+    val isLoading: Boolean = false,
+    val isRefreshing: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val page: Int = 0,
+    val hasMore: Boolean = false,
+    val error: String? = null,
+)
+
 data class LetterListUiState(
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
@@ -68,7 +96,15 @@ data class LetterListUiState(
     val error: String? = null,
     val selectedTab: LetterListTab = LetterListTab.REQUESTS,
     val shared: SharedDocumentsState = SharedDocumentsState(),
+    val approvals: ApprovalsState = ApprovalsState(),
 ) {
+    val tabs: List<LetterListTab>
+        get() = buildList {
+            add(LetterListTab.REQUESTS)
+            add(LetterListTab.DOCUMENTS)
+            if (approvals.visible) add(LetterListTab.APPROVALS)
+        }
+
     /** My finished requests with a signed letter and the shared ones, newest first, narrowed by the search box. */
     val documents: List<DocumentRow>
         get() {

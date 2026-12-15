@@ -24,11 +24,11 @@ class OutgoingLetterRepositorySharedTest {
 
     @Test
     fun `shared letters ask for the SHARED view with no status and map the rows`() = runTest {
-        coEvery { api.getOutgoingLetters(any(), any(), any(), any()) } returns Response.success(outgoingSharedEnvelope(OUTGOING_SHARED_JSON))
+        coEvery { api.getOutgoingLetters(any(), any(), any()) } returns Response.success(outgoingSharedEnvelope(OUTGOING_SHARED_JSON))
 
         val result = repository.getSharedLetters(1)
 
-        coVerify { api.getOutgoingLetters("SHARED", null, 1, any()) }
+        coVerify { api.getOutgoingLetters("SHARED", 1, any()) }
         assertTrue(result is Resource.Success)
         assertEquals(listOf("ol-9", "ol-10", "ol-11"), result.data!!.items.map { it.id })
         assertEquals(40, result.data!!.total)
@@ -37,16 +37,16 @@ class OutgoingLetterRepositorySharedTest {
 
     @Test
     fun `the page asked for is the page sent`() = runTest {
-        coEvery { api.getOutgoingLetters(any(), any(), any(), any()) } returns Response.success(outgoingSharedEnvelope(OUTGOING_SHARED_JSON))
+        coEvery { api.getOutgoingLetters(any(), any(), any()) } returns Response.success(outgoingSharedEnvelope(OUTGOING_SHARED_JSON))
 
         repository.getSharedLetters(3)
 
-        coVerify { api.getOutgoingLetters("SHARED", null, 3, any()) }
+        coVerify { api.getOutgoingLetters("SHARED", 3, any()) }
     }
 
     @Test
     fun `an error envelope is reported with its code`() = runTest {
-        coEvery { api.getOutgoingLetters(any(), any(), any(), any()) } returns Response.error(
+        coEvery { api.getOutgoingLetters(any(), any(), any()) } returns Response.error(
             403,
             """{"errors":[{"code":"E-100003","field":"_root","message":"Tidak diizinkan"}]}""".toResponseBody("application/json".toMediaType()),
         )
@@ -60,10 +60,10 @@ class OutgoingLetterRepositorySharedTest {
 
     @Test
     fun `offline and an empty body are told apart`() = runTest {
-        coEvery { api.getOutgoingLetters(any(), any(), any(), any()) } throws IOException()
+        coEvery { api.getOutgoingLetters(any(), any(), any()) } throws IOException()
         assertTrue((repository.getSharedLetters(1) as Resource.Error).isOffline)
 
-        coEvery { api.getOutgoingLetters(any(), any(), any(), any()) } returns Response.success(null)
+        coEvery { api.getOutgoingLetters(any(), any(), any()) } returns Response.success(null)
         assertEquals("Data tidak ditemukan", repository.getSharedLetters(1).message)
     }
 }

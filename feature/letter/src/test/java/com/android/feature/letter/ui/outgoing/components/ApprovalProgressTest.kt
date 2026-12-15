@@ -4,11 +4,11 @@ import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import com.android.feature.letter.ui.outgoing.components.StepState.CURRENT
-import com.android.feature.letter.ui.outgoing.components.StepState.DONE
-import com.android.feature.letter.ui.outgoing.components.StepState.REJECTED
-import com.android.feature.letter.ui.outgoing.components.StepState.RETURNED
-import com.android.feature.letter.ui.outgoing.components.StepState.UPCOMING
+import com.android.feature.letter.ui.components.StepState.CURRENT
+import com.android.feature.letter.ui.components.StepState.DONE
+import com.android.feature.letter.ui.components.StepState.REJECTED
+import com.android.feature.letter.ui.components.StepState.RETURNED
+import com.android.feature.letter.ui.components.StepState.UPCOMING
 
 class ApprovalProgressTest {
 

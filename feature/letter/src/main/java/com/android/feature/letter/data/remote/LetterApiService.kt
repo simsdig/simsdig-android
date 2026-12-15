@@ -19,6 +19,8 @@ import retrofit2.http.Query
 // Backend cap on `limit`; larger is a 400. The server default is 10, so send it explicitly.
 private const val MAX_PAGE_LIMIT = 1000
 
+internal const val LETTER_PAGE_LIMIT = 20
+
 interface LetterApiService {
 
     @POST("api/letters")
@@ -59,7 +61,7 @@ interface LetterApiService {
     @GET("api/letters/approvals")
     suspend fun getApprovals(
         @Query("page") page: Int = 1,
-        @Query("limit") limit: Int = DISPOSITION_PAGE_LIMIT
+        @Query("limit") limit: Int = LETTER_PAGE_LIMIT
     ): Response<LettersResponse>
 
     // Same endpoint as updateLetter, with the body an approver sends (APPROVE_REQUEST / REJECT_REQUEST).

@@ -13,7 +13,9 @@ import com.android.core.common.user.model.UserType
 import com.android.feature.letter.FakeLetterRepository
 import com.android.feature.letter.FakeOutgoingLetterRepository
 import com.android.feature.letter.domain.usecase.outgoing.GetSharedDocumentsUseCase
+import com.android.feature.letter.domain.usecase.GetLetterApprovalsUseCase
 import com.android.feature.letter.domain.usecase.GetUserLettersUseCase
+import com.android.feature.letter.domain.usecase.outgoing.GetOutgoingRolesUseCase
 import com.android.feature.letter.domain.model.request.Appointment
 import com.android.feature.letter.domain.model.request.ApprovalStatus
 import com.android.feature.letter.letter
@@ -82,6 +84,8 @@ class LetterListViewModelTest {
         sessionRepository = session,
         syncSessionUseCase = SyncSessionUseCase(users, session),
         getSharedDocumentsUseCase = GetSharedDocumentsUseCase(outgoing),
+        getLetterApprovalsUseCase = GetLetterApprovalsUseCase(repository),
+        getOutgoingRolesUseCase = GetOutgoingRolesUseCase(outgoing),
     )
 
     private fun currentUser() = CurrentUser(

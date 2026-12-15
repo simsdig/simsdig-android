@@ -1,7 +1,7 @@
 package com.android.feature.letter.ui.components
 
 import com.android.feature.letter.R
-import com.android.feature.letter.domain.model.disposition.ChipTone
+import com.android.feature.letter.domain.model.ChipTone
 import com.android.feature.letter.domain.model.request.RequestStage
 
 /** How loud a stage reads: waiting is quiet, TU working and a return call for attention, the ends are green or red. */

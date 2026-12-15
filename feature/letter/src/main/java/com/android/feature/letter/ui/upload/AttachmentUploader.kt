@@ -2,12 +2,12 @@ package com.android.feature.letter.ui.upload
 
 import com.android.core.common.files.PickedFile
 import com.android.feature.letter.domain.model.LetterAttachment
-import com.android.feature.letter.util.DispositionImage
+import com.android.feature.letter.util.ImageCompressor
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
 /** The server's ceiling on one letter upload. */
-const val MAX_UPLOAD_BYTES: Int = DispositionImage.MAX_BYTES
+const val MAX_UPLOAD_BYTES: Int = ImageCompressor.MAX_BYTES
 
 /** Larger than the upload ceiling on purpose: a photo is read whole, then shrunk to 2 MiB. */
 const val MAX_READ_BYTES: Long = 25L * 1024 * 1024
@@ -46,7 +46,7 @@ class LetterAttachmentUploader(
     private val uploader: LetterFileUploader,
     private val work: CoroutineDispatcher,
     // Android's bitmap codecs are out of reach on the JVM, so the tests swap this one.
-    private val compressImage: (ByteArray) -> ByteArray? = DispositionImage::compress,
+    private val compressImage: (ByteArray) -> ByteArray? = ImageCompressor::compress,
 ) : AttachmentUploader {
 
     override suspend fun upload(picked: PickedFile): AttachmentUploadResult {

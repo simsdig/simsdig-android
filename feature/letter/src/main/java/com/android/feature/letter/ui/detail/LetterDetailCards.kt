@@ -22,7 +22,7 @@ import com.android.core.designsystem.components.Dimens
 import com.android.core.designsystem.theme.LocalAppColors
 import com.android.feature.letter.domain.model.request.Appointment
 import com.android.feature.letter.ui.components.ButtonCustom
-import com.android.feature.letter.ui.outgoing.components.StepProgress
+import com.android.feature.letter.ui.components.StepProgress
 
 @Composable
 private fun CardSurface(modifier: Modifier = Modifier, content: @Composable () -> Unit) {

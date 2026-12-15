@@ -52,8 +52,8 @@ class LetterAttachmentUploaderTest {
         }
     }
 
-    private fun uploader(type: String = "LETTER") = LetterAttachmentUploader(
-        uploader = LetterFileUploader(CreatePresignedUrlUseCase(uploadRepository), client, dispatcher, type),
+    private fun uploader() = LetterAttachmentUploader(
+        uploader = LetterFileUploader(CreatePresignedUrlUseCase(uploadRepository), client, dispatcher),
         work = dispatcher,
         compressImage = { compressed++; compressAnswer },
     )
@@ -62,7 +62,7 @@ class LetterAttachmentUploaderTest {
 
     @Test
     fun `a small pdf is uploaded untouched as a DOCUMENT with the presign type given`() = runTest {
-        val result = uploader("LETTER").upload(file("kk.pdf", "application/pdf", 1000))
+        val result = uploader().upload(file("kk.pdf", "application/pdf", 1000))
 
         assertEquals(
             AttachmentUploadResult.Uploaded(UploadedFile("kk.pdf", "letters/staged/kk.pdf", "DOCUMENT")),
@@ -156,10 +156,10 @@ class LetterAttachmentUploaderTest {
     }
 
     @Test
-    fun `the presign type is whatever the caller asked for`() = runTest {
-        uploader("DISPOSITION").upload(file("kk.pdf", "application/pdf", 10))
+    fun `the presign type is LETTER`() = runTest {
+        uploader().upload(file("kk.pdf", "application/pdf", 10))
 
-        assertEquals("DISPOSITION", presigns.single().type)
+        assertEquals("LETTER", presigns.single().type)
         coVerify(exactly = 1) { uploadRepository.createPresignedUrl(any()) }
     }
 }

@@ -33,7 +33,7 @@ import com.android.feature.letter.domain.model.LetterDetail
 import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.ListRecipients
 import com.android.feature.letter.domain.model.RequestDecision
-import com.android.feature.letter.domain.model.disposition.DispositionPage
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.request.Appointment
 import com.android.feature.letter.domain.model.request.ApprovalStatus
 import com.android.feature.letter.domain.model.request.Fulfillment
@@ -339,8 +339,8 @@ class FakeLetterRepository : LetterRepository {
     var deleteAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
     val approvalCalls = mutableListOf<Int>()
     val decisions = mutableListOf<Pair<String, RequestDecision>>()
-    var approvalsAnswer: () -> Resource<DispositionPage<Letter>> =
-        { Resource.Success(DispositionPage(emptyList(), 1, 0, false)) }
+    var approvalsAnswer: () -> Resource<LetterPage<Letter>> =
+        { Resource.Success(LetterPage(emptyList(), 1, 0, false)) }
     var decideAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
 
     /**
@@ -388,7 +388,7 @@ class FakeLetterRepository : LetterRepository {
         return deleteAnswer()
     }
 
-    override suspend fun getApprovals(page: Int): Resource<DispositionPage<Letter>> {
+    override suspend fun getApprovals(page: Int): Resource<LetterPage<Letter>> {
         approvalCalls += page
         return approvalsAnswer()
     }
@@ -538,10 +538,10 @@ const val LETTER_FLOW_DETAIL_JSON = """
 """
 
 fun letterTypesResponse(json: String = LETTER_TYPES_JSON): LetterTypesResponse =
-    dispositionGson.fromJson(json, LetterTypesResponse::class.java)
+    letterGson.fromJson(json, LetterTypesResponse::class.java)
 
 fun letterFlowDetailResponse(json: String = LETTER_FLOW_DETAIL_JSON): LetterDetailResponse =
-    dispositionGson.fromJson(json, LetterDetailResponse::class.java)
+    letterGson.fromJson(json, LetterDetailResponse::class.java)
 
 /** `GET /outgoing-letters?view=SHARED`: a completed signed letter, an invalid one, a bare one, a null and a row without an id. */
 const val OUTGOING_SHARED_JSON = """
@@ -562,3 +562,12 @@ const val OUTGOING_SHARED_JSON = """
   ]
 }
 """
+
+fun approvals(total: Int, vararg ids: String, number: Int = 1, hasMore: Boolean = false) = Resource.Success(
+    LetterPage(
+        ids.map { letter(id = it, subject = "Pengajuan $it").copy(applicantName = "Fauzan", typeName = "Berkelakuan Baik") },
+        number, total, hasMore,
+    ),
+)
+
+fun noApprovals() = Resource.Success(LetterPage(emptyList<Letter>(), 1, 0, false))

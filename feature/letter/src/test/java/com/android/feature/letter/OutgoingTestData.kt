@@ -3,12 +3,10 @@ package com.android.feature.letter
 import com.android.core.common.Resource
 import com.android.feature.letter.data.remote.dto.LetterDetailResponse
 import com.android.feature.letter.data.remote.dto.LettersResponse
-import com.android.feature.letter.data.remote.dto.disposition.DispositionEnvelope
+import com.android.feature.letter.data.remote.dto.LetterEnvelope
 import com.android.feature.letter.data.remote.dto.outgoing.OutgoingLetterDto
 import com.android.feature.letter.data.remote.dto.outgoing.OutgoingRolesDto
-import com.android.feature.letter.domain.model.disposition.DispositionPage
-import com.android.feature.letter.domain.model.outgoing.DecisionAction
-import com.android.feature.letter.domain.model.outgoing.OutgoingCan
+import com.android.feature.letter.domain.model.LetterPage
 import com.android.feature.letter.domain.model.outgoing.OutgoingEvent
 import com.android.feature.letter.domain.model.outgoing.OutgoingEventKind
 import com.android.feature.letter.domain.model.outgoing.OutgoingLetterDetail
@@ -17,11 +15,13 @@ import com.android.feature.letter.domain.model.outgoing.OutgoingLetterStatus
 import com.android.feature.letter.domain.model.outgoing.OutgoingRoles
 import com.android.feature.letter.domain.model.outgoing.OutgoingSource
 import com.android.feature.letter.domain.model.outgoing.OutgoingVersion
-import com.android.feature.letter.domain.model.outgoing.ReviewAction
 import com.android.feature.letter.domain.model.outgoing.SharedDocument
 import com.android.feature.letter.domain.model.outgoing.VersionReason
 import com.android.feature.letter.domain.repository.OutgoingLetterRepository
+import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+
+val letterGson = Gson()
 
 /** `GET /outgoing-letters/{id}` of a draft the coordinator returned once: two versions, newest last. */
 const val OUTGOING_DETAIL_JSON = """
@@ -65,24 +65,22 @@ const val OUTGOING_DETAIL_JSON = """
        "note": null, "versionNumber": 1, "createdAt": "2026-11-23T01:00:00.000Z"},
       {"id": "e-3", "kind": "SOMETHING_NEW", "actor": null, "note": null, "versionNumber": null,
        "createdAt": "2026-11-23T06:00:00.000Z"}
-    ],
-    "can": {"edit": false, "submit": false, "review": true, "decide": false, "number": false,
-            "changeSignature": false, "complete": false, "share": false, "cancel": true, "invalidate": false}
+    ]
   }
 }
 """
 
 const val OUTGOING_ROLES_JSON = """
-{"success": true, "result": {"tu": false, "principal": true, "coordinator": false, "watch": null}}
+{"success": true, "result": {"principal": true}}
 """
 
-/** `GET /outgoing-letters?view=TASKS`: one full row, a null and a row without an id. */
+/** `GET /outgoing-letters?view=SHARED`: one completed row, a null and a row without an id. */
 const val OUTGOING_LIST_JSON = """
 {
   "success": true,
   "meta": {"page": 1, "limit": 20, "total": 3},
   "result": [
-    {"id": "ol-1", "source": "DISPOSITION_REPLY", "status": "AWAITING_REVIEW", "subject": "Balasan permohonan data",
+    {"id": "ol-1", "source": "SCHOOL_INITIATIVE", "status": "COMPLETED", "subject": "Balasan permohonan data",
      "recipient": "Dinas Pendidikan", "letterType": {"id": "ltd-out-reply", "name": "Surat Balasan"},
      "createdBy": {"id": "user-4", "name": "Bu Sari"}, "createdAt": "2026-11-23T01:00:00.000Z",
      "updatedAt": "2026-11-23T02:00:00.000Z"},
@@ -153,38 +151,24 @@ const val LETTER_APPROVALS_JSON = """
 }
 """
 
-fun outgoingEnvelope(json: String): DispositionEnvelope<OutgoingLetterDto> =
-    dispositionGson.fromJson(json, object : TypeToken<DispositionEnvelope<OutgoingLetterDto>>() {}.type)
+fun outgoingEnvelope(json: String): LetterEnvelope<OutgoingLetterDto> =
+    letterGson.fromJson(json, object : TypeToken<LetterEnvelope<OutgoingLetterDto>>() {}.type)
 
-fun outgoingRolesEnvelope(json: String): DispositionEnvelope<OutgoingRolesDto> =
-    dispositionGson.fromJson(json, object : TypeToken<DispositionEnvelope<OutgoingRolesDto>>() {}.type)
+fun outgoingRolesEnvelope(json: String): LetterEnvelope<OutgoingRolesDto> =
+    letterGson.fromJson(json, object : TypeToken<LetterEnvelope<OutgoingRolesDto>>() {}.type)
 
-fun outgoingListEnvelope(json: String): DispositionEnvelope<List<OutgoingLetterDto?>> =
-    dispositionGson.fromJson(json, object : TypeToken<DispositionEnvelope<List<OutgoingLetterDto?>>>() {}.type)
+fun outgoingListEnvelope(json: String): LetterEnvelope<List<OutgoingLetterDto?>> =
+    letterGson.fromJson(json, object : TypeToken<LetterEnvelope<List<OutgoingLetterDto?>>>() {}.type)
 
 fun letterRequestDetailResponse(json: String = LETTER_REQUEST_DETAIL_JSON): LetterDetailResponse =
-    dispositionGson.fromJson(json, LetterDetailResponse::class.java)
+    letterGson.fromJson(json, LetterDetailResponse::class.java)
 
 fun lettersResponse(json: String): LettersResponse =
-    dispositionGson.fromJson(json, LettersResponse::class.java)
+    letterGson.fromJson(json, LettersResponse::class.java)
 
 // ---- domain fixtures ----
 
-fun outgoingRoles(
-    tu: Boolean = false,
-    principal: Boolean = false,
-    coordinator: Boolean = false,
-    watch: Boolean = false,
-    drafter: Boolean = false,
-) = OutgoingRoles(tu = tu, principal = principal, coordinator = coordinator, watch = watch, drafter = drafter)
-
-fun outgoingCan(
-    review: Boolean = false,
-    decide: Boolean = false,
-) = OutgoingCan(
-    edit = false, submit = false, review = review, decide = decide, number = false,
-    changeSignature = false, complete = false, share = false, cancel = false, invalidate = false,
-)
+fun outgoingRoles(principal: Boolean = false) = OutgoingRoles(principal = principal)
 
 fun outgoingItem(
     id: String = "ol-1",
@@ -213,7 +197,6 @@ fun outgoingItem(
 fun outgoingDetail(
     id: String = "ol-1",
     status: OutgoingLetterStatus = OutgoingLetterStatus.AWAITING_REVIEW,
-    can: OutgoingCan = outgoingCan(review = true),
     versions: List<OutgoingVersion> = emptyList(),
 ) = OutgoingLetterDetail(
     item = outgoingItem(id = id, status = status),
@@ -221,7 +204,6 @@ fun outgoingDetail(
     draftFile = null,
     versions = versions,
     events = listOf(OutgoingEvent("e-1", OutgoingEventKind.SUBMITTED, null, null, 1, "2026-11-23T01:00:00.000Z")),
-    can = can,
 )
 
 fun outgoingVersion(number: Int, reason: VersionReason, note: String?) = OutgoingVersion(
@@ -229,59 +211,39 @@ fun outgoingVersion(number: Int, reason: VersionReason, note: String?) = Outgoin
     author = null, createdAt = "2026-11-23T0$number:00:00.000Z",
 )
 
-data class ReviewCall(val id: String, val action: ReviewAction)
-data class DecideCall(val id: String, val action: DecisionAction)
-
 class FakeOutgoingLetterRepository : OutgoingLetterRepository {
 
     val loads = mutableListOf<String>()
-    val reviews = mutableListOf<ReviewCall>()
-    val decisions = mutableListOf<DecideCall>()
 
     var detailAnswer: () -> Resource<OutgoingLetterDetail> = { Resource.Success(outgoingDetail()) }
-    var reviewAnswer: () -> Resource<OutgoingLetterDetail?> = { Resource.Success(outgoingDetail()) }
-    var decideAnswer: () -> Resource<OutgoingLetterDetail?> = { Resource.Success(outgoingDetail()) }
     var rolesAnswer: () -> Resource<OutgoingRoles> = { Resource.Success(outgoingRoles()) }
-    var tasksAnswer: (OutgoingLetterStatus, Int) -> Resource<DispositionPage<OutgoingLetterListItem>> =
-        { _, page -> Resource.Success(DispositionPage(emptyList(), page, 0, false)) }
-    val taskCalls = mutableListOf<Pair<OutgoingLetterStatus, Int>>()
 
-    var sharedAnswer: (Int) -> Resource<DispositionPage<SharedDocument>> =
-        { page -> Resource.Success(DispositionPage(emptyList(), page, 0, false)) }
+    var sharedAnswer: (Int) -> Resource<LetterPage<SharedDocument>> =
+        { page -> Resource.Success(LetterPage(emptyList(), page, 0, false)) }
     val sharedCalls = mutableListOf<Int>()
 
     /** When set, a shared read waits for it after reading its answer. */
     var sharedGate: kotlinx.coroutines.CompletableDeferred<Unit>? = null
 
-    override suspend fun getRoles() = rolesAnswer()
+    var rolesCalls = 0
 
-    override suspend fun getSharedLetters(page: Int): Resource<DispositionPage<SharedDocument>> {
+    override suspend fun getRoles(): Resource<OutgoingRoles> {
+        rolesCalls++
+        return rolesAnswer()
+    }
+
+    override suspend fun getSharedLetters(page: Int): Resource<LetterPage<SharedDocument>> {
         sharedCalls += page
         val answer = sharedAnswer(page)
         sharedGate?.await()
         return answer
     }
 
-    override suspend fun getTasks(status: OutgoingLetterStatus, page: Int): Resource<DispositionPage<OutgoingLetterListItem>> {
-        taskCalls += status to page
-        return tasksAnswer(status, page)
-    }
-
     override suspend fun getOutgoingLetter(outgoingLetterId: String): Resource<OutgoingLetterDetail> {
         loads += outgoingLetterId
         return detailAnswer()
     }
-
-    override suspend fun review(outgoingLetterId: String, action: ReviewAction): Resource<OutgoingLetterDetail?> {
-        reviews += ReviewCall(outgoingLetterId, action)
-        return reviewAnswer()
-    }
-
-    override suspend fun decide(outgoingLetterId: String, action: DecisionAction): Resource<OutgoingLetterDetail?> {
-        decisions += DecideCall(outgoingLetterId, action)
-        return decideAnswer()
-    }
 }
 
-fun outgoingSharedEnvelope(json: String = OUTGOING_SHARED_JSON): DispositionEnvelope<List<OutgoingLetterDto?>> =
+fun outgoingSharedEnvelope(json: String = OUTGOING_SHARED_JSON): LetterEnvelope<List<OutgoingLetterDto?>> =
     outgoingListEnvelope(json)

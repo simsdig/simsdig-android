@@ -15,7 +15,7 @@ import com.android.feature.letter.domain.model.request.RevisionItem
 import com.android.feature.letter.domain.model.request.UploadRequirement
 import com.android.feature.letter.history
 import com.android.feature.letter.letterDetail
-import com.android.feature.letter.ui.outgoing.components.StepState
+import com.android.feature.letter.ui.components.StepState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
