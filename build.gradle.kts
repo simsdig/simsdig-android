@@ -63,4 +63,5 @@ dependencies {
     kover(project(":feature:directory"))
     kover(project(":feature:qrscan"))
     kover(project(":feature:studentcard"))
+    kover(project(":feature:violation"))
 }

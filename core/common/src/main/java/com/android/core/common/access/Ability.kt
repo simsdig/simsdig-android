@@ -39,6 +39,12 @@ data class Ability(private val rules: List<AccessRule>) {
             ) {
                 rules += AccessRule("access", "achievement")
             }
+            // `access:violation` is not a grantable permission on Core: it is derived from submit or manage, so the Pelanggaran entry needs one rule to ask for.
+            if (permissions.contains("submit:violation") ||
+                permissions.contains("manage:violation")
+            ) {
+                rules += AccessRule("access", "violation")
+            }
             // One Ekstrakurikuler tile serves student and advisor surfaces (CR-560). Literal `contains` checks: the server
             // checks `submit:extracurricular` literally, and `manage:all` still reaches the tile through the `all` wildcard in `can`.
             if (permissions.contains("submit:extracurricular") ||

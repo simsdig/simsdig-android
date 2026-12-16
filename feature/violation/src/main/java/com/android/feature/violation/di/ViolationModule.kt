@@ -1,0 +1,42 @@
+package com.android.feature.violation.di
+
+import com.android.feature.violation.data.remote.ViolationApiService
+import com.android.feature.violation.data.repository.ViolationRepositoryImpl
+import com.android.feature.violation.domain.repository.ViolationRepository
+import com.android.feature.violation.domain.usecase.CreateViolationReportUseCase
+import com.android.feature.violation.domain.usecase.DeleteViolationReportUseCase
+import com.android.feature.violation.domain.usecase.GetViolationReportDetailUseCase
+import com.android.feature.violation.domain.usecase.GetViolationReportsUseCase
+import com.android.feature.violation.domain.usecase.GetViolationTypesUseCase
+import com.android.feature.violation.domain.usecase.SearchViolationStudentsUseCase
+import com.android.feature.violation.ui.create.ViolationCreateViewModel
+import com.android.feature.violation.ui.detail.ViolationDetailViewModel
+import com.android.feature.violation.ui.list.ViolationListViewModel
+import org.koin.androidx.viewmodel.dsl.viewModel
+import org.koin.core.qualifier.named
+import org.koin.dsl.module
+import retrofit2.Retrofit
+
+val violationModule = module {
+    single { get<Retrofit>(qualifier = named("retrofit")).create(ViolationApiService::class.java) }
+
+    single<ViolationRepository> { ViolationRepositoryImpl(apiService = get()) }
+
+    factory { GetViolationReportsUseCase(get()) }
+    factory { GetViolationReportDetailUseCase(get()) }
+    factory { GetViolationTypesUseCase(get()) }
+    factory { SearchViolationStudentsUseCase(get()) }
+    factory { CreateViolationReportUseCase(get()) }
+    factory { DeleteViolationReportUseCase(get()) }
+
+    viewModel { ViolationListViewModel(getReports = get()) }
+    viewModel { ViolationCreateViewModel(get(), get(), get(), get(), get(named("uploadOkHttpClient")), get()) }
+    viewModel {
+        ViolationDetailViewModel(
+            savedStateHandle = get(),
+            getReportDetail = get(),
+            deleteReport = get(),
+            sessionRepository = get()
+        )
+    }
+}

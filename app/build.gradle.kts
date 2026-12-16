@@ -173,6 +173,7 @@ dependencies {
     implementation(project(":feature:directory"))
     implementation(project(":feature:qrscan"))
     implementation(project(":feature:studentcard"))
+    implementation(project(":feature:violation"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
