@@ -27,6 +27,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -167,6 +168,10 @@ private fun ReportList(
     actions: ViolationListActions
 ) {
     val listState = rememberLazyListState()
+    // Keyed rows keep the old first row in view, so a report filed or refreshed in at the top would sit above the screen.
+    LaunchedEffect(uiState.reports.firstOrNull()?.id) {
+        if (listState.firstVisibleItemIndex <= 1) listState.scrollToItem(0)
+    }
     LoadMoreEffect(
         listState = listState,
         rowCount = uiState.reports.size,

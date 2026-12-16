@@ -24,12 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.components.ButtonCustom
 import com.android.core.designsystem.components.Dimens
-import com.android.core.designsystem.components.DropdownField
-import com.android.core.designsystem.components.DropdownOption
 import com.android.core.designsystem.components.TextInputField
 import com.android.feature.violation.ui.create.components.PhotoEvidenceField
 import com.android.feature.violation.ui.create.components.StudentPickerField
 import com.android.feature.violation.ui.create.components.ViolationDateField
+import com.android.feature.violation.ui.create.components.ViolationTypePickerField
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -141,13 +140,11 @@ private fun TypeSection(uiState: ViolationCreateUiState, actions: ViolationCreat
         uiState.isLoadingTypes && uiState.types.isEmpty() -> CircularProgressIndicator(
             modifier = Modifier.padding(vertical = 8.dp)
         )
-        else -> DropdownField(
+        else -> ViolationTypePickerField(
             label = "Jenis Pelanggaran",
-            selectedValue = uiState.selectedTypeId,
-            options = uiState.types.map { DropdownOption(it.id, "${it.name} (${it.points} poin)") },
-            onValueSelected = actions.onSelectType,
-            placeholder = "Pilih jenis pelanggaran",
-            isError = uiState.errors.type != null,
+            types = uiState.types,
+            selectedTypeId = uiState.selectedTypeId,
+            onSelect = actions.onSelectType,
             errorMessage = uiState.errors.type
         )
     }
