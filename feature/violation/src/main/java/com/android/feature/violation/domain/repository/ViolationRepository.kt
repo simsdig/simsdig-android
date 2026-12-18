@@ -1,0 +1,24 @@
+package com.android.feature.violation.domain.repository
+
+import com.android.core.common.Resource
+import com.android.feature.violation.domain.model.CreateViolationReport
+import com.android.feature.violation.domain.model.StudentOption
+import com.android.feature.violation.domain.model.ViolationPage
+import com.android.feature.violation.domain.model.ViolationReport
+import com.android.feature.violation.domain.model.ViolationReportFilter
+import com.android.feature.violation.domain.model.ViolationType
+
+interface ViolationRepository {
+
+    suspend fun getReports(filter: ViolationReportFilter, page: Int, limit: Int): Resource<ViolationPage<ViolationReport>>
+
+    suspend fun getReport(violationId: String): Resource<ViolationReport>
+
+    suspend fun getActiveTypes(): Resource<List<ViolationType>>
+
+    suspend fun searchStudents(search: String?): Resource<List<StudentOption>>
+
+    suspend fun createReport(report: CreateViolationReport): Resource<ViolationReport>
+
+    suspend fun deleteReport(violationId: String): Resource<Unit>
+}

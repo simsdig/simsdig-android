@@ -14,6 +14,8 @@ object AccessCatalog {
     val submitAchievement = Access("submit", "achievement") // raise an achievement you took part in
     val verifyAchievement = Access("verify", "achievement") // record for anyone, auto-approved
 
+    val accessViolation = Access("access", "violation")
+
     val accessExtracurricular = Access("access", "extracurricular")
 
     /** Checked literally on the server (`includes`), not through CASL: `manage:all` does not satisfy the API itself (CR-560). */

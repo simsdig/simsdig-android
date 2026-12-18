@@ -47,6 +47,9 @@ sealed class Screen(val route: String){
 
     object StudentCard: Screen("student-card")
 
+    // Pelanggaran — submit:violation or manage:violation. Mirrors :feature:violation's ViolationRoutes.LIST.
+    object ViolationList: Screen("violation_list")
+
     object ClassRosterList: Screen("class-roster/list")
 
     object StudentDirectory: Screen("directory/list/STUDENT")

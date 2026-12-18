@@ -1,0 +1,149 @@
+package com.android.feature.violation.data.repository
+
+import com.android.core.common.Resource
+import com.android.feature.violation.data.mapper.ViolationMapper
+import com.android.feature.violation.data.remote.ViolationApiService
+import com.android.feature.violation.domain.model.CreateViolationReport
+import com.android.feature.violation.domain.model.StudentOption
+import com.android.feature.violation.domain.model.ViolationPage
+import com.android.feature.violation.domain.model.ViolationReport
+import com.android.feature.violation.domain.model.ViolationReportFilter
+import com.android.feature.violation.domain.model.ViolationType
+import com.android.feature.violation.domain.repository.ViolationRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import retrofit2.HttpException
+import retrofit2.Response
+import java.io.IOException
+
+class ViolationRepositoryImpl(
+    private val apiService: ViolationApiService
+) : ViolationRepository {
+
+    override suspend fun getReports(
+        filter: ViolationReportFilter,
+        page: Int,
+        limit: Int
+    ): Resource<ViolationPage<ViolationReport>> = execute(
+        retry = true,
+        request = {
+            apiService.getViolations(
+                page = page,
+                limit = limit,
+                search = filter.effectiveSearch,
+                status = filter.status?.wire,
+                from = filter.from?.toString(),
+                to = filter.to?.toString()
+            )
+        }
+    ) { body ->
+        if (body.success != true) return@execute unexpected(body.message)
+        val items = body.result.orEmpty().mapNotNull(ViolationMapper::toReport)
+        Resource.Success(ViolationMapper.toPage(items, body.meta, page))
+    }
+
+    override suspend fun getReport(violationId: String): Resource<ViolationReport> = execute(
+        retry = true,
+        request = { apiService.getViolation(violationId) },
+        failure = { code, body -> ViolationErrors.detailFailure(code, body) }
+    ) { body ->
+        if (body.success != true) return@execute unexpected(body.message)
+        ViolationMapper.toReport(body.result)?.let { Resource.Success(it) }
+            ?: Resource.Error(ViolationErrors.PARSE_ERROR)
+    }
+
+    override suspend fun getActiveTypes(): Resource<List<ViolationType>> = execute(
+        retry = true,
+        request = { apiService.getViolationTypes() }
+    ) { body ->
+        if (body.success != true) return@execute unexpected(body.message)
+        Resource.Success(ViolationMapper.toTypes(body.result))
+    }
+
+    override suspend fun searchStudents(search: String?): Resource<List<StudentOption>> = execute(
+        retry = true,
+        request = { apiService.getStudentOptions(search = search?.trim()?.takeIf { it.isNotEmpty() }) }
+    ) { body ->
+        if (body.success != true) return@execute unexpected(body.message)
+        Resource.Success(ViolationMapper.toStudentOptions(body.result))
+    }
+
+    // Never retried: a POST that timed out may already have filed the report, and a retry would file it twice.
+    override suspend fun createReport(report: CreateViolationReport): Resource<ViolationReport> = execute(
+        retry = false,
+        request = { apiService.createViolation(ViolationMapper.toRequest(report)) }
+    ) { body ->
+        if (body.success != true) return@execute unexpected(body.message)
+        ViolationMapper.toReport(body.result)?.let { Resource.Success(it) }
+            ?: Resource.Error(ViolationErrors.PARSE_ERROR)
+    }
+
+    override suspend fun deleteReport(violationId: String): Resource<Unit> {
+        return try {
+            val response = apiService.deleteViolation(violationId)
+            if (response.isSuccessful) {
+                Resource.Success(Unit)
+            } else {
+                ViolationErrors.failure(response.code(), response.errorBody()?.string())
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            offline()
+        } catch (e: HttpException) {
+            Resource.Error(ViolationErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ViolationErrors.UNEXPECTED_ERROR)
+        }
+    }
+
+    private suspend fun <R, T> execute(
+        retry: Boolean,
+        request: suspend () -> Response<R>,
+        failure: (Int, String?) -> Resource.Error<T> = { code, body -> ViolationErrors.failure(code, body) },
+        transform: (R) -> Resource<T>
+    ): Resource<T> {
+        return try {
+            val response = if (retry) retryWithBackoff(block = request) else request()
+
+            if (!response.isSuccessful) {
+                return failure(response.code(), response.errorBody()?.string())
+            }
+
+            val body = response.body() ?: return Resource.Error(ViolationErrors.EMPTY_RESPONSE)
+            transform(body)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            offline()
+        } catch (e: HttpException) {
+            Resource.Error(ViolationErrors.SERVER_ERROR)
+        } catch (e: Exception) {
+            Resource.Error(e.message ?: ViolationErrors.UNEXPECTED_ERROR)
+        }
+    }
+
+    private fun <T> unexpected(message: String?): Resource<T> =
+        Resource.Error(message ?: ViolationErrors.UNEXPECTED_ERROR)
+
+    private fun <T> offline(): Resource<T> =
+        Resource.Error(ViolationErrors.CONNECTION_ERROR, isOffline = true)
+}
+
+private suspend fun <T> retryWithBackoff(
+    times: Int = 3,
+    initialDelayMs: Long = 1000,
+    factor: Double = 2.0,
+    block: suspend () -> T
+): T {
+    var currentDelay = initialDelayMs
+    repeat(times - 1) {
+        try {
+            return block()
+        } catch (e: IOException) {
+            delay(currentDelay)
+            currentDelay = (currentDelay * factor).toLong()
+        }
+    }
+    return block()
+}

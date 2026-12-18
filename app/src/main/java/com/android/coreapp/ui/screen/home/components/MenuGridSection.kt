@@ -123,6 +123,15 @@ fun MenuGridSection(
         )
         add(
             MenuItem(
+                icon = R.drawable.ic_warning_fill_24,
+                title = "Pelanggaran",
+                iconTint = ServiceRed,
+                route = Screen.ViolationList.route,
+                requiredAccess = AccessCatalog.accessViolation
+            )
+        )
+        add(
+            MenuItem(
                 icon = R.drawable.ic_clock_fill_24,
                 title = "Jadwal",
                 iconTint = ServiceCyan,

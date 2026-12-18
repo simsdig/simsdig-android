@@ -36,6 +36,7 @@ import com.android.feature.profile.di.profileModule
 import com.android.feature.qrscan.di.qrScanModule
 import com.android.feature.roombooking.di.roomBookingModule
 import com.android.feature.studentcard.di.studentCardModule
+import com.android.feature.violation.di.violationModule
 import com.google.firebase.crashlytics.FirebaseCrashlytics
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -97,7 +98,8 @@ class CoreApplication : Application(), Configuration.Provider {
                     classRosterModule,
                     directoryModule,
                     qrScanModule,
-                    studentCardModule
+                    studentCardModule,
+                    violationModule
                 )
             )
         }
