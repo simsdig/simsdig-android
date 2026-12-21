@@ -197,9 +197,11 @@ Never reach for `--no-verify` instead. That switches off every hook, not this on
 ## CI stages
 
 All of them live in `.github/workflows/ci.yml`, on GitHub-hosted `ubuntu-latest` runners with
-Temurin JDK 17 and the Gradle cache of `gradle/actions/setup-gradle` (written from `develop` only,
-read everywhere). The workflow runs on every pull request, every push to `develop`, `release/*` and
-`main`, and on demand (**Actions → CI → Run workflow**). It is one workflow of five jobs; every job
+the newest Temurin JDK 17 (`check-latest`, not the runner image's copy) and the Gradle cache of
+`gradle/actions/setup-gradle`. The cache is written from `develop` only and read everywhere, and it
+keeps the configuration cache too, encrypted with `GRADLE_ENCRYPTION_KEY`. The workflow runs on
+every pull request, every push to `develop`, `release/*` and `main`, and on demand (**Actions → CI
+→ Run workflow**). It is one workflow of five jobs; every job
 after `gates` needs `gates` green.
 
 | Job | Runs on | What it does |
@@ -217,8 +219,7 @@ The steps of `gates`:
 | `Decide the flavor` | every run | derives the flavor from the **target** branch (`github.base_ref`, else the pushed branch). |
 | `Unit tests and coverage` | every run | `./gradlew :koverXmlReportCoverage`. The task depends on the unit tests, so a failing test fails the step. |
 | `Production-flavor unit tests` | flavor production | `./gradlew testProductionDebugUnitTest`. Coverage measures `developmentDebug`, so on `main` this is the only thing running the production branch of the tests that switch on `IS_DEVELOPMENT`. |
-| `Lint` | every run | `./gradlew lint lint<Flavor>Debug`, both deliberately: `lint<Flavor>Debug` exists only in the three modules with the `environment` dimension, so running it alone would stop linting the rest. |
-| `Assemble debug` / `Assemble release` | every run | the debug **and** release APK of the branch's flavor. The release variant runs R8, which breaks builds that assemble cleanly in debug. No keystore: the release APK here is unsigned. |
+| `Lint and assemble` | every run | `./gradlew --continue lint lint<Flavor>Debug assemble<Flavor>Debug assemble<Flavor>Release`, one Gradle call so modules are linted and compiled in parallel, and a lint failure still shows whether the build compiles. Both lint tasks deliberately: `lint<Flavor>Debug` exists only in the three modules with the `environment` dimension, so running it alone would stop linting the rest. The debug **and** release APK of the branch's flavor: the release variant runs R8, which breaks builds that assemble cleanly in debug. No keystore: the release APK here is unsigned. |
 | `CHANGELOG must have a new line` | every PR, except a back-merge from `main` or a `backmerge/x.y.z` branch | `printChangelogSection -PchangelogBase=…` against the target's `CHANGELOG`: the top block must add at least one line, and its version must be neither older than `appVersionName` nor already tagged (`-PchangelogReleased`, read from the `v*` tags). Passing also proves the release notes can be read. |
 | `Test report`, `Coverage`, `Upload debug APK`, `Upload lint reports` | every run (the APK on PRs only) | reporting, each with `continue-on-error` so it cannot turn a green run red: a *Unit tests* check run naming each failing test, the coverage notice and summary table, the artifacts `app-<flavor>-debug` and `lint-reports`, kept five days. |
 
@@ -330,6 +331,7 @@ at the step that needs it; a missing Discord webhook only skips that notice.
 | `FIREBASE_APP_DISTRIBUTION_JSON` | `distribute` | the JSON key of the App Distribution service account |
 | `DISCORD_WEBHOOK_BUILD` | `notify` | the build notice in the Android channel |
 | `DISCORD_WEBHOOK_QA` | `distribute` | the App Tester link in the QA channel |
+| `GRADLE_ENCRYPTION_KEY` | every job | encrypts the configuration cache `setup-gradle` saves; any 16 random bytes, base64 (`openssl rand -base64 16`). A new key only costs one cold configuration |
 
 No GitHub token is stored: the CHANGELOG gate reads the target branch and the `v*` tags, and
 `promote` pushes the tag and creates the Release, with the run's own `GITHUB_TOKEN`

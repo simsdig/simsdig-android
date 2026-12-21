@@ -58,18 +58,28 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      # JDK 17, the toolchain every earlier pipeline built with.
+      # JDK 17, the toolchain every earlier pipeline built with. check-latest downloads the newest
+      # Temurin 17 instead of the one cached on the runner image, which can lag behind a security
+      # release (Java4Shell, CVE-2026-114938, fixed in 17.0.21.1). Every job does the same.
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+          check-latest: true
 
       # Caches the Gradle home between runs. It writes the cache only from the default branch
       # (develop) and reads it everywhere else, which keeps pull requests from filling the
       # repository's cache quota with entries nobody reuses.
+      #
+      # The encryption key lets it keep the configuration cache too (org.gradle.configuration-cache
+      # in gradle.properties), which may hold secrets read at configuration time and so is saved
+      # only encrypted. With it a run skips configuring the 21 modules again. The key is any random
+      # 16 bytes, base64: `openssl rand -base64 16`. Every job passes the same one.
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       # On a push the branch is github.ref_name. On a pull request that is the merge ref
       # (`123/merge`), so the branch that matters is the target, github.base_ref, which is empty on
@@ -108,21 +118,25 @@ jobs:
         if: steps.variant.outputs.flavor == 'production'
         run: ./gradlew testProductionDebugUnitTest
 
-      # Both tasks, deliberately. `lint<Flavor>Debug` exists only in the three modules that carry
-      # the environment dimension (:app, :core:network, :feature:auth); `lint` covers every module
-      # at its default variant. Running the flavored task alone would stop linting the other 18.
-      - name: Lint
-        run: ./gradlew lint lint${{ steps.variant.outputs.flavorTask }}Debug
-
-      # Root-level, so the two flavored libraries are assembled as well.
-      - name: Assemble debug
-        run: ./gradlew assemble${{ steps.variant.outputs.flavorTask }}Debug
-
-      # The variant that ships, compiled on every run because R8 and resource shrinking break builds
-      # that assemble cleanly in debug. No keystore: :app attaches a signingConfig only when
-      # KEYSTORE_FILE and the rest are set, so this produces an unsigned APK instead of failing.
-      - name: Assemble release
-        run: ./gradlew assemble${{ steps.variant.outputs.flavorTask }}Release
+      # One Gradle call, so org.gradle.parallel can lint one module while it compiles another; as
+      # separate steps each waited for the whole of the one before. --continue lets a lint failure
+      # still report whether the build compiles, and any failed task still fails the step.
+      #
+      # - lint and lint<Flavor>Debug, both deliberately. `lint<Flavor>Debug` exists only in the three
+      #   modules that carry the environment dimension (:app, :core:network, :feature:auth); `lint`
+      #   covers every module at its default variant. The flavored task alone would skip the other 18.
+      # - assemble<Flavor>Debug, root-level, so the two flavored libraries are assembled as well.
+      # - assemble<Flavor>Release, the variant that ships, because R8 and resource shrinking break
+      #   builds that assemble cleanly in debug. No keystore: :app attaches a signingConfig only when
+      #   KEYSTORE_FILE and the rest are set, so this produces an unsigned APK instead of failing.
+      - name: Lint and assemble
+        env:
+          FLAVOR_TASK: ${{ steps.variant.outputs.flavorTask }}
+        run: >-
+          ./gradlew --continue
+          lint "lint${FLAVOR_TASK}Debug"
+          "assemble${FLAVOR_TASK}Debug"
+          "assemble${FLAVOR_TASK}Release"
 
       # Pull requests only, to develop and to main alike. A pull request carries no versionCode
       # (Play picks one at upload); what it must carry is at least one line in the top CHANGELOG
@@ -273,9 +287,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          check-latest: true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       # Gradle receives the PATH of each key, so no key is in a variable a failing task could print.
       # RUNNER_TEMP is emptied when the job ends.
@@ -390,9 +407,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          check-latest: true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Write the signing key
         env:
@@ -489,9 +509,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          check-latest: true
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Write the signing key
         env:
