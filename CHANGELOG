@@ -4,6 +4,7 @@ How to fill this in: CONTRIBUTING.md
 
 Version Name : 2.10.0
 
+- SG-745 Builds, QA builds and Play releases run on GitHub Actions instead of Jenkins, with the same checks before every merge; nothing on the phone changes
 - SG-663 Teachers and staff with the reporting right file a violation report from the phone: a Pelanggaran tile on Beranda opens their reports with status, search and date filters, and Laporkan takes the students, the violation type picked from a searchable list, the day it happened (never a future day), a description and up to five photos taken with the camera or picked from the gallery. A report still Menunggu can be deleted by the one who filed it
 - SG-718 Disposition stays on the web for now: Beranda has no Disposisi tile, a homeroom teacher, a Waka or the principal finds the requests waiting for their approval in a new Persetujuan tab in Surat, and tapping a disposition or draft letter notification only marks it read
 - SG-495 Staff can act on an incoming letter's disposition from the phone: a Disposisi inbox shows what they hold, what they took part in and, for the principal and the TAS coordinator, what awaits disposition or runs late. They can forward it to one person under the principal's deadline, close it as Dibalas, Ditugaskan, Dilaksanakan with a scanned proof photo, or Diarsip, answer TU's questions, and a disposition notification opens the letter it is about

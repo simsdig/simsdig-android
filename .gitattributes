@@ -3,7 +3,7 @@
 # hook dies with "bad interpreter". Git hooks have to stay LF whatever the platform.
 .githooks/** text eol=lf
 
-# Same reason, one layer up: the Jenkinsfile embeds `sh` steps whose bodies are bash
-# scripts. A CRLF blob makes `#!/usr/bin/env bash\r` an unknown interpreter on the Linux
-# agent, and every `set -euo pipefail\r` a syntax error. Keep it LF on any platform.
-Jenkinsfile text eol=lf
+# Same reason, one layer up: the workflows embed `run` steps whose bodies are bash scripts,
+# heredocs included, and call the scripts next to them. A CRLF line makes `set -euo pipefail\r`
+# a syntax error on the Linux runner and leaves a heredoc without its terminator. Keep them LF.
+.github/** text eol=lf

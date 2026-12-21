@@ -1,0 +1,628 @@
+# The Android pipeline on GitHub-hosted runners (SG-745), which replaced the Jenkinsfile. The gates
+# are the same Gradle tasks in the same order as its `Pipeline` stage; the publishing jobs below them
+# are its publishing stages, and run only after the gates pass.
+#
+# pull request   → gates in the flavor of its TARGET branch, the CHANGELOG gate, then the
+#                  developmentRelease APK to Firebase App Distribution, group qa
+# develop        → gates (development), nothing more
+# release/*      → gates (development), then the production bundle to Play track alpha
+# main           → gates (production), then PROMOTE the alpha artifact to production, then the tag
+#                  and GitHub Release. main uploads nothing; see the promote job.
+# manual run     → gates, then App Distribution, for any branch but main (the old DISTRIBUTE
+#                  parameter). Run workflow on the Actions tab, pick the branch.
+#
+# Every run ends with the Discord build notice; a distributed build also gets the QA notice.
+# The secrets each job reads, and where each comes from: CONTRIBUTING.md, "Credentials the pipeline
+# needs".
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - develop
+      - main
+      - 'release/**'
+  workflow_dispatch:
+
+# No workflow-level concurrency: cancelling is decided per job. The gates of a pull request may be
+# cancelled by a newer push to it; a job that publishes never is, it queues instead (a newer queued
+# run replaces an older one still waiting, which is the build that would be superseded anyway).
+
+# Each job asks for what it needs and nothing else.
+permissions: {}
+
+jobs:
+
+  gates:
+    name: gates
+    runs-on: ubuntu-latest
+    # The bound the Jenkins build had.
+    timeout-minutes: 90
+
+    concurrency:
+      group: gates-${{ github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+    permissions:
+      contents: read
+      # The test report below creates a check run that names every failing test.
+      checks: write
+
+    outputs:
+      flavor: ${{ steps.variant.outputs.flavor }}
+
+    steps:
+
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # JDK 17, the toolchain every earlier pipeline built with. check-latest downloads the newest
+      # Temurin 17 instead of the one cached on the runner image, which can lag behind a security
+      # release (Java4Shell, CVE-2026-114938, fixed in 17.0.21.1). Every job does the same.
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          check-latest: true
+
+      # Caches the Gradle home between runs. It writes the cache only from the default branch
+      # (develop) and reads it everywhere else, which keeps pull requests from filling the
+      # repository's cache quota with entries nobody reuses.
+      #
+      # The encryption key lets it keep the configuration cache too (org.gradle.configuration-cache
+      # in gradle.properties), which may hold secrets read at configuration time and so is saved
+      # only encrypted. With it a run skips configuring the 21 modules again. The key is any random
+      # 16 bytes, base64: `openssl rand -base64 16`. Every job passes the same one.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      # On a push the branch is github.ref_name. On a pull request that is the merge ref
+      # (`123/merge`), so the branch that matters is the target, github.base_ref, which is empty on
+      # a push. Anything that is not main builds development, so release/* and any new long-lived
+      # branch get the staging flavor rather than an unresolvable task name.
+      #
+      # `[skip ci]` needs nothing here: GitHub does not start this workflow for a head commit whose
+      # message carries it. It reads the whole message, not only the subject, and also skips a pull
+      # request run.
+      - name: Decide the flavor
+        id: variant
+        env:
+          TARGET: ${{ github.base_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [ "$TARGET" = "main" ]; then
+            FLAVOR=production
+            FLAVOR_TASK=Production
+          else
+            FLAVOR=development
+            FLAVOR_TASK=Development
+          fi
+          echo "Branch \"$TARGET\" builds the $FLAVOR flavor."
+          echo "flavor=$FLAVOR" >> "$GITHUB_OUTPUT"
+          echo "flavorTask=$FLAVOR_TASK" >> "$GITHUB_OUTPUT"
+
+      # The report task depends on the unit-test tasks, so the tests run here, in one Gradle call.
+      # Its variant is fixed in build-logic (Kover.kt) and does not follow the branch: coverage is
+      # a report, and one measured variant keeps the numbers comparable between branches.
+      - name: Unit tests and coverage
+        run: ./gradlew :koverXmlReportCoverage
+
+      # Kover measures developmentDebug, so the auth tests that branch on IS_DEVELOPMENT only run
+      # for the development flavor above. On main the flavor that ships is production.
+      - name: Production-flavor unit tests
+        if: steps.variant.outputs.flavor == 'production'
+        run: ./gradlew testProductionDebugUnitTest
+
+      # One Gradle call, so org.gradle.parallel can lint one module while it compiles another; as
+      # separate steps each waited for the whole of the one before. --continue lets a lint failure
+      # still report whether the build compiles, and any failed task still fails the step.
+      #
+      # - lint and lint<Flavor>Debug, both deliberately. `lint<Flavor>Debug` exists only in the three
+      #   modules that carry the environment dimension (:app, :core:network, :feature:auth); `lint`
+      #   covers every module at its default variant. The flavored task alone would skip the other 18.
+      # - assemble<Flavor>Debug, root-level, so the two flavored libraries are assembled as well.
+      # - assemble<Flavor>Release, the variant that ships, because R8 and resource shrinking break
+      #   builds that assemble cleanly in debug. No keystore: :app attaches a signingConfig only when
+      #   KEYSTORE_FILE and the rest are set, so this produces an unsigned APK instead of failing.
+      - name: Lint and assemble
+        env:
+          FLAVOR_TASK: ${{ steps.variant.outputs.flavorTask }}
+        run: >-
+          ./gradlew --continue
+          lint "lint${FLAVOR_TASK}Debug"
+          "assemble${FLAVOR_TASK}Debug"
+          "assemble${FLAVOR_TASK}Release"
+
+      # Pull requests only, to develop and to main alike. A pull request carries no versionCode
+      # (Play picks one at upload); what it must carry is at least one line in the top CHANGELOG
+      # block that the target does not have yet. Every version with a `v*` tag is passed as
+      # released, so a line written under a block already shipped fails here instead of reaching
+      # no release notes at all.
+      #
+      # A back-merge from main, or from a backmerge/x.y.z branch cut from it, brings notes the
+      # target already has, so it is not asked for one.
+      - name: CHANGELOG must have a new line
+        if: >-
+          github.event_name == 'pull_request'
+          && github.head_ref != 'main'
+          && !startsWith(github.head_ref, 'backmerge/')
+        env:
+          TARGET: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "+refs/heads/$TARGET:refs/remotes/origin/$TARGET"
+          git show "origin/$TARGET:CHANGELOG" > "$RUNNER_TEMP/changelog-base" 2>/dev/null || : > "$RUNNER_TEMP/changelog-base"
+          RELEASED="$(git ls-remote --tags --refs origin 'v*' \
+            | sed -nE 's#.*refs/tags/v([0-9]+\.[0-9]+\.[0-9]+).*#\1#p' | sort -u | paste -sd, -)"
+          ./gradlew -q printChangelogSection \
+            -PchangelogBase="$RUNNER_TEMP/changelog-base" \
+            -PchangelogReleased="$RELEASED"
+
+      # Reporting only, never a gate: each step from here on may fail without turning the run red.
+
+      # A red run names the test that broke it, in a check run of its own and as annotations. A
+      # run that failed before any test ran has no XML, and that is not a second failure.
+      - name: Test report
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: mikepenz/action-junit-report@v5
+        with:
+          check_name: Unit tests
+          report_paths: '**/build/test-results/**/TEST-*.xml'
+          require_tests: false
+          detailed_summary: true
+          include_passed: false
+
+      # Kover writes the JaCoCo XML schema. The figure is INSTRUCTION coverage, the counter it has
+      # always been quoted in; Kover's own HTML counts lines and reads differently, so both are
+      # written. No minimum: coverage is reported, never enforced (SG-A-13).
+      - name: Coverage
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          python3 - build/reports/kover/reportCoverage.xml <<'PY'
+          import os
+          import sys
+          import xml.etree.ElementTree as ET
+
+          root = ET.parse(sys.argv[1]).getroot()
+          counters = {c.get("type"): c for c in root.findall("counter")}
+
+          def pct(kind):
+              c = counters[kind]
+              covered, missed = int(c.get("covered")), int(c.get("missed"))
+              return 100.0 * covered / (covered + missed) if covered + missed else 0.0
+
+          instruction, line = pct("INSTRUCTION"), pct("LINE")
+          # The notice puts the figure on the run page; the table goes to the job summary.
+          print(f"::notice title=Coverage::{instruction:.2f}% instructions, {line:.2f}% lines")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(
+                  "### Code coverage\n\n"
+                  "| Counter | Covered |\n|---|---|\n"
+                  f"| Instructions | {instruction:.2f}% |\n"
+                  f"| Lines | {line:.2f}% |\n"
+              )
+          PY
+
+      # On pull requests only, because that is when someone downloads the APK, and kept for five
+      # days. In August 2026 artifacts without a retention filled the account quota, the upload
+      # failed, and because publishing depended on this job nothing reached Play for a week. The
+      # short retention and continue-on-error are the two brakes against that.
+      #
+      # The name carries the flavor: a reviewer of a pull request into main needs the production
+      # APK, not a staging build under the same file name.
+      - name: Upload debug APK
+        if: ${{ github.event_name == 'pull_request' && !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-${{ steps.variant.outputs.flavor }}-debug
+          path: app/build/outputs/apk/${{ steps.variant.outputs.flavor }}/debug/*.apk
+          retention-days: 5
+          if-no-files-found: ignore
+
+      - name: Upload lint reports
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-reports
+          path: '**/build/reports/lint-results-*.html'
+          retention-days: 5
+          if-no-files-found: ignore
+
+  # The build QA tests before a pull request is merged (SG-A-7, Waiting for Test). It is the
+  # DEVELOPMENT flavor whatever the target branch: com.simsdig.app.dev is the app that talks to
+  # staging, and one flavor per channel keeps App Tester and Play from ever offering the same app.
+  #
+  # Signed with the release keystore so every distributed build carries the same certificate and
+  # installs over the previous one. assembleDevelopmentRelease runs R8 again although the gates built
+  # the variant: the Crashlytics plugin stamps each build with a fresh mapping id, and turning the
+  # mapping upload on means configuring afresh (SG-316).
+  #
+  # A manual run distributes any branch but main: a release branch is run by hand because QA runs
+  # the full regression on its development build (SG-A-14 section 4). main never distributes; it
+  # promotes to production. A pull request from a fork gets no secrets, so it is not distributed.
+  distribute:
+    name: distribute
+    needs: gates
+    if: >-
+      (github.event_name == 'pull_request'
+        && github.event.pull_request.head.repo.full_name == github.repository)
+      || (github.event_name == 'workflow_dispatch' && github.ref_name != 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    concurrency:
+      group: distribute-${{ github.ref }}
+      cancel-in-progress: false
+
+    permissions:
+      contents: read
+
+    env:
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+
+    outputs:
+      distributed: ${{ steps.notes.outputs.distributed }}
+      link: ${{ steps.upload.outputs.link }}
+      warning: ${{ steps.upload.outputs.warning }}
+
+    steps:
+
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          check-latest: true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      # Gradle receives the PATH of each key, so no key is in a variable a failing task could print.
+      # RUNNER_TEMP is emptied when the job ends.
+      - name: Write the signing and Firebase keys
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          FIREBASE_JSON: ${{ secrets.FIREBASE_APP_DISTRIBUTION_JSON }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf '%s' "$FIREBASE_JSON" > "$RUNNER_TEMP/firebase.json"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "FIREBASE_APP_DISTRIBUTION_CREDENTIALS=$RUNNER_TEMP/firebase.json" >> "$GITHUB_ENV"
+
+      # "What changed" is the lines the pull request adds to the top CHANGELOG block, the same lines
+      # the GitHub Release is later made of; a manual run shows the whole top block. A branch run by
+      # hand may not have its line yet, and that must not stop the upload.
+      - name: Write the release notes
+        id: notes
+        env:
+          TARGET: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          BASE_ARG=()
+          if [ -n "$TARGET" ]; then
+            git fetch --no-tags origin "+refs/heads/$TARGET:refs/remotes/origin/$TARGET"
+            git show "origin/$TARGET:CHANGELOG" > "$RUNNER_TEMP/changelog-base" 2>/dev/null || : > "$RUNNER_TEMP/changelog-base"
+            BASE_ARG=(-PchangelogBase="$RUNNER_TEMP/changelog-base")
+          fi
+          ./gradlew -q printChangelogSection "${BASE_ARG[@]}" > "$RUNNER_TEMP/changes.txt" || : > "$RUNNER_TEMP/changes.txt"
+          python3 .github/scripts/pipeline.py notes "$RUNNER_TEMP/changes.txt" > "$RUNNER_TEMP/notes.txt"
+          cat "$RUNNER_TEMP/notes.txt"
+
+          # "2.11.0-dev (230)": the development flavor adds -dev to the name.
+          read -r NAME CODE <<< "$(./gradlew -q printAppVersion | tail -n 1)"
+          VERSION="$NAME-dev ($CODE)"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "distributed=$(python3 .github/scripts/pipeline.py subject) - $VERSION" >> "$GITHUB_OUTPUT"
+
+      # app/build.gradle.kts makes the upload depend on the assemble, so the APK sent is always this
+      # build's. The App Tester link exists only in the plugin's output, so it is read from the log;
+      # a reworded log leaves it empty, and the notices then say so instead of failing.
+      - name: Upload to Firebase App Distribution
+        id: upload
+        run: |
+          set -euo pipefail
+          FIREBASE_RELEASE_NOTES="$(cat "$RUNNER_TEMP/notes.txt")"
+          export FIREBASE_RELEASE_NOTES
+          export CRASHLYTICS_UPLOAD_MAPPING=true
+          bash .github/scripts/ship.sh "$RUNNER_TEMP/upload.log" appDistributionUploadDevelopmentRelease
+          LINK="$(grep -oE 'Share this release with testers who have access: https://[^[:space:]]+' "$RUNNER_TEMP/upload.log" \
+            | tail -n 1 | sed 's/.*: //' || true)"
+          echo "link=$LINK" >> "$GITHUB_OUTPUT"
+
+      - name: Announce to QA on Discord
+        continue-on-error: true
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_QA }}
+          VERSION: ${{ steps.notes.outputs.version }}
+          LINK: ${{ steps.upload.outputs.link }}
+          CHANGES_FILE: ${{ runner.temp }}/changes.txt
+        run: python3 .github/scripts/pipeline.py discord-qa
+
+  # ---------------------------------------------------------------------------------------------
+  # The two jobs below publish to Play, so neither runs on a pull request. "Production" in the task
+  # names is the FLAVOR, not a Play track. The two branches reach Play by different routes:
+  #
+  #   release/*  uploads a new bundle to alpha.
+  #   main       uploads nothing. It PROMOTES the artifact alpha already holds, so users receive the
+  #              exact bundle the testers ran, under the versionCode they saw.
+  #
+  # develop uploads nothing: it stays open for other pull requests while a release is tested, and
+  # what it gains then must not reach alpha, the track main promotes.
+  #
+  # Both share one concurrency group, `play`: two Play edits at once conflict whichever branch they
+  # come from, so the second waits.
+  # ---------------------------------------------------------------------------------------------
+
+  play-alpha:
+    name: play-alpha
+    needs: gates
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    concurrency:
+      group: play
+      cancel-in-progress: false
+
+    permissions:
+      contents: read
+
+    env:
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      # Gradle Play Publisher reads the service account key from this variable.
+      ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+
+    outputs:
+      published: ${{ steps.upload.outputs.published }}
+      warning: ${{ steps.upload.outputs.warning || steps.renamed.outputs.warning }}
+
+    steps:
+
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          check-latest: true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Write the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      # PLAY_TRACK also turns on resolutionStrategy AUTO, so Play picks the versionCode, which Gradle
+      # Play Publisher writes to a file before it uploads. The bundle main later promotes is this
+      # one, so its mapping is the one Crashlytics needs (SG-316). The version is claimed only after
+      # the upload succeeded.
+      - name: Upload the bundle to Play alpha
+        id: upload
+        env:
+          PLAY_TRACK: alpha
+          CRASHLYTICS_UPLOAD_MAPPING: 'true'
+        run: |
+          set -euo pipefail
+          bash .github/scripts/ship.sh "$RUNNER_TEMP/play-publish.log" publishProductionReleaseBundle
+          CODES=app/build/intermediates/gpp/productionRelease/available-version-codes.txt
+          CODE="$( [ -f "$CODES" ] && tr -d '\r' < "$CODES" | grep -v '^[[:space:]]*$' | head -n 1 | tr -d ' \t' | grep -E '^[0-9]+$' || true)"
+          if [ -z "$CODE" ]; then
+            echo "::error::Play holds the build, but its versionCode could not be read from $CODES."
+            exit 1
+          fi
+          read -r NAME _ <<< "$(./gradlew -q printAppVersion | tail -n 1)"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "published=Play alpha $NAME ($CODE)" >> "$GITHUB_OUTPUT"
+
+      # The upload cannot name its release after a code it learns only while running, so the same
+      # release is renamed in place. A failure leaves the build on Play under its versionName alone,
+      # which is a warning, not a reason to fail a run whose bundle already reached Play.
+      - name: Name the release in Play Console
+        id: rename
+        continue-on-error: true
+        env:
+          RELEASE_NAME: ${{ steps.upload.outputs.name }} (${{ steps.upload.outputs.code }})
+        run: ./gradlew promoteProductionReleaseArtifact --update alpha --release-name "$RELEASE_NAME"
+
+      - name: Report a release left unnamed
+        id: renamed
+        if: steps.rename.outcome == 'failure'
+        env:
+          CODE: ${{ steps.upload.outputs.code }}
+        run: |
+          MESSAGE="Uploaded as $CODE, but the release could not be named in Play Console."
+          echo "::warning title=Play::$MESSAGE"
+          echo "warning=$MESSAGE" >> "$GITHUB_OUTPUT"
+
+  # Promote, do not upload. The release branch arrives with a merge commit, so main holds the tree
+  # the last alpha upload compiled; the bundle is built again only for its R8 mapping.txt, which is
+  # attached to the GitHub Release, and then thrown away.
+  #
+  # promoteProductionReleaseArtifact, NOT the flagless promoteArtifact, which promotes every variant
+  # and would drag DevelopmentRelease along: com.simsdig.app.dev does not exist on Play.
+  #
+  # --release-status completed, not a staged rollout (SG-226 tracks choosing a percentage). What is
+  # promoted is whatever alpha holds LAST, so only one release branch may be open at a time.
+  promote:
+    name: promote
+    needs: gates
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    concurrency:
+      group: play
+      cancel-in-progress: false
+
+    permissions:
+      # The tag and the GitHub Release.
+      contents: write
+
+    env:
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+
+    outputs:
+      published: ${{ steps.promote.outputs.published }}
+
+    steps:
+
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          check-latest: true
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Write the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      # A promotion picks no code, so it is read off Gradle Play Publisher's own line,
+      #     Updating [completed] release (com.simsdig.app:[253]) in track 'production'
+      # as the highest code on it.
+      - name: Promote the alpha artifact to production
+        id: promote
+        run: |
+          set -euo pipefail
+          ./gradlew bundleProductionRelease
+          ./gradlew promoteProductionReleaseArtifact \
+            --from-track alpha \
+            --promote-track production \
+            --release-status completed 2>&1 | tee "$RUNNER_TEMP/play-promote.log"
+          CODE="$(grep -F "in track 'production'" "$RUNNER_TEMP/play-promote.log" | tail -n 1 \
+            | sed -nE 's/.*:\[([0-9, ]+)\]\).*/\1/p' | tr ', ' '\n\n' \
+            | grep -E '^[0-9]+$' | sort -n | tail -n 1 || true)"
+          if [ -z "$CODE" ]; then
+            echo "::error::Production holds the build, but its versionCode could not be read from the promote log."
+            exit 1
+          fi
+          read -r NAME _ <<< "$(./gradlew -q printAppVersion | tail -n 1)"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "published=Play production $NAME ($CODE), tag v$NAME-$CODE" >> "$GITHUB_OUTPUT"
+
+      # The tag names the build users received (SG-A-14 section 6). Re-running is normal, and an
+      # overwritten tag would make the release history lie, so any existing tag of this version, not
+      # only this code, ends the step successfully: a re-run after alpha moved on would otherwise tag
+      # the same release twice.
+      #
+      # The R8 mapping.txt is attached because without it crash stack traces from this version can no
+      # longer be read. A missing one is a warning: a promotion already live must not be undone by an
+      # archiving problem.
+      - name: Tag and GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ steps.promote.outputs.name }}
+          CODE: ${{ steps.promote.outputs.code }}
+        run: |
+          set -euo pipefail
+          TAG="v$NAME-$CODE"
+          git fetch --tags --quiet origin
+          EXISTING="$(git tag -l "v$NAME" "v$NAME-*" | head -n 1)"
+          if [ -n "$EXISTING" ]; then
+            echo "Release $NAME is already tagged as $EXISTING, nothing to do."
+            exit 0
+          fi
+
+          ./gradlew -q printChangelogSection -PchangelogVersion="$NAME" > "$RUNNER_TEMP/release-notes.md"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" "$GITHUB_SHA" -m "SIMSDIG Android $NAME (versionCode $CODE)"
+          git push origin "$TAG"
+
+          ASSETS=()
+          MAPPING=app/build/outputs/mapping/productionRelease/mapping.txt
+          if [ -f "$MAPPING" ]; then
+            cp "$MAPPING" "$RUNNER_TEMP/mapping-$TAG.txt"
+            ASSETS=("$RUNNER_TEMP/mapping-$TAG.txt")
+          else
+            echo "::warning title=Release::mapping.txt not found, so the Release is created without it."
+          fi
+          gh release create "$TAG" "${ASSETS[@]}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "v$NAME ($CODE)" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            || { echo "::error::The tag $TAG is pushed, but the GitHub Release was not created. Create it by hand."; exit 1; }
+
+  # The build notice for the Android channel, last, after every job it reports on. Reporting only:
+  # the step may fail without colouring the run.
+  notify:
+    name: notify
+    needs: [gates, distribute, play-alpha, promote]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      # The previous run of a pull request, and the commit the run built.
+      actions: read
+      contents: read
+
+    steps:
+
+      - name: Check out the scripts
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Announce the build on Discord
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_BUILD }}
+          NEEDS: ${{ toJSON(needs) }}
+          FLAVOR: ${{ needs.gates.outputs.flavor }}
+          PUBLISHED: ${{ needs.play-alpha.outputs.published || needs.promote.outputs.published }}
+          WARNING: ${{ needs.play-alpha.outputs.warning || needs.distribute.outputs.warning }}
+          DISTRIBUTED: ${{ needs.distribute.outputs.distributed }}
+          LINK: ${{ needs.distribute.outputs.link }}
+        run: python3 .github/scripts/pipeline.py discord-build
