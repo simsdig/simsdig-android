@@ -74,6 +74,23 @@ class ViolationListViewModelTest {
     }
 
     @Test
+    fun `Poin Siswa opens only for a manager`() = kotlinx.coroutines.test.runTest {
+        answer(1, pageOf("vr_1"))
+        val vm = viewModel()
+        val effects = mutableListOf<ViolationListEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.effect.collect { effects += it } }
+
+        vm.openPoints()
+        runCurrent()
+        assertTrue(effects.isEmpty())
+
+        ability.value = Ability.from(listOf("manage:violation"))
+        vm.openPoints()
+        runCurrent()
+        assertEquals(listOf(ViolationListEffect.NavigateToPoints), effects)
+    }
+
+    @Test
     fun `the first page loads on creation and fills the list`() {
         answer(1, pageOf("a", "b", hasMore = true))
 

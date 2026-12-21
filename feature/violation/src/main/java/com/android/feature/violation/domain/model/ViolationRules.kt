@@ -10,6 +10,7 @@ object ViolationRules {
     const val MAX_STUDENTS = 100
     const val MAX_DESCRIPTION_LENGTH = 1000
     const val MAX_REVIEW_NOTE_LENGTH = 1000
+    const val MAX_REDUCTION_REASON_LENGTH = 1000
     const val SEARCH_MIN_LENGTH = 3
     const val DEFAULT_PAGE_SIZE = 20
 

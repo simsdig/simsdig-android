@@ -46,6 +46,8 @@ fun ViolationListScreen(
                 is ViolationListEffect.NavigateBack -> navController.popBackStack()
                 is ViolationListEffect.NavigateToCreate ->
                     navController.navigate(ViolationRoutes.CREATE) { launchSingleTop = true }
+                is ViolationListEffect.NavigateToPoints ->
+                    navController.navigate(ViolationRoutes.POINTS) { launchSingleTop = true }
                 is ViolationListEffect.NavigateToDetail ->
                     navController.navigate(ViolationRoutes.detail(effect.violationId)) { launchSingleTop = true }
                 is ViolationListEffect.ShowToast -> ToastManager.showToast(effect.message, ToastType.ERROR)
@@ -67,7 +69,8 @@ fun ViolationListScreen(
             onLoadMore = viewModel::loadMore,
             onRetry = viewModel::retry,
             onOpenReport = viewModel::openReport,
-            onCreate = viewModel::openCreate
+            onCreate = viewModel::openCreate,
+            onOpenPoints = viewModel::openPoints
         ),
         modifier = modifier
     )

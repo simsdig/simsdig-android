@@ -61,7 +61,8 @@ class ViolationListActions(
     val onLoadMore: () -> Unit = {},
     val onRetry: () -> Unit = {},
     val onOpenReport: (String) -> Unit = {},
-    val onCreate: () -> Unit = {}
+    val onCreate: () -> Unit = {},
+    val onOpenPoints: () -> Unit = {}
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -92,6 +93,19 @@ fun ViolationListContent(
                             contentDescription = "Kembali",
                             tint = TextPrimaryLight
                         )
+                    }
+                },
+                actions = {
+                    // Student totals and reductions are `manage:violation` only on Core, so no one else is offered the way in.
+                    if (uiState.isManager) {
+                        TextButton(onClick = actions.onOpenPoints) {
+                            Text(
+                                text = "Poin Siswa",
+                                fontFamily = CustomFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Primary
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = BackgroundPaperLight)

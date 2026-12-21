@@ -104,6 +104,10 @@ class ViolationListViewModel(
 
     fun openCreate() = send(ViolationListEffect.NavigateToCreate)
 
+    fun openPoints() {
+        if (_uiState.value.isManager) send(ViolationListEffect.NavigateToPoints)
+    }
+
     fun navigateBack() = send(ViolationListEffect.NavigateBack)
 
     private fun refuseRange() = send(ViolationListEffect.ShowToast("Tanggal sampai tidak boleh sebelum tanggal dari"))

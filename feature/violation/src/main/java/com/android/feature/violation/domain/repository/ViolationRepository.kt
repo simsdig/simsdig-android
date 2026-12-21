@@ -1,6 +1,12 @@
 package com.android.feature.violation.domain.repository
 
 import com.android.core.common.Resource
+import com.android.feature.violation.domain.model.AchievementOption
+import com.android.feature.violation.domain.model.ClassOption
+import com.android.feature.violation.domain.model.NewPointReduction
+import com.android.feature.violation.domain.model.StudentPoints
+import com.android.feature.violation.domain.model.StudentPointsDetail
+import com.android.feature.violation.domain.model.StudentPointsFilter
 import com.android.feature.violation.domain.model.CreateViolationReport
 import com.android.feature.violation.domain.model.StudentOption
 import com.android.feature.violation.domain.model.ViolationPage
@@ -24,4 +30,14 @@ interface ViolationRepository {
     suspend fun deleteReport(violationId: String): Resource<Unit>
 
     suspend fun reviewReport(violationId: String, review: ViolationReview): Resource<Unit>
+
+    suspend fun getStudentPoints(filter: StudentPointsFilter, page: Int, limit: Int): Resource<ViolationPage<StudentPoints>>
+
+    suspend fun getStudentPointsDetail(studentId: String): Resource<StudentPointsDetail>
+
+    suspend fun getAchievementOptions(studentId: String): Resource<List<AchievementOption>>
+
+    suspend fun recordReduction(studentId: String, reduction: NewPointReduction): Resource<Unit>
+
+    suspend fun getClassOptions(): Resource<List<ClassOption>>
 }

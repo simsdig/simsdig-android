@@ -4,6 +4,7 @@ import com.android.feature.violation.USER_ID
 import com.android.feature.violation.data.remote.dto.ViolationReportDto
 import com.android.feature.violation.detailResponse
 import com.android.feature.violation.domain.model.CreateViolationReport
+import com.android.feature.violation.domain.model.ViolationReport
 import com.android.feature.violation.domain.model.ViolationStatus
 import com.android.feature.violation.listResponse
 import com.android.feature.violation.studentOptionsResponse
@@ -68,7 +69,7 @@ class ViolationMapperTest {
 
     @Test
     fun `without meta the page falls back to what was asked for and reports no more`() {
-        val page = ViolationMapper.toPage(emptyList(), null, requestedPage = 2)
+        val page = ViolationMapper.toPage(emptyList<ViolationReport>(), null, requestedPage = 2)
 
         assertEquals(2, page.page)
         assertFalse(page.hasMore)

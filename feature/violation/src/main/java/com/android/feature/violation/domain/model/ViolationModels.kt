@@ -1,5 +1,6 @@
 package com.android.feature.violation.domain.model
 
+import java.time.Instant
 import java.time.LocalDate
 
 enum class ViolationStatus(val wire: String) {
@@ -39,7 +40,9 @@ data class ViolationReport(
     val reporterName: String?,
     val reviewerName: String?,
     val type: ViolationTypeRef,
-    val students: List<ReportedStudent>
+    val students: List<ReportedStudent>,
+    /** When it was filed; orders reports that share a [date]. */
+    val createdAt: Instant? = null
 ) {
     fun isOwnedBy(userId: String?): Boolean = userId != null && reportedById == userId
 
