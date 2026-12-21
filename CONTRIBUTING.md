@@ -251,8 +251,11 @@ job and no log, as every run did after the policy was tightened on 2026-12-21 (S
   `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`.
 - The only action not owned by GitHub is `gradle/actions/setup-gradle`, kept because it saves the
   encrypted configuration cache. It is allowed as `gradle/actions/setup-gradle@<sha>`, the same SHA
-  `ci.yml` uses, so moving it to another SHA is a change to the allowed pattern too, made by the
-  repository admin before the PR can run.
+  `ci.yml` uses, so moving it to another SHA needs the repository admin too. **Add, never swap**:
+  before the PR can run, the new SHA goes into `patterns_allowed` as a second entry beside the old
+  one. Remove the old one only after the PR is merged and no open `release/*` branch still names it.
+  Swapping it at once leaves `develop`, every other open PR and the release branch on a SHA that is
+  no longer allowed, so they all end in `startup_failure` and nothing reaches Play.
 - Anything else, such as a test reporter, is a `run:` step or a script in `.github/scripts/`, not a
   marketplace action.
 
