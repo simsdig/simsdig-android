@@ -62,10 +62,10 @@ class StudentPointsRulesTest {
     }
 
     @Test
-    fun `rombels of one year keep their bare names`() {
-        val labels = listOf(ClassOption("b", "XI", 2026), ClassOption("a", "X", 2026)).forFilter().map { it.label }
+    fun `rombels of one year keep their bare names, in running-number order`() {
+        val labels = listOf("XI-1", "X-10", "X-2", "X-1", "XII-2").map { ClassOption(it, it, 2026) }.forFilter().map { it.label }
 
-        assertEquals(listOf("X", "XI"), labels)
+        assertEquals(listOf("X-1", "X-2", "X-10", "XI-1", "XII-2"), labels)
     }
 
     @Test

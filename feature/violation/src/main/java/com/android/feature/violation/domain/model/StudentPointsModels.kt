@@ -96,6 +96,25 @@ data class StudentPointsDetail(
     }
 }
 
+/** "X-2" before "X-10": rombel names carry a running number, and a plain string sort would put 10 first. */
+internal fun compareNatural(a: String, b: String): Int {
+    val chunks = Regex("\\d+|\\D+")
+    val left = chunks.findAll(a).map { it.value }.toList()
+    val right = chunks.findAll(b).map { it.value }.toList()
+    for (i in 0 until minOf(left.size, right.size)) {
+        val x = left[i]
+        val y = right[i]
+        val result = if (x[0].isDigit() && y[0].isDigit()) {
+            x.trimStart('0').length.compareTo(y.trimStart('0').length).takeIf { it != 0 }
+                ?: x.trimStart('0').compareTo(y.trimStart('0'))
+        } else {
+            x.compareTo(y, ignoreCase = true)
+        }
+        if (result != 0) return result
+    }
+    return left.size.compareTo(right.size)
+}
+
 sealed interface StudentHistoryEntry {
     val key: String
     val day: LocalDate
@@ -142,7 +161,10 @@ data class ClassOption(
  */
 fun List<ClassOption>.forFilter(): List<ClassOption> {
     val namesYear = map { it.academicStartYear }.distinct().size > 1
-    return sortedWith(compareByDescending<ClassOption> { it.academicStartYear ?: Int.MIN_VALUE }.thenBy { it.name })
+    return sortedWith(
+        compareByDescending<ClassOption> { it.academicStartYear ?: Int.MIN_VALUE }
+            .thenComparator { a, b -> compareNatural(a.name, b.name) }
+    )
         .map { option ->
             val year = option.academicStartYear
             option.copy(label = if (namesYear && year != null) "${option.name} · $year/${year + 1}" else option.name)

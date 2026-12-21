@@ -277,7 +277,7 @@ private fun ReportRow(entry: StudentHistoryEntry.Report, onClick: () -> Unit) {
             )
         }
         Spacer(Modifier.height(4.dp))
-        Caption("Penyetuju: ${report.reviewerName ?: "-"}")
+        Caption("Ditinjau oleh: ${report.reviewerName ?: "-"}")
     }
 }
 
