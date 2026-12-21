@@ -12,7 +12,7 @@ class AbilityViolationTest {
 
         assertTrue(ability.can(AccessCatalog.accessViolation))
         assertTrue(ability.can(Access("submit", "violation")))
-        assertFalse(ability.can(Access("manage", "violation")))
+        assertFalse(ability.can(AccessCatalog.manageViolation))
     }
 
     @Test
@@ -21,7 +21,7 @@ class AbilityViolationTest {
 
         assertTrue(ability.can(AccessCatalog.accessViolation))
         assertTrue(ability.can(Access("submit", "violation")))
-        assertTrue(ability.can(Access("manage", "violation")))
+        assertTrue(ability.can(AccessCatalog.manageViolation))
     }
 
     @Test

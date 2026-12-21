@@ -3,6 +3,8 @@ package com.android.feature.violation.ui.list
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.common.access.AccessCatalog
+import com.android.core.common.session.SessionRepository
 import com.android.feature.violation.domain.model.ViolationRules
 import com.android.feature.violation.domain.usecase.GetViolationReportsUseCase
 import kotlinx.coroutines.Job
@@ -15,7 +17,8 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 class ViolationListViewModel(
-    private val getReports: GetViolationReportsUseCase
+    private val getReports: GetViolationReportsUseCase,
+    private val sessionRepository: SessionRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ViolationListUiState())
@@ -28,7 +31,16 @@ class ViolationListViewModel(
     private var loadJob: Job? = null
 
     init {
+        observeManagerAccess()
         loadFirstPage()
+    }
+
+    private fun observeManagerAccess() {
+        viewModelScope.launch {
+            sessionRepository.getAbilityFlow().collect { ability ->
+                _uiState.update { it.copy(isManager = ability.can(AccessCatalog.manageViolation)) }
+            }
+        }
     }
 
     fun onSearchChange(query: String) {

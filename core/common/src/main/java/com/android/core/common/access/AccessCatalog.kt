@@ -15,6 +15,8 @@ object AccessCatalog {
     val verifyAchievement = Access("verify", "achievement") // record for anyone, auto-approved
 
     val accessViolation = Access("access", "violation")
+    /** Sees every reporter's reports and decides them; approval is what adds points to a student. */
+    val manageViolation = Access("manage", "violation")
 
     val accessExtracurricular = Access("access", "extracurricular")
 

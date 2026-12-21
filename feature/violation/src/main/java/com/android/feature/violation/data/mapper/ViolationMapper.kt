@@ -2,6 +2,7 @@ package com.android.feature.violation.data.mapper
 
 import com.android.feature.violation.data.remote.dto.CreateViolationRequest
 import com.android.feature.violation.data.remote.dto.ReportStudentDto
+import com.android.feature.violation.data.remote.dto.ReviewViolationRequest
 import com.android.feature.violation.data.remote.dto.StudentOptionDto
 import com.android.feature.violation.data.remote.dto.ViolationMetaDto
 import com.android.feature.violation.data.remote.dto.ViolationReportDto
@@ -11,6 +12,7 @@ import com.android.feature.violation.domain.model.ReportedStudent
 import com.android.feature.violation.domain.model.StudentOption
 import com.android.feature.violation.domain.model.ViolationPage
 import com.android.feature.violation.domain.model.ViolationReport
+import com.android.feature.violation.domain.model.ViolationReview
 import com.android.feature.violation.domain.model.ViolationStatus
 import com.android.feature.violation.domain.model.ViolationType
 import com.android.feature.violation.domain.model.ViolationTypeRef
@@ -112,5 +114,10 @@ object ViolationMapper {
         } catch (_: DateTimeParseException) {
             null
         }
+    }
+
+    fun toReviewRequest(review: ViolationReview): ReviewViolationRequest = when (review) {
+        ViolationReview.Approve -> ReviewViolationRequest(status = ViolationStatus.APPROVED.wire)
+        is ViolationReview.Reject -> ReviewViolationRequest(status = ViolationStatus.REJECTED.wire, note = review.note)
     }
 }

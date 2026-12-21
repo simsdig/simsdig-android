@@ -33,6 +33,7 @@ fun ViolationDetailScreen(
             when (effect) {
                 is ViolationDetailEffect.NavigateBack -> navController.popBackStack()
                 is ViolationDetailEffect.ShowToast -> ToastManager.showToast(effect.message, ToastType.ERROR)
+                is ViolationDetailEffect.ShowSuccess -> ToastManager.showToast(effect.message, ToastType.SUCCESS)
                 is ViolationDetailEffect.ListIsStale ->
                     navController.previousBackStackEntry?.savedStateHandle?.set(VIOLATION_REFRESH_KEY, true)
                 is ViolationDetailEffect.Deleted -> {
@@ -53,7 +54,14 @@ fun ViolationDetailScreen(
                 onRetry = viewModel::load,
                 onRequestDelete = viewModel::requestDelete,
                 onDismissDelete = viewModel::dismissDelete,
-                onConfirmDelete = viewModel::confirmDelete
+                onConfirmDelete = viewModel::confirmDelete,
+                onRequestApprove = viewModel::requestApprove,
+                onDismissApprove = viewModel::dismissApprove,
+                onConfirmApprove = viewModel::confirmApprove,
+                onRequestReject = viewModel::requestReject,
+                onRejectNoteChange = viewModel::onRejectNoteChange,
+                onDismissReject = viewModel::dismissReject,
+                onConfirmReject = viewModel::confirmReject
             )
         )
     }

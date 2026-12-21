@@ -22,7 +22,7 @@ class ViolationRulesTest {
     private val pending = approved.copy(status = ViolationStatus.PENDING)
 
     @Test
-    fun `only the reporter can delete, and only while pending`() {
+    fun `a reporter can delete only their own report, and only while pending`() {
         assertTrue(pending.canBeDeletedBy(USER_ID))
         assertFalse(pending.canBeDeletedBy("someone_else"))
         assertFalse(pending.canBeDeletedBy(null))
@@ -36,6 +36,21 @@ class ViolationRulesTest {
 
         assertFalse(orphan.isOwnedBy(USER_ID))
         assertFalse(orphan.canBeDeletedBy(null))
+    }
+
+    @Test
+    fun `a manager can delete any reporter's report, but only while pending`() {
+        assertTrue(pending.canBeDeletedBy("someone_else", isManager = true))
+        assertTrue(pending.copy(reportedById = null).canBeDeletedBy(null, isManager = true))
+        assertFalse(approved.canBeDeletedBy("someone_else", isManager = true))
+    }
+
+    @Test
+    fun `only a manager reviews, and only a pending report`() {
+        assertTrue(pending.canBeReviewedBy(isManager = true))
+        assertFalse(pending.canBeReviewedBy(isManager = false))
+        assertFalse(approved.canBeReviewedBy(isManager = true))
+        assertFalse(approved.copy(status = ViolationStatus.REJECTED).canBeReviewedBy(isManager = true))
     }
 
     @Test

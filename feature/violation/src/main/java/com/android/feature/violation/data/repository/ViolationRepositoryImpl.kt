@@ -8,6 +8,7 @@ import com.android.feature.violation.domain.model.StudentOption
 import com.android.feature.violation.domain.model.ViolationPage
 import com.android.feature.violation.domain.model.ViolationReport
 import com.android.feature.violation.domain.model.ViolationReportFilter
+import com.android.feature.violation.domain.model.ViolationReview
 import com.android.feature.violation.domain.model.ViolationType
 import com.android.feature.violation.domain.repository.ViolationRepository
 import kotlinx.coroutines.CancellationException
@@ -78,9 +79,16 @@ class ViolationRepositoryImpl(
             ?: Resource.Error(ViolationErrors.PARSE_ERROR)
     }
 
-    override suspend fun deleteReport(violationId: String): Resource<Unit> {
+    override suspend fun deleteReport(violationId: String): Resource<Unit> =
+        sendWithoutBody { apiService.deleteViolation(violationId) }
+
+    // Never retried, like createReport: a timed-out decision may already have landed.
+    override suspend fun reviewReport(violationId: String, review: ViolationReview): Resource<Unit> =
+        sendWithoutBody { apiService.reviewViolation(violationId, ViolationMapper.toReviewRequest(review)) }
+
+    private suspend fun sendWithoutBody(request: suspend () -> Response<Unit>): Resource<Unit> {
         return try {
-            val response = apiService.deleteViolation(violationId)
+            val response = request()
             if (response.isSuccessful) {
                 Resource.Success(Unit)
             } else {

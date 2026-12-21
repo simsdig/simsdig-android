@@ -1,13 +1,17 @@
 package com.android.feature.violation.ui.detail
 
 import androidx.lifecycle.SavedStateHandle
+import com.android.core.common.FieldError
 import com.android.core.common.Resource
+import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
 import com.android.feature.violation.OWNER_ID
 import com.android.feature.violation.domain.model.ViolationReport
+import com.android.feature.violation.domain.model.ViolationReview
 import com.android.feature.violation.domain.model.ViolationStatus
 import com.android.feature.violation.domain.usecase.DeleteViolationReportUseCase
 import com.android.feature.violation.domain.usecase.GetViolationReportDetailUseCase
+import com.android.feature.violation.domain.usecase.ReviewViolationReportUseCase
 import com.android.feature.violation.failure
 import com.android.feature.violation.navigation.ViolationRoutes
 import com.android.feature.violation.report
@@ -17,6 +21,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -39,12 +44,15 @@ class ViolationDetailViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
     private val getDetail = mockk<GetViolationReportDetailUseCase>()
     private val delete = mockk<DeleteViolationReportUseCase>()
+    private val review = mockk<ReviewViolationReportUseCase>()
+    private val ability = MutableStateFlow(Ability.from(listOf("submit:violation")))
     private val session = mockk<SessionRepository>()
 
     @Before
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         coEvery { session.getCachedUserId() } returns OWNER_ID
+        every { session.getAbilityFlow() } returns ability
     }
 
     @After
@@ -70,6 +78,7 @@ class ViolationDetailViewModelTest {
         savedStateHandle = SavedStateHandle(mapOf(ViolationRoutes.ARG_VIOLATION_ID to "vr")),
         getReportDetail = getDetail,
         deleteReport = delete,
+        reviewReport = review,
         sessionRepository = session
     )
 
@@ -240,5 +249,253 @@ class ViolationDetailViewModelTest {
 
         assertNull(vm.uiState.value.error)
         assertEquals("vr", vm.uiState.value.report?.id)
+    }
+
+    private fun asManager() {
+        ability.value = Ability.from(listOf("manage:violation"))
+    }
+
+    private fun reviewAnswers(decision: ViolationReview, result: Resource<Unit>) {
+        every { review("vr", decision) } returns flow {
+            emit(Resource.Loading())
+            emit(result)
+        }
+    }
+
+    @Test
+    fun `review is offered only to a manager and only on a pending report`() {
+        loads(report("vr", ViolationStatus.PENDING, reportedById = "usr_other"))
+        assertFalse(viewModel().uiState.value.canReview)
+
+        asManager()
+        assertTrue(viewModel().uiState.value.canReview)
+
+        loads(report("vr", ViolationStatus.APPROVED, reportedById = "usr_other"))
+        assertFalse(viewModel().uiState.value.canReview)
+
+        loads(report("vr", ViolationStatus.REJECTED, reportedById = "usr_other"))
+        assertFalse(viewModel().uiState.value.canReview)
+    }
+
+    @Test
+    fun `a manager may delete any reporter's pending report, never a decided one`() {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING, reportedById = "usr_other"))
+        assertTrue(viewModel().uiState.value.canDelete)
+
+        loads(report("vr", ViolationStatus.APPROVED, reportedById = "usr_other"))
+        assertFalse(viewModel().uiState.value.canDelete)
+    }
+
+    @Test
+    fun `approve asks first, then sends the decision, refreshes the list and reloads the report`() = runTest(dispatcher) {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        reviewAnswers(ViolationReview.Approve, Resource.Success(Unit))
+        val vm = viewModel()
+        val effects = collectEffects(vm)
+
+        vm.confirmApprove()
+        verify(exactly = 0) { review(any(), any()) }
+
+        vm.requestApprove()
+        assertTrue(vm.uiState.value.showApproveDialog)
+        loads(report("vr", ViolationStatus.APPROVED))
+        vm.confirmApprove()
+        runCurrent()
+
+        assertEquals(
+            listOf(ViolationDetailEffect.ShowSuccess("Laporan disetujui"), ViolationDetailEffect.ListIsStale),
+            effects
+        )
+        assertFalse(vm.uiState.value.showApproveDialog)
+        assertEquals(ViolationStatus.APPROVED, vm.uiState.value.report?.status)
+        assertFalse(vm.uiState.value.canReview)
+    }
+
+    @Test
+    fun `reject cannot be sent with a blank note`() {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        val vm = viewModel()
+
+        vm.requestReject()
+        vm.onRejectNoteChange("   ")
+        vm.confirmReject()
+
+        assertEquals("Alasan penolakan wajib diisi", vm.uiState.value.rejectDialog.error)
+        assertTrue(vm.uiState.value.rejectDialog.isVisible)
+        verify(exactly = 0) { review(any(), any()) }
+    }
+
+    @Test
+    fun `reject sends the trimmed note and closes the dialog`() = runTest(dispatcher) {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        reviewAnswers(ViolationReview.Reject("Bukti kurang jelas"), Resource.Success(Unit))
+        val vm = viewModel()
+        val effects = collectEffects(vm)
+
+        vm.requestReject()
+        vm.onRejectNoteChange("  Bukti kurang jelas ")
+        vm.confirmReject()
+        runCurrent()
+
+        verify { review("vr", ViolationReview.Reject("Bukti kurang jelas")) }
+        assertFalse(vm.uiState.value.rejectDialog.isVisible)
+        assertEquals(
+            listOf(ViolationDetailEffect.ShowSuccess("Laporan ditolak"), ViolationDetailEffect.ListIsStale),
+            effects
+        )
+    }
+
+    @Test
+    fun `E-540007 means someone decided first, so it toasts, closes the dialog and reloads`() = runTest(dispatcher) {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        reviewAnswers(
+            ViolationReview.Approve,
+            failure("Tidak dapat meninjau laporan dengan status APPROVED", "E-540007")
+        )
+        val vm = viewModel()
+        val effects = collectEffects(vm)
+        loads(report("vr", ViolationStatus.APPROVED))
+
+        vm.requestApprove()
+        vm.confirmApprove()
+        runCurrent()
+
+        assertEquals(
+            listOf(
+                ViolationDetailEffect.ShowToast("Tidak dapat meninjau laporan dengan status APPROVED"),
+                ViolationDetailEffect.ListIsStale
+            ),
+            effects
+        )
+        assertFalse(vm.uiState.value.showApproveDialog)
+        assertEquals(ViolationStatus.APPROVED, vm.uiState.value.report?.status)
+        verify(exactly = 2) { getDetail("vr") }
+    }
+
+    @Test
+    fun `a timed-out approval that landed reloads into the decision instead of leaving live buttons`() = runTest(dispatcher) {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        reviewAnswers(ViolationReview.Approve, failure("Masalah koneksi internet"))
+        val vm = viewModel()
+        val effects = collectEffects(vm)
+        loads(report("vr", ViolationStatus.APPROVED))
+
+        vm.requestApprove()
+        vm.confirmApprove()
+        runCurrent()
+
+        assertEquals(
+            listOf(ViolationDetailEffect.ShowToast("Masalah koneksi internet"), ViolationDetailEffect.ListIsStale),
+            effects
+        )
+        assertEquals(ViolationStatus.APPROVED, vm.uiState.value.report?.status)
+        assertFalse(vm.uiState.value.canReview)
+        verify(exactly = 2) { getDetail("vr") }
+    }
+
+    @Test
+    fun `a refused rejection reloads and closes the dialog once the report is no longer pending`() = runTest(dispatcher) {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        reviewAnswers(ViolationReview.Reject("alasan"), failure("Laporan sudah ditinjau", "E-540009"))
+        val vm = viewModel()
+        collectEffects(vm)
+        loads(report("vr", ViolationStatus.REJECTED))
+
+        vm.requestReject()
+        vm.onRejectNoteChange("alasan")
+        vm.confirmReject()
+        runCurrent()
+
+        assertFalse(vm.uiState.value.rejectDialog.isVisible)
+        assertFalse(vm.uiState.value.canReview)
+        verify(exactly = 2) { getDetail("vr") }
+    }
+
+    @Test
+    fun `an offline rejection keeps the typed reason while the report is still pending`() = runTest(dispatcher) {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        reviewAnswers(ViolationReview.Reject("alasan"), failure("Masalah koneksi internet"))
+        val vm = viewModel()
+        collectEffects(vm)
+
+        vm.requestReject()
+        vm.onRejectNoteChange("alasan")
+        vm.confirmReject()
+        runCurrent()
+
+        assertTrue(vm.uiState.value.rejectDialog.isVisible)
+        assertEquals("alasan", vm.uiState.value.rejectDialog.note)
+        assertTrue(vm.uiState.value.canReview)
+    }
+
+    @Test
+    fun `a note refused by the server stays in the dialog under the field`() = runTest(dispatcher) {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        every { review("vr", ViolationReview.Reject("x")) } returns flow {
+            emit(Resource.Loading())
+            emit(
+                Resource.Error<Unit>(
+                    message = "Validasi gagal",
+                    fieldErrors = listOf(FieldError("note", "Catatan maksimal 1000 karakter"))
+                )
+            )
+        }
+        val vm = viewModel()
+        val effects = collectEffects(vm)
+
+        vm.requestReject()
+        vm.onRejectNoteChange("x")
+        vm.confirmReject()
+        runCurrent()
+
+        assertTrue(vm.uiState.value.rejectDialog.isVisible)
+        assertEquals("Catatan maksimal 1000 karakter", vm.uiState.value.rejectDialog.error)
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test
+    fun `E-540005 on review leaves only the message and refreshes the list`() = runTest(dispatcher) {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        reviewAnswers(ViolationReview.Approve, failure("Laporan pelanggaran tidak ditemukan", "E-540005"))
+        val vm = viewModel()
+        val effects = collectEffects(vm)
+
+        vm.requestApprove()
+        vm.confirmApprove()
+        runCurrent()
+
+        assertNull(vm.uiState.value.report)
+        assertEquals("Laporan pelanggaran tidak ditemukan", vm.uiState.value.unavailableMessage)
+        assertEquals(listOf<ViolationDetailEffect>(ViolationDetailEffect.ListIsStale), effects)
+    }
+
+    @Test
+    fun `a decision shows at once, even when the reload after it fails`() = runTest(dispatcher) {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        reviewAnswers(ViolationReview.Reject("Bukti kurang"), Resource.Success(Unit))
+        val vm = viewModel()
+        loadFails("Masalah koneksi internet", null)
+
+        vm.requestReject()
+        vm.onRejectNoteChange("Bukti kurang")
+        vm.confirmReject()
+        runCurrent()
+
+        val state = vm.uiState.value
+        assertEquals(ViolationStatus.REJECTED, state.report?.status)
+        assertEquals("Bukti kurang", state.reviewNote)
+        assertFalse(state.canReview)
+        assertFalse(state.canDelete)
     }
 }
