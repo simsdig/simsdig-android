@@ -14,6 +14,12 @@
 # Every run ends with the Discord build notice; a distributed build also gets the QA notice.
 # The secrets each job reads, and where each comes from: CONTRIBUTING.md, "Credentials the pipeline
 # needs".
+#
+# Every `uses:` names a full commit SHA, with the release it stands for in a comment: the repository
+# refuses the whole workflow otherwise, before any job starts (`startup_failure`). It also allows
+# only GitHub-owned actions, plus gradle/actions/setup-gradle at the SHA below. Dependabot
+# (.github/dependabot.yml) proposes the updates. Why and how to change one: CONTRIBUTING.md,
+# "Actions are pinned" (SG-747).
 
 name: CI
 
@@ -47,8 +53,6 @@ jobs:
 
     permissions:
       contents: read
-      # The test report below creates a check run that names every failing test.
-      checks: write
 
     outputs:
       flavor: ${{ steps.variant.outputs.flavor }}
@@ -56,13 +60,13 @@ jobs:
     steps:
 
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # JDK 17, the toolchain every earlier pipeline built with. check-latest downloads the newest
       # Temurin 17 instead of the one cached on the runner image, which can lag behind a security
       # release (Java4Shell, CVE-2026-114938, fixed in 17.0.21.1). Every job does the same.
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 17
@@ -77,7 +81,7 @@ jobs:
       # only encrypted. With it a run skips configuring the 21 modules again. The key is any random
       # 16 bytes, base64: `openssl rand -base64 16`. Every job passes the same one.
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -165,18 +169,14 @@ jobs:
 
       # Reporting only, never a gate: each step from here on may fail without turning the run red.
 
-      # A red run names the test that broke it, in a check run of its own and as annotations. A
-      # run that failed before any test ran has no XML, and that is not a second failure.
+      # A red run names the test that broke it, as an annotation on the test's line and as a row in
+      # the job summary. A run that failed before any test ran has no XML, and that is not a second
+      # failure. A script rather than a marketplace action, because the repository allows only
+      # GitHub-owned actions (SG-747).
       - name: Test report
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: mikepenz/action-junit-report@v5
-        with:
-          check_name: Unit tests
-          report_paths: '**/build/test-results/**/TEST-*.xml'
-          require_tests: false
-          detailed_summary: true
-          include_passed: false
+        run: python3 .github/scripts/test_report.py
 
       # Kover writes the JaCoCo XML schema. The figure is INSTRUCTION coverage, the counter it has
       # always been quoted in; Kover's own HTML counts lines and reads differently, so both are
@@ -221,7 +221,7 @@ jobs:
       - name: Upload debug APK
         if: ${{ github.event_name == 'pull_request' && !cancelled() }}
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: app-${{ steps.variant.outputs.flavor }}-debug
           path: app/build/outputs/apk/${{ steps.variant.outputs.flavor }}/debug/*.apk
@@ -231,7 +231,7 @@ jobs:
       - name: Upload lint reports
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: lint-reports
           path: '**/build/reports/lint-results-*.html'
@@ -253,9 +253,12 @@ jobs:
   distribute:
     name: distribute
     needs: gates
+    # Not a Dependabot pull request: GitHub runs it without the repository's secrets, so the upload
+    # could only fail, and an action bump has nothing for QA to test.
     if: >-
       (github.event_name == 'pull_request'
-        && github.event.pull_request.head.repo.full_name == github.repository)
+        && github.event.pull_request.head.repo.full_name == github.repository
+        && github.event.pull_request.user.login != 'dependabot[bot]')
       || (github.event_name == 'workflow_dispatch' && github.ref_name != 'main')
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -280,17 +283,17 @@ jobs:
     steps:
 
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 17
           check-latest: true
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -400,17 +403,17 @@ jobs:
     steps:
 
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 17
           check-latest: true
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -502,17 +505,17 @@ jobs:
     steps:
 
       - name: Check out
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: temurin
           java-version: 17
           check-latest: true
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -610,7 +613,7 @@ jobs:
     steps:
 
       - name: Check out the scripts
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           sparse-checkout: .github/scripts
 

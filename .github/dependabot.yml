@@ -1,0 +1,18 @@
+# Updates for the actions .github/workflows/ci.yml pins to a commit SHA (SG-747). Dependabot rewrites
+# the SHA and the version comment beside it together. Gradle dependencies are not covered here: the
+# version catalog is bumped by hand, in its own issue.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns:
+          - '*'
+    commit-message:
+      prefix: ci
+      include: scope
