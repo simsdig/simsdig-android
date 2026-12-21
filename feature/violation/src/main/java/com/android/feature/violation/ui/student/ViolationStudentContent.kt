@@ -398,6 +398,7 @@ private fun ReductionDialog(
     actions: ViolationStudentActions
 ) {
     val saving = state.isSaving
+    val editable = state.canEdit
     AlertDialog(
         onDismissRequest = actions.onDismissReduction,
         title = {
@@ -412,13 +413,22 @@ private fun ReductionDialog(
                     color = TextSecondaryLight,
                     fontFamily = CustomFontFamily
                 )
+                if (state.isLocked) {
+                    Text(
+                        text = "Belum ada jawaban dari server, jadi pengurangan ini mungkin sudah tercatat. " +
+                            "Tekan Kirim ulang untuk memastikan; poin tidak akan dikurangi dua kali.",
+                        fontSize = 13.sp,
+                        color = Error,
+                        fontFamily = CustomFontFamily
+                    )
+                }
                 OutlinedTextField(
                     value = state.form.pointsText,
                     onValueChange = actions.onPointsChange,
                     label = { Text("Poin Pengurangan", fontFamily = CustomFontFamily) },
                     isError = state.pointsError != null,
                     supportingText = state.pointsError?.let { { FieldError(it) } },
-                    enabled = !saving,
+                    enabled = editable,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
@@ -430,7 +440,7 @@ private fun ReductionDialog(
                     placeholder = { Text("Alasan pengurangan poin", fontFamily = CustomFontFamily) },
                     isError = state.reasonError != null,
                     supportingText = state.reasonError?.let { { FieldError(it) } },
-                    enabled = !saving,
+                    enabled = editable,
                     minLines = 3,
                     maxLines = 5,
                     modifier = Modifier.fillMaxWidth()
@@ -438,19 +448,23 @@ private fun ReductionDialog(
                 val loadError = state.achievementsLoadError
                 if (loadError != null) {
                     Text(text = loadError, fontSize = 12.sp, color = Error, fontFamily = CustomFontFamily)
-                    TextButton(onClick = actions.onRetryAchievements, enabled = !saving) {
+                    TextButton(onClick = actions.onRetryAchievements, enabled = editable) {
                         Text(text = "Muat ulang daftar prestasi", fontFamily = CustomFontFamily)
                     }
                 }
                 if (state.showsAchievementPicker) {
-                    AchievementPicker(state = state, enabled = !saving, onSelected = actions.onAchievementSelected)
+                    AchievementPicker(state = state, enabled = editable, onSelected = actions.onAchievementSelected)
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = actions.onSubmitReduction, enabled = !saving) {
                 Text(
-                    text = if (saving) "Menyimpan..." else "Simpan",
+                    text = when {
+                        saving -> "Menyimpan..."
+                        state.isLocked -> "Kirim ulang"
+                        else -> "Simpan"
+                    },
                     fontFamily = CustomFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     color = if (saving) TextSecondaryLight else Primary

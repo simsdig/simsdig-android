@@ -1,6 +1,7 @@
 package com.android.feature.violation.ui.student
 
 import com.android.feature.violation.domain.model.AchievementOption
+import com.android.feature.violation.domain.model.NewPointReduction
 import com.android.feature.violation.domain.model.PointReductionForm
 import com.android.feature.violation.domain.model.StudentHistoryEntry
 import com.android.feature.violation.domain.model.StudentPointsDetail
@@ -31,8 +32,20 @@ data class ReductionDialogState(
     val achievementsLoading: Boolean = false,
     val achievementsLoaded: Boolean = false,
     val achievementsLoadError: String? = null,
-    val isSaving: Boolean = false
+    val isSaving: Boolean = false,
+    /**
+     * What was sent when no answer came back (offline, timed out): Core may have recorded it. The form
+     * is frozen on it and Simpan resends exactly it under the same key, so Core answers with that
+     * record instead of a second one, or of a different amount it would silently ignore.
+     */
+    val unconfirmed: NewPointReduction? = null
 ) {
+    val isLocked: Boolean
+        get() = unconfirmed != null
+
+    val canEdit: Boolean
+        get() = !isSaving && !isLocked
+
     /** The web hides the picker once the list has loaded empty, and then links nothing, whatever was picked before. */
     val hasNoAchievements: Boolean
         get() = achievementsLoaded && achievementsLoadError == null && achievements.isEmpty()
@@ -52,4 +65,7 @@ sealed interface ViolationStudentEffect {
 
     /** The total changed, so the ranking the user came from shows an old number and maybe an old order. */
     data object PointsAreStale : ViolationStudentEffect
+
+    /** A report opened from the history changed, and the Laporan list further back still shows it as it was. */
+    data object ReportListIsStale : ViolationStudentEffect
 }

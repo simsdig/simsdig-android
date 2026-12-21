@@ -44,6 +44,9 @@ fun ViolationStudentScreen(
                 is ViolationStudentEffect.ShowSuccess -> ToastManager.showToast(effect.message, ToastType.SUCCESS)
                 is ViolationStudentEffect.PointsAreStale ->
                     navController.previousBackStackEntry?.savedStateHandle?.set(VIOLATION_POINTS_REFRESH_KEY, true)
+                is ViolationStudentEffect.ReportListIsStale ->
+                    runCatching { navController.getBackStackEntry(ViolationRoutes.LIST) }.getOrNull()
+                        ?.savedStateHandle?.set(VIOLATION_REFRESH_KEY, true)
             }
         }
     }

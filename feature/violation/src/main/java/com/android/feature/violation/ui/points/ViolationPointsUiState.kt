@@ -30,7 +30,7 @@ data class ViolationPointsUiState(
         }
 
     val selectedClassName: String?
-        get() = classes.firstOrNull { it.id == classId }?.name
+        get() = classes.firstOrNull { it.id == classId }?.label
 
     val showsClassFilter: Boolean
         get() = classes.isNotEmpty()

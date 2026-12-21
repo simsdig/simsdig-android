@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.feature.violation.data.repository.ViolationErrorKind
+import com.android.feature.violation.domain.model.NewPointReduction
 import com.android.feature.violation.domain.model.ViolationRules
 import com.android.feature.violation.domain.usecase.GetReductionAchievementOptionsUseCase
 import com.android.feature.violation.domain.usecase.GetStudentPointsDetailUseCase
@@ -73,6 +74,7 @@ class ViolationStudentViewModel(
     fun onReportChanged() {
         load()
         send(ViolationStudentEffect.PointsAreStale)
+        send(ViolationStudentEffect.ReportListIsStale)
     }
 
     private fun onLoadFailed(error: Resource.Error<*>) {
@@ -138,23 +140,33 @@ class ViolationStudentViewModel(
     }
 
     fun onPointsChange(text: String) {
+        if (!_uiState.value.reduction.canEdit) return
         if (!text.all(Char::isDigit) || text.length > MAX_POINTS_DIGITS) return
         updateDialog { it.copy(form = it.form.copy(pointsText = text), pointsError = null) }
     }
 
     fun onReasonChange(text: String) {
+        if (!_uiState.value.reduction.canEdit) return
         if (text.length > ViolationRules.MAX_REDUCTION_REASON_LENGTH) return
         updateDialog { it.copy(form = it.form.copy(reason = text), reasonError = null) }
     }
 
     fun onAchievementSelected(achievementId: String?) {
+        if (!_uiState.value.reduction.canEdit) return
         updateDialog { it.copy(form = it.form.copy(achievementId = achievementId), achievementError = null) }
     }
 
     fun dismissReduction() {
-        if (_uiState.value.reduction.isSaving) return
+        val dialog = _uiState.value.reduction
+        if (dialog.isSaving) return
         achievementsJob?.cancel()
         _uiState.update { it.copy(reduction = ReductionDialogState()) }
+        // Closing gives up the key, so the total on screen has to show whether the unanswered one landed
+        // before a fresh form could take the same points off again.
+        if (dialog.isLocked) {
+            send(ViolationStudentEffect.PointsAreStale)
+            load()
+        }
     }
 
     fun submitReduction() {
@@ -162,6 +174,9 @@ class ViolationStudentViewModel(
         val dialog = state.reduction
         val total = state.detail?.student?.points ?: return
         if (!dialog.isVisible || dialog.isSaving) return
+
+        // Not checked against the total again: if the first attempt landed, the total already dropped by it.
+        dialog.unconfirmed?.let { pending -> return submit(pending) }
 
         val pointsError = dialog.form.pointsError(total)
         val reasonError = dialog.form.reasonError()
@@ -174,7 +189,10 @@ class ViolationStudentViewModel(
             idempotencyKey = dialog.idempotencyKey,
             linkable = !dialog.hasNoAchievements
         ) ?: return
+        submit(reduction)
+    }
 
+    private fun submit(reduction: NewPointReduction) {
         viewModelScope.launch {
             recordReduction(studentId, reduction).collect { resource ->
                 when (resource) {
@@ -187,16 +205,26 @@ class ViolationStudentViewModel(
                         _effect.send(ViolationStudentEffect.PointsAreStale)
                         load()
                     }
-                    is Resource.Error -> onReductionFailed(resource)
+                    is Resource.Error -> onReductionFailed(resource, reduction)
                     else -> {}
                 }
             }
         }
     }
 
-    private suspend fun onReductionFailed(error: Resource.Error<*>) {
+    private suspend fun onReductionFailed(error: Resource.Error<*>, sent: NewPointReduction) {
         val message = error.message ?: "Gagal mencatat pengurangan poin"
         fun field(name: String) = error.fieldErrors.firstOrNull { it.field == name }?.message
+
+        // No envelope came back, so nothing says whether Core recorded it.
+        if (error.isOffline || (error.code == null && !error.isRefused && error.fieldErrors.isEmpty())) {
+            updateDialog { it.copy(isSaving = false, unconfirmed = sent) }
+            _effect.send(ViolationStudentEffect.ShowToast(message))
+            return
+        }
+
+        // Core refused it outright and rolled it back: what is sent next is a new submission with its own key.
+        updateDialog { it.copy(unconfirmed = null, idempotencyKey = newIdempotencyKey()) }
 
         when (ViolationErrorKind.of(error.code)) {
             // Someone else took points off meanwhile: the total on screen is old, and Core's message names the real one.
@@ -226,7 +254,6 @@ class ViolationStudentViewModel(
                 }
                 _effect.send(ViolationStudentEffect.PointsAreStale)
             }
-            // Offline or timed out, the form stays filled with the same key: sending again cannot record it twice.
             else -> {
                 updateDialog {
                     it.copy(

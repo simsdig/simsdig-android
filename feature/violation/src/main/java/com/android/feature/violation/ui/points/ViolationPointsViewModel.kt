@@ -6,6 +6,7 @@ import com.android.core.common.Resource
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
 import com.android.feature.violation.domain.model.ViolationRules
+import com.android.feature.violation.domain.model.forFilter
 import com.android.feature.violation.domain.usecase.GetClassOptionsUseCase
 import com.android.feature.violation.domain.usecase.GetStudentPointsUseCase
 import kotlinx.coroutines.Job
@@ -43,7 +44,7 @@ class ViolationPointsViewModel(
             if (!sessionRepository.getAbilityFlow().first().can(AccessCatalog.readClass)) return@launch
             getClassOptions().collect { resource ->
                 if (resource is Resource.Success) {
-                    _uiState.update { it.copy(classes = resource.data.orEmpty().sortedBy { option -> option.name }) }
+                    _uiState.update { it.copy(classes = resource.data.orEmpty().forFilter()) }
                 }
             }
         }

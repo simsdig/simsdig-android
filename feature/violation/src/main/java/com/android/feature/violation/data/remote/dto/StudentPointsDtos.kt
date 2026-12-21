@@ -32,7 +32,7 @@ data class PointReductionResponse(
 )
 
 data class ClassOptionsResponse(
-    @field:SerializedName("result") val result: List<ClassDto?>? = null,
+    @field:SerializedName("result") val result: List<ClassOptionDto?>? = null,
     @field:SerializedName("success") val success: Boolean? = null,
     @field:SerializedName("message") val message: String? = null,
     @field:SerializedName("meta") val meta: ViolationMetaDto? = null,
@@ -70,6 +70,12 @@ data class PointReductionDto(
     @field:SerializedName("createdAt") val createdAt: String? = null,
     @field:SerializedName("recordedBy") val recordedBy: PersonDto? = null,
     @field:SerializedName("achievement") val achievement: AchievementRefDto? = null
+)
+
+data class ClassOptionDto(
+    @field:SerializedName("id") val id: String? = null,
+    @field:SerializedName("name") val name: String? = null,
+    @field:SerializedName("academicStartYear") val academicStartYear: Int? = null
 )
 
 data class AchievementRefDto(

@@ -4,7 +4,10 @@ import com.android.core.common.Resource
 import com.android.feature.violation.achievementOptionsResponse
 import com.android.feature.violation.classesResponse
 import com.android.feature.violation.data.remote.ViolationApiService
+import com.android.feature.violation.data.remote.dto.ClassOptionDto
+import com.android.feature.violation.data.remote.dto.ClassOptionsResponse
 import com.android.feature.violation.data.remote.dto.CreatePointReductionRequest
+import com.android.feature.violation.data.remote.dto.ViolationMetaDto
 import com.android.feature.violation.domain.model.NewPointReduction
 import com.android.feature.violation.domain.model.StudentPointsFilter
 import com.android.feature.violation.errorBody
@@ -49,11 +52,36 @@ class StudentPointsRepositoryTest {
     fun `the detail, options and classes are mapped`() = runTest {
         coEvery { api.getStudentPointsDetail("stu_9") } returns Response.success(studentDetailResponse())
         coEvery { api.getAchievementOptions("stu_9") } returns Response.success(achievementOptionsResponse())
-        coEvery { api.getClasses(any(), any()) } returns Response.success(classesResponse())
+        coEvery { api.getClasses(1, any()) } returns Response.success(classesResponse())
 
         assertEquals(45, (repository.getStudentPointsDetail("stu_9") as Resource.Success).data!!.student.points)
         assertEquals(1, (repository.getAchievementOptions("stu_9") as Resource.Success).data!!.size)
         assertEquals(2, (repository.getClassOptions() as Resource.Success).data!!.size)
+    }
+
+    @Test
+    fun `every page of rombels is read, so none is missing from the filter`() = runTest {
+        fun page(vararg ids: String, total: Int) = Response.success(
+            ClassOptionsResponse(
+                success = true,
+                result = ids.map { ClassOptionDto(id = it, name = it, academicStartYear = 2026) },
+                meta = ViolationMetaDto(total = total, page = 1, limit = 1000)
+            )
+        )
+        coEvery { api.getClasses(1, 1000) } returns page(*Array(1000) { "c$it" }, total = 1001)
+        coEvery { api.getClasses(2, 1000) } returns page("c1000", total = 1001)
+
+        val classes = (repository.getClassOptions() as Resource.Success).data!!
+
+        assertEquals(1001, classes.size)
+        coVerify(exactly = 1) { api.getClasses(2, 1000) }
+    }
+
+    @Test
+    fun `a failed rombel page fails the whole list rather than offering a partial menu`() = runTest {
+        coEvery { api.getClasses(1, any()) } throws IOException("offline")
+
+        assertTrue(repository.getClassOptions() is Resource.Error)
     }
 
     @Test

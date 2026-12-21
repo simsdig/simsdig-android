@@ -94,10 +94,13 @@ interface ViolationApiService {
         @Body request: CreatePointReductionRequest
     ): Response<PointReductionResponse>
 
-    /** Needs `read:class`, which a manager of violations may not hold: the rombel filter is then left out. */
+    /**
+     * Needs `read:class`, which a manager of violations may not hold: the rombel filter is then left out.
+     * Every academic year comes back, and Core caps a page at 1000.
+     */
     @GET("api/classes")
     suspend fun getClasses(
         @Query("page") page: Int = 1,
-        @Query("limit") limit: Int = 100
+        @Query("limit") limit: Int = 1000
     ): Response<ClassOptionsResponse>
 }

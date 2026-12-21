@@ -176,6 +176,86 @@ class ViolationStudentViewModelTest {
     }
 
     @Test
+    fun `an unanswered submission freezes the form and resends exactly what was sent`() {
+        loads(studentDetail(points = 10), studentDetail(points = 0))
+        records(
+            Resource.Error(message = "Masalah koneksi internet", isOffline = true),
+            Resource.Success(Unit)
+        )
+        val vm = viewModel()
+
+        vm.fill(points = "10", reason = "Juara")
+        vm.submitReduction()
+        assertTrue(vm.uiState.value.reduction.isLocked)
+
+        vm.onPointsChange("5")
+        vm.onReasonChange("Lain")
+        vm.onAchievementSelected("ach_1")
+        assertEquals("10", vm.uiState.value.reduction.form.pointsText)
+
+        vm.submitReduction()
+
+        assertEquals(2, sent.size)
+        assertEquals(sent[0], sent[1])
+        assertFalse(vm.uiState.value.reduction.isVisible)
+    }
+
+    @Test
+    fun `an unanswered resend is not refused locally when the first attempt already lowered the total`() {
+        loads(studentDetail(points = 10))
+        records(
+            Resource.Error(message = "Masalah koneksi internet", isOffline = true),
+            Resource.Success(Unit)
+        )
+        val vm = viewModel()
+        vm.fill(points = "10")
+        vm.submitReduction()
+
+        loads(studentDetail(points = 0))
+        vm.load()
+        vm.submitReduction()
+
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    fun `closing an unanswered form reloads the total and marks the ranking stale`() = runTest {
+        loads(studentDetail(points = 10), studentDetail(points = 0))
+        records(Resource.Error(message = "Masalah koneksi internet", isOffline = true))
+        val vm = viewModel()
+        val effects = collectEffects(vm)
+
+        vm.fill(points = "10")
+        vm.submitReduction()
+        vm.dismissReduction()
+        runCurrent()
+
+        assertFalse(vm.uiState.value.reduction.isVisible)
+        assertEquals(0, vm.uiState.value.detail!!.student.points)
+        assertTrue(effects.contains(ViolationStudentEffect.PointsAreStale))
+        assertFalse(vm.uiState.value.canReduce)
+    }
+
+    @Test
+    fun `a clear refusal lets the user correct the form and sends it under a new key`() {
+        loads(studentDetail(points = 10), studentDetail(points = 3))
+        records(
+            Resource.Error(message = "Pengurangan poin melebihi total poin siswa saat ini (3 poin)", code = "E-540011"),
+            Resource.Success(Unit)
+        )
+        val vm = viewModel()
+
+        vm.fill(points = "5")
+        vm.submitReduction()
+        assertFalse(vm.uiState.value.reduction.isLocked)
+        vm.onPointsChange("3")
+        vm.submitReduction()
+
+        assertEquals(listOf(5, 3), sent.map { it.points })
+        assertEquals(listOf("key-1", "key-2"), sent.map { it.idempotencyKey })
+    }
+
+    @Test
     fun `each opening of the form gets a new key`() {
         loads(studentDetail(points = 10))
         records(Resource.Success(Unit), Resource.Success(Unit))
@@ -340,7 +420,7 @@ class ViolationStudentViewModelTest {
         runCurrent()
 
         assertEquals(15, vm.uiState.value.detail!!.student.points)
-        assertEquals(listOf(ViolationStudentEffect.PointsAreStale), effects)
+        assertEquals(listOf(ViolationStudentEffect.PointsAreStale, ViolationStudentEffect.ReportListIsStale), effects)
     }
 
     @Test

@@ -219,7 +219,7 @@ private fun ClassFilterChip(uiState: ViolationPointsUiState, onClassSelected: (S
             )
             uiState.classes.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(text = option.name, fontFamily = CustomFontFamily) },
+                    text = { Text(text = option.label, fontFamily = CustomFontFamily) },
                     onClick = {
                         expanded = false
                         onClassSelected(option.id)

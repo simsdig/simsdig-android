@@ -1,7 +1,7 @@
 package com.android.feature.violation.data.mapper
 
 import com.android.feature.violation.data.remote.dto.AchievementOptionDto
-import com.android.feature.violation.data.remote.dto.ClassDto
+import com.android.feature.violation.data.remote.dto.ClassOptionDto
 import com.android.feature.violation.data.remote.dto.CreatePointReductionRequest
 import com.android.feature.violation.data.remote.dto.CreateViolationRequest
 import com.android.feature.violation.data.remote.dto.PointReductionDto
@@ -178,11 +178,11 @@ object ViolationMapper {
             AchievementOption(id = id, name = name, date = parseDay(dto.date))
         }
 
-    fun toClassOptions(dtos: List<ClassDto?>?): List<ClassOption> = dtos.orEmpty().mapNotNull { dto ->
+    fun toClassOptions(dtos: List<ClassOptionDto?>?): List<ClassOption> = dtos.orEmpty().mapNotNull { dto ->
         dto ?: return@mapNotNull null
         val id = dto.id?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
         val name = dto.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
-        ClassOption(id = id, name = name)
+        ClassOption(id = id, name = name, academicStartYear = dto.academicStartYear)
     }
 
     fun toReductionRequest(reduction: NewPointReduction): CreatePointReductionRequest = CreatePointReductionRequest(

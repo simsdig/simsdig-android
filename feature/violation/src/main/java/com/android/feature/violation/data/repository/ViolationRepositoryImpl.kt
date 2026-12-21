@@ -138,12 +138,29 @@ class ViolationRepositoryImpl(
         if (body.success != true) unexpected(body.message) else Resource.Success(Unit)
     }
 
-    override suspend fun getClassOptions(): Resource<List<ClassOption>> = execute(
-        retry = true,
-        request = { apiService.getClasses() }
-    ) { body ->
-        if (body.success != true) return@execute unexpected(body.message)
-        Resource.Success(ViolationMapper.toClassOptions(body.result))
+    /** Every page, not the first: a menu cut at one page would hide a rombel with nothing to say so. */
+    override suspend fun getClassOptions(): Resource<List<ClassOption>> {
+        val collected = mutableListOf<ClassOption>()
+        var page = 1
+        while (page <= MAX_CLASS_PAGES) {
+            var rows = 0
+            var total: Int? = null
+            val result = execute(
+                retry = true,
+                request = { apiService.getClasses(page = page) }
+            ) { body ->
+                if (body.success != true) return@execute unexpected(body.message)
+                rows = body.result.orEmpty().size
+                total = body.meta?.total
+                Resource.Success(ViolationMapper.toClassOptions(body.result))
+            }
+            if (result !is Resource.Success) return result
+            collected += result.data.orEmpty()
+            val seen = rows + (page - 1) * CLASS_PAGE_SIZE
+            if (rows < CLASS_PAGE_SIZE || total?.let { seen >= it } == true) break
+            page++
+        }
+        return Resource.Success(collected.distinctBy { it.id })
     }
 
     private suspend fun sendWithoutBody(request: suspend () -> Response<Unit>): Resource<Unit> {
@@ -197,6 +214,9 @@ class ViolationRepositoryImpl(
     private fun <T> offline(): Resource<T> =
         Resource.Error(ViolationErrors.CONNECTION_ERROR, isOffline = true)
 }
+
+private const val CLASS_PAGE_SIZE = 1000
+private const val MAX_CLASS_PAGES = 10
 
 private suspend fun <T> retryWithBackoff(
     times: Int = 3,

@@ -1,11 +1,13 @@
 package com.android.feature.violation.domain
 
+import com.android.feature.violation.domain.model.ClassOption
 import com.android.feature.violation.domain.model.PointBand
 import com.android.feature.violation.domain.model.PointReductionForm
 import com.android.feature.violation.domain.model.PointTone
 import com.android.feature.violation.domain.model.StudentHistoryEntry
 import com.android.feature.violation.domain.model.StudentPointsDetail
 import com.android.feature.violation.domain.model.StudentPointsFilter
+import com.android.feature.violation.domain.model.forFilter
 import com.android.feature.violation.reduction
 import com.android.feature.violation.report
 import com.android.feature.violation.studentPoints
@@ -46,6 +48,24 @@ class StudentPointsRulesTest {
         assertEquals(PointTone.HALF, PointTone.of(50, 100))
         assertEquals(PointTone.AT_LIMIT, PointTone.of(100, 100))
         assertEquals(PointTone.HALF, PointTone.of(5, 9))
+    }
+
+    @Test
+    fun `rombels of several years are listed newest year first and named with their year`() {
+        val labels = listOf(
+            ClassOption("a", "X IPA 1", 2025),
+            ClassOption("b", "XI IPA 1", 2026),
+            ClassOption("c", "X IPA 1", 2026)
+        ).forFilter().map { it.label }
+
+        assertEquals(listOf("X IPA 1 · 2026/2027", "XI IPA 1 · 2026/2027", "X IPA 1 · 2025/2026"), labels)
+    }
+
+    @Test
+    fun `rombels of one year keep their bare names`() {
+        val labels = listOf(ClassOption("b", "XI", 2026), ClassOption("a", "X", 2026)).forFilter().map { it.label }
+
+        assertEquals(listOf("X", "XI"), labels)
     }
 
     @Test

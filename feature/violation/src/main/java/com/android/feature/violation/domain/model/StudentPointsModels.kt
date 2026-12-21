@@ -131,8 +131,23 @@ data class StudentPointsFilter(
 
 data class ClassOption(
     val id: String,
-    val name: String
+    val name: String,
+    val academicStartYear: Int? = null,
+    val label: String = name
 )
+
+/**
+ * Core lists every academic year's rombels, and names repeat from year to year: newest year first,
+ * and the year is named only when the list holds more than one, so two "X IPA 1" can be told apart.
+ */
+fun List<ClassOption>.forFilter(): List<ClassOption> {
+    val namesYear = map { it.academicStartYear }.distinct().size > 1
+    return sortedWith(compareByDescending<ClassOption> { it.academicStartYear ?: Int.MIN_VALUE }.thenBy { it.name })
+        .map { option ->
+            val year = option.academicStartYear
+            option.copy(label = if (namesYear && year != null) "${option.name} · $year/${year + 1}" else option.name)
+        }
+}
 
 data class AchievementOption(
     val id: String,
