@@ -4,10 +4,16 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
 import com.android.feature.violation.data.repository.ViolationErrorKind
 import com.android.feature.violation.domain.usecase.DeleteViolationReportUseCase
+import com.android.feature.violation.domain.model.ViolationReport
+import com.android.feature.violation.domain.model.ViolationReview
+import com.android.feature.violation.domain.model.ViolationRules
+import com.android.feature.violation.domain.model.ViolationStatus
 import com.android.feature.violation.domain.usecase.GetViolationReportDetailUseCase
+import com.android.feature.violation.domain.usecase.ReviewViolationReportUseCase
 import com.android.feature.violation.navigation.ViolationRoutes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -21,6 +27,7 @@ class ViolationDetailViewModel(
     savedStateHandle: SavedStateHandle,
     private val getReportDetail: GetViolationReportDetailUseCase,
     private val deleteReport: DeleteViolationReportUseCase,
+    private val reviewReport: ReviewViolationReportUseCase,
     private val sessionRepository: SessionRepository
 ) : ViewModel() {
 
@@ -35,7 +42,16 @@ class ViolationDetailViewModel(
     private var loadJob: Job? = null
 
     init {
+        observeManagerAccess()
         load()
+    }
+
+    private fun observeManagerAccess() {
+        viewModelScope.launch {
+            sessionRepository.getAbilityFlow().collect { ability ->
+                _uiState.update { it.copy(isManager = ability.can(AccessCatalog.manageViolation)) }
+            }
+        }
     }
 
     fun load() {
@@ -79,7 +95,7 @@ class ViolationDetailViewModel(
     }
 
     fun requestDelete() {
-        if (!_uiState.value.canDelete) return
+        if (!_uiState.value.canDelete || _uiState.value.isActing) return
         _uiState.update { it.copy(showDeleteDialog = true) }
     }
 
@@ -90,7 +106,7 @@ class ViolationDetailViewModel(
 
     fun confirmDelete() {
         val state = _uiState.value
-        if (!state.canDelete || state.isDeleting) return
+        if (!state.canDelete || state.isActing) return
         viewModelScope.launch {
             deleteReport(violationId).collect { resource ->
                 when (resource) {
@@ -126,7 +142,125 @@ class ViolationDetailViewModel(
         }
     }
 
+    fun requestApprove() {
+        val state = _uiState.value
+        if (!state.canReview || state.isActing) return
+        _uiState.update { it.copy(showApproveDialog = true) }
+    }
+
+    fun dismissApprove() {
+        if (_uiState.value.isReviewing) return
+        _uiState.update { it.copy(showApproveDialog = false) }
+    }
+
+    fun confirmApprove() {
+        val state = _uiState.value
+        if (!state.showApproveDialog || !state.canReview || state.isActing) return
+        review(ViolationReview.Approve)
+    }
+
+    fun requestReject() {
+        val state = _uiState.value
+        if (!state.canReview || state.isActing) return
+        _uiState.update { it.copy(rejectDialog = RejectDialogState(isVisible = true)) }
+    }
+
+    fun onRejectNoteChange(note: String) {
+        if (note.length > ViolationRules.MAX_REVIEW_NOTE_LENGTH) return
+        _uiState.update { it.copy(rejectDialog = it.rejectDialog.copy(note = note, error = null)) }
+    }
+
+    fun dismissReject() {
+        if (_uiState.value.isReviewing) return
+        _uiState.update { it.copy(rejectDialog = RejectDialogState()) }
+    }
+
+    fun confirmReject() {
+        val state = _uiState.value
+        if (!state.rejectDialog.isVisible || !state.canReview || state.isActing) return
+        val note = state.rejectDialog.note.trim()
+        if (note.isEmpty()) {
+            _uiState.update { it.copy(rejectDialog = it.rejectDialog.copy(error = "Alasan penolakan wajib diisi")) }
+            return
+        }
+        review(ViolationReview.Reject(note))
+    }
+
+    private fun review(decision: ViolationReview) {
+        viewModelScope.launch {
+            reviewReport(violationId, decision).collect { resource ->
+                when (resource) {
+                    is Resource.Loading -> _uiState.update { it.copy(isReviewing = true) }
+                    is Resource.Success -> {
+                        // Shown before the reload lands, so a failed reload cannot leave Menunggu and live buttons behind.
+                        _uiState.update {
+                            it.copy(
+                                isReviewing = false,
+                                showApproveDialog = false,
+                                rejectDialog = RejectDialogState(),
+                                report = it.report?.decided(decision)
+                            )
+                        }
+                        val message = when (decision) {
+                            ViolationReview.Approve -> "Laporan disetujui"
+                            is ViolationReview.Reject -> "Laporan ditolak"
+                        }
+                        _effect.send(ViolationDetailEffect.ShowSuccess(message))
+                        _effect.send(ViolationDetailEffect.ListIsStale)
+                        load()
+                    }
+                    is Resource.Error -> onReviewFailed(resource)
+                    else -> {}
+                }
+            }
+        }
+    }
+
+    private suspend fun onReviewFailed(error: Resource.Error<*>) {
+        val message = error.message ?: "Gagal meninjau laporan"
+        val noteError = error.fieldErrors.firstOrNull { it.field == "note" }?.message
+        when (ViolationErrorKind.of(error.code)) {
+            // Someone decided it first: the buttons and Menunggu on screen are stale, not merely refused.
+            ViolationErrorKind.REVIEW_NOT_PENDING -> {
+                _uiState.update {
+                    it.copy(isReviewing = false, showApproveDialog = false, rejectDialog = RejectDialogState())
+                }
+                _effect.send(ViolationDetailEffect.ShowToast(message))
+                _effect.send(ViolationDetailEffect.ListIsStale)
+                load()
+            }
+            ViolationErrorKind.REPORT_NOT_FOUND -> {
+                _uiState.update {
+                    it.copy(
+                        isReviewing = false,
+                        showApproveDialog = false,
+                        rejectDialog = RejectDialogState(),
+                        report = null,
+                        unavailableMessage = message
+                    )
+                }
+                _effect.send(ViolationDetailEffect.ListIsStale)
+            }
+            else -> {
+                _uiState.update {
+                    val keepsNote = it.rejectDialog.isVisible && noteError != null
+                    it.copy(
+                        isReviewing = false,
+                        showApproveDialog = false,
+                        rejectDialog = if (keepsNote) it.rejectDialog.copy(error = noteError) else it.rejectDialog
+                    )
+                }
+                if (noteError == null) _effect.send(ViolationDetailEffect.ShowToast(message))
+            }
+        }
+    }
+
     fun navigateBack() {
         viewModelScope.launch { _effect.send(ViolationDetailEffect.NavigateBack) }
     }
+}
+
+private fun ViolationReport.decided(decision: ViolationReview): ViolationReport = when (decision) {
+    ViolationReview.Approve -> copy(status = ViolationStatus.APPROVED, reviewNote = null)
+    is ViolationReview.Reject -> copy(status = ViolationStatus.REJECTED, reviewNote = decision.note)
 }

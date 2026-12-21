@@ -4,10 +4,12 @@ import com.android.core.common.FieldError
 import com.android.core.common.Resource
 import com.android.feature.violation.USER_ID
 import com.android.feature.violation.data.remote.ViolationApiService
+import com.android.feature.violation.data.remote.dto.ReviewViolationRequest
 import com.android.feature.violation.data.remote.dto.ViolationResponse
 import com.android.feature.violation.detailResponse
 import com.android.feature.violation.domain.model.CreateViolationReport
 import com.android.feature.violation.domain.model.ViolationReportFilter
+import com.android.feature.violation.domain.model.ViolationReview
 import com.android.feature.violation.domain.model.ViolationStatus
 import com.android.feature.violation.errorBody
 import com.android.feature.violation.listResponse
@@ -16,6 +18,7 @@ import com.android.feature.violation.typesResponse
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -244,6 +247,42 @@ class ViolationRepositoryImplTest {
         coEvery { api.deleteViolation("vr_1") } returns failed(502, "<html>bad gateway</html>")
 
         assertEquals("Terjadi kesalahan: 502", repository.deleteReport("vr_1").error().message)
+    }
+
+    @Test
+    fun `approve sends APPROVED with no note and is never retried`() = runTest {
+        val sent = slot<ReviewViolationRequest>()
+        coEvery { api.reviewViolation("vr_1", capture(sent)) } returns Response.success(200, Unit)
+
+        assertTrue(repository.reviewReport("vr_1", ViolationReview.Approve) is Resource.Success)
+        assertEquals(ReviewViolationRequest(status = "APPROVED", note = null), sent.captured)
+
+        coEvery { api.reviewViolation("vr_1", any()) } throws IOException("reset")
+        assertTrue(repository.reviewReport("vr_1", ViolationReview.Approve).error().isOffline)
+        coVerify(exactly = 2) { api.reviewViolation("vr_1", any()) }
+    }
+
+    @Test
+    fun `reject sends REJECTED with the note`() = runTest {
+        val sent = slot<ReviewViolationRequest>()
+        coEvery { api.reviewViolation("vr_1", capture(sent)) } returns Response.success(200, Unit)
+
+        repository.reviewReport("vr_1", ViolationReview.Reject("Bukti kurang"))
+
+        assertEquals(ReviewViolationRequest(status = "REJECTED", note = "Bukti kurang"), sent.captured)
+    }
+
+    @Test
+    fun `a report decided by someone else is E-540007`() = runTest {
+        coEvery { api.reviewViolation("vr_1", any()) } returns failed(
+            400,
+            errorBody("E-540007", "status", "Tidak dapat meninjau laporan dengan status APPROVED")
+        )
+
+        val error = repository.reviewReport("vr_1", ViolationReview.Approve).error()
+
+        assertEquals(ViolationErrorKind.REVIEW_NOT_PENDING, ViolationErrorKind.of(error.code))
+        assertTrue(error.message!!.contains("Tidak dapat meninjau laporan"))
     }
 
     private companion object {

@@ -6,6 +6,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.feature.violation.domain.model.ViolationStatus
 import com.android.feature.violation.ui.components.ViolationPhotoUrls
+import com.android.feature.violation.ui.detail.RejectDialogState
 import com.android.feature.violation.ui.detail.ViolationDetailActions
 import com.android.feature.violation.ui.detail.ViolationDetailContent
 import com.android.feature.violation.ui.detail.ViolationDetailUiState
@@ -29,6 +30,41 @@ private fun DetailPendingOwnPreview() {
                 isLoading = false,
                 report = previewReport("1", ViolationStatus.PENDING),
                 currentUserId = "u1"
+            ),
+            photoUrls = ViolationPhotoUrls.None,
+            actions = ViolationDetailActions()
+        )
+    }
+}
+
+@DetailPreviews
+@Composable
+private fun DetailManagerReviewPreview() {
+    CoreAppTheme {
+        ViolationDetailContent(
+            uiState = ViolationDetailUiState(
+                isLoading = false,
+                report = previewReport("1", ViolationStatus.PENDING),
+                currentUserId = "manager",
+                isManager = true
+            ),
+            photoUrls = ViolationPhotoUrls.None,
+            actions = ViolationDetailActions()
+        )
+    }
+}
+
+@DetailPreviews
+@Composable
+private fun DetailRejectDialogPreview() {
+    CoreAppTheme {
+        ViolationDetailContent(
+            uiState = ViolationDetailUiState(
+                isLoading = false,
+                report = previewReport("1", ViolationStatus.PENDING),
+                currentUserId = "manager",
+                isManager = true,
+                rejectDialog = RejectDialogState(isVisible = true, error = "Alasan penolakan wajib diisi")
             ),
             photoUrls = ViolationPhotoUrls.None,
             actions = ViolationDetailActions()

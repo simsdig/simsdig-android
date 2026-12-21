@@ -1,5 +1,6 @@
 package com.android.feature.violation.ui.detail
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,12 +15,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,7 +58,14 @@ class ViolationDetailActions(
     val onRetry: () -> Unit = {},
     val onRequestDelete: () -> Unit = {},
     val onDismissDelete: () -> Unit = {},
-    val onConfirmDelete: () -> Unit = {}
+    val onConfirmDelete: () -> Unit = {},
+    val onRequestApprove: () -> Unit = {},
+    val onDismissApprove: () -> Unit = {},
+    val onConfirmApprove: () -> Unit = {},
+    val onRequestReject: () -> Unit = {},
+    val onRejectNoteChange: (String) -> Unit = {},
+    val onDismissReject: () -> Unit = {},
+    val onConfirmReject: () -> Unit = {}
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -116,6 +126,26 @@ fun ViolationDetailContent(
                 modifier = Modifier.padding(innerPadding)
             )
         }
+    }
+
+    val report = uiState.report
+    if (uiState.showApproveDialog && report != null) {
+        ApproveDialog(
+            report = report,
+            isReviewing = uiState.isReviewing,
+            onConfirm = actions.onConfirmApprove,
+            onDismiss = actions.onDismissApprove
+        )
+    }
+
+    if (uiState.rejectDialog.isVisible) {
+        RejectDialog(
+            state = uiState.rejectDialog,
+            isReviewing = uiState.isReviewing,
+            onNoteChange = actions.onRejectNoteChange,
+            onConfirm = actions.onConfirmReject,
+            onDismiss = actions.onDismissReject
+        )
     }
 
     if (uiState.showDeleteDialog) {
@@ -197,21 +227,52 @@ private fun ReportBody(
             }
         }
 
-        // Review actions (setuju / tolak) join this area for managers.
         ActionsArea(uiState = uiState, actions = actions)
     }
 }
 
 @Composable
 private fun ActionsArea(uiState: ViolationDetailUiState, actions: ViolationDetailActions) {
-    if (!uiState.canDelete) return
-    OutlinedButton(
-        onClick = actions.onRequestDelete,
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Error)
-    ) {
-        Text(text = "Hapus Laporan", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
+    if (uiState.canReview) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OutlinedButton(
+                onClick = actions.onRequestReject,
+                enabled = !uiState.isActing,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, Error.copy(alpha = if (uiState.isActing) 0.4f else 1f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Error)
+            ) {
+                Text(text = "Tolak", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
+            }
+            Button(
+                onClick = actions.onRequestApprove,
+                enabled = !uiState.isActing,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Primary)
+            ) {
+                Text(text = "Setujui", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+    if (uiState.canDelete) {
+        OutlinedButton(
+            onClick = actions.onRequestDelete,
+            enabled = !uiState.isActing,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Error)
+        ) {
+            Text(text = "Hapus Laporan", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -332,6 +393,96 @@ private fun DeleteDialog(isDeleting: Boolean, onConfirm: () -> Unit, onDismiss: 
         },
         dismissButton = {
             TextButton(onClick = onDismiss, enabled = !isDeleting) {
+                Text(text = "Batal", fontFamily = CustomFontFamily)
+            }
+        }
+    )
+}
+
+@Composable
+private fun ApproveDialog(
+    report: ViolationReport,
+    isReviewing: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Setujui laporan?", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Text(
+                text = "${ViolationFormat.points(report.type.points)} akan ditambahkan ke " +
+                    "${report.students.size} siswa. Keputusan ini tidak bisa diubah.",
+                fontFamily = CustomFontFamily
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !isReviewing) {
+                Text(
+                    text = if (isReviewing) "Menyimpan..." else "Setujui",
+                    fontFamily = CustomFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Primary
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isReviewing) {
+                Text(text = "Batal", fontFamily = CustomFontFamily)
+            }
+        }
+    )
+}
+
+@Composable
+private fun RejectDialog(
+    state: RejectDialogState,
+    isReviewing: Boolean,
+    onNoteChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = "Tolak laporan", fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column {
+                Text(
+                    text = "Pelapor akan melihat alasan ini.",
+                    fontSize = 13.sp,
+                    color = TextSecondaryLight,
+                    fontFamily = CustomFontFamily
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = state.note,
+                    onValueChange = onNoteChange,
+                    label = { Text("Alasan penolakan", fontFamily = CustomFontFamily) },
+                    isError = state.error != null,
+                    enabled = !isReviewing,
+                    minLines = 3,
+                    maxLines = 6,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                state.error?.let { error ->
+                    Spacer(Modifier.height(4.dp))
+                    Text(text = error, fontSize = 12.sp, color = Error, fontFamily = CustomFontFamily)
+                }
+            }
+        },
+        confirmButton = {
+            val enabled = state.canSubmit && !isReviewing
+            TextButton(onClick = onConfirm, enabled = enabled) {
+                Text(
+                    text = if (isReviewing) "Menyimpan..." else "Tolak",
+                    fontFamily = CustomFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (enabled) Error else TextSecondaryLight
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, enabled = !isReviewing) {
                 Text(text = "Batal", fontFamily = CustomFontFamily)
             }
         }

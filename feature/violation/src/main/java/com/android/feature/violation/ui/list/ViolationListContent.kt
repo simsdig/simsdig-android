@@ -191,6 +191,7 @@ private fun ReportList(
             ViolationCard(
                 report = report,
                 photoUrls = photoUrls,
+                showsReporter = uiState.isManager,
                 onClick = { actions.onOpenReport(report.id) }
             )
         }

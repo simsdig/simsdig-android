@@ -43,8 +43,12 @@ data class ViolationReport(
 ) {
     fun isOwnedBy(userId: String?): Boolean = userId != null && reportedById == userId
 
-    /** Core refuses anything else: a decided report is the audit trail, and only its reporter may delete it. */
-    fun canBeDeletedBy(userId: String?): Boolean = status == ViolationStatus.PENDING && isOwnedBy(userId)
+    /** Core refuses anything else: a decided report is the audit trail, and only its reporter or a manager may delete it. */
+    fun canBeDeletedBy(userId: String?, isManager: Boolean = false): Boolean =
+        status == ViolationStatus.PENDING && (isManager || isOwnedBy(userId))
+
+    /** A decision is final on Core, so only a report still waiting can be reviewed. */
+    fun canBeReviewedBy(isManager: Boolean): Boolean = isManager && status == ViolationStatus.PENDING
 }
 
 data class ViolationType(
@@ -84,4 +88,11 @@ data class ViolationReportFilter(
     /** Core rejects a search shorter than [ViolationRules.SEARCH_MIN_LENGTH], so a shorter one is not sent at all. */
     val effectiveSearch: String?
         get() = search?.trim()?.takeIf { it.length >= ViolationRules.SEARCH_MIN_LENGTH }
+}
+
+sealed interface ViolationReview {
+    data object Approve : ViolationReview
+
+    /** Core refuses a rejection without a note: the reporter sees only the decision and this reason. */
+    data class Reject(val note: String) : ViolationReview
 }

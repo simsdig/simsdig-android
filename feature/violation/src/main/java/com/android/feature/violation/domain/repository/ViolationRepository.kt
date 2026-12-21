@@ -6,6 +6,7 @@ import com.android.feature.violation.domain.model.StudentOption
 import com.android.feature.violation.domain.model.ViolationPage
 import com.android.feature.violation.domain.model.ViolationReport
 import com.android.feature.violation.domain.model.ViolationReportFilter
+import com.android.feature.violation.domain.model.ViolationReview
 import com.android.feature.violation.domain.model.ViolationType
 
 interface ViolationRepository {
@@ -21,4 +22,6 @@ interface ViolationRepository {
     suspend fun createReport(report: CreateViolationReport): Resource<ViolationReport>
 
     suspend fun deleteReport(violationId: String): Resource<Unit>
+
+    suspend fun reviewReport(violationId: String, review: ViolationReview): Resource<Unit>
 }

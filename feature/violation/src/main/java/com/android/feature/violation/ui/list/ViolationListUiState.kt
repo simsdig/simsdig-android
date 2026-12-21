@@ -31,7 +31,9 @@ data class ViolationListUiState(
     val isLoadingMore: Boolean = false,
     val loadMoreError: String? = null,
     /** Moves whenever a page lands, which re-arms load-more even when the row count does not change. */
-    val pagesLanded: Int = 0
+    val pagesLanded: Int = 0,
+    /** Core lists every reporter's reports for `manage:violation`, so the card has to say whose each one is. */
+    val isManager: Boolean = false
 ) {
     /** What is sent: a search shorter than three characters is dropped here, as Core would refuse it. */
     val filter: ViolationReportFilter

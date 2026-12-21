@@ -8,6 +8,7 @@ import com.android.feature.violation.domain.usecase.DeleteViolationReportUseCase
 import com.android.feature.violation.domain.usecase.GetViolationReportDetailUseCase
 import com.android.feature.violation.domain.usecase.GetViolationReportsUseCase
 import com.android.feature.violation.domain.usecase.GetViolationTypesUseCase
+import com.android.feature.violation.domain.usecase.ReviewViolationReportUseCase
 import com.android.feature.violation.domain.usecase.SearchViolationStudentsUseCase
 import com.android.feature.violation.ui.create.ViolationCreateViewModel
 import com.android.feature.violation.ui.detail.ViolationDetailViewModel
@@ -28,14 +29,16 @@ val violationModule = module {
     factory { SearchViolationStudentsUseCase(get()) }
     factory { CreateViolationReportUseCase(get()) }
     factory { DeleteViolationReportUseCase(get()) }
+    factory { ReviewViolationReportUseCase(get()) }
 
-    viewModel { ViolationListViewModel(getReports = get()) }
+    viewModel { ViolationListViewModel(getReports = get(), sessionRepository = get()) }
     viewModel { ViolationCreateViewModel(get(), get(), get(), get(), get(named("uploadOkHttpClient")), get()) }
     viewModel {
         ViolationDetailViewModel(
             savedStateHandle = get(),
             getReportDetail = get(),
             deleteReport = get(),
+            reviewReport = get(),
             sessionRepository = get()
         )
     }

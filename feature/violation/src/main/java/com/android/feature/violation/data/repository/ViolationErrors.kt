@@ -9,6 +9,7 @@ enum class ViolationErrorKind(val code: String) {
     TYPE_INACTIVE("E-540004"),
     REPORT_NOT_FOUND("E-540005"),
     STUDENT_NOT_FOUND("E-540006"),
+    REVIEW_NOT_PENDING("E-540007"),
     NOT_REPORTER("E-540008"),
     REVIEWED_LOCKED("E-540009"),
     PHOTO_INVALID("E-540013"),

@@ -1,6 +1,8 @@
 package com.android.feature.violation.ui.list
 
 import com.android.core.common.Resource
+import com.android.core.common.access.Ability
+import com.android.core.common.session.SessionRepository
 import com.android.feature.violation.domain.model.ViolationPage
 import com.android.feature.violation.domain.model.ViolationReport
 import com.android.feature.violation.domain.model.ViolationReportFilter
@@ -14,6 +16,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -37,6 +40,8 @@ class ViolationListViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
     private val getReports = mockk<GetViolationReportsUseCase>()
+    private val ability = MutableStateFlow(Ability.from(listOf("submit:violation")))
+    private val session = mockk<SessionRepository> { every { getAbilityFlow() } returns ability }
 
     @Before
     fun setUp() {
@@ -55,7 +60,18 @@ class ViolationListViewModelTest {
         }
     }
 
-    private fun viewModel() = ViolationListViewModel(getReports)
+    private fun viewModel() = ViolationListViewModel(getReports, session)
+
+    @Test
+    fun `cards name the reporter only for a manager, who sees everyone's reports`() {
+        answer(1, pageOf("vr_1"))
+        val vm = viewModel()
+        assertFalse(vm.uiState.value.isManager)
+
+        ability.value = Ability.from(listOf("manage:violation"))
+
+        assertTrue(vm.uiState.value.isManager)
+    }
 
     @Test
     fun `the first page loads on creation and fills the list`() {

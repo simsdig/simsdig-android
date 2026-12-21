@@ -1,6 +1,7 @@
 package com.android.feature.violation.data.remote
 
 import com.android.feature.violation.data.remote.dto.CreateViolationRequest
+import com.android.feature.violation.data.remote.dto.ReviewViolationRequest
 import com.android.feature.violation.data.remote.dto.StudentOptionsResponse
 import com.android.feature.violation.data.remote.dto.ViolationResponse
 import com.android.feature.violation.data.remote.dto.ViolationTypesResponse
@@ -47,6 +48,13 @@ interface ViolationApiService {
     suspend fun createViolation(
         @Body request: CreateViolationRequest
     ): Response<ViolationResponse>
+
+    /** Only the outcome matters here: the detail reloads afterwards to show the decision and the reviewer. */
+    @POST("api/violations/{violationId}/review")
+    suspend fun reviewViolation(
+        @Path("violationId") violationId: String,
+        @Body request: ReviewViolationRequest
+    ): Response<Unit>
 
     /** Answers 204 with no body, so there is nothing to parse on success. */
     @DELETE("api/violations/{violationId}")

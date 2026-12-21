@@ -35,7 +35,8 @@ fun ViolationCard(
     report: ViolationReport,
     photoUrls: ViolationPhotoUrls,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showsReporter: Boolean = false
 ) {
     Surface(
         modifier = modifier
@@ -82,6 +83,18 @@ fun ViolationCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+
+            if (showsReporter) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Pelapor: ${report.reporterName ?: "-"}",
+                    fontSize = 13.sp,
+                    color = TextSecondaryLight,
+                    fontFamily = CustomFontFamily,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
             if (report.photos.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
