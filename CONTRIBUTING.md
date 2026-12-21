@@ -291,11 +291,14 @@ goes to App Tester, and neither goes to the other.
   `./gradlew appDistributionUploadDevelopmentRelease` (it assembles first) with both set and
   the keystore variables present.
 
-One-time setup in the Firebase console, by the project owner: a service account with the role
-**Firebase App Distribution Admin**, its JSON key stored as the secret
-`FIREBASE_APP_DISTRIBUTION_JSON`, and the tester group `qa` with the testers' e-mail addresses
-invited. The Firebase app `com.simsdig.app.dev` already exists, and the plugin reads its `appId`
-from `app/google-services.json`.
+One-time setup in the Firebase console, by the project owner: a JSON key of a service account
+that lives in the Firebase project `simsdig-core` itself, stored as the secret
+`FIREBASE_APP_DISTRIBUTION_JSON` (today the `firebase-adminsdk-fbsvc` key from Project settings,
+Service accounts), and the tester group `qa` with the testers' e-mail addresses invited. A key
+from another Google Cloud project is refused with `[403] The caller does not have permission`
+even when it holds the role: the API call is billed to the key's own project. The Firebase app
+`com.simsdig.app.dev` already exists, and the plugin reads its `appId` from
+`app/google-services.json`.
 
 ### Each branch compiles its own flavor
 
@@ -328,7 +331,7 @@ at the step that needs it; a missing Discord webhook only skips that notice.
 | `ANDROID_KEYSTORE_BASE64` | `distribute`, `play-alpha`, `promote` | the upload keystore, base64 on one line; the job decodes it to a file for `KEYSTORE_FILE`. Certificate SHA-256 `A9:0A:6F:2F:…:50:91:D6:BA`, also listed for `com.simsdig.app.dev` in `assetlinks.json` |
 | `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` | the same three | its passwords and alias |
 | `PLAY_SERVICE_ACCOUNT_JSON` | `play-alpha`, `promote` | the JSON key of the Play service account, read by Gradle Play Publisher as `ANDROID_PUBLISHER_CREDENTIALS` |
-| `FIREBASE_APP_DISTRIBUTION_JSON` | `distribute` | the JSON key of the App Distribution service account |
+| `FIREBASE_APP_DISTRIBUTION_JSON` | `distribute` | the JSON key of a service account in the Firebase project `simsdig-core` |
 | `DISCORD_WEBHOOK_BUILD` | `notify` | the build notice in the Android channel |
 | `DISCORD_WEBHOOK_QA` | `distribute` | the App Tester link in the QA channel |
 | `GRADLE_ENCRYPTION_KEY` | every job | encrypts the configuration cache `setup-gradle` saves; any 16 random bytes, base64 (`openssl rand -base64 16`). A new key only costs one cold configuration |
