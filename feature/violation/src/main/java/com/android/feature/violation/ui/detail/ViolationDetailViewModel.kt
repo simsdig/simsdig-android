@@ -65,12 +65,16 @@ class ViolationDetailViewModel(
                         if (it.report == null) it.copy(isLoading = true, error = null) else it
                     }
                     is Resource.Success -> _uiState.update {
+                        // A dialog left open over a report that was decided meanwhile could only be refused.
+                        val reviewable = resource.data?.canBeReviewedBy(it.isManager) == true
                         it.copy(
                             isLoading = false,
                             report = resource.data,
                             currentUserId = userId,
                             error = null,
-                            unavailableMessage = null
+                            unavailableMessage = null,
+                            showApproveDialog = it.showApproveDialog && reviewable,
+                            rejectDialog = if (reviewable) it.rejectDialog else RejectDialogState()
                         )
                     }
                     is Resource.Error -> onLoadFailed(resource)
@@ -250,7 +254,13 @@ class ViolationDetailViewModel(
                         rejectDialog = if (keepsNote) it.rejectDialog.copy(error = noteError) else it.rejectDialog
                     )
                 }
-                if (noteError == null) _effect.send(ViolationDetailEffect.ShowToast(message))
+                if (noteError == null) {
+                    _effect.send(ViolationDetailEffect.ShowToast(message))
+                    // A timed-out decision may have landed, and a refusal such as a lost manager role or a
+                    // locked report means the screen is stale: only Core can say what the report is now.
+                    _effect.send(ViolationDetailEffect.ListIsStale)
+                    load()
+                }
             }
         }
     }

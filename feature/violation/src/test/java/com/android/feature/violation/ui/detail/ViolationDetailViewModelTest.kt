@@ -378,6 +378,65 @@ class ViolationDetailViewModelTest {
     }
 
     @Test
+    fun `a timed-out approval that landed reloads into the decision instead of leaving live buttons`() = runTest(dispatcher) {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        reviewAnswers(ViolationReview.Approve, failure("Masalah koneksi internet"))
+        val vm = viewModel()
+        val effects = collectEffects(vm)
+        loads(report("vr", ViolationStatus.APPROVED))
+
+        vm.requestApprove()
+        vm.confirmApprove()
+        runCurrent()
+
+        assertEquals(
+            listOf(ViolationDetailEffect.ShowToast("Masalah koneksi internet"), ViolationDetailEffect.ListIsStale),
+            effects
+        )
+        assertEquals(ViolationStatus.APPROVED, vm.uiState.value.report?.status)
+        assertFalse(vm.uiState.value.canReview)
+        verify(exactly = 2) { getDetail("vr") }
+    }
+
+    @Test
+    fun `a refused rejection reloads and closes the dialog once the report is no longer pending`() = runTest(dispatcher) {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        reviewAnswers(ViolationReview.Reject("alasan"), failure("Laporan sudah ditinjau", "E-540009"))
+        val vm = viewModel()
+        collectEffects(vm)
+        loads(report("vr", ViolationStatus.REJECTED))
+
+        vm.requestReject()
+        vm.onRejectNoteChange("alasan")
+        vm.confirmReject()
+        runCurrent()
+
+        assertFalse(vm.uiState.value.rejectDialog.isVisible)
+        assertFalse(vm.uiState.value.canReview)
+        verify(exactly = 2) { getDetail("vr") }
+    }
+
+    @Test
+    fun `an offline rejection keeps the typed reason while the report is still pending`() = runTest(dispatcher) {
+        asManager()
+        loads(report("vr", ViolationStatus.PENDING))
+        reviewAnswers(ViolationReview.Reject("alasan"), failure("Masalah koneksi internet"))
+        val vm = viewModel()
+        collectEffects(vm)
+
+        vm.requestReject()
+        vm.onRejectNoteChange("alasan")
+        vm.confirmReject()
+        runCurrent()
+
+        assertTrue(vm.uiState.value.rejectDialog.isVisible)
+        assertEquals("alasan", vm.uiState.value.rejectDialog.note)
+        assertTrue(vm.uiState.value.canReview)
+    }
+
+    @Test
     fun `a note refused by the server stays in the dialog under the field`() = runTest(dispatcher) {
         asManager()
         loads(report("vr", ViolationStatus.PENDING))
