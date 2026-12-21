@@ -221,7 +221,7 @@ The steps of `gates`:
 | `Production-flavor unit tests` | flavor production | `./gradlew testProductionDebugUnitTest`. Coverage measures `developmentDebug`, so on `main` this is the only thing running the production branch of the tests that switch on `IS_DEVELOPMENT`. |
 | `Lint and assemble` | every run | `./gradlew --continue lint lint<Flavor>Debug assemble<Flavor>Debug assemble<Flavor>Release`, one Gradle call so modules are linted and compiled in parallel, and a lint failure still shows whether the build compiles. Both lint tasks deliberately: `lint<Flavor>Debug` exists only in the three modules with the `environment` dimension, so running it alone would stop linting the rest. The debug **and** release APK of the branch's flavor: the release variant runs R8, which breaks builds that assemble cleanly in debug. No keystore: the release APK here is unsigned. |
 | `CHANGELOG must have a new line` | every PR, except a back-merge from `main` or a `backmerge/x.y.z` branch | `printChangelogSection -PchangelogBase=…` against the target's `CHANGELOG`: the top block must add at least one line, and its version must be neither older than `appVersionName` nor already tagged (`-PchangelogReleased`, read from the `v*` tags). Passing also proves the release notes can be read. |
-| `Test report`, `Coverage`, `Upload debug APK`, `Upload lint reports` | every run (the APK on PRs only) | reporting, each with `continue-on-error` so it cannot turn a green run red: a *Unit tests* check run naming each failing test, the coverage notice and summary table, the artifacts `app-<flavor>-debug` and `lint-reports`, kept five days. |
+| `Test report`, `Coverage`, `Upload debug APK`, `Upload lint reports` | every run (the APK on PRs only) | reporting, each with `continue-on-error` so it cannot turn a green run red: `.github/scripts/test_report.py` naming each failing test as an annotation on its line and in the job summary, the coverage notice and summary table, the artifacts `app-<flavor>-debug` and `lint-reports`, kept five days. |
 
 `[skip ci]` anywhere in the head commit's message stops GitHub from starting the workflow at all, on
 a push and on a pull request alike. A pull request so skipped has no `gates` check and cannot merge
@@ -238,6 +238,28 @@ the group `play`, so two Play edits never run at once.
 **Crashlytics.** Both uploads run Gradle through `.github/scripts/ship.sh` with `--continue`, so a
 failed R8 mapping upload alone does not stop the APK or bundle from shipping (SG-316). The run stays
 green with a *Crashlytics* warning, and the Discord notice carries it.
+
+### Actions are pinned
+
+The repository's Actions policy (**Settings → Actions → General**) refuses a workflow whose `uses:`
+names a tag or a branch, and allows only actions owned by GitHub plus the one pattern below. A
+workflow that breaks either rule does not start at all: the run ends in `startup_failure` with no
+job and no log, as every run did after the policy was tightened on 2026-12-21 (SG-747).
+
+- Every `uses:` names the full 40-character commit SHA, with the release in a comment:
+  `actions/checkout@<sha> # v4.4.0`. Find the SHA of a release with
+  `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`.
+- The only action not owned by GitHub is `gradle/actions/setup-gradle`, kept because it saves the
+  encrypted configuration cache. It is allowed as `gradle/actions/setup-gradle@<sha>`, the same SHA
+  `ci.yml` uses, so moving it to another SHA is a change to the allowed pattern too, made by the
+  repository admin before the PR can run.
+- Anything else, such as a test reporter, is a `run:` step or a script in `.github/scripts/`, not a
+  marketplace action.
+
+`.github/dependabot.yml` opens one grouped pull request a month into `develop` when a pinned action
+has a newer release. Treat it as a notice: it has no `SG-xxx` and no CHANGELOG line, so its
+CHANGELOG gate fails, and it never gets a QA build. Open a Task, apply the same change on its
+`SG-xxx` branch, and close the Dependabot pull request.
 
 ### QA builds: Firebase App Distribution
 
@@ -459,10 +481,13 @@ moment as the job. In **Settings → General → Pull Requests**, keep both **"A
 and **"Allow squash merging"** enabled, because the method is chosen per PR.
 
 **Actions is enabled** for this repository, with the default workflow permissions left at *read*:
-`ci.yml` sets `permissions: {}` at the top and each job asks for its own.
+`ci.yml` sets `permissions: {}` at the top and each job asks for its own. It requires actions pinned
+to a SHA and allows GitHub-owned actions plus `gradle/actions/setup-gradle@<sha>` (see "Actions are
+pinned").
 
 ```bash
-gh api repos/simsdig/simsdig-android/actions/permissions   # expect "enabled": true
+gh api repos/simsdig/simsdig-android/actions/permissions                    # expect "enabled": true, "sha_pinning_required": true
+gh api repos/simsdig/simsdig-android/actions/permissions/selected-actions   # expect the setup-gradle pattern
 ```
 
 > **Do not lock CI out.** `promote` pushes the `v*` tag with the run's `GITHUB_TOKEN`, after the
