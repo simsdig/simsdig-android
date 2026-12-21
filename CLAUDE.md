@@ -25,10 +25,10 @@ split the KB itself makes (SG-A-13 overview, SG-A-14 section 5).
   a PR to `develop`, squash merge — format per [SG-A-3](https://reebel.youtrack.cloud/articles/SG-A-3),
   stage per [SG-A-7](https://reebel.youtrack.cloud/articles/SG-A-7). `develop` takes PRs only
   (SG-A-7 section 5) and `main` takes only the release merge (SG-A-14 section 3; `CONTRIBUTING.md`,
-  "`main` never takes a direct commit"); `gh api repos/akhmadqasim/core-android/rulesets` shows what
+  "`main` never takes a direct commit"); `gh api repos/simsdig/simsdig-android/rulesets` shows what
   GitHub enforces, and
   `git config core.hooksPath .githooks` once per clone refuses the push before it leaves the machine.
-  A push to `develop` uploads the bundle to Play alpha and a push to `main` promotes it to production.
+  A push to `release/*` uploads the bundle to Play alpha and a push to `main` promotes it to production.
 - **No AI watermark anywhere**: no `Co-Authored-By`, no "Generated with …" — not in commits, PR
   bodies, issues or the CHANGELOG.
 - UI strings in Indonesian. Code, comments, commits, PRs, issues and the CHANGELOG in English.
@@ -38,8 +38,8 @@ split the KB itself makes (SG-A-13 overview, SG-A-14 section 5).
   line"; the release side: [SG-A-14](https://reebel.youtrack.cloud/articles/SG-A-14) sections 5 and
   7. `build_info.gradle` is the only file that carries a version.
 - **Done is moved by hand here.** The `.github/workflows/youtrack.yml` automation SG-A-7 describes
-  cannot run in this repository, because GitHub Actions is off by decision (`CONTRIBUTING.md`, "GitHub
-  setup"). After the squash merge, set Stage Done yourself and delete the branch.
+  is not in this repository yet (SG-22). After the squash merge, set Stage Done yourself and delete
+  the branch.
 - A change to a feature starts from its KB article (the children of
   [SG-A-5](https://reebel.youtrack.cloud/articles/SG-A-5)): the article is the agreed behaviour and
   links the Figma frames, and its "Perilaku per platform" table says what Android already has. Today
@@ -55,7 +55,8 @@ split the KB itself makes (SG-A-13 overview, SG-A-14 section 5).
 
 ## Gates
 
-The `Jenkinsfile` runs, on every PR and every push to `develop` and `main`, in this order:
+`.github/workflows/ci.yml` runs, on every PR and every push to `develop`, `release/*` and `main`,
+in this order:
 `./gradlew :koverXmlReportCoverage` (the JVM unit tests of every module in the root
 `kover(project(…))` list; coverage is reported, never enforced,
 [SG-A-13](https://reebel.youtrack.cloud/articles/SG-A-13)), on a `Production` build

@@ -99,13 +99,13 @@ the Discord message and the tag show. The release side is
 - [ ] your own diff re-read, branch in sync with `develop`, no conflicts
 - [ ] PR title carries `#SG-<n>`
 
-A green build is the minimum, not the test. The debug APK of the PR's flavor is archived on the
-Jenkins build page (`app/build/outputs/apk/<flavor>/debug/*.apk`), on pull requests only. The build
-QA tests is a different one: every push to the PR also uploads a signed `developmentRelease` APK to
-Firebase App Distribution, see [QA builds](#qa-builds-firebase-app-distribution).
+A green build is the minimum, not the test. The debug APK of the PR's flavor is an artifact of the
+pull request's CI run, `app-<flavor>-debug`, kept five days. The build QA tests is a different one:
+every push to the PR also uploads a signed `developmentRelease` APK to Firebase App Distribution, see
+[QA builds](#qa-builds-firebase-app-distribution).
 
-Coverage numbers appear in the **Coverage** panel of the Jenkins build, never as a PR comment. They
-are a note, not a gate.
+The coverage figure is a notice on the run page and a table in the `gates` job summary, never a PR
+comment. It is a note, not a gate.
 
 ---
 
@@ -151,7 +151,8 @@ Reuse one when it fits. Add a new scope only when there really is a new module o
 | `build_info.gradle` | `appVersionName`, and `appVersionCode` as the floor Play counts up from — the only source of the version | by hand, at the release cut |
 | `CHANGELOG` | release notes, one block per `versionName`; the GitHub Release body is read from here | by hand, every PR |
 | `app/src/main/play/release-notes/id-ID/default.txt` | the Play "What's new" text, in Indonesian, max 500 characters | by hand, when cutting a release |
-| `Jenkinsfile` | the whole pipeline — every gate, publish and tag step | by hand, when the process changes |
+| `.github/workflows/ci.yml` | the whole pipeline — every gate, publish and tag step | by hand, when the process changes |
+| `.github/scripts/` | what the workflow runs that is more than a line: `pipeline.py` (App Tester notes, Discord notices), `ship.sh` (an upload that tolerates a failed Crashlytics mapping) | by hand, with the workflow |
 | `.githooks/pre-push` | the guard that refuses a direct push to `develop` or `main` | by hand |
 
 `app/build.gradle.kts` only reads the version from `rootProject.extra`. Never write a version number
@@ -195,29 +196,47 @@ Never reach for `--no-verify` instead. That switches off every hook, not this on
 
 ## CI stages
 
-All of them live in `Jenkinsfile`. Jenkins runs it as a **Multibranch Pipeline** that discovers
-`develop`, `release/*`, `main` and pull requests, and builds a release branch as a branch also while
-its pull request to `main` is open; it is at `http://10.3.0.13:8080`, and every stage runs on the
-build node `10.3.0.33`, which carries the label `android` and holds JDK 17 and the Android SDK at
-`/opt/android-sdk`.
+All of them live in `.github/workflows/ci.yml`, on GitHub-hosted `ubuntu-latest` runners with
+Temurin JDK 17 and the Gradle cache of `gradle/actions/setup-gradle` (written from `develop` only,
+read everywhere). The workflow runs on every pull request, every push to `develop`, `release/*` and
+`main`, and on demand (**Actions → CI → Run workflow**). It is one workflow of five jobs; every job
+after `gates` needs `gates` green.
 
-| Stage | Runs on | What it does |
+| Job | Runs on | What it does |
 |---|---|---|
-| `Context` | every build | derives the flavor from the **target** branch, and, on a branch build, reads `[skip ci]` off the head commit's subject and skips every stage below. A pull request is never skipped, so its check always reports a result. The pipeline pushes no commit of its own. |
-| `Unit tests and coverage` | every PR and push | `./gradlew :koverXmlReportCoverage`. The task depends on the unit tests, so a failing test fails the stage. |
+| `gates` | every run | the steps below, in this order. This is the check a pull request needs to merge. |
+| `distribute` | every PR from this repository, and a manual run on any branch but `main` | signs `developmentRelease` with the release keystore and uploads it to App Distribution group `qa`, then posts the QA notice. Always the development flavor, whatever the target branch. |
+| `play-alpha` | push to `release/*` | signs and uploads the bundle to `alpha` with the versionCode Play picks (`PLAY_TRACK` turns on `resolutionStrategy` AUTO), reads that code from the plugin's `available-version-codes.txt`, then names the release `<versionName> (<code>)` with `promoteProductionReleaseArtifact --update alpha`. |
+| `promote` | push to `main` | uploads nothing: builds the bundle only to keep its R8 `mapping.txt`, promotes what alpha already holds and reads its versionCode off the promotion's log. Then the annotated tag `vX.Y.Z-N` and the GitHub Release `vX.Y.Z (N)`, `N` being the versionCode on production, with the CHANGELOG block of that `versionName` as its body and `mapping.txt` attached. Safe to re-run: any existing tag of that version ends it without overwriting. |
+| `notify` | every run, last | the build notice in the Android channel. |
+
+The steps of `gates`:
+
+| Step | Runs on | What it does |
+|---|---|---|
+| `Decide the flavor` | every run | derives the flavor from the **target** branch (`github.base_ref`, else the pushed branch). |
+| `Unit tests and coverage` | every run | `./gradlew :koverXmlReportCoverage`. The task depends on the unit tests, so a failing test fails the step. |
 | `Production-flavor unit tests` | flavor production | `./gradlew testProductionDebugUnitTest`. Coverage measures `developmentDebug`, so on `main` this is the only thing running the production branch of the tests that switch on `IS_DEVELOPMENT`. |
-| `Lint` | every PR and push | `./gradlew lint lint<Flavor>Debug`, both deliberately: `lint<Flavor>Debug` exists only in the three modules with the `environment` dimension, so running it alone would stop linting the rest. |
-| `Assemble debug APK` / `Assemble release APK` | every PR and push | the debug **and** release APK of the branch's flavor. The release variant runs R8, which breaks builds that assemble cleanly in debug. |
+| `Lint` | every run | `./gradlew lint lint<Flavor>Debug`, both deliberately: `lint<Flavor>Debug` exists only in the three modules with the `environment` dimension, so running it alone would stop linting the rest. |
+| `Assemble debug` / `Assemble release` | every run | the debug **and** release APK of the branch's flavor. The release variant runs R8, which breaks builds that assemble cleanly in debug. No keystore: the release APK here is unsigned. |
 | `CHANGELOG must have a new line` | every PR, except a back-merge from `main` or a `backmerge/x.y.z` branch | `printChangelogSection -PchangelogBase=…` against the target's `CHANGELOG`: the top block must add at least one line, and its version must be neither older than `appVersionName` nor already tagged (`-PchangelogReleased`, read from the `v*` tags). Passing also proves the release notes can be read. |
-| `Distribute to Firebase App Distribution` | every PR, and any build started with `DISTRIBUTE` | signs `developmentRelease` with the release keystore and uploads it to App Distribution group `qa`. Always the development flavor, whatever the target branch. |
-| `Publish the bundle to Play track alpha` | push to `release/*` | signs and uploads the bundle to `alpha` with the versionCode Play picks (`PLAY_TRACK` turns on `resolutionStrategy` AUTO), reads that code from the plugin's `available-version-codes.txt`, then names the release `<versionName> (<code>)` with `promoteProductionReleaseArtifact --update alpha`. |
-| `Promote the alpha artifact to production` | push to `main` | uploads nothing: builds the bundle only to keep its R8 `mapping.txt`, then promotes what alpha already holds and reads its versionCode off the promotion's log. |
-| `Tag and GitHub Release` | push to `main` | the annotated tag `vX.Y.Z-N` and the GitHub Release `vX.Y.Z (N)`, `N` being the versionCode on production, with the CHANGELOG block of that `versionName` as its body and `mapping.txt` attached. Safe to re-run: any existing tag of that version stops it without overwriting. |
+| `Test report`, `Coverage`, `Upload debug APK`, `Upload lint reports` | every run (the APK on PRs only) | reporting, each with `continue-on-error` so it cannot turn a green run red: a *Unit tests* check run naming each failing test, the coverage notice and summary table, the artifacts `app-<flavor>-debug` and `lint-reports`, kept five days. |
+
+`[skip ci]` anywhere in the head commit's message stops GitHub from starting the workflow at all, on
+a push and on a pull request alike. A pull request so skipped has no `gates` check and cannot merge
+until a later push runs one.
 
 Everything that reaches Play is skipped on a pull request, so a PR never reaches Play and never
-tags. Its only upload is the staging APK for QA. The reporting in
-`post { always { … } }` — JUnit XML, coverage, the debug APK, `mapping.txt`, lint HTML — is wrapped
-so a reporter outage cannot turn a green build red.
+tags. Its only upload is the staging APK for QA.
+
+**Cancelling.** A newer push to a pull request cancels the `gates` of the older run. A job that
+publishes (`distribute`, `play-alpha`, `promote`) is never cancelled once it runs: it queues, and a
+newer run waiting behind it replaces an older one still waiting. `play-alpha` and `promote` share
+the group `play`, so two Play edits never run at once.
+
+**Crashlytics.** Both uploads run Gradle through `.github/scripts/ship.sh` with `--continue`, so a
+failed R8 mapping upload alone does not stop the APK or bundle from shipping (SG-316). The run stays
+green with a *Crashlytics* warning, and the Discord notice carries it.
 
 ### QA builds: Firebase App Distribution
 
@@ -228,8 +247,8 @@ staging) to Firebase App Distribution, group **`qa`**. Testers get a push from t
 Tester** app and install from there. One flavor, one channel: production goes to Play, development
 goes to App Tester, and neither goes to the other.
 
-- **Release notes** are written for the tester, and built by `distributionNotes()` in
-  `Jenkinsfile`:
+- **Release notes** are written for the tester, and built by `pipeline.py notes` in
+  `.github/scripts/`:
 
   ```
   SG-117 Post the App Tester link to Discord
@@ -239,33 +258,31 @@ goes to App Tester, and neither goes to the other.
 
   Server: staging (STAGING - SMAN 1 Samarinda)
   Commit 1a2b3c4, PR #195 into develop
-  https://github.com/akhmadqasim/core-android/pull/195
+  https://github.com/simsdig/simsdig-android/pull/195
   ```
 
   The heading is the ticket and the PR title without its `type(scope):` prefix. *What changed* is
   the lines your PR adds to the top CHANGELOG block, word for word, which is one more reason to
-  write them as the outcome a user sees. A manual build heads with `Branch <name>` and ends with
-  the commit only. The QA channel
-  message shows the same heading and lines.
-- **On demand.** Every build has a boolean parameter **`DISTRIBUTE`** (default off). *Build with
-  Parameters* on any branch with it ticked uploads the same way. A Multibranch job learns its
-  parameters from the Jenkinsfile, so a branch offers the parameter only after its first build.
-  It is useful on a branch with no pull request yet, which has a job only if the Multibranch
-  job's branch discovery takes every branch, not just `develop`, `release/*`, `main` and pull
-  requests. A release branch is built with it, because QA's full regression runs on that build
-  ([SG-A-14](https://reebel.youtrack.cloud/articles/SG-A-14) section 4). Without it a branch build
-  uploads nothing, and `main` never uploads, even with it: it promotes to production, and a failed
-  Firebase upload would skip that.
+  write them as the outcome a user sees. A manual run heads with `Branch <name>` and ends with the
+  commit only. The QA channel message shows the same heading and lines.
+- **On demand.** **Actions → CI → Run workflow**, pick the branch: the gates run, then the same
+  upload. Useful on a branch with no pull request yet. A release branch is run this way, because
+  QA's full regression runs on that build
+  ([SG-A-14](https://reebel.youtrack.cloud/articles/SG-A-14) section 4); a manual run uploads
+  nothing to Play, which only a push to `release/*` does. `main` never distributes: it promotes to
+  production.
 - **Installs over the previous build.** The APK is signed with the release keystore, the same
   certificate every time, so a newer push installs on top without uninstalling. Every one carries
   the same `appVersionCode`, so a build of one PR also installs over a build of another.
-- **The Discord message.** Every build that uploaded posts to the QA channel (webhook
-  `discord-qa-android-webhook`), also a green PR build after a green one: the ticket (or the branch
-  on a manual build), the version, and an **Install from App Tester** link to that exact build.
-  The Android Jenkins channel keeps its quiet-when-green rule and shows the same link in a
-  *Distributed to App Tester* field when it does send. The link is read from the upload's output;
-  when it cannot be, the build stays green and the message says so. Nobody is mentioned: tagging
-  QA stays the developer's job, as SG-A-7 says, and the link is what to send them.
+- **The Discord message.** Every upload posts to the QA channel (secret `DISCORD_WEBHOOK_QA`), also
+  a green PR run after a green one: the ticket (or the branch on a manual run), the version, and an
+  **Install from App Tester** link to that exact build. The Android channel keeps its
+  quiet-when-green rule (a pull request is announced only when it breaks or stops being broken) and
+  shows the same link in a *Distributed to App Tester* field when it does send. The link is read
+  from the upload's output; when it cannot be, the run stays green and the message says so. Nobody
+  is mentioned: tagging QA stays the developer's job, as SG-A-7 says, and the link is what to send
+  them.
+- **A pull request from a fork** gets no secrets, so it runs the gates and is not distributed.
 - **The Gradle side** is the `firebaseAppDistribution` block in the `development` flavor of
   `app/build.gradle.kts`. It reads `FIREBASE_APP_DISTRIBUTION_CREDENTIALS` (the path of the service
   account key) and `FIREBASE_RELEASE_NOTES` from the environment or `local.properties`, so an upload
@@ -274,8 +291,8 @@ goes to App Tester, and neither goes to the other.
   the keystore variables present.
 
 One-time setup in the Firebase console, by the project owner: a service account with the role
-**Firebase App Distribution Admin**, its JSON key stored in Jenkins as the file credential
-`firebase-app-distribution-json`, and the tester group `qa` with the testers' e-mail addresses
+**Firebase App Distribution Admin**, its JSON key stored as the secret
+`FIREBASE_APP_DISTRIBUTION_JSON`, and the tester group `qa` with the testers' e-mail addresses
 invited. The Firebase app `com.simsdig.app.dev` already exists, and the plugin reads its `appId`
 from `app/google-services.json`.
 
@@ -300,17 +317,41 @@ Play Console.
 
 ### Credentials the pipeline needs
 
-Configured in Jenkins, not in the repository. If one is missing or renamed, the stage that uses it
-fails at its last step, after the work is done.
+Repository secrets of `simsdig/simsdig-android` (**Settings → Secrets and variables → Actions**),
+never in the repository. Each job reads only its own, and none is printed: keys reach Gradle as a
+file path, the rest through the environment. If one is missing or wrong, the job that uses it fails
+at the step that needs it; a missing Discord webhook only skips that notice.
 
-| Credential id | Used by |
-|---|---|
-| `github-token` | *CHANGELOG must have a new line*, *Tag and GitHub Release* |
-| `android-release-keystore`, `android-keystore-password`, `android-key-alias`, `android-key-password` | signing, in both Play stages and *Distribute to Firebase App Distribution* |
-| `play-service-account-json` | the Play upload and the promotion |
-| `firebase-app-distribution-json` | *Distribute to Firebase App Distribution* (file credential, the service account key) |
-| `discord-webhook-core-android` | the build result in the Android Jenkins channel (secret text) |
-| `discord-qa-android-webhook` | the App Tester link in the QA channel (secret text) |
+| Secret | Used by | What it is |
+|---|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `distribute`, `play-alpha`, `promote` | the upload keystore, base64 on one line; the job decodes it to a file for `KEYSTORE_FILE`. Certificate SHA-256 `A9:0A:6F:2F:…:50:91:D6:BA`, also listed for `com.simsdig.app.dev` in `assetlinks.json` |
+| `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` | the same three | its passwords and alias |
+| `PLAY_SERVICE_ACCOUNT_JSON` | `play-alpha`, `promote` | the JSON key of the Play service account, read by Gradle Play Publisher as `ANDROID_PUBLISHER_CREDENTIALS` |
+| `FIREBASE_APP_DISTRIBUTION_JSON` | `distribute` | the JSON key of the App Distribution service account |
+| `DISCORD_WEBHOOK_BUILD` | `notify` | the build notice in the Android channel |
+| `DISCORD_WEBHOOK_QA` | `distribute` | the App Tester link in the QA channel |
+
+No GitHub token is stored: the CHANGELOG gate reads the target branch and the `v*` tags, and
+`promote` pushes the tag and creates the Release, with the run's own `GITHUB_TOKEN`
+(`contents: write` in `promote` only).
+
+To set one from a file, so the value never reaches your shell history or the screen:
+
+```bash
+base64 -w0 upload.jks | gh secret set ANDROID_KEYSTORE_BASE64 --repo simsdig/simsdig-android
+gh secret set PLAY_SERVICE_ACCOUNT_JSON --repo simsdig/simsdig-android < play-key.json
+gh secret set KEYSTORE_PASSWORD --repo simsdig/simsdig-android      # prompts for the value
+gh secret list --repo simsdig/simsdig-android                       # names only
+```
+
+### Actions minutes
+
+Private repository, so every run counts against the organization's monthly minutes (plan
+`enterprise`). A typical month, 21 November – 21 December 2026: 33 pull requests with 76 commits
+between them. Each PR push runs `gates` and `distribute`, each merge runs `gates` on `develop`, and
+a release adds `play-alpha` and `promote`. At an estimated 20 minutes for `gates` and 12 for
+`distribute` on `ubuntu-latest`, that is about 76 × 32 + 33 × 20 + a few releases ≈ **3,300
+minutes a month**. Replace the two estimates with the durations of the first real runs.
 
 ### Debug builds share one key
 
@@ -325,8 +366,8 @@ listed fingerprint for every machine:
 65:98:8A:44:0B:0C:F2:90:1F:34:5F:02:83:E2:60:A7:BF:20:C3:4B:28:F1:1B:3A:D1:45:8E:50:A1:DF:7B:18
 ```
 
-The key is not a secret and signs nothing that ships: release builds use the `android-release-*`
-credentials above and never fall back to it. A debug build installed before the switch was signed
+The key is not a secret and signs nothing that ships: release builds use the release keystore
+secrets above and never fall back to it. A debug build installed before the switch was signed
 by another key, so uninstall it once (`adb uninstall com.simsdig.app.dev`) before the next install.
 
 ---
@@ -336,7 +377,7 @@ by another key, so uninstall it once (`adb uninstall com.simsdig.app.dev`) befor
 Every release carries a baseline profile, so ART compiles the code the main journeys run before the
 first launch instead of interpreting it. The profile is
 `app/src/main/generated/baselineProfiles/baseline-prof.txt`, committed, and merged into both flavors.
-It is generated by hand, never by Jenkins, from `:baselineprofile`'s `BaselineProfileGenerator`:
+It is generated by hand, never by CI, from `:baselineprofile`'s `BaselineProfileGenerator`:
 
 - on the production flavor, the signed-out journey: cold start, the splash, picking a school (SG-486);
 - on the development flavor, the signed-in journeys against staging: cold start into Beranda, scrolling
@@ -393,41 +434,33 @@ nothing says why, and the manual `kover(project(":feature:<name>"))` line in the
 
 ## GitHub setup (manual, once, in the web UI)
 
-> **Not available on the plan this repository is on.** Branch protection and rulesets need a
-> **public** repository or a **paid** plan; `core-android` is private on the free plan, and both
-> `GET /repos/{owner}/{repo}/rulesets` and `.../branches/develop/protection` answer `403 Upgrade to
-> GitHub Pro`. The table below is **what to apply the moment the plan allows it**, not what is in
-> force today. Until then nothing at GitHub's end stops a direct push; the pre-push hook is the only
-> guard. Check before you assume you are protected:
->
-> ```bash
-> gh api repos/akhmadqasim/core-android/rulesets
-> ```
+The repository is `simsdig/simsdig-android` (SG-746). Two rulesets are in force; check them before
+you assume anything:
+
+```bash
+gh api repos/simsdig/simsdig-android/rulesets
+```
 
 | Setting | `develop` | `main` |
 |---|---|---|
-| Require a pull request before merging | yes | yes |
-| Require the status check the Jenkins Multibranch job reports | yes | yes |
-| Require branches to be up to date before merging | yes | yes |
+| Require a pull request before merging | yes, squash or merge | yes, merge only |
+| Require the status check `gates` | **yes** | not yet |
 | Allow force push | **no** | **no** |
 | Allow deletions | **no** | **no** |
 
-Read the required status check name off a real pull request, not off `Jenkinsfile`: requiring a check
-that never starts makes a PR hang forever. In **Settings → General → Pull Requests**, keep both
-**"Allow merge commits"** and **"Allow squash merging"** enabled, because the method is chosen per PR.
+The required check is the name of the job in `ci.yml`, `gates`, as a real pull request shows it.
+Requiring a check that never starts makes a PR hang forever, so rename it in the ruleset in the same
+moment as the job. In **Settings → General → Pull Requests**, keep both **"Allow merge commits"**
+and **"Allow squash merging"** enabled, because the method is chosen per PR.
 
-**Actions is disabled for this repository** and stays off, so that a workflow added later cannot
-quietly start publishing to Play a second time alongside Jenkins. AND-139 deleted what belonged to
-it: the five Actions secrets, the Gradle cache and the 198 old workflow runs. What those runs
-published is still on record in Play Console's release history.
+**Actions is enabled** for this repository, with the default workflow permissions left at *read*:
+`ci.yml` sets `permissions: {}` at the top and each job asks for its own.
 
 ```bash
-gh api repos/akhmadqasim/core-android/actions/permissions   # expect "enabled": false
+gh api repos/simsdig/simsdig-android/actions/permissions   # expect "enabled": true
 ```
 
-> **Do not lock CI out.** Whatever is set above must still let the account behind the Jenkins
-> `github-token` credential push `v*` tags. It pushes to no branch, so it needs no place on a branch
-> ruleset's bypass list. If it cannot push the tag, *Tag and GitHub Release* runs to its last step
-> and then fails — and because the promotion already succeeded, you only find out after the bundle
-> reached users. So: no tag protection rule blocking `v*`, and the token still carrying `repo`
-> scope, which nothing in this repository grants.
+> **Do not lock CI out.** `promote` pushes the `v*` tag with the run's `GITHUB_TOKEN`, after the
+> promotion already reached users. A rule that stops that token from creating `v*` tags makes the
+> job fail at its last step, so you only find out after the bundle shipped. No tag ruleset may
+> block `v*` without `github-actions` on its bypass list.
