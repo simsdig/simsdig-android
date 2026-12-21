@@ -3,8 +3,14 @@ package com.android.feature.violation.data.repository
 import com.android.core.common.Resource
 import com.android.feature.violation.data.mapper.ViolationMapper
 import com.android.feature.violation.data.remote.ViolationApiService
+import com.android.feature.violation.domain.model.AchievementOption
+import com.android.feature.violation.domain.model.ClassOption
 import com.android.feature.violation.domain.model.CreateViolationReport
+import com.android.feature.violation.domain.model.NewPointReduction
 import com.android.feature.violation.domain.model.StudentOption
+import com.android.feature.violation.domain.model.StudentPoints
+import com.android.feature.violation.domain.model.StudentPointsDetail
+import com.android.feature.violation.domain.model.StudentPointsFilter
 import com.android.feature.violation.domain.model.ViolationPage
 import com.android.feature.violation.domain.model.ViolationReport
 import com.android.feature.violation.domain.model.ViolationReportFilter
@@ -85,6 +91,60 @@ class ViolationRepositoryImpl(
     // Never retried, like createReport: a timed-out decision may already have landed.
     override suspend fun reviewReport(violationId: String, review: ViolationReview): Resource<Unit> =
         sendWithoutBody { apiService.reviewViolation(violationId, ViolationMapper.toReviewRequest(review)) }
+
+    override suspend fun getStudentPoints(
+        filter: StudentPointsFilter,
+        page: Int,
+        limit: Int
+    ): Resource<ViolationPage<StudentPoints>> = execute(
+        retry = true,
+        request = {
+            apiService.getStudentPoints(
+                page = page,
+                limit = limit,
+                search = filter.effectiveSearch,
+                classId = filter.classId?.takeIf { it.isNotBlank() },
+                atLimit = if (filter.atLimitOnly) "true" else null
+            )
+        }
+    ) { body ->
+        if (body.success != true) return@execute unexpected(body.message)
+        val items = body.result.orEmpty().mapNotNull(ViolationMapper::toStudentPoints)
+        Resource.Success(ViolationMapper.toPage(items, body.meta, page))
+    }
+
+    override suspend fun getStudentPointsDetail(studentId: String): Resource<StudentPointsDetail> = execute(
+        retry = true,
+        request = { apiService.getStudentPointsDetail(studentId) }
+    ) { body ->
+        if (body.success != true) return@execute unexpected(body.message)
+        ViolationMapper.toStudentPointsDetail(body.result)?.let { Resource.Success(it) }
+            ?: Resource.Error(ViolationErrors.PARSE_ERROR)
+    }
+
+    override suspend fun getAchievementOptions(studentId: String): Resource<List<AchievementOption>> = execute(
+        retry = true,
+        request = { apiService.getAchievementOptions(studentId) }
+    ) { body ->
+        if (body.success != true) return@execute unexpected(body.message)
+        Resource.Success(ViolationMapper.toAchievementOptions(body.result))
+    }
+
+    // Not retried here: the form keeps its idempotency key, so the user's own retry is the safe one.
+    override suspend fun recordReduction(studentId: String, reduction: NewPointReduction): Resource<Unit> = execute(
+        retry = false,
+        request = { apiService.recordReduction(studentId, ViolationMapper.toReductionRequest(reduction)) }
+    ) { body ->
+        if (body.success != true) unexpected(body.message) else Resource.Success(Unit)
+    }
+
+    override suspend fun getClassOptions(): Resource<List<ClassOption>> = execute(
+        retry = true,
+        request = { apiService.getClasses() }
+    ) { body ->
+        if (body.success != true) return@execute unexpected(body.message)
+        Resource.Success(ViolationMapper.toClassOptions(body.result))
+    }
 
     private suspend fun sendWithoutBody(request: suspend () -> Response<Unit>): Resource<Unit> {
         return try {

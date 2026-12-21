@@ -1,0 +1,149 @@
+package com.android.feature.violation.domain.model
+
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Core's lifetime cap; only used when a payload leaves `limit` out, since Core sends it on every row. */
+const val DEFAULT_POINT_LIMIT = 100
+
+/** The web's `violationStudentStatus`: a label for how close a total is to the cap, with no server counterpart. */
+enum class PointBand(val label: String) {
+    SAFE("Aman"),
+    NEAR_LIMIT("Mendekati Batas Maksimal"),
+    AT_LIMIT("Mencapai Batas Maksimal");
+
+    companion object {
+        private const val WARNING_RATIO = 0.8
+
+        fun of(points: Int, limit: Int): PointBand = when {
+            points >= limit -> AT_LIMIT
+            points >= limit * WARNING_RATIO -> NEAR_LIMIT
+            else -> SAFE
+        }
+    }
+}
+
+/** The web's `violationPointColor`, which colours the total itself on a finer scale than [PointBand]. */
+enum class PointTone {
+    CLEAN, SOME, HALF, AT_LIMIT;
+
+    companion object {
+        fun of(points: Int, limit: Int): PointTone = when {
+            points >= limit -> AT_LIMIT
+            points >= limit / 2.0 -> HALF
+            points > 0 -> SOME
+            else -> CLEAN
+        }
+    }
+}
+
+data class StudentPoints(
+    val studentId: String,
+    val name: String,
+    val nisn: String,
+    val className: String?,
+    /** Approved report points minus every reduction; Core never lets it go below 0. */
+    val points: Int,
+    val limit: Int
+) {
+    val band: PointBand get() = PointBand.of(points, limit)
+    val tone: PointTone get() = PointTone.of(points, limit)
+}
+
+data class PointReduction(
+    val id: String,
+    val points: Int,
+    val reason: String,
+    val createdAt: Instant,
+    val recorderName: String?,
+    val achievementName: String?
+)
+
+data class StudentPointsDetail(
+    val student: StudentPoints,
+    /** Every report naming the student, whatever its status: pending and rejected ones add nothing to the total. */
+    val history: List<ViolationReport>,
+    val reductions: List<PointReduction>
+) {
+    /** Core refuses a reduction larger than the total, so at 0 there is nothing left to take off. */
+    val canReduce: Boolean get() = student.points > 0
+
+    /**
+     * The web's history dialog: one timeline by school day, a report on the day it happened and a
+     * reduction on the day it was recorded, then newest filed first within that day.
+     */
+    fun timeline(zone: ZoneId = SchoolCalendar.DEFAULT_ZONE): List<StudentHistoryEntry> {
+        val reports = history.map { report ->
+            StudentHistoryEntry.Report(
+                report = report,
+                day = report.date,
+                createdAt = report.createdAt,
+                contribution = report.students.firstOrNull { it.id == student.studentId }?.points
+            )
+        }
+        val cuts = reductions.map { reduction ->
+            StudentHistoryEntry.Reduction(
+                reduction = reduction,
+                day = reduction.createdAt.atZone(zone).toLocalDate(),
+                createdAt = reduction.createdAt
+            )
+        }
+        return (reports + cuts).sortedWith(
+            compareByDescending<StudentHistoryEntry> { it.day }
+                .thenByDescending { it.createdAt ?: Instant.EPOCH }
+        )
+    }
+}
+
+sealed interface StudentHistoryEntry {
+    val key: String
+    val day: LocalDate
+    val createdAt: Instant?
+
+    data class Report(
+        val report: ViolationReport,
+        override val day: LocalDate,
+        override val createdAt: Instant?,
+        /** This student's snapshot on the report: null until approval, and a report may name several students. */
+        val contribution: Int?
+    ) : StudentHistoryEntry {
+        override val key: String get() = "report-${report.id}"
+    }
+
+    data class Reduction(
+        val reduction: PointReduction,
+        override val day: LocalDate,
+        override val createdAt: Instant
+    ) : StudentHistoryEntry {
+        override val key: String get() = "reduction-${reduction.id}"
+    }
+}
+
+data class StudentPointsFilter(
+    val search: String? = null,
+    val classId: String? = null,
+    val atLimitOnly: Boolean = false
+) {
+    val effectiveSearch: String?
+        get() = search?.trim()?.takeIf { it.length >= ViolationRules.SEARCH_MIN_LENGTH }
+}
+
+data class ClassOption(
+    val id: String,
+    val name: String
+)
+
+data class AchievementOption(
+    val id: String,
+    val name: String,
+    val date: LocalDate?
+)
+
+data class NewPointReduction(
+    val points: Int,
+    val reason: String,
+    val achievementId: String?,
+    /** One per opening of the form and resent on every retry of it, so a lost response cannot record it twice. */
+    val idempotencyKey: String
+)

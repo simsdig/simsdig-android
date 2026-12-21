@@ -1,8 +1,14 @@
 package com.android.feature.violation.data.remote
 
+import com.android.feature.violation.data.remote.dto.AchievementOptionsResponse
+import com.android.feature.violation.data.remote.dto.ClassOptionsResponse
+import com.android.feature.violation.data.remote.dto.CreatePointReductionRequest
 import com.android.feature.violation.data.remote.dto.CreateViolationRequest
+import com.android.feature.violation.data.remote.dto.PointReductionResponse
 import com.android.feature.violation.data.remote.dto.ReviewViolationRequest
 import com.android.feature.violation.data.remote.dto.StudentOptionsResponse
+import com.android.feature.violation.data.remote.dto.StudentPointsDetailResponse
+import com.android.feature.violation.data.remote.dto.StudentPointsResponse
 import com.android.feature.violation.data.remote.dto.ViolationResponse
 import com.android.feature.violation.data.remote.dto.ViolationTypesResponse
 import com.android.feature.violation.data.remote.dto.ViolationsResponse
@@ -61,4 +67,37 @@ interface ViolationApiService {
     suspend fun deleteViolation(
         @Path("violationId") violationId: String
     ): Response<Unit>
+
+    /** `manage:violation` only. Every student is listed, a clean record at 0, ranked highest total first. */
+    @GET("api/violations/students")
+    suspend fun getStudentPoints(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 20,
+        @Query("search") search: String? = null,
+        @Query("classId") classId: String? = null,
+        @Query("atLimit") atLimit: String? = null
+    ): Response<StudentPointsResponse>
+
+    @GET("api/violations/students/{studentId}")
+    suspend fun getStudentPointsDetail(
+        @Path("studentId") studentId: String
+    ): Response<StudentPointsDetailResponse>
+
+    @GET("api/violations/students/{studentId}/achievement-options")
+    suspend fun getAchievementOptions(
+        @Path("studentId") studentId: String
+    ): Response<AchievementOptionsResponse>
+
+    @POST("api/violations/students/{studentId}/reductions")
+    suspend fun recordReduction(
+        @Path("studentId") studentId: String,
+        @Body request: CreatePointReductionRequest
+    ): Response<PointReductionResponse>
+
+    /** Needs `read:class`, which a manager of violations may not hold: the rombel filter is then left out. */
+    @GET("api/classes")
+    suspend fun getClasses(
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 100
+    ): Response<ClassOptionsResponse>
 }

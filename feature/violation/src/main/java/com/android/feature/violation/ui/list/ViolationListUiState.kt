@@ -68,5 +68,6 @@ sealed interface ViolationListEffect {
     data class ShowToast(val message: String) : ViolationListEffect
     data class NavigateToDetail(val violationId: String) : ViolationListEffect
     data object NavigateToCreate : ViolationListEffect
+    data object NavigateToPoints : ViolationListEffect
     data object NavigateBack : ViolationListEffect
 }

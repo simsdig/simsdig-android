@@ -47,5 +47,7 @@ object AccessCatalog {
 
     val takeExam = Access("take", "exam")
 
+    /** Reading the rombel list; `manage:class` satisfies it through the CASL wildcard. */
+    val readClass = Access("read", "class")
     val manageClass = Access("manage", "class")
 }
