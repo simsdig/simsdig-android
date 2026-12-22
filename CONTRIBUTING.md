@@ -247,10 +247,14 @@ workflow that breaks either rule does not start at all: the run ends in `startup
 job and no log, as every run did after the policy was tightened on 2026-12-21 (SG-747).
 
 - Every `uses:` names the full 40-character commit SHA, with the release in a comment:
-  `actions/checkout@<sha> # v4.4.0`. Find the SHA of a release with
+  `actions/checkout@<sha> # v7.0.1`. Find the SHA of a release with
   `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`.
 - The only action not owned by GitHub is `gradle/actions/setup-gradle`, kept because it saves the
-  encrypted configuration cache. It is allowed as `gradle/actions/setup-gradle@<sha>`, the same SHA
+  encrypted configuration cache. It stays on **v5** (SG-748): from v6 its caching is
+  `gradle-actions-caching`, a proprietary component used under
+  [Gradle's Terms of Use](https://gradle.com/legal/terms-of-use/), and v6 removes the configuration
+  cache support. Moving to v6 needs the organization to accept those terms, so Dependabot ignores
+  `gradle/actions` from v6 on. It is allowed as `gradle/actions/setup-gradle@<sha>`, the same SHA
   `ci.yml` uses, so moving it to another SHA needs the repository admin too. **Add, never swap**:
   before the PR can run, the new SHA goes into `patterns_allowed` as a second entry beside the old
   one. Remove the old one only after the PR is merged and no open `release/*` branch still names it.

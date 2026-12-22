@@ -9,6 +9,12 @@ updates:
     schedule:
       interval: monthly
     open-pull-requests-limit: 5
+    # setup-gradle stays on v5 (SG-748). From v6 its caching is the proprietary gradle-actions-caching
+    # component under Gradle's Terms of Use, and v6 drops the configuration cache this pipeline
+    # keeps. Moving to v6 is a decision for the organization, not a monthly bump.
+    ignore:
+      - dependency-name: 'gradle/actions*'
+        versions: ['>= 6']
     groups:
       actions:
         patterns:
