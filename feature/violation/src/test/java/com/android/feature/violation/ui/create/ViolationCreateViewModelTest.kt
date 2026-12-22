@@ -34,6 +34,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import com.android.core.common.time.SchoolTimeZone
 import com.android.core.common.time.ServerClock
 import okhttp3.Call
 import okhttp3.Callback
@@ -66,6 +67,7 @@ class ViolationCreateViewModelTest {
     private var hangPuts = false
     private val calls = mutableListOf<Call>()
     private var now: Instant = NEAR_MIDNIGHT_UTC
+    private val schoolTimeZone = SchoolTimeZone(school = { "https://sman1.example.sch.id/" })
     private var keyCounter = 0
 
     @Before
@@ -102,7 +104,8 @@ class ViolationCreateViewModelTest {
         createReportUseCase = createReport,
         createPresignedUrlUseCase = createPresigned,
         uploadOkHttpClient = client,
-        serverClock = ServerClock(elapsedRealtime = { 0L }, wallClock = { now.toEpochMilli() })
+        serverClock = ServerClock(elapsedRealtime = { 0L }, wallClock = { now.toEpochMilli() }),
+        schoolTimeZone = schoolTimeZone
     )
 
     private fun created() = ViolationReport(
@@ -559,6 +562,78 @@ class ViolationCreateViewModelTest {
 
         assertEquals(LocalDate.of(2026, 12, 17), vm.uiState.value.date)
         assertNull(vm.uiState.value.errors.date)
+    }
+
+    // ---- the school's own zone (SG-722) ----
+
+    /** 23:30 WIB is already 00:30 the next day in Makassar: on a fixed WITA the form offered a day Core refuses with E-540014. */
+    @Test
+    fun `a WIB school before its midnight gets today, and tomorrow is refused`() = runTest {
+        schoolTimeZone.onSchoolZone("Asia/Jakarta")
+        now = Instant.parse("2026-12-16T16:30:00Z")
+        val vm = viewModel()
+
+        assertEquals(LocalDate.of(2026, 12, 16), vm.uiState.value.today)
+        assertEquals(LocalDate.of(2026, 12, 16), vm.uiState.value.date)
+
+        vm.onSelectDate(LocalDate.of(2026, 12, 17))
+
+        assertEquals(LocalDate.of(2026, 12, 16), vm.uiState.value.date)
+        assertEquals("Tanggal tidak boleh di masa depan", vm.uiState.value.errors.date)
+    }
+
+    @Test
+    fun `a WIB school before its midnight sends today on save`() = runTest {
+        val sent = slot<CreateViolationReport>()
+        every { createReport(capture(sent)) } returns flowOf(Resource.Success(created()))
+        schoolTimeZone.onSchoolZone("Asia/Jakarta")
+        now = Instant.parse("2026-12-16T16:30:00Z")
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.fillRequired()
+
+        vm.onSubmit()
+        advanceUntilIdle()
+
+        assertEquals(LocalDate.of(2026, 12, 16), sent.captured.date)
+    }
+
+    /** 00:30 WIT is still 23:30 the day before in Makassar: on a fixed WITA the school's today could not be picked. */
+    @Test
+    fun `a WIT school just past its midnight gets the new day and can pick it`() = runTest {
+        schoolTimeZone.onSchoolZone("Asia/Jayapura")
+        now = Instant.parse("2026-12-16T15:30:00Z")
+        val vm = viewModel()
+
+        assertEquals(LocalDate.of(2026, 12, 17), vm.uiState.value.today)
+        assertEquals(LocalDate.of(2026, 12, 17), vm.uiState.value.date)
+
+        vm.onSelectDate(LocalDate.of(2026, 12, 16))
+        vm.onSelectDate(LocalDate.of(2026, 12, 17))
+
+        assertEquals(LocalDate.of(2026, 12, 17), vm.uiState.value.date)
+        assertNull(vm.uiState.value.errors.date)
+    }
+
+    @Test
+    fun `with no zone received yet Makassar decides, as before`() = runTest {
+        now = Instant.parse("2026-12-16T15:30:00Z")
+
+        val vm = viewModel()
+
+        assertEquals(LocalDate.of(2026, 12, 16), vm.uiState.value.today)
+    }
+
+    @Test
+    fun `a zone that arrives while the form is open is used when the picker opens`() = runTest {
+        now = Instant.parse("2026-12-16T15:30:00Z")
+        val vm = viewModel()
+
+        schoolTimeZone.onSchoolZone("Asia/Jayapura")
+        vm.refreshToday()
+
+        assertEquals(LocalDate.of(2026, 12, 17), vm.uiState.value.today)
+        assertEquals(LocalDate.of(2026, 12, 17), vm.uiState.value.date)
     }
 
     // ---- photos Core rejects, cancelled uploads ----

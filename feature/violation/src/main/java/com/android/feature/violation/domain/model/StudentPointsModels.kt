@@ -73,7 +73,7 @@ data class StudentPointsDetail(
      * The web's history dialog: one timeline by school day, a report on the day it happened and a
      * reduction on the day it was recorded, then newest filed first within that day.
      */
-    fun timeline(zone: ZoneId = SchoolCalendar.DEFAULT_ZONE): List<StudentHistoryEntry> {
+    fun timeline(zone: ZoneId): List<StudentHistoryEntry> {
         val reports = history.map { report ->
             StudentHistoryEntry.Report(
                 report = report,

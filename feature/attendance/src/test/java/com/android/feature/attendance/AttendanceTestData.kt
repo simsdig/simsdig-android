@@ -10,6 +10,7 @@ import com.android.core.common.files.AssetUrlResolver
 import com.android.core.common.files.ResolveAssetUrlUseCase
 import com.android.feature.attendance.domain.usecase.CancelAttendanceSubmissionUseCase
 import com.android.core.common.session.SessionRepository
+import com.android.core.common.time.SchoolTimeZone
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.core.common.upload.Presigned
@@ -598,13 +599,20 @@ class InMemoryPreferences : DataStore<Preferences> {
 
 /**
  * The real repository over [apiService], keeping its offline copies in memory for [userId] — what
- * every repository test builds. [clock] stands in for the phone's clocks when a config arrives.
+ * every repository test builds. [schoolTimeZone] is where the zone it answers with lands, and
+ * [clock] stands in for the phone's clocks when a config arrives.
  */
 fun attendanceRepository(
     apiService: AttendanceApiService,
     offlineCache: AttendanceOfflineCache = AttendanceOfflineCache(InMemoryPreferences()) { USER_ID },
+    schoolTimeZone: SchoolTimeZone = SchoolTimeZone(school = { null }),
     clock: () -> ClockReading = { ClockReading(wallMillis = 0L, elapsedMillis = 0L, bootCount = null) }
-) = AttendanceRepositoryImpl(apiService = apiService, offlineCache = offlineCache, readClock = clock)
+) = AttendanceRepositoryImpl(
+    apiService = apiService,
+    offlineCache = offlineCache,
+    readClock = clock,
+    schoolTimeZone = schoolTimeZone
+)
 
 // ---- the ViewModel under test ------------------------------------------------------------------
 

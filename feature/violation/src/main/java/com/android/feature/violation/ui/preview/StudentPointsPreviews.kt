@@ -3,6 +3,7 @@ package com.android.feature.violation.ui.preview
 import android.content.res.Configuration
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import com.android.core.common.time.SchoolTimeZone
 import com.android.core.designsystem.theme.CoreAppTheme
 import com.android.feature.violation.domain.model.AchievementOption
 import com.android.feature.violation.domain.model.ClassOption
@@ -85,7 +86,11 @@ private fun StudentHistoryPreview() {
     val detail = previewDetail(points = 85)
     CoreAppTheme {
         ViolationStudentContent(
-            uiState = ViolationStudentUiState(isLoading = false, detail = detail, timeline = detail.timeline()),
+            uiState = ViolationStudentUiState(
+                isLoading = false,
+                detail = detail,
+                timeline = detail.timeline(SchoolTimeZone.FALLBACK)
+            ),
             actions = ViolationStudentActions()
         )
     }
@@ -112,7 +117,7 @@ private fun ReductionDialogPreview() {
             uiState = ViolationStudentUiState(
                 isLoading = false,
                 detail = detail,
-                timeline = detail.timeline(),
+                timeline = detail.timeline(SchoolTimeZone.FALLBACK),
                 reduction = ReductionDialogState(
                     isVisible = true,
                     form = PointReductionForm(pointsText = "90", reason = "Prestasi lomba"),

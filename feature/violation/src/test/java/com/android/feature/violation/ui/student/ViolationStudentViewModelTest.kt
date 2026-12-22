@@ -3,6 +3,7 @@ package com.android.feature.violation.ui.student
 import androidx.lifecycle.SavedStateHandle
 import com.android.core.common.FieldError
 import com.android.core.common.Resource
+import com.android.core.common.time.SchoolTimeZone
 import com.android.feature.violation.domain.model.AchievementOption
 import com.android.feature.violation.domain.model.NewPointReduction
 import com.android.feature.violation.domain.model.StudentPointsDetail
@@ -11,6 +12,7 @@ import com.android.feature.violation.domain.usecase.GetStudentPointsDetailUseCas
 import com.android.feature.violation.domain.usecase.RecordPointReductionUseCase
 import com.android.feature.violation.failure
 import com.android.feature.violation.navigation.ViolationRoutes
+import com.android.feature.violation.reduction
 import com.android.feature.violation.studentDetail
 import io.mockk.every
 import io.mockk.mockk
@@ -32,6 +34,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ViolationStudentViewModelTest {
@@ -91,11 +94,14 @@ class ViolationStudentViewModelTest {
         }
     }
 
+    private val schoolTimeZone = SchoolTimeZone(school = { null })
+
     private fun viewModel() = ViolationStudentViewModel(
         savedStateHandle = SavedStateHandle(mapOf(ViolationRoutes.ARG_STUDENT_ID to "stu_1")),
         getDetail = getDetail,
         getAchievementOptions = getOptions,
         recordReduction = record,
+        schoolTimeZone = schoolTimeZone,
         newIdempotencyKey = { "key-${++keys}" }
     )
 
@@ -109,6 +115,17 @@ class ViolationStudentViewModelTest {
         openReduction()
         onPointsChange(points)
         onReasonChange(reason)
+    }
+
+    /** 23:30 WIB is the next day in Makassar: the reduction belongs on the day the school recorded it (SG-722). */
+    @Test
+    fun `a reduction lands on the school's day, in the school's own zone`() {
+        schoolTimeZone.onSchoolZone("Asia/Jakarta")
+        loads(studentDetail().copy(reductions = listOf(reduction("red_1", createdAt = "2026-12-16T16:30:00Z"))))
+
+        val vm = viewModel()
+
+        assertEquals(LocalDate.of(2026, 12, 16), vm.uiState.value.timeline.single().day)
     }
 
     @Test

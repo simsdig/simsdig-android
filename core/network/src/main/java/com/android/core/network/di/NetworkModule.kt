@@ -9,6 +9,7 @@ import com.android.core.network.ServerTimeInterceptor
 import com.android.core.network.TokenAuthenticator
 import com.android.core.network.UserAgentInterceptor
 import com.android.core.common.AppUserAgent
+import com.android.core.common.time.SchoolTimeZone
 import com.android.core.common.time.ServerClock
 import com.android.core.common.user.remote.dto.response.Result
 import com.android.core.common.user.remote.serializer.PatchableTypeAdapterFactory
@@ -139,6 +140,8 @@ val networkModule = module {
     single { TokenAuthenticator(get(), get()) }
 
     single { ServerClock() }
+
+    single { SchoolTimeZone() }
 
     single { ServerTimeInterceptor(serverClock = get()) }
 

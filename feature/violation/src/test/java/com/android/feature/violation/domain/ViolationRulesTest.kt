@@ -54,10 +54,10 @@ class ViolationRulesTest {
     }
 
     @Test
-    fun `school today follows Makassar, not the phone, near midnight UTC`() {
+    fun `school today follows the school's zone, not the phone, near midnight UTC`() {
         val lateEveningUtc = Instant.parse("2026-11-03T17:00:00Z")
 
-        assertEquals(LocalDate.of(2026, 11, 4), SchoolCalendar.today(lateEveningUtc))
+        assertEquals(LocalDate.of(2026, 11, 4), SchoolCalendar.today(lateEveningUtc, ZoneId.of("Asia/Makassar")))
         assertEquals(LocalDate.of(2026, 11, 3), SchoolCalendar.today(lateEveningUtc, ZoneId.of("UTC")))
     }
 
