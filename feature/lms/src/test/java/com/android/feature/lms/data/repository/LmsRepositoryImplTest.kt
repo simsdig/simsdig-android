@@ -786,7 +786,7 @@ class LmsRepositoryImplTest {
     /** Nothing dirty means nothing to send — the autosave must not spend a round trip on it. */
     @Test
     fun `an empty autosave payload succeeds without touching the API`() = runTest {
-        val result = repository.saveQuizAnswers("attempt-1", emptyMap(), setOf("question-1"))
+        val result = repository.saveQuizAnswers("attempt-1", emptyMap(), setOf("question-1"), singleDevice = false)
 
         assertTrue(result is Resource.Success)
         coVerify(exactly = 0) { api.saveQuizAnswers(any(), any()) }
@@ -798,7 +798,7 @@ class LmsRepositoryImplTest {
             LmsObjectResponse(result = quizAttemptDetailDto(status = "GRADED")),
         )
 
-        assertEquals("attempt-1", repository.submitQuizAttempt("attempt-1").success().id)
+        assertEquals("attempt-1", repository.submitQuizAttempt("attempt-1", singleDevice = false).success().id)
     }
 
     // ---- the three-step file upload ----
@@ -1053,6 +1053,7 @@ class LmsRepositoryImplTest {
             "attempt-1",
             mapOf("question-1" to AnswerResponse.Essay("Karena turunannya nol")),
             flagged = setOf("question-1"),
+            singleDevice = false,
         )
 
         assertTrue(result is Resource.Success)
@@ -1068,7 +1069,7 @@ class LmsRepositoryImplTest {
             Response.success(LmsObjectResponse(result = AttemptAutosaveResultDto(refusedQuestionIds = listOf("question-1"))))
 
         val result =
-            repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("x")), emptySet())
+            repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("x")), emptySet(), singleDevice = false)
 
         assertEquals(setOf("question-1"), (result as Resource.Success).data)
     }
@@ -1079,7 +1080,7 @@ class LmsRepositoryImplTest {
         coEvery { api.saveQuizAnswers(any(), any()) } returns Response.success<LmsObjectResponse<AttemptAutosaveResultDto>>(204, null)
 
         val result =
-            repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("x")), emptySet())
+            repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("x")), emptySet(), singleDevice = false)
 
         assertEquals(emptySet<String>(), (result as Resource.Success).data)
     }
@@ -1089,7 +1090,7 @@ class LmsRepositoryImplTest {
         val body = slot<QuizAutosaveRequestDto>()
         coEvery { api.saveQuizAnswers("attempt-1", capture(body)) } returns Response.success(LmsObjectResponse())
 
-        repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("Jawaban")), emptySet())
+        repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("Jawaban")), emptySet(), singleDevice = false)
 
         assertFalse(body.captured.answers.single().isFlagged)
     }
@@ -1100,7 +1101,7 @@ class LmsRepositoryImplTest {
             errorResponse(400, errorEnvelope(code = "E-170008", message = "Percobaan sudah ditutup"))
 
         val result =
-            repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("x")), emptySet())
+            repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("x")), emptySet(), singleDevice = false)
 
         assertEquals("Percobaan sudah ditutup (quiz/autosave E-170008 400)", (result as Resource.Error).message)
     }
@@ -1110,7 +1111,7 @@ class LmsRepositoryImplTest {
         coEvery { api.saveQuizAnswers(any(), any()) } throws IOException("unreachable")
 
         val result =
-            repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("x")), emptySet())
+            repository.saveQuizAnswers("attempt-1", mapOf("question-1" to AnswerResponse.Essay("x")), emptySet(), singleDevice = false)
 
         assertEquals("Masalah koneksi internet", (result as Resource.Error).message)
     }
@@ -1160,7 +1161,7 @@ class LmsRepositoryImplTest {
 
         assertEquals(
             "Percobaan sudah dikumpulkan (quiz/submit E-170009 400)",
-            repository.submitQuizAttempt("attempt-1").error().message,
+            repository.submitQuizAttempt("attempt-1", singleDevice = false).error().message,
         )
     }
 
@@ -1168,14 +1169,14 @@ class LmsRepositoryImplTest {
     fun `a quiz submit that answers with nothing to map is a parse failure`() = runTest {
         coEvery { api.submitQuizAttempt("attempt-1") } returns Response.success(LmsObjectResponse(result = null))
 
-        assertEquals("Gagal memproses data", repository.submitQuizAttempt("attempt-1").error().message)
+        assertEquals("Gagal memproses data", repository.submitQuizAttempt("attempt-1", singleDevice = false).error().message)
     }
 
     @Test
     fun `a quiz submit with no connection is not blamed on the server`() = runTest {
         coEvery { api.submitQuizAttempt("attempt-1") } throws IOException("unreachable")
 
-        assertEquals("Masalah koneksi internet", repository.submitQuizAttempt("attempt-1").error().message)
+        assertEquals("Masalah koneksi internet", repository.submitQuizAttempt("attempt-1", singleDevice = false).error().message)
     }
 
     // ---- the tugas read's own failure paths ----

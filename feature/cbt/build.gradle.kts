@@ -29,7 +29,6 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.bundles.coil)
     implementation(libs.bundles.retrofit)
-    implementation(libs.androidx.datastore.preferences)
     implementation(libs.play.services.location)
     implementation(libs.play.integrity)
     implementation(libs.bundles.koin)

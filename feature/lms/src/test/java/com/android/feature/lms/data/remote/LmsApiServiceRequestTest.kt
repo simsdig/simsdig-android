@@ -244,6 +244,32 @@ class LmsApiServiceRequestTest {
         )
     }
 
+    /** The four attempt routes name the phone in one header, and leave it out when there is none to name (SG-731). */
+    @Test
+    fun `a one-device quiz names the phone in the start body and in the attempt routes' header`() = runTest {
+        suspend fun sent(call: suspend LmsApiService.() -> Unit): Request {
+            val capture = CapturingInterceptor()
+            serviceWith(capture).call()
+            return requireNotNull(capture.request)
+        }
+        val report = AppSwitchReportBody("report-1")
+        val answers = QuizAutosaveRequestDto(emptyList())
+
+        assertEquals(
+            """{"surface":"MOBILE","deviceId":"phone-a"}""",
+            sent { startQuizAttempt("quiz-1", QuizStartRequestDto(deviceId = "phone-a")) }.bodyAsString(),
+        )
+        assertEquals("phone-a", sent { getQuizAttempt("attempt-1", "phone-a") }.header("x-device-id"))
+        assertEquals("phone-a", sent { saveQuizAnswers("attempt-1", answers, "phone-a") }.header("x-device-id"))
+        assertEquals("phone-a", sent { submitQuizAttempt("attempt-1", "phone-a") }.header("x-device-id"))
+        assertEquals("phone-a", sent { reportQuizAppSwitch("attempt-1", report, "phone-a") }.header("x-device-id"))
+
+        assertEquals(null, sent { getQuizAttempt("attempt-1") }.header("x-device-id"))
+        assertEquals(null, sent { saveQuizAnswers("attempt-1", answers) }.header("x-device-id"))
+        assertEquals(null, sent { submitQuizAttempt("attempt-1") }.header("x-device-id"))
+        assertEquals(null, sent { reportQuizAppSwitch("attempt-1", report) }.header("x-device-id"))
+    }
+
     /** Submit declares no requestBody (AND-81); the app-switch report carries only its reportId (SG-307). */
     @Test
     fun `submitQuizAttempt stays bodiless and reportQuizAppSwitch sends only its reportId`() = runTest {

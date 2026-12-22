@@ -2,9 +2,6 @@ package com.android.feature.cbt
 
 import android.os.SystemClock
 import android.util.Log
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.core.common.time.ServerClock
@@ -62,14 +59,11 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.yield
-import java.io.IOException
 import java.time.LocalDateTime
 import java.util.TimeZone
 
@@ -719,32 +713,4 @@ fun pinSchoolTimeZone(): TimeZone {
     val previous = TimeZone.getDefault()
     TimeZone.setDefault(TimeZone.getTimeZone(SCHOOL_ZONE))
     return previous
-}
-
-/**
- * A `DataStore<Preferences>` held in memory, with the two disk failures DataStore surfaces as
- * `IOException`: a file it cannot read (corrupt) and one it cannot write (a full disk).
- */
-class FakePreferencesStore(
-    var failReads: Boolean = false,
-    var failWrites: Boolean = false,
-) : DataStore<Preferences> {
-    private val state = MutableStateFlow(emptyPreferences())
-
-    var writes = 0
-        private set
-
-    override val data: Flow<Preferences> = flow {
-        if (failReads) throw IOException("Unable to read the preferences file")
-        // Taken before the suspension, so two first starts can both read the file without an id.
-        val snapshot = state.value
-        yield()
-        emit(snapshot)
-    }
-
-    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
-        if (failWrites) throw IOException("No space left on device")
-        writes++
-        return transform(state.value).also { state.value = it }
-    }
 }

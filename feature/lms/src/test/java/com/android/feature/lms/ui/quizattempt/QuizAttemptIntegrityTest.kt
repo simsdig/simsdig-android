@@ -510,6 +510,7 @@ class QuizAttemptIntegrityTest {
         vm.onAppForegrounded()
         runCurrent()
 
+        repository.getAttemptAnswer = { Resource.Success(strictAttempt()) }
         repository.inFlight = CompletableDeferred()
         vm.retry()
         runCurrent()

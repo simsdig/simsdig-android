@@ -68,6 +68,8 @@ data class Quiz(
     val appSwitchLimit: Int = 0,
     /** A strict quiz refuses a start that names no `surface` (SG-245). */
     val isStrict: Boolean = false,
+    /** "Satu perangkat per siswa": an attempt is bound to the phone that starts it (SG-724). */
+    val singleDevice: Boolean = false,
     /** Null on an individual quiz. */
     val groupSetName: String? = null,
     /** The caller's group in the set; null when they are in none and take the quiz alone. */
@@ -109,6 +111,7 @@ data class QuizAttemptQuizRef(
     val totalPoints: Int,
     val enforceIntegrity: Boolean = false,
     val appSwitchLimit: Int = 0,
+    val singleDevice: Boolean = false,
 )
 
 // [questions] are server-shuffled per attempt: never re-sort by [Question.order].

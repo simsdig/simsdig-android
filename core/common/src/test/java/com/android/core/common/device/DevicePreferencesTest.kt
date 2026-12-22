@@ -1,30 +1,30 @@
-package com.android.feature.cbt.data.local
+package com.android.core.common.device
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import com.android.feature.cbt.FakePreferencesStore
-import com.android.feature.cbt.silenceAndroidLog
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Before
 import org.junit.Test
+import java.io.IOException
 
 /**
  * The id the server binds an attempt to. A disk failure must come back as null rather than throw,
- * because both callers run it in a bare `viewModelScope.launch` (SG-334).
+ * because the exam callers run it in a bare `viewModelScope.launch` (SG-334).
  */
-class CbtDevicePreferencesTest {
+class DevicePreferencesTest {
 
     private val store = FakePreferencesStore()
-    private val preferences = CbtDevicePreferences(store)
-
-    @Before
-    fun setUp() = silenceAndroidLog()
+    private val preferences = DevicePreferences(store)
 
     @Test
     fun `the first start saves an id and every later start reads the same one`() = runTest {
@@ -69,7 +69,7 @@ class CbtDevicePreferencesTest {
                 throw IllegalStateException("two active DataStores")
         }
 
-        assertNull(CbtDevicePreferences(broken).getOrCreateDeviceId())
+        assertNull(DevicePreferences(broken).getOrCreateDeviceId())
     }
 
     @Test
@@ -78,5 +78,41 @@ class CbtDevicePreferencesTest {
         store.failWrites = true
 
         assertEquals(saved, preferences.getOrCreateDeviceId())
+    }
+
+    /** An update that read another key would mint a new id and lock students out of bound attempts (SG-731). */
+    @Test
+    fun `the id an older build saved for exams is the one handed out`() = runTest {
+        store.edit { it[stringPreferencesKey("cbt_device_id")] = "saved-by-2-9-0" }
+
+        assertEquals("saved-by-2-9-0", preferences.getOrCreateDeviceId())
+    }
+}
+
+/**
+ * A `DataStore<Preferences>` held in memory, with the two disk failures DataStore surfaces as
+ * `IOException`: a file it cannot read (corrupt) and one it cannot write (a full disk).
+ */
+private class FakePreferencesStore(
+    var failReads: Boolean = false,
+    var failWrites: Boolean = false,
+) : DataStore<Preferences> {
+    private val state = MutableStateFlow(emptyPreferences())
+
+    var writes = 0
+        private set
+
+    override val data: Flow<Preferences> = flow {
+        if (failReads) throw IOException("Unable to read the preferences file")
+        // Taken before the suspension, so two first starts can both read the file without an id.
+        val snapshot = state.value
+        yield()
+        emit(snapshot)
+    }
+
+    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
+        if (failWrites) throw IOException("No space left on device")
+        writes++
+        return transform(state.value).also { state.value = it }
     }
 }

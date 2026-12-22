@@ -61,22 +61,33 @@ interface LmsRepository {
 
     fun getQuizAttempts(quizId: String): Flow<Resource<List<QuizAttemptSummary>>>
 
-    /** Resumes an IN_PROGRESS attempt before starting one, so reopening never spends an attempt. */
-    fun startOrResumeQuizAttempt(quizId: String, passcode: String? = null): Flow<Resource<QuizAttemptDetail>>
+    /**
+     * Resumes an IN_PROGRESS attempt before starting one, so reopening never spends an attempt. On a quiz bound to
+     * one device either request names this phone, and nothing is sent when its id cannot be kept (SG-731).
+     * [reopenLast] opens the last attempt even once it is handed in, instead of starting the next one.
+     */
+    fun startOrResumeQuizAttempt(
+        quizId: String,
+        passcode: String? = null,
+        reopenLast: Boolean = false,
+    ): Flow<Resource<QuizAttemptDetail>>
 
     fun getQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>>
 
     /**
      * [flagged] is the full set of marked questions, not a delta. Succeeds with the ids the server refused to
-     * store for ticking past the pick limit, empty when none.
+     * store for ticking past the pick limit, empty when none. This call and the two below name
+     * the phone whenever it has an id, since a teacher may bind the quiz to one device while it is being answered.
+     * [singleDevice] is that switch as last read: on, a write that cannot name the phone is held back (SG-731).
      */
     suspend fun saveQuizAnswers(
         attemptId: String,
         answers: Map<String, AnswerResponse>,
         flagged: Set<String>,
+        singleDevice: Boolean,
     ): Resource<Set<String>>
 
-    fun submitQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>>
+    fun submitQuizAttempt(attemptId: String, singleDevice: Boolean): Flow<Resource<QuizAttemptDetail>>
 
     /** [reportId] is made once per leave and sent again on its retry, which Core then counts once (SG-307). */
     suspend fun reportQuizAppSwitch(attemptId: String, reportId: String): Resource<AppSwitchResult>

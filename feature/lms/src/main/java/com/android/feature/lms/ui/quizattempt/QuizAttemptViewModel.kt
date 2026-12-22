@@ -58,6 +58,13 @@ class QuizAttemptViewModel(
     private var debounceJob: Job? = null
     private var isAutosaving = false
 
+    // Counts the reads of the attempt: a save or a submit sent before a "Coba lagi" must not touch what it read.
+    private var loads = 0
+
+    // Refused before its id was known. It may be handed in on the other device meanwhile, and a retry that then
+    // started the quiz would spend another attempt.
+    private var heldElsewhereOnOpen = false
+
     private val leaveReporter = LeaveReporter(
         scope = viewModelScope,
         noun = "kuis",
@@ -106,11 +113,12 @@ class QuizAttemptViewModel(
     }
 
     private fun load() {
-        val attemptId = reviewAttemptId
+        val attemptId = reviewAttemptId?.ifEmpty { null } ?: _uiState.value.attemptId
+        loads++
         val quiz = quizId
         val source: Flow<Resource<QuizAttemptDetail>> = when {
             !attemptId.isNullOrEmpty() -> getQuizAttempt(attemptId)
-            !quiz.isNullOrEmpty() -> startQuizAttempt(quiz)
+            !quiz.isNullOrEmpty() -> startQuizAttempt(quiz, reopenLast = heldElsewhereOnOpen)
             else -> {
                 _uiState.update { it.copy(isLoading = false, error = "Kuis tidak ditemukan") }
                 return
@@ -131,12 +139,15 @@ class QuizAttemptViewModel(
                         apply(attempt)
                     }
 
-                    is Resource.Error -> _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            error = resource.message,
-                            isUnavailable = LmsErrors.isUnavailable(resource.code),
-                        )
+                    is Resource.Error -> {
+                        if (LmsErrors.isHeldByAnotherDevice(resource.code)) heldElsewhereOnOpen = true
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                error = resource.message,
+                                isUnavailable = LmsErrors.isUnavailable(resource.code),
+                            )
+                        }
                     }
 
                     else -> Unit
@@ -242,14 +253,16 @@ class QuizAttemptViewModel(
         if (isAutosaving) return
         viewModelScope.launch {
             isAutosaving = true
+            val load = loads
             val saved = try {
                 saveDirtyAnswersNow()
             } finally {
                 isAutosaving = false
             }
             // Follow up only after a successful save: retrying a rejected one would spin forever
-            // against a closed attempt. The dirty ids stay either way.
-            if (saved && dirtyQuestionIds.isNotEmpty()) scheduleAutosave()
+            // against a closed attempt. The dirty ids stay either way. An edit made after a reload waited
+            // behind this save, whatever became of it.
+            if ((saved || load != loads) && dirtyQuestionIds.isNotEmpty()) scheduleAutosave()
         }
     }
 
@@ -265,8 +278,11 @@ class QuizAttemptViewModel(
             return true
         }
 
+        val load = loads
         _uiState.update { it.copy(isSaving = true) }
-        return when (val result = saveQuizAnswers(state.attemptId, payload, state.flagged)) {
+        val result = saveQuizAnswers(state.attemptId, payload, state.flagged, state.isSingleDevice)
+        if (load != loads) return false
+        return when (result) {
             is Resource.Success -> {
                 val refused = result.data.orEmpty() intersect idsToSave
                 val updated = _uiState.updateAndGet { current ->
@@ -291,6 +307,7 @@ class QuizAttemptViewModel(
             }
 
             is Resource.Error -> {
+                if (stopOnDeviceRefusal(result)) return false
                 // A save in flight when the attempt closed (a lock, mostly) fails; not worth an error.
                 _uiState.update { it.copy(isSaving = false, saveError = if (it.isFinished) null else result.message) }
                 false
@@ -302,15 +319,19 @@ class QuizAttemptViewModel(
 
     fun submit() {
         val state = _uiState.value
-        if (state.isSubmitting || state.isFinished || state.attemptId.isEmpty()) return
+        if (state.isSubmitting || state.isFinished || state.attemptId.isEmpty() || state.error != null) return
+        val load = loads
         debounceJob?.cancel()
         _uiState.update { it.copy(isSubmitting = true, submitError = null) }
 
         viewModelScope.launch {
             // Submit grades what is stored, so flush first; best-effort, its outcome never blocks.
             saveDirtyAnswersNow()
+            // Refused on this phone, by this save or an autosave next to it, so the submit would be too; and
+            // after a retry the student is answering again.
+            if (load != loads || _uiState.value.error != null) return@launch
 
-            submitQuizAttempt(state.attemptId).collect { resource ->
+            submitQuizAttempt(state.attemptId, state.isSingleDevice).collect { resource ->
                 when (resource) {
                     is Resource.Success -> {
                         countdownJob?.cancel()
@@ -319,14 +340,42 @@ class QuizAttemptViewModel(
                         if (result != null) apply(result)
                     }
 
-                    is Resource.Error -> _uiState.update {
-                        it.copy(isSubmitting = false, submitError = resource.message)
+                    is Resource.Error -> if (load == loads && !stopOnDeviceRefusal(resource)) {
+                        _uiState.update { it.copy(isSubmitting = false, submitError = resource.message) }
                     }
 
                     else -> Unit
                 }
             }
         }
+    }
+
+    // The attempt went to another device mid-quiz (SG-731). The questions go, so the screen shows the error with
+    // "Coba lagi", and the edits not yet sent with them: written later they could overwrite the other device's.
+    // The retry reads the attempt again, which is what takes it back on the phone a teacher released.
+    private fun stopOnDeviceRefusal(refusal: Resource.Error<*>): Boolean {
+        if (!LmsErrors.isDeviceRefusal(refusal.code)) return false
+        // A lock or a hand-in that landed meanwhile is the state to show.
+        if (_uiState.value.isFinished) return false
+        countdownJob?.cancel()
+        debounceJob?.cancel()
+        dirtyQuestionIds.clear()
+        _uiState.update {
+            it.copy(
+                error = refusal.message,
+                questions = emptyList(),
+                answers = emptyMap(),
+                flagged = emptySet(),
+                refusedQuestionIds = emptySet(),
+                remainingSeconds = null,
+                isTimeUp = false,
+                isSaving = false,
+                isSubmitting = false,
+                saveError = null,
+                submitError = null,
+            )
+        }
+        return true
     }
 
     fun back() {

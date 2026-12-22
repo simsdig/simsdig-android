@@ -515,6 +515,166 @@ class QuizAttemptViewModelTest {
         assertEquals(listOf(QuizAttemptEffect.NavigateBack), effects)
     }
 
+    // ---- a quiz bound to one device (SG-731) ----
+
+    @Test
+    fun `the save and the submit are told whether the quiz is bound to one device`() = quizTest {
+        for (singleDevice in listOf(true, false)) {
+            repository.singleDeviceFlags.clear()
+            val vm = startedWith(boundAttempt(singleDevice))
+
+            vm.onAnswerChange("question-1", AnswerResponse.SingleChoice("a"))
+            vm.submit()
+            advanceUntilIdle()
+
+            assertEquals(listOf(singleDevice, singleDevice), repository.singleDeviceFlags)
+        }
+    }
+
+    @Test
+    fun `a save refused because another device took over ends the answering on this one`() = quizTest {
+        val vm = startedWith(boundAttempt(dueAt = FAR_FUTURE))
+        assertTrue("the clock runs before the refusal", vm.uiState.value.remainingSeconds != null)
+        repository.saveQuizAnswersAnswer = { deviceRefusal() }
+
+        vm.onAnswerChange("question-1", AnswerResponse.SingleChoice("a"))
+        advanceTimeBy(1_000)
+        runCurrent()
+
+        val state = vm.uiState.value
+        assertEquals(LmsErrors.QUIZ_DEVICE_BOUND, state.error)
+        assertTrue("the error screen shows only without questions", state.questions.isEmpty())
+        assertNull(state.saveError)
+        assertNull("the clock must not submit from here", state.remainingSeconds)
+        assertFalse(state.integrityActive)
+        assertFalse(state.isSaving)
+    }
+
+    @Test
+    fun `handing in from the wrong device stops at the save and never submits`() = quizTest {
+        val vm = startedWith(boundAttempt())
+        repository.saveQuizAnswersAnswer = { deviceRefusal() }
+
+        vm.onAnswerChange("question-1", AnswerResponse.SingleChoice("a"))
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(listOf("saveQuizAnswers"), repository.calls)
+        assertEquals(LmsErrors.QUIZ_DEVICE_BOUND, vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isSubmitting)
+    }
+
+    @Test
+    fun `a submit refused for the device shows the same error, not one under the questions`() = quizTest {
+        val vm = startedWith(boundAttempt())
+        repository.submitQuizAnswer = { deviceRefusal() }
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(LmsErrors.QUIZ_DEVICE_BOUND, vm.uiState.value.error)
+        assertNull(vm.uiState.value.submitError)
+        assertFalse(vm.uiState.value.isSubmitting)
+    }
+
+    /** The teacher released the device: the retry reads the attempt again and answering goes on. */
+    @Test
+    fun `a retry after the release continues with the stored answers`() = quizTest {
+        repository.startAttemptAnswer = { deviceRefusal() }
+        val vm = viewModel()
+        vm.start("quiz-1", null)
+        advanceUntilIdle()
+        assertEquals(LmsErrors.QUIZ_DEVICE_BOUND, vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isUnavailable)
+
+        repository.startAttemptAnswer = {
+            Resource.Success(boundAttempt().copy(answers = mapOf("question-1" to AnswerResponse.SingleChoice("b"))))
+        }
+        vm.retry()
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.error)
+        assertEquals(AnswerResponse.SingleChoice("b"), vm.uiState.value.answers["question-1"])
+        assertTrue("the retry sends nothing of its own", repository.savedQuizAnswers.isEmpty())
+        assertEquals("the retry never starts the next attempt", listOf(false, true), repository.startReopens)
+    }
+
+    /** Handed in on the other device meanwhile: the retry shows that result and spends no further attempt. */
+    @Test
+    fun `a retry after a refusal mid-quiz reads that attempt and never starts another`() = quizTest {
+        val vm = startedWith(boundAttempt())
+        repository.saveQuizAnswersAnswer = { deviceRefusal() }
+        vm.onAnswerChange("question-1", AnswerResponse.SingleChoice("a"))
+        advanceUntilIdle()
+        repository.getAttemptAnswer = {
+            Resource.Success(quizAttemptDetail(status = QuizAttemptStatus.SUBMITTED, totalScore = 80))
+        }
+        repository.calls.clear()
+
+        vm.retry()
+        advanceUntilIdle()
+
+        assertEquals(listOf("getQuizAttempt:attempt-1"), repository.calls)
+        assertEquals(QuizAttemptStatus.SUBMITTED, vm.uiState.value.status)
+    }
+
+    /** The hand-in dialog was open when the refusal landed; stuck submitting, the screen could not be left. */
+    @Test
+    fun `handing in over the refusal does nothing and leaves the screen free`() = quizTest {
+        val vm = startedWith(boundAttempt())
+        repository.saveQuizAnswersAnswer = { deviceRefusal() }
+        vm.onAnswerChange("question-1", AnswerResponse.SingleChoice("a"))
+        advanceUntilIdle()
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isSubmitting)
+        assertFalse("submitQuizAttempt" in repository.calls)
+    }
+
+    /** The save the hand-in made was still travelling when the student was back on the attempt. */
+    @Test
+    fun `a save that settles after the retry neither submits nor takes the questions away`() = quizTest {
+        for (late in listOf<Resource<Set<String>>>(deviceRefusal(), Resource.Error("timeout"))) {
+            repository.getAttemptAnswer = { Resource.Success(boundAttempt()) }
+            repository.saveQuizAnswersAnswer = { deviceRefusal() }
+            repository.submitQuizAnswer = { deviceRefusal() }
+            val vm = startedWith(boundAttempt())
+            val slow = CompletableDeferred<Unit>()
+            repository.writeGate = slow
+            vm.onAnswerChange("question-1", AnswerResponse.SingleChoice("a"))
+            vm.submit()
+            runCurrent()
+
+            // An autosave next to it is refused first.
+            repository.writeGate = null
+            vm.onAnswerChange("question-1", AnswerResponse.SingleChoice("b"))
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals(LmsErrors.QUIZ_DEVICE_BOUND, vm.uiState.value.error)
+            vm.retry()
+            runCurrent()
+
+            repository.saveQuizAnswersAnswer = { late }
+            slow.complete(Unit)
+            advanceUntilIdle()
+
+            assertNull(vm.uiState.value.error)
+            assertEquals(1, vm.uiState.value.questions.size)
+            assertNull(vm.uiState.value.saveError)
+            assertFalse("submitQuizAttempt" in repository.calls)
+        }
+    }
+
+    private fun boundAttempt(singleDevice: Boolean = true, dueAt: String? = null) = quizAttemptDetail(
+        quiz = quizRef(dueAt = dueAt, singleDevice = singleDevice),
+        questions = listOf(choiceQuestion("question-1")),
+    )
+
+    private fun <T> deviceRefusal(): Resource<T> =
+        Resource.Error(LmsErrors.QUIZ_DEVICE_BOUND, code = LmsErrors.QUIZ_DEVICE_BOUND_CODE)
+
     // ---- harness ----
 
     private fun quizTest(body: suspend TestScope.() -> Unit) = tickingViewModelTest(built, body)

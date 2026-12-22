@@ -1,6 +1,5 @@
 package com.android.feature.cbt.di
 
-import com.android.feature.cbt.data.local.CbtDevicePreferences
 import com.android.feature.cbt.data.remote.CbtApiService
 import com.android.feature.cbt.data.repository.CbtRepositoryImpl
 import com.android.feature.cbt.domain.repository.CbtRepository
@@ -33,7 +32,6 @@ val cbtModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(CbtApiService::class.java) }
 
     single<CbtRepository> { CbtRepositoryImpl(apiService = get()) }
-    single { CbtDevicePreferences(dataStore = get()) }
     single { LocationService(androidContext()) }
     single { DeviceIntegrityChecker(androidContext()) }
     single { PlayIntegrityProvider(androidContext()) }

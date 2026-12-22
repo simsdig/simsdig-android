@@ -59,6 +59,8 @@ class LmsRepositoryImpl(
     private val api: LmsApiService,
     private val uploadClient: OkHttpClient,
     private val currentUserId: suspend () -> String? = { null },
+    // Null when the phone cannot keep one: an id that changes would lock the student out of their own attempt.
+    private val deviceId: suspend () -> String? = { null },
 ) : LmsRepository {
 
     override fun getCourses(): Flow<Resource<List<Course>>> =
@@ -265,26 +267,36 @@ class LmsRepositoryImpl(
 
     // Read first: `POST /attempts` answers 409 while an attempt is IN_PROGRESS, so an unconditional
     // POST would turn a resume into an error. Only a new start carries the passcode (SG-253).
-    override fun startOrResumeQuizAttempt(quizId: String, passcode: String?): Flow<Resource<QuizAttemptDetail>> = flow {
+    override fun startOrResumeQuizAttempt(
+        quizId: String,
+        passcode: String?,
+        reopenLast: Boolean,
+    ): Flow<Resource<QuizAttemptDetail>> = flow {
         emit(Resource.Loading())
         try {
             val quizResponse = api.getQuizDetail(quizId)
             if (!quizResponse.isSuccessful) {
                 emit(failure(quizResponse, QUIZ_NOT_FOUND)); return@flow
             }
-            val live = quizResponse.body()?.result?.toDomainOrNull()
-                ?.myLastAttempt?.takeIf { it.status == QuizAttemptStatus.IN_PROGRESS }
+            val quiz = quizResponse.body()?.result?.toDomainOrNull()
+            val live = quiz?.myLastAttempt?.takeIf { it.status == QuizAttemptStatus.IN_PROGRESS }
             // On a group quiz it can be a teammate's live attempt, which the server opens to its
             // starter only and which blocks a new start with 409 E-370032.
             if (live != null && !live.isStartedBy(currentUserId())) {
                 emit(Resource.Error(teammateWorking(live.startedByName))); return@flow
             }
-            val resumeId = live?.id
+            val resumeId = live?.id ?: quiz?.myLastAttempt?.id?.takeIf { reopenLast }
+
+            val boundDevice = if (quiz?.singleDevice == true) {
+                deviceId() ?: run { emit(Resource.Error(LmsErrors.DEVICE_ID_UNAVAILABLE)); return@flow }
+            } else {
+                null
+            }
 
             val response = if (resumeId != null) {
-                api.getQuizAttempt(resumeId)
+                api.getQuizAttempt(resumeId, boundDevice)
             } else {
-                api.startQuizAttempt(quizId, QuizStartRequestDto(passcode = passcode))
+                api.startQuizAttempt(quizId, QuizStartRequestDto(passcode = passcode, deviceId = boundDevice))
             }
             if (!response.isSuccessful) {
                 // A resume that 404s with E-370005 lost its attempt, not the quiz: only QUIZ_NOT_FOUND hides it.
@@ -292,7 +304,7 @@ class LmsRepositoryImpl(
                 val raw = runCatching { response.errorBody()?.string() }.getOrNull()
                 emit(
                     unavailable(response.code(), raw, QUIZ_NOT_FOUND)
-                        ?: Resource.Error(stepError("quiz/start", response.code(), raw, ERR_QUIZ_START)),
+                        ?: stepFailure("quiz/start", response.code(), raw, ERR_QUIZ_START),
                 )
                 return@flow
             }
@@ -308,9 +320,11 @@ class LmsRepositoryImpl(
         }
     }
 
+    // Opened by its own id the quiz's switch is not known yet, so the phone is always named: a locked attempt the
+    // teacher just reopened is live and bound again, and Core ignores the id on every other attempt.
     override fun getQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>> =
         apiObjectFlow(
-            call = { api.getQuizAttempt(attemptId) },
+            call = { api.getQuizAttempt(attemptId, deviceId()) },
             require = { it.result?.toDomainOrNull() },
         )
 
@@ -318,9 +332,12 @@ class LmsRepositoryImpl(
         attemptId: String,
         answers: Map<String, AnswerResponse>,
         flagged: Set<String>,
+        singleDevice: Boolean,
     ): Resource<Set<String>> {
         if (answers.isEmpty()) return Resource.Success(emptySet())
         return try {
+            val phoneId = deviceId()
+            if (singleDevice && phoneId == null) return Resource.Error(LmsErrors.DEVICE_ID_UNAVAILABLE)
             val body = QuizAutosaveRequestDto(
                 answers = answers.map { (questionId, response) ->
                     QuizAnswerSaveDto(
@@ -330,10 +347,10 @@ class LmsRepositoryImpl(
                     )
                 },
             )
-            val response = api.saveQuizAnswers(attemptId, body)
+            val response = api.saveQuizAnswers(attemptId, body, phoneId)
             // A 204 has no body and refused nothing.
             if (response.isSuccessful) Resource.Success(response.body()?.result?.refusedQuestionIds.orEmpty().toSet())
-            else Resource.Error(stepError("quiz/autosave", response, ERR_QUIZ_SAVE))
+            else stepFailure("quiz/autosave", response.code(), response.errorBody()?.string(), ERR_QUIZ_SAVE)
         } catch (e: IOException) {
             Resource.Error(ERR_CONNECTION)
         } catch (e: Exception) {
@@ -341,12 +358,20 @@ class LmsRepositoryImpl(
         }
     }
 
-    override fun submitQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>> = flow {
+    override fun submitQuizAttempt(
+        attemptId: String,
+        singleDevice: Boolean,
+    ): Flow<Resource<QuizAttemptDetail>> = flow {
         emit(Resource.Loading())
         try {
-            val response = api.submitQuizAttempt(attemptId)
+            val phoneId = deviceId()
+            if (singleDevice && phoneId == null) {
+                emit(Resource.Error(LmsErrors.DEVICE_ID_UNAVAILABLE)); return@flow
+            }
+            val response = api.submitQuizAttempt(attemptId, phoneId)
             if (!response.isSuccessful) {
-                emit(Resource.Error(stepError("quiz/submit", response, ERR_QUIZ_SUBMIT))); return@flow
+                val raw = response.errorBody()?.string()
+                emit(stepFailure("quiz/submit", response.code(), raw, ERR_QUIZ_SUBMIT)); return@flow
             }
             val detail = response.body()?.result?.toDomainOrNull()
                 ?: run { emit(Resource.Error(ERR_PARSE)); return@flow }
@@ -360,8 +385,9 @@ class LmsRepositoryImpl(
         }
     }
 
+    // Sent even without an id: held back here, a back-out would keep the student on the screen for good.
     override suspend fun reportQuizAppSwitch(attemptId: String, reportId: String): Resource<AppSwitchResult> = try {
-        val response = api.reportQuizAppSwitch(attemptId, AppSwitchReportBody(reportId))
+        val response = api.reportQuizAppSwitch(attemptId, AppSwitchReportBody(reportId), deviceId())
         if (response.isSuccessful) {
             response.body()?.result?.toDomainOrNull()?.let { Resource.Success(it) } ?: Resource.Error(ERR_PARSE)
         } else {
@@ -454,6 +480,7 @@ class LmsRepositoryImpl(
     private fun <T> failure(response: Response<*>, notFound: NotFound?): Resource<T> {
         val raw = runCatching { response.errorBody()?.string() }.getOrNull()
         return unavailable(response.code(), raw, notFound)
+            ?: deviceRefusal(raw)
             ?: Resource.Error(ApiErrorEnvelope.parse(raw).displayMessage(httpError(response.code())))
     }
 
@@ -465,6 +492,17 @@ class LmsRepositoryImpl(
         if (code != null && !ApiErrorCode.matches(code, notFound.code)) return null
         Log.w(TAG, "classwork unavailable code=${code ?: "none"}")
         return Resource.Error(notFound.message, code = notFound.code)
+    }
+
+    // The code goes along so the screen can stop on it: a retry of the same request is refused every time.
+    private fun <T> deviceRefusal(raw: String?): Resource.Error<T>? {
+        val code = ApiErrorEnvelope.parse(raw).errors.firstOrNull()?.code
+        return LmsErrors.deviceRefusalMessage(code)?.let { Resource.Error(it, code = code) }
+    }
+
+    private fun <T> stepFailure(step: String, httpCode: Int, raw: String?, fallback: String): Resource.Error<T> {
+        val traced = stepError(step, httpCode, raw, fallback)
+        return deviceRefusal(raw) ?: Resource.Error(traced)
     }
 
     private fun actionFlow(call: suspend () -> Response<*>): Flow<Resource<Unit>> = flow {

@@ -42,6 +42,8 @@ data class QuizAttemptUiState(
 
     val isLockedOut: Boolean get() = status == QuizAttemptStatus.LOCKED
 
+    val isSingleDevice: Boolean get() = quiz?.singleDevice == true
+
     val integrityActive: Boolean
         get() = quiz?.enforceIntegrity == true &&
             status == QuizAttemptStatus.IN_PROGRESS &&

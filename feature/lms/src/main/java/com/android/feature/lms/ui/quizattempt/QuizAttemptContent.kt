@@ -35,6 +35,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,6 +69,8 @@ fun QuizAttemptContent(
     modifier: Modifier = Modifier,
 ) {
     var showSubmitConfirm by remember { mutableStateOf(false) }
+    // A refusal can take the questions away under the open dialog, and it must not come back with them.
+    LaunchedEffect(uiState.error) { if (uiState.error != null) showSubmitConfirm = false }
 
     val remaining = uiState.remainingSeconds
     ImageViewerHost(
