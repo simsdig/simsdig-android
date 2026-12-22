@@ -31,8 +31,10 @@ import com.android.feature.calendar.domain.usecase.GetMonthEntriesUseCase
 import com.android.feature.jadwal.domain.model.ScheduleEntry
 import com.android.feature.jadwal.domain.usecase.GetSchedulesUseCase
 import com.android.feature.jadwal.ui.util.DayOfWeekLabels
+import com.android.feature.violation.domain.usecase.GetOwnViolationPointsUseCase
 import com.android.core.common.settings.GetSchoolSettingsUseCase
 import com.android.core.common.user.GetCurrentUserUseCase
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -54,7 +56,8 @@ class HomeViewModel(
     private val getSchedulesUseCase: GetSchedulesUseCase,
     private val authPreferences: AuthPreferences,
     private val getMonthEntriesUseCase: GetMonthEntriesUseCase,
-    private val offlineQueueStore: AttendanceOfflineQueueStore
+    private val offlineQueueStore: AttendanceOfflineQueueStore,
+    private val getOwnViolationPointsUseCase: GetOwnViolationPointsUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -72,6 +75,8 @@ class HomeViewModel(
     private var eventsDate: LocalDate? = null
 
     private var pendingPunches: List<AttendancePendingPunch> = emptyList()
+
+    private var violationPointsJob: Job? = null
 
 
     private fun checkWhatsNew() {
@@ -268,6 +273,7 @@ class HomeViewModel(
                 val userName = sessionRepository.getCachedUserName() ?: ""
                 val userEmail = sessionRepository.getCachedUserEmail() ?: ""
                 val userType = UserType.fromString(sessionRepository.getCachedUserType())
+                val typeChanged = userType != _uiState.value.userType
 
                 _uiState.update {
                     it.copy(
@@ -276,6 +282,7 @@ class HomeViewModel(
                         userType = userType
                     )
                 }
+                if (typeChanged) loadViolationPoints()
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load user data: ${e.message}")
             }
@@ -290,7 +297,9 @@ class HomeViewModel(
                         is Resource.Success -> {
                             result.data?.let { currentUser ->
                                 sessionRepository.saveUserType(currentUser.type.name)
+                                val typeChanged = currentUser.type != _uiState.value.userType
                                 _uiState.update { it.copy(userType = currentUser.type) }
+                                if (typeChanged) loadViolationPoints()
                             }
                         }
                         is Resource.Error -> {
@@ -378,6 +387,22 @@ class HomeViewModel(
         loadUserData()
         loadTodayAgenda(forceRefresh = true)
         loadAnnouncements(forceRefresh = true)
+        loadViolationPoints()
+    }
+
+    /** Asked only of a student account, as the web does, so teachers and staff never send the request. */
+    private fun loadViolationPoints() {
+        if (_uiState.value.userType != UserType.STUDENT) return
+        if (violationPointsJob?.isActive == true) return
+        violationPointsJob = viewModelScope.launch {
+            getOwnViolationPointsUseCase().collect { resource ->
+                when (resource) {
+                    is Resource.Success -> _uiState.update { it.copy(violationPoints = resource.data) }
+                    is Resource.Error -> Log.e(TAG, "Failed to load violation points: ${resource.message}")
+                    else -> {}
+                }
+            }
+        }
     }
 
     private fun loadTodayAgenda(forceRefresh: Boolean = false) {

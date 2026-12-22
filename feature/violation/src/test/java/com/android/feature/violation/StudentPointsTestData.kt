@@ -2,6 +2,7 @@ package com.android.feature.violation
 
 import com.android.feature.violation.data.remote.dto.AchievementOptionsResponse
 import com.android.feature.violation.data.remote.dto.ClassOptionsResponse
+import com.android.feature.violation.data.remote.dto.OwnViolationPointsResponse
 import com.android.feature.violation.data.remote.dto.PointReductionResponse
 import com.android.feature.violation.data.remote.dto.StudentPointsDetailResponse
 import com.android.feature.violation.data.remote.dto.StudentPointsResponse
@@ -156,6 +157,20 @@ fun achievementOptionsResponse(): AchievementOptionsResponse =
     gson.fromJson(ACHIEVEMENT_OPTIONS_JSON, AchievementOptionsResponse::class.java)
 fun reductionResponse(): PointReductionResponse = gson.fromJson(REDUCTION_JSON, PointReductionResponse::class.java)
 fun classesResponse(): ClassOptionsResponse = gson.fromJson(CLASSES_JSON, ClassOptionsResponse::class.java)
+
+/** `GET /api/violations/me` as Core sends it: the envelope with the total and the cap, nothing else. */
+val OWN_POINTS_JSON = """
+{
+  "success": true,
+  "message": "OK.",
+  "meta": {},
+  "errors": [],
+  "result": { "totalPoints": 25, "limit": 100 }
+}
+"""
+
+fun ownPointsResponse(json: String = OWN_POINTS_JSON): OwnViolationPointsResponse =
+    gson.fromJson(json, OwnViolationPointsResponse::class.java)
 
 fun studentPoints(id: String = "stu_1", points: Int = 40, limit: Int = 100) = StudentPoints(
     studentId = id,

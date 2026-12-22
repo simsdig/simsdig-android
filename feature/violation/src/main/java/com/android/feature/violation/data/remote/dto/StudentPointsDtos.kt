@@ -97,3 +97,15 @@ data class CreatePointReductionRequest(
     @field:SerializedName("achievementId") val achievementId: String?,
     @field:SerializedName("idempotencyKey") val idempotencyKey: String
 )
+
+data class OwnViolationPointsResponse(
+    @field:SerializedName("result") val result: OwnViolationPointsDto? = null,
+    @field:SerializedName("success") val success: Boolean? = null,
+    @field:SerializedName("message") val message: String? = null,
+    @field:SerializedName("errors") val errors: List<Any?>? = null
+)
+
+data class OwnViolationPointsDto(
+    @field:SerializedName("totalPoints") val totalPoints: Int? = null,
+    @field:SerializedName("limit") val limit: Int? = null
+)

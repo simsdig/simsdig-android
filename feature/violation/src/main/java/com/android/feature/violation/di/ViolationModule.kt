@@ -6,6 +6,7 @@ import com.android.feature.violation.domain.repository.ViolationRepository
 import com.android.feature.violation.domain.usecase.CreateViolationReportUseCase
 import com.android.feature.violation.domain.usecase.DeleteViolationReportUseCase
 import com.android.feature.violation.domain.usecase.GetClassOptionsUseCase
+import com.android.feature.violation.domain.usecase.GetOwnViolationPointsUseCase
 import com.android.feature.violation.domain.usecase.GetReductionAchievementOptionsUseCase
 import com.android.feature.violation.domain.usecase.GetStudentPointsDetailUseCase
 import com.android.feature.violation.domain.usecase.GetStudentPointsUseCase
@@ -42,6 +43,7 @@ val violationModule = module {
     factory { GetReductionAchievementOptionsUseCase(get()) }
     factory { RecordPointReductionUseCase(get()) }
     factory { GetClassOptionsUseCase(get()) }
+    factory { GetOwnViolationPointsUseCase(get()) }
 
     viewModel { ViolationListViewModel(getReports = get(), sessionRepository = get()) }
     viewModel { ViolationCreateViewModel(get(), get(), get(), get(), get(named("uploadOkHttpClient")), get()) }

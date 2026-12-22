@@ -52,6 +52,8 @@ import com.android.feature.calendar.domain.model.CalendarEntry
 import com.android.feature.calendar.domain.model.EntryKind
 import com.android.feature.calendar.domain.usecase.GetMonthEntriesUseCase
 import com.android.feature.jadwal.domain.model.ScheduleEntry
+import com.android.feature.violation.domain.model.OwnViolationPoints
+import com.android.feature.violation.domain.usecase.GetOwnViolationPointsUseCase
 import com.android.feature.jadwal.domain.usecase.GetSchedulesUseCase
 import io.mockk.coEvery
 import io.mockk.every
@@ -338,6 +340,7 @@ class HomeViewModelHarness {
     val authPreferences = mockk<AuthPreferences>(relaxed = true)
     val getMonthEntriesUseCase = mockk<GetMonthEntriesUseCase>()
     val offlineQueueStore = mockk<AttendanceOfflineQueueStore>()
+    val getOwnViolationPointsUseCase = mockk<GetOwnViolationPointsUseCase>()
 
     /** What `observeAbility` watches; move it to change what the attendance widget is allowed. */
     val abilityFlow = MutableStateFlow(Ability.EMPTY)
@@ -358,6 +361,11 @@ class HomeViewModelHarness {
         { flowOf(Resource.Loading(), Resource.Success(schoolSettings())) }
     var calendarAnswer: () -> Flow<Resource<List<CalendarEntry>>> =
         { flowOf(Resource.Loading(), Resource.Success(emptyList())) }
+    var violationPointsAnswer: () -> Flow<Resource<OwnViolationPoints?>> =
+        { flowOf(Resource.Loading(), Resource.Success(OwnViolationPoints(totalPoints = 25, limit = 100))) }
+
+    /** One entry per `GET /api/violations/me`, so "a teacher never sends it" is a countable fact. */
+    val violationPointsCalls = mutableListOf<Unit>()
 
     /** The config copy Presensi saved on the phone, as `GetAttendanceConfigUseCase.saved` answers it. */
     var savedConfig: SavedAttendanceConfig? = null
@@ -417,6 +425,10 @@ class HomeViewModelHarness {
             calendarAnswer()
         }
         coEvery { getAttendanceConfigUseCase.saved() } coAnswers { savedConfig }
+        every { getOwnViolationPointsUseCase() } answers {
+            violationPointsCalls += Unit
+            violationPointsAnswer()
+        }
         coEvery { offlineQueueStore.getAll() } coAnswers { queueAnswer() }
 
         // Already at this build: `seenVersion >= currentVersion`, the one outcome that writes
@@ -436,6 +448,7 @@ class HomeViewModelHarness {
         authPreferences = authPreferences,
         getMonthEntriesUseCase = getMonthEntriesUseCase,
         offlineQueueStore = offlineQueueStore,
+        getOwnViolationPointsUseCase = getOwnViolationPointsUseCase,
     ).also { built += it }
 }
 

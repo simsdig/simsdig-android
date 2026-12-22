@@ -4,6 +4,7 @@ import com.android.feature.violation.data.remote.dto.AchievementOptionsResponse
 import com.android.feature.violation.data.remote.dto.ClassOptionsResponse
 import com.android.feature.violation.data.remote.dto.CreatePointReductionRequest
 import com.android.feature.violation.data.remote.dto.CreateViolationRequest
+import com.android.feature.violation.data.remote.dto.OwnViolationPointsResponse
 import com.android.feature.violation.data.remote.dto.PointReductionResponse
 import com.android.feature.violation.data.remote.dto.ReviewViolationRequest
 import com.android.feature.violation.data.remote.dto.StudentOptionsResponse
@@ -77,6 +78,13 @@ interface ViolationApiService {
         @Query("classId") classId: String? = null,
         @Query("atLimit") atLimit: String? = null
     ): Response<StudentPointsResponse>
+
+    /**
+     * The caller's own total, resolved from the session: no permission is checked and nothing names
+     * the student. An account without a student record is refused with E-540015.
+     */
+    @GET("api/violations/me")
+    suspend fun getOwnPoints(): Response<OwnViolationPointsResponse>
 
     @GET("api/violations/students/{studentId}")
     suspend fun getStudentPointsDetail(

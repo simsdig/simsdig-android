@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -26,14 +27,27 @@ import com.android.feature.violation.domain.model.PointTone
 /** The web's "12 / 100" chip, coloured by `violationPointColor`. */
 @Composable
 fun PointTotalChip(points: Int, limit: Int, modifier: Modifier = Modifier) {
-    val (fill, text) = when (PointTone.of(points, limit)) {
-        PointTone.CLEAN -> Success to SuccessText
-        PointTone.SOME -> Info to InfoText
-        PointTone.HALF -> Warning to WarningText
-        PointTone.AT_LIMIT -> Error to ErrorText
-    }
-    TonalChip(label = "$points / $limit", fill = fill, text = text, modifier = modifier)
+    val tone = PointTone.of(points, limit)
+    TonalChip(label = "$points / $limit", fill = tone.fill, text = tone.text, modifier = modifier)
 }
+
+internal val PointTone.fill: Color
+    @Composable @ReadOnlyComposable
+    get() = when (this) {
+        PointTone.CLEAN -> Success
+        PointTone.SOME -> Info
+        PointTone.HALF -> Warning
+        PointTone.AT_LIMIT -> Error
+    }
+
+internal val PointTone.text: Color
+    @Composable @ReadOnlyComposable
+    get() = when (this) {
+        PointTone.CLEAN -> SuccessText
+        PointTone.SOME -> InfoText
+        PointTone.HALF -> WarningText
+        PointTone.AT_LIMIT -> ErrorText
+    }
 
 /** The web's Status column, coloured by `violationStudentStatus`. */
 @Composable
