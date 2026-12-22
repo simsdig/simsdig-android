@@ -79,6 +79,16 @@ class HomeViolationPointsTest {
     }
 
     @Test
+    fun `a clean record gets no card, as on iOS and the web`() = harness.homeTest {
+        harness.violationPointsAnswer = { flowOf(Resource.Loading(), Resource.Success(points(0))) }
+
+        val vm = startHome(harness)
+
+        assertEquals(points(0), vm.uiState.value.violationPoints)
+        assertNull(vm.uiState.value.shownViolationPoints)
+    }
+
+    @Test
     fun `pull to refresh reads the total again`() = harness.homeTest {
         val vm = startHome(harness)
         harness.violationPointsAnswer = { flowOf(Resource.Loading(), Resource.Success(points(40))) }

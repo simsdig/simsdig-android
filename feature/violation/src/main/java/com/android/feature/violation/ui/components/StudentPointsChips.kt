@@ -14,12 +14,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
+import com.android.core.designsystem.theme.Error16
 import com.android.core.designsystem.theme.ErrorText
 import com.android.core.designsystem.theme.Info
+import com.android.core.designsystem.theme.Info16
 import com.android.core.designsystem.theme.InfoText
 import com.android.core.designsystem.theme.Success
+import com.android.core.designsystem.theme.Success16
 import com.android.core.designsystem.theme.SuccessText
 import com.android.core.designsystem.theme.Warning
+import com.android.core.designsystem.theme.Warning16
 import com.android.core.designsystem.theme.WarningText
 import com.android.feature.violation.domain.model.PointBand
 import com.android.feature.violation.domain.model.PointTone
@@ -38,6 +42,16 @@ internal val PointTone.fill: Color
         PointTone.SOME -> Info
         PointTone.HALF -> Warning
         PointTone.AT_LIMIT -> Error
+    }
+
+/** The light wash behind the tone's ink, for a badge or an icon tile. */
+internal val PointTone.wash: Color
+    @Composable @ReadOnlyComposable
+    get() = when (this) {
+        PointTone.CLEAN -> Success16
+        PointTone.SOME -> Info16
+        PointTone.HALF -> Warning16
+        PointTone.AT_LIMIT -> Error16
     }
 
 internal val PointTone.text: Color

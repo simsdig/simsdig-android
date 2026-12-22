@@ -45,9 +45,12 @@ data class HomeUiState(
     /** Null until it loads and for an account without a student record; a failed refresh keeps the last total. */
     val violationPoints: OwnViolationPoints? = null
 ) {
-    /** Students only, as on the web: a teacher or staff account never shows the card, even with a total held. */
+    /**
+     * Students only, and only with points, as on iOS and the web: a teacher or staff account never
+     * shows the card even with a total held, and a clean record's "0 / 100" would only take room.
+     */
     val shownViolationPoints: OwnViolationPoints?
-        get() = violationPoints.takeIf { userType == UserType.STUDENT }
+        get() = violationPoints?.takeIf { userType == UserType.STUDENT && it.totalPoints > 0 }
 
     val queuedCheckIn: Boolean
         get() = queuedCheckInAt != null

@@ -26,7 +26,7 @@ private fun OwnViolationPointsCardPreview() {
             modifier = Modifier.padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            listOf(0, 35, 80, 120).forEach { total ->
+            listOf(15, 50, 85, 110).forEach { total ->
                 OwnViolationPointsCard(points = OwnViolationPoints(totalPoints = total, limit = 100))
             }
         }
