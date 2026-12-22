@@ -48,6 +48,7 @@ import com.android.coreapp.ui.screen.home.components.TopBarHome
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.SkyGradientBottom
 import com.android.core.designsystem.theme.SkyGradientTop
+import com.android.feature.violation.ui.components.OwnViolationPointsCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -135,6 +136,14 @@ fun HomeContent(
                             isLoading = uiState.isScheduleLoading,
                             onClick = { onEvent(HomeEvent.OnMenuClick("jadwal")) },
                             modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    uiState.shownViolationPoints?.let { points ->
+                        Spacer(modifier = Modifier.height(16.dp))
+                        OwnViolationPointsCard(
+                            points = points,
+                            modifier = Modifier.padding(horizontal = 20.dp)
                         )
                     }
 

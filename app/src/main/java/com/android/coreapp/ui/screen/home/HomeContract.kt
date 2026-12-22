@@ -7,6 +7,7 @@ import com.android.feature.attendance.domain.model.AttendanceSlot
 import com.android.feature.calendar.domain.model.CalendarEntry
 import com.android.feature.announcement.domain.model.Announcement
 import com.android.feature.jadwal.domain.model.ScheduleEntry
+import com.android.feature.violation.domain.model.OwnViolationPoints
 import com.android.core.common.access.Access
 import com.android.core.common.user.model.UserType
 import com.android.coreapp.ui.screen.home.whatsnew.WhatsNewRelease
@@ -40,8 +41,17 @@ data class HomeUiState(
     val isAnnouncementsLoading: Boolean = false,
     val appShortName: String = "SIMSDIG",
     val schoolLogoUrl: String? = null,
-    val whatsNew: WhatsNewRelease? = null
+    val whatsNew: WhatsNewRelease? = null,
+    /** Null until it loads and for an account without a student record; a failed refresh keeps the last total. */
+    val violationPoints: OwnViolationPoints? = null
 ) {
+    /**
+     * Students only, and only with points, as on iOS and the web: a teacher or staff account never
+     * shows the card even with a total held, and a clean record's "0 / 100" would only take room.
+     */
+    val shownViolationPoints: OwnViolationPoints?
+        get() = violationPoints?.takeIf { userType == UserType.STUDENT && it.totalPoints > 0 }
+
     val queuedCheckIn: Boolean
         get() = queuedCheckInAt != null
 

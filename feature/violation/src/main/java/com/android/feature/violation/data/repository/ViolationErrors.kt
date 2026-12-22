@@ -17,6 +17,7 @@ enum class ViolationErrorKind(val code: String) {
     REDUCTION_ACHIEVEMENT_INVALID("E-540012"),
     PHOTO_INVALID("E-540013"),
     DATE_IN_FUTURE("E-540014"),
+    NOT_A_STUDENT("E-540015"),
     UPLOAD_PAYLOAD_REJECTED("E-100026");
 
     companion object {

@@ -4,6 +4,7 @@ import com.android.core.common.Resource
 import com.android.feature.violation.domain.model.AchievementOption
 import com.android.feature.violation.domain.model.ClassOption
 import com.android.feature.violation.domain.model.NewPointReduction
+import com.android.feature.violation.domain.model.OwnViolationPoints
 import com.android.feature.violation.domain.model.StudentPoints
 import com.android.feature.violation.domain.model.StudentPointsDetail
 import com.android.feature.violation.domain.model.StudentPointsFilter
@@ -34,6 +35,9 @@ interface ViolationRepository {
     suspend fun getStudentPoints(filter: StudentPointsFilter, page: Int, limit: Int): Resource<ViolationPage<StudentPoints>>
 
     suspend fun getStudentPointsDetail(studentId: String): Resource<StudentPointsDetail>
+
+    /** Null when the account has no student record: an answer, not a failure. */
+    suspend fun getOwnPoints(): Resource<OwnViolationPoints?>
 
     suspend fun getAchievementOptions(studentId: String): Resource<List<AchievementOption>>
 

@@ -3,10 +3,12 @@ package com.android.feature.violation.data.repository
 import com.android.core.common.Resource
 import com.android.feature.violation.data.mapper.ViolationMapper
 import com.android.feature.violation.data.remote.ViolationApiService
+import com.android.feature.violation.data.remote.dto.OwnViolationPointsResponse
 import com.android.feature.violation.domain.model.AchievementOption
 import com.android.feature.violation.domain.model.ClassOption
 import com.android.feature.violation.domain.model.CreateViolationReport
 import com.android.feature.violation.domain.model.NewPointReduction
+import com.android.feature.violation.domain.model.OwnViolationPoints
 import com.android.feature.violation.domain.model.StudentOption
 import com.android.feature.violation.domain.model.StudentPoints
 import com.android.feature.violation.domain.model.StudentPointsDetail
@@ -120,6 +122,20 @@ class ViolationRepositoryImpl(
         if (body.success != true) return@execute unexpected(body.message)
         ViolationMapper.toStudentPointsDetail(body.result)?.let { Resource.Success(it) }
             ?: Resource.Error(ViolationErrors.PARSE_ERROR)
+    }
+
+    /** E-540015 also reaches a student account whose student record was deleted; it hides the card, as on the web. */
+    override suspend fun getOwnPoints(): Resource<OwnViolationPoints?> {
+        val result = execute<OwnViolationPointsResponse, OwnViolationPoints?>(
+            retry = true,
+            request = { apiService.getOwnPoints() }
+        ) { body ->
+            if (body.success != true) return@execute unexpected(body.message)
+            ViolationMapper.toOwnPoints(body.result)?.let { Resource.Success(it) }
+                ?: Resource.Error(ViolationErrors.PARSE_ERROR)
+        }
+        val notAStudent = result is Resource.Error && ViolationErrorKind.of(result.code) == ViolationErrorKind.NOT_A_STUDENT
+        return if (notAStudent) Resource.Success(null) else result
     }
 
     override suspend fun getAchievementOptions(studentId: String): Resource<List<AchievementOption>> = execute(

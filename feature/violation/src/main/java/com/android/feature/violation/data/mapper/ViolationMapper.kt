@@ -2,6 +2,7 @@ package com.android.feature.violation.data.mapper
 
 import com.android.feature.violation.data.remote.dto.AchievementOptionDto
 import com.android.feature.violation.data.remote.dto.ClassOptionDto
+import com.android.feature.violation.data.remote.dto.OwnViolationPointsDto
 import com.android.feature.violation.data.remote.dto.CreatePointReductionRequest
 import com.android.feature.violation.data.remote.dto.CreateViolationRequest
 import com.android.feature.violation.data.remote.dto.PointReductionDto
@@ -18,6 +19,7 @@ import com.android.feature.violation.domain.model.ClassOption
 import com.android.feature.violation.domain.model.CreateViolationReport
 import com.android.feature.violation.domain.model.DEFAULT_POINT_LIMIT
 import com.android.feature.violation.domain.model.NewPointReduction
+import com.android.feature.violation.domain.model.OwnViolationPoints
 import com.android.feature.violation.domain.model.PointReduction
 import com.android.feature.violation.domain.model.ReportedStudent
 import com.android.feature.violation.domain.model.StudentOption
@@ -140,6 +142,15 @@ object ViolationMapper {
     fun toStudentPoints(dto: StudentPointsDto?): StudentPoints? {
         dto ?: return null
         return studentPoints(dto.studentId, dto.name, dto.nisn, dto.className, dto.points, dto.limit)
+    }
+
+    /** No total means nothing to show: a missing `totalPoints` is not read as a clean record. */
+    fun toOwnPoints(dto: OwnViolationPointsDto?): OwnViolationPoints? {
+        val total = dto?.totalPoints ?: return null
+        return OwnViolationPoints(
+            totalPoints = total.coerceAtLeast(0),
+            limit = dto.limit?.takeIf { it > 0 } ?: DEFAULT_POINT_LIMIT
+        )
     }
 
     /** History rows go through [toReport], so a report Core sent with an unknown status is left out, as in the list. */
