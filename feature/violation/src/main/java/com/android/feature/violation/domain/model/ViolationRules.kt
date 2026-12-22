@@ -22,12 +22,11 @@ object ViolationRules {
 
 /**
  * Core compares the report date with "today" on the school's calendar, not the phone's, so a phone set
- * to another zone must not offer or refuse a day Core would judge differently.
+ * to another zone must not offer or refuse a day Core would judge differently. [zone] is the school's
+ * `attendance.timezone`, as `SchoolTimeZone` holds it.
  */
 object SchoolCalendar {
-    val DEFAULT_ZONE: ZoneId = ZoneId.of("Asia/Makassar")
-
-    fun today(now: Instant, zone: ZoneId = DEFAULT_ZONE): LocalDate = now.atZone(zone).toLocalDate()
+    fun today(now: Instant, zone: ZoneId): LocalDate = now.atZone(zone).toLocalDate()
 
     fun isInFuture(date: LocalDate, today: LocalDate): Boolean = date.isAfter(today)
 }

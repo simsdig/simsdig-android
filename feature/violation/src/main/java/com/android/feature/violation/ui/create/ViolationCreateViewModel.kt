@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.FieldError
 import com.android.core.common.Resource
 import com.android.core.common.files.PickedFile
+import com.android.core.common.time.SchoolTimeZone
 import com.android.core.common.time.ServerClock
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
@@ -42,7 +43,8 @@ class ViolationCreateViewModel(
     private val createReportUseCase: CreateViolationReportUseCase,
     private val createPresignedUrlUseCase: CreatePresignedUrlUseCase,
     private val uploadOkHttpClient: OkHttpClient,
-    private val serverClock: ServerClock
+    private val serverClock: ServerClock,
+    private val schoolTimeZone: SchoolTimeZone
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(schoolToday().let { ViolationCreateUiState(today = it, date = it) })
@@ -63,7 +65,7 @@ class ViolationCreateViewModel(
         searchStudents("")
     }
 
-    private fun schoolToday(): LocalDate = SchoolCalendar.today(serverClock.now())
+    private fun schoolToday(): LocalDate = SchoolCalendar.today(serverClock.now(), schoolTimeZone.zone())
 
     fun onStudentQueryChange(query: String) {
         _uiState.update { it.copy(studentQuery = query) }

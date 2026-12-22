@@ -3,6 +3,7 @@ package com.android.feature.attendance.data.repository
 import android.util.Log
 import com.android.core.common.Resource
 import com.android.core.common.error.ApiErrorEnvelope
+import com.android.core.common.time.SchoolTimeZone
 import com.android.feature.attendance.data.local.AttendanceOfflineCache
 import com.android.feature.attendance.data.local.CachedAttendanceConfig
 import com.android.feature.attendance.data.mapper.AttendanceExportMapper
@@ -35,7 +36,8 @@ import java.time.YearMonth
 class AttendanceRepositoryImpl(
     private val apiService: AttendanceApiService,
     private val offlineCache: AttendanceOfflineCache,
-    private val readClock: () -> ClockReading
+    private val readClock: () -> ClockReading,
+    private val schoolTimeZone: SchoolTimeZone
 ) : AttendanceRepository {
 
     private companion object {
@@ -44,7 +46,19 @@ class AttendanceRepositoryImpl(
         const val MONTH_PAGE_SIZE = 100
     }
 
-    override suspend fun getConfig(): Resource<AttendanceConfig> {
+    /**
+     * A failed read, whatever the reason, still reports the zone the last config carried: the zone
+     * outlives this process only in that copy, and other features decide the school's day by it.
+     */
+    override suspend fun getConfig(): Resource<AttendanceConfig> =
+        readConfig().also { if (it is Resource.Error) recallSchoolZone() }
+
+    private suspend fun recallSchoolZone() {
+        val saved = load(AttendanceOfflineCache.Entry.CONFIG, CachedAttendanceConfig::class.java) ?: return
+        schoolTimeZone.onSchoolZone(saved.response?.result?.timeZone)
+    }
+
+    private suspend fun readConfig(): Resource<AttendanceConfig> {
         return try {
             val response = retryWithBackoff { apiService.getConfig() }
             val receivedAt = readClock()
@@ -58,6 +72,7 @@ class AttendanceRepositoryImpl(
             }
             val config = AttendanceMapper.toDomain(body)
                 ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
+            schoolTimeZone.onSchoolZone(body.result?.timeZone)
             save(AttendanceOfflineCache.Entry.CONFIG, CachedAttendanceConfig.of(body, receivedAt))
             Resource.Success(config)
         } catch (e: SocketTimeoutException) {
@@ -117,6 +132,7 @@ class AttendanceRepositoryImpl(
         val saved = load(AttendanceOfflineCache.Entry.CONFIG, CachedAttendanceConfig::class.java) ?: return null
         val response = saved.response ?: return null
         val config = AttendanceMapper.toDomain(response) ?: return null
+        schoolTimeZone.onSchoolZone(response.result?.timeZone)
         return SavedAttendanceConfig(config = config, receivedAt = saved.receivedAt)
     }
 
@@ -152,7 +168,7 @@ class AttendanceRepositoryImpl(
 
     override suspend fun getSavedWeek(): AttendanceWeek? {
         val saved = load(AttendanceOfflineCache.Entry.WEEK, AttendanceWeekResponse::class.java) ?: return null
-        return AttendanceMapper.toDomain(saved)
+        return AttendanceMapper.toDomain(saved)?.also { schoolTimeZone.onSchoolZone(saved.result?.timeZone) }
     }
 
     private suspend fun readWeek(from: LocalDate, to: LocalDate): Resource<AttendanceWeek> {
@@ -167,6 +183,7 @@ class AttendanceRepositoryImpl(
                 return Resource.Error(body.message ?: ErrorMessages.UNEXPECTED_ERROR)
             }
             val week = AttendanceMapper.toDomain(body) ?: return Resource.Error(ErrorMessages.PARSE_ERROR)
+            schoolTimeZone.onSchoolZone(body.result?.timeZone)
             save(AttendanceOfflineCache.Entry.WEEK, body)
             Resource.Success(week)
         } catch (e: SocketTimeoutException) {

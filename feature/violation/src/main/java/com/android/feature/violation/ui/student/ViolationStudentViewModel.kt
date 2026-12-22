@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.core.common.time.SchoolTimeZone
 import com.android.feature.violation.data.repository.ViolationErrorKind
 import com.android.feature.violation.domain.model.NewPointReduction
 import com.android.feature.violation.domain.model.ViolationRules
@@ -25,6 +26,7 @@ class ViolationStudentViewModel(
     private val getDetail: GetStudentPointsDetailUseCase,
     private val getAchievementOptions: GetReductionAchievementOptionsUseCase,
     private val recordReduction: RecordPointReductionUseCase,
+    private val schoolTimeZone: SchoolTimeZone,
     private val newIdempotencyKey: () -> String = { UUID.randomUUID().toString() }
 ) : ViewModel() {
 
@@ -57,7 +59,7 @@ class ViolationStudentViewModel(
                             it.copy(
                                 isLoading = false,
                                 detail = detail,
-                                timeline = detail?.timeline().orEmpty(),
+                                timeline = detail?.timeline(schoolTimeZone.zone()).orEmpty(),
                                 error = null,
                                 unavailableMessage = null
                             )

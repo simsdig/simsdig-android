@@ -46,7 +46,7 @@ val violationModule = module {
     factory { GetOwnViolationPointsUseCase(get()) }
 
     viewModel { ViolationListViewModel(getReports = get(), sessionRepository = get()) }
-    viewModel { ViolationCreateViewModel(get(), get(), get(), get(), get(named("uploadOkHttpClient")), get()) }
+    viewModel { ViolationCreateViewModel(get(), get(), get(), get(), get(named("uploadOkHttpClient")), get(), get()) }
     viewModel {
         ViolationDetailViewModel(
             savedStateHandle = get(),
@@ -64,7 +64,8 @@ val violationModule = module {
             savedStateHandle = get(),
             getDetail = get(),
             getAchievementOptions = get(),
-            recordReduction = get()
+            recordReduction = get(),
+            schoolTimeZone = get()
         )
     }
 }

@@ -4,6 +4,7 @@ How to fill this in: CONTRIBUTING.md
 
 Version Name : 2.10.0
 
+- SG-722 Laporkan Pelanggaran decides today by the school's own time zone instead of always WITA: a WIB school late in the evening gets today rather than tomorrow, which the server refused, and a WIT school just past midnight can pick its new day. Point reductions in a student's history fall on the school's day the same way
 - SG-669 A student sees their own violation points on Beranda: the Poin Pelanggaran card, one row with a bar so Layanan Utama stays on the first screen, shows the total out of 100, coloured and labelled Aman, Mendekati Batas Maksimal or Mencapai Batas Maksimal, and pull to refresh reads it again. A student with no points and teachers and staff get no card
 - SG-748 Builds keep running as GitHub retires the Node.js version the build steps ran on; nothing on the phone changes
 - SG-667 A violation manager sees every student's points from the phone: Poin Siswa, opened from Pelanggaran, ranks students by total with search, rombel and Mencapai Batas Maksimal filters and the web's Aman / Mendekati Batas Maksimal / Mencapai Batas Maksimal labels. A student's history lists their reports and point reductions together, and Kurangi Poin takes points off with a reason and an optional approved achievement, never more than the current total and never twice for one submission

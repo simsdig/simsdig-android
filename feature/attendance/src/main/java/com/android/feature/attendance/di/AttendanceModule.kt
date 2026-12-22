@@ -76,7 +76,8 @@ val attendanceModule = module {
         AttendanceRepositoryImpl(
             apiService = get(),
             offlineCache = get(),
-            readClock = { deviceClock.read() }
+            readClock = { deviceClock.read() },
+            schoolTimeZone = get()
         )
     }
 

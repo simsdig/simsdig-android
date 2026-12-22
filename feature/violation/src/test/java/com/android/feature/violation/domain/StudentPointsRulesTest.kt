@@ -111,7 +111,7 @@ class StudentPointsRulesTest {
         val pending = report("vr_2").let { r -> r.copy(students = listOf(r.students[0].copy(id = "stu_1", points = null))) }
         val detail = StudentPointsDetail(studentPoints(id = "stu_1"), listOf(shared, pending), emptyList())
 
-        val contributions = detail.timeline().filterIsInstance<StudentHistoryEntry.Report>().associate { it.report.id to it.contribution }
+        val contributions = detail.timeline(ZoneId.of("Asia/Makassar")).filterIsInstance<StudentHistoryEntry.Report>().associate { it.report.id to it.contribution }
 
         assertEquals(50, contributions["vr_1"])
         assertNull(contributions["vr_2"])
