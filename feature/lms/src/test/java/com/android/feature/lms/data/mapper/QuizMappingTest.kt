@@ -239,6 +239,23 @@ class QuizMappingTest {
         assertFalse(quiz.isStrict)
     }
 
+    /** Core sends the switch on the quiz and on the quiz slice of an attempt (SG-724); an older one on neither. */
+    @Test
+    fun `the one-device switch is read from the quiz and from the attempt, and is off when absent`() {
+        val bound = """{"id":"q1","title":"Kuis","status":"PUBLISHED","singleDevice":true,"isStrict":false}"""
+        val unbound = """{"id":"q1","title":"Kuis","status":"PUBLISHED"}"""
+        fun quizOf(json: String) = gson.fromJson(json, QuizDto::class.java).toDomainOrNull()!!
+        fun attemptOf(quiz: String) = gson
+            .fromJson("""{"id":"att1","quizId":"q1","status":"IN_PROGRESS","quiz":$quiz}""", QuizAttemptDetailDto::class.java)
+            .toDomainOrNull()!!
+
+        assertTrue(quizOf(bound).singleDevice)
+        assertFalse("it does not make a quiz strict", quizOf(bound).isStrict)
+        assertTrue(attemptOf(bound).quiz.singleDevice)
+        assertFalse(quizOf(unbound).singleDevice)
+        assertFalse(attemptOf(unbound).quiz.singleDevice)
+    }
+
     @Test
     fun `a locked attempt row keeps its status and its app-switch count`() {
         val json = """

@@ -3,7 +3,7 @@ package com.android.feature.cbt.ui.examdetail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
-import com.android.feature.cbt.data.local.CbtDevicePreferences
+import com.android.core.common.device.DevicePreferences
 import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 class ExamDetailViewModel(
     private val getExamDetail: GetExamDetailUseCase,
     private val startExamAttempt: StartExamAttemptUseCase,
-    private val devicePreferences: CbtDevicePreferences,
+    private val devicePreferences: DevicePreferences,
     private val locationService: LocationService,
     private val integrityGate: ExamStartIntegrityGate,
 ) : ViewModel() {

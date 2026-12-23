@@ -344,6 +344,7 @@ fun quizDto(
     maxAttempts: Int? = 2,
     myLastAttempt: QuizLastAttemptDto? = null,
     groupSet: GroupSetDto? = null,
+    singleDevice: Boolean? = null,
 ) = QuizDto(
     id = id,
     courseId = courseId,
@@ -354,6 +355,7 @@ fun quizDto(
     maxAttempts = maxAttempts,
     myLastAttempt = myLastAttempt,
     groupSet = groupSet,
+    singleDevice = singleDevice,
 )
 
 fun quizAttemptDto(
@@ -630,6 +632,7 @@ fun quizRef(
     passingScore: Int? = 70,
     enforceIntegrity: Boolean = false,
     appSwitchLimit: Int = 0,
+    singleDevice: Boolean = false,
 ) = QuizAttemptQuizRef(
     id = "quiz-1",
     title = "Ulangan Harian 1",
@@ -641,6 +644,7 @@ fun quizRef(
     totalPoints = 100,
     enforceIntegrity = enforceIntegrity,
     appSwitchLimit = appSwitchLimit,
+    singleDevice = singleDevice,
 )
 
 fun quizAttemptDetail(
@@ -773,8 +777,14 @@ class FakeLmsRepository : LmsRepository {
     var appSwitchAnswer: () -> Resource<AppSwitchResult> = { Resource.Success(appSwitchResult()) }
     val appSwitchReportIds = mutableListOf<String>()
 
+    /** What each save and submit was told about the quiz being bound to one device, in order. */
+    val singleDeviceFlags = mutableListOf<Boolean>()
+
     /** The passcode each start carried, in order (null for a start without one). */
     val startPasscodes = mutableListOf<String?>()
+
+    /** Whether each start asked for the last attempt back rather than a new one, in order. */
+    val startReopens = mutableListOf<Boolean>()
 
     /** The answer text as the ViewModel sent it, in order — what the autosave assertions read. */
     val savedTexts = mutableListOf<String>()
@@ -866,8 +876,13 @@ class FakeLmsRepository : LmsRepository {
     override fun getQuizAttempts(quizId: String): Flow<Resource<List<QuizAttemptSummary>>> =
         stream("getQuizAttempts", quizAttemptsAnswer)
 
-    override fun startOrResumeQuizAttempt(quizId: String, passcode: String?): Flow<Resource<QuizAttemptDetail>> {
+    override fun startOrResumeQuizAttempt(
+        quizId: String,
+        passcode: String?,
+        reopenLast: Boolean,
+    ): Flow<Resource<QuizAttemptDetail>> {
         startPasscodes += passcode
+        startReopens += reopenLast
         return stream("startOrResumeQuizAttempt", startAttemptAnswer)
     }
 
@@ -878,17 +893,24 @@ class FakeLmsRepository : LmsRepository {
         attemptId: String,
         answers: Map<String, AnswerResponse>,
         flagged: Set<String>,
+        singleDevice: Boolean,
     ): Resource<Set<String>> {
         calls += "saveQuizAnswers"
+        singleDeviceFlags += singleDevice
         savedQuizAnswers += answers to flagged
         writeGate?.await()
         return saveQuizAnswersAnswer()
     }
 
-    override fun submitQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>> =
-        stream("submitQuizAttempt", submitQuizAnswer)
+    override fun submitQuizAttempt(attemptId: String, singleDevice: Boolean): Flow<Resource<QuizAttemptDetail>> {
+        singleDeviceFlags += singleDevice
+        return stream("submitQuizAttempt", submitQuizAnswer)
+    }
 
-    override suspend fun reportQuizAppSwitch(attemptId: String, reportId: String): Resource<AppSwitchResult> {
+    override suspend fun reportQuizAppSwitch(
+        attemptId: String,
+        reportId: String,
+    ): Resource<AppSwitchResult> {
         calls += "reportQuizAppSwitch:$attemptId"
         appSwitchReportIds += reportId
         writeGate?.await()

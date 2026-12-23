@@ -9,5 +9,6 @@ class SaveQuizAnswersUseCase(private val repository: LmsRepository) {
         attemptId: String,
         answers: Map<String, AnswerResponse>,
         flagged: Set<String>,
-    ): Resource<Set<String>> = repository.saveQuizAnswers(attemptId, answers, flagged)
+        singleDevice: Boolean,
+    ): Resource<Set<String>> = repository.saveQuizAnswers(attemptId, answers, flagged, singleDevice)
 }

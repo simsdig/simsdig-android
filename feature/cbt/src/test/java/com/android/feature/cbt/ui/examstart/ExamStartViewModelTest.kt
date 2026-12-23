@@ -3,7 +3,7 @@ package com.android.feature.cbt.ui.examstart
 import com.android.core.common.Resource
 import com.android.feature.cbt.FakeCbtRepository
 import com.android.feature.cbt.attemptStart
-import com.android.feature.cbt.data.local.CbtDevicePreferences
+import com.android.core.common.device.DevicePreferences
 import com.android.feature.cbt.data.repository.CbtErrors
 import com.android.feature.cbt.domain.model.DebugSetting
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
@@ -47,7 +47,7 @@ import org.junit.Test
 class ExamStartViewModelTest {
 
     private val repository = FakeCbtRepository()
-    private val devicePreferences = mockk<CbtDevicePreferences>()
+    private val devicePreferences = mockk<DevicePreferences>()
     private val locationService = mockk<LocationService>()
     private val integrityGate = mockk<ExamStartIntegrityGate>()
 

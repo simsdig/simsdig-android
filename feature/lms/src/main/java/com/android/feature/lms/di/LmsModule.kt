@@ -1,5 +1,6 @@
 package com.android.feature.lms.di
 
+import com.android.core.common.device.DevicePreferences
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.feature.lms.data.remote.LmsApiService
@@ -62,10 +63,12 @@ val lmsModule = module {
 
     single<LmsRepository> {
         val sessionRepository = get<SessionRepository>()
+        val devicePreferences = get<DevicePreferences>()
         LmsRepositoryImpl(
             api = get(),
             uploadClient = get(qualifier = named("uploadOkHttpClient")),
             currentUserId = { sessionRepository.getCachedUserId() },
+            deviceId = { devicePreferences.getOrCreateDeviceId() },
         )
     }
 

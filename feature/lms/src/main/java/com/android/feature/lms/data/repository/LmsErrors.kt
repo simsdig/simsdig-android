@@ -1,5 +1,6 @@
 package com.android.feature.lms.data.repository
 
+import com.android.core.common.error.ApiError
 import com.android.core.common.error.ApiErrorCode
 
 internal object LmsErrors {
@@ -25,4 +26,35 @@ internal object LmsErrors {
 
     fun isUnavailable(code: String?): Boolean =
         ApiErrorCode.matches(code, ASSIGNMENT_NOT_FOUND_CODE) || ApiErrorCode.matches(code, QUIZ_NOT_FOUND_CODE)
+
+    /** `E-370037` (409): another device holds the attempt, or the teacher released it from this one (SG-724). */
+    const val QUIZ_DEVICE_BOUND_CODE = "E-370037"
+    const val QUIZ_DEVICE_BOUND =
+        "Kuis ini sedang dikerjakan di perangkat lain. Lanjutkan di perangkat itu, atau minta guru " +
+            "melepaskan perangkat lalu coba lagi di sini."
+
+    /**
+     * `E-370038` (400): the quiz was bound to one device after this phone read it, so no id was sent. Core's own
+     * sentence sends the student to the browser, but reading the quiz again is enough.
+     */
+    const val QUIZ_DEVICE_ID_REQUIRED_CODE = "E-370038"
+    const val QUIZ_DEVICE_ID_REQUIRED =
+        "Kuis ini baru diatur untuk dikerjakan di satu perangkat saja. Coba lagi untuk mengerjakannya di HP ini."
+
+    /** The device id could not be read or saved on the phone; nothing was sent. */
+    const val DEVICE_ID_UNAVAILABLE =
+        "Kuis ini hanya bisa dikerjakan di satu perangkat, tapi aplikasi tidak bisa menyimpan data di HP. " +
+            "Pastikan penyimpanan HP tidak penuh lalu coba lagi."
+
+    fun isHeldByAnotherDevice(code: String?): Boolean = ApiErrorCode.matches(code, QUIZ_DEVICE_BOUND_CODE)
+
+    fun isDeviceRefusal(code: String?): Boolean =
+        isHeldByAnotherDevice(code) || ApiErrorCode.matches(code, QUIZ_DEVICE_ID_REQUIRED_CODE)
+
+    /** The student's sentence for a device refusal, null for any other [code]. */
+    fun deviceRefusalMessage(code: String?): String? = when {
+        ApiErrorCode.matches(code, QUIZ_DEVICE_BOUND_CODE) -> ApiError.withCode(QUIZ_DEVICE_BOUND, code)
+        ApiErrorCode.matches(code, QUIZ_DEVICE_ID_REQUIRED_CODE) -> ApiError.withCode(QUIZ_DEVICE_ID_REQUIRED, code)
+        else -> null
+    }
 }

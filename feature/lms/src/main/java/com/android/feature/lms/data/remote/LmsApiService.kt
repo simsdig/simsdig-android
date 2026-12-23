@@ -28,6 +28,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -39,6 +40,12 @@ import retrofit2.http.Query
  * carries 12-16 mapel, so an unparameterised `GET /courses` silently drops the tail.
  */
 internal const val MAX_PAGE_LIMIT = 1000
+
+/**
+ * Names this phone on the attempt routes of a quiz bound to one device (SG-724), the same id its start sends as
+ * `deviceId`. A null value leaves the header out.
+ */
+internal const val DEVICE_ID_HEADER = "x-device-id"
 
 interface LmsApiService {
 
@@ -137,17 +144,20 @@ interface LmsApiService {
     @GET("api/quiz-attempts/{attemptId}")
     suspend fun getQuizAttempt(
         @Path("attemptId") attemptId: String,
+        @Header(DEVICE_ID_HEADER) deviceId: String? = null,
     ): Response<LmsObjectResponse<QuizAttemptDetailDto>>
 
     @PATCH("api/quiz-attempts/{attemptId}")
     suspend fun saveQuizAnswers(
         @Path("attemptId") attemptId: String,
         @Body body: QuizAutosaveRequestDto,
+        @Header(DEVICE_ID_HEADER) deviceId: String? = null,
     ): Response<LmsObjectResponse<AttemptAutosaveResultDto>>
 
     @POST("api/quiz-attempts/{attemptId}/submit")
     suspend fun submitQuizAttempt(
         @Path("attemptId") attemptId: String,
+        @Header(DEVICE_ID_HEADER) deviceId: String? = null,
     ): Response<LmsObjectResponse<QuizAttemptDetailDto>>
 
     // One leave of a strict quiz (SG-245). Counts only while the quiz enforces integrity, locks (scored
@@ -157,5 +167,6 @@ interface LmsApiService {
     suspend fun reportQuizAppSwitch(
         @Path("attemptId") attemptId: String,
         @Body body: AppSwitchReportBody,
+        @Header(DEVICE_ID_HEADER) deviceId: String? = null,
     ): Response<LmsObjectResponse<AppSwitchResultDto>>
 }
