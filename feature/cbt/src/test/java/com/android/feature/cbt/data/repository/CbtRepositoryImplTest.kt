@@ -27,6 +27,9 @@ import com.android.feature.cbt.examMeItemDto
 import com.android.feature.cbt.integrityViolationResultDto
 import com.android.feature.cbt.pinSchoolTimeZone
 import com.android.feature.cbt.questionDto
+import com.google.gson.Gson
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -44,6 +47,7 @@ import org.junit.Test
 import retrofit2.HttpException
 import retrofit2.Response
 import java.io.IOException
+import java.io.StringWriter
 import java.util.TimeZone
 
 /**
@@ -670,6 +674,31 @@ class CbtRepositoryImplTest {
 
         val reopened = (repository.getExamAttempt("attempt-1") as Resource.Success).data!!.answers.getValue("q-1")
         assertEquals(typed, (reopened as AnswerResponse.Essay).text)
+    }
+
+    /** An infinite number cannot be written as JSON, so one would keep every answer of the batch from being saved. */
+    @Test
+    fun `a number too large to send does not hold back the other answers`() = runTest {
+        val body = slot<ExamAttemptAutosaveRequestDto>()
+        coEvery { api.saveExamAnswers(any(), capture(body)) } returns Response.success(CbtObjectResponse())
+
+        repository.saveExamAnswers(
+            attemptId = "attempt-1",
+            answers = mapOf(
+                "q-1" to AnswerResponse.Numeric("1e400"),
+                "q-2" to AnswerResponse.Numeric("NaN"),
+                "q-3" to AnswerResponse.Numeric("1.250.000"),
+            ),
+        )
+
+        // Written as Retrofit's converter does. Gson.toJson would let an infinite number through.
+        val json = StringWriter()
+        Gson().getAdapter(ExamAttemptAutosaveRequestDto::class.java).write(Gson().newJsonWriter(json), body.captured)
+        val sent = JsonParser.parseString(json.toString()).asJsonObject.getAsJsonArray("answers")
+            .associate { it.asJsonObject["examQuestionId"].asString to it.asJsonObject["response"].asJsonObject }
+        assertEquals(JsonObject(), sent["q-1"])
+        assertEquals(JsonObject(), sent["q-2"])
+        assertEquals(1250000.0, sent.getValue("q-3")["value"].asDouble, 0.0)
     }
 
     // ---- the happy paths, so the mappers are actually exercised through the repository ---------

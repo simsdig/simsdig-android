@@ -56,6 +56,7 @@ import com.android.core.designsystem.theme.Secondary500
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.core.question.model.AnswerResponse
+import com.android.core.question.model.NumericText
 import com.android.core.question.model.Question
 import com.android.core.question.model.QuestionOption
 import com.android.core.question.model.QuestionType
@@ -121,7 +122,7 @@ fun QuestionAnswerField(
         }
 
         QuestionType.NUMERIC -> NumericField(
-            value = (response as? AnswerResponse.Numeric)?.value,
+            text = (response as? AnswerResponse.Numeric)?.text.orEmpty(),
             unit = question.numericUnit,
             enabled = enabled,
             onChange = { onResponseChange(AnswerResponse.Numeric(it)) },
@@ -364,24 +365,28 @@ private fun ShortTextField(
 
 @Composable
 private fun NumericField(
-    value: Double?,
+    text: String,
     unit: String?,
     enabled: Boolean,
-    onChange: (Double?) -> Unit,
+    onChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var text by remember(value) { mutableStateOf(value?.let { formatNumeric(it) } ?: "") }
+    val isNotANumber = NumericText.isNotANumber(text)
+    val note = if (isNotANumber) {
+        "Belum terbaca sebagai angka. Tulis angkanya saja, contoh 1250,5 atau -3"
+    } else {
+        NumericText.ambiguousReading(text)?.let { "Dibaca sebagai $it" }
+    }
     OutlinedTextField(
         value = text,
-        onValueChange = { raw ->
-            text = raw
-            onChange(raw.trim().replace(',', '.').toDoubleOrNull())
-        },
+        onValueChange = onChange,
         enabled = enabled,
         singleLine = true,
         modifier = modifier.fillMaxWidth(),
         placeholder = { Text("Jawaban angka") },
         suffix = unit?.let { { Text(it, color = TextSecondaryLight) } },
+        supportingText = note?.let { { Text(it) } },
+        isError = isNotANumber,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         shape = RoundedCornerShape(Dimens.INPUT_CORNER_RADIUS),
         colors = OutlinedTextFieldDefaults.colors(
@@ -391,9 +396,6 @@ private fun NumericField(
         ),
     )
 }
-
-private fun formatNumeric(value: Double): String =
-    if (value == value.toLong().toDouble()) value.toLong().toString() else value.toString()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

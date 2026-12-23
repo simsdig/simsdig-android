@@ -434,10 +434,9 @@ internal fun describeAnswer(question: Question, response: AnswerResponse?): Stri
             ?.mapIndexed { index, id -> "Isian ${index + 1}: ${response.blanks[id]?.takeIf { it.isNotBlank() } ?: "-"}" }
             ?.joinToString("\n") ?: "Tidak dijawab"
 
-        is AnswerResponse.Numeric -> response.value?.let { value ->
-            val formatted = if (value == value.toLong().toDouble()) "${value.toLong()}" else "$value"
-            question.numericUnit?.let { unit -> "$formatted $unit" } ?: formatted
-        } ?: "Tidak dijawab"
+        is AnswerResponse.Numeric -> response.text.takeIf { it.isNotBlank() }
+            ?.let { number -> question.numericUnit?.let { unit -> "$number $unit" } ?: number }
+            ?: "Tidak dijawab"
 
         is AnswerResponse.Essay -> response.text.takeIf { it.isNotBlank() } ?: "Tidak dijawab"
     }

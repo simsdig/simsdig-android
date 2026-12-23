@@ -458,6 +458,39 @@ class ExamRunnerViewModelTest {
         assertFalse(vm.uiState.value.isSaving)
     }
 
+    /** The runner draws both questions in the same field, which used to keep the text of the one before. */
+    @Test
+    fun `two numeric questions each keep their own text, a number or not yet`() = harness.runnerTest {
+        repository.attemptAnswer = {
+            Resource.Success(
+                examAttemptDetail(
+                    questions = listOf("q-1", "q-2").map {
+                        question(id = it, type = QuestionType.NUMERIC, options = emptyList())
+                    },
+                ),
+            )
+        }
+        val vm = harness.started()
+        settle()
+
+        fun shown() = with(vm.uiState.value) { answers.getValue(currentQuestion!!.id) as AnswerResponse.Numeric }.text
+
+        vm.selectAnswer("q-1", AnswerResponse.Numeric("-"))
+        vm.nextQuestion()
+        settle()
+        assertEquals("", shown())
+
+        vm.selectAnswer("q-2", AnswerResponse.Numeric("1.250.000"))
+        vm.previousQuestion()
+        settle()
+        assertEquals("-", shown())
+
+        vm.nextQuestion()
+        settle()
+        assertEquals("1.250.000", shown())
+        assertEquals(1, vm.uiState.value.answeredCount)
+    }
+
     // ---- submit --------------------------------------------------------------------------------
 
     @Test

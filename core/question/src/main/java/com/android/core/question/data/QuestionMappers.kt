@@ -7,6 +7,7 @@ import com.android.core.question.data.dto.QuestionContentDto
 import com.android.core.question.data.dto.QuestionDto
 import com.android.core.question.data.dto.QuestionOptionDto
 import com.android.core.question.model.AnswerResponse
+import com.android.core.question.model.NumericText
 import com.android.core.question.model.Question
 import com.android.core.question.model.QuestionOption
 import com.android.core.question.model.QuestionType
@@ -82,7 +83,8 @@ object QuestionMappers {
             )
 
             QuestionType.NUMERIC -> AnswerResponse.Numeric(
-                value = dto.value?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble,
+                text = dto.value?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }
+                    ?.let { NumericText.format(it.asDouble) }.orEmpty(),
             )
 
             QuestionType.ESSAY -> dto.text.orEmpty().let { html ->

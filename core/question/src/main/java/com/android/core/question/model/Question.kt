@@ -51,7 +51,11 @@ sealed interface AnswerResponse {
     data class Matching(val pairs: Map<String, String>) : AnswerResponse
     data class Ordering(val order: List<String>) : AnswerResponse
     data class FillBlank(val blanks: Map<String, String>) : AnswerResponse
-    data class Numeric(val value: Double?) : AnswerResponse
+
+    /** The text stays as typed. [value] is what is sent, null while the text is no number. */
+    data class Numeric(val text: String) : AnswerResponse {
+        val value: Double? get() = NumericText.parse(text)
+    }
 
     /** [storedHtml] is what the server holds, kept so that a save does not strip formatting done on web. */
     data class Essay(val text: String, val storedHtml: String = "") : AnswerResponse
@@ -65,7 +69,7 @@ fun emptyResponseFor(type: QuestionType): AnswerResponse = when (type) {
     QuestionType.MATCHING -> AnswerResponse.Matching(emptyMap())
     QuestionType.ORDERING -> AnswerResponse.Ordering(emptyList())
     QuestionType.FILL_BLANK -> AnswerResponse.FillBlank(emptyMap())
-    QuestionType.NUMERIC -> AnswerResponse.Numeric(null)
+    QuestionType.NUMERIC -> AnswerResponse.Numeric("")
     QuestionType.ESSAY -> AnswerResponse.Essay("")
 }
 

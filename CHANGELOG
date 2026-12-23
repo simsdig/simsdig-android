@@ -4,6 +4,7 @@ How to fill this in: CONTRIBUTING.md
 
 Version Name : 2.10.0
 
+- SG-755 A numeric answer in a quiz or exam stays as the student types it: 1.250.000, -0.5 and 0.00025 are no longer rewritten into another number on the way, and are sent as they read. Under the field the app says how it reads a number such as 1.000, and when the text is not a number. A saved answer opens again without E notation
 - SG-754 An essay with a < in it is stored whole in quizzes and exams instead of being cut off there, keeps its line breaks for the teacher, and opens again as it was typed. An essay started on web is shown without tags, and continuing it in the app keeps its formatting, pictures and formulas in every part that was not changed
 - SG-753 Saving Edit Profil no longer erases a student's SKHUN, senior high school and PAUD answers, which the form does not show, and no longer puts an older profile photo back. Emptying every field of a parent or wali now clears that person instead of bringing the old data back
 - SG-737 A quiz with Izinkan lewat browser turned off says on its page that it can only be taken in the app. Mulai and Lanjutkan work as before, also for an attempt that was started in the browser, and other quizzes show nothing extra
