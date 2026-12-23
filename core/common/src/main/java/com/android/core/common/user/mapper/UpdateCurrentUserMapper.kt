@@ -26,8 +26,7 @@ object UpdateCurrentUserMapper {
             type = domain.type.toTypePatchable(),
             user = domain.user?.let { user ->
                 UserRequest(
-                    secondaryEmail = user.secondaryEmail.toPatchable(),
-                    image = user.image
+                    secondaryEmail = user.secondaryEmail.toPatchable()
                 )
             },
             profile = if (domain.type == UserType.GENERAL) null else domain.profile?.toProfileRequest()
@@ -81,17 +80,8 @@ object UpdateCurrentUserMapper {
             adoptedSiblings = adoptedSiblings.toPatchable(),
             birthOrder = birthOrder.toPatchable(),
             nationality = nationality.toPatchable(),
-            skhun = skhun.toPatchable(),
-            registrationType = registrationType.toPatchable(),
-            entryDate = entryDate.toPatchable(),
-            hasFormalPaud = hasFormalPaud.toPatchable(),
-            hasNonFormalPaud = hasNonFormalPaud.toPatchable(),
             elementarySchool = elementarySchool.toPatchable(),
             juniorHighSchool = juniorHighSchool.toPatchable(),
-            seniorHighSchool = seniorHighSchool.toPatchable(),
-            kpsPkh = kpsPkh.toPatchable(),
-            kip = kip.toPatchable(),
-            pip = pip.toPatchable(),
             familyStatus = familyStatus.toPatchable(),
             father = father?.let { Patchable.Value(it.toFatherRequest()) } ?: Patchable.Unset,
             mother = mother?.let { Patchable.Value(it.toMotherRequest()) } ?: Patchable.Unset,
@@ -103,12 +93,10 @@ object UpdateCurrentUserMapper {
     private fun UpdateUserProfile.Teacher.toTeacherProfileRequest(): ProfileRequest {
         return ProfileRequest(
             phone = phone.toPatchable(),
-            landline = landline.toPatchable(),
             birthPlace = birthPlace.toPatchable(),
             birthDate = birthDate.toPatchable(),
             gender = gender.toPatchable(),
             religion = religion.toPatchable(),
-            bloodType = bloodType.toPatchable(),
             nip = nip.toPatchable(),
             nuptk = nuptk.toPatchable(),
             taxNumber = taxNumber.toPatchable(),
@@ -127,12 +115,10 @@ object UpdateCurrentUserMapper {
     private fun UpdateUserProfile.Staff.toStaffProfileRequest(): ProfileRequest {
         return ProfileRequest(
             phone = phone.toPatchable(),
-            landline = landline.toPatchable(),
             birthPlace = birthPlace.toPatchable(),
             birthDate = birthDate.toPatchable(),
             gender = gender.toPatchable(),
             religion = religion.toPatchable(),
-            bloodType = bloodType.toPatchable(),
             nip = nip.toPatchable(),
             nuptk = nuptk.toPatchable(),
             taxNumber = taxNumber.toPatchable(),
