@@ -391,7 +391,7 @@ private fun chosenOptions(question: Question, response: AnswerResponse?): List<Q
         .takeIf { it.isNotEmpty() }
 }
 
-private fun describeAnswer(question: Question, response: AnswerResponse?): String {
+internal fun describeAnswer(question: Question, response: AnswerResponse?): String {
     if (response == null) return "Tidak dijawab"
     return when (response) {
         is AnswerResponse.SingleChoice ->
@@ -439,7 +439,6 @@ private fun describeAnswer(question: Question, response: AnswerResponse?): Strin
             question.numericUnit?.let { unit -> "$formatted $unit" } ?: formatted
         } ?: "Tidak dijawab"
 
-        is AnswerResponse.Essay ->
-            QuestionRichContent.plainText(response.text).takeIf { it.isNotBlank() } ?: "Tidak dijawab"
+        is AnswerResponse.Essay -> response.text.takeIf { it.isNotBlank() } ?: "Tidak dijawab"
     }
 }

@@ -149,7 +149,7 @@ class QuizMappingTest {
 
         // Keyed by question id, not by the answer's own id.
         assertEquals(AnswerResponse.SingleChoice("a"), attempt.answers["qq1"])
-        assertEquals(AnswerResponse.Essay("Proses..."), attempt.answers["qq2"])
+        assertEquals(AnswerResponse.Essay("Proses...", storedHtml = "Proses..."), attempt.answers["qq2"])
 
         assertFalse("qq1" in attempt.flagged)
         assertTrue("qq2" in attempt.flagged)

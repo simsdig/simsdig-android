@@ -109,13 +109,16 @@ fun QuestionAnswerField(
             modifier = modifier,
         )
 
-        QuestionType.ESSAY -> ShortTextField(
-            value = (response as? AnswerResponse.Essay)?.text.orEmpty(),
-            enabled = enabled,
-            singleLine = false,
-            onChange = { onResponseChange(AnswerResponse.Essay(it)) },
-            modifier = modifier,
-        )
+        QuestionType.ESSAY -> {
+            val essay = response as? AnswerResponse.Essay ?: AnswerResponse.Essay("")
+            ShortTextField(
+                value = essay.text,
+                enabled = enabled,
+                singleLine = false,
+                onChange = { onResponseChange(essay.copy(text = it)) },
+                modifier = modifier,
+            )
+        }
 
         QuestionType.NUMERIC -> NumericField(
             value = (response as? AnswerResponse.Numeric)?.value,

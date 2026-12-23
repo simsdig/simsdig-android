@@ -52,7 +52,9 @@ sealed interface AnswerResponse {
     data class Ordering(val order: List<String>) : AnswerResponse
     data class FillBlank(val blanks: Map<String, String>) : AnswerResponse
     data class Numeric(val value: Double?) : AnswerResponse
-    data class Essay(val text: String) : AnswerResponse
+
+    /** [storedHtml] is what the server holds, kept so that a save does not strip formatting done on web. */
+    data class Essay(val text: String, val storedHtml: String = "") : AnswerResponse
 }
 
 fun emptyResponseFor(type: QuestionType): AnswerResponse = when (type) {

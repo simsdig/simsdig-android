@@ -26,6 +26,7 @@ import com.android.feature.cbt.examDetailDto
 import com.android.feature.cbt.examMeItemDto
 import com.android.feature.cbt.integrityViolationResultDto
 import com.android.feature.cbt.pinSchoolTimeZone
+import com.android.feature.cbt.questionDto
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -647,9 +648,28 @@ class CbtRepositoryImplTest {
 
         assertEquals(setOf("q-1", "q-2"), body.captured.answers.map { it.examQuestionId }.toSet())
         assertEquals(
-            "jawaban panjang",
+            "<p>jawaban panjang</p>",
             body.captured.answers.single { it.examQuestionId == "q-2" }.response!!.text,
         )
+    }
+
+    @Test
+    fun `an essay with a less-than sign is stored whole and reopens as typed`() = runTest {
+        val typed = "Jika a<b maka hasilnya positif\nJadi b>a & c"
+        val body = slot<ExamAttemptAutosaveRequestDto>()
+        coEvery { api.saveExamAnswers(any(), capture(body)) } returns Response.success(CbtObjectResponse())
+
+        repository.saveExamAnswers("attempt-1", mapOf("q-1" to AnswerResponse.Essay(typed)))
+
+        val stored = body.captured.answers.single()
+        assertEquals("<p>Jika a&lt;b maka hasilnya positif</p><p>Jadi b&gt;a &amp; c</p>", stored.response!!.text)
+
+        val attempt = examAttemptDetailDto(questions = listOf(questionDto(type = "ESSAY")), answers = listOf(stored))
+        coEvery { api.getExamAttempt("attempt-1") } returns
+            Response.success(CbtObjectResponse(success = true, result = attempt))
+
+        val reopened = (repository.getExamAttempt("attempt-1") as Resource.Success).data!!.answers.getValue("q-1")
+        assertEquals(typed, (reopened as AnswerResponse.Essay).text)
     }
 
     // ---- the happy paths, so the mappers are actually exercised through the repository ---------

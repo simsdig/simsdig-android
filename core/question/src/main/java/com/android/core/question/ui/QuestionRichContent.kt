@@ -55,13 +55,13 @@ object QuestionRichContent {
         if (plainText(chunk).isNotEmpty()) nodes += RichNode.Html(chunk)
     }
 
-    private fun attribute(tag: String, name: String): String? {
+    internal fun attribute(tag: String, name: String): String? {
         val match = Regex("""\b$name\s*=\s*("[^"]*"|'[^']*')""", RegexOption.IGNORE_CASE).find(tag)
             ?: return null
         return decodeEntities(match.groupValues[1].drop(1).dropLast(1)).trim().takeIf { it.isNotEmpty() }
     }
 
-    private fun decodeEntities(value: String): String = value
+    internal fun decodeEntities(value: String): String = value
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
