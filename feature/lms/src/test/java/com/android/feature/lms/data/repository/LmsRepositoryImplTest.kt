@@ -355,6 +355,34 @@ class LmsRepositoryImplTest {
     }
 
     @Test
+    fun `a quiz closed to the browser is started and resumed as any other`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns
+            Response.success(LmsObjectResponse(result = quizDto(allowBrowser = false)))
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto()))
+
+        repository.startOrResumeQuizAttempt("quiz-1").success()
+
+        coVerify(exactly = 1) { api.startQuizAttempt("quiz-1", match { it.surface == "MOBILE" }) }
+
+        coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
+            LmsObjectResponse(
+                result = quizDto(
+                    myLastAttempt = QuizLastAttemptDto(id = "attempt-9", status = "IN_PROGRESS"),
+                    allowBrowser = false,
+                ),
+            ),
+        )
+        coEvery { api.getQuizAttempt("attempt-9") } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto(id = "attempt-9")))
+
+        assertEquals("attempt-9", repository.startOrResumeQuizAttempt("quiz-1").success().id)
+
+        coVerify(exactly = 1) { api.getQuizAttempt("attempt-9") }
+        coVerify(exactly = 1) { api.startQuizAttempt(any(), any()) }
+    }
+
+    @Test
     fun `a quiz with no attempt yet starts a fresh one`() = runTest {
         coEvery { api.getQuizDetail("quiz-1") } returns
             Response.success(LmsObjectResponse(result = quizDto(myLastAttempt = null)))

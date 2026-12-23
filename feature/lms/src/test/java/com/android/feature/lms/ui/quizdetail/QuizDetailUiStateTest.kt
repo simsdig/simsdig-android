@@ -259,6 +259,32 @@ class QuizDetailUiStateTest {
         )
     }
 
+    @Test
+    fun `the app-only hint shows only when the browser is switched off`() {
+        assertTrue(startable().copy(quiz = quiz(allowBrowser = false)).showsAppOnlyHint)
+        assertFalse(startable().showsAppOnlyHint)
+        assertFalse(startable().copy(quiz = null).showsAppOnlyHint)
+    }
+
+    @Test
+    fun `a quiz closed to the browser starts from the app as usual`() {
+        val state = startable().copy(quiz = quiz(allowBrowser = false))
+
+        assertTrue(state.canStart)
+        assertTrue(state.startEnabled)
+        assertNull(state.statusNotice)
+        assertTrue(state.strictRules.isEmpty())
+    }
+
+    @Test
+    fun `a live attempt on a quiz closed to the browser is still the student's to continue`() {
+        val attempt = quizAttemptSummary(status = QuizAttemptStatus.IN_PROGRESS)
+        val state = startable().copy(quiz = quiz(allowBrowser = false), attempts = listOf(attempt))
+
+        assertEquals(attempt, state.inProgressAttempt)
+        assertTrue(state.showsAppOnlyHint)
+    }
+
     /** Everything true, so each test below can take exactly one thing away. */
     private fun startable() = QuizDetailUiState(
         quiz = quiz(status = QuizStatus.PUBLISHED, dueAt = FAR_FUTURE, maxAttempts = 2),

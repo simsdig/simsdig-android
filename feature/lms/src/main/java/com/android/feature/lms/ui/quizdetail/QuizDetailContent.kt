@@ -144,6 +144,7 @@ fun QuizDetailContent(
                 ) {
                     QuizHeader(quiz)
                     QuizFactsCard(quiz = quiz, attemptCount = uiState.attemptCountFact)
+                    if (uiState.showsAppOnlyHint) NoticeBanner("Kuis ini hanya bisa dikerjakan lewat aplikasi")
                     if (uiState.strictRules.isNotEmpty()) StrictModeCard(uiState.strictRules)
                     quiz.descriptionHtml?.let { InstructionCard(it) }
                     if (uiState.showsGroupSection) {

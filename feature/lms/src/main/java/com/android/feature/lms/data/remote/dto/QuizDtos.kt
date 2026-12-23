@@ -29,6 +29,7 @@ data class QuizDto(
     @SerializedName("enforceIntegrity") val enforceIntegrity: Boolean? = null,
     @SerializedName("appSwitchLimit") val appSwitchLimit: Int? = null,
     @SerializedName("singleDevice") val singleDevice: Boolean? = null,
+    @SerializedName("allowBrowser") val allowBrowser: Boolean? = null,
     @SerializedName("requireLocation") val requireLocation: Boolean? = null,
     @SerializedName("isStrict") val isStrict: Boolean? = null,
     // Null on an individual quiz, and absent on a backend from before SG-251.
