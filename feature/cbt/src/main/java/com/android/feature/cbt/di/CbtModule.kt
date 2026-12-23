@@ -20,7 +20,6 @@ import com.android.feature.cbt.ui.examrunner.ExamRunnerViewModel
 import com.android.feature.cbt.ui.examstart.ExamStartViewModel
 import com.android.feature.cbt.util.DeviceIntegrityChecker
 import com.android.feature.cbt.util.ExamStartIntegrityGate
-import com.android.feature.cbt.util.PlayIntegrityProvider
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -32,7 +31,6 @@ val cbtModule = module {
 
     single<CbtRepository> { CbtRepositoryImpl(apiService = get()) }
     single { DeviceIntegrityChecker(androidContext()) }
-    single { PlayIntegrityProvider(androidContext()) }
     single { ExamStartIntegrityGate(checker = get(), playIntegrity = get()) }
 
     factory { GetMyExamsUseCase(get()) }

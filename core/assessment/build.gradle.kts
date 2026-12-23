@@ -5,6 +5,14 @@ plugins {
 
 android {
     namespace = "com.android.core.assessment"
+
+    defaultConfig {
+        buildConfigField("long", "PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER", "0L")
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
 }
 
 dependencies {
@@ -19,6 +27,7 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.converter.gson)
     implementation(libs.play.services.location)
+    implementation(libs.play.integrity)
     implementation(libs.bundles.koin)
     testImplementation(libs.bundles.unit.test)
 }

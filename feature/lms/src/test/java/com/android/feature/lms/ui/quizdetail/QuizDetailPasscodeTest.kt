@@ -157,6 +157,25 @@ class QuizDetailPasscodeTest {
     }
 
     @Test
+    fun `a start refused for the device keeps the prompt and the code`() = runTest {
+        val refusal = "${LmsErrors.QUIZ_INTEGRITY_EMULATOR} (E-370041)"
+        repository.startAttemptAnswer = { Resource.Error(refusal, code = "E-370041") }
+        val vm = prompted()
+        val effects = record(vm.effect)
+
+        vm.onPasscodeChange("ABCDEF")
+        vm.submitPasscode()
+        advanceUntilIdle()
+
+        val state = vm.uiState.value
+        assertEquals(refusal, state.startError)
+        assertEquals("ABCDEF", state.passcode)
+        assertTrue(state.passcodePromptVisible)
+        assertFalse(state.isStarting)
+        assertTrue(effects.isEmpty())
+    }
+
+    @Test
     fun `the right code starts the attempt, closes the prompt and opens the taking screen`() = runTest {
         val vm = prompted()
         val effects = record(vm.effect)

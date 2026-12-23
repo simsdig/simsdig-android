@@ -10,6 +10,7 @@ import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.FAR_FUTURE
 import com.android.feature.lms.FakeLmsRepository
 import com.android.feature.lms.appSwitchResult
+import com.android.feature.lms.data.repository.LmsErrors
 import com.android.feature.lms.domain.model.QuizAttemptDetail
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.usecase.GetQuizAttemptUseCase
@@ -849,6 +850,23 @@ class QuizAttemptIntegrityTest {
         assertFalse(open.copy(status = QuizAttemptStatus.LOCKED).integrityActive)
     }
 
+    /** Nothing is pinned or counted until an attempt is really open (SG-735). */
+    @Test
+    fun `a start refused for the device shows why, locks nothing, and a retry asks again`() = quizTest {
+        val refusal = "${LmsErrors.QUIZ_INTEGRITY_DEVICE_UNTRUSTED} (E-370042)"
+        val vm = startedAnswering(Resource.Error(refusal, code = "E-370042"))
+
+        assertEquals(refusal, vm.uiState.value.error)
+        assertFalse(vm.uiState.value.integrityActive)
+
+        repository.startAttemptAnswer = { Resource.Success(strictAttempt()) }
+        vm.retry()
+        runCurrent()
+
+        assertNull(vm.uiState.value.error)
+        assertTrue(vm.uiState.value.integrityActive)
+    }
+
     // ---- harness ----
 
     private fun quizTest(body: suspend TestScope.() -> Unit) = tickingViewModelTest(built, body)
@@ -868,8 +886,11 @@ class QuizAttemptIntegrityTest {
     // A leave that counted nothing leaves the back-out's cost as the dialog showed it.
     private fun uncounted() = appSwitchResult(appSwitchCount = 0, remainingWarnings = 3)
 
-    private fun TestScope.startedWith(attempt: QuizAttemptDetail): QuizAttemptViewModel {
-        repository.startAttemptAnswer = { Resource.Success(attempt) }
+    private fun TestScope.startedWith(attempt: QuizAttemptDetail): QuizAttemptViewModel =
+        startedAnswering(Resource.Success(attempt))
+
+    private fun TestScope.startedAnswering(answer: Resource<QuizAttemptDetail>): QuizAttemptViewModel {
+        repository.startAttemptAnswer = { answer }
         return QuizAttemptViewModel(
             StartQuizAttemptUseCase(repository),
             GetQuizAttemptUseCase(repository),

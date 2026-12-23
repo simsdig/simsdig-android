@@ -95,12 +95,14 @@ data class QuizAttemptQuizDto(
 // [surface] is always sent: a strict quiz refuses a start without it (SG-245).
 // A null [passcode] is omitted by Gson, which is what a quiz without a code expects, and a null [deviceId]
 // likewise on a quiz that is not bound to one device (SG-731), and the position on one that does not require it (SG-733).
+// A null token is omitted too, on a quiz without `enforceIntegrity` or when none could be had (SG-735).
 data class QuizStartRequestDto(
     @SerializedName("surface") val surface: String = SURFACE_MOBILE,
     @SerializedName("passcode") val passcode: String? = null,
     @SerializedName("deviceId") val deviceId: String? = null,
     @SerializedName("latitude") val latitude: Double? = null,
     @SerializedName("longitude") val longitude: Double? = null,
+    @SerializedName("integrityToken") val integrityToken: String? = null,
 ) {
     companion object {
         const val SURFACE_MOBILE = "MOBILE"

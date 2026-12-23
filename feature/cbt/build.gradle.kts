@@ -4,14 +4,6 @@ plugins {
 
 android {
     namespace = "com.android.feature.cbt"
-
-    defaultConfig {
-        buildConfigField("long", "PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER", "0L")
-    }
-
-    buildFeatures {
-        buildConfig = true
-    }
 }
 
 dependencies {
@@ -29,7 +21,6 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.bundles.coil)
     implementation(libs.bundles.retrofit)
-    implementation(libs.play.integrity)
     implementation(libs.bundles.koin)
     testImplementation(libs.bundles.unit.test)
 }
