@@ -23,6 +23,7 @@ data class CourseDetailUiState(
     val isLoadingHeader: Boolean = false,
     val isRefreshing: Boolean = false,
     val course: CourseDetail? = null,
+    val headerError: String? = null,
     val selectedTab: CourseTab = CourseTab.OVERVIEW,
     val topics: TabData<Topic> = TabData(),
     val materials: TabData<Material> = TabData(),

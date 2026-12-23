@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -62,6 +64,7 @@ fun CourseDetailContent(
     onOpenAssignment: (String) -> Unit,
     onOpenQuiz: (String) -> Unit,
     onRefresh: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -98,8 +101,19 @@ fun CourseDetailContent(
     ) { padding ->
         val course = uiState.course
         if (course == null) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                LmsRowsShimmer()
+            PullToRefreshBox(
+                isRefreshing = uiState.isRefreshing,
+                onRefresh = onRefresh,
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
+                // Scrollable so pull-to-refresh still works when the content does not fill the viewport.
+                Box(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val error = uiState.headerError
+                    if (error != null) LmsErrorState(message = error, onRetry = onRetry) else LmsRowsShimmer()
+                }
             }
             return@Scaffold
         }

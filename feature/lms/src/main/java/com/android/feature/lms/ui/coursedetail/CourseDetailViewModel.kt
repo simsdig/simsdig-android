@@ -88,9 +88,9 @@ class CourseDetailViewModel(
         viewModelScope.launch {
             getCourseDetailUseCase(courseId).collect { resource ->
                 when (resource) {
-                    is Resource.Loading -> _uiState.update { it.copy(isLoadingHeader = it.course == null) }
-                    is Resource.Success -> _uiState.update { it.copy(isLoadingHeader = false, course = resource.data) }
-                    is Resource.Error -> _uiState.update { it.copy(isLoadingHeader = false) }
+                    is Resource.Loading -> _uiState.update { it.copy(isLoadingHeader = it.course == null, headerError = null) }
+                    is Resource.Success -> _uiState.update { it.copy(isLoadingHeader = false, course = resource.data, headerError = null) }
+                    is Resource.Error -> _uiState.update { it.copy(isLoadingHeader = false, headerError = resource.message) }
                     else -> Unit
                 }
             }

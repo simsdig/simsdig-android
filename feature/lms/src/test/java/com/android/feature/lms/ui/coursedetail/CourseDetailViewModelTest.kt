@@ -2,14 +2,18 @@ package com.android.feature.lms.ui.coursedetail
 
 import com.android.core.common.Resource
 import com.android.feature.lms.FakeLmsRepository
+import com.android.feature.lms.assignment
 import com.android.feature.lms.courseDetail
 import com.android.feature.lms.domain.usecase.GetCourseAssignmentsUseCase
 import com.android.feature.lms.domain.usecase.GetCourseDetailUseCase
 import com.android.feature.lms.domain.usecase.GetCourseMaterialsUseCase
 import com.android.feature.lms.domain.usecase.GetCourseQuizzesUseCase
 import com.android.feature.lms.domain.usecase.GetCourseTopicsUseCase
+import com.android.feature.lms.material
+import com.android.feature.lms.quiz
 import com.android.feature.lms.record
 import com.android.feature.lms.silenceAndroidLog
+import com.android.feature.lms.topic
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,6 +27,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -156,8 +161,9 @@ class CourseDetailViewModelTest {
         assertFalse(vm.uiState.value.materials.isLoading)
     }
 
+    /** Neither tab can be drawn without the class, so its error is the page's, even when the lists arrived. */
     @Test
-    fun `a header that failed leaves the lists to carry the screen`() = runTest {
+    fun `a header that failed on the first load says why`() = runTest {
         repository.courseDetailAnswer = { Resource.Error("Masalah koneksi internet") }
         val vm = viewModel()
 
@@ -165,8 +171,71 @@ class CourseDetailViewModelTest {
         advanceUntilIdle()
 
         assertFalse(vm.uiState.value.isLoadingHeader)
-        assertEquals(null, vm.uiState.value.course)
+        assertNull(vm.uiState.value.course)
+        assertEquals("Masalah koneksi internet", vm.uiState.value.headerError)
         assertEquals(listOf("material-1"), vm.uiState.value.materials.items.map { it.id })
+    }
+
+    @Test
+    fun `retry after a failed first load goes back to loading, then shows the class`() = runTest {
+        val vm = openedOffline()
+        reconnect()
+        repository.inFlight = CompletableDeferred()
+
+        vm.retry()
+        runCurrent()
+
+        assertTrue(vm.uiState.value.isLoadingHeader)
+        assertNull(vm.uiState.value.headerError)
+
+        repository.inFlight!!.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals("course-1", vm.uiState.value.course?.id)
+        assertEquals(listOf("material-1"), vm.uiState.value.materials.items.map { it.id })
+        assertNull(vm.uiState.value.headerError)
+        assertNull(vm.uiState.value.classworkError)
+    }
+
+    @Test
+    fun `a retry that fails too says so again`() = runTest {
+        val vm = openedOffline()
+        repository.courseDetailAnswer = { Resource.Error("Terjadi kesalahan server") }
+
+        vm.retry()
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isLoadingHeader)
+        assertEquals("Terjadi kesalahan server", vm.uiState.value.headerError)
+    }
+
+    @Test
+    fun `a pull-to-refresh after a failed first load shows the class`() = runTest {
+        val vm = openedOffline()
+        reconnect()
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals("course-1", vm.uiState.value.course?.id)
+        assertNull(vm.uiState.value.headerError)
+        assertFalse(vm.uiState.value.isRefreshing)
+    }
+
+    @Test
+    fun `a refresh that failed keeps the class and its classwork`() = runTest {
+        val vm = loaded()
+        val classwork = vm.uiState.value.classworkSections
+        disconnect()
+
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals("course-1", vm.uiState.value.course?.id)
+        assertTrue(classwork.isNotEmpty())
+        assertEquals(classwork, vm.uiState.value.classworkSections)
+        assertNull(vm.uiState.value.classworkError)
+        assertFalse(vm.uiState.value.isRefreshing)
     }
 
     @Test
@@ -241,6 +310,27 @@ class CourseDetailViewModelTest {
         GetCourseTopicsUseCase(repository),
         GetCourseQuizzesUseCase(repository),
     )
+
+    private fun disconnect() {
+        repository.courseDetailAnswer = { Resource.Error("Masalah koneksi internet") }
+        repository.topicsAnswer = { Resource.Error("Masalah koneksi internet") }
+        repository.materialsAnswer = { Resource.Error("Masalah koneksi internet") }
+        repository.assignmentsAnswer = { Resource.Error("Masalah koneksi internet") }
+        repository.quizzesAnswer = { Resource.Error("Masalah koneksi internet") }
+    }
+
+    private fun reconnect() {
+        repository.courseDetailAnswer = { Resource.Success(courseDetail()) }
+        repository.topicsAnswer = { Resource.Success(listOf(topic())) }
+        repository.materialsAnswer = { Resource.Success(listOf(material())) }
+        repository.assignmentsAnswer = { Resource.Success(listOf(assignment())) }
+        repository.quizzesAnswer = { Resource.Success(listOf(quiz())) }
+    }
+
+    private fun TestScope.openedOffline(): CourseDetailViewModel {
+        disconnect()
+        return loaded()
+    }
 
     private fun TestScope.loaded(): CourseDetailViewModel = viewModel().also {
         it.load("course-1")

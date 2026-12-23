@@ -63,6 +63,7 @@ fun CourseDetailScreen(
         onOpenAssignment = viewModel::openAssignment,
         onOpenQuiz = viewModel::openQuiz,
         onRefresh = viewModel::refresh,
+        onRetry = viewModel::retry,
         modifier = modifier,
     )
 }
