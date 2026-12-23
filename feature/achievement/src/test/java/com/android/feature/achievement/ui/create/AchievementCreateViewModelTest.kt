@@ -32,13 +32,18 @@ import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -88,7 +93,7 @@ class AchievementCreateViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel() = AchievementCreateViewModel(
+    private fun viewModel(uploadClient: OkHttpClient = OkHttpClient()) = AchievementCreateViewModel(
         createAchievementUseCase = CreateAchievementUseCase(repository),
         updateAchievementUseCase = UpdateAchievementUseCase(repository),
         getAchievementDetailUseCase = GetAchievementDetailUseCase(repository),
@@ -96,7 +101,7 @@ class AchievementCreateViewModelTest {
         getTeamMemberCandidatesUseCase = GetTeamMemberCandidatesUseCase(repository),
         createPresignedUrlUseCase = CreatePresignedUrlUseCase(uploadRepository),
         sessionRepository = session,
-        uploadOkHttpClient = OkHttpClient(),
+        uploadOkHttpClient = uploadClient,
         today = { today }
     )
 
@@ -677,9 +682,9 @@ class AchievementCreateViewModelTest {
     // ---- uploads that fail before any byte leaves ----
 
     /**
-     * The staged filename is written optimistically the moment a file is picked, so every failure
-     * has to take it back off. Leaving it would show a photo that is attached to nothing, and the
-     * submit that follows would be refused for a photo the reader can see on screen.
+     * A picked file reaches the form only once it is uploaded. Its name showing earlier would be a
+     * photo that is attached to nothing, and the submit that follows would be refused for a photo
+     * the reader can see on screen.
      */
     @Test
     fun `an upload that could not even be prepared leaves nothing staged`() = runTest {
@@ -722,6 +727,168 @@ class AchievementCreateViewModelTest {
             listOf(AchievementCreateEffect.ShowToast("Gagal mendapatkan URL unggah", true)),
             effects
         )
+    }
+
+    // ---- a replacement that fails leaves the file it would have replaced ----
+
+    /**
+     * Ganti Berkas with an upload that fails, then Simpan Perubahan. An emptied key would go out as
+     * the explicit null, which deletes a verifier's certificate and refuses a submitter's save.
+     */
+    private suspend fun TestScope.assertStoredCertificateStays(answer: Resource<Presigned>, refusal: String) {
+        coEvery { uploadRepository.createPresignedUrl(any()) } returns answer
+        repository.detail = Resource.Success(storedAchievement())
+        mapOf("submitter" to emptyArray(), "verifier" to arrayOf("verify:achievement")).forEach { (role, permissions) ->
+            grant(*permissions)
+            val vm = viewModel(storage())
+            val effects = recordEffects(vm.effect)
+            vm.start("ach-1")
+            advanceUntilIdle()
+
+            vm.pickAttachment(PickedFile.Read("baru.pdf", "application/pdf", ByteArray(8)))
+            awaitUpload(vm)
+
+            val form = vm.uiState.value.formState
+            assertEquals(role, "sertifikat.pdf", form.attachmentFileName)
+            assertEquals(role, "uploads/sertifikat.pdf", form.attachmentKey)
+            assertEquals(role, "https://cdn.test/sertifikat.pdf", form.attachmentUrl)
+            assertEquals(role, listOf(AchievementCreateEffect.ShowToast(refusal, true)), effects)
+
+            vm.submit()
+            advanceUntilIdle()
+
+            assertEquals(role, UpdateAchievement.AttachmentEdit.Unchanged, repository.updated.last().attachmentKey)
+        }
+        assertEquals(2, repository.updated.size)
+    }
+
+    @Test
+    fun `a certificate stays when its replacement could not be prepared`() = runTest {
+        assertStoredCertificateStays(Resource.Error("Masalah koneksi internet"), "Masalah koneksi internet")
+    }
+
+    @Test
+    fun `a certificate stays when its replacement got no upload url`() = runTest {
+        assertStoredCertificateStays(
+            Resource.Success(presigned("baru.pdf").copy(uploadUrl = null)),
+            "Gagal mendapatkan URL unggah"
+        )
+    }
+
+    @Test
+    fun `a certificate stays when its replacement got no key to save`() = runTest {
+        assertStoredCertificateStays(
+            Resource.Success(presigned("baru.pdf").copy(key = null)),
+            "Gagal mendapatkan URL unggah"
+        )
+    }
+
+    @Test
+    fun `a certificate stays when storage refuses its replacement`() = runTest {
+        assertStoredCertificateStays(
+            Resource.Success(presigned("baru.pdf").copy(uploadUrl = REFUSED_UPLOAD_URL)),
+            "Gagal mengunggah berkas ke server"
+        )
+    }
+
+    @Test
+    fun `a replaced certificate is saved under its new key`() = runTest {
+        coEvery { uploadRepository.createPresignedUrl(any()) } returns Resource.Success(presigned("baru.pdf"))
+        repository.detail = Resource.Success(storedAchievement())
+        val vm = viewModel(storage())
+        vm.start("ach-1")
+        advanceUntilIdle()
+
+        vm.pickAttachment(PickedFile.Read("baru.pdf", "application/pdf", ByteArray(8)))
+        awaitUpload(vm)
+        vm.submit()
+        advanceUntilIdle()
+
+        val form = vm.uiState.value.formState
+        assertEquals("baru.pdf", form.attachmentFileName)
+        assertEquals("https://preview.test/baru.pdf", form.attachmentUrl)
+        assertEquals(
+            UpdateAchievement.AttachmentEdit.Set("uploads/baru.pdf"),
+            repository.updated.single().attachmentKey
+        )
+    }
+
+    @Test
+    fun `a second replacement that fails keeps the first one`() = runTest {
+        coEvery { uploadRepository.createPresignedUrl(any()) } returnsMany listOf(
+            Resource.Success(presigned("baru.pdf")),
+            Resource.Error("Masalah koneksi internet")
+        )
+        repository.detail = Resource.Success(storedAchievement())
+        val vm = viewModel(storage())
+        vm.start("ach-1")
+        advanceUntilIdle()
+
+        vm.pickAttachment(PickedFile.Read("baru.pdf", "application/pdf", ByteArray(8)))
+        awaitUpload(vm)
+        vm.pickAttachment(PickedFile.Read("kedua.pdf", "application/pdf", ByteArray(8)))
+        awaitUpload(vm)
+
+        val form = vm.uiState.value.formState
+        assertEquals("baru.pdf", form.attachmentFileName)
+        assertEquals("uploads/baru.pdf", form.attachmentKey)
+        assertEquals("https://preview.test/baru.pdf", form.attachmentUrl)
+
+        vm.submit()
+        advanceUntilIdle()
+
+        assertEquals(
+            UpdateAchievement.AttachmentEdit.Set("uploads/baru.pdf"),
+            repository.updated.single().attachmentKey
+        )
+    }
+
+    @Test
+    fun `a photo stays when its replacement fails`() = runTest {
+        coEvery { uploadRepository.createPresignedUrl(any()) } returns
+            Resource.Success(presigned("baru.jpg").copy(uploadUrl = REFUSED_UPLOAD_URL))
+        repository.detail = Resource.Success(storedAchievement())
+        val vm = viewModel(storage())
+        val effects = recordEffects(vm.effect)
+        vm.start("ach-1")
+        advanceUntilIdle()
+
+        vm.pickPhoto(PickedFile.Read("baru.jpg", "image/jpeg", ByteArray(8)))
+        awaitUpload(vm)
+
+        val form = vm.uiState.value.formState
+        assertEquals("foto.jpg", form.photoFileName)
+        assertEquals("uploads/foto.jpg", form.photoKey)
+        assertEquals("https://cdn.test/foto.jpg", form.photoUrl)
+        assertEquals(
+            listOf(AchievementCreateEffect.ShowToast("Gagal mengunggah berkas ke server", true)),
+            effects
+        )
+    }
+
+    private fun presigned(fileName: String) = Presigned(
+        success = true,
+        uploadUrl = "https://storage.test/$fileName",
+        previewUrl = "https://preview.test/$fileName",
+        key = "uploads/$fileName"
+    )
+
+    /** Takes every file except one sent to [REFUSED_UPLOAD_URL]. */
+    private fun storage() = OkHttpClient.Builder().addInterceptor { chain ->
+        val refused = chain.request().url.toString() == REFUSED_UPLOAD_URL
+        Response.Builder()
+            .request(chain.request())
+            .protocol(Protocol.HTTP_1_1)
+            .code(if (refused) 403 else 200)
+            .message(if (refused) "Forbidden" else "OK")
+            .body("".toResponseBody())
+            .build()
+    }.build()
+
+    /** The upload runs on the real IO dispatcher, which advanceUntilIdle does not wait for. */
+    private suspend fun TestScope.awaitUpload(vm: AchievementCreateViewModel) {
+        vm.uiState.first { !it.isUploadingPhoto && !it.isUploadingAttachment }
+        advanceUntilIdle()
     }
 
     // ---- start() and submit() are both re-entrant ----
@@ -943,5 +1110,9 @@ class AchievementCreateViewModelTest {
 
         assertEquals(listOf(AchievementCreateEffect.ShowToast("Ukuran file terlalu besar. Maksimal 5MB.", true)), effects)
         coVerify(exactly = 0) { uploadRepository.createPresignedUrl(any()) }
+    }
+
+    private companion object {
+        const val REFUSED_UPLOAD_URL = "https://storage.test/refused"
     }
 }

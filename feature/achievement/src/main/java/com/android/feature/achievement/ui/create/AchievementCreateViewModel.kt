@@ -207,12 +207,7 @@ class AchievementCreateViewModel(
         }
         val file = picked as PickedFile.Read
         val fileName = file.name ?: "foto"
-        _uiState.update {
-            it.copy(
-                isUploadingPhoto = true,
-                formState = it.formState.copy(photoFileName = fileName)
-            )
-        }
+        _uiState.update { it.copy(isUploadingPhoto = true) }
         uploadFile(file.bytes, fileName, file.mimeType.orEmpty(), isPhoto = true)
     }
 
@@ -237,12 +232,7 @@ class AchievementCreateViewModel(
         }
         val file = picked as PickedFile.Read
         val fileName = file.name ?: "lampiran"
-        _uiState.update {
-            it.copy(
-                isUploadingAttachment = true,
-                formState = it.formState.copy(attachmentFileName = fileName)
-            )
-        }
+        _uiState.update { it.copy(isUploadingAttachment = true) }
         uploadFile(file.bytes, fileName, file.mimeType.orEmpty(), isPhoto = false)
     }
 
@@ -405,20 +395,28 @@ class AchievementCreateViewModel(
                         val uploadUrl = resource.data?.uploadUrl
                         val previewUrl = resource.data?.previewUrl
                         val key = resource.data?.key
-                        if (uploadUrl != null) {
+                        if (uploadUrl != null && key != null) {
                             val ok = uploadFileToUrl(uploadUrl, file, mimeType)
                             if (ok) {
                                 _uiState.update {
                                     if (isPhoto) {
                                         it.copy(
                                             isUploadingPhoto = false,
-                                            formState = it.formState.copy(photoKey = key, photoUrl = previewUrl),
+                                            formState = it.formState.copy(
+                                                photoFileName = fileName,
+                                                photoKey = key,
+                                                photoUrl = previewUrl
+                                            ),
                                             formErrors = it.formErrors.copy(photo = null)
                                         )
                                     } else {
                                         it.copy(
                                             isUploadingAttachment = false,
-                                            formState = it.formState.copy(attachmentKey = key, attachmentUrl = previewUrl),
+                                            formState = it.formState.copy(
+                                                attachmentFileName = fileName,
+                                                attachmentKey = key,
+                                                attachmentUrl = previewUrl
+                                            ),
                                             formErrors = it.formErrors.copy(attachment = null)
                                         )
                                     }
@@ -458,19 +456,11 @@ class AchievementCreateViewModel(
         }
     }
 
+    // The form keeps the file it had: a certificate key emptied here would be saved as its removal.
     private fun handleUploadError(message: String, isPhoto: Boolean) {
         _uiState.update {
-            if (isPhoto) {
-                it.copy(
-                    isUploadingPhoto = false,
-                    formState = it.formState.copy(photoFileName = "", photoKey = null, photoUrl = null)
-                )
-            } else {
-                it.copy(
-                    isUploadingAttachment = false,
-                    formState = it.formState.copy(attachmentFileName = "", attachmentKey = null, attachmentUrl = null)
-                )
-            }
+            if (isPhoto) it.copy(isUploadingPhoto = false)
+            else it.copy(isUploadingAttachment = false)
         }
         sendEffect(AchievementCreateEffect.ShowToast(message, true))
     }
