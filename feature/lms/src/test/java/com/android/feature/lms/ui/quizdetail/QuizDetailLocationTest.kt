@@ -55,7 +55,7 @@ class QuizDetailLocationTest {
         Dispatchers.setMain(dispatcher)
         silenceAndroidLog()
         repository.quizAttemptsAnswer = { Resource.Success(emptyList()) }
-        coEvery { locationService.getStartLocation() } returns AssessmentLocation(-0.5, 117.1)
+        coEvery { locationService.getStartLocation(any()) } returns AssessmentLocation(-0.5, 117.1)
     }
 
     @After
@@ -64,7 +64,7 @@ class QuizDetailLocationTest {
     @Test
     fun `mulai opens once a fix is in, and not before`() = runTest {
         val fix = CompletableDeferred<AssessmentLocation?>()
-        coEvery { locationService.getStartLocation() } coAnswers { fix.await() }
+        coEvery { locationService.getStartLocation(any()) } coAnswers { fix.await() }
         val vm = loaded()
         val effects = record(vm.effect)
 
@@ -94,7 +94,7 @@ class QuizDetailLocationTest {
             advanceUntilIdle()
             assertTrue(effects.isEmpty())
         }
-        coVerify(exactly = 0) { locationService.getStartLocation() }
+        coVerify(exactly = 0) { locationService.getStartLocation(any()) }
     }
 
     @Test
@@ -113,12 +113,12 @@ class QuizDetailLocationTest {
 
     @Test
     fun `a fix that does not come can be tried again`() = runTest {
-        coEvery { locationService.getStartLocation() } returns null
+        coEvery { locationService.getStartLocation(any()) } returns null
         val vm = loaded()
         assertEquals(LocationFix.FAILED, vm.uiState.value.locationFix)
         assertFalse(vm.uiState.value.startEnabled)
 
-        coEvery { locationService.getStartLocation() } returns AssessmentLocation(-0.5, 117.1)
+        coEvery { locationService.getStartLocation(any()) } returns AssessmentLocation(-0.5, 117.1)
         vm.retryLocation()
         advanceUntilIdle()
 
@@ -132,7 +132,7 @@ class QuizDetailLocationTest {
         assertFalse(vm.uiState.value.asksLocation)
         assertNull(vm.uiState.value.locationBlock)
         assertTrue(vm.uiState.value.startEnabled)
-        coVerify(exactly = 0) { locationService.getStartLocation() }
+        coVerify(exactly = 0) { locationService.getStartLocation(any()) }
     }
 
     @Test
@@ -142,7 +142,7 @@ class QuizDetailLocationTest {
         repository.quizAttemptsAnswer = { Resource.Success(listOf(quizAttemptSummary())) }
         assertFalse(loaded(quiz = quiz(requireLocation = true, maxAttempts = 1)).uiState.value.asksLocation)
 
-        coVerify(exactly = 0) { locationService.getStartLocation() }
+        coVerify(exactly = 0) { locationService.getStartLocation(any()) }
     }
 
     @Test
@@ -194,6 +194,116 @@ class QuizDetailLocationTest {
         assertTrue(vm.uiState.value.asksLocation)
     }
 
+    // ---- a fake position on a strict quiz (SG-751) ----
+
+    @Test
+    fun `a fake position keeps mulai shut until coba lagi reads a real one`() = runTest {
+        coEvery { locationService.getStartLocation(any()) } returns FAKE_POSITION
+        val vm = loaded(quiz = strictQuiz())
+        val effects = record(vm.effect)
+
+        assertEquals(LocationFix.FAKE, vm.uiState.value.locationFix)
+        assertFalse(vm.uiState.value.startEnabled)
+        vm.startOrResume()
+        advanceUntilIdle()
+        assertTrue(effects.isEmpty())
+        coVerify { locationService.getStartLocation(true) }
+
+        coEvery { locationService.getStartLocation(any()) } returns AssessmentLocation(-0.5, 117.1)
+        vm.retryLocation()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.startEnabled)
+    }
+
+    @Test
+    fun `without strict mode a fake position opens mulai`() = runTest {
+        coEvery { locationService.getStartLocation(any()) } returns FAKE_POSITION
+        val vm = loaded()
+
+        assertEquals(LocationFix.FOUND, vm.uiState.value.locationFix)
+        assertTrue(vm.uiState.value.startEnabled)
+        coVerify { locationService.getStartLocation(false) }
+    }
+
+    @Test
+    fun `strict mode turned on meanwhile checks the position again`() = runTest {
+        coEvery { locationService.getStartLocation(any()) } returns FAKE_POSITION
+        val vm = loaded()
+
+        repository.quizDetailAnswer = { Resource.Success(strictQuiz()) }
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals(LocationFix.FAKE, vm.uiState.value.locationFix)
+        assertFalse(vm.uiState.value.startEnabled)
+    }
+
+    @Test
+    fun `coming back to the page checks the position of a strict quiz again`() = runTest {
+        val vm = loaded(quiz = strictQuiz())
+        assertTrue(vm.uiState.value.startEnabled)
+
+        coEvery { locationService.getStartLocation(any()) } returns FAKE_POSITION
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals(LocationFix.FAKE, vm.uiState.value.locationFix)
+    }
+
+    @Test
+    fun `a start refused for a fake position keeps the code and shuts mulai behind the dialog`() = runTest {
+        val vm = loaded(quiz = strictQuiz(requiresPasscode = true))
+        vm.startOrResume()
+        vm.onPasscodeChange("ABCDEF")
+        repository.startAttemptAnswer = { Resource.Error(LmsErrors.FAKE_LOCATION) }
+
+        vm.submitPasscode()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.passcodePromptVisible)
+        assertEquals("ABCDEF", vm.uiState.value.passcode)
+        assertEquals(LmsErrors.FAKE_LOCATION, vm.uiState.value.startError)
+        assertEquals(LocationFix.FAKE, vm.uiState.value.locationFix)
+        assertFalse(vm.uiState.value.startEnabled)
+    }
+
+    @Test
+    fun `a start refused for strict mode turned on meanwhile reads the quiz again and shuts mulai`() = runTest {
+        coEvery { locationService.getStartLocation(any()) } returns FAKE_POSITION
+        val vm = loaded(quiz = quiz(requireLocation = true, requiresPasscode = true))
+        assertEquals(LocationFix.FOUND, vm.uiState.value.locationFix)
+        vm.startOrResume()
+        vm.onPasscodeChange("ABCDEF")
+        repository.quizDetailAnswer = { Resource.Success(strictQuiz(requiresPasscode = true)) }
+        repository.startAttemptAnswer = { Resource.Error(LmsErrors.FAKE_LOCATION) }
+
+        vm.submitPasscode()
+        advanceUntilIdle()
+
+        assertEquals(LmsErrors.FAKE_LOCATION, vm.uiState.value.startError)
+        assertEquals(LocationFix.FAKE, vm.uiState.value.locationFix)
+        assertFalse(vm.uiState.value.startEnabled)
+    }
+
+    @Test
+    fun `a live attempt on a strict quiz continues with a fake position`() = runTest {
+        coEvery { locationService.getStartLocation(any()) } returns FAKE_POSITION
+        repository.quizAttemptsAnswer = {
+            Resource.Success(listOf(quizAttemptSummary(id = "attempt-9", status = QuizAttemptStatus.IN_PROGRESS)))
+        }
+        val vm = loaded(quiz = strictQuiz())
+        val effects = record(vm.effect)
+
+        vm.openAttempt("attempt-9")
+        advanceUntilIdle()
+
+        assertEquals(listOf(QuizDetailEffect.NavigateToTaking("quiz-1")), effects)
+    }
+
+    private fun strictQuiz(requiresPasscode: Boolean = false) =
+        quiz(requireLocation = true, enforceIntegrity = true, requiresPasscode = requiresPasscode)
+
     private fun TestScope.loaded(
         quiz: Quiz = quiz(requireLocation = true),
         access: LocationAccess = LocationAccess.READY,
@@ -214,5 +324,9 @@ class QuizDetailLocationTest {
             it.load("quiz-1")
             advanceUntilIdle()
         }
+    }
+
+    private companion object {
+        val FAKE_POSITION = AssessmentLocation(-0.5, 117.1, isMock = true)
     }
 }

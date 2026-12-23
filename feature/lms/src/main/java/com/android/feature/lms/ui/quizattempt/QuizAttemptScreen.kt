@@ -106,6 +106,7 @@ fun QuizAttemptScreen(
             onToggleFlag = viewModel::toggleFlag,
             onSubmit = viewModel::submit,
             onRetry = viewModel::retry,
+            onRetryLocation = viewModel::retryLocation,
             locationAccess = locationAccess.value,
             onGrantLocationPermission = requestLocationPermission,
         )

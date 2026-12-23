@@ -16,6 +16,9 @@ data class QuizAttemptUiState(
     val isUnavailable: Boolean = false,
     // The start was held back or refused for want of a position (SG-733): the screen asks for one.
     val needsLocation: Boolean = false,
+    // Why answering is blocked, null when it is not (SG-751).
+    val locationBlock: String? = null,
+    val isCheckingLocation: Boolean = false,
     val attemptId: String = "",
     val quiz: QuizAttemptQuizRef? = null,
     val status: QuizAttemptStatus? = null,
@@ -51,7 +54,9 @@ data class QuizAttemptUiState(
             status == QuizAttemptStatus.IN_PROGRESS &&
             !isLoading &&
             error == null &&
-            !isSubmitting
+            !isSubmitting &&
+            // Turning a fake location app off means leaving this one, which must not cost a warning.
+            locationBlock == null
 
     val backOutCost: BackOutCost
         get() = BackOutCost.of(integrityActive, quiz?.appSwitchLimit ?: 0, appSwitchCount)

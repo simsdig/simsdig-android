@@ -5,6 +5,7 @@ import android.content.Context
 import android.location.Location
 import android.os.SystemClock
 import androidx.core.location.LocationCompat
+import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -25,22 +26,37 @@ class LocationService(private val context: Context) {
      * The position a location-required start must carry (SG-502). Any current position satisfies Core, so a
      * recent one the phone already holds goes first, then a GPS fix, then the network one for a classroom
      * where GPS does not come in. An old last-known position is never sent: it may be somewhere else.
-     * The reports of a running quiz take it the same way (SG-733).
+     * The reports of a running quiz take it the same way (SG-733). With [refreshMock], a fake position is read
+     * again, because a cached one outlives the app that made it (SG-751).
      */
-    suspend fun getStartLocation(): AssessmentLocation? {
+    suspend fun getStartLocation(refreshMock: Boolean = false): AssessmentLocation? {
         if (!context.hasLocationPermission()) return null
-        return recentLastKnownFix()
+        val location = recentLastKnownFix()
             ?: currentFix(Priority.PRIORITY_HIGH_ACCURACY, START_PRECISE_TIMEOUT_MS)
             ?: currentFix(Priority.PRIORITY_BALANCED_POWER_ACCURACY, START_COARSE_TIMEOUT_MS)
+        if (!refreshMock || location?.isMock != true) return location
+        // With no fresh fix the fake one still counts as fake.
+        return currentFix(Priority.PRIORITY_HIGH_ACCURACY, START_PRECISE_TIMEOUT_MS, acceptCached = false)
+            ?: currentFix(Priority.PRIORITY_BALANCED_POWER_ACCURACY, START_COARSE_TIMEOUT_MS, acceptCached = false)
+            ?: location
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun currentFix(priority: Int, timeoutMs: Long): AssessmentLocation? = withTimeoutOrNull(timeoutMs) {
+    private suspend fun currentFix(
+        priority: Int,
+        timeoutMs: Long,
+        acceptCached: Boolean = true,
+    ): AssessmentLocation? = withTimeoutOrNull(timeoutMs) {
         suspendCancellableCoroutine { continuation ->
             val cancellationToken = CancellationTokenSource()
             continuation.invokeOnCancellation { cancellationToken.cancel() }
 
-            fusedLocationClient.getCurrentLocation(priority, cancellationToken.token)
+            val request = CurrentLocationRequest.Builder()
+                .setPriority(priority)
+                .apply { if (!acceptCached) setMaxUpdateAgeMillis(0) }
+                .build()
+
+            fusedLocationClient.getCurrentLocation(request, cancellationToken.token)
                 .addOnSuccessListener { location -> continuation.resume(location?.toAssessmentLocation()) }
                 .addOnFailureListener { if (continuation.isActive) continuation.resume(null) }
         }

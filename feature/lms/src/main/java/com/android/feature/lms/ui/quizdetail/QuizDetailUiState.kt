@@ -145,7 +145,7 @@ data class QuizDetailUiState(
 }
 
 /** The position a location-required quiz waits for before "Mulai". */
-enum class LocationFix { NONE, SEARCHING, FOUND, FAILED }
+enum class LocationFix { NONE, SEARCHING, FOUND, FAILED, FAKE }
 
 sealed interface QuizDetailEffect {
     data class NavigateToTaking(val quizId: String) : QuizDetailEffect
