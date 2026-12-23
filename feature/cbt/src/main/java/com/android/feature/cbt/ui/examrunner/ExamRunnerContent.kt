@@ -69,6 +69,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -107,6 +110,7 @@ fun ExamRunnerContent(
     onPrevious: () -> Unit,
     onNext: () -> Unit,
     onFinish: () -> Unit,
+    onRetryHandIn: () -> Unit,
     onResponseChange: (questionId: String, AnswerResponse) -> Unit,
     onOpenDeveloperOptions: () -> Unit,
     modifier: Modifier = Modifier,
@@ -184,6 +188,7 @@ fun ExamRunnerContent(
         ) { innerPadding ->
             val question = uiState.currentQuestion
             Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+                if (uiState.isHandInPending) HandInPanel(uiState = uiState, onRetry = onRetryHandIn)
                 when {
                     uiState.isLoading -> Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(color = Primary)
@@ -255,6 +260,52 @@ fun ExamRunnerContent(
                 onFinish()
             },
         )
+    }
+}
+
+/** Stays above the question, so scrolling never hides that the exam is not handed in yet (SG-770). */
+@Composable
+private fun HandInPanel(uiState: ExamRunnerUiState, onRetry: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Error.copy(alpha = 0.10f))
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (uiState.isSubmitting) {
+                CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Error, strokeWidth = 2.dp)
+            } else {
+                Icon(
+                    imageVector = Icons.Filled.ErrorOutline,
+                    contentDescription = null,
+                    tint = Error,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                Text(
+                    text = uiState.handInTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Error,
+                )
+                Text(text = uiState.handInMessage, style = MaterialTheme.typography.bodySmall, color = TextPrimaryLight)
+            }
+        }
+        if (uiState.submitError != null) {
+            Button(
+                onClick = onRetry,
+                enabled = !uiState.isSubmitting,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Primary),
+            ) {
+                Text(text = "Coba lagi", fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
 }
 
@@ -513,7 +564,7 @@ private fun RunnerBody(
             .padding(horizontal = Dimens.CONTENT_HORIZONTAL_PADDING, vertical = Dimens.CONTENT_VERTICAL_PADDING),
         verticalArrangement = Arrangement.spacedBy(Dimens.SECTION_SPACING),
     ) {
-        if (uiState.isLocked && !uiState.isSubmitting) {
+        if (uiState.isLocked && !uiState.isSubmitting && !uiState.isHandInPending) {
             val integrityBlockMessage = uiState.integrityBlockMessage
             val (lockIcon, lockColor, lockMessage) = when {
                 uiState.isAppSwitchLocked -> Triple(

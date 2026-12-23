@@ -133,6 +133,7 @@ fun ExamRunnerScreen(
                 when (effect) {
                     is ExamRunnerEffect.NavigateToResult -> {
                         showFinishConfirm = false
+                        showExitConfirm = false
                         navController.navigate(CbtRoutes.examResult(effect.examId, effect.attemptId, effect.locked)) {
                             popExamSitting(navController)
                         }
@@ -140,6 +141,7 @@ fun ExamRunnerScreen(
 
                     is ExamRunnerEffect.NavigateToProof -> {
                         showFinishConfirm = false
+                        showExitConfirm = false
                         navController.navigate(CbtRoutes.examProof(effect.examId, effect.attemptId)) {
                             popExamSitting(navController)
                         }
@@ -147,6 +149,7 @@ fun ExamRunnerScreen(
 
                     is ExamRunnerEffect.AttemptUnreachable -> {
                         showFinishConfirm = false
+                        showExitConfirm = false
                         ToastManager.showToast(
                             message = effect.message,
                             type = ToastType.WARNING,
@@ -205,10 +208,10 @@ fun ExamRunnerScreen(
             }
         }
 
-        val guardExit = uiState.isLive
+        val guardExit = uiState.isLive || uiState.isHandInPending
         BackHandler(enabled = guardExit) { showExitConfirm = true }
-        // Popping would cancel the submit in flight.
-        BackHandler(enabled = uiState.isSubmitting) {}
+        // Popping would cancel the submit in flight. Once the time is up it may take minutes, so the student is asked.
+        BackHandler(enabled = uiState.isSubmitting && !uiState.isHandInPending) {}
 
         // Stays up while a strict back-out is being reported (SG-273).
         if (showExitConfirm || uiState.isLeaving) {
@@ -219,10 +222,15 @@ fun ExamRunnerScreen(
                 title = { DialogTitle("Keluar dari ujian?") },
                 text = {
                     DialogBody(
-                        uiState.leaveDialogCost.dialogText(
-                            noun = "ujian",
-                            freeText = "Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.",
-                        ),
+                        if (uiState.isHandInPending) {
+                            "Ujian belum terkumpul. Kalau keluar sekarang, aplikasi berhenti mencoba dan jawaban " +
+                                "yang belum terkirim bisa hilang."
+                        } else {
+                            uiState.leaveDialogCost.dialogText(
+                                noun = "ujian",
+                                freeText = "Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.",
+                            )
+                        },
                     )
                 },
                 confirmButton = {
@@ -252,7 +260,7 @@ fun ExamRunnerScreen(
             )
         }
 
-        if (showFinishConfirm) {
+        if (showFinishConfirm && !uiState.isTimeUp) {
             val unanswered = uiState.unansweredCount
             AlertDialog(
                 onDismissRequest = { if (!uiState.isSubmitting) showFinishConfirm = false },
@@ -321,7 +329,9 @@ fun ExamRunnerScreen(
                 onJumpToQuestion = viewModel::goToQuestion,
                 onPrevious = viewModel::previousQuestion,
                 onNext = viewModel::nextQuestion,
-                onFinish = { showFinishConfirm = true },
+                // Nothing is left to confirm once the time is up.
+                onFinish = { if (uiState.isTimeUp) viewModel.submit() else showFinishConfirm = true },
+                onRetryHandIn = viewModel::submit,
                 onResponseChange = viewModel::selectAnswer,
                 onRequestPin = viewModel::requestPin,
                 onContinueWithoutPin = viewModel::continueWithoutPin,

@@ -30,6 +30,7 @@ data class ExamRunnerUiState(
     val autosaveBlocked: Boolean = false,
     val isSubmitting: Boolean = false,
     val submitError: String? = null,
+    val isHandInSlow: Boolean = false,
     val isSubmitted: Boolean = false,
     val appSwitchCount: Int = 0,
     val isAppSwitchLocked: Boolean = false,
@@ -61,6 +62,16 @@ data class ExamRunnerUiState(
     val isLive: Boolean get() = !isLoading && error == null && !isLocked
     /** Over for good, unlike a block, a reload or a submit that may still fail. */
     val isOver: Boolean get() = isSubmitted || isReadOnly || isAppSwitchLocked || attemptUnreachable
+    /** The time is up and the server has not confirmed the hand-in, which is retried until it has (SG-770). */
+    val isHandInPending: Boolean get() = isTimeUp && !isOver
+    val handInTitle: String
+        get() = if (submitError == null && !isHandInSlow) "Waktu ujian habis" else "Ujian belum terkumpul"
+    val handInMessage: String
+        get() = when {
+            submitError != null -> "$submitError\nAplikasi mencoba lagi otomatis. Jangan tutup halaman ini."
+            isHandInSlow -> "Koneksi internet lambat atau terputus. Aplikasi masih mencoba."
+            else -> "Mengumpulkan jawaban…"
+        }
     /** Questions stay covered until the app is pinned (SG-479); a device that cannot pin may be waived through. */
     val needsPin: Boolean get() = integrityActive && lockTier == ExamLockTier.NONE && !pinWaived
     val canWaivePin: Boolean get() = !pinEverHeld && pinAttempts >= PIN_ATTEMPTS_BEFORE_WAIVER
