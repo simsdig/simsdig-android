@@ -13,10 +13,8 @@ data class StudentCardEligibilityDto(
 
     @SerializedName("eligible") val eligible: Boolean?,
 
-    @SerializedName("missingFields") val missingFields: List<MissingFieldDto>?,
-)
+    /** Counts the profile photo too. */
+    @SerializedName("missingCount") val missingCount: Int?,
 
-data class MissingFieldDto(
-    @SerializedName("field") val field: String?,
-    @SerializedName("label") val label: String?,
+    @SerializedName("photoMissing") val photoMissing: Boolean?,
 )

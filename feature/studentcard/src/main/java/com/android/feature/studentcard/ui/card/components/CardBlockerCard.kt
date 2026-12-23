@@ -26,13 +26,12 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.core.designsystem.theme.Warning
-import com.android.feature.studentcard.domain.model.CardBlocker
+import com.android.core.designsystem.theme.WarningText
 
 @Composable
 fun CardBlockerCard(
     title: String,
-    blockers: List<CardBlocker>,
+    blockers: List<String>,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -50,7 +49,7 @@ fun CardBlockerCard(
             Icon(
                 imageVector = Icons.Default.ErrorOutline,
                 contentDescription = null,
-                tint = Warning,
+                tint = WarningText,
                 modifier = Modifier.size(20.dp),
             )
             Text(
@@ -70,7 +69,7 @@ fun CardBlockerCard(
 }
 
 @Composable
-private fun BlockerRow(blocker: CardBlocker) {
+private fun BlockerRow(label: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -83,7 +82,7 @@ private fun BlockerRow(blocker: CardBlocker) {
             modifier = Modifier.size(18.dp),
         )
         Text(
-            text = blocker.label,
+            text = label,
             fontSize = 14.sp,
             fontFamily = CustomFontFamily,
             color = TextPrimaryLight,

@@ -1,6 +1,5 @@
 package com.android.feature.studentcard.data.mapper
 
-import com.android.feature.studentcard.data.remote.dto.MissingFieldDto
 import com.android.feature.studentcard.data.remote.dto.StudentCardEligibilityDto
 import com.android.feature.studentcard.domain.model.StudentCardStatus
 import org.junit.Assert.assertEquals
@@ -10,54 +9,54 @@ import org.junit.Test
 
 class StudentCardMappersTest {
 
+    private fun dto(
+        status: String?,
+        eligible: Boolean?,
+        missingCount: Int? = null,
+        photoMissing: Boolean? = null,
+    ) = StudentCardEligibilityDto(status, eligible, missingCount, photoMissing)
+
     @Test
-    fun `a ready card maps to an eligible state with no blockers`() {
-        val mapped = StudentCardEligibilityDto(status = "Siap", eligible = true, missingFields = emptyList()).toDomain()
+    fun `a ready card maps to an eligible state with nothing missing`() {
+        val mapped = dto("READY", eligible = true, missingCount = 0, photoMissing = false).toDomain()
 
         assertEquals(StudentCardStatus.READY, mapped.status)
         assertTrue(mapped.eligible)
-        assertTrue(mapped.blockers.isEmpty())
+        assertEquals(0, mapped.missingFieldCount)
+        assertFalse(mapped.photoMissing)
     }
 
     @Test
-    fun `missing fields are kept verbatim and in the servers order`() {
-        val mapped = StudentCardEligibilityDto(
-            status = "Belum lengkap",
-            eligible = false,
-            missingFields = listOf(
-                MissingFieldDto(field = "profile.nik", label = "NIK"),
-                MissingFieldDto(field = "profile.birthPlace", label = "Tempat Lahir"),
-            ),
-        ).toDomain()
+    fun `a former student with a complete profile is still eligible`() {
+        val mapped = dto("EXPIRED", eligible = true, missingCount = 0, photoMissing = false).toDomain()
+
+        assertEquals(StudentCardStatus.FORMER_STUDENT, mapped.status)
+        assertTrue(mapped.eligible)
+    }
+
+    @Test
+    fun `the photo is taken out of the servers count`() {
+        val mapped = dto("INCOMPLETE", eligible = false, missingCount = 35, photoMissing = true).toDomain()
 
         assertFalse(mapped.eligible)
-        assertEquals(listOf("NIK", "Tempat Lahir"), mapped.blockers.map { it.label })
+        assertEquals(34, mapped.missingFieldCount)
+        assertTrue(mapped.photoMissing)
     }
 
     @Test
-    fun `every missing profile field is one the student can go and fill in`() {
-        val mapped = StudentCardEligibilityDto(
-            status = "Belum lengkap",
-            eligible = false,
-            missingFields = listOf(MissingFieldDto(field = "profile.nik", label = "NIK")),
-        ).toDomain()
+    fun `with a photo the servers count is the number of fields`() {
+        val mapped = dto("INCOMPLETE", eligible = false, missingCount = 2, photoMissing = false).toDomain()
 
-        assertTrue(mapped.blockers.all { it.fixable })
+        assertEquals(2, mapped.missingFieldCount)
+        assertFalse(mapped.photoMissing)
     }
 
     @Test
-    fun `a row with no label is dropped rather than rendered as an empty line`() {
-        val mapped = StudentCardEligibilityDto(
-            status = "Belum lengkap",
-            eligible = false,
-            missingFields = listOf(
-                MissingFieldDto(field = "profile.nik", label = null),
-                MissingFieldDto(field = "profile.hobby", label = "   "),
-                MissingFieldDto(field = "profile.dream", label = "Cita-cita"),
-            ),
-        ).toDomain()
+    fun `a missing photo without a count never makes the number negative`() {
+        val mapped = dto("INCOMPLETE", eligible = false, photoMissing = true).toDomain()
 
-        assertEquals(listOf("Cita-cita"), mapped.blockers.map { it.label })
+        assertEquals(0, mapped.missingFieldCount)
+        assertTrue(mapped.photoMissing)
     }
 
     @Test
@@ -65,37 +64,29 @@ class StudentCardMappersTest {
         val mapped = (null as StudentCardEligibilityDto?).toDomain()
 
         assertEquals(StudentCardStatus.UNKNOWN, mapped.status)
-        assertTrue(mapped.blockers.isEmpty())
+        assertEquals(0, mapped.missingFieldCount)
+        assertFalse(mapped.photoMissing)
     }
 
     @Test
     fun `a status this build cannot read is given the benefit of the doubt`() {
-        // No verdict and no blockers: the PDF request is the real gate, so the screen tries it
+        // No verdict and nothing missing: the PDF request is the real gate, so the screen tries it
         // rather than declaring the student cardless over a word it has not been taught.
-        val mapped = StudentCardEligibilityDto(
-            status = "Menunggu Verifikasi",
-            eligible = null,
-            missingFields = null,
-        ).toDomain()
+        val mapped = dto("Menunggu Verifikasi", eligible = null).toDomain()
 
         assertEquals(StudentCardStatus.UNKNOWN, mapped.status)
         assertTrue(mapped.eligible)
     }
 
     @Test
-    fun `an unreadable status with blockers is still locked`() {
-        val mapped = StudentCardEligibilityDto(
-            status = "Menunggu Verifikasi",
-            eligible = null,
-            missingFields = listOf(MissingFieldDto(field = "profile.nik", label = "NIK")),
-        ).toDomain()
-
-        assertFalse(mapped.eligible)
+    fun `an unreadable status with something missing is still locked`() {
+        assertFalse(dto("Menunggu Verifikasi", eligible = null, missingCount = 1).toDomain().eligible)
+        assertFalse(dto("Menunggu Verifikasi", eligible = null, photoMissing = true).toDomain().eligible)
     }
 
     @Test
     fun `the servers own verdict wins over anything inferred from the status`() {
-        val mapped = StudentCardEligibilityDto(status = "Siap", eligible = false, missingFields = null).toDomain()
+        val mapped = dto("READY", eligible = false).toDomain()
 
         assertFalse(mapped.eligible)
     }
