@@ -216,6 +216,7 @@ class QuizDetailPasscodeTest {
             GetQuizAttemptsUseCase(repository),
             session,
             StartQuizAttemptUseCase(repository),
+            mockk(),
         ).also {
             it.load("quiz-1")
             advanceUntilIdle()

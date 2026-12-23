@@ -17,7 +17,7 @@ import com.android.feature.cbt.record
 import com.android.feature.cbt.runnerTest
 import com.android.feature.cbt.settle
 import com.android.feature.cbt.settleAfter
-import com.android.feature.cbt.util.ExamLocation
+import com.android.core.assessment.location.AssessmentLocation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -1055,7 +1055,7 @@ class ExamRunnerIntegrityTest {
             repository.examDetailAnswer = {
                 Resource.Success(examDetail(enforceIntegrity = true, requireLocation = true))
             }
-            harness.locationAnswer = { ExamLocation(-0.5, 117.1, isMock = true) }
+            harness.locationAnswer = { AssessmentLocation(-0.5, 117.1, isMock = true) }
             val vm = harness.started()
             val effects = record(vm.effect)
             settle()
@@ -1071,7 +1071,7 @@ class ExamRunnerIntegrityTest {
     fun `a simulated fix on an ordinary exam is reported like any other position`() =
         harness.runnerTest {
             repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
-            harness.locationAnswer = { ExamLocation(-0.5, 117.1, isMock = true) }
+            harness.locationAnswer = { AssessmentLocation(-0.5, 117.1, isMock = true) }
             val vm = harness.started()
             settle()
 
@@ -1084,7 +1084,7 @@ class ExamRunnerIntegrityTest {
     fun `an exam that does not require location never looks one up or reports one`() =
         harness.runnerTest {
             repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = false)) }
-            harness.locationAnswer = { ExamLocation(-0.5, 117.1) }
+            harness.locationAnswer = { AssessmentLocation(-0.5, 117.1) }
             harness.started()
             settle()
 
@@ -1096,7 +1096,7 @@ class ExamRunnerIntegrityTest {
     @Test
     fun `a failed settings fetch still reports the position`() = harness.runnerTest {
         repository.examDetailAnswer = { Resource.Error("Masalah koneksi internet") }
-        harness.locationAnswer = { ExamLocation(-0.5, 117.1) }
+        harness.locationAnswer = { AssessmentLocation(-0.5, 117.1) }
         harness.started()
         settle()
 
@@ -1117,7 +1117,7 @@ class ExamRunnerIntegrityTest {
     @Test
     fun `a live position is re-reported every five minutes`() = harness.runnerTest {
         repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
-        harness.locationAnswer = { ExamLocation(-0.5, 117.1) }
+        harness.locationAnswer = { AssessmentLocation(-0.5, 117.1) }
         harness.started()
         settle()
 
@@ -1132,7 +1132,7 @@ class ExamRunnerIntegrityTest {
 
     /** An IN_PROGRESS attempt with a fix to report, already loaded. */
     private fun TestScope.loadedRunner(): ExamRunnerViewModel {
-        harness.locationAnswer = { ExamLocation(latitude = -0.5, longitude = 117.1) }
+        harness.locationAnswer = { AssessmentLocation(latitude = -0.5, longitude = 117.1) }
         repository.attemptAnswer = {
             Resource.Success(examAttemptDetail(questions = listOf(question(id = "q-1"))))
         }

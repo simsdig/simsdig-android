@@ -29,6 +29,7 @@ data class QuizDto(
     @SerializedName("enforceIntegrity") val enforceIntegrity: Boolean? = null,
     @SerializedName("appSwitchLimit") val appSwitchLimit: Int? = null,
     @SerializedName("singleDevice") val singleDevice: Boolean? = null,
+    @SerializedName("requireLocation") val requireLocation: Boolean? = null,
     @SerializedName("isStrict") val isStrict: Boolean? = null,
     // Null on an individual quiz, and absent on a backend from before SG-251.
     @SerializedName("groupSet") val groupSet: GroupSetDto? = null,
@@ -87,20 +88,28 @@ data class QuizAttemptQuizDto(
     @SerializedName("enforceIntegrity") val enforceIntegrity: Boolean? = null,
     @SerializedName("appSwitchLimit") val appSwitchLimit: Int? = null,
     @SerializedName("singleDevice") val singleDevice: Boolean? = null,
+    @SerializedName("requireLocation") val requireLocation: Boolean? = null,
 )
 
 // [surface] is always sent: a strict quiz refuses a start without it (SG-245).
 // A null [passcode] is omitted by Gson, which is what a quiz without a code expects, and a null [deviceId]
-// likewise on a quiz that is not bound to one device (SG-731).
+// likewise on a quiz that is not bound to one device (SG-731), and the position on one that does not require it (SG-733).
 data class QuizStartRequestDto(
     @SerializedName("surface") val surface: String = SURFACE_MOBILE,
     @SerializedName("passcode") val passcode: String? = null,
     @SerializedName("deviceId") val deviceId: String? = null,
+    @SerializedName("latitude") val latitude: Double? = null,
+    @SerializedName("longitude") val longitude: Double? = null,
 ) {
     companion object {
         const val SURFACE_MOBILE = "MOBILE"
     }
 }
+
+data class QuizAttemptLocationRequestDto(
+    @SerializedName("latitude") val latitude: Double,
+    @SerializedName("longitude") val longitude: Double,
+)
 
 // [isCorrect]/[earnedPoints]/[feedback] are withheld by the server until GRADED and `showResults`.
 data class QuizAnswerDto(

@@ -3,6 +3,7 @@ package com.android.feature.lms.data.repository
 import android.util.Log
 import com.android.core.assessment.data.dto.AppSwitchReportBody
 import com.android.core.assessment.data.toDomainOrNull
+import com.android.core.assessment.location.AssessmentLocation
 import com.android.core.assessment.model.AppSwitchResult
 import com.android.core.common.Resource
 import com.android.core.common.error.ApiErrorCode
@@ -22,6 +23,7 @@ import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
 import com.android.feature.lms.data.remote.dto.LmsObjectResponse
 import com.android.feature.lms.data.remote.dto.PresignedRequestDto
 import com.android.feature.lms.data.remote.dto.QuizAnswerSaveDto
+import com.android.feature.lms.data.remote.dto.QuizAttemptLocationRequestDto
 import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
 import com.android.feature.lms.data.remote.dto.QuizStartRequestDto
 import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
@@ -61,6 +63,8 @@ class LmsRepositoryImpl(
     private val currentUserId: suspend () -> String? = { null },
     // Null when the phone cannot keep one: an id that changes would lock the student out of their own attempt.
     private val deviceId: suspend () -> String? = { null },
+    // Null when the phone has no fix. Asked only for a start of a quiz that requires a position (SG-733).
+    private val startLocation: suspend () -> AssessmentLocation? = { null },
 ) : LmsRepository {
 
     override fun getCourses(): Flow<Resource<List<Course>>> =
@@ -296,7 +300,25 @@ class LmsRepositoryImpl(
             val response = if (resumeId != null) {
                 api.getQuizAttempt(resumeId, boundDevice)
             } else {
-                api.startQuizAttempt(quizId, QuizStartRequestDto(passcode = passcode, deviceId = boundDevice))
+                // After the device id, so a phone that cannot keep one is told without a GPS wait. The quiz was just
+                // read, so this holds even when the setting went on after the screen loaded it.
+                val location = if (quiz?.requireLocation == true) {
+                    startLocation() ?: run {
+                        emit(Resource.Error(LmsErrors.LOCATION_UNAVAILABLE, code = LmsErrors.QUIZ_LOCATION_REQUIRED_CODE))
+                        return@flow
+                    }
+                } else {
+                    null
+                }
+                api.startQuizAttempt(
+                    quizId,
+                    QuizStartRequestDto(
+                        passcode = passcode,
+                        deviceId = boundDevice,
+                        latitude = location?.latitude,
+                        longitude = location?.longitude,
+                    ),
+                )
             }
             if (!response.isSuccessful) {
                 // A resume that 404s with E-370005 lost its attempt, not the quiz: only QUIZ_NOT_FOUND hides it.
@@ -407,6 +429,18 @@ class LmsRepositoryImpl(
         Resource.Error(e.message ?: ERR_UNEXPECTED)
     }
 
+    // No retry: a stale position resent late is worse than the next report.
+    override suspend fun reportQuizLocation(attemptId: String, latitude: Double, longitude: Double): Resource<Unit> = try {
+        val response = api.reportQuizLocation(attemptId, QuizAttemptLocationRequestDto(latitude, longitude), deviceId())
+        if (response.isSuccessful) Resource.Success(Unit) else Resource.Error(httpError(response))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        Resource.Error(ERR_CONNECTION)
+    } catch (e: Exception) {
+        Resource.Error(e.message ?: ERR_UNEXPECTED)
+    }
+
     private suspend fun uploadToStorage(url: String, file: UploadFile): Boolean =
         withContext(Dispatchers.IO) {
             val contentType = file.mimeType.ifEmpty { "application/octet-stream" }
@@ -480,7 +514,7 @@ class LmsRepositoryImpl(
     private fun <T> failure(response: Response<*>, notFound: NotFound?): Resource<T> {
         val raw = runCatching { response.errorBody()?.string() }.getOrNull()
         return unavailable(response.code(), raw, notFound)
-            ?: deviceRefusal(raw)
+            ?: quizRefusal(raw)
             ?: Resource.Error(ApiErrorEnvelope.parse(raw).displayMessage(httpError(response.code())))
     }
 
@@ -495,14 +529,14 @@ class LmsRepositoryImpl(
     }
 
     // The code goes along so the screen can stop on it: a retry of the same request is refused every time.
-    private fun <T> deviceRefusal(raw: String?): Resource.Error<T>? {
+    private fun <T> quizRefusal(raw: String?): Resource.Error<T>? {
         val code = ApiErrorEnvelope.parse(raw).errors.firstOrNull()?.code
-        return LmsErrors.deviceRefusalMessage(code)?.let { Resource.Error(it, code = code) }
+        return LmsErrors.quizRefusalMessage(code)?.let { Resource.Error(it, code = code) }
     }
 
     private fun <T> stepFailure(step: String, httpCode: Int, raw: String?, fallback: String): Resource.Error<T> {
         val traced = stepError(step, httpCode, raw, fallback)
-        return deviceRefusal(raw) ?: Resource.Error(traced)
+        return quizRefusal(raw) ?: Resource.Error(traced)
     }
 
     private fun actionFlow(call: suspend () -> Response<*>): Flow<Resource<Unit>> = flow {

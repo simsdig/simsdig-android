@@ -6,6 +6,7 @@ import com.android.core.question.model.AnswerResponse
 import com.android.feature.lms.data.remote.dto.AddAttachmentRequestDto
 import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
 import com.android.feature.lms.data.remote.dto.QuizAnswerSaveDto
+import com.android.feature.lms.data.remote.dto.QuizAttemptLocationRequestDto
 import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
 import com.android.feature.lms.data.remote.dto.QuizStartRequestDto
 import com.android.feature.lms.data.remote.dto.UpdateSubmissionRequestDto
@@ -268,6 +269,25 @@ class LmsApiServiceRequestTest {
         assertEquals(null, sent { saveQuizAnswers("attempt-1", answers) }.header("x-device-id"))
         assertEquals(null, sent { submitQuizAttempt("attempt-1") }.header("x-device-id"))
         assertEquals(null, sent { reportQuizAppSwitch("attempt-1", report) }.header("x-device-id"))
+    }
+
+    /** Both ends of the position go or neither does: a quiz with the setting off sends the plain start (SG-733). */
+    @Test
+    fun `the position goes in the start body and in the location report, with the phone's header`() = runTest {
+        val startCapture = CapturingInterceptor()
+        serviceWith(startCapture).startQuizAttempt("quiz-1", QuizStartRequestDto(latitude = -0.5, longitude = 117.1))
+        assertEquals(
+            """{"surface":"MOBILE","latitude":-0.5,"longitude":117.1}""",
+            requireNotNull(startCapture.request).bodyAsString(),
+        )
+
+        val reportCapture = CapturingInterceptor()
+        serviceWith(reportCapture).reportQuizLocation("attempt-1", QuizAttemptLocationRequestDto(-0.5, 117.1), "phone-a")
+        val report = requireNotNull(reportCapture.request)
+        assertEquals("POST", report.method)
+        assertEquals("https://example.test/api/quiz-attempts/attempt-1/location", report.url.toString())
+        assertEquals("""{"latitude":-0.5,"longitude":117.1}""", report.bodyAsString())
+        assertEquals("phone-a", report.header("x-device-id"))
     }
 
     /** Submit declares no requestBody (AND-81); the app-switch report carries only its reportId (SG-307). */

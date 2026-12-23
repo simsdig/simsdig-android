@@ -19,10 +19,10 @@ import com.android.feature.cbt.examDetail
 import com.android.feature.cbt.record
 import com.android.feature.cbt.silenceAndroidLog
 import com.android.feature.cbt.startRefusal
-import com.android.feature.cbt.util.ExamLocation
+import com.android.core.assessment.location.AssessmentLocation
 import com.android.feature.cbt.util.ExamStartIntegrityGate
-import com.android.feature.cbt.ui.components.ExamLocationAccess
-import com.android.feature.cbt.util.LocationService
+import com.android.core.assessment.location.LocationAccess
+import com.android.core.assessment.location.LocationService
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -62,7 +62,7 @@ class ExamDetailViewModelTest {
         silenceAndroidLog()
         Dispatchers.setMain(StandardTestDispatcher())
         coEvery { devicePreferences.getOrCreateDeviceId() } returns "device-1"
-        coEvery { locationService.getStartLocation() } returns ExamLocation(-0.5, 117.1)
+        coEvery { locationService.getStartLocation() } returns AssessmentLocation(-0.5, 117.1)
         coEvery { integrityGate.clear(any(), any(), any()) } returns cleared()
         coEvery { integrityGate.clearOnDevice(any()) } returns cleared(token = null)
     }
@@ -663,19 +663,19 @@ class ExamDetailViewModelTest {
         advanceUntilIdle()
         val refusal = vm.uiState.value.startError
 
-        vm.onLocationAccessChange(ExamLocationAccess.SERVICE_OFF)
+        vm.onLocationAccessChange(LocationAccess.SERVICE_OFF)
 
         assertEquals(refusal, vm.uiState.value.startError)
         assertTrue(vm.uiState.value.integrityRecheckable)
 
         coEvery { locationService.getStartLocation() } returns null
         coEvery { integrityGate.clear(any(), any(), any()) } returns cleared()
-        vm.onLocationAccessChange(ExamLocationAccess.READY)
+        vm.onLocationAccessChange(LocationAccess.READY)
         vm.onPrimaryAction()
         advanceUntilIdle()
         assertEquals(CbtErrors.LOCATION_UNAVAILABLE, vm.uiState.value.startError)
 
-        vm.onLocationAccessChange(ExamLocationAccess.SERVICE_OFF)
+        vm.onLocationAccessChange(LocationAccess.SERVICE_OFF)
         assertNull(vm.uiState.value.startError)
     }
 
@@ -685,7 +685,7 @@ class ExamDetailViewModelTest {
         val vm = started()
         advanceUntilIdle()
 
-        for (access in listOf(ExamLocationAccess.SERVICE_OFF, ExamLocationAccess.PERMISSION_MISSING)) {
+        for (access in listOf(LocationAccess.SERVICE_OFF, LocationAccess.PERMISSION_MISSING)) {
             vm.onLocationAccessChange(access)
             assertEquals(access, vm.uiState.value.locationBlock)
             assertFalse(vm.uiState.value.primaryActionEnabled)
@@ -697,7 +697,7 @@ class ExamDetailViewModelTest {
         assertTrue(repository.startCalls.isEmpty())
         coVerify(exactly = 0) { locationService.getStartLocation() }
 
-        vm.onLocationAccessChange(ExamLocationAccess.READY)
+        vm.onLocationAccessChange(LocationAccess.READY)
         assertNull(vm.uiState.value.locationBlock)
         assertTrue(vm.uiState.value.primaryActionEnabled)
     }
@@ -707,7 +707,7 @@ class ExamDetailViewModelTest {
         val vm = started()
         advanceUntilIdle()
 
-        vm.onLocationAccessChange(ExamLocationAccess.SERVICE_OFF)
+        vm.onLocationAccessChange(LocationAccess.SERVICE_OFF)
         assertNull(vm.uiState.value.locationBlock)
         vm.onPrimaryAction()
         advanceUntilIdle()

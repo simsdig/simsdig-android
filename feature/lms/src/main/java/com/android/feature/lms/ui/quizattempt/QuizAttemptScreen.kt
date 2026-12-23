@@ -20,6 +20,8 @@ import com.android.core.assessment.integrity.AppLeaveObserver
 import com.android.core.assessment.integrity.AssessmentLockdownEffect
 import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.assessment.integrity.dialogText
+import com.android.core.assessment.location.rememberLocationAccess
+import com.android.core.assessment.location.rememberLocationPermissionRequester
 import com.android.core.assessment.ui.SplitScreenGuard
 import com.android.core.designsystem.components.toast.ToastManager
 import com.android.core.designsystem.components.toast.ToastType
@@ -40,6 +42,18 @@ fun QuizAttemptScreen(
 
     LaunchedEffect(quizId, attemptId) {
         viewModel.start(quizId = quizId, attemptId = attemptId)
+    }
+
+    // The setting can go on after the detail screen asked for nothing. Never while an attempt is open: the dialog
+    // would land on a locked-down quiz.
+    val locationAccess = rememberLocationAccess()
+    val requestLocationPermission = rememberLocationPermissionRequester(
+        noun = "Kuis",
+        supervisor = "guru",
+        onPermissionGranted = locationAccess::refresh,
+    )
+    LaunchedEffect(uiState.needsLocation) {
+        if (uiState.needsLocation) requestLocationPermission()
     }
 
     // Leaving keeps the attempt IN_PROGRESS and the clock running, hence the confirmation. A back-out
@@ -92,6 +106,8 @@ fun QuizAttemptScreen(
             onToggleFlag = viewModel::toggleFlag,
             onSubmit = viewModel::submit,
             onRetry = viewModel::retry,
+            locationAccess = locationAccess.value,
+            onGrantLocationPermission = requestLocationPermission,
         )
     }
 

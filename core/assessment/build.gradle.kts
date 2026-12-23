@@ -18,5 +18,7 @@ dependencies {
     implementation(libs.bundles.compose)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.converter.gson)
+    implementation(libs.play.services.location)
+    implementation(libs.bundles.koin)
     testImplementation(libs.bundles.unit.test)
 }

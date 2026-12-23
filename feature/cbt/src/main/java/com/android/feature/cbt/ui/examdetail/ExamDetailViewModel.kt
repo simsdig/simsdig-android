@@ -9,9 +9,9 @@ import com.android.feature.cbt.domain.model.ExamAttemptStatus
 import com.android.feature.cbt.domain.model.ExamDisplayStatus
 import com.android.feature.cbt.domain.usecase.GetExamDetailUseCase
 import com.android.feature.cbt.domain.usecase.StartExamAttemptUseCase
-import com.android.feature.cbt.ui.components.ExamLocationAccess
+import com.android.core.assessment.location.LocationAccess
 import com.android.feature.cbt.util.ExamStartIntegrityGate
-import com.android.feature.cbt.util.LocationService
+import com.android.core.assessment.location.LocationService
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -59,7 +59,7 @@ class ExamDetailViewModel(
 
     fun retry() = load()
 
-    fun onLocationAccessChange(access: ExamLocationAccess) = _uiState.update {
+    fun onLocationAccessChange(access: LocationAccess) = _uiState.update {
         when {
             it.locationAccess == access -> it
             // Only the no-fix message is about location; an integrity refusal keeps its buttons.

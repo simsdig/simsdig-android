@@ -257,6 +257,22 @@ class QuizMappingTest {
     }
 
     @Test
+    fun `the location switch is read from the quiz and from the attempt, and is off when absent`() {
+        val asking = """{"id":"q1","title":"Kuis","status":"PUBLISHED","requireLocation":true,"isStrict":false}"""
+        val silent = """{"id":"q1","title":"Kuis","status":"PUBLISHED"}"""
+        fun quizOf(json: String) = gson.fromJson(json, QuizDto::class.java).toDomainOrNull()!!
+        fun attemptOf(quiz: String) = gson
+            .fromJson("""{"id":"att1","quizId":"q1","status":"IN_PROGRESS","quiz":$quiz}""", QuizAttemptDetailDto::class.java)
+            .toDomainOrNull()!!
+
+        assertTrue(quizOf(asking).requireLocation)
+        assertFalse("it does not make a quiz strict", quizOf(asking).isStrict)
+        assertTrue(attemptOf(asking).quiz.requireLocation)
+        assertFalse(quizOf(silent).requireLocation)
+        assertFalse(attemptOf(silent).quiz.requireLocation)
+    }
+
+    @Test
     fun `a locked attempt row keeps its status and its app-switch count`() {
         val json = """
             {"id":"att1","quizId":"q1","attemptNumber":1,"status":"LOCKED","startedAt":"2026-10-14T01:00:00.000Z",

@@ -1,4 +1,4 @@
-package com.android.feature.cbt.util
+package com.android.core.assessment.location
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -12,43 +12,46 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-data class ExamLocation(val latitude: Double, val longitude: Double, val isMock: Boolean = false)
+data class AssessmentLocation(val latitude: Double, val longitude: Double, val isMock: Boolean = false)
 
-class LocationService(context: Context) {
+class LocationService(private val context: Context) {
 
     private val fusedLocationClient = LocationServices.getFusedLocationProviderClient(context)
 
-    suspend fun getCurrentLocation(timeoutMs: Long = TIMEOUT_MS): ExamLocation? =
-        currentFix(Priority.PRIORITY_HIGH_ACCURACY, timeoutMs)
+    suspend fun getCurrentLocation(timeoutMs: Long = TIMEOUT_MS): AssessmentLocation? =
+        if (context.hasLocationPermission()) currentFix(Priority.PRIORITY_HIGH_ACCURACY, timeoutMs) else null
 
     /**
      * The position a location-required start must carry (SG-502). Any current position satisfies Core, so a
      * recent one the phone already holds goes first, then a GPS fix, then the network one for a classroom
      * where GPS does not come in. An old last-known position is never sent: it may be somewhere else.
+     * The reports of a running quiz take it the same way (SG-733).
      */
-    suspend fun getStartLocation(): ExamLocation? =
-        recentLastKnownFix()
+    suspend fun getStartLocation(): AssessmentLocation? {
+        if (!context.hasLocationPermission()) return null
+        return recentLastKnownFix()
             ?: currentFix(Priority.PRIORITY_HIGH_ACCURACY, START_PRECISE_TIMEOUT_MS)
             ?: currentFix(Priority.PRIORITY_BALANCED_POWER_ACCURACY, START_COARSE_TIMEOUT_MS)
+    }
 
     @SuppressLint("MissingPermission")
-    private suspend fun currentFix(priority: Int, timeoutMs: Long): ExamLocation? = withTimeoutOrNull(timeoutMs) {
+    private suspend fun currentFix(priority: Int, timeoutMs: Long): AssessmentLocation? = withTimeoutOrNull(timeoutMs) {
         suspendCancellableCoroutine { continuation ->
             val cancellationToken = CancellationTokenSource()
             continuation.invokeOnCancellation { cancellationToken.cancel() }
 
             fusedLocationClient.getCurrentLocation(priority, cancellationToken.token)
-                .addOnSuccessListener { location -> continuation.resume(location?.toExamLocation()) }
+                .addOnSuccessListener { location -> continuation.resume(location?.toAssessmentLocation()) }
                 .addOnFailureListener { if (continuation.isActive) continuation.resume(null) }
         }
     }
 
     @SuppressLint("MissingPermission")
-    private suspend fun recentLastKnownFix(): ExamLocation? = withTimeoutOrNull(LAST_KNOWN_TIMEOUT_MS) {
+    private suspend fun recentLastKnownFix(): AssessmentLocation? = withTimeoutOrNull(LAST_KNOWN_TIMEOUT_MS) {
         suspendCancellableCoroutine { continuation ->
             fusedLocationClient.lastLocation
                 .addOnSuccessListener { location ->
-                    continuation.resume(location?.takeIf { it.ageMs() <= MAX_LAST_KNOWN_AGE_MS }?.toExamLocation())
+                    continuation.resume(location?.takeIf { it.ageMs() <= MAX_LAST_KNOWN_AGE_MS }?.toAssessmentLocation())
                 }
                 .addOnFailureListener { if (continuation.isActive) continuation.resume(null) }
         }
@@ -57,7 +60,7 @@ class LocationService(context: Context) {
     private fun Location.ageMs(): Long =
         (SystemClock.elapsedRealtimeNanos() - LocationCompat.getElapsedRealtimeNanos(this)) / 1_000_000
 
-    private fun Location.toExamLocation() = ExamLocation(latitude, longitude, isMock = LocationCompat.isMock(this))
+    private fun Location.toAssessmentLocation() = AssessmentLocation(latitude, longitude, isMock = LocationCompat.isMock(this))
 
     companion object {
         private const val TIMEOUT_MS = 15_000L

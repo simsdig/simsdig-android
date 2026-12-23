@@ -1,5 +1,6 @@
 package com.android.feature.lms.ui.quizdetail
 
+import com.android.core.assessment.location.LocationAccess
 import com.android.feature.lms.domain.model.Quiz
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.model.QuizAttemptSummary
@@ -25,6 +26,9 @@ data class QuizDetailUiState(
     val isStarting: Boolean = false,
     val startError: String? = null,
     val currentUserId: String? = null,
+    // The screen reads it before the quiz arrives; until then nothing may start.
+    val locationAccess: LocationAccess = LocationAccess.PERMISSION_MISSING,
+    val locationFix: LocationFix = LocationFix.NONE,
 ) {
     // Own only: a teammate's live group attempt is theirs alone to continue (SG-251).
     val inProgressAttempt: QuizAttemptSummary?
@@ -93,6 +97,23 @@ data class QuizDetailUiState(
             !limitReached &&
             !pastDue
 
+    /** Asked for only when the student can start or continue right now (SG-733). */
+    val asksLocation: Boolean
+        get() = quiz?.requireLocation == true && isStudent && (canStart || inProgressAttempt != null)
+
+    /** Only a start waits for a position: Core never refuses a live attempt without one. */
+    val startNeedsLocation: Boolean
+        get() = quiz?.requireLocation == true && canStart
+
+    val locationBlock: LocationAccess?
+        get() = locationAccess.takeIf { startNeedsLocation && it != LocationAccess.READY }
+
+    val looksForFix: Boolean
+        get() = startNeedsLocation && locationAccess == LocationAccess.READY
+
+    val startEnabled: Boolean
+        get() = !startNeedsLocation || (locationBlock == null && locationFix == LocationFix.FOUND)
+
     val strictRules: List<String>
         get() {
             val quiz = quiz?.takeIf { it.isStrict } ?: return emptyList()
@@ -119,6 +140,9 @@ data class QuizDetailUiState(
             else -> null
         }
 }
+
+/** The position a location-required quiz waits for before "Mulai". */
+enum class LocationFix { NONE, SEARCHING, FOUND, FAILED }
 
 sealed interface QuizDetailEffect {
     data class NavigateToTaking(val quizId: String) : QuizDetailEffect

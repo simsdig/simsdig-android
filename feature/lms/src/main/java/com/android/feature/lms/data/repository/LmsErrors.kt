@@ -46,15 +46,27 @@ internal object LmsErrors {
         "Kuis ini hanya bisa dikerjakan di satu perangkat, tapi aplikasi tidak bisa menyimpan data di HP. " +
             "Pastikan penyimpanan HP tidak penuh lalu coba lagi."
 
+    /** `E-370040` (400): the quiz requires a position and the start carried none (SG-725). */
+    const val QUIZ_LOCATION_REQUIRED_CODE = "E-370040"
+    const val QUIZ_LOCATION_REQUIRED =
+        "Kuis ini wajib mengirim lokasi. Izinkan akses lokasi dan aktifkan GPS, lalu coba lagi."
+
+    /** No fix in time, so no start is sent: Core would refuse it with [QUIZ_LOCATION_REQUIRED_CODE]. */
+    const val LOCATION_UNAVAILABLE =
+        "Lokasimu belum terdeteksi. Pastikan GPS aktif, pindah ke dekat jendela atau tempat terbuka, lalu coba lagi."
+
+    fun isLocationNeeded(code: String?): Boolean = ApiErrorCode.matches(code, QUIZ_LOCATION_REQUIRED_CODE)
+
     fun isHeldByAnotherDevice(code: String?): Boolean = ApiErrorCode.matches(code, QUIZ_DEVICE_BOUND_CODE)
 
     fun isDeviceRefusal(code: String?): Boolean =
         isHeldByAnotherDevice(code) || ApiErrorCode.matches(code, QUIZ_DEVICE_ID_REQUIRED_CODE)
 
-    /** The student's sentence for a device refusal, null for any other [code]. */
-    fun deviceRefusalMessage(code: String?): String? = when {
+    /** The student's sentence for a device or location refusal, null for any other [code]. */
+    fun quizRefusalMessage(code: String?): String? = when {
         ApiErrorCode.matches(code, QUIZ_DEVICE_BOUND_CODE) -> ApiError.withCode(QUIZ_DEVICE_BOUND, code)
         ApiErrorCode.matches(code, QUIZ_DEVICE_ID_REQUIRED_CODE) -> ApiError.withCode(QUIZ_DEVICE_ID_REQUIRED, code)
+        isLocationNeeded(code) -> ApiError.withCode(QUIZ_LOCATION_REQUIRED, code)
         else -> null
     }
 }

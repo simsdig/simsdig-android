@@ -18,6 +18,7 @@ import com.android.feature.lms.data.remote.dto.PresignedRequestDto
 import com.android.feature.lms.data.remote.dto.PresignedResponseDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptDetailDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptDto
+import com.android.feature.lms.data.remote.dto.QuizAttemptLocationRequestDto
 import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
 import com.android.feature.lms.data.remote.dto.QuizDto
 import com.android.feature.lms.data.remote.dto.QuizStartRequestDto
@@ -169,4 +170,12 @@ interface LmsApiService {
         @Body body: AppSwitchReportBody,
         @Header(DEVICE_ID_HEADER) deviceId: String? = null,
     ): Response<LmsObjectResponse<AppSwitchResultDto>>
+
+    // The position of whoever works a live attempt (SG-725): 204, and dropped on a quiz without `requireLocation`.
+    @POST("api/quiz-attempts/{attemptId}/location")
+    suspend fun reportQuizLocation(
+        @Path("attemptId") attemptId: String,
+        @Body body: QuizAttemptLocationRequestDto,
+        @Header(DEVICE_ID_HEADER) deviceId: String? = null,
+    ): Response<Unit>
 }

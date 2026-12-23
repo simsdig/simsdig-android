@@ -1,5 +1,6 @@
 package com.android.feature.lms.di
 
+import com.android.core.assessment.location.LocationService
 import com.android.core.common.device.DevicePreferences
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.upload.CreatePresignedUrlUseCase
@@ -35,6 +36,7 @@ import com.android.feature.lms.domain.usecase.PerformCourseActionUseCase
 import com.android.feature.lms.domain.usecase.RemoveSubmissionAttachmentUseCase
 import com.android.feature.lms.domain.usecase.ReorderClassworkUseCase
 import com.android.feature.lms.domain.usecase.ReportQuizAppSwitchUseCase
+import com.android.feature.lms.domain.usecase.ReportQuizLocationUseCase
 import com.android.feature.lms.domain.usecase.SaveQuizAnswersUseCase
 import com.android.feature.lms.domain.usecase.SaveSubmissionTextUseCase
 import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
@@ -64,11 +66,13 @@ val lmsModule = module {
     single<LmsRepository> {
         val sessionRepository = get<SessionRepository>()
         val devicePreferences = get<DevicePreferences>()
+        val locationService = get<LocationService>()
         LmsRepositoryImpl(
             api = get(),
             uploadClient = get(qualifier = named("uploadOkHttpClient")),
             currentUserId = { sessionRepository.getCachedUserId() },
             deviceId = { devicePreferences.getOrCreateDeviceId() },
+            startLocation = { locationService.getStartLocation() },
         )
     }
 
@@ -96,6 +100,7 @@ val lmsModule = module {
     factory { SaveQuizAnswersUseCase(get()) }
     factory { SubmitQuizAttemptUseCase(get()) }
     factory { ReportQuizAppSwitchUseCase(get()) }
+    factory { ReportQuizLocationUseCase(get()) }
 
     viewModel { CoursesViewModel(get()) }
     viewModel { CourseDetailViewModel(get(), get(), get(), get(), get()) }
@@ -118,6 +123,7 @@ val lmsModule = module {
             getQuizAttemptsUseCase = get(),
             sessionRepository = get(),
             startQuizAttempt = get(),
+            locationService = get(),
         )
     }
     viewModel {
@@ -127,6 +133,8 @@ val lmsModule = module {
             saveQuizAnswers = get(),
             submitQuizAttempt = get(),
             reportAppSwitch = get(),
+            reportLocation = get(),
+            locationService = get(),
             serverClock = get(),
         )
     }

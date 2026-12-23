@@ -13,10 +13,10 @@ import com.android.feature.cbt.errorBody
 import com.android.feature.cbt.record
 import com.android.feature.cbt.silenceAndroidLog
 import com.android.feature.cbt.startRefusal
-import com.android.feature.cbt.util.ExamLocation
+import com.android.core.assessment.location.AssessmentLocation
 import com.android.feature.cbt.util.ExamStartIntegrityGate
-import com.android.feature.cbt.ui.components.ExamLocationAccess
-import com.android.feature.cbt.util.LocationService
+import com.android.core.assessment.location.LocationAccess
+import com.android.core.assessment.location.LocationService
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
@@ -56,7 +56,7 @@ class ExamStartViewModelTest {
         silenceAndroidLog()
         Dispatchers.setMain(StandardTestDispatcher())
         coEvery { devicePreferences.getOrCreateDeviceId() } returns "device-1"
-        coEvery { locationService.getStartLocation() } returns ExamLocation(-0.5, 117.1)
+        coEvery { locationService.getStartLocation() } returns AssessmentLocation(-0.5, 117.1)
         coEvery { integrityGate.clear(any(), any(), any()) } returns cleared()
     }
 
@@ -269,7 +269,7 @@ class ExamStartViewModelTest {
         val vm = started(requireLocation = true)
         vm.onPasscodeChange("ABC123")
 
-        for (access in listOf(ExamLocationAccess.SERVICE_OFF, ExamLocationAccess.PERMISSION_MISSING)) {
+        for (access in listOf(LocationAccess.SERVICE_OFF, LocationAccess.PERMISSION_MISSING)) {
             vm.onLocationAccessChange(access)
             assertEquals(access, vm.uiState.value.locationBlock)
             assertFalse(vm.uiState.value.canSubmit)
@@ -281,14 +281,14 @@ class ExamStartViewModelTest {
         assertTrue(repository.startCalls.isEmpty())
         coVerify(exactly = 0) { locationService.getStartLocation() }
 
-        vm.onLocationAccessChange(ExamLocationAccess.READY)
+        vm.onLocationAccessChange(LocationAccess.READY)
         assertTrue(vm.uiState.value.canSubmit)
     }
 
     @Test
     fun `an exam without location is not held back by the location state`() = runTest {
         val vm = started(requireLocation = false)
-        vm.onLocationAccessChange(ExamLocationAccess.PERMISSION_MISSING)
+        vm.onLocationAccessChange(LocationAccess.PERMISSION_MISSING)
 
         assertNull(vm.uiState.value.locationBlock)
         assertTrue(vm.uiState.value.canSubmit)

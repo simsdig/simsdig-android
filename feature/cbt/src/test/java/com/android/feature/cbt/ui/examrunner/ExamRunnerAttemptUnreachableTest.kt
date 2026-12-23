@@ -17,7 +17,7 @@ import com.android.feature.cbt.record
 import com.android.feature.cbt.runnerTest
 import com.android.feature.cbt.settle
 import com.android.feature.cbt.settleAfter
-import com.android.feature.cbt.util.ExamLocation
+import com.android.core.assessment.location.AssessmentLocation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -277,7 +277,7 @@ class ExamRunnerAttemptUnreachableTest {
      * everything a teardown could take away, so that "untouched" and "torn down" are both visible.
      */
     private fun TestScope.loadedRunner(): ExamRunnerViewModel {
-        harness.locationAnswer = { ExamLocation(latitude = -0.5, longitude = 117.1) }
+        harness.locationAnswer = { AssessmentLocation(latitude = -0.5, longitude = 117.1) }
         repository.examDetailAnswer = { Resource.Success(examDetail(requireLocation = true)) }
         repository.attemptAnswer = {
             Resource.Success(

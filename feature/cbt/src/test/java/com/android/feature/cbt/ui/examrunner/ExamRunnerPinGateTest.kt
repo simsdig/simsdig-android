@@ -8,7 +8,7 @@ import com.android.feature.cbt.question
 import com.android.feature.cbt.record
 import com.android.feature.cbt.runnerTest
 import com.android.feature.cbt.settle
-import com.android.feature.cbt.util.ExamLocation
+import com.android.core.assessment.location.AssessmentLocation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -303,7 +303,7 @@ class ExamRunnerPinGateTest {
     }
 
     private fun TestScope.loadedRunner(): ExamRunnerViewModel {
-        harness.locationAnswer = { ExamLocation(latitude = -0.5, longitude = 117.1) }
+        harness.locationAnswer = { AssessmentLocation(latitude = -0.5, longitude = 117.1) }
         repository.attemptAnswer = {
             Resource.Success(examAttemptDetail(questions = listOf(question(id = "q-1"))))
         }

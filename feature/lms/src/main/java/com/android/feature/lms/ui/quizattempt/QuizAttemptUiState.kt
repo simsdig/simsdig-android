@@ -14,6 +14,8 @@ data class QuizAttemptUiState(
     val error: String? = null,
     // 404 on start/resume for a student: scheduled or gone (SG-353). Not a failure to retry.
     val isUnavailable: Boolean = false,
+    // The start was held back or refused for want of a position (SG-733): the screen asks for one.
+    val needsLocation: Boolean = false,
     val attemptId: String = "",
     val quiz: QuizAttemptQuizRef? = null,
     val status: QuizAttemptStatus? = null,

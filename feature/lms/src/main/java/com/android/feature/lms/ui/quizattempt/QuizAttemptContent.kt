@@ -46,6 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.core.assessment.location.LocationAccess
+import com.android.core.assessment.location.LocationRequiredNotice
 import com.android.core.designsystem.theme.Error
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.Question
@@ -66,6 +68,8 @@ fun QuizAttemptContent(
     onToggleFlag: (String) -> Unit,
     onSubmit: () -> Unit,
     onRetry: () -> Unit,
+    locationAccess: LocationAccess,
+    onGrantLocationPermission: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showSubmitConfirm by remember { mutableStateOf(false) }
@@ -147,7 +151,17 @@ fun QuizAttemptContent(
                     modifier = Modifier.fillMaxSize().padding(padding),
                     contentAlignment = Alignment.Center,
                 ) {
-                    LmsErrorState(message = uiState.error, onRetry = onRetry)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        LmsErrorState(message = uiState.error, onRetry = onRetry)
+                        if (uiState.needsLocation && locationAccess != LocationAccess.READY) {
+                            LocationRequiredNotice(
+                                access = locationAccess,
+                                noun = "Kuis",
+                                onGrantPermission = onGrantLocationPermission,
+                                modifier = Modifier.padding(horizontal = 32.dp),
+                            )
+                        }
+                    }
                 }
 
                 uiState.isFinished -> QuizResultBody(

@@ -39,12 +39,13 @@ fun QuizDto.toDomainOrNull(): Quiz? {
         totalPoints = totalPoints ?: 0,
         myAttemptCount = myAttemptCount,
         myLastAttempt = myLastAttempt?.toDomainOrNull(),
-        // An older server sends none of these switches: the quiz is loose and bound to no device.
+        // An older server sends none of these switches: the quiz is loose, bound to no device and asks for no position.
         requiresPasscode = requiresPasscode ?: false,
         enforceIntegrity = enforceIntegrity ?: false,
         appSwitchLimit = appSwitchLimit ?: 0,
         isStrict = isStrict ?: false,
         singleDevice = singleDevice ?: false,
+        requireLocation = requireLocation ?: false,
         groupSetName = groupSet?.let { it.name.orEmpty() },
         myGroup = myGroup?.toDomain(),
         usedAttemptCount = usedAttemptCount,
@@ -138,5 +139,6 @@ private fun QuizAttemptQuizDto.toDomainOrNull(): QuizAttemptQuizRef? {
         enforceIntegrity = enforceIntegrity ?: false,
         appSwitchLimit = appSwitchLimit ?: 0,
         singleDevice = singleDevice ?: false,
+        requireLocation = requireLocation ?: false,
     )
 }

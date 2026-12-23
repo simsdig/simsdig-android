@@ -70,6 +70,8 @@ data class Quiz(
     val isStrict: Boolean = false,
     /** "Satu perangkat per siswa": an attempt is bound to the phone that starts it (SG-724). */
     val singleDevice: Boolean = false,
+    /** "Wajib lokasi": Core refuses a start without a position (SG-725). */
+    val requireLocation: Boolean = false,
     /** Null on an individual quiz. */
     val groupSetName: String? = null,
     /** The caller's group in the set; null when they are in none and take the quiz alone. */
@@ -112,6 +114,7 @@ data class QuizAttemptQuizRef(
     val enforceIntegrity: Boolean = false,
     val appSwitchLimit: Int = 0,
     val singleDevice: Boolean = false,
+    val requireLocation: Boolean = false,
 )
 
 // [questions] are server-shuffled per attempt: never re-sort by [Question.order].
