@@ -148,8 +148,11 @@ data class QuizDetailUiState(
 enum class LocationFix { NONE, SEARCHING, FOUND, FAILED, FAKE }
 
 sealed interface QuizDetailEffect {
+    /** Mulai only: the taking screen starts the attempt. */
     data class NavigateToTaking(val quizId: String) : QuizDetailEffect
-    data class NavigateToAttemptResult(val attemptId: String) : QuizDetailEffect
+
+    /** An attempt that exists, live or finished. Opening it can never start another. */
+    data class NavigateToAttempt(val attemptId: String) : QuizDetailEffect
     data object NavigateBack : QuizDetailEffect
 }
 

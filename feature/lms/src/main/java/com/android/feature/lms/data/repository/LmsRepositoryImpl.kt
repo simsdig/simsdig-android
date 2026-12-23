@@ -49,6 +49,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
@@ -278,6 +279,7 @@ class LmsRepositoryImpl(
         quizId: String,
         passcode: String?,
         reopenLast: Boolean,
+        resumeOnly: Boolean,
     ): Flow<Resource<QuizAttemptDetail>> = flow {
         emit(Resource.Loading())
         try {
@@ -293,6 +295,10 @@ class LmsRepositoryImpl(
                 emit(Resource.Error(teammateWorking(live.startedByName))); return@flow
             }
             val resumeId = live?.id ?: quiz?.myLastAttempt?.id?.takeIf { reopenLast }
+            if (resumeId == null && resumeOnly) {
+                emit(Resource.Error(LmsErrors.NO_OPEN_ATTEMPT, code = LmsErrors.QUIZ_ATTEMPT_NOT_FOUND_CODE))
+                return@flow
+            }
 
             val boundDevice = if (quiz?.singleDevice == true) {
                 deviceId() ?: run { emit(Resource.Error(LmsErrors.DEVICE_ID_UNAVAILABLE)); return@flow }
@@ -353,11 +359,18 @@ class LmsRepositoryImpl(
 
     // Opened by its own id the quiz's switch is not known yet, so the phone is always named: a locked attempt the
     // teacher just reopened is live and bound again, and Core ignores the id on every other attempt.
-    override fun getQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>> =
-        apiObjectFlow(
-            call = { api.getQuizAttempt(attemptId, deviceId()) },
+    override fun getQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>> {
+        var isNamed = true
+        return apiObjectFlow(
+            call = { api.getQuizAttempt(attemptId, deviceId().also { isNamed = it != null }) },
             require = { it.result?.toDomainOrNull() },
-        )
+            notFound = QUIZ_NOT_FOUND,
+        ).map {
+            // Refused for want of an id, not for another device: a release by the teacher would not help.
+            val isUnnamed = !isNamed && it is Resource.Error && LmsErrors.isDeviceRefusal(it.code)
+            if (isUnnamed) Resource.Error(LmsErrors.DEVICE_ID_UNAVAILABLE) else it
+        }
+    }
 
     override suspend fun saveQuizAnswers(
         attemptId: String,

@@ -66,6 +66,7 @@ interface LmsRepository {
      * one device either request names this phone, and nothing is sent when its id cannot be kept (SG-731).
      * A start of a quiz that requires a position waits for one, and is not sent without it (SG-733).
      * [reopenLast] opens the last attempt even once it is handed in, instead of starting the next one.
+     * [resumeOnly] never starts one: with nothing to open it fails the way a deleted attempt does.
      * A start of a quiz that enforces integrity carries a Play Integrity token when one can be had, and is sent
      * without it otherwise (SG-735).
      */
@@ -73,6 +74,7 @@ interface LmsRepository {
         quizId: String,
         passcode: String? = null,
         reopenLast: Boolean = false,
+        resumeOnly: Boolean = false,
     ): Flow<Resource<QuizAttemptDetail>>
 
     fun getQuizAttempt(attemptId: String): Flow<Resource<QuizAttemptDetail>>

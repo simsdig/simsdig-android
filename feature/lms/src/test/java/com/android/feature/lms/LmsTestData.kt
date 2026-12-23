@@ -800,6 +800,9 @@ class FakeLmsRepository : LmsRepository {
     /** Whether each start asked for the last attempt back rather than a new one, in order. */
     val startReopens = mutableListOf<Boolean>()
 
+    /** Whether each start was only allowed to resume, in order. */
+    val startResumeOnlys = mutableListOf<Boolean>()
+
     /** The answer text as the ViewModel sent it, in order — what the autosave assertions read. */
     val savedTexts = mutableListOf<String>()
 
@@ -894,9 +897,11 @@ class FakeLmsRepository : LmsRepository {
         quizId: String,
         passcode: String?,
         reopenLast: Boolean,
+        resumeOnly: Boolean,
     ): Flow<Resource<QuizAttemptDetail>> {
         startPasscodes += passcode
         startReopens += reopenLast
+        startResumeOnlys += resumeOnly
         return stream("startOrResumeQuizAttempt", startAttemptAnswer)
     }
 

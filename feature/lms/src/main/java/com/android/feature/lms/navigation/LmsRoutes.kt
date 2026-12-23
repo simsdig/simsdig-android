@@ -12,9 +12,10 @@ object LmsRoutes {
     const val MATERIAL_DETAIL = "lms/material/{$ARG_COURSE_ID}/{$ARG_MATERIAL_ID}"
     const val ASSIGNMENT_DETAIL = "lms/assignment/{$ARG_ASSIGNMENT_ID}"
     const val QUIZ_DETAIL = "lms/quiz/{$ARG_QUIZ_ID}"
-    // Keyed by the quiz: the server decides which attempt (resumed or new), so there is no id yet.
+    // A start only: the server has not made the attempt yet, so there is no id.
     const val QUIZ_ATTEMPT = "lms/quiz/{$ARG_QUIZ_ID}/attempt"
-    const val QUIZ_ATTEMPT_RESULT = "lms/quiz-attempt/{$ARG_ATTEMPT_ID}"
+    // An attempt that exists. A live one is continued, any other shows its result.
+    const val QUIZ_ATTEMPT_BY_ID = "lms/quiz-attempt/{$ARG_ATTEMPT_ID}"
 
     // Set on the previous entry when classwork turns out unavailable (SG-353): the list that opened it
     // still shows it, so the course detail rereads its lists on return.
@@ -25,5 +26,5 @@ object LmsRoutes {
     fun assignmentDetail(assignmentId: String) = "lms/assignment/$assignmentId"
     fun quizDetail(quizId: String) = "lms/quiz/$quizId"
     fun quizAttempt(quizId: String) = "lms/quiz/$quizId/attempt"
-    fun quizAttemptResult(attemptId: String) = "lms/quiz-attempt/$attemptId"
+    fun quizAttemptById(attemptId: String) = "lms/quiz-attempt/$attemptId"
 }

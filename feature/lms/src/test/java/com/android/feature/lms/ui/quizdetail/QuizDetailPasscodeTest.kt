@@ -106,8 +106,8 @@ class QuizDetailPasscodeTest {
         assertFalse(vm.uiState.value.passcodePromptVisible)
         assertEquals(
             listOf<QuizDetailEffect>(
-                QuizDetailEffect.NavigateToTaking("quiz-1"),
-                QuizDetailEffect.NavigateToTaking("quiz-1"),
+                QuizDetailEffect.NavigateToAttempt("attempt-9"),
+                QuizDetailEffect.NavigateToAttempt("attempt-9"),
             ),
             effects,
         )
@@ -189,7 +189,7 @@ class QuizDetailPasscodeTest {
         assertFalse(state.isStarting)
         assertEquals("", state.passcode)
         assertEquals(listOf<String?>("ABCDEF"), repository.startPasscodes)
-        assertEquals(listOf<QuizDetailEffect>(QuizDetailEffect.NavigateToTaking("quiz-1")), effects)
+        assertEquals(listOf<QuizDetailEffect>(QuizDetailEffect.NavigateToAttempt("attempt-1")), effects)
     }
 
     @Test

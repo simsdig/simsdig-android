@@ -158,7 +158,7 @@ class QuizDetailLocationTest {
         vm.openAttempt("attempt-9")
         advanceUntilIdle()
 
-        assertEquals(listOf(QuizDetailEffect.NavigateToTaking("quiz-1")), effects)
+        assertEquals(listOf(QuizDetailEffect.NavigateToAttempt("attempt-9")), effects)
     }
 
     // ---- with an access code ----
@@ -298,7 +298,7 @@ class QuizDetailLocationTest {
         vm.openAttempt("attempt-9")
         advanceUntilIdle()
 
-        assertEquals(listOf(QuizDetailEffect.NavigateToTaking("quiz-1")), effects)
+        assertEquals(listOf(QuizDetailEffect.NavigateToAttempt("attempt-9")), effects)
     }
 
     private fun strictQuiz(requiresPasscode: Boolean = false) =

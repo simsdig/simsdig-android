@@ -27,6 +27,26 @@ internal object LmsErrors {
     fun isUnavailable(code: String?): Boolean =
         ApiErrorCode.matches(code, ASSIGNMENT_NOT_FOUND_CODE) || ApiErrorCode.matches(code, QUIZ_NOT_FOUND_CODE)
 
+    /** `E-370005` (404): the attempt is gone, mostly because the teacher reset it. */
+    const val QUIZ_ATTEMPT_NOT_FOUND_CODE = "E-370005"
+    const val QUIZ_ATTEMPT_GONE =
+        "Pengerjaan ini sudah tidak ada, mungkin dihapus guru. Kembali ke halaman kuis untuk melihat " +
+            "riwayat pengerjaanmu."
+
+    /** Nothing to resume, and the screen may not start one (SG-769); nothing was sent. */
+    const val NO_OPEN_ATTEMPT =
+        "Tidak ada pengerjaan yang sedang berjalan. Kembali ke halaman kuis untuk memulai atau melihat " +
+            "riwayat pengerjaanmu."
+
+    /** `E-370014` (400): a save or a submit of an attempt that is no longer open, handed in or locked elsewhere. */
+    const val QUIZ_ATTEMPT_ALREADY_SUBMITTED_CODE = "E-370014"
+    const val QUIZ_ATTEMPT_ALREADY_SUBMITTED = "Pengerjaan ini sudah dikumpulkan."
+
+    fun isAttemptGone(code: String?): Boolean = ApiErrorCode.matches(code, QUIZ_ATTEMPT_NOT_FOUND_CODE)
+
+    fun isAttemptOver(code: String?): Boolean =
+        isAttemptGone(code) || ApiErrorCode.matches(code, QUIZ_ATTEMPT_ALREADY_SUBMITTED_CODE)
+
     /** `E-370037` (409): another device holds the attempt, or the teacher released it from this one (SG-724). */
     const val QUIZ_DEVICE_BOUND_CODE = "E-370037"
     const val QUIZ_DEVICE_BOUND =
@@ -83,7 +103,7 @@ internal object LmsErrors {
     fun isDeviceRefusal(code: String?): Boolean =
         isHeldByAnotherDevice(code) || ApiErrorCode.matches(code, QUIZ_DEVICE_ID_REQUIRED_CODE)
 
-    /** The student's sentence for a device, integrity or location refusal, null for any other [code]. */
+    /** The student's sentence for a refusal the screen acts on by its code, null for any other [code]. */
     fun quizRefusalMessage(code: String?): String? = when {
         ApiErrorCode.matches(code, QUIZ_DEVICE_BOUND_CODE) -> ApiError.withCode(QUIZ_DEVICE_BOUND, code)
         ApiErrorCode.matches(code, QUIZ_DEVICE_ID_REQUIRED_CODE) -> ApiError.withCode(QUIZ_DEVICE_ID_REQUIRED, code)
@@ -92,6 +112,8 @@ internal object LmsErrors {
             ApiError.withCode(QUIZ_INTEGRITY_DEVICE_UNTRUSTED, code)
         isIntegrityTokenInvalid(code) -> ApiError.withCode(QUIZ_INTEGRITY_TOKEN_INVALID, code)
         isLocationNeeded(code) -> ApiError.withCode(QUIZ_LOCATION_REQUIRED, code)
+        isAttemptGone(code) -> ApiError.withCode(QUIZ_ATTEMPT_GONE, code)
+        isAttemptOver(code) -> ApiError.withCode(QUIZ_ATTEMPT_ALREADY_SUBMITTED, code)
         else -> null
     }
 }

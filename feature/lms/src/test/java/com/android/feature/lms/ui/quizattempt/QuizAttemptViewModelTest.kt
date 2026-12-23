@@ -1,6 +1,7 @@
 package com.android.feature.lms.ui.quizattempt
 
 import com.android.feature.lms.data.repository.LmsErrors
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.android.core.common.Resource
 import com.android.core.common.time.ServerClock
@@ -690,6 +691,7 @@ class QuizAttemptViewModelTest {
         ReportQuizLocationUseCase(repository),
         mockk(),
         serverClock,
+        SavedStateHandle(),
     ).also { built += it }
 
     /**

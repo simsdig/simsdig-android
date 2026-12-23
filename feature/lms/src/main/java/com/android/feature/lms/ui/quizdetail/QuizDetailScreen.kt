@@ -64,8 +64,8 @@ fun QuizDetailScreen(
                         launchSingleTop = true
                     }
 
-                is QuizDetailEffect.NavigateToAttemptResult ->
-                    navController.navigate(LmsRoutes.quizAttemptResult(effect.attemptId)) { launchSingleTop = true }
+                is QuizDetailEffect.NavigateToAttempt ->
+                    navController.navigate(LmsRoutes.quizAttemptById(effect.attemptId)) { launchSingleTop = true }
 
                 QuizDetailEffect.NavigateBack -> navController.popBackStack()
             }

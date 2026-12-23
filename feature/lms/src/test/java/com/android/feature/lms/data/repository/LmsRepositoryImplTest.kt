@@ -512,7 +512,7 @@ class LmsRepositoryImplTest {
     }
 
     @Test
-    fun `a resume whose attempt is gone keeps the attempt's own error, not an unavailable quiz`() = runTest {
+    fun `a resume whose attempt is gone says so, not that the quiz is unavailable`() = runTest {
         coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
             LmsObjectResponse(
                 result = quizDto(myLastAttempt = QuizLastAttemptDto(id = "attempt-9", status = "IN_PROGRESS")),
@@ -523,8 +523,77 @@ class LmsRepositoryImplTest {
 
         val error = repository.startOrResumeQuizAttempt("quiz-1").error()
 
-        assertEquals("Pengerjaan tidak ditemukan (quiz/start E-370005 404)", error.message)
+        assertEquals("${LmsErrors.QUIZ_ATTEMPT_GONE} (E-370005)", error.message)
+        assertTrue(LmsErrors.isAttemptGone(error.code))
         assertFalse(LmsErrors.isUnavailable(error.code))
+    }
+
+    // ---- a screen that may only resume (SG-769) ----
+
+    @Test
+    fun `asked to resume only, an open attempt is opened as ever`() = runTest {
+        coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
+            LmsObjectResponse(
+                result = quizDto(myLastAttempt = QuizLastAttemptDto(id = "attempt-9", status = "IN_PROGRESS")),
+            ),
+        )
+        coEvery { api.getQuizAttempt("attempt-9") } returns
+            Response.success(LmsObjectResponse(result = quizAttemptDetailDto(id = "attempt-9")))
+
+        assertEquals("attempt-9", repository.startOrResumeQuizAttempt("quiz-1", resumeOnly = true).success().id)
+    }
+
+    @Test
+    fun `asked to resume only, a quiz with nothing open starts nothing`() = runTest {
+        for (last in listOf(null, QuizLastAttemptDto(id = "attempt-9", status = "SUBMITTED"))) {
+            coEvery { api.getQuizDetail("quiz-1") } returns
+                Response.success(LmsObjectResponse(result = quizDto(myLastAttempt = last)))
+
+            val error = repository.startOrResumeQuizAttempt("quiz-1", resumeOnly = true).error()
+
+            assertEquals(LmsErrors.NO_OPEN_ATTEMPT, error.message)
+            assertTrue(LmsErrors.isAttemptGone(error.code))
+        }
+        coVerify(exactly = 0) { api.startQuizAttempt(any(), any()) }
+        coVerify(exactly = 0) { api.getQuizAttempt(any(), any()) }
+    }
+
+    @Test
+    fun `an attempt read by its id tells a deleted attempt from an unavailable quiz`() = runTest {
+        coEvery { api.getQuizAttempt("attempt-9") } returns
+            errorResponse(404, errorEnvelope(code = "E-370005", message = "Pengerjaan tidak ditemukan"))
+        val gone = repository.getQuizAttempt("attempt-9").error()
+        assertEquals("${LmsErrors.QUIZ_ATTEMPT_GONE} (E-370005)", gone.message)
+        assertTrue(LmsErrors.isAttemptGone(gone.code))
+
+        coEvery { api.getQuizAttempt("attempt-9") } returns
+            errorResponse(404, errorEnvelope(code = "E-370004", message = "Kuis tidak ditemukan"))
+        repository.getQuizAttempt("attempt-9").error().assertUnavailable(LmsErrors.QUIZ_UNAVAILABLE, "E-370004")
+    }
+
+    @Test
+    fun `a save and a submit say when the attempt is over`() = runTest {
+        val refusals = listOf(
+            Triple(400, "E-370014", LmsErrors.QUIZ_ATTEMPT_ALREADY_SUBMITTED),
+            Triple(404, "E-370005", LmsErrors.QUIZ_ATTEMPT_GONE),
+        )
+        for ((status, code, sentence) in refusals) {
+            coEvery { api.saveQuizAnswers("attempt-9", any()) } returns errorResponse(status, errorEnvelope(code = code))
+            coEvery { api.submitQuizAttempt("attempt-9") } returns errorResponse(status, errorEnvelope(code = code))
+
+            val save = repository.saveQuizAnswers(
+                "attempt-9",
+                mapOf("question-1" to AnswerResponse.Essay("x")),
+                flagged = emptySet(),
+                singleDevice = false,
+            ) as Resource.Error
+            val submit = repository.submitQuizAttempt("attempt-9", singleDevice = false).error()
+
+            for (error in listOf(save, submit)) {
+                assertEquals("$sentence ($code)", error.message)
+                assertTrue(LmsErrors.isAttemptOver(error.code))
+            }
+        }
     }
 
     @Test

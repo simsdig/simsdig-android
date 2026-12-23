@@ -1,5 +1,6 @@
 package com.android.feature.lms.ui.quizattempt
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.android.core.assessment.integrity.AppLeaveReportGate
 import com.android.core.assessment.location.AssessmentLocation
@@ -273,6 +274,7 @@ class QuizAttemptFakeLocationTest {
             elapsedRealtime = { 0L },
             wallClock = { Instant.parse(STARTED_AT).toEpochMilli() + dispatcher.scheduler.currentTime },
         ),
+        SavedStateHandle(),
         AppLeaveReportGate(now = { 10_000L }),
     ).also { built += it }
 
