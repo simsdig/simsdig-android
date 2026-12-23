@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.android.core.common.Resource
+import com.android.core.common.time.SchoolTimeZone
 import com.android.core.common.upload.CreatePresigned
 import com.android.core.common.upload.CreatePresignedUrlUseCase
 import com.android.feature.attendance.data.local.AttendanceEvidenceStore
@@ -26,6 +27,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.time.Instant
+import java.time.ZoneId
 
 class AttendancePunchWorker(
     context: Context,
@@ -47,27 +49,46 @@ class AttendancePunchWorker(
     }
 
     override suspend fun doWork(): Result {
-        var allResolved = true
         val attempted = mutableSetOf<String>()
+        val waiting = mutableListOf<AttendancePendingPunch>()
         // Read again after each pass: a tap queued while this runs is left to it, not to a request behind it.
         while (true) {
             val pending = queueStore.getAll().filterNot { it.clientRequestId in attempted }
             if (pending.isEmpty()) break
             for (entry in pending) {
                 attempted += entry.clientRequestId
-                if (replay(entry)) {
+                if (!isHeldBack(entry, waiting) && replay(entry)) {
                     queueStore.remove(entry.clientRequestId)
                 } else {
-                    allResolved = false
+                    waiting += entry
                 }
             }
         }
-        if (allResolved) return Result.success()
+        if (waiting.isEmpty()) return Result.success()
         if (runAttemptCount < AttendanceOfflineScheduler.MAX_BACKOFF_ATTEMPTS) return Result.retry()
         // Past this the backoff would outgrow the time a queued tap has left, so start over at a fixed delay.
         scheduler.scheduleCappedRetry()
         return Result.success()
     }
+
+    /**
+     * Core refuses a check-out for good until the day's check-in is stored, so it waits behind an earlier tap.
+     * Only while that day lasts: after it Core takes neither, and a check-out still held would never be explained.
+     */
+    private suspend fun isHeldBack(entry: AttendancePendingPunch, waiting: List<AttendancePendingPunch>): Boolean {
+        if (entry.isCheckIn || waiting.isEmpty()) return false
+        val zone = schoolZone()
+        fun dayOf(epochMillis: Long) = Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalDate()
+
+        val today = dayOf(deviceClock.read().wallMillis)
+        return dayOf(entry.occurredAtEpochMillis) == today &&
+            waiting.any { it.slotId == entry.slotId && dayOf(it.occurredAtEpochMillis) == today }
+    }
+
+    /** From the saved config, because [SchoolTimeZone] itself is empty when WorkManager starts the process. */
+    private suspend fun schoolZone(): ZoneId =
+        attendanceRepository.getSavedConfig()?.let { saved -> runCatching { ZoneId.of(saved.config.timeZone) }.getOrNull() }
+            ?: SchoolTimeZone.FALLBACK
 
     private suspend fun replay(entry: AttendancePendingPunch): Boolean {
         val file = entry.localPhotoFilePath?.let(::File)?.takeIf { it.exists() }
