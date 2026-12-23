@@ -85,7 +85,9 @@ object QuestionMappers {
                 value = dto.value?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isNumber }?.asDouble,
             )
 
-            QuestionType.ESSAY -> AnswerResponse.Essay(text = dto.text.orEmpty())
+            QuestionType.ESSAY -> dto.text.orEmpty().let { html ->
+                AnswerResponse.Essay(text = EssayHtml.read(html), storedHtml = html)
+            }
         }
     }
 
@@ -118,6 +120,8 @@ object QuestionMappers {
             value = response.value?.let { JsonPrimitive(it) },
         )
 
-        is AnswerResponse.Essay -> AnswerResponseDto(text = response.text)
+        is AnswerResponse.Essay -> AnswerResponseDto(
+            text = EssayHtml.write(response.text, response.storedHtml),
+        )
     }
 }
