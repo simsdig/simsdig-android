@@ -40,6 +40,9 @@ import com.android.core.designsystem.components.TextInputField
 import com.android.core.common.user.editor.EditProfileField
 import com.android.core.common.user.editor.FieldType
 import com.android.core.common.user.editor.formatPhoneForDisplay
+import com.android.core.common.user.editor.multiSelectHas
+import com.android.core.common.user.editor.multiSelectRows
+import com.android.core.common.user.editor.multiSelectToggled
 import com.android.core.common.user.editor.parseDisplayToIso
 import com.android.core.common.user.editor.parseIsoToDisplay
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -119,31 +122,24 @@ fun EditFieldSheet(
                 )
             }
             FieldType.MULTI_SELECT -> {
-                val selectedSet = value.split(",").filter { it.isNotBlank() }.toHashSet()
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 320.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
-                    field.options.forEachIndexed { index, option ->
-                        val optVal = field.optionValues.getOrElse(index) { option }
-                        val isChecked = optVal in selectedSet
+                    field.multiSelectRows(value).forEach { option ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    val newSet = selectedSet.toMutableSet()
-                                    if (isChecked) newSet.remove(optVal) else newSet.add(optVal)
-                                    onValueChange(newSet.joinToString(","))
-                                }
+                                .clickable { onValueChange(multiSelectToggled(value, option.value)) }
                                 .padding(vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Checkbox(checked = isChecked, onCheckedChange = null)
+                            Checkbox(checked = multiSelectHas(value, option.value), onCheckedChange = null)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = option,
+                                text = option.label,
                                 fontSize = 14.sp,
                                 fontFamily = CustomFontFamily,
                                 color = TextPrimaryLight

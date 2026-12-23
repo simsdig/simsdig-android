@@ -124,7 +124,10 @@ class DirectoryDetailSectionsTest {
         assertEquals("Laki-laki", personal["Jenis Kelamin"])
         assertEquals("Islam", personal["Agama & Kepercayaan"])
         assertEquals("O", personal["Golongan Darah"])
-        assertEquals("Tunanetra, Tunarungu", personal["Kebutuhan Khusus"])
+        assertEquals(
+            "Tunanetra (Gangguan Penglihatan), Tunarungu (Gangguan Pendengaran)",
+            personal["Kebutuhan Khusus"],
+        )
     }
 
     @Test

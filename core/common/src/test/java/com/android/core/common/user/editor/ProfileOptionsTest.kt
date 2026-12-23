@@ -58,6 +58,30 @@ class ProfileOptionsTest {
         "OTHERS",
     )
 
+    /** Core's `SpecialNeed` in schema order, each with the name the web shows for it (`SPECIAL_NEED_LABELS`). */
+    private val serverSpecialNeeds = listOf(
+        "VISUAL_IMPAIRMENT" to "Tunanetra (Gangguan Penglihatan)",
+        "HEARING_IMPAIRMENT" to "Tunarungu (Gangguan Pendengaran)",
+        "MILD_INTELLECTUAL" to "Tunagrahita Ringan (Intelektual di Bawah Rata-rata)",
+        "MODERATE_INTELLECTUAL" to "Tunagrahita Sedang (Intelektual Jauh di Bawah Rata-rata)",
+        "MILD_PHYSICAL" to "Tunadaksa Ringan (Gangguan Fisik Ringan)",
+        "BEHAVIORAL" to "Tunalaras (Gangguan Emosi dan Perilaku)",
+        "SPEECH_IMPAIRMENT" to "Tunawicara (Gangguan Bicara)",
+        "HYPERACTIVE" to "Hiperaktif",
+        "GIFTED_INTELLIGENCE" to "Cerdas Istimewa",
+        "GIFTED_TALENT" to "Bakat Istimewa",
+        "LEARNING_DIFFICULTY" to "Kesulitan Belajar",
+        "SUBSTANCE_ABUSE" to "Narkoba",
+        "INDIGO" to "Indigo (Persepsi dan Intuisi di Luar Kebiasaan)",
+        "DOWN_SYNDROME" to "Down Syndrome",
+        "AUTISM" to "Autis",
+    )
+
+    @Test
+    fun `specialNeeds is the server enum with the names of the web`() {
+        assertEquals(serverSpecialNeeds, ProfileOptions.specialNeeds.map { it.value to it.label })
+    }
+
     @Test
     fun `residenceType is the server enum, no invented value and none missing`() {
         assertEquals(serverResidenceTypes, ProfileOptions.residenceType.map { it.value })
@@ -113,6 +137,7 @@ class ProfileOptionsTest {
             "residenceType" to ProfileOptions.residenceType,
             "transportationMode" to ProfileOptions.transportationMode,
             "religion" to ProfileOptions.religion,
+            "specialNeeds" to ProfileOptions.specialNeeds,
         ).forEach { (name, options) ->
             assertTrue("$name has a blank label", options.all { it.label.isNotBlank() })
             assertEquals("$name has a duplicate key", options.size, options.map { it.value }.toSet().size)
@@ -142,7 +167,7 @@ class ProfileOptionsTest {
     @Test
     fun `a multi-select column joins its labels and stays null when nothing is selected`() {
         assertEquals(
-            "Tunanetra, Autisme",
+            "Tunanetra (Gangguan Penglihatan), Autis",
             ProfileOptions.labelsFor(ProfileOptions.specialNeeds, listOf("VISUAL_IMPAIRMENT", "AUTISM")),
         )
         assertNull(ProfileOptions.labelsFor(ProfileOptions.specialNeeds, emptyList()))

@@ -4,6 +4,8 @@ import com.android.core.common.FieldError
 import com.android.core.common.Resource
 import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
+import com.android.core.common.user.editor.FieldType
+import com.android.core.common.user.editor.ProfileOptions
 import com.android.core.common.user.location.GetCountriesUseCase
 import com.android.core.common.user.location.GetDistrictsUseCase
 import com.android.core.common.user.location.GetProvincesUseCase
@@ -628,6 +630,40 @@ class DirectoryEditViewModelTest {
             profile?.father,
         )
         assertEquals("nobody touched the mother", Patchable.Unset, profile?.mother)
+    }
+
+    @Test
+    fun `every Kebutuhan Khusus in the form offers only what the server accepts`() = runTest {
+        listOf(studentDetail() to setOf("father", "mother", "guardian"), teacherDetail() to setOf("father", "mother"))
+            .forEach { (detail, parents) ->
+                val offered = loaded(detail).uiState.value.fields.filter { it.fieldType == FieldType.MULTI_SELECT }
+
+                assertEquals(parents.map { "${it}_specialNeeds" }.toSet() + "specialNeeds", offered.map { it.id }.toSet())
+                offered.forEach { field ->
+                    assertFalse("${field.id} offers a need Core refuses", "MODERATE_PHYSICAL" in field.optionValues)
+                    assertEquals(ProfileOptions.specialNeeds.map { it.value }, field.optionValues)
+                }
+            }
+    }
+
+    @Test
+    fun `a refused entry of a parent's Kebutuhan Khusus opens that input`() = runTest {
+        repository.updateAnswer = {
+            Resource.Error(
+                "Kebutuhan khusus tidak valid",
+                fieldErrors = listOf(FieldError("profile.mother.specialNeeds.0", "Kebutuhan khusus tidak valid")),
+            )
+        }
+        val vm = loaded()
+        vm.selectField("mother_specialNeeds")
+        vm.updateFieldValue("AUTISM")
+        vm.saveField()
+
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals("mother_specialNeeds", vm.uiState.value.activeFieldId)
+        assertTrue(vm.uiState.value.sheetVisible)
     }
 
     @Test

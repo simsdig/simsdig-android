@@ -1,7 +1,9 @@
 package com.android.core.common.user.editor
 
 fun profileFieldIdForServerPath(dotPath: String): String? {
+    // A refused entry of a list arrives as `specialNeeds.0`, and the whole list is one input.
     val segments = dotPath.removePrefix("profile.").removePrefix("user.").split(".")
+        .dropLastWhile { it.toIntOrNull() != null }
     val leaf = segments.lastOrNull()?.takeIf { it.isNotBlank() } ?: return null
     val root = segments.first()
     return when {
