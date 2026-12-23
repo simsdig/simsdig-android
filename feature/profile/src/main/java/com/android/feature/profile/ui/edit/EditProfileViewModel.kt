@@ -650,7 +650,7 @@ class EditProfileViewModel(
 
         viewModelScope.launch {
             _uiState.update { it.copy(isSavingAll = true) }
-            val request = buildUpdateRequest(currentUser.type, fields)
+            val request = buildUpdateRequest(currentUser, fields)
 
             updateCurrentUserUseCase(request).collect { resource ->
                 when (resource) {
@@ -809,17 +809,17 @@ class EditProfileViewModel(
         }
     }
 
-    private fun buildUpdateRequest(userType: UserType, fields: List<EditProfileField>): UpdateCurrentUserRequest {
+    private fun buildUpdateRequest(currentUser: CurrentUser, fields: List<EditProfileField>): UpdateCurrentUserRequest {
         val nationalityCode = _uiState.value.selectedNationality?.code
             ?: getFieldValue(fields, "nationality")
         val updateUserInfo = UpdateUserInfo(
-            secondaryEmail = getFieldValue(fields, "secondaryEmail"),
-            image = _uiState.value.currentUser?.user?.image
+            secondaryEmail = getFieldValue(fields, "secondaryEmail")
         )
 
         val updateAddress = buildAddressFromState(fields)
+        val storedFields = buildProfileFields(currentUser, extractAddress(currentUser))
 
-        val updateProfile: UpdateUserProfile? = when (userType) {
+        val updateProfile: UpdateUserProfile? = when (currentUser.type) {
             UserType.STUDENT -> UpdateUserProfile.Student(
                 nickname = getFieldValue(fields, "nickname"),
                 phone = cleanPhoneNumber(getFieldValue(fields, "phone")),
@@ -852,14 +852,17 @@ class EditProfileViewModel(
                 elementarySchool = getFieldValue(fields, "elementarySchool"),
                 juniorHighSchool = getFieldValue(fields, "juniorHighSchool"),
                 familyStatus = getFieldValue(fields, "familyStatus"),
-                father = buildParentInfo(fields, "father"),
-                mother = buildParentInfo(fields, "mother"),
-                guardian = if (_uiState.value.isGuardianEnabled) buildGuardianInfo(fields) else null,
+                father = buildParentInfo(fields, "father") ?: clearedParent(storedFields, "father"),
+                mother = buildParentInfo(fields, "mother") ?: clearedParent(storedFields, "mother"),
+                guardian = if (_uiState.value.isGuardianEnabled) {
+                    buildGuardianInfo(fields) ?: clearedGuardian(storedFields)
+                } else {
+                    null
+                },
                 address = updateAddress
             )
             UserType.TEACHER -> UpdateUserProfile.Teacher(
                 phone = cleanPhoneNumber(getFieldValue(fields, "phone")),
-                landline = cleanPhoneNumber(getFieldValue(fields, "landline")),
                 birthPlace = getFieldValue(fields, "birthPlace"),
                 birthDate = getFieldValue(fields, "birthDate"),
                 gender = getFieldValue(fields, "gender"),
@@ -880,7 +883,6 @@ class EditProfileViewModel(
             )
             UserType.STAFF -> UpdateUserProfile.Staff(
                 phone = cleanPhoneNumber(getFieldValue(fields, "phone")),
-                landline = cleanPhoneNumber(getFieldValue(fields, "landline")),
                 birthPlace = getFieldValue(fields, "birthPlace"),
                 birthDate = getFieldValue(fields, "birthDate"),
                 gender = getFieldValue(fields, "gender"),
@@ -904,7 +906,7 @@ class EditProfileViewModel(
         }
 
         return UpdateCurrentUserRequest(
-            type = userType,
+            type = currentUser.type,
             user = updateUserInfo,
             profile = updateProfile
         )
@@ -928,6 +930,13 @@ class EditProfileViewModel(
             phone = phone, specialNeeds = specialNeeds
         )
     }
+
+    /** An omitted block is left alone by the server, so emptying a stored one sends every column of it as null. */
+    private fun clearedParent(storedFields: List<EditProfileField>, prefix: String): UpdateParentInfo? =
+        buildParentInfo(storedFields, prefix)?.let { UpdateParentInfo() }
+
+    private fun clearedGuardian(storedFields: List<EditProfileField>): UpdateGuardianInfo? =
+        buildGuardianInfo(storedFields)?.let { UpdateGuardianInfo() }
 
     private fun buildGuardianInfo(fields: List<EditProfileField>): UpdateGuardianInfo? {
         val name = getFieldValue(fields, "guardian_name")

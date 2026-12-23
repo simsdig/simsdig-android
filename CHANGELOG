@@ -4,6 +4,7 @@ How to fill this in: CONTRIBUTING.md
 
 Version Name : 2.10.0
 
+- SG-753 Saving Edit Profil no longer erases a student's SKHUN, senior high school and PAUD answers, which the form does not show, and no longer puts an older profile photo back. Emptying every field of a parent or wali now clears that person instead of bringing the old data back
 - SG-737 A quiz with Izinkan lewat browser turned off says on its page that it can only be taken in the app. Mulai and Lanjutkan work as before, also for an attempt that was started in the browser, and other quizzes show nothing extra
 - SG-735 Starting a quiz with the integrity check on sends Google Play's device check along, as an exam start does: a phone the server refuses is told so, with what to do next, instead of a server error, and a check that went stale is tried once more on its own. A phone that cannot be checked, for example without Play services, starts as before, and other quizzes and continuing an open attempt send none
 - SG-751 A strict quiz set to Wajib lokasi no longer takes a fake location: Mulai stays shut and says to turn the fake location app off, and one found while answering pauses the questions until Coba lagi reads the real position. Earlier answers are kept, the time keeps running and the quiz can still be handed in. Other quizzes are unchanged

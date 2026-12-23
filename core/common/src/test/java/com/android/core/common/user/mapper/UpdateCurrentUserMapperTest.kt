@@ -81,8 +81,7 @@ class UpdateCurrentUserMapperTest {
             profile = UpdateUserProfile.Student(
                 phone = "628123456789",
                 hobby = "Membaca",
-                height = 170,
-                hasFormalPaud = true
+                height = 170
             )
         )
 
@@ -92,7 +91,6 @@ class UpdateCurrentUserMapperTest {
         assertEquals("628123456789", json.get("phone").asString)
         assertEquals("Membaca", json.get("hobby").asString)
         assertEquals(170, json.get("height").asInt)
-        assertEquals(true, json.get("hasFormalPaud").asBoolean)
     }
 
     @Test
@@ -240,8 +238,8 @@ class UpdateCurrentUserMapperTest {
      * A wilayah column is cleared by sending a literal null, so `province = null` reaches the wire as
      * `"province": null` and the column is emptied. A parent block is not: `father = null` keeps its
      * `Patchable.Unset` default and the key is omitted entirely, which the backend reads as "leave
-     * this alone". Through this mapper a parent block can therefore be filled and edited but never
-     * cleared — and the same goes for `address` itself and for `location` inside it.
+     * this alone" — and the same goes for `address` itself and for `location` inside it. A parent
+     * block is cleared by sending it with every column null.
      */
     @Test
     fun `a cleared wilayah column is a literal null while a cleared block is simply absent`() {
@@ -329,8 +327,8 @@ class UpdateCurrentUserMapperTest {
     }
 
     /**
-     * A block that *is* sent carries a null for every column the reader emptied — which is how a
-     * single field inside a parent block gets cleared even though the block as a whole cannot be.
+     * A block that *is* sent carries a null for every column the reader emptied, down to a block
+     * with nothing left in it.
      */
     @Test
     fun `a populated block sends a literal null for the columns left empty inside it`() {
@@ -348,6 +346,23 @@ class UpdateCurrentUserMapperTest {
         assertTrue("nik must be present", motherJson.has("nik"))
         assertTrue("nik must be a literal null so the column is cleared", motherJson.get("nik").isJsonNull)
         assertTrue("phone must be a literal null so the column is cleared", motherJson.get("phone").isJsonNull)
+    }
+
+    @Test
+    fun `an emptied parent block sends every column as a literal null`() {
+        val request = UpdateCurrentUserRequest(
+            type = UserType.STUDENT,
+            profile = UpdateUserProfile.Student(father = UpdateParentInfo(), guardian = UpdateGuardianInfo())
+        )
+
+        val profileJson = prodGson.toJsonTree(UpdateCurrentUserMapper.toRequest(request)).asJsonObject
+            .getAsJsonObject("profile")
+
+        listOf("father", "guardian").forEach { block ->
+            val json = profileJson.getAsJsonObject(block)
+            assertEquals(block, 9, json.size())
+            assertTrue(block, json.entrySet().all { it.value.isJsonNull })
+        }
     }
 
     @Test
@@ -519,22 +534,17 @@ class UpdateCurrentUserMapperTest {
 
     // endregion
 
-    // region The `user` object, which patches differently from `profile`
+    // region The `user` object
 
     /**
-     * Only two columns live in `user` on `PATCH /users/me`, and they are patched by different rules:
-     * `secondaryEmail` is a [Patchable] and so can be cleared with a literal null, while `image` is a
-     * plain nullable string that the serializer simply omits when it is null. Nickname is absent from
-     * both cases on purpose — the backend takes it in `profile`, not here.
+     * `image` is absent on purpose: the photo has its own endpoint, and resending the one that was
+     * loaded would put an older photo back. Nickname is sent in `profile`.
      */
     @Test
-    fun `the user object carries secondaryEmail and the image, and never nickname`() {
+    fun `the user object carries secondaryEmail, and never the image or nickname`() {
         val request = UpdateCurrentUserRequest(
             type = UserType.STUDENT,
-            user = UpdateUserInfo(
-                secondaryEmail = "budi.pribadi@gmail.com",
-                image = "core/avatars/u1.jpg"
-            ),
+            user = UpdateUserInfo(secondaryEmail = "budi.pribadi@gmail.com"),
             profile = UpdateUserProfile.Student()
         )
 
@@ -542,15 +552,15 @@ class UpdateCurrentUserMapperTest {
             .getAsJsonObject("user")
 
         assertEquals("budi.pribadi@gmail.com", userJson.get("secondaryEmail").asString)
-        assertEquals("core/avatars/u1.jpg", userJson.get("image").asString)
+        assertFalse("the photo is not part of this save", userJson.has("image"))
         assertFalse("nickname is sent in profile, not in user", userJson.has("nickname"))
     }
 
     @Test
-    fun `a cleared secondaryEmail is a literal null while a cleared image is simply omitted`() {
+    fun `a cleared secondaryEmail is a literal null`() {
         val request = UpdateCurrentUserRequest(
             type = UserType.STUDENT,
-            user = UpdateUserInfo(secondaryEmail = null, image = null),
+            user = UpdateUserInfo(secondaryEmail = null),
             profile = UpdateUserProfile.Student()
         )
 
@@ -559,7 +569,6 @@ class UpdateCurrentUserMapperTest {
 
         assertTrue("secondaryEmail must be present", userJson.has("secondaryEmail"))
         assertTrue("secondaryEmail must be a literal null so the column is cleared", userJson.get("secondaryEmail").isJsonNull)
-        assertFalse("a null image is omitted rather than cleared", userJson.has("image"))
     }
 
     @Test

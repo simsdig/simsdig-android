@@ -7,8 +7,7 @@ data class UpdateCurrentUserRequest(
 )
 
 data class UpdateUserInfo(
-    val secondaryEmail: String? = null,
-    val image: String? = null
+    val secondaryEmail: String? = null
 )
 
 sealed class UpdateUserProfile {
@@ -45,18 +44,9 @@ sealed class UpdateUserProfile {
         val dream: String? = null,
         val nationality: String? = null,
         val familyStatus: String? = null,
-        val skhun: String? = null,
-        val registrationType: String? = null,
-        val entryDate: String? = null,
-        val hasFormalPaud: Boolean? = null,
-        val hasNonFormalPaud: Boolean? = null,
         val languageAtHome: String? = null,
         val elementarySchool: String? = null,
         val juniorHighSchool: String? = null,
-        val seniorHighSchool: String? = null,
-        val kpsPkh: Boolean? = null,
-        val kip: Boolean? = null,
-        val pip: Boolean? = null,
         val father: UpdateParentInfo? = null,
         val mother: UpdateParentInfo? = null,
         val guardian: UpdateGuardianInfo? = null
@@ -71,10 +61,8 @@ sealed class UpdateUserProfile {
         val gender: String? = null,
         val birthPlace: String? = null,
         val birthDate: String? = null,
-        val bloodType: String? = null,
         val religion: String? = null,
         val phone: String? = null,
-        val landline: String? = null,
         val address: UpdateUserAddress? = null,
         val familyCardNumber: String? = null,
         val ptkType: String? = null,
@@ -102,10 +90,8 @@ sealed class UpdateUserProfile {
         val gender: String? = null,
         val birthPlace: String? = null,
         val birthDate: String? = null,
-        val bloodType: String? = null,
         val religion: String? = null,
         val phone: String? = null,
-        val landline: String? = null,
         val address: UpdateUserAddress? = null,
         val familyCardNumber: String? = null,
         val ptkType: String? = null,
