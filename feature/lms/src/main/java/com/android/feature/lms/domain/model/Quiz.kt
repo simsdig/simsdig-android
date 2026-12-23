@@ -83,6 +83,8 @@ data class Quiz(
 ) {
     val isGroupQuiz: Boolean
         get() = groupSetName != null
+
+    val refusesFakeLocation: Boolean get() = enforceIntegrity && requireLocation
 }
 
 data class QuizAttemptSummary(
@@ -117,7 +119,9 @@ data class QuizAttemptQuizRef(
     val appSwitchLimit: Int = 0,
     val singleDevice: Boolean = false,
     val requireLocation: Boolean = false,
-)
+) {
+    val refusesFakeLocation: Boolean get() = enforceIntegrity && requireLocation
+}
 
 // [questions] are server-shuffled per attempt: never re-sort by [Question.order].
 // [answers]/[flagged]/[grading] are keyed by [Question.id], not the answer's own id.

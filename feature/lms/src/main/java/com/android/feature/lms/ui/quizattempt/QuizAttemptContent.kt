@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.core.assessment.location.LocationAccess
 import com.android.core.assessment.location.LocationRequiredNotice
+import com.android.core.assessment.location.LocationSettingsButton
 import com.android.core.designsystem.theme.Error
 import com.android.core.question.model.AnswerResponse
 import com.android.core.question.model.Question
@@ -68,6 +69,7 @@ fun QuizAttemptContent(
     onToggleFlag: (String) -> Unit,
     onSubmit: () -> Unit,
     onRetry: () -> Unit,
+    onRetryLocation: () -> Unit,
     locationAccess: LocationAccess,
     onGrantLocationPermission: () -> Unit,
     modifier: Modifier = Modifier,
@@ -89,6 +91,8 @@ fun QuizAttemptContent(
         } else {
             null
         },
+        // An open picture would stay over the block message.
+        canView = uiState.locationBlock == null,
     ) {
         Scaffold(
             modifier = modifier,
@@ -174,6 +178,7 @@ fun QuizAttemptContent(
                     onAnswerChange = onAnswerChange,
                     onToggleFlag = onToggleFlag,
                     onRequestSubmit = { showSubmitConfirm = true },
+                    onRetryLocation = onRetryLocation,
                     modifier = Modifier.fillMaxSize().padding(padding),
                 )
             }
@@ -200,6 +205,7 @@ private fun TakingBody(
     onAnswerChange: (String, AnswerResponse) -> Unit,
     onToggleFlag: (String) -> Unit,
     onRequestSubmit: () -> Unit,
+    onRetryLocation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -210,16 +216,25 @@ private fun TakingBody(
     ) {
         ProgressHeader(uiState)
 
-        uiState.questions.forEachIndexed { index, question ->
-            QuestionCard(
-                question = question,
-                number = index + 1,
-                showPoints = uiState.showPoints,
-                response = uiState.answers[question.id],
-                isFlagged = question.id in uiState.flagged,
-                onResponseChange = { onAnswerChange(question.id, it) },
-                onToggleFlag = { onToggleFlag(question.id) },
+        // The questions are hidden while blocked, because the screenshot block is off meanwhile.
+        if (uiState.locationBlock != null) {
+            LocationBlockCard(
+                message = uiState.locationBlock,
+                isChecking = uiState.isCheckingLocation,
+                onRetry = onRetryLocation,
             )
+        } else {
+            uiState.questions.forEachIndexed { index, question ->
+                QuestionCard(
+                    question = question,
+                    number = index + 1,
+                    showPoints = uiState.showPoints,
+                    response = uiState.answers[question.id],
+                    isFlagged = question.id in uiState.flagged,
+                    onResponseChange = { onAnswerChange(question.id, it) },
+                    onToggleFlag = { onToggleFlag(question.id) },
+                )
+            }
         }
 
         uiState.saveError?.let {
@@ -249,6 +264,41 @@ private fun TakingBody(
             }
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun LocationBlockCard(message: String, isChecking: Boolean, onRetry: () -> Unit) {
+    LmsCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = "Kuis belum bisa dilanjutkan",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (isChecking) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        text = "Mencari lokasimu...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LocationSettingsButton(label = "Coba lagi", onClick = onRetry, modifier = Modifier.fillMaxWidth())
+            }
+        }
     }
 }
 

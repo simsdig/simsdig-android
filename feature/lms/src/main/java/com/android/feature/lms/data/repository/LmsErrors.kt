@@ -68,6 +68,11 @@ internal object LmsErrors {
     const val LOCATION_UNAVAILABLE =
         "Lokasimu belum terdeteksi. Pastikan GPS aktif, pindah ke dekat jendela atau tempat terbuka, lalu coba lagi."
 
+    /** A fake position on a strict quiz that requires one (SG-751); nothing was sent. */
+    const val FAKE_LOCATION = "Lokasi palsu terdeteksi. Matikan aplikasi lokasi palsu di HP-mu, lalu coba lagi."
+
+    fun isFakeLocation(message: String?): Boolean = message == FAKE_LOCATION
+
     fun isLocationNeeded(code: String?): Boolean = ApiErrorCode.matches(code, QUIZ_LOCATION_REQUIRED_CODE)
 
     fun isIntegrityTokenInvalid(code: String?): Boolean =

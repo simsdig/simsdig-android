@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,12 +26,14 @@ val LocalImageViewer = staticCompositionLocalOf<ImageViewerController?> { null }
 
 /**
  * Wrap a whole screen, Scaffold included, so the viewer covers the top bar and not only the scrolled
- * content. The open picture is saved so it survives a configuration change.
+ * content. The open picture is saved so it survives a configuration change. It closes once [canView] is false,
+ * for a screen that takes its content away.
  */
 @Composable
 fun ImageViewerHost(
     modifier: Modifier = Modifier,
     overlay: (@Composable () -> Unit)? = null,
+    canView: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     var url by rememberSaveable { mutableStateOf<String?>(null) }
@@ -41,6 +44,8 @@ fun ImageViewerHost(
             description = newDescription
         }
     }
+
+    LaunchedEffect(canView) { if (!canView) url = null }
 
     Box(modifier = modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalImageViewer provides controller) { content() }

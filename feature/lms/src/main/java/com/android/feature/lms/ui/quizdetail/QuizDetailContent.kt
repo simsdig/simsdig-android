@@ -442,9 +442,13 @@ private fun LocationSection(
             )
         }
 
-        LocationFix.FAILED -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LocationFix.FAILED, LocationFix.FAKE -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = LmsErrors.LOCATION_UNAVAILABLE,
+                text = if (uiState.locationFix == LocationFix.FAKE) {
+                    LmsErrors.FAKE_LOCATION
+                } else {
+                    LmsErrors.LOCATION_UNAVAILABLE
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )

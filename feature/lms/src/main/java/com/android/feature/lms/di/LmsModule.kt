@@ -75,7 +75,7 @@ val lmsModule = module {
             currentUserId = { sessionRepository.getCachedUserId() },
             deviceId = { devicePreferences.getOrCreateDeviceId() },
             integrityToken = { playIntegrity.requestToken(it) },
-            startLocation = { locationService.getStartLocation() },
+            startLocation = { refreshMock -> locationService.getStartLocation(refreshMock) },
         )
     }
 

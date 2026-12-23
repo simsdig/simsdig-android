@@ -67,7 +67,7 @@ class LmsRepositoryImpl(
     // Null when none could be had. Asked only for a start of a quiz that enforces integrity (SG-735).
     private val integrityToken: suspend (requestHashSource: String) -> String? = { null },
     // Null when the phone has no fix. Asked only for a start of a quiz that requires a position (SG-733).
-    private val startLocation: suspend () -> AssessmentLocation? = { null },
+    private val startLocation: suspend (refreshMock: Boolean) -> AssessmentLocation? = { null },
 ) : LmsRepository {
 
     override fun getCourses(): Flow<Resource<List<Course>>> =
@@ -306,10 +306,15 @@ class LmsRepositoryImpl(
                 // After the device id, so a phone that cannot keep one is told without a GPS wait. The quiz was just
                 // read, so this holds even when the setting went on after the screen loaded it.
                 val location = if (quiz?.requireLocation == true) {
-                    startLocation() ?: run {
+                    val fix = startLocation(quiz.refusesFakeLocation) ?: run {
                         emit(Resource.Error(LmsErrors.LOCATION_UNAVAILABLE, code = LmsErrors.QUIZ_LOCATION_REQUIRED_CODE))
                         return@flow
                     }
+                    if (fix.isMock && quiz.refusesFakeLocation) {
+                        emit(Resource.Error(LmsErrors.FAKE_LOCATION))
+                        return@flow
+                    }
+                    fix
                 } else {
                     null
                 }

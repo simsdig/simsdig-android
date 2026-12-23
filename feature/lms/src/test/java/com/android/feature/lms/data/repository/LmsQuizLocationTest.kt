@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -37,11 +38,12 @@ class LmsQuizLocationTest {
     private var phoneId: String? = "phone-a"
     private var position: AssessmentLocation? = AssessmentLocation(-0.5, 117.1)
     private var lookups = 0
+    private var askedFresh: Boolean? = null
     private val repository = LmsRepositoryImpl(
         api,
         mockk(),
         deviceId = { phoneId },
-        startLocation = { lookups++; position },
+        startLocation = { refreshMock -> lookups++; askedFresh = refreshMock; position },
     )
 
     @Before
@@ -139,12 +141,78 @@ class LmsQuizLocationTest {
         coVerify(exactly = 3) { api.reportQuizLocation(any(), any(), any()) }
     }
 
-    private fun givenQuiz(requireLocation: Boolean?, live: Boolean = false, singleDevice: Boolean = false) {
+    // ---- a fake position on a strict quiz (SG-751) ----
+
+    @Test
+    fun `a strict quiz sends no start with a fake position`() = runTest {
+        position = AssessmentLocation(-0.5, 117.1, isMock = true)
+        givenQuiz(requireLocation = true, enforceIntegrity = true)
+
+        val refusal = repository.startOrResumeQuizAttempt("quiz-1").refusal()
+
+        assertEquals(LmsErrors.FAKE_LOCATION, refusal.message)
+        assertNull(refusal.code)
+        coVerify(exactly = 0) { api.startQuizAttempt(any(), any()) }
+    }
+
+    @Test
+    fun `a strict quiz starts with a real position, and asks for a fake one to be read again`() = runTest {
+        givenQuiz(requireLocation = true, enforceIntegrity = true)
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns attempt()
+
+        assertTrue(repository.startOrResumeQuizAttempt("quiz-1").last() is Resource.Success)
+
+        assertEquals(true, askedFresh)
+    }
+
+    @Test
+    fun `without strict mode a fake position is sent as before`() = runTest {
+        position = AssessmentLocation(-0.5, 117.1, isMock = true)
+        for (setting in listOf(false, null)) {
+            givenQuiz(requireLocation = true, enforceIntegrity = setting)
+            val body = slot<QuizStartRequestDto>()
+            coEvery { api.startQuizAttempt("quiz-1", capture(body)) } returns attempt()
+
+            assertTrue(repository.startOrResumeQuizAttempt("quiz-1").last() is Resource.Success)
+
+            assertEquals(false, askedFresh)
+            assertEquals(QuizStartRequestDto(latitude = -0.5, longitude = 117.1), body.captured)
+        }
+    }
+
+    @Test
+    fun `strict mode without a required location never asks the phone`() = runTest {
+        givenQuiz(requireLocation = false, enforceIntegrity = true)
+        coEvery { api.startQuizAttempt("quiz-1", any()) } returns attempt()
+
+        assertTrue(repository.startOrResumeQuizAttempt("quiz-1").last() is Resource.Success)
+
+        assertEquals(0, lookups)
+    }
+
+    @Test
+    fun `a resume of a strict quiz is not held back by a fake position`() = runTest {
+        position = AssessmentLocation(-0.5, 117.1, isMock = true)
+        givenQuiz(requireLocation = true, enforceIntegrity = true, live = true)
+        coEvery { api.getQuizAttempt("attempt-9", any()) } returns attempt()
+
+        assertTrue(repository.startOrResumeQuizAttempt("quiz-1").last() is Resource.Success)
+
+        assertEquals(0, lookups)
+    }
+
+    private fun givenQuiz(
+        requireLocation: Boolean?,
+        live: Boolean = false,
+        singleDevice: Boolean = false,
+        enforceIntegrity: Boolean? = null,
+    ) {
         coEvery { api.getQuizDetail("quiz-1") } returns Response.success(
             LmsObjectResponse(
                 result = quizDto(
                     requireLocation = requireLocation,
                     singleDevice = singleDevice,
+                    enforceIntegrity = enforceIntegrity,
                     myLastAttempt = if (live) QuizLastAttemptDto(id = "attempt-9", status = "IN_PROGRESS") else null,
                 ),
             ),

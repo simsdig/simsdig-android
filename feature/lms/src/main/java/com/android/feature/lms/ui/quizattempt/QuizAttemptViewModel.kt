@@ -188,11 +188,14 @@ class QuizAttemptViewModel(
                 submittedAt = attempt.submittedAt,
                 saveError = null,
                 appSwitchCount = attempt.appSwitchCount,
+                // An open attempt is checked again at once; a finished one shows its result.
+                locationBlock = null,
+                isCheckingLocation = false,
             )
         }
         if (attempt.status == QuizAttemptStatus.IN_PROGRESS) {
             startCountdown(deadlineOf(attempt))
-            startLocationReporting(attempt)
+            startLocationReporting()
         } else {
             countdownJob?.cancel()
             locationReportJob?.cancel()
@@ -204,19 +207,50 @@ class QuizAttemptViewModel(
 
     // On open, which is what a resume sends, then every few minutes (SG-733). A missing fix or a failed report skips
     // that turn and is never shown: Core gates only the start, and a refused device is told by the next save. The fix
-    // is taken as the start takes it, so a classroom without GPS that could start also keeps reporting.
-    private fun startLocationReporting(attempt: QuizAttemptDetail) {
+    // is taken as the start takes it, so a classroom without GPS that could start also keeps reporting. A strict quiz
+    // reports no fake position: it blocks answering and ends the reports until a "Coba lagi" reads a real one.
+    private fun startLocationReporting() {
         locationReportJob?.cancel()
-        if (!attempt.quiz.requireLocation) return
+        val attemptId = _uiState.value.attemptId
+        val quiz = _uiState.value.quiz?.takeIf { it.requireLocation } ?: return
         locationReportJob = viewModelScope.launch {
             while (isActive) {
-                locationService.getStartLocation()?.let { location ->
-                    val result = reportLocation(attempt.id, location.latitude, location.longitude)
+                val location = locationService.getStartLocation(refreshMock = quiz.refusesFakeLocation)
+                if (location?.isMock == true && quiz.refusesFakeLocation) {
+                    blockAnswering(FAKE_LOCATION_BLOCK)
+                    break
+                }
+                // Without a position the block stays: only a real one lifts it.
+                if (location == null && _uiState.value.locationBlock != null) {
+                    blockAnswering(LmsErrors.LOCATION_UNAVAILABLE)
+                    break
+                }
+                if (location != null) {
+                    liftLocationBlock()
+                    val result = reportLocation(attemptId, location.latitude, location.longitude)
                     if (result is Resource.Error) Log.w(TAG, "Location report failed: ${result.message}")
                 }
                 delay(LOCATION_REPORT_INTERVAL_MS)
             }
         }
+    }
+
+    // A pending autosave still goes and the clock keeps running.
+    private fun blockAnswering(message: String) {
+        _uiState.update { it.copy(locationBlock = message, isCheckingLocation = false) }
+    }
+
+    private fun liftLocationBlock() {
+        if (_uiState.value.locationBlock == null) return
+        _uiState.update { it.copy(locationBlock = null, isCheckingLocation = false) }
+        leaveReporter.resendUnsentLeaves()
+    }
+
+    fun retryLocation() {
+        val state = _uiState.value
+        if (state.locationBlock == null || state.isCheckingLocation || state.isFinished) return
+        _uiState.update { it.copy(isCheckingLocation = true) }
+        startLocationReporting()
     }
 
     // The server enforces the deadline regardless; this only drives the countdown and auto-submit.
@@ -251,14 +285,14 @@ class QuizAttemptViewModel(
     }
 
     fun onAnswerChange(questionId: String, response: AnswerResponse) {
-        if (_uiState.value.isFinished) return
+        if (_uiState.value.isFinished || _uiState.value.locationBlock != null) return
         dirtyQuestionIds += questionId
         _uiState.update { it.copy(answers = it.answers + (questionId to response)) }
         scheduleAutosave()
     }
 
     fun toggleFlag(questionId: String) {
-        if (_uiState.value.isFinished) return
+        if (_uiState.value.isFinished || _uiState.value.locationBlock != null) return
         // The flag rides along with the answer row, so the question must be in the next PATCH.
         dirtyQuestionIds += questionId
         _uiState.update {
@@ -453,5 +487,10 @@ class QuizAttemptViewModel(
 
         // The exam's interval, which is also the web's.
         const val LOCATION_REPORT_INTERVAL_MS = 5 * 60_000L
+
+        const val FAKE_LOCATION_BLOCK =
+            "Lokasi palsu terdeteksi, jadi kamu belum bisa menjawab. Matikan aplikasi lokasi palsu di HP-mu, lalu " +
+                "ketuk Coba lagi. Jawaban yang sudah kamu isi tidak hilang, waktu tetap berjalan, dan kuis tetap " +
+                "bisa dikumpulkan."
     }
 }

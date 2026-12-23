@@ -57,7 +57,7 @@ class QuizAttemptLocationTest {
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         silenceAndroidLog()
-        coEvery { locationService.getStartLocation() } returns AssessmentLocation(-0.5, 117.1)
+        coEvery { locationService.getStartLocation(any()) } returns AssessmentLocation(-0.5, 117.1)
     }
 
     @After
@@ -80,7 +80,7 @@ class QuizAttemptLocationTest {
         advanceTimeBy(FIVE_MINUTES + 1)
 
         assertTrue(reports().isEmpty())
-        coVerify(exactly = 0) { locationService.getStartLocation() }
+        coVerify(exactly = 0) { locationService.getStartLocation(any()) }
     }
 
     @Test
@@ -92,11 +92,11 @@ class QuizAttemptLocationTest {
 
     @Test
     fun `a missing fix or a failed report is skipped, and the next turn still goes`() = quizTest {
-        coEvery { locationService.getStartLocation() } returns null
+        coEvery { locationService.getStartLocation(any()) } returns null
         val vm = startedWith(liveAttempt())
         assertTrue(reports().isEmpty())
 
-        coEvery { locationService.getStartLocation() } returns AssessmentLocation(-0.5, 117.1)
+        coEvery { locationService.getStartLocation(any()) } returns AssessmentLocation(-0.5, 117.1)
         repository.locationReportAnswer = { Resource.Error("Masalah koneksi internet") }
         advanceTimeBy(FIVE_MINUTES + 1)
         assertEquals(1, reports().size)

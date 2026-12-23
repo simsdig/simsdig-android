@@ -70,24 +70,33 @@ class QuizDetailViewModel(
 
     private fun observeLocationNeed() {
         viewModelScope.launch {
-            _uiState.map { it.looksForFix }.distinctUntilChanged().collect { needed ->
-                if (needed) {
-                    findLocation()
-                } else {
-                    fixJob?.cancel()
-                    _uiState.update { it.copy(locationFix = LocationFix.NONE) }
+            // Strict mode switched on and seen on a refresh checks the position again (SG-751).
+            _uiState.map { it.looksForFix to (it.quiz?.refusesFakeLocation == true) }
+                .distinctUntilChanged()
+                .collect { (needed, _) ->
+                    if (needed) {
+                        findLocation()
+                    } else {
+                        fixJob?.cancel()
+                        _uiState.update { it.copy(locationFix = LocationFix.NONE) }
+                    }
                 }
-            }
         }
     }
 
     // Only opens "Mulai". The start takes its own position, so one found long before the tap is never sent.
     private fun findLocation() {
+        val refuses = _uiState.value.quiz?.refusesFakeLocation == true
         fixJob?.cancel()
         _uiState.update { it.copy(locationFix = LocationFix.SEARCHING) }
         fixJob = viewModelScope.launch {
-            val found = locationService.getStartLocation() != null
-            _uiState.update { it.copy(locationFix = if (found) LocationFix.FOUND else LocationFix.FAILED) }
+            val location = locationService.getStartLocation(refreshMock = refuses)
+            val fix = when {
+                location == null -> LocationFix.FAILED
+                location.isMock && refuses -> LocationFix.FAKE
+                else -> LocationFix.FOUND
+            }
+            _uiState.update { it.copy(locationFix = fix) }
         }
     }
 
@@ -99,6 +108,8 @@ class QuizDetailViewModel(
 
     fun refresh() {
         _uiState.update { it.copy(isRefreshing = true) }
+        // A start refused for a fake position comes back here with the old position still shown as found.
+        if (_uiState.value.looksForFix && _uiState.value.quiz?.refusesFakeLocation == true) findLocation()
         loadQuiz()
         loadAttempts()
     }
@@ -172,6 +183,15 @@ class QuizDetailViewModel(
                         }
                         // The setting went on after this page loaded: read again, it asks for the permission.
                         if (LmsErrors.isLocationNeeded(resource.code) && !_uiState.value.startNeedsLocation) loadQuiz()
+                        // The page behind the dialog still shows the position found before the fake app went on.
+                        if (LmsErrors.isFakeLocation(resource.message)) {
+                            if (_uiState.value.quiz?.refusesFakeLocation == true) {
+                                fixJob?.cancel()
+                                _uiState.update { it.copy(locationFix = LocationFix.FAKE) }
+                            } else {
+                                loadQuiz()
+                            }
+                        }
                     }
 
                     else -> Unit
