@@ -9,10 +9,13 @@ import com.android.feature.attendance.FakeAttendanceRepository
 import com.android.feature.attendance.FakeUploadRepository
 import com.android.feature.attendance.InMemoryPreferences
 import com.android.feature.attendance.USER_ID
+import com.android.feature.attendance.attendanceConfig
 import com.android.feature.attendance.attendanceRecord
 import com.android.feature.attendance.data.local.AttendanceEvidenceStore
 import com.android.feature.attendance.data.local.AttendanceFailedPunchStore
 import com.android.feature.attendance.data.local.AttendanceOfflineQueueStore
+import com.android.feature.attendance.domain.model.AttendanceRecord
+import com.android.feature.attendance.domain.model.SavedAttendanceConfig
 import com.android.feature.attendance.domain.usecase.ClockReading
 import com.android.feature.attendance.pendingPunch
 import com.android.feature.attendance.silenceAndroidLog
@@ -31,6 +34,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.io.File
+import java.time.Instant
 
 /**
  * The replay of a punch queued offline (KB SG-A-12 rule 86): sent as an offline punch with the time
@@ -41,6 +46,7 @@ class AttendancePunchWorkerTest {
 
     private val preferences = InMemoryPreferences()
     private val repository = FakeAttendanceRepository()
+    private val uploads = FakeUploadRepository()
     private val photoFileStore = mockk<AttendancePhotoFileStore>(relaxed = true)
     private val queue = AttendanceOfflineQueueStore(preferences) { USER_ID }
     private val evidence = AttendanceEvidenceStore(preferences, photoFileStore) { USER_ID }
@@ -64,7 +70,7 @@ class AttendancePunchWorkerTest {
         params = mockk<WorkerParameters>(relaxed = true) { every { this@mockk.runAttemptCount } returns runAttemptCount },
         queueStore = queue,
         attendanceRepository = repository,
-        createPresignedUrlUseCase = CreatePresignedUrlUseCase(FakeUploadRepository()),
+        createPresignedUrlUseCase = CreatePresignedUrlUseCase(uploads),
         photoFileStore = photoFileStore,
         evidenceStore = evidence,
         failedPunchStore = failures,
@@ -80,6 +86,30 @@ class AttendancePunchWorkerTest {
         elapsedMillis = tap.elapsedMillis + 20 * 60_000L,
         bootCount = 7
     )
+
+    /** An honest phone at [instant], on the same boot as [tap]. */
+    private fun clockAt(instant: String): ClockReading {
+        val wallMillis = Instant.parse(instant).toEpochMilli()
+        return ClockReading(wallMillis, tap.elapsedMillis + (wallMillis - tap.wallMillis), bootCount = 7)
+    }
+
+    /** 15:35 WITA, the same day as [tap]. */
+    private val checkOutTap = clockAt("2026-07-31T07:35:00Z")
+
+    /** Answers a check-out the way Core does: refused for good until a check-in is stored. */
+    private fun answerCheckOutOnlyAfterCheckIn(checkInAnswer: () -> Resource<AttendanceRecord>) {
+        var isCheckedIn = false
+        repository.checkInAnswer = { checkInAnswer().also { if (it is Resource.Success) isCheckedIn = true } }
+        repository.checkOutAnswer = {
+            if (isCheckedIn) {
+                Resource.Success(attendanceRecord(checkOutAt = "2026-07-31T07:35:00Z"))
+            } else {
+                Resource.Error("Anda belum melakukan presensi masuk (E-170025)", isRefused = true, code = "E-170025")
+            }
+        }
+    }
+
+    private suspend fun queuedIds() = queue.getAll().map { it.clientRequestId }
 
     @Test
     fun `a queued punch replays as an offline punch at the time it was tapped`() = runTest {
@@ -233,5 +263,133 @@ class AttendancePunchWorkerTest {
         assertEquals(ListenableWorker.Result.retry(), result)
         assertEquals(listOf("queued-1"), queue.getAll().map { it.clientRequestId })
         assertTrue(failures.getAll().isEmpty())
+    }
+
+    @Test
+    fun `a departure waits for an arrival the server could not take yet and then goes out at its own time`() = runTest {
+        every { deviceClock.read() } returns clockAt("2026-07-31T07:45:00Z")
+        val temporaryFailures = listOf<Resource<AttendanceRecord>>(
+            Resource.Error("Terjadi kesalahan: 503"),
+            Resource.Error("Masalah koneksi internet", isOffline = true)
+        )
+        var answer: Resource<AttendanceRecord> = temporaryFailures.first()
+        answerCheckOutOnlyAfterCheckIn { answer }
+        queue.add(pendingPunch("queued-in", tap = tap))
+        queue.add(pendingPunch("queued-out", isCheckIn = false, tap = checkOutTap))
+
+        temporaryFailures.forEach { failure ->
+            answer = failure
+            assertEquals(ListenableWorker.Result.retry(), worker().doWork())
+            assertTrue(repository.checkOutRequests.isEmpty())
+            assertEquals(listOf("queued-in", "queued-out"), queuedIds())
+        }
+
+        answer = Resource.Success(attendanceRecord(date = "2026-07-31"))
+        assertEquals(ListenableWorker.Result.success(), worker().doWork())
+
+        assertEquals("2026-07-31T07:35:00Z", repository.checkOutRequests.single().occurredAt)
+        assertTrue(queuedIds().isEmpty())
+        assertTrue(failures.getAll().isEmpty())
+    }
+
+    @Test
+    fun `a departure waits for an arrival whose photo cannot be uploaded yet`() = runTest {
+        every { deviceClock.read() } returns clockAt("2026-07-31T07:45:00Z")
+        val photo = File.createTempFile("arrival", ".jpg").apply {
+            deleteOnExit()
+            writeBytes(byteArrayOf(1, 2, 3))
+        }
+        uploads.answer = { Resource.Error("Masalah koneksi internet", isOffline = true) }
+        answerCheckOutOnlyAfterCheckIn { Resource.Success(attendanceRecord(date = "2026-07-31")) }
+        queue.add(pendingPunch("queued-in", localPhotoFilePath = photo.absolutePath, tap = tap))
+        queue.add(pendingPunch("queued-out", isCheckIn = false, tap = checkOutTap))
+
+        val result = worker().doWork()
+
+        assertEquals(ListenableWorker.Result.retry(), result)
+        assertTrue(repository.checkInRequests.isEmpty())
+        assertTrue(repository.checkOutRequests.isEmpty())
+        assertEquals(listOf("queued-in", "queued-out"), queuedIds())
+    }
+
+    @Test
+    fun `a departure queued while the arrival is failing waits too`() = runTest {
+        every { deviceClock.read() } returns clockAt("2026-07-31T07:45:00Z")
+        answerCheckOutOnlyAfterCheckIn {
+            runBlocking { queue.add(pendingPunch("queued-out", isCheckIn = false, tap = checkOutTap)) }
+            Resource.Error("Terjadi kesalahan: 503")
+        }
+        queue.add(pendingPunch("queued-in", tap = tap))
+
+        val result = worker().doWork()
+
+        assertEquals(ListenableWorker.Result.retry(), result)
+        assertTrue(repository.checkOutRequests.isEmpty())
+        assertEquals(listOf("queued-in", "queued-out"), queuedIds())
+    }
+
+    @Test
+    fun `the day a departure waits in is the school's own, not the fallback zone's`() = runTest {
+        // 05:30 and 23:30 WIB: one day in the school, two in WITA.
+        every { deviceClock.read() } returns clockAt("2026-07-31T16:40:00Z")
+        repository.savedConfig = SavedAttendanceConfig(attendanceConfig(timeZone = "Asia/Jakarta"), receivedAt = tap)
+        answerCheckOutOnlyAfterCheckIn { Resource.Error("Terjadi kesalahan: 503") }
+        queue.add(pendingPunch("queued-in", tap = clockAt("2026-07-30T22:30:00Z")))
+        queue.add(pendingPunch("queued-out", isCheckIn = false, tap = clockAt("2026-07-31T16:30:00Z")))
+
+        worker().doWork()
+
+        assertTrue(repository.checkOutRequests.isEmpty())
+        assertEquals(listOf("queued-in", "queued-out"), queuedIds())
+    }
+
+    @Test
+    fun `an arrival the server refuses for good does not keep the departure waiting`() = runTest {
+        every { deviceClock.read() } returns clockAt("2026-07-31T07:45:00Z")
+        answerCheckOutOnlyAfterCheckIn {
+            Resource.Error("Waktu presensi sudah berakhir (E-170024)", isRefused = true, code = "E-170024")
+        }
+        queue.add(pendingPunch("queued-in", tap = tap))
+        queue.add(pendingPunch("queued-out", isCheckIn = false, tap = checkOutTap))
+
+        val result = worker().doWork()
+
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertTrue(queuedIds().isEmpty())
+        assertEquals(listOf("queued-in", "queued-out"), failures.getAll().map { it.clientRequestId })
+    }
+
+    @Test
+    fun `a waiting arrival of another day or slot does not hold a departure back`() = runTest {
+        every { deviceClock.read() } returns clockAt("2026-07-31T07:45:00Z")
+        repository.checkInAnswer = { Resource.Error("Terjadi kesalahan: 503") }
+        queue.add(pendingPunch("yesterday-in", tap = clockAt("2026-07-30T07:35:00Z")))
+        queue.add(pendingPunch("other-slot-in", slotId = "slot-2", tap = tap))
+        queue.add(pendingPunch("queued-out", isCheckIn = false, tap = checkOutTap))
+
+        val result = worker().doWork()
+
+        assertEquals(ListenableWorker.Result.retry(), result)
+        assertEquals("queued-out", repository.checkOutRequests.single().clientRequestId)
+        assertEquals(listOf("yesterday-in", "other-slot-in"), queuedIds())
+    }
+
+    @Test
+    fun `a departure stops waiting once its day is over and the refusal is explained`() = runTest {
+        // 00:05 WITA the next day, with the arrival still not taken.
+        every { deviceClock.read() } returns clockAt("2026-07-31T16:05:00Z")
+        repository.checkInAnswer = { Resource.Error("Terjadi kesalahan: 503") }
+        repository.checkOutAnswer = {
+            Resource.Error("Hari presensi sudah berakhir. (E-170080)", isRefused = true, code = "E-170080")
+        }
+        queue.add(pendingPunch("queued-in", tap = tap))
+        queue.add(pendingPunch("queued-out", isCheckIn = false, tap = checkOutTap))
+
+        worker().doWork()
+
+        assertEquals(listOf("queued-in"), queuedIds())
+        val failure = failures.getAll().single()
+        assertEquals("queued-out", failure.clientRequestId)
+        verify { notifier.notifyFailure(failure) }
     }
 }
