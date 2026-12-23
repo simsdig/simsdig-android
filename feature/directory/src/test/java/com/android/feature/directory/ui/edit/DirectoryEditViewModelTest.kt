@@ -12,6 +12,8 @@ import com.android.core.common.user.location.GetVillagesUseCase
 import com.android.core.common.user.location.LocationRepository
 import com.android.core.common.user.model.LocationItem
 import com.android.core.common.user.model.LocationLevel
+import com.android.core.common.user.model.ParentInfo
+import com.android.core.common.user.remote.dto.request.FatherRequest
 import com.android.core.common.user.remote.dto.request.Patchable
 import com.android.core.designsystem.components.toast.ToastType
 import com.android.feature.directory.FakeDirectoryRepository
@@ -592,6 +594,40 @@ class DirectoryEditViewModelTest {
         assertEquals(ToastType.SUCCESS, toast.type)
         assertTrue(effects.any { it is DirectoryEditEffect.Saved })
         assertEquals("the list this screen was opened from is a cached page", 1, signals.size)
+    }
+
+    @Test
+    fun `saving a father's new phone sends the Kebutuhan Khusus he was loaded with`() = runTest {
+        val father = ParentInfo(
+            name = "Pak Hasan",
+            nik = null,
+            birthPlace = null,
+            birthDate = null,
+            education = null,
+            occupation = null,
+            income = null,
+            phone = "08123456789",
+            specialNeeds = listOf("HEARING_IMPAIRMENT", "AUTISM"),
+        )
+        val vm = loaded(studentDetail(profile = studentProfile().copy(father = father, mother = father)))
+        vm.selectField("father_phone")
+        vm.updateFieldValue("08111111111")
+        vm.saveField()
+
+        vm.save()
+        advanceUntilIdle()
+
+        val profile = repository.updateCalls.single().body.profile
+        assertEquals(
+            Patchable.Value(
+                FatherRequest(
+                    phone = Patchable.Value("08111111111"),
+                    specialNeeds = Patchable.Value(listOf("HEARING_IMPAIRMENT", "AUTISM")),
+                ),
+            ),
+            profile?.father,
+        )
+        assertEquals("nobody touched the mother", Patchable.Unset, profile?.mother)
     }
 
     @Test
