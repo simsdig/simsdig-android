@@ -24,10 +24,12 @@ interface RoomBookingApiService {
         @Query("sortOrder") sortOrder: String = "asc",
     ): Response<RoomListResponse>
 
+    /** Core honours [mine] only for `manage:facility`, so others also get other people's bookings. 1000 is its largest page. */
     @GET("api/facility/room-bookings")
     suspend fun getMyBookings(
         @Query("mine") mine: Boolean = true,
-        @Query("limit") limit: Int = 100,
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 1000,
         @Query("sortBy") sortBy: String = "createdAt",
         @Query("sortOrder") sortOrder: String = "desc",
     ): Response<BookingListResponse>

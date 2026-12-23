@@ -1,5 +1,6 @@
 package com.android.feature.roombooking.di
 
+import com.android.core.common.session.SessionRepository
 import com.android.feature.roombooking.data.remote.RoomBookingApiService
 import com.android.feature.roombooking.data.repository.RoomBookingRepositoryImpl
 import com.android.feature.roombooking.domain.repository.RoomBookingRepository
@@ -17,7 +18,13 @@ import retrofit2.Retrofit
 val roomBookingModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(RoomBookingApiService::class.java) }
 
-    single<RoomBookingRepository> { RoomBookingRepositoryImpl(apiService = get()) }
+    single<RoomBookingRepository> {
+        val sessionRepository = get<SessionRepository>()
+        RoomBookingRepositoryImpl(
+            apiService = get(),
+            currentUserId = { sessionRepository.getCachedUserId() },
+        )
+    }
 
     factory { GetBookableRoomsUseCase(get()) }
     factory { GetMyBookingsUseCase(get()) }

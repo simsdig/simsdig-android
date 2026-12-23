@@ -14,6 +14,8 @@ internal object RoomBookingErrors {
 
     const val SLOT_CONFLICT = "Jadwal bentrok dengan peminjaman yang sudah disetujui. Pilih waktu lain."
 
+    const val USER_UNKNOWN = "Gagal memuat data pengguna, peminjaman tidak dapat ditampilkan"
+
     const val NO_SLOTS = "Rentang tanggal tidak valid"
 
     const val NO_PERMISSION = "Kamu tidak punya akses untuk meminjam ruangan"
