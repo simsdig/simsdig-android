@@ -59,10 +59,13 @@ fun QuizDetailScreen(
         viewModel.effect.collectLatest { effect ->
             when (effect) {
                 is QuizDetailEffect.NavigateToTaking ->
-                    navController.navigate(LmsRoutes.quizAttempt(effect.quizId))
+                    navController.navigate(LmsRoutes.quizAttempt(effect.quizId)) {
+                        // A double tap sends the same route twice; a second attempt screen would count its own leave.
+                        launchSingleTop = true
+                    }
 
                 is QuizDetailEffect.NavigateToAttemptResult ->
-                    navController.navigate(LmsRoutes.quizAttemptResult(effect.attemptId))
+                    navController.navigate(LmsRoutes.quizAttemptResult(effect.attemptId)) { launchSingleTop = true }
 
                 QuizDetailEffect.NavigateBack -> navController.popBackStack()
             }
