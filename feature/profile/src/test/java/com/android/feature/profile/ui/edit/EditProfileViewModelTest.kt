@@ -704,7 +704,7 @@ class EditProfileViewModelTest {
         val request = users.updateCalls.single()
         assertEquals(UserType.STUDENT, request.type)
         val profile = request.profile as UpdateUserProfile.Student
-        assertEquals("Budi", profile.nickname)
+        assertNull("nobody changed the nickname", request.user?.nickname)
         assertEquals("the column stores 62…, the request sends 08…", "08123456789", profile.phone)
         assertEquals("2008-05-17", profile.birthDate)
         assertEquals("MALE", profile.gender)

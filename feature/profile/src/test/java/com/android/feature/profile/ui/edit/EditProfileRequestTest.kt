@@ -184,6 +184,81 @@ class EditProfileRequestTest {
         assertFalse(saved(vm).getAsJsonObject("profile").has("guardian"))
     }
 
+    // ---- Nama Panggilan, which the server reads from `user` (SG-757) ----
+
+    @Test
+    fun `a changed nickname is sent in the user object, and not in the profile`() = runTest {
+        val vm = loaded(currentUser(profile = student))
+        change(vm, "nickname", "Adi")
+
+        val body = saved(vm)
+
+        assertEquals("Adi", body.getAsJsonObject("user").get("nickname")?.asString)
+        assertFalse("the server drops it there", body.getAsJsonObject("profile").has("nickname"))
+    }
+
+    @Test
+    fun `a cleared nickname is sent as null in the user object`() = runTest {
+        val vm = loaded(currentUser(profile = student))
+        clear(vm, "nickname")
+
+        val user = saved(vm).getAsJsonObject("user")
+
+        assertTrue("an absent key would keep the old nickname", user.has("nickname"))
+        assertTrue(user.get("nickname").isJsonNull)
+    }
+
+    @Test
+    fun `changing another field does not send the nickname`() = runTest {
+        listOf("Budi", null, "-").forEach { stored ->
+            val vm = loaded(currentUser(user = userInfo(nickname = stored), profile = student))
+            change(vm, "hobby", "Memancing")
+
+            val body = saved(vm)
+
+            assertFalse("$stored in user", body.getAsJsonObject("user").has("nickname"))
+            assertFalse("$stored in profile", body.getAsJsonObject("profile").has("nickname"))
+        }
+    }
+
+    @Test
+    fun `a teacher and a staff member never send a nickname`() = runTest {
+        listOf(
+            currentUser(user = userInfo(nickname = "Budi"), profile = teacherProfile(), type = UserType.TEACHER),
+            currentUser(user = userInfo(nickname = "Budi"), profile = staffProfile(), type = UserType.STAFF),
+        ).forEach { user ->
+            val vm = loaded(user)
+            change(vm, "birthPlace", "Balikpapan")
+
+            val body = saved(vm)
+
+            assertEquals("Balikpapan", body.getAsJsonObject("profile").get("birthPlace").asString)
+            assertFalse("${user.type} in user", body.getAsJsonObject("user").has("nickname"))
+            assertFalse("${user.type} in profile", body.getAsJsonObject("profile").has("nickname"))
+        }
+    }
+
+    @Test
+    fun `after a save the form shows the stored nickname, and the next save leaves it alone`() = runTest {
+        val before = currentUser(profile = student)
+        val vm = loaded(before)
+        // Stores what Core stores: `user.nickname` without the spaces around it, and nothing from `profile`.
+        users.currentUserAnswer = {
+            val sent = users.updateCalls.firstOrNull()
+                ?.let { gson.toJsonTree(UpdateCurrentUserMapper.toRequest(it)).asJsonObject.getAsJsonObject("user") }
+                ?.get("nickname")?.asString?.trim()
+            Resource.Success(before.copy(user = before.user.copy(nickname = sent ?: before.user.nickname)))
+        }
+        change(vm, "nickname", "Adi ")
+
+        saved(vm)
+
+        assertEquals("Adi", vm.uiState.value.profileFields.single { it.id == "nickname" }.value)
+
+        change(vm, "hobby", "Memancing")
+        assertFalse(saved(vm).getAsJsonObject("user").has("nickname"))
+    }
+
     // ---- helpers ----
 
     private fun leafPaths(json: JsonObject, path: String): List<String> = json.entrySet().flatMap { (key, value) ->
@@ -194,6 +269,12 @@ class EditProfileRequestTest {
     /** The server keeps the number of siblings in two columns that share one input. */
     private fun inputFor(path: String): String? =
         if (path == "profile.numberOfSiblings") "siblings" else profileFieldIdForServerPath(path)
+
+    private fun change(vm: EditProfileViewModel, fieldId: String, value: String) {
+        vm.selectField(fieldId)
+        vm.updateFieldValue(value)
+        vm.saveField()
+    }
 
     private fun clear(vm: EditProfileViewModel, vararg fieldIds: String) = fieldIds.forEach {
         vm.selectField(it)

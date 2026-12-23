@@ -26,7 +26,8 @@ object UpdateCurrentUserMapper {
             type = domain.type.toTypePatchable(),
             user = domain.user?.let { user ->
                 UserRequest(
-                    secondaryEmail = user.secondaryEmail.toPatchable()
+                    secondaryEmail = user.secondaryEmail.toPatchable(),
+                    nickname = user.nickname?.let { it.ifEmpty { null }.toPatchable() } ?: Patchable.Unset
                 )
             },
             profile = if (domain.type == UserType.GENERAL) null else domain.profile?.toProfileRequest()
@@ -53,7 +54,6 @@ object UpdateCurrentUserMapper {
 
     private fun UpdateUserProfile.Student.toStudentProfileRequest(): ProfileRequest {
         return ProfileRequest(
-            nickname = nickname.toPatchable(),
             phone = phone.toPatchable(),
             birthPlace = birthPlace.toPatchable(),
             birthDate = birthDate.toPatchable(),

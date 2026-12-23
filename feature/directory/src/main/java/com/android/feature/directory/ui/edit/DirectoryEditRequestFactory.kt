@@ -46,18 +46,19 @@ class DirectoryEditRequestFactory(
         val email = touched("email")
         val emailVerified = touched("emailVerified")
         val secondaryEmail = touched("secondaryEmail")
-        if (name == null && email == null && emailVerified == null && secondaryEmail == null) return null
+        val nickname = touched("nickname")
+        if (listOf(name, email, emailVerified, secondaryEmail, nickname).all { it == null }) return null
         return UserRequest(
             name = name?.takeIf { it.isNotBlank() },
             email = email?.takeIf { it.isNotBlank() },
             emailVerified = emailVerified?.toBooleanStrictOrNull(),
             secondaryEmail = secondaryEmail.toStringPatchable(),
+            nickname = nickname.toStringPatchable(),
         )
     }
 
     private fun profileRequest(): ProfileRequest? {
         val request = ProfileRequest(
-            nickname = patchableString("nickname"),
             nisn = patchableString("nisn"),
             nipd = patchableString("nipd"),
             nik = patchableString("nik"),

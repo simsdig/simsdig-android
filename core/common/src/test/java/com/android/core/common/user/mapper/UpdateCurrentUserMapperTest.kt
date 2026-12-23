@@ -538,22 +538,35 @@ class UpdateCurrentUserMapperTest {
 
     /**
      * `image` is absent on purpose: the photo has its own endpoint, and resending the one that was
-     * loaded would put an older photo back. Nickname is sent in `profile`.
+     * loaded would put an older photo back.
      */
     @Test
-    fun `the user object carries secondaryEmail, and never the image or nickname`() {
+    fun `the user object carries secondaryEmail and nickname, and never the image`() {
         val request = UpdateCurrentUserRequest(
             type = UserType.STUDENT,
-            user = UpdateUserInfo(secondaryEmail = "budi.pribadi@gmail.com"),
+            user = UpdateUserInfo(secondaryEmail = "budi.pribadi@gmail.com", nickname = "Budi"),
             profile = UpdateUserProfile.Student()
         )
 
-        val userJson = prodGson.toJsonTree(UpdateCurrentUserMapper.toRequest(request)).asJsonObject
-            .getAsJsonObject("user")
+        val json = prodGson.toJsonTree(UpdateCurrentUserMapper.toRequest(request)).asJsonObject
+        val userJson = json.getAsJsonObject("user")
 
         assertEquals("budi.pribadi@gmail.com", userJson.get("secondaryEmail").asString)
+        assertEquals("Budi", userJson.get("nickname").asString)
         assertFalse("the photo is not part of this save", userJson.has("image"))
-        assertFalse("nickname is sent in profile, not in user", userJson.has("nickname"))
+        assertFalse("nickname is sent in user, not in profile", json.getAsJsonObject("profile").has("nickname"))
+    }
+
+    @Test
+    fun `an empty nickname is a literal null, and one that was not touched is left out`() {
+        fun userJson(nickname: String?) = UpdateCurrentUserRequest(
+            type = UserType.STUDENT,
+            user = UpdateUserInfo(nickname = nickname),
+            profile = UpdateUserProfile.Student()
+        ).let { prodGson.toJsonTree(UpdateCurrentUserMapper.toRequest(it)).asJsonObject.getAsJsonObject("user") }
+
+        assertTrue("a null clears the column", userJson("").get("nickname").isJsonNull)
+        assertFalse("an absent key leaves the column alone", userJson(null).has("nickname"))
     }
 
     @Test

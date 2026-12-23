@@ -812,16 +812,17 @@ class EditProfileViewModel(
     private fun buildUpdateRequest(currentUser: CurrentUser, fields: List<EditProfileField>): UpdateCurrentUserRequest {
         val nationalityCode = _uiState.value.selectedNationality?.code
             ?: getFieldValue(fields, "nationality")
+        val storedFields = buildProfileFields(currentUser, extractAddress(currentUser))
+        val nickname = getFieldValue(fields, "nickname")
         val updateUserInfo = UpdateUserInfo(
-            secondaryEmail = getFieldValue(fields, "secondaryEmail")
+            secondaryEmail = getFieldValue(fields, "secondaryEmail"),
+            nickname = nickname.orEmpty().takeIf { nickname != getFieldValue(storedFields, "nickname") }
         )
 
         val updateAddress = buildAddressFromState(fields)
-        val storedFields = buildProfileFields(currentUser, extractAddress(currentUser))
 
         val updateProfile: UpdateUserProfile? = when (currentUser.type) {
             UserType.STUDENT -> UpdateUserProfile.Student(
-                nickname = getFieldValue(fields, "nickname"),
                 phone = cleanPhoneNumber(getFieldValue(fields, "phone")),
                 birthPlace = getFieldValue(fields, "birthPlace"),
                 birthDate = getFieldValue(fields, "birthDate"),

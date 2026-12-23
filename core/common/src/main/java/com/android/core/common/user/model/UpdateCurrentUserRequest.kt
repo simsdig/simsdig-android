@@ -6,14 +6,15 @@ data class UpdateCurrentUserRequest(
     val profile: UpdateUserProfile? = null
 )
 
+/** A null [secondaryEmail] clears it. A null [nickname] leaves the stored one alone, and an empty one clears it. */
 data class UpdateUserInfo(
-    val secondaryEmail: String? = null
+    val secondaryEmail: String? = null,
+    val nickname: String? = null
 )
 
 sealed class UpdateUserProfile {
 
     data class Student(
-        val nickname: String? = null,
         val nisn: String? = null,
         val nipd: String? = null,
         val nik: String? = null,
