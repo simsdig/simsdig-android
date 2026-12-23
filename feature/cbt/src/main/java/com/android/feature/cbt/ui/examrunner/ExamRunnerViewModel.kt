@@ -24,7 +24,7 @@ import com.android.feature.cbt.domain.usecase.ReportIntegrityViolationUseCase
 import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
 import com.android.feature.cbt.util.DeviceIntegrityChecker
-import com.android.feature.cbt.util.LocationService
+import com.android.core.assessment.location.LocationService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay

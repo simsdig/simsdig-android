@@ -370,6 +370,7 @@ class QuizDetailViewModelTest {
             GetQuizAttemptsUseCase(repository),
             session,
             StartQuizAttemptUseCase(repository),
+            mockk(),
         )
     }
 

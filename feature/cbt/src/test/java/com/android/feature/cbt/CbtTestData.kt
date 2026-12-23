@@ -48,8 +48,8 @@ import com.android.feature.cbt.domain.usecase.SaveExamAnswersUseCase
 import com.android.feature.cbt.domain.usecase.SubmitExamAttemptUseCase
 import com.android.feature.cbt.ui.examrunner.ExamRunnerViewModel
 import com.android.feature.cbt.util.DeviceIntegrityChecker
-import com.android.feature.cbt.util.ExamLocation
-import com.android.feature.cbt.util.LocationService
+import com.android.core.assessment.location.AssessmentLocation
+import com.android.core.assessment.location.LocationService
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -592,7 +592,7 @@ class ExamRunnerHarness(val repository: FakeCbtRepository = FakeCbtRepository())
     val integritySignals = MutableSharedFlow<List<ExamIntegrityFinding>>(replay = 1, extraBufferCapacity = 8)
 
     /** The fix the runner's periodic report picks up. Null (the default) reports nothing at all. */
-    var locationAnswer: () -> ExamLocation? = { null }
+    var locationAnswer: () -> AssessmentLocation? = { null }
 
     /** What `SystemClock.elapsedRealtime()` answers — the app-switch coalescing window's only input. */
     var elapsedRealtimeMs = 10_000L

@@ -17,7 +17,7 @@ import com.android.feature.cbt.runnerTest
 import com.android.feature.cbt.settle
 import com.android.feature.cbt.settleAfter
 import com.android.feature.cbt.submitResult
-import com.android.feature.cbt.util.ExamLocation
+import com.android.core.assessment.location.AssessmentLocation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -197,7 +197,7 @@ class ExamRunnerViewModelTest {
     @Test
     fun `a read-only attempt reports its location exactly zero times`() =
         harness.runnerTest {
-            harness.locationAnswer = { ExamLocation(latitude = -0.5, longitude = 117.1) }
+            harness.locationAnswer = { AssessmentLocation(latitude = -0.5, longitude = 117.1) }
             repository.attemptAnswer = {
                 Resource.Success(examAttemptDetail(status = ExamAttemptStatus.GRADED))
             }
@@ -567,7 +567,7 @@ class ExamRunnerViewModelTest {
 
     @Test
     fun `a successful hand-in navigates to the result and stops every loop`() = harness.runnerTest {
-        harness.locationAnswer = { ExamLocation(latitude = -0.5, longitude = 117.1) }
+        harness.locationAnswer = { AssessmentLocation(latitude = -0.5, longitude = 117.1) }
         val vm = threeQuestionRunner()
         val effects = record(vm.effect)
 

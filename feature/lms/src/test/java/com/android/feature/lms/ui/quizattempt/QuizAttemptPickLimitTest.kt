@@ -8,6 +8,7 @@ import com.android.feature.lms.FakeLmsRepository
 import com.android.feature.lms.domain.model.QuizAttemptDetail
 import com.android.feature.lms.domain.usecase.GetQuizAttemptUseCase
 import com.android.feature.lms.domain.usecase.ReportQuizAppSwitchUseCase
+import com.android.feature.lms.domain.usecase.ReportQuizLocationUseCase
 import com.android.feature.lms.domain.usecase.SaveQuizAnswersUseCase
 import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
 import com.android.feature.lms.domain.usecase.SubmitQuizAttemptUseCase
@@ -17,6 +18,7 @@ import com.android.feature.lms.quizAttemptDetail
 import com.android.feature.lms.record
 import com.android.feature.lms.silenceAndroidLog
 import com.android.feature.lms.tickingViewModelTest
+import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -104,6 +106,8 @@ class QuizAttemptPickLimitTest {
             SaveQuizAnswersUseCase(repository),
             SubmitQuizAttemptUseCase(repository),
             ReportQuizAppSwitchUseCase(repository),
+            ReportQuizLocationUseCase(repository),
+            mockk(),
             ServerClock(elapsedRealtime = { 0L }),
         ).also {
             built += it

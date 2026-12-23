@@ -2,6 +2,8 @@ package com.android.feature.lms.ui.quizdetail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.core.assessment.location.LocationAccess
+import com.android.core.assessment.location.LocationService
 import com.android.core.common.Resource
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
@@ -10,9 +12,12 @@ import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.usecase.GetQuizAttemptsUseCase
 import com.android.feature.lms.domain.usecase.GetQuizDetailUseCase
 import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -22,6 +27,7 @@ class QuizDetailViewModel(
     private val getQuizAttemptsUseCase: GetQuizAttemptsUseCase,
     private val sessionRepository: SessionRepository,
     private val startQuizAttempt: StartQuizAttemptUseCase,
+    private val locationService: LocationService,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(QuizDetailUiState())
@@ -32,6 +38,7 @@ class QuizDetailViewModel(
 
     private var quizId: String = ""
     private var started = false
+    private var fixJob: Job? = null
 
     fun load(quizId: String) {
         if (started) return
@@ -39,6 +46,7 @@ class QuizDetailViewModel(
         this.quizId = quizId
         observeRole()
         loadCurrentUser()
+        observeLocationNeed()
         loadQuiz()
         loadAttempts()
     }
@@ -60,6 +68,35 @@ class QuizDetailViewModel(
         }
     }
 
+    private fun observeLocationNeed() {
+        viewModelScope.launch {
+            _uiState.map { it.looksForFix }.distinctUntilChanged().collect { needed ->
+                if (needed) {
+                    findLocation()
+                } else {
+                    fixJob?.cancel()
+                    _uiState.update { it.copy(locationFix = LocationFix.NONE) }
+                }
+            }
+        }
+    }
+
+    // Only opens "Mulai". The start takes its own position, so one found long before the tap is never sent.
+    private fun findLocation() {
+        fixJob?.cancel()
+        _uiState.update { it.copy(locationFix = LocationFix.SEARCHING) }
+        fixJob = viewModelScope.launch {
+            val found = locationService.getStartLocation() != null
+            _uiState.update { it.copy(locationFix = if (found) LocationFix.FOUND else LocationFix.FAILED) }
+        }
+    }
+
+    fun retryLocation() {
+        if (_uiState.value.looksForFix) findLocation()
+    }
+
+    fun onLocationAccessChange(access: LocationAccess) = _uiState.update { it.copy(locationAccess = access) }
+
     fun refresh() {
         _uiState.update { it.copy(isRefreshing = true) }
         loadQuiz()
@@ -75,6 +112,7 @@ class QuizDetailViewModel(
     // The code is asked only for a fresh start: a code rotated mid-attempt must not lock the student out.
     fun startOrResume() {
         val state = _uiState.value
+        if (!state.startEnabled) return
         if (state.quiz?.requiresPasscode == true && state.inProgressAttempt == null) {
             _uiState.update { it.copy(passcodePromptVisible = true, startError = null) }
             return
@@ -100,6 +138,11 @@ class QuizDetailViewModel(
             _uiState.update { it.copy(startError = ERR_PASSCODE_BLANK) }
             return
         }
+        // Switched off under the open dialog: told now rather than after a wait for a fix that cannot come.
+        state.locationBlock?.let { block ->
+            _uiState.update { it.copy(startError = block.message("Kuis")) }
+            return
+        }
         _uiState.update { it.copy(isStarting = true, startError = null) }
         viewModelScope.launch {
             startQuizAttempt(quizId, code).collect { resource ->
@@ -111,20 +154,24 @@ class QuizDetailViewModel(
                         _effect.send(QuizDetailEffect.NavigateToTaking(quizId))
                     }
 
-                    is Resource.Error -> _uiState.update {
-                        if (LmsErrors.isUnavailable(resource.code)) {
-                            it.copy(
-                                isStarting = false,
-                                passcodePromptVisible = false,
-                                passcode = "",
-                                startError = null,
-                                quiz = null,
-                                quizError = resource.message,
-                                isUnavailable = true,
-                            )
-                        } else {
-                            it.copy(isStarting = false, startError = resource.message)
+                    is Resource.Error -> {
+                        _uiState.update {
+                            if (LmsErrors.isUnavailable(resource.code)) {
+                                it.copy(
+                                    isStarting = false,
+                                    passcodePromptVisible = false,
+                                    passcode = "",
+                                    startError = null,
+                                    quiz = null,
+                                    quizError = resource.message,
+                                    isUnavailable = true,
+                                )
+                            } else {
+                                it.copy(isStarting = false, startError = resource.message)
+                            }
                         }
+                        // The setting went on after this page loaded: read again, it asks for the permission.
+                        if (LmsErrors.isLocationNeeded(resource.code) && !_uiState.value.startNeedsLocation) loadQuiz()
                     }
 
                     else -> Unit

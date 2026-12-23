@@ -85,7 +85,7 @@ import com.android.feature.cbt.ui.components.ExamListSection
 import com.android.feature.cbt.ui.components.ExamStatusVisual
 import com.android.feature.cbt.ui.components.DeveloperOptionsButton
 import com.android.feature.cbt.ui.components.IntegrityRecheckButton
-import com.android.feature.cbt.ui.components.LocationRequiredNotice
+import com.android.core.assessment.location.LocationRequiredNotice
 import com.android.feature.cbt.ui.components.StatusPill
 import com.android.feature.cbt.ui.components.examListSection
 import com.android.feature.cbt.ui.components.examStatusVisual
@@ -480,7 +480,7 @@ private fun ExamDetailActionBar(
             val action = uiState.primaryAction ?: return@Column
             val locationBlock = uiState.locationBlock
             if (locationBlock != null) {
-                LocationRequiredNotice(access = locationBlock, onGrantPermission = onGrantLocationPermission)
+                LocationRequiredNotice(access = locationBlock, noun = "Ujian", onGrantPermission = onGrantLocationPermission)
                 Spacer(Modifier.height(10.dp))
             }
             val (label, icon) = when (action) {

@@ -345,6 +345,7 @@ fun quizDto(
     myLastAttempt: QuizLastAttemptDto? = null,
     groupSet: GroupSetDto? = null,
     singleDevice: Boolean? = null,
+    requireLocation: Boolean? = null,
 ) = QuizDto(
     id = id,
     courseId = courseId,
@@ -356,6 +357,7 @@ fun quizDto(
     myLastAttempt = myLastAttempt,
     groupSet = groupSet,
     singleDevice = singleDevice,
+    requireLocation = requireLocation,
 )
 
 fun quizAttemptDto(
@@ -539,6 +541,7 @@ fun quiz(
     groupSetName: String? = null,
     myGroup: CourseGroup? = null,
     usedAttemptCount: Int? = null,
+    requireLocation: Boolean = false,
 ) = Quiz(
     id = id,
     courseId = "course-1",
@@ -563,6 +566,7 @@ fun quiz(
     enforceIntegrity = enforceIntegrity,
     appSwitchLimit = appSwitchLimit,
     isStrict = requiresPasscode || enforceIntegrity,
+    requireLocation = requireLocation,
     groupSetName = groupSetName,
     myGroup = myGroup,
     usedAttemptCount = usedAttemptCount,
@@ -633,6 +637,7 @@ fun quizRef(
     enforceIntegrity: Boolean = false,
     appSwitchLimit: Int = 0,
     singleDevice: Boolean = false,
+    requireLocation: Boolean = false,
 ) = QuizAttemptQuizRef(
     id = "quiz-1",
     title = "Ulangan Harian 1",
@@ -645,6 +650,7 @@ fun quizRef(
     enforceIntegrity = enforceIntegrity,
     appSwitchLimit = appSwitchLimit,
     singleDevice = singleDevice,
+    requireLocation = requireLocation,
 )
 
 fun quizAttemptDetail(
@@ -756,6 +762,8 @@ class FakeLmsRepository : LmsRepository {
     var markCompleteAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
     var assignmentDetailAnswer: () -> Resource<AssignmentDetail> = { Resource.Success(assignmentDetail()) }
     var reorderAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
+
+    var locationReportAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
 
     var createDraftAnswer: () -> Resource<Submission> = { Resource.Success(submission()) }
     var saveTextAnswer: (String) -> Resource<Submission> = { Resource.Success(submission(textContent = it)) }
@@ -905,6 +913,11 @@ class FakeLmsRepository : LmsRepository {
     override fun submitQuizAttempt(attemptId: String, singleDevice: Boolean): Flow<Resource<QuizAttemptDetail>> {
         singleDeviceFlags += singleDevice
         return stream("submitQuizAttempt", submitQuizAnswer)
+    }
+
+    override suspend fun reportQuizLocation(attemptId: String, latitude: Double, longitude: Double): Resource<Unit> {
+        calls += "reportQuizLocation:$attemptId:$latitude,$longitude"
+        return locationReportAnswer()
     }
 
     override suspend fun reportQuizAppSwitch(

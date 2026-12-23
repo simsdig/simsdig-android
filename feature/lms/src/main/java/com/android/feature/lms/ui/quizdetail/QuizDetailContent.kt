@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
@@ -40,6 +41,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.android.core.assessment.location.LocationAccess
+import com.android.core.assessment.location.LocationRequiredNotice
+import com.android.core.assessment.location.LocationSettingsButton
 import com.android.core.assessment.ui.PasscodeField
 import com.android.feature.lms.domain.model.Quiz
 import com.android.feature.lms.domain.model.QuizAttemptStatus
@@ -67,6 +71,8 @@ fun QuizDetailContent(
     onPasscodeChange: (String) -> Unit,
     onSubmitPasscode: () -> Unit,
     onDismissPasscode: () -> Unit,
+    onGrantLocationPermission: () -> Unit,
+    onRetryLocation: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (uiState.passcodePromptVisible) {
@@ -154,6 +160,8 @@ fun QuizDetailContent(
                             onStart = onStart,
                             onOpenAttempt = onOpenAttempt,
                             onRetry = onRetry,
+                            onGrantLocationPermission = onGrantLocationPermission,
+                            onRetryLocation = onRetryLocation,
                         )
                     } else {
                         TeacherNotice()
@@ -338,6 +346,8 @@ private fun AttemptsSection(
     onStart: () -> Unit,
     onOpenAttempt: (String) -> Unit,
     onRetry: () -> Unit,
+    onGrantLocationPermission: () -> Unit,
+    onRetryLocation: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionTitle(uiState.attemptsTitle)
@@ -371,10 +381,73 @@ private fun AttemptsSection(
 
         uiState.teammateNotice?.let { NoticeBanner(it) }
 
+        if (uiState.asksLocation) {
+            LocationSection(uiState = uiState, onGrantPermission = onGrantLocationPermission, onRetry = onRetryLocation)
+        }
+
         if (uiState.canStart) {
-            Button(onClick = onStart, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            Button(onClick = onStart, enabled = uiState.startEnabled, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
                 Text("Mulai Mengerjakan", fontWeight = FontWeight.SemiBold)
             }
+        }
+    }
+}
+
+@Composable
+private fun LocationSection(
+    uiState: QuizDetailUiState,
+    onGrantPermission: () -> Unit,
+    onRetry: () -> Unit,
+) {
+    NoticeBanner("Posisimu terlihat oleh guru saat mulai dan selama mengerjakan kuis ini.")
+    if (!uiState.startNeedsLocation) {
+        // A live attempt continues without a position, so this only asks for one.
+        LocationRequiredNotice(
+            access = uiState.locationAccess,
+            noun = "Kuis",
+            onGrantPermission = onGrantPermission,
+            message = "Lokasi di HP-mu belum bisa dibaca, jadi posisimu tidak terkirim ke guru."
+                .takeIf { uiState.locationAccess != LocationAccess.READY },
+        )
+        return
+    }
+    uiState.locationBlock?.let {
+        LocationRequiredNotice(access = it, noun = "Kuis", onGrantPermission = onGrantPermission)
+        return
+    }
+    when (uiState.locationFix) {
+        LocationFix.NONE, LocationFix.SEARCHING -> Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.size(8.dp))
+            Text(
+                text = "Mencari lokasimu...",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        LocationFix.FOUND -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = Icons.Filled.LocationOn,
+                contentDescription = null,
+                tint = LmsColors.Success,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.size(8.dp))
+            Text(
+                text = "Lokasi terdeteksi",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        LocationFix.FAILED -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = LmsErrors.LOCATION_UNAVAILABLE,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            LocationSettingsButton(label = "Coba lagi", onClick = onRetry, modifier = Modifier.fillMaxWidth())
         }
     }
 }

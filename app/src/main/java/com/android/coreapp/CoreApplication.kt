@@ -8,6 +8,7 @@ import com.android.coreapp.crash.CrashlyticsReportKeys
 import com.android.coreapp.di.viewModelModule
 import com.android.core.common.session.AuthPreferences
 import com.android.feature.attendance.worker.AttendanceWorkerFactory
+import com.android.core.assessment.di.assessmentModule
 import com.android.core.common.di.dataStoreModule
 import com.android.core.common.files.di.filesModule
 import com.android.core.common.oauth.di.oauthModule
@@ -72,6 +73,7 @@ class CoreApplication : Application(), Configuration.Provider {
             modules(
                 listOf(
                     dataStoreModule,
+                    assessmentModule,
                     uploadModule,
                     filesModule,
                     userModule,

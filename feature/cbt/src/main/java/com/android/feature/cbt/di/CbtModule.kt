@@ -20,7 +20,6 @@ import com.android.feature.cbt.ui.examrunner.ExamRunnerViewModel
 import com.android.feature.cbt.ui.examstart.ExamStartViewModel
 import com.android.feature.cbt.util.DeviceIntegrityChecker
 import com.android.feature.cbt.util.ExamStartIntegrityGate
-import com.android.feature.cbt.util.LocationService
 import com.android.feature.cbt.util.PlayIntegrityProvider
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -32,7 +31,6 @@ val cbtModule = module {
     single { get<Retrofit>(qualifier = named("retrofit")).create(CbtApiService::class.java) }
 
     single<CbtRepository> { CbtRepositoryImpl(apiService = get()) }
-    single { LocationService(androidContext()) }
     single { DeviceIntegrityChecker(androidContext()) }
     single { PlayIntegrityProvider(androidContext()) }
     single { ExamStartIntegrityGate(checker = get(), playIntegrity = get()) }

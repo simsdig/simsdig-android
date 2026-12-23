@@ -1,4 +1,4 @@
-package com.android.feature.cbt.ui.components
+package com.android.core.assessment.location
 
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.android.core.designsystem.theme.Primary
-import com.android.feature.cbt.ui.components.permission.openLocationSettings
 
 /** Opens the system location settings unless [onClick] says otherwise. */
 @Composable

@@ -42,7 +42,7 @@ import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.cbt.ui.components.DeveloperOptionsButton
 import com.android.feature.cbt.ui.components.IntegrityRecheckButton
-import com.android.feature.cbt.ui.components.LocationRequiredNotice
+import com.android.core.assessment.location.LocationRequiredNotice
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -164,7 +164,7 @@ private fun PasscodeForm(
         val locationBlock = uiState.locationBlock
         if (locationBlock != null) {
             Spacer(Modifier.height(16.dp))
-            LocationRequiredNotice(access = locationBlock, onGrantPermission = onGrantLocationPermission)
+            LocationRequiredNotice(access = locationBlock, noun = "Ujian", onGrantPermission = onGrantLocationPermission)
         }
 
         Spacer(Modifier.height(24.dp))

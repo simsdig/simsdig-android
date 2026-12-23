@@ -64,6 +64,7 @@ interface LmsRepository {
     /**
      * Resumes an IN_PROGRESS attempt before starting one, so reopening never spends an attempt. On a quiz bound to
      * one device either request names this phone, and nothing is sent when its id cannot be kept (SG-731).
+     * A start of a quiz that requires a position waits for one, and is not sent without it (SG-733).
      * [reopenLast] opens the last attempt even once it is handed in, instead of starting the next one.
      */
     fun startOrResumeQuizAttempt(
@@ -91,4 +92,7 @@ interface LmsRepository {
 
     /** [reportId] is made once per leave and sent again on its retry, which Core then counts once (SG-307). */
     suspend fun reportQuizAppSwitch(attemptId: String, reportId: String): Resource<AppSwitchResult>
+
+    /** The latest position while answering, for the teacher's Lokasi tab (SG-733). */
+    suspend fun reportQuizLocation(attemptId: String, latitude: Double, longitude: Double): Resource<Unit>
 }

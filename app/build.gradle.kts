@@ -155,6 +155,7 @@ tasks.named { it == "appDistributionUploadDevelopmentRelease" }.configureEach {
 dependencies {
     implementation(project(":core:common"))
     implementation(project(":core:network"))
+    implementation(project(":core:assessment"))
     implementation(project(":core:designsystem"))
     implementation(project(":core:notification"))
     implementation(project(":feature:auth"))

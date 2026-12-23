@@ -1,5 +1,6 @@
-package com.android.feature.cbt.ui.components.permission
+package com.android.core.assessment.location
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -19,6 +20,10 @@ enum class PermissionState {
 
 fun Context.hasPermission(permission: String): Boolean =
     ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+
+/** Either one will do: a student who allows only the approximate position still sends one. */
+fun Context.hasLocationPermission(): Boolean =
+    hasPermission(Manifest.permission.ACCESS_FINE_LOCATION) || hasPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
 
 fun Activity.getPermissionState(permission: String): PermissionState = when {
     hasPermission(permission) -> PermissionState.GRANTED

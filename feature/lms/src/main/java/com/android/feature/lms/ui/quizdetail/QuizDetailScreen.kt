@@ -7,6 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
+import com.android.core.assessment.location.rememberLocationAccess
+import com.android.core.assessment.location.rememberLocationPermissionRequester
 import com.android.feature.lms.navigation.LmsRoutes
 import kotlinx.coroutines.flow.collectLatest
 import org.koin.androidx.compose.koinViewModel
@@ -26,6 +28,17 @@ fun QuizDetailScreen(
     LaunchedEffect(quizId) {
         viewModel.load(quizId)
     }
+
+    val locationAccess = rememberLocationAccess()
+    val requestLocationPermission = rememberLocationPermissionRequester(
+        noun = "Kuis",
+        supervisor = "guru",
+        onPermissionGranted = locationAccess::refresh,
+    )
+    LaunchedEffect(uiState.asksLocation) {
+        if (uiState.asksLocation) requestLocationPermission()
+    }
+    LaunchedEffect(locationAccess.value) { viewModel.onLocationAccessChange(locationAccess.value) }
 
     val refreshNeeded by resultHandle.getStateFlow(REFRESH_KEY, false).collectAsStateWithLifecycle()
 
@@ -66,6 +79,8 @@ fun QuizDetailScreen(
         onPasscodeChange = viewModel::onPasscodeChange,
         onSubmitPasscode = viewModel::submitPasscode,
         onDismissPasscode = viewModel::dismissPasscodePrompt,
+        onGrantLocationPermission = requestLocationPermission,
+        onRetryLocation = viewModel::retryLocation,
         modifier = modifier,
     )
 }

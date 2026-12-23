@@ -1,10 +1,12 @@
 package com.android.feature.lms.ui.quizattempt
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.assessment.integrity.AppLeaveReportGate
 import com.android.core.assessment.integrity.BackOutCost
 import com.android.core.assessment.integrity.LeaveReporter
+import com.android.core.assessment.location.LocationService
 import com.android.core.common.Resource
 import com.android.feature.lms.data.repository.LmsErrors
 import com.android.core.common.time.ServerClock
@@ -15,6 +17,7 @@ import com.android.feature.lms.domain.model.QuizAttemptDetail
 import com.android.feature.lms.domain.model.QuizAttemptStatus
 import com.android.feature.lms.domain.usecase.GetQuizAttemptUseCase
 import com.android.feature.lms.domain.usecase.ReportQuizAppSwitchUseCase
+import com.android.feature.lms.domain.usecase.ReportQuizLocationUseCase
 import com.android.feature.lms.domain.usecase.SaveQuizAnswersUseCase
 import com.android.feature.lms.domain.usecase.StartQuizAttemptUseCase
 import com.android.feature.lms.domain.usecase.SubmitQuizAttemptUseCase
@@ -39,6 +42,8 @@ class QuizAttemptViewModel(
     private val saveQuizAnswers: SaveQuizAnswersUseCase,
     private val submitQuizAttempt: SubmitQuizAttemptUseCase,
     private val reportAppSwitch: ReportQuizAppSwitchUseCase,
+    private val reportLocation: ReportQuizLocationUseCase,
+    private val locationService: LocationService,
     private val serverClock: ServerClock,
     private val appLeaveGate: AppLeaveReportGate = AppLeaveReportGate(),
 ) : ViewModel() {
@@ -53,6 +58,7 @@ class QuizAttemptViewModel(
     private var quizId: String? = null
     private var reviewAttemptId: String? = null
     private var countdownJob: Job? = null
+    private var locationReportJob: Job? = null
 
     private val dirtyQuestionIds = mutableSetOf<String>()
     private var debounceJob: Job? = null
@@ -128,7 +134,9 @@ class QuizAttemptViewModel(
         viewModelScope.launch {
             source.collect { resource ->
                 when (resource) {
-                    is Resource.Loading -> _uiState.update { it.copy(isLoading = true, error = null) }
+                    is Resource.Loading -> _uiState.update {
+                        it.copy(isLoading = true, error = null, needsLocation = false)
+                    }
 
                     is Resource.Success -> {
                         val attempt = resource.data
@@ -146,6 +154,7 @@ class QuizAttemptViewModel(
                                 isLoading = false,
                                 error = resource.message,
                                 isUnavailable = LmsErrors.isUnavailable(resource.code),
+                                needsLocation = LmsErrors.isLocationNeeded(resource.code),
                             )
                         }
                     }
@@ -183,12 +192,31 @@ class QuizAttemptViewModel(
         }
         if (attempt.status == QuizAttemptStatus.IN_PROGRESS) {
             startCountdown(deadlineOf(attempt))
+            startLocationReporting(attempt)
         } else {
             countdownJob?.cancel()
+            locationReportJob?.cancel()
             _uiState.update { it.copy(remainingSeconds = null) }
         }
         // The resend tick ends while the attempt reloads, so a leave left unsent goes now (SG-480).
         leaveReporter.resendUnsentLeaves()
+    }
+
+    // On open, which is what a resume sends, then every few minutes (SG-733). A missing fix or a failed report skips
+    // that turn and is never shown: Core gates only the start, and a refused device is told by the next save. The fix
+    // is taken as the start takes it, so a classroom without GPS that could start also keeps reporting.
+    private fun startLocationReporting(attempt: QuizAttemptDetail) {
+        locationReportJob?.cancel()
+        if (!attempt.quiz.requireLocation) return
+        locationReportJob = viewModelScope.launch {
+            while (isActive) {
+                locationService.getStartLocation()?.let { location ->
+                    val result = reportLocation(attempt.id, location.latitude, location.longitude)
+                    if (result is Resource.Error) Log.w(TAG, "Location report failed: ${result.message}")
+                }
+                delay(LOCATION_REPORT_INTERVAL_MS)
+            }
+        }
     }
 
     // The server enforces the deadline regardless; this only drives the countdown and auto-submit.
@@ -358,6 +386,7 @@ class QuizAttemptViewModel(
         // A lock or a hand-in that landed meanwhile is the state to show.
         if (_uiState.value.isFinished) return false
         countdownJob?.cancel()
+        locationReportJob?.cancel()
         debounceJob?.cancel()
         dirtyQuestionIds.clear()
         _uiState.update {
@@ -396,6 +425,7 @@ class QuizAttemptViewModel(
     // The score stays hidden: a teacher's reset reopens the same answers.
     private fun lockOut() {
         countdownJob?.cancel()
+        locationReportJob?.cancel()
         debounceJob?.cancel()
         dirtyQuestionIds.clear()
         _uiState.update {
@@ -418,6 +448,10 @@ class QuizAttemptViewModel(
     }
 
     private companion object {
+        const val TAG = "QuizAttempt"
         const val AUTOSAVE_DEBOUNCE_MS = 800L
+
+        // The exam's interval, which is also the web's.
+        const val LOCATION_REPORT_INTERVAL_MS = 5 * 60_000L
     }
 }
