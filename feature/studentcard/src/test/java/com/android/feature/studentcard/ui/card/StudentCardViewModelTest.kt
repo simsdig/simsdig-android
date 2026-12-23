@@ -1,6 +1,5 @@
 package com.android.feature.studentcard.ui.card
 
-import com.android.feature.studentcard.domain.model.CardBlocker
 import com.android.feature.studentcard.domain.model.StudentCardDocument
 import com.android.feature.studentcard.domain.model.StudentCardEligibility
 import com.android.feature.studentcard.domain.model.StudentCardOutcome
@@ -55,15 +54,18 @@ class StudentCardViewModelTest {
         assertNotNull(state.card)
         assertTrue(state.canDownload)
         assertEquals("Siap", state.statusLabel)
+        assertTrue(state.blockers.isEmpty())
+        assertFalse(state.showProfileAction)
+        assertFalse(state.showRetryAction)
     }
 
     @Test
-    fun `an ineligible student sees the missing fields and no download action`() = runTest {
+    fun `an ineligible student sees what is missing and no download action`() = runTest {
         repository.eligibility = StudentCardOutcome.Success(
             StudentCardEligibility(
                 status = StudentCardStatus.INCOMPLETE,
                 eligible = false,
-                blockers = listOf(CardBlocker(label = "NIK", fixable = true)),
+                missingFieldCount = 1,
             ),
         )
 
@@ -71,7 +73,7 @@ class StudentCardViewModelTest {
 
         assertNull(state.card)
         assertFalse(state.canDownload)
-        assertEquals(listOf("NIK"), state.blockers.map { it.label })
+        assertEquals(listOf("1 isian profil masih kosong"), state.blockers)
         assertTrue(state.showProfileAction)
         assertEquals("Belum lengkap", state.statusLabel)
     }
@@ -112,7 +114,7 @@ class StudentCardViewModelTest {
 
         assertNull(state.statusLabel)
         assertNotNull(state.card)
-        assertFalse(state.isEmpty)
+        assertTrue(state.blockers.isEmpty())
     }
 
     @Test
@@ -133,7 +135,7 @@ class StudentCardViewModelTest {
 
         assertFalse(state.isLoading)
         assertNull(state.card)
-        assertFalse(state.isEmpty)
+        assertTrue(state.blockers.isEmpty())
         assertEquals("Kop surat belum lengkap: logo instansi masih kosong (E-570009)", state.refusal?.message)
         assertFalse(state.showProfileAction)
         assertFalse(state.showRetryAction)
@@ -148,7 +150,7 @@ class StudentCardViewModelTest {
         val state = viewModel().let { advanceUntilIdle(); it.uiState.value }
 
         assertTrue(state.showRetryAction)
-        assertFalse(state.isEmpty)
+        assertFalse(state.showProfileAction)
     }
 
     @Test

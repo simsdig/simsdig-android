@@ -7,7 +7,14 @@ import org.junit.Test
 class StudentCardStatusTest {
 
     @Test
-    fun `decodes the three values Core sends today`() {
+    fun `decodes the three codes Core sends`() {
+        assertEquals(StudentCardStatus.READY, StudentCardStatus.from("READY"))
+        assertEquals(StudentCardStatus.INCOMPLETE, StudentCardStatus.from("INCOMPLETE"))
+        assertEquals(StudentCardStatus.FORMER_STUDENT, StudentCardStatus.from("EXPIRED"))
+    }
+
+    @Test
+    fun `decodes the Indonesian words as well`() {
         assertEquals(StudentCardStatus.READY, StudentCardStatus.from("Siap"))
         assertEquals(StudentCardStatus.INCOMPLETE, StudentCardStatus.from("Belum lengkap"))
         assertEquals(StudentCardStatus.FORMER_STUDENT, StudentCardStatus.from("Tidak Berlaku"))

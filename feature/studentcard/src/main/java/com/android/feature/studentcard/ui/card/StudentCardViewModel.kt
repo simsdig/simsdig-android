@@ -34,7 +34,7 @@ class StudentCardViewModel(
     fun load() {
         viewModelScope.launch {
             _uiState.update {
-                it.copy(isLoading = true, card = null, blockers = emptyList(), refusal = null)
+                it.copy(isLoading = true, eligibility = null, card = null, refusal = null)
             }
 
             when (val eligibility = getEligibility()) {
@@ -44,7 +44,7 @@ class StudentCardViewModel(
 
                 is StudentCardOutcome.Success -> {
                     val value = eligibility.value
-                    _uiState.update { it.copy(status = value.status, blockers = value.blockers) }
+                    _uiState.update { it.copy(eligibility = value) }
 
                     if (value.eligible) {
                         fetchCard()

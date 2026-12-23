@@ -128,10 +128,6 @@ fun StudentCardContent(
                 )
             }
 
-            if (uiState.isEmpty) {
-                ReasonCard(message = "Kartu pelajar belum bisa ditampilkan. Coba buka lagi sebentar lagi.")
-            }
-
             if (uiState.showProfileAction) {
                 ButtonCustom(
                     text = "Lengkapi Profil",
@@ -140,7 +136,7 @@ fun StudentCardContent(
                 )
             }
 
-            if (uiState.showRetryAction || uiState.isEmpty) {
+            if (uiState.showRetryAction) {
                 ButtonCustom(
                     text = "Coba Lagi",
                     onClick = onRetry,

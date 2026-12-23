@@ -11,13 +11,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.theme.AppColors
 import com.android.core.designsystem.theme.CustomFontFamily
-import com.android.core.designsystem.theme.Error
-import com.android.core.designsystem.theme.ErrorLight
-import com.android.core.designsystem.theme.Success
-import com.android.core.designsystem.theme.SuccessLight
-import com.android.core.designsystem.theme.Warning
-import com.android.core.designsystem.theme.WarningLight
+import com.android.core.designsystem.theme.LocalAppColors
 import com.android.feature.studentcard.domain.model.StudentCardStatus
 
 @Composable
@@ -26,7 +22,7 @@ fun CardStatusBadge(
     modifier: Modifier = Modifier,
 ) {
     val label = status.badgeLabel ?: return
-    val (foreground, background) = status.colors()
+    val (foreground, background) = status.badgeColors(LocalAppColors.current)
 
     Text(
         text = label,
@@ -47,9 +43,9 @@ private val StudentCardStatus.badgeLabel: String?
         StudentCardStatus.READY, StudentCardStatus.UNKNOWN -> null
     }
 
-@Composable
-private fun StudentCardStatus.colors(): Pair<Color, Color> = when (this) {
-    StudentCardStatus.INCOMPLETE -> Warning to WarningLight
-    StudentCardStatus.FORMER_STUDENT -> Error to ErrorLight
-    StudentCardStatus.READY, StudentCardStatus.UNKNOWN -> Success to SuccessLight
+/** Ink and fill. The ink is the text step, the plain status colours cannot be read on their own tint. */
+internal fun StudentCardStatus.badgeColors(colors: AppColors): Pair<Color, Color> = when (this) {
+    StudentCardStatus.INCOMPLETE -> colors.warningText to colors.warning.copy(alpha = 0.16f)
+    StudentCardStatus.FORMER_STUDENT -> colors.errorText to colors.error.copy(alpha = 0.16f)
+    StudentCardStatus.READY, StudentCardStatus.UNKNOWN -> colors.successText to colors.success.copy(alpha = 0.16f)
 }
