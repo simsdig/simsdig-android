@@ -273,6 +273,20 @@ class QuizMappingTest {
     }
 
     @Test
+    fun `the browser switch is read from the quiz, and is on when absent`() {
+        fun quizOf(switch: String) = gson
+            .fromJson("""{"id":"q1","title":"Kuis","status":"PUBLISHED"$switch}""", QuizDto::class.java)
+            .toDomainOrNull()!!
+        val off = quizOf(""","allowBrowser":false,"isStrict":false""")
+
+        assertFalse(off.allowBrowser)
+        assertFalse("it does not make a quiz strict", off.isStrict)
+        assertTrue(quizOf(""","allowBrowser":true""").allowBrowser)
+        assertTrue(quizOf("").allowBrowser)
+        assertTrue(quizOf(""","allowBrowser":null""").allowBrowser)
+    }
+
+    @Test
     fun `a locked attempt row keeps its status and its app-switch count`() {
         val json = """
             {"id":"att1","quizId":"q1","attemptNumber":1,"status":"LOCKED","startedAt":"2026-10-14T01:00:00.000Z",

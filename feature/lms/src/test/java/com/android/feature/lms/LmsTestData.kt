@@ -346,6 +346,7 @@ fun quizDto(
     groupSet: GroupSetDto? = null,
     singleDevice: Boolean? = null,
     requireLocation: Boolean? = null,
+    allowBrowser: Boolean? = null,
 ) = QuizDto(
     id = id,
     courseId = courseId,
@@ -358,6 +359,7 @@ fun quizDto(
     groupSet = groupSet,
     singleDevice = singleDevice,
     requireLocation = requireLocation,
+    allowBrowser = allowBrowser,
 )
 
 fun quizAttemptDto(
@@ -542,6 +544,7 @@ fun quiz(
     myGroup: CourseGroup? = null,
     usedAttemptCount: Int? = null,
     requireLocation: Boolean = false,
+    allowBrowser: Boolean = true,
 ) = Quiz(
     id = id,
     courseId = "course-1",
@@ -567,6 +570,7 @@ fun quiz(
     appSwitchLimit = appSwitchLimit,
     isStrict = requiresPasscode || enforceIntegrity,
     requireLocation = requireLocation,
+    allowBrowser = allowBrowser,
     groupSetName = groupSetName,
     myGroup = myGroup,
     usedAttemptCount = usedAttemptCount,

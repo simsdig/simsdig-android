@@ -70,6 +70,8 @@ data class Quiz(
     val isStrict: Boolean = false,
     /** "Satu perangkat per siswa": an attempt is bound to the phone that starts it (SG-724). */
     val singleDevice: Boolean = false,
+    /** "Izinkan lewat browser": off, Core refuses a browser start, never the app's (SG-727). */
+    val allowBrowser: Boolean = true,
     /** "Wajib lokasi": Core refuses a start without a position (SG-725). */
     val requireLocation: Boolean = false,
     /** Null on an individual quiz. */

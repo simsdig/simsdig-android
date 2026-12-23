@@ -59,6 +59,9 @@ data class QuizDetailUiState(
     val showsGroupSection: Boolean
         get() = isStudent && quiz?.isGroupQuiz == true
 
+    val showsAppOnlyHint: Boolean
+        get() = quiz?.allowBrowser == false
+
     val attemptsTitle: String
         get() = if (inGroup) "Percobaan Kelompok" else "Percobaan Saya"
 
