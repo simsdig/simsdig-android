@@ -163,7 +163,7 @@ class DirectoryEditRequestFactory(
                 occupation = patchableString("father_occupation"),
                 income = patchableString("father_income"),
                 phone = patchablePhone("father_phone"),
-                specialNeeds = patchableList("father_specialNeeds"),
+                specialNeeds = parentSpecialNeeds("father"),
             ),
         )
     }
@@ -180,13 +180,19 @@ class DirectoryEditRequestFactory(
                 occupation = patchableString("mother_occupation"),
                 income = patchableString("mother_income"),
                 phone = patchablePhone("mother_phone"),
-                specialNeeds = patchableList("mother_specialNeeds"),
+                specialNeeds = parentSpecialNeeds("mother"),
             ),
         )
     }
 
     private fun anyParentLeafTouched(prefix: String): Boolean =
         PARENT_LEAVES.any { touched("${prefix}_$it") != null }
+
+    /** Core stores an empty list when a parent block leaves this one out, so an untouched list is sent as it is. */
+    private fun parentSpecialNeeds(prefix: String): Patchable<List<String>> {
+        val id = "${prefix}_specialNeeds"
+        return (touched(id) ?: value(id))?.toListPatchable() ?: Patchable.Unset
+    }
 
     private fun guardianRequest(): Patchable<GuardianRequest> {
         if (guardianEnabled == false && guardianEnabledBaseline == true) return Patchable.Null
@@ -203,7 +209,7 @@ class DirectoryEditRequestFactory(
                 occupation = patchableString("guardian_occupation"),
                 income = patchableString("guardian_income"),
                 phone = patchablePhone("guardian_phone"),
-                specialNeeds = patchableList("guardian_specialNeeds"),
+                specialNeeds = parentSpecialNeeds("guardian"),
             ),
         )
     }
@@ -237,11 +243,8 @@ class DirectoryEditRequestFactory(
         return touched.toBooleanStrictOrNull()?.let { Patchable.Value(it) } ?: Patchable.Unset
     }
 
-    private fun patchableList(id: String): Patchable<List<String>> {
-        val touched = touched(id) ?: return Patchable.Unset
-        val values = touched.split(",").filter { it.isNotBlank() }
-        return if (values.isEmpty()) Patchable.Null else Patchable.Value(values)
-    }
+    private fun patchableList(id: String): Patchable<List<String>> =
+        touched(id)?.toListPatchable() ?: Patchable.Unset
 
     private fun patchablePhone(id: String): Patchable<String> {
         val touched = touched(id) ?: return Patchable.Unset
@@ -255,6 +258,11 @@ class DirectoryEditRequestFactory(
         this == null -> Patchable.Unset
         isBlank() -> Patchable.Null
         else -> Patchable.Value(this)
+    }
+
+    private fun String.toListPatchable(): Patchable<List<String>> {
+        val values = split(",").filter { it.isNotBlank() }
+        return if (values.isEmpty()) Patchable.Null else Patchable.Value(values)
     }
 
     private fun LocationItem?.toLocationPatchable(): Patchable<LocationItemRequest> =

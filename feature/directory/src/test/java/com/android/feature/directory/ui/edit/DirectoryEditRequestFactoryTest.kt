@@ -305,6 +305,66 @@ class DirectoryEditRequestFactoryTest {
         assertEquals("08111111111", father.get("phone").asString)
     }
 
+    /** Core fills a list missing from a parent block with an empty one, so leaving it out erases it. */
+    @Test
+    fun `changing one field of a parent restates the Kebutuhan Khusus it holds`() {
+        PARENTS.forEach { parent ->
+            val block = parentFactory(parent, "phone" to "628111111111").json()
+                .getAsJsonObject("profile").getAsJsonObject(parent)
+
+            assertEquals("$parent sends no other untouched field", setOf("phone", "specialNeeds"), block.keySet())
+            assertEquals("08111111111", block.get("phone").asString)
+            assertEquals(parent, listOf("HEARING_IMPAIRMENT", "AUTISM"), block.stringList("specialNeeds"))
+        }
+    }
+
+    @Test
+    fun `changing the Kebutuhan Khusus of a parent sends the new list alone`() {
+        PARENTS.forEach { parent ->
+            val block = parentFactory(parent, "specialNeeds" to "AUTISM").json()
+                .getAsJsonObject("profile").getAsJsonObject(parent)
+
+            assertEquals(parent, setOf("specialNeeds"), block.keySet())
+            assertEquals(parent, listOf("AUTISM"), block.stringList("specialNeeds"))
+        }
+    }
+
+    @Test
+    fun `clearing the Kebutuhan Khusus of a parent is a null, also next to another change`() {
+        PARENTS.forEach { parent ->
+            val block = parentFactory(parent, "specialNeeds" to "", "phone" to "628111111111").json()
+                .getAsJsonObject("profile").getAsJsonObject(parent)
+
+            assertTrue(parent, block.has("specialNeeds"))
+            assertTrue("the stored list must not come back", block.get("specialNeeds").isJsonNull)
+        }
+    }
+
+    @Test
+    fun `a parent nobody touched is not sent, whatever Kebutuhan Khusus it holds`() {
+        PARENTS.forEach { parent ->
+            assertFalse(parent, parentFactory(parent).hasChanges())
+            assertNull(parent, parentFactory(parent).build().profile)
+        }
+
+        val stored = PARENTS.associate { "${it}_specialNeeds" to "AUTISM" } + ("father_phone" to "")
+        val profile = factory(
+            values = stored + ("father_phone" to "628111111111"),
+            baseline = stored,
+            guardianEnabled = true,
+            guardianEnabledBaseline = true,
+        ).json().getAsJsonObject("profile")
+        assertEquals(setOf("father"), profile.keySet())
+    }
+
+    @Test
+    fun `the father of a teacher keeps his Kebutuhan Khusus too`() {
+        val father = parentFactory("father", "phone" to "628111111111", kind = DirectoryKind.TEACHER).json()
+            .getAsJsonObject("profile").getAsJsonObject("father")
+
+        assertEquals(listOf("HEARING_IMPAIRMENT", "AUTISM"), father.stringList("specialNeeds"))
+    }
+
     // ---- the wali switch ----
 
     @Test
@@ -334,6 +394,18 @@ class DirectoryEditRequestFactoryTest {
 
         assertTrue(factory.hasChanges())
         assertTrue(factory.json().getAsJsonObject("profile").has("guardian"))
+    }
+
+    /** A stored wali without a name opens with the switch off, and its list is still there. */
+    @Test
+    fun `switching the wali on keeps the Kebutuhan Khusus already stored`() {
+        val guardian = factory(
+            values = mapOf("guardian_name" to "", "guardian_specialNeeds" to "AUTISM"),
+            guardianEnabled = true,
+            guardianEnabledBaseline = false,
+        ).json().getAsJsonObject("profile").getAsJsonObject("guardian")
+
+        assertEquals(listOf("AUTISM"), guardian.stringList("specialNeeds"))
     }
 
     @Test
@@ -400,6 +472,28 @@ class DirectoryEditRequestFactoryTest {
     private fun DirectoryEditRequestFactory.json(): JsonObject =
         JsonParser.parseString(gson.toJson(build())).asJsonObject
 
+    private fun JsonObject.stringList(key: String): List<String> = getAsJsonArray(key).map { it.asString }
+
+    /** A [parent] stored with a NIK, a phone and two Kebutuhan Khusus; [edits] is what the admin changed, by leaf. */
+    private fun parentFactory(
+        parent: String,
+        vararg edits: Pair<String, String>,
+        kind: DirectoryKind = DirectoryKind.STUDENT,
+    ): DirectoryEditRequestFactory {
+        val stored = mapOf(
+            "${parent}_nik" to "6472010101010001",
+            "${parent}_phone" to "08123456789",
+            "${parent}_specialNeeds" to "HEARING_IMPAIRMENT,AUTISM",
+        )
+        return factory(
+            kind = kind,
+            values = stored + edits.associate { (leaf, value) -> "${parent}_$leaf" to value },
+            baseline = stored,
+            guardianEnabled = true,
+            guardianEnabledBaseline = true,
+        )
+    }
+
     /**
      * [values] is what the form shows now; [baseline] what it was loaded with. Leaving [baseline]
      * out means "nothing has been touched", which is the state the screen opens in.
@@ -429,4 +523,8 @@ class DirectoryEditRequestFactoryTest {
         guardianEnabled = guardianEnabled,
         guardianEnabledBaseline = guardianEnabledBaseline,
     )
+
+    private companion object {
+        val PARENTS = listOf("father", "mother", "guardian")
+    }
 }
