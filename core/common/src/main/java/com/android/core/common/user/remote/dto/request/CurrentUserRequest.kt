@@ -16,9 +16,6 @@ data class CurrentUserRequest(
 
 data class ProfileRequest(
 
-	@field:SerializedName("nickname")
-	val nickname: Patchable<String> = Patchable.Unset,
-
 	@field:SerializedName("birthOrder")
 	val birthOrder: Patchable<Int> = Patchable.Unset,
 
@@ -328,6 +325,9 @@ data class UserRequest(
 
     @field:SerializedName("createdAt")
     val createdAt: String? = null,
+
+    @field:SerializedName("nickname")
+    val nickname: Patchable<String> = Patchable.Unset,
 
     @field:SerializedName("secondaryEmail")
     val secondaryEmail: Patchable<String> = Patchable.Unset,

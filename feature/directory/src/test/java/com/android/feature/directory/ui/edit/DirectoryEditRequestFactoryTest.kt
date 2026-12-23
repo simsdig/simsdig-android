@@ -105,6 +105,41 @@ class DirectoryEditRequestFactoryTest {
         assertFalse("name did not change", user.has("name"))
     }
 
+    /** The server reads the nickname from `user`, and drops it from `profile` (SG-757). */
+    @Test
+    fun `a changed nickname is sent in the account block alone`() {
+        val json = factory(
+            values = mapOf("nickname" to "Adi", "secondaryEmail" to "", "hobby" to "Membaca"),
+            baseline = mapOf("nickname" to "Budi", "secondaryEmail" to "", "hobby" to "Membaca"),
+        ).json()
+
+        assertEquals(setOf("nickname"), json.getAsJsonObject("user")?.keySet())
+        assertEquals("Adi", json.getAsJsonObject("user").get("nickname").asString)
+        assertFalse("nothing in the profile changed", json.has("profile"))
+    }
+
+    @Test
+    fun `a cleared nickname is a null in the account block`() {
+        val json = factory(
+            values = mapOf("nickname" to ""),
+            baseline = mapOf("nickname" to "Budi"),
+        ).json()
+
+        assertEquals(setOf("nickname"), json.getAsJsonObject("user")?.keySet())
+        assertTrue(json.getAsJsonObject("user").get("nickname").isJsonNull)
+        assertFalse(json.has("profile"))
+    }
+
+    @Test
+    fun `another account field is sent without the nickname nobody touched`() {
+        val json = factory(
+            values = mapOf("name" to "Budi Santoso", "nickname" to "Budi"),
+            baseline = mapOf("name" to "Budi", "nickname" to "Budi"),
+        ).json()
+
+        assertEquals(setOf("name"), json.getAsJsonObject("user").keySet())
+    }
+
     /**
      * `name` and `email` are non-null columns server-side, so blanking them is a rejection rather
      * than a clear — the factory withholds the key instead of sending a null Core would refuse.
