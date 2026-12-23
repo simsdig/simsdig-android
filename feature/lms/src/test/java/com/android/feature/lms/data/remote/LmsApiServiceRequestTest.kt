@@ -245,6 +245,16 @@ class LmsApiServiceRequestTest {
         )
     }
 
+    @Test
+    fun `the integrity token goes in the start body only when there is one`() = runTest {
+        val capture = CapturingInterceptor()
+        serviceWith(capture).startQuizAttempt("quiz-1", QuizStartRequestDto(integrityToken = "token-1"))
+        assertEquals(
+            """{"surface":"MOBILE","integrityToken":"token-1"}""",
+            requireNotNull(capture.request).bodyAsString(),
+        )
+    }
+
     /** The four attempt routes name the phone in one header, and leave it out when there is none to name (SG-731). */
     @Test
     fun `a one-device quiz names the phone in the start body and in the attempt routes' header`() = runTest {

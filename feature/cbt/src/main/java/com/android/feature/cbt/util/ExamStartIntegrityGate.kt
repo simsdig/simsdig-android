@@ -1,5 +1,6 @@
 package com.android.feature.cbt.util
 
+import com.android.core.assessment.integrity.PlayIntegrityProvider
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

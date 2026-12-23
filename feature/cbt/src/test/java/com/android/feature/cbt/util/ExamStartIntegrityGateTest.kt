@@ -1,5 +1,6 @@
 package com.android.feature.cbt.util
 
+import com.android.core.assessment.integrity.PlayIntegrityProvider
 import com.android.feature.cbt.domain.model.DebugSetting
 import com.android.feature.cbt.domain.model.ExamIntegrityFinding
 import com.android.feature.cbt.domain.model.ExamIntegritySignal

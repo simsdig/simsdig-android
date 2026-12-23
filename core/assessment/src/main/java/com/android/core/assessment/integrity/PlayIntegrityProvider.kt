@@ -1,8 +1,8 @@
-package com.android.feature.cbt.util
+package com.android.core.assessment.integrity
 
 import android.content.Context
 import android.util.Log
-import com.android.feature.cbt.BuildConfig
+import com.android.core.assessment.BuildConfig
 import com.google.android.gms.tasks.Task
 import com.google.android.play.core.integrity.IntegrityManagerFactory
 import com.google.android.play.core.integrity.StandardIntegrityManager.PrepareIntegrityTokenRequest

@@ -1,5 +1,6 @@
 package com.android.feature.lms.di
 
+import com.android.core.assessment.integrity.PlayIntegrityProvider
 import com.android.core.assessment.location.LocationService
 import com.android.core.common.device.DevicePreferences
 import com.android.core.common.session.SessionRepository
@@ -67,11 +68,13 @@ val lmsModule = module {
         val sessionRepository = get<SessionRepository>()
         val devicePreferences = get<DevicePreferences>()
         val locationService = get<LocationService>()
+        val playIntegrity = get<PlayIntegrityProvider>()
         LmsRepositoryImpl(
             api = get(),
             uploadClient = get(qualifier = named("uploadOkHttpClient")),
             currentUserId = { sessionRepository.getCachedUserId() },
             deviceId = { devicePreferences.getOrCreateDeviceId() },
+            integrityToken = { playIntegrity.requestToken(it) },
             startLocation = { locationService.getStartLocation() },
         )
     }

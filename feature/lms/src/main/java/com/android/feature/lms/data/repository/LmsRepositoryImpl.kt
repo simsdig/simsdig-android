@@ -22,6 +22,7 @@ import com.android.feature.lms.data.remote.dto.AttachmentDto
 import com.android.feature.lms.data.remote.dto.CreateSubmissionRequestDto
 import com.android.feature.lms.data.remote.dto.LmsObjectResponse
 import com.android.feature.lms.data.remote.dto.PresignedRequestDto
+import com.android.feature.lms.data.remote.dto.QuizAttemptDetailDto
 import com.android.feature.lms.data.remote.dto.QuizAnswerSaveDto
 import com.android.feature.lms.data.remote.dto.QuizAttemptLocationRequestDto
 import com.android.feature.lms.data.remote.dto.QuizAutosaveRequestDto
@@ -63,6 +64,8 @@ class LmsRepositoryImpl(
     private val currentUserId: suspend () -> String? = { null },
     // Null when the phone cannot keep one: an id that changes would lock the student out of their own attempt.
     private val deviceId: suspend () -> String? = { null },
+    // Null when none could be had. Asked only for a start of a quiz that enforces integrity (SG-735).
+    private val integrityToken: suspend (requestHashSource: String) -> String? = { null },
     // Null when the phone has no fix. Asked only for a start of a quiz that requires a position (SG-733).
     private val startLocation: suspend () -> AssessmentLocation? = { null },
 ) : LmsRepository {
@@ -310,8 +313,9 @@ class LmsRepositoryImpl(
                 } else {
                     null
                 }
-                api.startQuizAttempt(
+                sendQuizStart(
                     quizId,
+                    withToken = quiz?.enforceIntegrity == true,
                     QuizStartRequestDto(
                         passcode = passcode,
                         deviceId = boundDevice,
@@ -526,6 +530,23 @@ class LmsRepositoryImpl(
         if (code != null && !ApiErrorCode.matches(code, notFound.code)) return null
         Log.w(TAG, "classwork unavailable code=${code ?: "none"}")
         return Resource.Error(notFound.message, code = notFound.code)
+    }
+
+    // The token is single-use and goes stale, so it is asked for last. A null one is left out, and Core lets that
+    // start through as unverified. One retry with a fresh token, as on an exam start (SG-350).
+    private suspend fun sendQuizStart(
+        quizId: String,
+        withToken: Boolean,
+        body: QuizStartRequestDto,
+    ): Response<LmsObjectResponse<QuizAttemptDetailDto>> {
+        if (!withToken) return api.startQuizAttempt(quizId, body)
+        val hashSource = "$quizId:${deviceId().orEmpty()}"
+        val response = api.startQuizAttempt(quizId, body.copy(integrityToken = integrityToken(hashSource)))
+        // Peeked: the caller still reads the body of any other refusal.
+        val raw = response.errorBody()?.source()?.peek()?.readUtf8()
+        val code = ApiErrorEnvelope.parse(raw).errors.firstOrNull()?.code
+        if (!LmsErrors.isIntegrityTokenInvalid(code)) return response
+        return api.startQuizAttempt(quizId, body.copy(integrityToken = integrityToken(hashSource)))
     }
 
     // The code goes along so the screen can stop on it: a retry of the same request is refused every time.

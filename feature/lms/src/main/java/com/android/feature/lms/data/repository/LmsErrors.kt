@@ -46,6 +46,19 @@ internal object LmsErrors {
         "Kuis ini hanya bisa dikerjakan di satu perangkat, tapi aplikasi tidak bisa menyimpan data di HP. " +
             "Pastikan penyimpanan HP tidak penuh lalu coba lagi."
 
+    /** `E-370041` (403): the integrity verdict says emulator, on a start of a quiz that enforces integrity (SG-735). */
+    const val QUIZ_INTEGRITY_EMULATOR_CODE = "E-370041"
+    const val QUIZ_INTEGRITY_EMULATOR = "Kuis tidak dapat dikerjakan melalui emulator. Gunakan HP Android asli."
+
+    /** `E-370042` (403): the verdict does not trust the device. */
+    const val QUIZ_INTEGRITY_DEVICE_UNTRUSTED_CODE = "E-370042"
+    const val QUIZ_INTEGRITY_DEVICE_UNTRUSTED =
+        "Perangkat tidak memenuhi standar keamanan kuis. Hubungi guru untuk mengerjakan di perangkat lain."
+
+    /** `E-370043` (400): the token was rejected. */
+    const val QUIZ_INTEGRITY_TOKEN_INVALID_CODE = "E-370043"
+    const val QUIZ_INTEGRITY_TOKEN_INVALID = "Verifikasi perangkat gagal, mulai ulang aplikasi lalu coba lagi."
+
     /** `E-370040` (400): the quiz requires a position and the start carried none (SG-725). */
     const val QUIZ_LOCATION_REQUIRED_CODE = "E-370040"
     const val QUIZ_LOCATION_REQUIRED =
@@ -57,15 +70,22 @@ internal object LmsErrors {
 
     fun isLocationNeeded(code: String?): Boolean = ApiErrorCode.matches(code, QUIZ_LOCATION_REQUIRED_CODE)
 
+    fun isIntegrityTokenInvalid(code: String?): Boolean =
+        ApiErrorCode.matches(code, QUIZ_INTEGRITY_TOKEN_INVALID_CODE)
+
     fun isHeldByAnotherDevice(code: String?): Boolean = ApiErrorCode.matches(code, QUIZ_DEVICE_BOUND_CODE)
 
     fun isDeviceRefusal(code: String?): Boolean =
         isHeldByAnotherDevice(code) || ApiErrorCode.matches(code, QUIZ_DEVICE_ID_REQUIRED_CODE)
 
-    /** The student's sentence for a device or location refusal, null for any other [code]. */
+    /** The student's sentence for a device, integrity or location refusal, null for any other [code]. */
     fun quizRefusalMessage(code: String?): String? = when {
         ApiErrorCode.matches(code, QUIZ_DEVICE_BOUND_CODE) -> ApiError.withCode(QUIZ_DEVICE_BOUND, code)
         ApiErrorCode.matches(code, QUIZ_DEVICE_ID_REQUIRED_CODE) -> ApiError.withCode(QUIZ_DEVICE_ID_REQUIRED, code)
+        ApiErrorCode.matches(code, QUIZ_INTEGRITY_EMULATOR_CODE) -> ApiError.withCode(QUIZ_INTEGRITY_EMULATOR, code)
+        ApiErrorCode.matches(code, QUIZ_INTEGRITY_DEVICE_UNTRUSTED_CODE) ->
+            ApiError.withCode(QUIZ_INTEGRITY_DEVICE_UNTRUSTED, code)
+        isIntegrityTokenInvalid(code) -> ApiError.withCode(QUIZ_INTEGRITY_TOKEN_INVALID, code)
         isLocationNeeded(code) -> ApiError.withCode(QUIZ_LOCATION_REQUIRED, code)
         else -> null
     }
