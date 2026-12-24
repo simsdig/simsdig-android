@@ -62,7 +62,6 @@ data class MoveStudentsResultDto(
 
 data class UnassignStudentsRequestDto(
     @SerializedName("studentIds") val studentIds: List<String>,
-    @SerializedName("studentStatus") val studentStatus: String? = null,
 )
 
 data class UnassignStudentsResultDto(

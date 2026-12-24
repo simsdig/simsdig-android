@@ -7,7 +7,6 @@ import com.android.feature.classroster.domain.model.EnrollmentStatus
 import com.android.feature.classroster.domain.model.EnrollmentType
 import com.android.feature.classroster.domain.model.RosterStudent
 import com.android.feature.classroster.domain.model.SchoolClass
-import com.android.feature.classroster.domain.model.UnassignStudentStatus
 import com.android.feature.classroster.domain.repository.ClassRosterRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -102,11 +101,7 @@ class FakeClassRosterRepository : ClassRosterRepository {
 
     data class MoveCall(val classId: String, val targetClassId: String, val studentIds: List<String>)
 
-    data class UnassignCall(
-        val classId: String,
-        val studentIds: List<String>,
-        val studentStatus: UnassignStudentStatus?,
-    )
+    data class UnassignCall(val classId: String, val studentIds: List<String>)
 
     val classesCalls = mutableListOf<ClassesCall>()
     val detailCalls = mutableListOf<String>()
@@ -171,12 +166,8 @@ class FakeClassRosterRepository : ClassRosterRepository {
         emit(moveAnswer())
     }
 
-    override fun unassignStudents(
-        classId: String,
-        studentIds: List<String>,
-        studentStatus: UnassignStudentStatus?,
-    ): Flow<Resource<Unit>> = flow {
-        unassignCalls += UnassignCall(classId, studentIds, studentStatus)
+    override fun unassignStudents(classId: String, studentIds: List<String>): Flow<Resource<Unit>> = flow {
+        unassignCalls += UnassignCall(classId, studentIds)
         emit(Resource.Loading())
         emit(unassignAnswer())
     }

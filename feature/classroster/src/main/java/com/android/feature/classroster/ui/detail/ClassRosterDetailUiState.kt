@@ -3,7 +3,6 @@ package com.android.feature.classroster.ui.detail
 import com.android.feature.classroster.domain.model.AvailableStudent
 import com.android.feature.classroster.domain.model.ClassDetail
 import com.android.feature.classroster.domain.model.SchoolClass
-import com.android.feature.classroster.domain.model.UnassignStudentStatus
 
 /** The server returns no more students than this per search, and has no next page. */
 const val AVAILABLE_STUDENTS_LIMIT = 50
@@ -35,7 +34,6 @@ data class ClassRosterDetailUiState(
     val moving: Boolean = false,
 
     val showUnassignDialog: Boolean = false,
-    val unassignStatus: UnassignStudentStatus? = null,
     val unassigning: Boolean = false,
 ) {
     val students get() = classDetail?.students.orEmpty()

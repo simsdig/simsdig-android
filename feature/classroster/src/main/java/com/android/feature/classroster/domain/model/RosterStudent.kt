@@ -28,5 +28,3 @@ data class AvailableStudent(
     val nisn: String,
     val nipd: String,
 )
-
-enum class UnassignStudentStatus { TRANSFERRED, DROPPED_OUT }

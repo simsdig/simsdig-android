@@ -7,7 +7,6 @@ import com.android.feature.classroster.classDetail
 import com.android.feature.classroster.record
 import com.android.feature.classroster.rosterStudent
 import com.android.feature.classroster.schoolClass
-import com.android.feature.classroster.domain.model.UnassignStudentStatus
 import com.android.feature.classroster.domain.usecase.AssignStudentsToClassUseCase
 import com.android.feature.classroster.domain.usecase.GetAvailableStudentsUseCase
 import com.android.feature.classroster.domain.usecase.GetClassDetailUseCase
@@ -549,18 +548,17 @@ class ClassRosterDetailViewModelTest {
     }
 
     @Test
-    fun `confirmUnassign forwards the chosen status, clears the selection and re-reads the roster`() = runTest {
+    fun `confirmUnassign removes the selected students, clears the selection and re-reads the roster`() = runTest {
         val vm = loaded()
         val effects = record(vm.effect)
         vm.toggleStudentSelection("s1")
         vm.openUnassignDialog()
-        vm.setUnassignStatus(UnassignStudentStatus.TRANSFERRED)
 
         vm.confirmUnassign()
         advanceUntilIdle()
 
         assertEquals(
-            FakeClassRosterRepository.UnassignCall(CLASS_ID, listOf("s1"), UnassignStudentStatus.TRANSFERRED),
+            FakeClassRosterRepository.UnassignCall(CLASS_ID, listOf("s1")),
             repository.unassignCalls.single(),
         )
         assertFalse(vm.uiState.value.showUnassignDialog)
@@ -571,19 +569,6 @@ class ClassRosterDetailViewModelTest {
             effects.map { (it as ClassRosterDetailEffect.ShowToast).message },
         )
         assertEquals(2, repository.detailCalls.size)
-    }
-
-    /** No status means "leave the enrolment ACTIVE" — the field must be omitted, not guessed at. */
-    @Test
-    fun `an unassign with no status chosen sends none`() = runTest {
-        val vm = loaded()
-        vm.toggleStudentSelection("s1")
-        vm.openUnassignDialog()
-
-        vm.confirmUnassign()
-        advanceUntilIdle()
-
-        assertNull(repository.unassignCalls.single().studentStatus)
     }
 
     @Test
@@ -617,21 +602,22 @@ class ClassRosterDetailViewModelTest {
         assertEquals(emptyList<Any>(), repository.unassignCalls)
     }
 
-    /** A status picked in an abandoned attempt must not ride along into the next one. */
     @Test
-    fun `a reopened unassign dialog starts with no status`() = runTest {
+    fun `a cancelled unassign closes the dialog, sends nothing and keeps the selection`() = runTest {
         val vm = loaded()
         vm.toggleStudentSelection("s1")
         vm.openUnassignDialog()
-        vm.setUnassignStatus(UnassignStudentStatus.DROPPED_OUT)
+        assertTrue(vm.uiState.value.showUnassignDialog)
 
         vm.dismissUnassignDialog()
+        advanceUntilIdle()
+
         assertFalse(vm.uiState.value.showUnassignDialog)
+        assertEquals(emptyList<Any>(), repository.unassignCalls)
+        assertEquals(setOf("s1"), vm.uiState.value.selectedStudentIds)
 
         vm.openUnassignDialog()
-
         assertTrue(vm.uiState.value.showUnassignDialog)
-        assertNull(vm.uiState.value.unassignStatus)
     }
 
     // ---- helpers ----

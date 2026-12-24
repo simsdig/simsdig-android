@@ -39,7 +39,6 @@ import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.feature.classroster.domain.model.UnassignStudentStatus
 import com.android.feature.classroster.ui.components.AssignStudentsSheet
 import com.android.feature.classroster.ui.components.ButtonCustom
 import com.android.feature.classroster.ui.components.ClassRosterEmptyState
@@ -69,7 +68,6 @@ fun ClassRosterDetailContent(
     onConfirmMove: () -> Unit,
     onOpenUnassignDialog: () -> Unit,
     onDismissUnassignDialog: () -> Unit,
-    onUnassignStatusChange: (UnassignStudentStatus?) -> Unit,
     onConfirmUnassign: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -211,9 +209,7 @@ fun ClassRosterDetailContent(
     if (uiState.showUnassignDialog) {
         UnassignConfirmDialog(
             selectedCount = uiState.selectedStudentIds.size,
-            status = uiState.unassignStatus,
             unassigning = uiState.unassigning,
-            onStatusChange = onUnassignStatusChange,
             onConfirm = onConfirmUnassign,
             onDismiss = onDismissUnassignDialog,
         )
