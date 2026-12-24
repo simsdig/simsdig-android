@@ -30,6 +30,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
@@ -78,7 +79,8 @@ class ExamRunnerViewModel(
             override val reportsLeaves get() = _uiState.value.isLive
             override val attemptOver get() = _uiState.value.isOver
             override val backOutCounts get() = _uiState.value.integrityActive
-            override val isSubmitting get() = _uiState.value.isSubmitting
+            // Leaving between two tries after the end would stop the hand-in just the same.
+            override val isSubmitting get() = _uiState.value.let { it.isSubmitting || it.isHandInPending }
             override val appSwitchCount get() = _uiState.value.appSwitchCount
             override val backOutCost get() = _uiState.value.backOutCost
             override suspend fun sendReport(reportId: String) = reportAppSwitch(_uiState.value.attemptId, reportId)
@@ -117,6 +119,9 @@ class ExamRunnerViewModel(
 
     private var pinHeldInForeground = false
     private var pausedWithoutPin = false
+
+    // A second tap on Keluar would pop the page behind this one too.
+    private var leftPending = false
 
     private var attemptLoaded = false
 
@@ -233,8 +238,8 @@ class ExamRunnerViewModel(
                 val now = LocalDateTime.ofInstant(serverClock.now(), ZoneId.systemDefault())
                 val remaining = Duration.between(now, deadline).seconds
                 if (remaining <= 0) {
-                    _uiState.update { it.copy(remainingSeconds = 0, isTimeUp = true) }
-                    submit()
+                    _uiState.update { it.copy(remainingSeconds = 0, isTimeUp = true, submitError = null) }
+                    handInUntilOver()
                     break
                 }
                 _uiState.update {
@@ -242,6 +247,17 @@ class ExamRunnerViewModel(
                 }
                 delay(1000)
             }
+        }
+    }
+
+    private suspend fun handInUntilOver() {
+        for (wait in generateSequence(HAND_IN_FIRST_WAIT_MS) { minOf(it * 2, HAND_IN_LONGEST_WAIT_MS) }) {
+            submit()
+            delay(wait)
+            // A dead connection can take minutes to fail. The try goes on, but the page says so by now.
+            _uiState.update { it.copy(isHandInSlow = true) }
+            _uiState.first { !it.isSubmitting }
+            if (_uiState.value.isOver) return
         }
     }
 
@@ -517,7 +533,8 @@ class ExamRunnerViewModel(
         val state = _uiState.value
         if (state.isSubmitting || state.isSubmitted) return
         debounceJob?.cancel()
-        _uiState.update { it.copy(isSubmitting = true, submitError = null) }
+        // After the end the reason stays on the page while the next try runs.
+        _uiState.update { it.copy(isSubmitting = true, submitError = it.submitError.takeIf { state.isTimeUp }) }
 
         viewModelScope.launch {
             saveDirtyAnswersNow()
@@ -548,7 +565,12 @@ class ExamRunnerViewModel(
         }
     }
 
-    fun leave() = leaveReporter.leave()
+    fun leave() {
+        if (!_uiState.value.isHandInPending) return leaveReporter.leave()
+        if (leftPending) return
+        leftPending = true
+        _effect.trySend(ExamRunnerEffect.Leave)
+    }
 
     fun onAppBackgrounded() {
         isInForeground = false
@@ -573,6 +595,7 @@ class ExamRunnerViewModel(
     fun onAppForegrounded() {
         isInForeground = true
         leaveReporter.onAppForegrounded()
+        if (_uiState.value.isHandInPending) submit()
         if (_uiState.value.integrityBlock != null && liftIntegrityBlockIfCleared(latestIntegrityFindings)) {
             onIntegrityFindings(latestIntegrityFindings)
         }
@@ -581,6 +604,9 @@ class ExamRunnerViewModel(
     // Also reached when Core refuses the submit as already closed: the attempt is handed in either way.
     private fun onSubmitted(examId: String, attemptId: String) {
         stopLiveJobs()
+        if (_uiState.value.isTimeUp && dirtyQuestionIds.isNotEmpty()) {
+            _effect.trySend(ExamRunnerEffect.ShowAnswersRefused(lateAnswersMessage(dirtyQuestionIds.size)))
+        }
         _uiState.update { it.copy(isSubmitting = false, isSubmitted = true, submitError = null) }
         _effect.trySend(ExamRunnerEffect.NavigateToProof(examId, attemptId))
     }
@@ -607,9 +633,14 @@ class ExamRunnerViewModel(
         const val TAG = "ExamRunnerViewModel"
         const val AUTOSAVE_DEBOUNCE_MS = 800L
         const val LOCATION_REPORT_INTERVAL_MS = 5 * 60 * 1000L
+        const val HAND_IN_FIRST_WAIT_MS = 5_000L
+        const val HAND_IN_LONGEST_WAIT_MS = 30_000L
 
         const val UNSAVED_ANSWERS_MESSAGE =
             "Ada jawaban yang belum tersimpan. Periksa koneksi internet, lalu coba lagi."
+
+        fun lateAnswersMessage(count: Int) =
+            "$count jawaban terakhir mungkin tidak ikut terkumpul karena waktu ujian sudah habis."
 
         const val INTEGRITY_CLEARED_MESSAGE = "Pengaturan sudah aman. Ujian bisa dilanjutkan."
 

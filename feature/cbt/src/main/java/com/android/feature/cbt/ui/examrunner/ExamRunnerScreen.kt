@@ -46,7 +46,7 @@ import com.android.feature.cbt.navigation.CbtRoutes
 import com.android.feature.cbt.navigation.popExamSitting
 import com.android.feature.cbt.ui.components.openDeveloperOptions
 import com.android.feature.cbt.ui.components.permission.LocationPermissionRequest
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.Flow
 import org.koin.androidx.compose.koinViewModel
 import java.util.function.Consumer
 
@@ -69,6 +69,87 @@ private fun DialogBody(text: String) {
 @Composable
 private fun DialogAction(text: String, color: Color) {
     Text(text = text, fontFamily = CustomFontFamily, fontWeight = FontWeight.SemiBold, color = color)
+}
+
+/** Each effect to its end: `collectLatest` would drop a toast that is still on its way when the page closes (SG-770). */
+internal suspend fun handleEffects(
+    effects: Flow<ExamRunnerEffect>,
+    navController: NavController,
+    closeDialogs: () -> Unit,
+    askToLeave: () -> Unit,
+) = effects.collect { effect ->
+    when (effect) {
+        is ExamRunnerEffect.NavigateToResult -> {
+            closeDialogs()
+            navController.navigate(CbtRoutes.examResult(effect.examId, effect.attemptId, effect.locked)) {
+                popExamSitting(navController)
+            }
+        }
+
+        is ExamRunnerEffect.NavigateToProof -> {
+            closeDialogs()
+            navController.navigate(CbtRoutes.examProof(effect.examId, effect.attemptId)) {
+                popExamSitting(navController)
+            }
+        }
+
+        is ExamRunnerEffect.AttemptUnreachable -> {
+            closeDialogs()
+            ToastManager.showToast(
+                message = effect.message,
+                type = ToastType.WARNING,
+                durationMs = 8000L,
+                vibrate = true,
+            )
+            navController.navigate(
+                CbtRoutes.examDetail(
+                    examId = effect.examId,
+                    displayStatus = effect.displayStatus,
+                    attemptStatus = null,
+                    attemptId = null,
+                )
+            ) {
+                popExamSitting(navController)
+            }
+        }
+
+        is ExamRunnerEffect.ShowIntegrityBlocked ->
+            ToastManager.showToast(
+                message = effect.message,
+                type = ToastType.ERROR,
+                durationMs = 8000L,
+                vibrate = true,
+            )
+
+        is ExamRunnerEffect.ShowUnpinnedWarning ->
+            ToastManager.showToast(
+                message = effect.message,
+                type = ToastType.WARNING,
+                durationMs = 5000L,
+                vibrate = true,
+            )
+
+        is ExamRunnerEffect.ShowIntegrityCleared ->
+            ToastManager.showToast(message = effect.message, type = ToastType.SUCCESS)
+
+        is ExamRunnerEffect.ShowAnswersRefused ->
+            ToastManager.showToast(message = effect.message, type = ToastType.WARNING, durationMs = 5000L)
+
+        is ExamRunnerEffect.ShowAppSwitchWarning ->
+            ToastManager.showToast(
+                message = effect.message,
+                type = ToastType.WARNING,
+                durationMs = 5000L,
+                vibrate = true,
+            )
+
+        ExamRunnerEffect.Leave -> navController.popBackStack()
+
+        ExamRunnerEffect.ConfirmLeave -> askToLeave()
+
+        is ExamRunnerEffect.ShowLeaveFailed ->
+            ToastManager.showToast(message = effect.message, type = ToastType.ERROR)
+    }
 }
 
 @Composable
@@ -129,86 +210,21 @@ fun ExamRunnerScreen(
         )
 
         LaunchedEffect(Unit) {
-            viewModel.effect.collectLatest { effect ->
-                when (effect) {
-                    is ExamRunnerEffect.NavigateToResult -> {
-                        showFinishConfirm = false
-                        navController.navigate(CbtRoutes.examResult(effect.examId, effect.attemptId, effect.locked)) {
-                            popExamSitting(navController)
-                        }
-                    }
-
-                    is ExamRunnerEffect.NavigateToProof -> {
-                        showFinishConfirm = false
-                        navController.navigate(CbtRoutes.examProof(effect.examId, effect.attemptId)) {
-                            popExamSitting(navController)
-                        }
-                    }
-
-                    is ExamRunnerEffect.AttemptUnreachable -> {
-                        showFinishConfirm = false
-                        ToastManager.showToast(
-                            message = effect.message,
-                            type = ToastType.WARNING,
-                            durationMs = 8000L,
-                            vibrate = true,
-                        )
-                        navController.navigate(
-                            CbtRoutes.examDetail(
-                                examId = effect.examId,
-                                displayStatus = effect.displayStatus,
-                                attemptStatus = null,
-                                attemptId = null,
-                            )
-                        ) {
-                            popExamSitting(navController)
-                        }
-                    }
-
-                    is ExamRunnerEffect.ShowIntegrityBlocked ->
-                        ToastManager.showToast(
-                            message = effect.message,
-                            type = ToastType.ERROR,
-                            durationMs = 8000L,
-                            vibrate = true,
-                        )
-
-                    is ExamRunnerEffect.ShowUnpinnedWarning ->
-                        ToastManager.showToast(
-                            message = effect.message,
-                            type = ToastType.WARNING,
-                            durationMs = 5000L,
-                            vibrate = true,
-                        )
-
-                    is ExamRunnerEffect.ShowIntegrityCleared ->
-                        ToastManager.showToast(message = effect.message, type = ToastType.SUCCESS)
-
-                    is ExamRunnerEffect.ShowAnswersRefused ->
-                        ToastManager.showToast(message = effect.message, type = ToastType.WARNING, durationMs = 5000L)
-
-                    is ExamRunnerEffect.ShowAppSwitchWarning ->
-                        ToastManager.showToast(
-                            message = effect.message,
-                            type = ToastType.WARNING,
-                            durationMs = 5000L,
-                            vibrate = true,
-                        )
-
-                    ExamRunnerEffect.Leave -> navController.popBackStack()
-
-                    ExamRunnerEffect.ConfirmLeave -> showExitConfirm = true
-
-                    is ExamRunnerEffect.ShowLeaveFailed ->
-                        ToastManager.showToast(message = effect.message, type = ToastType.ERROR)
-                }
-            }
+            handleEffects(
+                effects = viewModel.effect,
+                navController = navController,
+                closeDialogs = {
+                    showFinishConfirm = false
+                    showExitConfirm = false
+                },
+                askToLeave = { showExitConfirm = true },
+            )
         }
 
-        val guardExit = uiState.isLive
+        val guardExit = uiState.isLive || uiState.isHandInPending
         BackHandler(enabled = guardExit) { showExitConfirm = true }
-        // Popping would cancel the submit in flight.
-        BackHandler(enabled = uiState.isSubmitting) {}
+        // Popping would cancel the submit in flight. Once the time is up it may take minutes, so the student is asked.
+        BackHandler(enabled = uiState.isSubmitting && !uiState.isHandInPending) {}
 
         // Stays up while a strict back-out is being reported (SG-273).
         if (showExitConfirm || uiState.isLeaving) {
@@ -219,10 +235,15 @@ fun ExamRunnerScreen(
                 title = { DialogTitle("Keluar dari ujian?") },
                 text = {
                     DialogBody(
-                        uiState.leaveDialogCost.dialogText(
-                            noun = "ujian",
-                            freeText = "Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.",
-                        ),
+                        if (uiState.isHandInPending) {
+                            "Ujian belum terkumpul. Kalau keluar sekarang, aplikasi berhenti mencoba dan jawaban " +
+                                "yang belum terkirim bisa hilang."
+                        } else {
+                            uiState.leaveDialogCost.dialogText(
+                                noun = "ujian",
+                                freeText = "Kamu masih bisa melanjutkan ujian ini nanti sebelum waktu habis.",
+                            )
+                        },
                     )
                 },
                 confirmButton = {
@@ -252,7 +273,7 @@ fun ExamRunnerScreen(
             )
         }
 
-        if (showFinishConfirm) {
+        if (showFinishConfirm && !uiState.isTimeUp) {
             val unanswered = uiState.unansweredCount
             AlertDialog(
                 onDismissRequest = { if (!uiState.isSubmitting) showFinishConfirm = false },
@@ -321,7 +342,9 @@ fun ExamRunnerScreen(
                 onJumpToQuestion = viewModel::goToQuestion,
                 onPrevious = viewModel::previousQuestion,
                 onNext = viewModel::nextQuestion,
-                onFinish = { showFinishConfirm = true },
+                // Nothing is left to confirm once the time is up.
+                onFinish = { if (uiState.isTimeUp) viewModel.submit() else showFinishConfirm = true },
+                onRetryHandIn = viewModel::submit,
                 onResponseChange = viewModel::selectAnswer,
                 onRequestPin = viewModel::requestPin,
                 onContinueWithoutPin = viewModel::continueWithoutPin,

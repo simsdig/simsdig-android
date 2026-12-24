@@ -104,6 +104,40 @@ class ExamRunnerUiStateTest {
         assertFalse("pinning comes off the moment answering is over", enforcing.copy(isSubmitted = true).integrityActive)
     }
 
+    // ---- the hand-in at the end of the time ----------------------------------------------------
+
+    @Test
+    fun `the hand-in is pending from the end of the time until the attempt is over`() {
+        val timeUp = loaded.copy(isTimeUp = true)
+
+        assertTrue(timeUp.isHandInPending)
+        assertTrue(timeUp.copy(isSubmitting = true).isHandInPending)
+        assertTrue("a refused save leaves the attempt open", timeUp.copy(autosaveBlocked = true).isHandInPending)
+        assertFalse("still being answered", loaded.isHandInPending)
+        assertFalse("a hand-in before the end has its own dialog", loaded.copy(isSubmitting = true).isHandInPending)
+        assertFalse(timeUp.copy(isSubmitted = true).isHandInPending)
+        assertFalse(timeUp.copy(isReadOnly = true).isHandInPending)
+        assertFalse(timeUp.copy(isAppSwitchLocked = true).isHandInPending)
+        assertFalse(timeUp.copy(attemptUnreachable = true).isHandInPending)
+    }
+
+    @Test
+    fun `the page says how the hand-in stands`() {
+        val timeUp = loaded.copy(isTimeUp = true, isSubmitting = true)
+        val slow = timeUp.copy(isHandInSlow = true)
+        val failed = slow.copy(submitError = "Masalah koneksi internet")
+
+        assertEquals("Waktu ujian habis", timeUp.handInTitle)
+        assertEquals("Mengumpulkan jawaban…", timeUp.handInMessage)
+        assertEquals("Ujian belum terkumpul", slow.handInTitle)
+        assertEquals("Koneksi internet lambat atau terputus. Aplikasi masih mencoba.", slow.handInMessage)
+        assertEquals("Ujian belum terkumpul", failed.handInTitle)
+        assertEquals(
+            "Masalah koneksi internet\nAplikasi mencoba lagi otomatis. Jangan tutup halaman ini.",
+            failed.handInMessage,
+        )
+    }
+
     // ---- the timer ring ------------------------------------------------------------------------
 
     @Test
