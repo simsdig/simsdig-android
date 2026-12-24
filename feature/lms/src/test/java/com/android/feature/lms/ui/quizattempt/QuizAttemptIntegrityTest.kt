@@ -1,5 +1,6 @@
 package com.android.feature.lms.ui.quizattempt
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.android.core.assessment.integrity.AppLeaveReportGate
 import com.android.core.assessment.integrity.BackOutCost
@@ -900,6 +901,7 @@ class QuizAttemptIntegrityTest {
             ReportQuizLocationUseCase(repository),
             mockk(),
             ServerClock(),
+            SavedStateHandle(),
             AppLeaveReportGate(now = { now }),
         ).also {
             built += it

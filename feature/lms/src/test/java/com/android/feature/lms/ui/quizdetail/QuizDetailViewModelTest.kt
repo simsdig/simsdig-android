@@ -168,7 +168,7 @@ class QuizDetailViewModelTest {
 
     /** An attempt still open is resumed on the taking screen, not opened as a finished result. */
     @Test
-    fun `an in-progress attempt is opened for taking, by quiz id`() = runTest {
+    fun `an in-progress attempt is opened by its own id`() = runTest {
         repository.quizAttemptsAnswer = {
             Resource.Success(listOf(quizAttemptSummary(id = "attempt-9", status = QuizAttemptStatus.IN_PROGRESS)))
         }
@@ -178,7 +178,7 @@ class QuizDetailViewModelTest {
         vm.openAttempt("attempt-9")
         advanceUntilIdle()
 
-        assertEquals(listOf(QuizDetailEffect.NavigateToTaking("quiz-1")), effects)
+        assertEquals(listOf(QuizDetailEffect.NavigateToAttempt("attempt-9")), effects)
     }
 
     /** A teammate's live group attempt opens to its starter only; the server refuses everyone else. */
@@ -232,7 +232,7 @@ class QuizDetailViewModelTest {
         vm.openAttempt("attempt-9")
         advanceUntilIdle()
 
-        assertEquals(listOf(QuizDetailEffect.NavigateToAttemptResult("attempt-9")), effects)
+        assertEquals(listOf(QuizDetailEffect.NavigateToAttempt("attempt-9")), effects)
     }
 
     @Test
@@ -246,7 +246,7 @@ class QuizDetailViewModelTest {
         vm.openAttempt("attempt-9")
         advanceUntilIdle()
 
-        assertEquals(listOf(QuizDetailEffect.NavigateToAttemptResult("attempt-9")), effects)
+        assertEquals(listOf(QuizDetailEffect.NavigateToAttempt("attempt-9")), effects)
     }
 
     @Test
@@ -257,12 +257,12 @@ class QuizDetailViewModelTest {
         vm.openAttempt("attempt-unknown")
         advanceUntilIdle()
 
-        assertEquals(listOf(QuizDetailEffect.NavigateToAttemptResult("attempt-unknown")), effects)
+        assertEquals(listOf(QuizDetailEffect.NavigateToAttempt("attempt-unknown")), effects)
     }
 
-    /** One CTA for both cases — the repository decides between resuming and starting, not the screen. */
+    /** Only this one may start an attempt (SG-769). */
     @Test
-    fun `the CTA always navigates by quiz id and lets the repository choose`() = runTest {
+    fun `with no attempt open the CTA navigates by quiz id`() = runTest {
         val vm = loaded()
         val effects = record(vm.effect)
 

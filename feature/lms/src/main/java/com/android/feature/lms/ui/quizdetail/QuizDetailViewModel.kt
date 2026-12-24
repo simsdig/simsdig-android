@@ -124,11 +124,14 @@ class QuizDetailViewModel(
     fun startOrResume() {
         val state = _uiState.value
         if (!state.startEnabled) return
-        if (state.quiz?.requiresPasscode == true && state.inProgressAttempt == null) {
+        val live = state.inProgressAttempt
+        if (state.quiz?.requiresPasscode == true && live == null) {
             _uiState.update { it.copy(passcodePromptVisible = true, startError = null) }
             return
         }
-        _effect.trySend(QuizDetailEffect.NavigateToTaking(quizId))
+        // By its id: the page may be out of date, and an attempt that ended meanwhile must not become a new one.
+        val target = live?.let { QuizDetailEffect.NavigateToAttempt(it.id) } ?: QuizDetailEffect.NavigateToTaking(quizId)
+        _effect.trySend(target)
     }
 
     fun onPasscodeChange(value: String) {
@@ -162,7 +165,7 @@ class QuizDetailViewModel(
                         _uiState.update {
                             it.copy(isStarting = false, passcodePromptVisible = false, passcode = "")
                         }
-                        _effect.send(QuizDetailEffect.NavigateToTaking(quizId))
+                        resource.data?.let { _effect.send(QuizDetailEffect.NavigateToAttempt(it.id)) }
                     }
 
                     is Resource.Error -> {
@@ -204,11 +207,7 @@ class QuizDetailViewModel(
         val attempt = _uiState.value.attempts.firstOrNull { it.id == attemptId }
         // The server opens a live group attempt to its starter only.
         if (attempt?.status == QuizAttemptStatus.IN_PROGRESS && !attempt.isOwn) return
-        if (attempt?.status == QuizAttemptStatus.IN_PROGRESS) {
-            _effect.trySend(QuizDetailEffect.NavigateToTaking(quizId))
-        } else {
-            _effect.trySend(QuizDetailEffect.NavigateToAttemptResult(attemptId))
-        }
+        _effect.trySend(QuizDetailEffect.NavigateToAttempt(attemptId))
     }
 
     private fun loadQuiz() {

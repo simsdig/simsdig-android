@@ -1,5 +1,6 @@
 package com.android.feature.lms.ui.quizattempt
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import com.android.core.common.Resource
 import com.android.core.common.time.ServerClock
@@ -109,6 +110,7 @@ class QuizAttemptPickLimitTest {
             ReportQuizLocationUseCase(repository),
             mockk(),
             ServerClock(elapsedRealtime = { 0L }),
+            SavedStateHandle(),
         ).also {
             built += it
             it.start("quiz-1", null)

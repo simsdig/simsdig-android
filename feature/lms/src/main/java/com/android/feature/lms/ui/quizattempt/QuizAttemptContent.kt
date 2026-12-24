@@ -75,8 +75,10 @@ fun QuizAttemptContent(
     modifier: Modifier = Modifier,
 ) {
     var showSubmitConfirm by remember { mutableStateOf(false) }
-    // A refusal can take the questions away under the open dialog, and it must not come back with them.
-    LaunchedEffect(uiState.error) { if (uiState.error != null) showSubmitConfirm = false }
+    // A refusal can take the questions away under the open dialog, and it must not come back with them. An attempt
+    // that is over is read again at once, so its error is never on screen.
+    val canHandIn = uiState.error == null && !uiState.isLoading && !uiState.isFinished
+    LaunchedEffect(canHandIn) { if (!canHandIn) showSubmitConfirm = false }
 
     val remaining = uiState.remainingSeconds
     ImageViewerHost(
@@ -147,6 +149,17 @@ fun QuizAttemptContent(
                     LmsUnavailableState(
                         title = "Kuis belum tersedia",
                         message = uiState.error ?: LmsErrors.QUIZ_UNAVAILABLE,
+                        onBack = onBack,
+                    )
+                }
+
+                uiState.isAttemptGone -> Box(
+                    modifier = Modifier.fillMaxSize().padding(padding),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LmsUnavailableState(
+                        title = "Pengerjaan tidak tersedia",
+                        message = uiState.error ?: LmsErrors.QUIZ_ATTEMPT_GONE,
                         onBack = onBack,
                     )
                 }

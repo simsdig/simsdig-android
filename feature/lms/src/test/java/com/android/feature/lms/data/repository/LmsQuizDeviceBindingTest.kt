@@ -217,6 +217,15 @@ class LmsQuizDeviceBindingTest {
         assertTrue(repository.getQuizAttempt("attempt-1").last() is Resource.Success)
     }
 
+    /** Lanjutkan opens by id (SG-769), and Core can only answer that some other device holds the attempt. */
+    @Test
+    fun `an attempt opened by its own id on a phone that cannot keep an id says what is wrong with the phone`() = runTest {
+        phoneId = null
+        coEvery { api.getQuizAttempt("attempt-1", null) } returns boundElsewhere()
+
+        assertEquals(LmsErrors.DEVICE_ID_UNAVAILABLE, repository.getQuizAttempt("attempt-1").refusal().message)
+    }
+
     // ---- harness ----
 
     private fun givenQuiz(

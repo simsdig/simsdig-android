@@ -1,6 +1,7 @@
 package com.android.feature.lms.ui.quizattempt
 
 import android.util.Log
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.assessment.integrity.AppLeaveReportGate
@@ -45,6 +46,7 @@ class QuizAttemptViewModel(
     private val reportLocation: ReportQuizLocationUseCase,
     private val locationService: LocationService,
     private val serverClock: ServerClock,
+    private val savedStateHandle: SavedStateHandle,
     private val appLeaveGate: AppLeaveReportGate = AppLeaveReportGate(),
 ) : ViewModel() {
 
@@ -56,7 +58,6 @@ class QuizAttemptViewModel(
 
     private var started = false
     private var quizId: String? = null
-    private var reviewAttemptId: String? = null
     private var countdownJob: Job? = null
     private var locationReportJob: Job? = null
 
@@ -70,6 +71,17 @@ class QuizAttemptViewModel(
     // Refused before its id was known. It may be handed in on the other device meanwhile, and a retry that then
     // started the quiz would spend another attempt.
     private var heldElsewhereOnOpen = false
+
+    // Saved, so a screen Android closed and brought back reads the same attempt again.
+    private var openAttemptId: String?
+        get() = savedStateHandle[KEY_ATTEMPT_ID]
+        set(value) {
+            savedStateHandle[KEY_ATTEMPT_ID] = value
+        }
+
+    // Only the tap on Mulai starts an attempt. A screen that was brought back may resume the one it started,
+    // whose id it can have missed, but never spends the next one (SG-769).
+    private var mayStart = false
 
     private val leaveReporter = LeaveReporter(
         scope = viewModelScope,
@@ -109,7 +121,9 @@ class QuizAttemptViewModel(
         if (started) return
         started = true
         this.quizId = quizId
-        this.reviewAttemptId = attemptId
+        attemptId?.ifEmpty { null }?.let { openAttemptId = it }
+        mayStart = savedStateHandle.get<Boolean>(KEY_OPENED) != true
+        savedStateHandle[KEY_OPENED] = true
         load()
     }
 
@@ -118,13 +132,15 @@ class QuizAttemptViewModel(
         load()
     }
 
-    private fun load() {
-        val attemptId = reviewAttemptId?.ifEmpty { null } ?: _uiState.value.attemptId
+    // [tellHandedIn] when it was handed in under the student's hands: the result would otherwise come unexplained.
+    private fun load(tellHandedIn: Boolean = false) {
+        val attemptId = openAttemptId
         loads++
         val quiz = quizId
         val source: Flow<Resource<QuizAttemptDetail>> = when {
             !attemptId.isNullOrEmpty() -> getQuizAttempt(attemptId)
-            !quiz.isNullOrEmpty() -> startQuizAttempt(quiz, reopenLast = heldElsewhereOnOpen)
+            !quiz.isNullOrEmpty() ->
+                startQuizAttempt(quiz, reopenLast = heldElsewhereOnOpen, resumeOnly = !mayStart)
             else -> {
                 _uiState.update { it.copy(isLoading = false, error = "Kuis tidak ditemukan") }
                 return
@@ -145,6 +161,9 @@ class QuizAttemptViewModel(
                             return@collect
                         }
                         apply(attempt)
+                        if (tellHandedIn && _uiState.value.isFinished && !_uiState.value.isLockedOut) {
+                            _effect.trySend(QuizAttemptEffect.ShowToast(LmsErrors.QUIZ_ATTEMPT_ALREADY_SUBMITTED))
+                        }
                     }
 
                     is Resource.Error -> {
@@ -154,6 +173,7 @@ class QuizAttemptViewModel(
                                 isLoading = false,
                                 error = resource.message,
                                 isUnavailable = LmsErrors.isUnavailable(resource.code),
+                                isAttemptGone = LmsErrors.isAttemptGone(resource.code),
                                 needsLocation = LmsErrors.isLocationNeeded(resource.code),
                             )
                         }
@@ -171,11 +191,13 @@ class QuizAttemptViewModel(
             question.id to (attempt.answers[question.id] ?: initialResponseFor(question))
         }
         dirtyQuestionIds.clear()
+        openAttemptId = attempt.id
         _uiState.update {
             it.copy(
                 isLoading = false,
                 error = null,
                 isUnavailable = false,
+                isAttemptGone = false,
                 attemptId = attempt.id,
                 quiz = attempt.quiz,
                 status = attempt.status,
@@ -369,7 +391,7 @@ class QuizAttemptViewModel(
             }
 
             is Resource.Error -> {
-                if (stopOnDeviceRefusal(result)) return false
+                if (stopOnRefusal(result)) return false
                 // A save in flight when the attempt closed (a lock, mostly) fails; not worth an error.
                 _uiState.update { it.copy(isSaving = false, saveError = if (it.isFinished) null else result.message) }
                 false
@@ -402,7 +424,7 @@ class QuizAttemptViewModel(
                         if (result != null) apply(result)
                     }
 
-                    is Resource.Error -> if (load == loads && !stopOnDeviceRefusal(resource)) {
+                    is Resource.Error -> if (load == loads && !stopOnRefusal(resource)) {
                         _uiState.update { it.copy(isSubmitting = false, submitError = resource.message) }
                     }
 
@@ -412,11 +434,13 @@ class QuizAttemptViewModel(
         }
     }
 
-    // The attempt went to another device mid-quiz (SG-731). The questions go, so the screen shows the error with
-    // "Coba lagi", and the edits not yet sent with them: written later they could overwrite the other device's.
-    // The retry reads the attempt again, which is what takes it back on the phone a teacher released.
-    private fun stopOnDeviceRefusal(refusal: Resource.Error<*>): Boolean {
-        if (!LmsErrors.isDeviceRefusal(refusal.code)) return false
+    // The attempt went to another device mid-quiz (SG-731), or is over: handed in or locked elsewhere, or deleted
+    // (SG-769). The questions go, so the screen shows the error with "Coba lagi", and the edits not yet sent with
+    // them: written later they could overwrite the other device's. The retry reads the attempt again, which is what
+    // takes it back on the phone a teacher released. One that is over is read again at once, for its result.
+    private fun stopOnRefusal(refusal: Resource.Error<*>): Boolean {
+        val isOver = LmsErrors.isAttemptOver(refusal.code)
+        if (!isOver && !LmsErrors.isDeviceRefusal(refusal.code)) return false
         // A lock or a hand-in that landed meanwhile is the state to show.
         if (_uiState.value.isFinished) return false
         countdownJob?.cancel()
@@ -438,6 +462,7 @@ class QuizAttemptViewModel(
                 submitError = null,
             )
         }
+        if (isOver) load(tellHandedIn = true)
         return true
     }
 
@@ -483,6 +508,11 @@ class QuizAttemptViewModel(
 
     private companion object {
         const val TAG = "QuizAttempt"
+
+        // Named apart from the route's own arguments, which share the handle.
+        const val KEY_ATTEMPT_ID = "openAttemptId"
+        const val KEY_OPENED = "attemptScreenOpened"
+
         const val AUTOSAVE_DEBOUNCE_MS = 800L
 
         // The exam's interval, which is also the web's.

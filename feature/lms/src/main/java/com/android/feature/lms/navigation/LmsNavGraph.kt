@@ -106,7 +106,7 @@ fun NavGraphBuilder.lmsNavGraph(navController: NavController) {
     }
 
     composable(
-        route = LmsRoutes.QUIZ_ATTEMPT_RESULT,
+        route = LmsRoutes.QUIZ_ATTEMPT_BY_ID,
         arguments = listOf(navArgument(LmsRoutes.ARG_ATTEMPT_ID) { type = NavType.StringType }),
     ) { backStackEntry ->
         val attemptId = backStackEntry.arguments?.getString(LmsRoutes.ARG_ATTEMPT_ID).orEmpty()

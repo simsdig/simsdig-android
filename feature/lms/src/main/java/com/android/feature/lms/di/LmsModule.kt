@@ -139,6 +139,7 @@ val lmsModule = module {
             reportLocation = get(),
             locationService = get(),
             serverClock = get(),
+            savedStateHandle = get(),
         )
     }
 
