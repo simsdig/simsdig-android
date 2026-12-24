@@ -35,6 +35,12 @@ object QuestionRichContent {
 
     private val KEPT_SPACES = Regex("""^ +| {2,}""", RegexOption.MULTILINE)
 
+    // `<u>&nbsp;&nbsp;</u>`, the line an author leaves for the answer.
+    private val UNDERLINED_BLANK = Regex(
+        """<u\b[^>]*>(?:(?!</u>).)*?(?:&nbsp;|\u00A0)""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+    )
+
     fun parse(html: String): List<RichNode> {
         val nodes = mutableListOf<RichNode>()
         var rest = html
@@ -113,8 +119,14 @@ object QuestionRichContent {
 
     fun isEmpty(html: String): Boolean = parse(html).isEmpty()
 
+    /**
+     * The reader ends a paragraph in a line break, which would leave an empty line in and above a list. Only ordinary
+     * white space goes: non-breaking spaces at the end can be an underlined blank to fill in.
+     */
+    fun withoutLastBreak(text: CharSequence): CharSequence = text.trimEnd(' ', '\n', '\r', '\t')
+
     private fun addHtml(nodes: MutableList<RichNode>, chunk: String) {
-        if (plainText(chunk).isEmpty()) return
+        if (plainText(chunk).isEmpty() && !UNDERLINED_BLANK.containsMatchIn(chunk)) return
         nodes += RichNode.Html(CODE_BLOCK.replace(chunk) { codeLines(it.groupValues[1]) })
     }
 

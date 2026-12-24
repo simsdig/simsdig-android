@@ -18,7 +18,8 @@ import androidx.compose.ui.unit.dp
  * The items of a list beside their markers, which stand in a column as wide as the widest one, so 9 and 10 line up.
  * [marker] and [content] draw the text the way the page does.
  *
- * @param mergeItems a screen reader takes an item as one stop. Off inside an answer option, which is one stop itself.
+ * @param mergeItems a screen reader takes an item as one stop. Off inside an answer option, which is one stop itself,
+ * and for native text views: they cannot be merged, so a merged item would be skipped.
  */
 @Composable
 fun RichItemList(

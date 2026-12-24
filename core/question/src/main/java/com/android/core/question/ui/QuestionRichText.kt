@@ -100,14 +100,13 @@ fun QuestionRichText(
 // fromHtml rejects nested paragraph styles (a centred <p> inside a centred <div>) with "Paragraph overlap
 // not allowed"; thrown in composition it closes the exam, so such a question shows unstyled (SG-325).
 // HtmlCompat keeps its line breaks and every entity; the tag strip is the last resort.
-// A paragraph ends in a line break, which would leave an empty line in and above a list: isTight drops it.
 private fun styledOrPlain(html: String, isTight: Boolean): AnnotatedString =
     runCatching { AnnotatedString.fromHtml(html) }
         .recoverCatching {
             AnnotatedString(HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim())
         }
         .getOrElse { AnnotatedString(QuestionRichContent.plainText(html)) }
-        .let { if (isTight) it.subSequence(0, it.text.trimEnd().length) else it }
+        .let { if (isTight) it.subSequence(0, QuestionRichContent.withoutLastBreak(it.text).length) else it }
 
 @Composable
 private fun RichImage(

@@ -104,6 +104,25 @@ class QuestionRichListTest {
     }
 
     @Test
+    fun `the line break after an item goes, an underlined blank at its end stays`() {
+        assertEquals("satu", QuestionRichContent.withoutLastBreak("satu\n").toString())
+        assertEquals("satu", QuestionRichContent.withoutLastBreak("satu \n\t\n").toString())
+        assertEquals("adalah $BLANK", QuestionRichContent.withoutLastBreak("adalah $BLANK\n").toString())
+        assertEquals("adalah $BLANK", QuestionRichContent.withoutLastBreak("adalah $BLANK \n").toString())
+    }
+
+    @Test
+    fun `an item or a paragraph between lists that is only an underlined blank stays`() {
+        listOf("<p><u>&nbsp;&nbsp;</u></p>", "<p><u>$BLANK</u></p>", "<p><u><strong>&nbsp;</strong></u></p>")
+            .forEach { blank ->
+                val nodes = QuestionRichContent.parse("<ol><li>$blank</li><li>b</li></ol>$blank<ol><li>c</li></ol>")
+                assertEquals(blank, listOf(RichNode.Html(blank)), (nodes[0] as RichNode.ItemList).items[0].content)
+                assertEquals(blank, RichNode.Html(blank), nodes[1])
+            }
+        assertTrue(QuestionRichContent.isEmpty("<p><u></u>&nbsp;</p><ul><li><p>&nbsp;</p></li></ul>"))
+    }
+
+    @Test
     fun `formulas and pictures inside an item work, and the numbers after them stay right`() {
         assertShown(
             """<ol><li><p>Luas <span data-latex="x^2" data-type="inline-math"></span> cm</p></li>""" +
@@ -166,5 +185,9 @@ class QuestionRichListTest {
                 }
             }
         }
+    }
+
+    private companion object {
+        const val BLANK = "\u00A0\u00A0\u00A0\u00A0"
     }
 }

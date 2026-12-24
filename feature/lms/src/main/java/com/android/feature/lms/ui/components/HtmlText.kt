@@ -63,6 +63,7 @@ private fun HtmlNodes(nodes: List<RichNode>, isItem: Boolean, modifier: Modifier
                 is RichNode.Formula -> FormulaChip(latex = node.latex)
                 is RichNode.ItemList -> RichItemList(
                     items = node.items,
+                    mergeItems = false,
                     marker = { HtmlBlock(html = it, isTight = true) },
                     content = { HtmlNodes(nodes = it, isItem = true) },
                 )
@@ -71,7 +72,6 @@ private fun HtmlNodes(nodes: List<RichNode>, isItem: Boolean, modifier: Modifier
     }
 }
 
-// A paragraph ends in a line break, which would leave an empty line in and above a list: isTight drops it.
 @Composable
 private fun HtmlBlock(html: String, isTight: Boolean, modifier: Modifier = Modifier) {
     val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
@@ -83,7 +83,7 @@ private fun HtmlBlock(html: String, isTight: Boolean, modifier: Modifier = Modif
             tv.textSize = 16f
             tv.setLineSpacing(0f, 1.55f)
             val text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
-            tv.text = if (isTight) text.trimEnd() else text
+            tv.text = if (isTight) QuestionRichContent.withoutLastBreak(text) else text
         },
     )
 }
