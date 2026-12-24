@@ -147,7 +147,7 @@ fun AssignmentDetailContent(
                     uiState = uiState,
                     assignment = uiState.assignment,
                     onAnswerChange = onAnswerChange,
-                    onPick = { picker.launch(SubmissionFileType.ALLOWED.toTypedArray()) },
+                    onPick = { picker.launch(SubmissionFileType.PICKER_TYPES.toTypedArray()) },
                     onAddLink = onAddLink,
                     onRemoveAttachment = onRemoveAttachment,
                     onSubmit = onSubmit,
