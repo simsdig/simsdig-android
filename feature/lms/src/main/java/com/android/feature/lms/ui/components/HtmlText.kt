@@ -32,12 +32,13 @@ import androidx.core.text.HtmlCompat
 import coil3.compose.SubcomposeAsyncImage
 import com.android.core.question.ui.LatexPlainText
 import com.android.core.question.ui.QuestionRichContent
+import com.android.core.question.ui.RichItemList
 import com.android.core.question.ui.RichNode
 
 /**
  * Authored HTML holds `<img>` and empty `<span data-latex>` nodes that a TextView drops silently, so
- * the markup is split by the shared question parser. Text runs stay on TextView: it keeps bullets and
- * headings, which `AnnotatedString.fromHtml` does not.
+ * the markup is split by the shared question parser. Text runs stay on TextView: it keeps headings,
+ * which `AnnotatedString.fromHtml` does not. Lists are laid out here, as a TextView has no numbers for them.
  */
 @Composable
 fun HtmlText(
@@ -45,30 +46,44 @@ fun HtmlText(
     modifier: Modifier = Modifier,
 ) {
     val nodes = remember(html) { QuestionRichContent.parse(html) }
-    if (nodes.isEmpty()) return
+    if (nodes.isNotEmpty()) HtmlNodes(nodes = nodes, isItem = false, modifier = modifier)
+}
 
+@Composable
+private fun HtmlNodes(nodes: List<RichNode>, isItem: Boolean, modifier: Modifier = Modifier) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        nodes.forEach { node ->
+        nodes.forEachIndexed { index, node ->
             when (node) {
-                is RichNode.Html -> HtmlBlock(html = node.html)
+                is RichNode.Html -> HtmlBlock(
+                    html = node.html,
+                    isTight = isItem || nodes.getOrNull(index + 1) is RichNode.ItemList,
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 is RichNode.Image -> ContentImage(src = node.src, alt = node.alt)
                 is RichNode.Formula -> FormulaChip(latex = node.latex)
+                is RichNode.ItemList -> RichItemList(
+                    items = node.items,
+                    mergeItems = false,
+                    marker = { HtmlBlock(html = it, isTight = true) },
+                    content = { HtmlNodes(nodes = it, isItem = true) },
+                )
             }
         }
     }
 }
 
 @Composable
-private fun HtmlBlock(html: String) {
+private fun HtmlBlock(html: String, isTight: Boolean, modifier: Modifier = Modifier) {
     val textColor = MaterialTheme.colorScheme.onSurface.toArgb()
     AndroidView(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
         factory = { context -> TextView(context) },
         update = { tv ->
             tv.setTextColor(textColor)
             tv.textSize = 16f
             tv.setLineSpacing(0f, 1.55f)
-            tv.text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
+            val text = HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT)
+            tv.text = if (isTight) QuestionRichContent.withoutLastBreak(text) else text
         },
     )
 }

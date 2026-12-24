@@ -223,6 +223,7 @@ private fun SingleChoiceField(
                     html = option.text,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
+                    mergeListItems = false,
                 )
                 if (selected) {
                     Icon(
@@ -284,6 +285,7 @@ private fun MultipleAnswerField(
                     html = option.text,
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.weight(1f),
+                    mergeListItems = false,
                 )
                 if (checked) {
                     Icon(

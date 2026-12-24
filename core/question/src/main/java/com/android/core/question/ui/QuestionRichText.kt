@@ -55,42 +55,58 @@ fun QuestionRichText(
     fontWeight: FontWeight? = null,
     imageMaxHeight: Dp = 220.dp,
     zoomableImages: Boolean = false,
+    mergeListItems: Boolean = true,
 ) {
-    val nodes = remember(html) { QuestionRichContent.parse(html) }
-    if (nodes.isEmpty()) return
+    val content = remember(html) { QuestionRichContent.parse(html) }
+    if (content.isEmpty()) return
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        nodes.forEach { node ->
-            when (node) {
-                is RichNode.Html -> Text(
-                    text = remember(node.html) { styledOrPlain(node.html) },
-                    style = style,
-                    fontWeight = fontWeight,
-                    color = color,
-                )
+    @Composable
+    fun Nodes(nodes: List<RichNode>, isItem: Boolean, modifier: Modifier = Modifier) {
+        Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            nodes.forEachIndexed { index, node ->
+                when (node) {
+                    is RichNode.Html -> {
+                        val isTight = isItem || nodes.getOrNull(index + 1) is RichNode.ItemList
+                        Text(
+                            text = remember(node.html, isTight) { styledOrPlain(node.html, isTight) },
+                            style = style,
+                            fontWeight = fontWeight,
+                            color = color,
+                        )
+                    }
 
-                is RichNode.Image -> RichImage(
-                    src = node.src,
-                    alt = node.alt,
-                    maxHeight = imageMaxHeight,
-                    zoomable = zoomableImages,
-                )
+                    is RichNode.Image -> RichImage(
+                        src = node.src,
+                        alt = node.alt,
+                        maxHeight = imageMaxHeight,
+                        zoomable = zoomableImages,
+                    )
 
-                is RichNode.Formula -> Formula(latex = node.latex, style = style)
+                    is RichNode.Formula -> Formula(latex = node.latex, style = style)
+
+                    is RichNode.ItemList -> RichItemList(
+                        items = node.items,
+                        mergeItems = mergeListItems,
+                        marker = { Text(text = it, style = style, fontWeight = fontWeight, color = color) },
+                        content = { Nodes(nodes = it, isItem = true) },
+                    )
+                }
             }
         }
     }
+    Nodes(nodes = content, isItem = false, modifier = modifier)
 }
 
 // fromHtml rejects nested paragraph styles (a centred <p> inside a centred <div>) with "Paragraph overlap
 // not allowed"; thrown in composition it closes the exam, so such a question shows unstyled (SG-325).
 // HtmlCompat keeps its line breaks and every entity; the tag strip is the last resort.
-private fun styledOrPlain(html: String): AnnotatedString =
+private fun styledOrPlain(html: String, isTight: Boolean): AnnotatedString =
     runCatching { AnnotatedString.fromHtml(html) }
         .recoverCatching {
             AnnotatedString(HtmlCompat.fromHtml(html, HtmlCompat.FROM_HTML_MODE_COMPACT).toString().trim())
         }
         .getOrElse { AnnotatedString(QuestionRichContent.plainText(html)) }
+        .let { if (isTight) it.subSequence(0, QuestionRichContent.withoutLastBreak(it.text).length) else it }
 
 @Composable
 private fun RichImage(
