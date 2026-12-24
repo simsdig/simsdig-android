@@ -1,9 +1,11 @@
 package com.android.feature.lms.ui.coursedetail
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 
 internal enum class DragStep { NONE, SWAPPED, PAST_TOP, PAST_BOTTOM }
@@ -17,6 +19,9 @@ internal enum class DragStep { NONE, SWAPPED, PAST_TOP, PAST_BOTTOM }
 internal class DragReorderState<T : Any>(items: List<T>, private val keyOf: (T) -> Any) {
 
     private var latest = items
+
+    // The order at the start of the drag: the row has moved if this changed, not if the caller's list did.
+    private var lifted = items
     private val heights = mutableMapOf<Any, Int>()
 
     var order by mutableStateOf(items)
@@ -42,6 +47,7 @@ internal class DragReorderState<T : Any>(items: List<T>, private val keyOf: (T) 
     fun start(key: Any) {
         // A second finger took over: the first row goes back, its drag never ended.
         if (draggedKey != null) order = latest
+        lifted = order
         draggedKey = key
         dragOffset = 0f
     }
@@ -76,7 +82,7 @@ internal class DragReorderState<T : Any>(items: List<T>, private val keyOf: (T) 
     fun drop(key: Any): List<T>? {
         if (key != draggedKey) return null
         draggedKey = null
-        val dropped = droppedInto(latest, key)
+        val dropped = if (order == lifted) latest else droppedInto(latest, key)
         order = dropped
         return dropped.takeIf { it.map(keyOf) != latest.map(keyOf) }
     }
@@ -100,4 +106,13 @@ internal class DragReorderState<T : Any>(items: List<T>, private val keyOf: (T) 
         val behind = rest.map(keyOf).let { keys -> above.lastOrNull { it in keys }?.let(keys::indexOf) ?: -1 }
         return rest.toMutableList().apply { add(behind + 1, row) }
     }
+}
+
+/** Never keyed on [items]: a row would go on dragging in the state of its first touch (SG-760). */
+@Composable
+internal fun <T : Any> rememberDragReorderState(items: List<T>, keyOf: (T) -> Any): DragReorderState<T> {
+    val state = remember { DragReorderState(items, keyOf) }
+    // In composition, as rememberUpdatedState does it, so a new list is on screen in the same frame.
+    state.sync(items)
+    return state
 }

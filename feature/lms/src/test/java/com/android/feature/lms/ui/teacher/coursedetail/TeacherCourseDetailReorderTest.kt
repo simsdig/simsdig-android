@@ -4,17 +4,23 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.feature.lms.FakeLmsRepository
 import com.android.feature.lms.assignment
+import com.android.feature.lms.data.remote.LmsApiService
+import com.android.feature.lms.data.remote.dto.ReorderClassworkRequestDto
+import com.android.feature.lms.data.repository.LmsRepositoryImpl
 import com.android.feature.lms.domain.model.ClassworkKind
 import com.android.feature.lms.domain.model.ClassworkKind.ASSIGNMENT
 import com.android.feature.lms.domain.model.ClassworkKind.MATERIAL
 import com.android.feature.lms.domain.model.ClassworkKind.QUIZ
 import com.android.feature.lms.domain.model.ClassworkKind.TOPIC
 import com.android.feature.lms.domain.model.ReorderClassworkEntry
+import com.android.feature.lms.domain.repository.LmsRepository
 import com.android.feature.lms.domain.usecase.GetCourseAssignmentsUseCase
 import com.android.feature.lms.domain.usecase.GetCourseMaterialsUseCase
 import com.android.feature.lms.domain.usecase.GetCourseQuizzesUseCase
 import com.android.feature.lms.domain.usecase.GetCourseTopicsUseCase
 import com.android.feature.lms.domain.usecase.ReorderClassworkUseCase
+import com.android.feature.lms.errorEnvelope
+import com.android.feature.lms.errorResponse
 import com.android.feature.lms.material
 import com.android.feature.lms.quiz
 import com.android.feature.lms.record
@@ -22,6 +28,7 @@ import com.android.feature.lms.topic
 import com.android.feature.lms.ui.coursedetail.ClassworkItem
 import com.android.feature.lms.ui.coursedetail.ClassworkSection
 import com.android.feature.lms.ui.coursedetail.DragReorderState
+import io.mockk.coEvery
 import io.mockk.mockk
 import kotlin.math.abs
 import kotlinx.coroutines.CompletableDeferred
@@ -42,6 +49,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import retrofit2.Response
 
 private const val ROW = 100
 private const val OFFLINE = "Masalah koneksi internet"
@@ -337,6 +345,81 @@ class TeacherCourseDetailReorderTest {
         assertEquals(listOf("A", "C", "B"), storedIn("bab-1"))
     }
 
+    @Test
+    fun `a drag back after a save whose answer was lost is sent as well`() = runTest {
+        val vm = opened()
+        val effects = record(vm.effect)
+        repository.reorderAnswer = { items ->
+            save(items).let { if (repository.reorders.size == 1) Resource.Error(OFFLINE) else it }
+        }
+        val firstSave = held { vm.reorderSection("bab-1", listOf("m-B", "m-A", "m-C")) }
+        vm.reorderSection("bab-1", listOf("m-A", "m-B", "m-C"))
+
+        firstSave.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(listOf("A", "B", "C"), storedIn("bab-1"))
+        assertEquals(listOf("m-A", "m-B", "m-C"), vm.itemsIn("bab-1"))
+        assertTrue("nothing was lost, so there is nothing to say", effects.isEmpty())
+    }
+
+    @Test
+    fun `a save that throws is a failed save, and the next drag is sent`() = runTest {
+        val vm = opened()
+        val effects = record(vm.effect)
+        repository.reorderAnswer = { throw IllegalStateException("boom") }
+        vm.reorderSection("bab-1", listOf("m-B", "m-A", "m-C"))
+        advanceUntilIdle()
+        assertEquals(listOf("m-A", "m-B", "m-C"), vm.itemsIn("bab-1"))
+        assertEquals(listOf(TeacherCourseDetailEffect.ShowToast("Gagal menyimpan urutan")), effects)
+
+        repository.reorderAnswer = ::save
+        vm.reorderSection("bab-1", listOf("m-A", "m-C", "m-B"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("A", "C", "B"), storedIn("bab-1"))
+    }
+
+    // ---- what Core answers, through the real repository: it emits an HTTP error inside its own try ----
+
+    @Test
+    fun `a server error is a failed save, and the next drag is sent`() =
+        answeredWith(errorResponse(500), "Terjadi kesalahan server")
+
+    @Test
+    fun `a refusal says why, and the next drag is sent`() = answeredWith(
+        errorResponse(400, errorEnvelope("E-260010", message = "Item tidak ada di kelas ini")),
+        "Item tidak ada di kelas ini (E-260010)",
+    )
+
+    @Test
+    fun `an error body that is not JSON is a failed save, and the next drag is sent`() =
+        answeredWith(errorResponse(502, "<html>Bad Gateway</html>"), "Terjadi kesalahan server")
+
+    @Test
+    fun `an error body that is cut off is a failed save, and the next drag is sent`() =
+        answeredWith(errorResponse(400, """{"success":false,"errors":[{"co"""), "Terjadi kesalahan tidak terduga")
+
+    private fun answeredWith(failure: Response<Unit>, message: String) = runTest {
+        val api = mockk<LmsApiService>()
+        val sent = mutableListOf<ReorderClassworkRequestDto>()
+        val answers = ArrayDeque(listOf(failure, Response.success(Unit)))
+        coEvery { api.reorderClasswork("course-1", capture(sent)) } answers { answers.removeFirst() }
+        val vm = opened(reorderRepository = LmsRepositoryImpl(api, uploadClient = mockk()))
+        val effects = record(vm.effect)
+
+        vm.reorderSection("bab-1", listOf("m-B", "m-A", "m-C"))
+        advanceUntilIdle()
+        assertEquals(listOf("m-A", "m-B", "m-C"), vm.itemsIn("bab-1"))
+        assertEquals(listOf(TeacherCourseDetailEffect.ShowToast(message)), effects)
+
+        vm.reorderSection("bab-1", listOf("m-A", "m-C", "m-B"))
+        advanceUntilIdle()
+        assertEquals(listOf("A", "C", "B"), sent.last().items.map { it.id })
+        assertEquals(2, sent.size)
+        assertEquals(listOf("m-A", "m-C", "m-B"), vm.itemsIn("bab-1"))
+    }
+
     // ---- lists that arrive around a save ----
 
     @Test
@@ -460,7 +543,7 @@ class TeacherCourseDetailReorderTest {
     private fun TeacherCourseDetailViewModel.itemsIn(sectionId: String): List<String> =
         section(sectionId)?.items.orEmpty().map { it.id }
 
-    private fun TestScope.opened(): TeacherCourseDetailViewModel {
+    private fun TestScope.opened(reorderRepository: LmsRepository = repository): TeacherCourseDetailViewModel {
         val vm = TeacherCourseDetailViewModel(
             getCourseDetailUseCase = mockk(relaxed = true),
             getCourseMembersUseCase = mockk(relaxed = true),
@@ -471,7 +554,7 @@ class TeacherCourseDetailReorderTest {
             getCourseAssignmentsUseCase = GetCourseAssignmentsUseCase(repository),
             getCourseTopicsUseCase = GetCourseTopicsUseCase(repository),
             getCourseQuizzesUseCase = GetCourseQuizzesUseCase(repository),
-            reorderClassworkUseCase = ReorderClassworkUseCase(repository),
+            reorderClassworkUseCase = ReorderClassworkUseCase(reorderRepository),
         )
         vm.load("course-1")
         vm.selectTab(TeacherCourseTab.MATERIALS)

@@ -193,9 +193,7 @@ internal fun <T : Any> DragReorderColumn(
     onDragPastBottomEdge: ((T) -> Unit)? = null,
     itemContent: @Composable (item: T, index: Int, scope: DragScope) -> Unit,
 ) {
-    val state = remember { DragReorderState(items, keySelector) }
-    // In composition, as rememberUpdatedState does it, so a new list is on screen in the same frame.
-    state.sync(items)
+    val state = rememberDragReorderState(items, keySelector)
     val currentOnReorder by rememberUpdatedState(onReorder)
     val currentOnPastTop by rememberUpdatedState(onDragPastTopEdge)
     val currentOnPastBottom by rememberUpdatedState(onDragPastBottomEdge)

@@ -3,6 +3,7 @@ package com.android.feature.lms.ui.teacher.coursedetail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.feature.lms.domain.model.ReorderClassworkEntry
 import com.android.feature.lms.domain.model.ReportKind
 import com.android.feature.lms.domain.usecase.ExportCourseReportUseCase
 import com.android.feature.lms.domain.usecase.GetCourseAssignmentsUseCase
@@ -21,8 +22,8 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -177,33 +178,49 @@ class TeacherCourseDetailViewModel(
         isSavingOrder = true
         viewModelScope.launch {
             withContext(NonCancellable) {
-                var saved = onServer
-                while (true) {
-                    val sent = _uiState.value.classworkOrder
-                    val changes = sent.changesSince(saved)
-                    if (changes.isEmpty()) break
-                    val failure = reorderClassworkUseCase(courseId, changes).firstOrNull { it is Resource.Error }
-                    if (failure == null) {
-                        saved = sent
-                        continue
-                    }
-                    // The answer may have been lost after the server saved, so its own lists have the last word.
-                    reloadAfterSave = true
-                    if (_uiState.value.classworkOrder == sent) {
-                        _uiState.update { it.withOrder(saved) }
-                        _effect.trySend(TeacherCourseDetailEffect.ShowToast(failure.message ?: "Gagal menyimpan urutan"))
-                        break
-                    }
-                    // Failed with something newer on screen: the next round carries both.
+                try {
+                    sendUntilSaved(onServer)
+                } finally {
+                    isSavingOrder = false
+                    orderVersion++
                 }
-                isSavingOrder = false
-                orderVersion++
                 if (reloadAfterSave) {
                     reloadAfterSave = false
                     loadClassworkLists()
                 }
             }
         }
+    }
+
+    private suspend fun sendUntilSaved(onServer: ClassworkOrder) {
+        // What the server may have. More than one order after a failure: only the answer may have been lost.
+        var possible = listOf(onServer)
+        while (true) {
+            val sent = _uiState.value.classworkOrder
+            val changes = possible.flatMap(sent::changesSince).distinct()
+            if (changes.isEmpty()) return
+            val failure = sendOrder(changes)
+            if (failure == null) {
+                possible = listOf(sent)
+                continue
+            }
+            reloadAfterSave = true
+            if (_uiState.value.classworkOrder == sent) {
+                _uiState.update { it.withOrder(possible.first()) }
+                _effect.trySend(TeacherCourseDetailEffect.ShowToast(failure.message ?: ORDER_NOT_SAVED))
+                return
+            }
+            // Something newer is on screen: the next round carries both.
+            possible = possible + sent
+        }
+    }
+
+    // Read to its end: the repository catches what stops its flow at the error, emits once more and crashes.
+    private suspend fun sendOrder(changes: List<ReorderClassworkEntry>): Resource<Unit>? = try {
+        reorderClassworkUseCase(courseId, changes).toList().lastOrNull { it is Resource.Error }
+    } catch (_: Exception) {
+        // A cancellation too: this runs in NonCancellable, so it is not ours.
+        Resource.Error(ORDER_NOT_SAVED)
     }
 
     private fun topicIdOf(sectionId: String): String? = sectionId.takeIf { it != "untopiced" }
@@ -289,5 +306,9 @@ class TeacherCourseDetailViewModel(
         is Resource.Success -> copy(isLoading = false, data = resource.data, error = null, loaded = true)
         is Resource.Error -> copy(isLoading = false, error = resource.message)
         else -> this
+    }
+
+    private companion object {
+        const val ORDER_NOT_SAVED = "Gagal menyimpan urutan"
     }
 }

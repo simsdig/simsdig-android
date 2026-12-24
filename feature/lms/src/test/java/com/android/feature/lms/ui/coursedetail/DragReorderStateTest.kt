@@ -151,6 +151,36 @@ class DragReorderStateTest {
     }
 
     @Test
+    fun `a lift without a move saves nothing when a refresh brings a new row to the top`() {
+        state.start("A")
+        state.sync(listOf("New", "A", "B", "C"))
+
+        assertNull(state.drop("A"))
+        assertEquals(listOf("New", "A", "B", "C"), state.order)
+    }
+
+    @Test
+    fun `a lift without a move saves nothing when a failed save is taken back meanwhile`() {
+        drag("A", 1)
+        state.start("B")
+        state.sync(listOf("A", "B", "C"))
+
+        assertNull(state.drop("B"))
+        assertEquals(listOf("A", "B", "C"), state.order)
+    }
+
+    @Test
+    fun `a row put back where it was saves nothing when a refresh came meanwhile`() {
+        state.start("A")
+        state.drag("A", ROW.toFloat())
+        state.sync(listOf("New", "A", "B", "C"))
+        state.drag("A", -ROW.toFloat())
+
+        assertNull(state.drop("A"))
+        assertEquals(listOf("New", "A", "B", "C"), state.order)
+    }
+
+    @Test
     fun `a swap takes the height of the row it passed off the offset`() {
         state.measured("B", 40)
         state.start("A")
