@@ -6,6 +6,8 @@ import com.android.core.common.session.SessionRepository
 import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.core.common.user.UpdateCurrentUserUseCase
 import com.android.core.common.user.UploadImageUseCase
+import com.android.core.common.user.editor.FieldType
+import com.android.core.common.user.editor.ProfileOptions
 import com.android.core.common.user.location.GetCountriesUseCase
 import com.android.core.common.user.location.GetDistrictsUseCase
 import com.android.core.common.user.location.GetProvincesUseCase
@@ -791,6 +793,53 @@ class EditProfileViewModelTest {
             EditProfileEffect.ShowToast("Hobi tidak valid (E-140002)", true),
             effects.single(),
         )
+    }
+
+    @Test
+    fun `a refused entry of Kebutuhan Khusus opens that input, the student's own and a parent's`() = runTest {
+        listOf(
+            "profile.specialNeeds.0" to "specialNeeds",
+            "profile.father.specialNeeds.1" to "father_specialNeeds",
+        ).forEach { (path, fieldId) ->
+            users.updateAnswer = {
+                Resource.Error(
+                    "Kebutuhan khusus tidak valid",
+                    fieldErrors = listOf(FieldError(path, "Kebutuhan khusus tidak valid")),
+                )
+            }
+            val vm = loaded()
+
+            vm.saveAllChanges()
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(mapOf(fieldId to "Kebutuhan khusus tidak valid"), state.fieldErrors)
+            assertEquals(fieldId, state.activeFieldId)
+            assertTrue(path, state.isSheetVisible)
+        }
+    }
+
+    @Test
+    fun `every Kebutuhan Khusus in the form offers only what the server accepts`() = runTest {
+        val offered = listOf(
+            currentUser(profile = studentProfile(guardianName = "Siti Aminah")),
+            currentUser(profile = teacherProfile(), type = UserType.TEACHER),
+            currentUser(profile = staffProfile(), type = UserType.STAFF),
+        ).flatMap { user ->
+            loaded(user).uiState.value.profileFields.filter { it.fieldType == FieldType.MULTI_SELECT }
+        }
+
+        assertEquals(
+            listOf(
+                "specialNeeds", "father_specialNeeds", "mother_specialNeeds", "guardian_specialNeeds",
+                "specialNeeds", "specialNeeds",
+            ).sorted(),
+            offered.map { it.id }.sorted(),
+        )
+        offered.forEach { field ->
+            assertFalse("${field.id} offers a need Core refuses", "MODERATE_PHYSICAL" in field.optionValues)
+            assertEquals(ProfileOptions.specialNeeds.map { it.value }, field.optionValues)
+        }
     }
 
     @Test

@@ -25,6 +25,7 @@ import com.android.core.designsystem.R
 import com.android.core.common.user.editor.EditProfileField
 import com.android.core.common.user.editor.FieldType
 import com.android.core.common.user.editor.formatPhoneForDisplay
+import com.android.core.common.user.editor.multiSelectText
 import com.android.core.common.user.editor.parseIsoToDisplay
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Primary
@@ -74,7 +75,7 @@ fun ProfileFieldItem(
                         fontSize = 15.sp,
                         fontFamily = CustomFontFamily,
                         color = TextPrimaryLight,
-                        maxLines = 2,
+                        maxLines = if (field.fieldType == FieldType.MULTI_SELECT) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
@@ -129,13 +130,7 @@ private fun getDisplayValue(field: EditProfileField): String {
             val index = field.optionValues.indexOf(field.value)
             if (index >= 0 && index < field.options.size) field.options[index] else field.value
         }
-        FieldType.MULTI_SELECT -> {
-            val selectedValues = field.value.split(",").filter { it.isNotBlank() }
-            selectedValues.mapNotNull { v ->
-                val idx = field.optionValues.indexOf(v)
-                if (idx >= 0) field.options.getOrNull(idx) else null
-            }.joinToString(", ").ifBlank { field.value }
-        }
+        FieldType.MULTI_SELECT -> field.multiSelectText()
         FieldType.DATE -> parseIsoToDisplay(field.value)
         FieldType.PHONE -> formatPhoneForDisplay(field.value)
         FieldType.NUMBER -> when (field.id) {

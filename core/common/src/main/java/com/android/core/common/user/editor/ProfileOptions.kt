@@ -28,22 +28,21 @@ object ProfileOptions {
     val bloodType = listOf("A", "B", "AB", "O").map { ProfileOption(it, it) }
 
     val specialNeeds = listOf(
-        ProfileOption("VISUAL_IMPAIRMENT", "Tunanetra"),
-        ProfileOption("HEARING_IMPAIRMENT", "Tunarungu"),
-        ProfileOption("MILD_INTELLECTUAL", "Tunagrahita Ringan"),
-        ProfileOption("MODERATE_INTELLECTUAL", "Tunagrahita Sedang"),
-        ProfileOption("MILD_PHYSICAL", "Tunadaksa Ringan"),
-        ProfileOption("MODERATE_PHYSICAL", "Tunadaksa Sedang"),
-        ProfileOption("BEHAVIORAL", "Tunalaras"),
-        ProfileOption("SPEECH_IMPAIRMENT", "Gangguan Bicara"),
+        ProfileOption("VISUAL_IMPAIRMENT", "Tunanetra (Gangguan Penglihatan)"),
+        ProfileOption("HEARING_IMPAIRMENT", "Tunarungu (Gangguan Pendengaran)"),
+        ProfileOption("MILD_INTELLECTUAL", "Tunagrahita Ringan (Intelektual di Bawah Rata-rata)"),
+        ProfileOption("MODERATE_INTELLECTUAL", "Tunagrahita Sedang (Intelektual Jauh di Bawah Rata-rata)"),
+        ProfileOption("MILD_PHYSICAL", "Tunadaksa Ringan (Gangguan Fisik Ringan)"),
+        ProfileOption("BEHAVIORAL", "Tunalaras (Gangguan Emosi dan Perilaku)"),
+        ProfileOption("SPEECH_IMPAIRMENT", "Tunawicara (Gangguan Bicara)"),
         ProfileOption("HYPERACTIVE", "Hiperaktif"),
         ProfileOption("GIFTED_INTELLIGENCE", "Cerdas Istimewa"),
         ProfileOption("GIFTED_TALENT", "Bakat Istimewa"),
         ProfileOption("LEARNING_DIFFICULTY", "Kesulitan Belajar"),
-        ProfileOption("SUBSTANCE_ABUSE", "Korban Napza"),
-        ProfileOption("INDIGO", "Indigo"),
+        ProfileOption("SUBSTANCE_ABUSE", "Narkoba"),
+        ProfileOption("INDIGO", "Indigo (Persepsi dan Intuisi di Luar Kebiasaan)"),
         ProfileOption("DOWN_SYNDROME", "Down Syndrome"),
-        ProfileOption("AUTISM", "Autisme"),
+        ProfileOption("AUTISM", "Autis"),
     )
 
     val residenceType = listOf(
