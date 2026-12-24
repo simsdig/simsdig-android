@@ -64,10 +64,10 @@ val letterModule = module {
     factory { GetOutgoingLetterUseCase(get()) }
     factory { GetSharedDocumentsUseCase(get()) }
 
-    viewModel { LetterListViewModel(get(), get(), get(), get(), get(), get()) }
-    viewModel { LetterDetailViewModel(get(), get(), get(), get(), get()) }
+    viewModel { LetterListViewModel(get(), get(), get(), get(), get(), get(), get()) }
+    viewModel { LetterDetailViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { LetterCreateViewModel(get(), get(), get(), get(), get()) }
-    viewModel { LetterReviseViewModel(get(), get(), get(), get()) }
+    viewModel { LetterReviseViewModel(get(), get(), get(), get(), get()) }
 
     viewModel { OutgoingLetterDetailViewModel(get(), get()) }
 }

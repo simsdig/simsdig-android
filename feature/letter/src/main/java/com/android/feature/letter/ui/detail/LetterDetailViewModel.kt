@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
+import com.android.core.common.time.SchoolTimeZone
 import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.feature.letter.domain.model.RequestDecision
 import com.android.feature.letter.domain.usecase.DecideLetterRequestUseCase
@@ -24,6 +25,7 @@ class LetterDetailViewModel(
     private val sessionRepository: SessionRepository,
     private val decideLetterRequestUseCase: DecideLetterRequestUseCase,
     private val getCurrentUserUseCase: GetCurrentUserUseCase,
+    private val schoolTimeZone: SchoolTimeZone,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LetterDetailUiState())
@@ -163,7 +165,14 @@ class LetterDetailViewModel(
             }
             when (val result = getLetterDetailUseCase(id)) {
                 is Resource.Success -> {
-                    _uiState.update { it.copy(isLoading = false, isRefreshing = false, letter = result.data) }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            isRefreshing = false,
+                            letter = result.data,
+                            schoolZone = schoolTimeZone.zone(),
+                        )
+                    }
                 }
                 is Resource.Error -> {
                     _uiState.update { it.copy(isLoading = false, isRefreshing = false, error = result.message) }

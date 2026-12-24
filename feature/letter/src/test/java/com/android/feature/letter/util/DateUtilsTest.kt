@@ -13,14 +13,13 @@ import java.util.TimeZone
 import com.android.feature.letter.ui.detail.formatDate as formatDetailDate
 
 /**
- * The list card's date pipeline — and the fact that it disagrees with the detail screen's.
+ * The list card's date pipeline, and how it compares with the detail screen's.
  *
  * `parseIsoToMillis` sets `TimeZone.getTimeZone("UTC")` before parsing, then `formatDate(millis)`
  * formats with **no** zone set, i.e. the device's. So a trailing `Z` is honoured on the way in and
  * the instant is re-read locally on the way out — the card shifts by the device offset.
- * `LetterDetailContent`'s `formatDate` parses the very same `yyyy-MM-dd'T'HH:mm:ss.SSS'Z'` pattern
- * with the `Z` as a *literal* and no zone at all, so the detail screen never shifts. The last test
- * here writes that gap down rather than leaving it to be rediscovered.
+ * `LetterDetailContent`'s `formatDate` honours the `Z` too since SG-768, but shows the day of the
+ * school's zone. The two therefore agree on a phone that is in the school's zone.
  *
  * Every date assertion below pins the default zone first: without it these pass on a WITA laptop
  * and fail on a CI node running UTC.
@@ -75,12 +74,12 @@ class DateUtilsTest {
     @Test
     fun `an impossible date is rolled forward here, where the detail screen refuses it`() {
         // `parseIsoToMillis` never touches `isLenient`, so month 13 day 45 rolls over into 2027
-        // instead of failing — the opposite of the detail formatters, which set `isLenient = false`
+        // instead of failing — the opposite of the detail formatters, which parse strictly
         // on every attempt and hand the raw string back untouched.
         val rolled = DateUtils.parseIsoToMillis("2026-13-45T10:00:00.000Z")
 
         assertEquals("14 Feb 2027", DateUtils.formatDate(rolled))
-        assertEquals("2026-13-45", formatDetailDate("2026-13-45"))
+        assertEquals("2026-13-45", formatDetailDate("2026-13-45", ZoneId.of("Asia/Makassar")))
     }
 
     // ---- formatDate ----
@@ -106,28 +105,27 @@ class DateUtilsTest {
         )
     }
 
-    // ---- the disagreement ----
+    // ---- next to the detail screen ----
 
     @Test
-    fun `the same string is one day apart on a card and on the detail screen`() {
+    fun `the same string is the same day on a card and on the detail screen`() {
         val iso = "2026-08-27T20:00:00.000Z"
 
         val onTheCard = DateUtils.formatDate(DateUtils.parseIsoToMillis(iso))
-        val onTheDetailScreen = formatDetailDate(iso)
+        val onTheDetailScreen = formatDetailDate(iso, ZoneId.of("Asia/Makassar"))
 
         assertEquals("28 Agu 2026", onTheCard)
-        assertEquals("27 Agu 2026", onTheDetailScreen)
+        assertEquals("28 Agu 2026", onTheDetailScreen)
     }
 
     @Test
     fun `the two pipelines agree whenever the clock is far enough from midnight`() {
-        // The gap is not always visible, which is why it survived: any timestamp whose UTC hour is
-        // below 16:00 renders identically on both surfaces for a UTC+8 reader.
+        // 08:30Z is the same day in WIB, WITA and WIT, so a phone outside the school's zone agrees too.
         val iso = "2026-08-27T08:30:00.000Z"
 
         assertEquals(
             DateUtils.formatDate(DateUtils.parseIsoToMillis(iso)),
-            formatDetailDate(iso)
+            formatDetailDate(iso, ZoneId.of("Asia/Makassar"))
         )
     }
 

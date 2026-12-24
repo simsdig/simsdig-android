@@ -13,6 +13,7 @@ import com.android.feature.letter.ui.components.LetterItemData
 import com.android.feature.letter.util.DateUtils
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -21,7 +22,8 @@ object LetterUiMapper {
 
     private val shortDay = DateTimeFormatter.ofPattern("d MMM", Locale.forLanguageTag("id-ID"))
 
-    fun toUiModel(letter: Letter): LetterItemData {
+    /** [zone] is the school's: a document is dated by the school's day. */
+    fun toUiModel(letter: Letter, zone: ZoneId): LetterItemData {
         val createdAtMillis = DateUtils.parseIsoToMillis(letter.createdAt)
         return LetterItemData(
             id = letter.id ?: "",
@@ -33,7 +35,7 @@ object LetterUiMapper {
             typeLabel = letter.typeName ?: LetterType.fromApiKey(letter.letterType).label,
             reviewerName = letter.reviewer,
             appointmentLabel = letter.appointment?.let(::appointmentSummary),
-            document = toDocument(letter),
+            document = toDocument(letter, zone),
         )
     }
 
@@ -43,7 +45,7 @@ object LetterUiMapper {
      * last update and opens the request detail, whose Surat card has Lihat and Unduh. An appointment, a
      * service or an approval produces no letter and is no document.
      */
-    fun toDocument(letter: Letter): DocumentRow? {
+    fun toDocument(letter: Letter, zone: ZoneId): DocumentRow? {
         val id = letter.id?.takeIf { it.isNotBlank() } ?: return null
         if (letter.stage != RequestStage.DONE && letter.stage != RequestStage.ACCEPTED) return null
         if (letter.fulfillment != null &&
@@ -55,26 +57,26 @@ object LetterUiMapper {
             id = id,
             title = letter.subject ?: "Tanpa Judul",
             typeName = letter.typeName ?: LetterType.fromApiKey(letter.letterType).label,
-            detail = updatedAt?.takeIf { it.isNotBlank() }?.let(::formatDate).orEmpty(),
+            detail = updatedAt?.takeIf { it.isNotBlank() }?.let { formatDate(it, zone) }.orEmpty(),
             source = DocumentSource.REQUEST,
             validity = null,
             sortAt = sortMillis(updatedAt),
         )
     }
 
-    fun toDocument(document: SharedDocument): DocumentRow = DocumentRow(
+    fun toDocument(document: SharedDocument, zone: ZoneId): DocumentRow = DocumentRow(
         key = "shared:${document.id}",
         id = document.id,
         title = document.subject.ifBlank { "Tanpa Judul" },
         typeName = document.typeName,
-        detail = documentDetail(document.number, document.letterDate),
+        detail = documentDetail(document.number, document.letterDate, zone),
         source = DocumentSource.SHARED,
         validity = document.validity,
         sortAt = sortMillis(document.completedAt ?: document.letterDate),
     )
 
-    private fun documentDetail(number: String?, date: String?): String =
-        listOfNotNull(number?.takeIf { it.isNotBlank() }, date?.takeIf { it.isNotBlank() }?.let(::formatDate))
+    private fun documentDetail(number: String?, date: String?, zone: ZoneId): String =
+        listOfNotNull(number?.takeIf { it.isNotBlank() }, date?.takeIf { it.isNotBlank() }?.let { formatDate(it, zone) })
             .joinToString(" \u00b7 ")
 
     // An instant when the server sent one, midnight of the day when it sent a date, 0 otherwise.

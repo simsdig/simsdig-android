@@ -7,10 +7,14 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Test
+import java.time.ZoneId
 import java.util.TimeZone
 
 private val WIB: TimeZone = TimeZone.getTimeZone("Asia/Jakarta")
 private val WIT: TimeZone = TimeZone.getTimeZone("Asia/Jayapura")
+private val WIB_SCHOOL: ZoneId = ZoneId.of("Asia/Jakarta")
+private val WITA_SCHOOL: ZoneId = ZoneId.of("Asia/Makassar")
+private val WIT_SCHOOL: ZoneId = ZoneId.of("Asia/Jayapura")
 
 /**
  * The detail screen's own formatters, now that they live in a file a test can reach.
@@ -20,13 +24,12 @@ private val WIT: TimeZone = TimeZone.getTimeZone("Asia/Jayapura")
  * coverage next to the Compose tree that hid them. `LetterDetailFormatters.kt` is the same code
  * moved verbatim and marked `internal` — the `DirectoryDetailSections.kt` precedent.
  *
- * Every attempt in all three date functions is strict (`isLenient = false` in `formatDate` and
- * `formatTime`, a strict java.time parser in `formatTimestamp`), so an impossible date is refused
- * rather than rolled forward. In `formatDate` and `formatTime` the trailing `Z` in the two
- * ISO patterns is a **literal**, with no zone set anywhere, so the wall clock of a period date is the
- * wall clock on the screen. `formatTimestamp` is the exception since SG-702: a Riwayat Status entry
- * is a moment, so its `Z` is UTC and the screen shows the phone's clock. The zone is pinned below,
- * so both the shift and its absence are asserted against a zone that differs from UTC.
+ * Every attempt in all three date functions is strict (`isLenient = false` in `formatTime`, a strict
+ * java.time parser in `formatDate` and `formatTimestamp`), so an impossible date is refused rather
+ * than rolled forward. The three read a trailing `Z` in three ways: `formatDate` as UTC, shown on the
+ * school's calendar (SG-768), `formatTimestamp` as UTC, shown on the phone's clock (SG-702), and
+ * `formatTime` as a **literal**, so its wall clock is the one in the string. The phone's zone is
+ * pinned below, so each of them is asserted against a zone that differs from UTC.
  */
 class LetterDetailFormattersTest {
 
@@ -79,38 +82,105 @@ class LetterDetailFormattersTest {
             "27/08/2026",
             "27-08-2026",
         ).forEach { input ->
-            assertEquals(input, "27 Agu 2026", formatDate(input))
+            assertEquals(input, "27 Agu 2026", formatDate(input, WITA_SCHOOL))
         }
     }
 
     @Test
     fun `a date the seven shapes do not accept is handed back unchanged`() {
         // Better a raw ISO string on screen than a confidently wrong date.
-        assertEquals("27 Agustus 2026", formatDate("27 Agustus 2026"))
-        assertEquals("bukan tanggal", formatDate("bukan tanggal"))
-        assertEquals("2026/08/27", formatDate("2026/08/27"))
+        assertEquals("27 Agustus 2026", formatDate("27 Agustus 2026", WITA_SCHOOL))
+        assertEquals("bukan tanggal", formatDate("bukan tanggal", WITA_SCHOOL))
+        assertEquals("2026/08/27", formatDate("2026/08/27", WITA_SCHOOL))
     }
 
     @Test
     fun `an impossible date is refused rather than rolled forward`() {
-        // `isLenient = false` on every attempt. A lenient parse would answer "14 Feb 2027" here,
+        // Strict on every attempt. A lenient parse would answer "14 Feb 2027" here,
         // which is what `DateUtils.parseIsoToMillis` actually does — see DateUtilsTest.
-        assertEquals("2026-13-45", formatDate("2026-13-45"))
-        assertEquals("2026-02-30", formatDate("2026-02-30"))
+        assertEquals("2026-13-45", formatDate("2026-13-45", WITA_SCHOOL))
+        assertEquals("2026-02-30", formatDate("2026-02-30", WITA_SCHOOL))
+        assertEquals("30/02/2026", formatDate("30/02/2026", WITA_SCHOOL))
+        assertEquals("2026-02-30T16:00:00.000Z", formatDate("2026-02-30T16:00:00.000Z", WITA_SCHOOL))
     }
 
     @Test
     fun `a missing date is a dash`() {
-        assertEquals("-", formatDate(null))
-        assertEquals("-", formatDate(""))
-        assertEquals("-", formatDate("   "))
+        assertEquals("-", formatDate(null, WITA_SCHOOL))
+        assertEquals("-", formatDate("", WITA_SCHOOL))
+        assertEquals("-", formatDate("   ", WITA_SCHOOL))
+    }
+
+    // ---- formatDate: the school's day (SG-768) ----
+
+    @Test
+    fun `a date picked on the web is its own day in WIB, WITA and WIT`() {
+        // The web stores the school's midnight of the picked day, which is still the day before in UTC.
+        assertEquals("26 Nov 2026", formatDate("2026-11-25T17:00:00.000Z", WIB_SCHOOL))
+        assertEquals("26 Nov 2026", formatDate("2026-11-25T16:00:00.000Z", WITA_SCHOOL))
+        assertEquals("26 Nov 2026", formatDate("2026-11-25T15:00:00.000Z", WIT_SCHOOL))
     }
 
     @Test
-    fun `the trailing Z is read as a literal, so the day never shifts`() {
-        // 20:00Z is past midnight in WITA. The list card says the 28th for this string; the detail
-        // screen says the 27th, because it never applies the offset.
-        assertEquals("27 Agu 2026", formatDate("2026-08-27T20:00:00.000Z"))
+    fun `the minutes around the school's midnight fall on the right side of it`() {
+        listOf(
+            Triple(WIB_SCHOOL, "2026-11-25T16:59:59.999Z", "2026-11-25T17:00:00.000Z"),
+            Triple(WITA_SCHOOL, "2026-11-25T15:59:59.999Z", "2026-11-25T16:00:00.000Z"),
+            Triple(WIT_SCHOOL, "2026-11-25T14:59:59.999Z", "2026-11-25T15:00:00.000Z"),
+        ).forEach { (zone, before, midnight) ->
+            assertEquals("$zone", "25 Nov 2026", formatDate(before, zone))
+            assertEquals("$zone", "26 Nov 2026", formatDate(midnight, zone))
+        }
+    }
+
+    @Test
+    fun `a web date that kept the time of filing is the day it was filed`() {
+        // Left alone, the web's date field holds the moment the form was opened: 06:45, 07:30, 13:00 and 23:30 WITA.
+        listOf(
+            "2026-11-25T22:45:00.000Z",
+            "2026-11-25T23:30:00.000Z",
+            "2026-11-26T05:00:00.000Z",
+            "2026-11-26T15:30:00.000Z",
+        ).forEach { input ->
+            assertEquals(input, "26 Nov 2026", formatDate(input, WITA_SCHOOL))
+        }
+    }
+
+    @Test
+    fun `a date picked in the app is its own day in all three zones`() {
+        listOf(WIB_SCHOOL, WITA_SCHOOL, WIT_SCHOOL).forEach { zone ->
+            assertEquals("$zone", "26 Nov 2026", formatDate("2026-11-26T00:00:00.000Z", zone))
+        }
+    }
+
+    @Test
+    fun `a date without a zone never shifts`() {
+        listOf(WIB_SCHOOL, WITA_SCHOOL, WIT_SCHOOL).forEach { zone ->
+            listOf("2026-11-26", "2026-11-26T23:30:00", "2026-11-26 00:15:00", "26/11/2026", "26-11-2026").forEach { input ->
+                assertEquals("$zone $input", "26 Nov 2026", formatDate(input, zone))
+            }
+        }
+    }
+
+    @Test
+    fun `new year's day filed on the web is not the last day of the old year`() {
+        assertEquals("1 Jan 2027", formatDate("2026-12-31T16:00:00.000Z", WITA_SCHOOL))
+    }
+
+    @Test
+    fun `the phone's own zone does not move a letter's date`() {
+        listOf("America/New_York", "Asia/Jakarta", "Asia/Jayapura", "UTC").forEach { phone ->
+            TimeZone.setDefault(TimeZone.getTimeZone(phone))
+            assertEquals(phone, "26 Nov 2026", formatDate("2026-11-25T16:00:00.000Z", WITA_SCHOOL))
+            assertEquals(phone, "26 Nov 2026", formatDate("2026-11-26T00:00:00.000Z", WITA_SCHOOL))
+            assertEquals(phone, "26 Nov 2026", formatDate("2026-11-26", WITA_SCHOOL))
+        }
+    }
+
+    @Test
+    fun `a date sent with an offset is read as that moment`() {
+        assertEquals("26 Nov 2026", formatDate("2026-11-26T00:00:00+08:00", WITA_SCHOOL))
+        assertEquals("25 Nov 2026", formatDate("2026-11-26T00:00:00+0800", WIB_SCHOOL))
     }
 
     // ---- formatTimestamp ----
@@ -213,12 +283,11 @@ class LetterDetailFormattersTest {
     }
 
     @Test
-    fun `period dates still read the Z as a literal next to a history timestamp`() {
-        // The SG-702 fix is confined to formatTimestamp. The same string still gives the period's own
-        // day and clock, which LetterReviseViewModel round-trips.
+    fun `a period date is the school's day, and its time still reads the Z as a literal`() {
+        // The day follows the school since SG-768. The clock in the Waktu rows is untouched by it.
         val value = "2026-08-27T20:00:00.000Z"
         assertEquals("28 Agu, 04:00", formatTimestamp(value))
-        assertEquals("27 Agu 2026", formatDate(value))
+        assertEquals("28 Agu 2026", formatDate(value, WITA_SCHOOL))
         assertEquals("20:00", formatTime(value))
     }
 
