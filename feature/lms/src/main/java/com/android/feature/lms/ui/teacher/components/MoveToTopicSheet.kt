@@ -48,7 +48,7 @@ fun MoveToTopicSheet(
     topics: List<TopicModel>,
     currentTopicId: String?,
     onDismiss: () -> Unit,
-    onSelect: (topicId: String, title: String) -> Unit,
+    onSelect: (topicId: String) -> Unit,
 ) {
     val options = buildList {
         if (currentTopicId != UntopicedId) add("Tanpa topik" to UntopicedId)
@@ -74,7 +74,7 @@ fun MoveToTopicSheet(
             Spacer(Modifier.size(14.dp))
             LazyColumn(modifier = Modifier.heightIn(max = 400.dp)) {
                 items(options, key = { (_, id) -> id }) { (title, id) ->
-                    TopicOption(title = title, onClick = { onSelect(id, title) })
+                    TopicOption(title = title, onClick = { onSelect(id) })
                     Spacer(Modifier.size(10.dp))
                 }
             }

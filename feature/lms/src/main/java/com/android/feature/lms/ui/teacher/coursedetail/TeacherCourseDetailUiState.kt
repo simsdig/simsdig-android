@@ -67,8 +67,12 @@ data class TeacherCourseDetailUiState(
             null
         }
 
+    // A save numbers whole topics, so it needs every list: the items of a missing one would be left out.
+    val isClassworkComplete: Boolean
+        get() = topics.loaded && materials.loaded && assignments.loaded && quizzes.loaded
+
     val canReorderClasswork: Boolean
-        get() = course?.course?.let { it.isOwned || it.isCoTeacher } ?: false
+        get() = isClassworkComplete && course?.course?.let { it.isOwned || it.isCoTeacher } ?: false
 }
 
 sealed interface TeacherCourseDetailEffect {
