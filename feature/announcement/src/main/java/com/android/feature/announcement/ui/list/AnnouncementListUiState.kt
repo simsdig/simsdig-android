@@ -22,6 +22,10 @@ data class AnnouncementListUiState(
     val pagesLanded: Int = 0,
     val isEndReached: Boolean = false
 ) {
+    // Why the feed is empty when it could not be read. A search without a match is no failure.
+    val loadError: String?
+        get() = error?.takeIf { !isLoading && announcements.isEmpty() }
+
     val isFiltering: Boolean
         get() = searchQuery.isNotBlank()
 

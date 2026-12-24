@@ -34,6 +34,7 @@ import coil3.compose.AsyncImage
 import com.android.coreapp.R
 import com.android.coreapp.ui.components.shimmerEffect
 import com.android.coreapp.utils.DateUtils
+import com.android.core.designsystem.components.LoadErrorState
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.DividerLight
@@ -51,6 +52,8 @@ private val DividerInset = 84.dp
 fun AnnouncementSection(
     announcements: List<Announcement>,
     isLoading: Boolean,
+    error: String?,
+    onRetry: () -> Unit,
     onSeeAll: () -> Unit,
     onAnnouncementClick: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -70,6 +73,15 @@ fun AnnouncementSection(
                     AnnouncementRowShimmer()
                     if (index == 0) Spacer(modifier = Modifier.height(12.dp))
                 }
+            }
+
+            error != null -> Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(CardRadius),
+                colors = CardDefaults.cardColors(containerColor = BackgroundPaperLight),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+            ) {
+                LoadErrorState(message = error, onRetry = onRetry)
             }
 
             announcements.isEmpty() -> AnnouncementEmptyState()

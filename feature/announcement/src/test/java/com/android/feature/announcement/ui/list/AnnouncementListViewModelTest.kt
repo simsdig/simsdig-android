@@ -233,6 +233,7 @@ class AnnouncementListViewModelTest {
         advanceUntilIdle()
 
         assertEquals("Masalah koneksi internet", vm.uiState.value.loadMoreError)
+        assertNull("the posts above that row are no failed page", vm.uiState.value.loadError)
         assertTrue("the row asks again, a toast per retry would repeat", effects.isEmpty())
 
         online = true
@@ -520,6 +521,59 @@ class AnnouncementListViewModelTest {
 
         assertNull(vm.uiState.value.error)
         assertEquals(listOf("a1"), vm.uiState.value.announcements.map { it.id })
+    }
+
+    @Test
+    fun `a feed that could not be read is a failed page, and Coba Lagi loads it`() = runTest {
+        repository.feedAnswer = { Resource.Error("Masalah koneksi internet") }
+        val vm = started()
+        assertEquals("Masalah koneksi internet", vm.uiState.value.loadError)
+        vm.updateSearchQuery("libur")
+        assertEquals("nothing was read, so nothing can be not found", "Masalah koneksi internet", vm.uiState.value.loadError)
+        vm.updateSearchQuery("")
+
+        repository.inFlight = CompletableDeferred()
+        repository.feedAnswer = { Resource.Success(listOf(announcement("a1"))) }
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals("the failure stays until the answer is there", "Masalah koneksi internet", vm.uiState.value.loadError)
+
+        repository.inFlight!!.complete(Unit)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.loadError)
+        assertEquals(listOf("a1"), vm.uiState.value.feedAnnouncements.map { it.id })
+    }
+
+    @Test
+    fun `a school without posts is an empty feed, until a refresh fails`() = runTest {
+        repository.feedAnswer = { Resource.Success(emptyList()) }
+
+        val vm = started()
+
+        assertTrue(vm.uiState.value.announcements.isEmpty())
+        assertNull(vm.uiState.value.loadError)
+
+        repository.feedAnswer = { Resource.Error("Masalah koneksi internet") }
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals("Masalah koneksi internet", vm.uiState.value.loadError)
+    }
+
+    @Test
+    fun `posts stay when a refresh fails, and a search without a match is no failure`() = runTest {
+        repository.feedAnswer = { Resource.Success(listOf(announcement("a1", title = "Libur Idul Adha"))) }
+        val vm = started()
+        repository.feedAnswer = { Resource.Error("Masalah koneksi internet") }
+
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf("a1"), vm.uiState.value.feedAnnouncements.map { it.id })
+        assertNull(vm.uiState.value.loadError)
+
+        vm.updateSearchQuery("tidak ada")
+        assertTrue(vm.uiState.value.feedAnnouncements.isEmpty())
+        assertNull(vm.uiState.value.loadError)
     }
 
     @Test

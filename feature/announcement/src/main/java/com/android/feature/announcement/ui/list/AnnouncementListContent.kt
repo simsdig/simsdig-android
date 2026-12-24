@@ -1,7 +1,9 @@
 package com.android.feature.announcement.ui.list
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -21,6 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.components.CoreSearchBar
+import com.android.core.designsystem.components.LoadErrorState
 import com.android.core.designsystem.components.LoadingAnimation
 import com.android.core.designsystem.components.paging.LoadMoreEffect
 import com.android.core.designsystem.theme.*
@@ -106,6 +109,14 @@ fun AnnouncementListContent(
                             LoadingAnimation(modifier = Modifier.size(100.dp))
                         }
                     }
+
+                    uiState.loadError != null -> LoadErrorState(
+                        message = uiState.loadError.orEmpty(),
+                        onRetry = onRefresh,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                    )
 
                     pinned.isEmpty() && feed.isEmpty() -> {
                         // LazyColumn, not Box: PullToRefreshBox needs a scrollable child to capture the pull.

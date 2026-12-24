@@ -98,6 +98,9 @@ data class LetterListUiState(
     val shared: SharedDocumentsState = SharedDocumentsState(),
     val approvals: ApprovalsState = ApprovalsState(),
 ) {
+    /** Why Pengajuan is empty when it could not be read. A search or filter without a match is no failure. */
+    val loadError: String? get() = error?.takeIf { !isLoading && letters.isEmpty() }
+
     val tabs: List<LetterListTab>
         get() = buildList {
             add(LetterListTab.REQUESTS)
@@ -123,7 +126,13 @@ data class LetterListUiState(
         }
 
     val isDocumentsLoading: Boolean get() = shared.isLoading || (isLoading && letters.isEmpty())
-    val documentsError: String? get() = shared.error?.takeIf { documents.isEmpty() }
+
+    /** Dokumen has two halves, so with nothing to show it names the one that never arrived. */
+    val documentsError: String?
+        get() {
+            val missing = shared.error?.takeIf { shared.rows.isEmpty() } ?: error?.takeIf { letters.isEmpty() }
+            return missing?.takeIf { !isDocumentsLoading && documents.isEmpty() }
+        }
 }
 
 sealed interface LetterListEffect {

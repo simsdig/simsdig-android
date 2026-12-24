@@ -37,6 +37,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -168,6 +169,68 @@ class LetterListViewModelTest {
         assertEquals("Masalah koneksi internet", vm.uiState.value.error)
         assertEquals(listOf(LetterListEffect.ShowToast("Masalah koneksi internet")), effects)
         assertFalse(vm.uiState.value.isLoading)
+    }
+
+    @Test
+    fun `letters that could not be read are a failed page, and Coba Lagi loads them`() = runTest {
+        repository.lettersAnswer = { Resource.Error("Masalah koneksi internet") }
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals("Masalah koneksi internet", vm.uiState.value.loadError)
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        repository.lettersGate = gate
+        aMixedInbox()
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals("the failure stays until the answer is there", "Masalah koneksi internet", vm.uiState.value.loadError)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.loadError)
+        assertEquals(7, vm.uiState.value.filteredLetters.size)
+    }
+
+    @Test
+    fun `an account without letters is an empty page, until a refresh fails`() = runTest {
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.filteredLetters.isEmpty())
+        assertNull(vm.uiState.value.loadError)
+
+        repository.lettersAnswer = { Resource.Error("Masalah koneksi internet") }
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals("Masalah koneksi internet", vm.uiState.value.loadError)
+    }
+
+    @Test
+    fun `a refused session is a failed page too, and is not asked again by itself`() = runTest {
+        repository.lettersAnswer = { Resource.Error("Sesi berakhir", isUnauthorized = true) }
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        assertEquals("Sesi berakhir", vm.uiState.value.loadError)
+        assertEquals(1, repository.userLetterCalls.size)
+    }
+
+    @Test
+    fun `letters on screen stay when a refresh fails, and a filter without a match is no failure`() = runTest {
+        repository.lettersAnswer = { Resource.Success(listOf(letter(id = "l-1", subject = "Izin Lomba", status = "PROCESS"))) }
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        repository.lettersAnswer = { Resource.Error("Masalah koneksi internet") }
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf("l-1"), vm.uiState.value.filteredLetters.map { it.id })
+        assertNull(vm.uiState.value.loadError)
+
+        vm.selectFilter(LetterListFilter.DONE.label)
+        assertTrue(vm.uiState.value.filteredLetters.isEmpty())
+        assertNull(vm.uiState.value.loadError)
     }
 
     @Test

@@ -25,6 +25,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.android.core.designsystem.components.LoadErrorState
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -117,6 +118,14 @@ fun AchievementListContent(
                     ) {
                         items(5) { LetterCardShimmer() }
                     }
+                } else if (uiState.loadError != null) {
+                    LoadErrorState(
+                        message = uiState.loadError.orEmpty(),
+                        onRetry = onRefresh,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                    )
                 } else if (uiState.filteredAchievements.isEmpty()) {
                     EmptyAchievementState(
                         description = uiState.emptyDescription,

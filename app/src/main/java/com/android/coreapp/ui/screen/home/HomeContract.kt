@@ -39,6 +39,7 @@ data class HomeUiState(
     val canSubmitAttendance: Boolean = false,
     val announcements: List<Announcement> = emptyList(),
     val isAnnouncementsLoading: Boolean = false,
+    val announcementsError: String? = null,
     val appShortName: String = "SIMSDIG",
     val schoolLogoUrl: String? = null,
     val whatsNew: WhatsNewRelease? = null,
@@ -51,6 +52,14 @@ data class HomeUiState(
      */
     val shownViolationPoints: OwnViolationPoints?
         get() = violationPoints?.takeIf { userType == UserType.STUDENT && it.totalPoints > 0 }
+
+    /** Only with no post to show: a failed refresh keeps the ones on screen. */
+    val shownAnnouncementsError: String?
+        get() = announcementsError?.takeIf { !isAnnouncementsLoading && announcements.isEmpty() }
+
+    /** Today's lessons could not be read, which the card must not call a day without agenda. */
+    val showScheduleError: Boolean
+        get() = isScheduleFailed && !isScheduleLoading && todaySchedule.isEmpty()
 
     val queuedCheckIn: Boolean
         get() = queuedCheckInAt != null
@@ -70,6 +79,7 @@ sealed interface HomeEvent {
     data object LoadUserData : HomeEvent
     data object Refresh : HomeEvent
     data object LoadAttendanceStatus : HomeEvent
+    data object RetryAnnouncements : HomeEvent
     data object OnLogoutClick : HomeEvent
     data object OnSettingsClick : HomeEvent
     data class OnMenuClick(val route: String) : HomeEvent

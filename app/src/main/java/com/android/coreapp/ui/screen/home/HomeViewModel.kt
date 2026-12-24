@@ -78,6 +78,10 @@ class HomeViewModel(
 
     private var violationPointsJob: Job? = null
 
+    // Only the newest read may answer, or a slow one that fails late covers the answer that came after it.
+    private var announcementsJob: Job? = null
+    private var newestScheduleRead = 0
+
 
     private fun checkWhatsNew() {
         viewModelScope.launch {
@@ -213,6 +217,11 @@ class HomeViewModel(
             is HomeEvent.LoadUserData -> loadUserData()
             is HomeEvent.Refresh -> refreshAll()
             is HomeEvent.LoadAttendanceStatus -> loadTodayAttendance(forceRefresh = true)
+            is HomeEvent.RetryAnnouncements -> {
+                loadAnnouncements(forceRefresh = true)
+                // The agenda card has no button of its own, and most often the same lost connection failed both.
+                if (_uiState.value.isScheduleFailed) loadTodayAgenda(forceRefresh = true)
+            }
             is HomeEvent.OnLogoutClick -> logout()
             is HomeEvent.OnSettingsClick -> {
                 viewModelScope.launch {
@@ -413,9 +422,10 @@ class HomeViewModel(
     }
 
     private fun loadTodaySchedule(today: LocalDate, forceRefresh: Boolean) {
+        val read = ++newestScheduleRead
         viewModelScope.launch {
             getSchedulesUseCase(forceRefresh = forceRefresh).collect { resource ->
-                if (today != agendaAskedFor) return@collect
+                if (read != newestScheduleRead) return@collect
                 when (resource) {
                     is Resource.Loading -> {
                         _uiState.update {
@@ -561,7 +571,8 @@ class HomeViewModel(
     }
 
     private fun loadAnnouncements(forceRefresh: Boolean = false) {
-        viewModelScope.launch {
+        announcementsJob?.cancel()
+        announcementsJob = viewModelScope.launch {
             getAnnouncementsUseCase(page = 1, limit = 5, forceRefresh = forceRefresh).collect { resource ->
                 when (resource) {
                     is Resource.Loading -> {
@@ -571,13 +582,19 @@ class HomeViewModel(
                         _uiState.update {
                             it.copy(
                                 isAnnouncementsLoading = false,
+                                announcementsError = null,
                                 announcements = resource.data?.take(3) ?: emptyList()
                             )
                         }
                     }
                     is Resource.Error -> {
                         Log.e(TAG, "Failed to load announcements: ${resource.message}")
-                        _uiState.update { it.copy(isAnnouncementsLoading = false) }
+                        _uiState.update {
+                            it.copy(
+                                isAnnouncementsLoading = false,
+                                announcementsError = resource.message ?: "Gagal memuat pengumuman"
+                            )
+                        }
                     }
                     else -> {}
                 }

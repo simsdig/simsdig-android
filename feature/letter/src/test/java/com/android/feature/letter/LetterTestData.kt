@@ -341,6 +341,8 @@ class FakeLetterRepository : LetterRepository {
     val decisions = mutableListOf<Pair<String, RequestDecision>>()
     var approvalsAnswer: () -> Resource<LetterPage<Letter>> =
         { Resource.Success(LetterPage(emptyList(), 1, 0, false)) }
+    /** When set, an approvals read waits for it before answering. */
+    var approvalsGate: CompletableDeferred<Unit>? = null
     var decideAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
 
     /**
@@ -390,6 +392,7 @@ class FakeLetterRepository : LetterRepository {
 
     override suspend fun getApprovals(page: Int): Resource<LetterPage<Letter>> {
         approvalCalls += page
+        approvalsGate?.await()
         return approvalsAnswer()
     }
 
