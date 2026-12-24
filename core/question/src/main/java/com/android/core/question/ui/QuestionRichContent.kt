@@ -6,6 +6,11 @@ sealed interface RichNode {
     data class Image(val src: String, val alt: String?) : RichNode
 
     data class Formula(val latex: String) : RichNode
+
+    data class ItemList(val items: List<Item>) : RichNode
+
+    /** [marker] is "3." or a bullet, and empty for a list written directly inside another one. */
+    data class Item(val marker: String, val content: List<RichNode>)
 }
 
 object QuestionRichContent {
@@ -19,14 +24,72 @@ object QuestionRichContent {
 
     private val TAG = Regex("""<[^>]*>""")
 
-    fun parse(html: String): List<RichNode> {
-        if (html.isBlank()) return emptyList()
+    private val LIST_TAG = Regex("""<(/?)(ul|ol|li)\b[^>]*>""", RegexOption.IGNORE_CASE)
 
+    private val CODE_BLOCK = Regex(
+        """<pre\b[^>]*>(.*?)</pre>""",
+        setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL),
+    )
+
+    private val CODE_TAG = Regex("""</?code\b[^>]*>""", RegexOption.IGNORE_CASE)
+
+    private val KEPT_SPACES = Regex("""^ +| {2,}""", RegexOption.MULTILINE)
+
+    fun parse(html: String): List<RichNode> {
+        val nodes = mutableListOf<RichNode>()
+        var rest = html
+        while (true) {
+            val (range, items) = firstList(rest) ?: break
+            addRun(nodes, rest.substring(0, range.first))
+            if (items.any { it.content.isNotEmpty() }) nodes += RichNode.ItemList(items)
+            rest = rest.substring(range.last + 1)
+        }
+        addRun(nodes, rest)
+        return nodes
+    }
+
+    /**
+     * Android's own HTML reader shows every list with bullets (SG-767), so lists are taken out before it. Null without
+     * a list, and when its tags do not pair up or text stands between its items: that is left to the reader whole.
+     */
+    private fun firstList(html: String): Pair<IntRange, List<RichNode.Item>>? {
+        val open = ArrayDeque<MatchResult>()
+        val items = mutableListOf<RichNode.Item>()
+        var number = 1
+        var itemEnd = 0
+        for (tag in LIST_TAG.findAll(html)) {
+            val name = tag.groupValues[2].lowercase()
+            if (open.size == 1 && html.substring(itemEnd, tag.range.first).isNotBlank()) return null
+            if (tag.groupValues[1].isEmpty()) {
+                if (open.isEmpty()) {
+                    if (name == "li") return null
+                    number = attribute(tag.value, "start")?.toIntOrNull() ?: 1
+                    itemEnd = tag.range.last + 1
+                }
+                open.addLast(tag)
+                continue
+            }
+            val start = open.removeLastOrNull() ?: return null
+            if (!start.groupValues[2].equals(name, ignoreCase = true)) return null
+            if (open.isEmpty()) return start.range.first..tag.range.last to items
+            if (open.size > 1) continue
+            itemEnd = tag.range.last + 1
+            items += if (name == "li") {
+                val isNumbered = open.first().groupValues[2].equals("ol", ignoreCase = true)
+                val content = html.substring(start.range.last + 1, tag.range.first)
+                RichNode.Item(if (isNumbered) "${number++}." else "•", parse(content))
+            } else {
+                RichNode.Item("", parse(html.substring(start.range.first, itemEnd)))
+            }
+        }
+        return null
+    }
+
+    private fun addRun(nodes: MutableList<RichNode>, html: String) {
         val specials = (IMG.findAll(html) + LATEX_SPAN.findAll(html))
             .sortedBy { it.range.first }
             .toList()
 
-        val nodes = mutableListOf<RichNode>()
         var cursor = 0
         for (match in specials) {
             if (match.range.first < cursor) continue
@@ -42,7 +105,6 @@ object QuestionRichContent {
             cursor = match.range.last + 1
         }
         addHtml(nodes, html.substring(cursor))
-        return nodes
     }
 
     fun plainText(html: String): String = decodeEntities(TAG.replace(html, " "))
@@ -52,7 +114,15 @@ object QuestionRichContent {
     fun isEmpty(html: String): Boolean = parse(html).isEmpty()
 
     private fun addHtml(nodes: MutableList<RichNode>, chunk: String) {
-        if (plainText(chunk).isNotEmpty()) nodes += RichNode.Html(chunk)
+        if (plainText(chunk).isEmpty()) return
+        nodes += RichNode.Html(CODE_BLOCK.replace(chunk) { codeLines(it.groupValues[1]) })
+    }
+
+    /** The reader folds line breaks and spaces, which a code block is made of, and knows `tt` but not `pre`. */
+    private fun codeLines(code: String): String {
+        val lines = CODE_TAG.replace(code, "").replace("\r\n", "\n").trim('\n').replace("\t", "    ")
+        val kept = KEPT_SPACES.replace(lines) { "&nbsp;".repeat(it.value.length) }
+        return "<p><tt>${kept.replace("\n", "<br>")}</tt></p>"
     }
 
     internal fun attribute(tag: String, name: String): String? {
