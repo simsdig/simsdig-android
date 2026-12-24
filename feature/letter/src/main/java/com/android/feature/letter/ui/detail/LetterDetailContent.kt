@@ -68,6 +68,7 @@ import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.letter.domain.model.LetterDetail
+import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -159,6 +160,7 @@ fun LetterDetailContent(
                 uiState.letter != null -> {
                     LetterDetailView(
                         letter = uiState.letter,
+                        schoolZone = uiState.schoolZone,
                         requestAnswers = uiState.requestAnswers,
                         steps = uiState.steps,
                         returnedNotice = uiState.returnedNotice,
@@ -258,6 +260,7 @@ private fun DeleteLetterDialog(
 @Composable
 private fun LetterDetailView(
     letter: LetterDetail,
+    schoolZone: ZoneId,
     requestAnswers: List<Pair<String, String>>,
     steps: List<RequestStep>,
     returnedNotice: ReturnedNotice?,
@@ -266,6 +269,7 @@ private fun LetterDetailView(
 ) {
     val stage = letter.stage
     val letterType = remember(letter.letterType) { mapLetterType(letter.letterType) }
+    val formatDay = { date: String? -> formatDate(date, schoolZone) }
 
     Column(
         modifier = Modifier
@@ -281,7 +285,7 @@ private fun LetterDetailView(
             letterType = letterType,
             stage = stage,
             approvalDate = letter.letterDate,
-            formatDate = ::formatDate,
+            formatDate = formatDay,
             typeLabel = letter.typeName
         )
 
@@ -304,7 +308,7 @@ private fun LetterDetailView(
                 validity = letter.validity,
                 detail = listOfNotNull(
                     letter.letterNumber?.takeIf { it.isNotBlank() },
-                    letter.letterDate?.takeIf { it.isNotBlank() }?.let(::formatDate)
+                    letter.letterDate?.takeIf { it.isNotBlank() }?.let(formatDay)
                 ).joinToString(" \u00b7 "),
                 invalidNote = INVALID_LETTER_NOTE
             )
@@ -328,7 +332,7 @@ private fun LetterDetailView(
             LetterTimePeriodCard(
                 startDate = letter.beginDate,
                 endDate = letter.endDate,
-                formatDate = ::formatDate,
+                formatDate = formatDay,
                 startTime = if (showTime) formatTime(letter.beginDate) else null,
                 endTime = if (showTime) formatTime(letter.endDate) else null,
                 isSingleDate = letterType == LetterType.EXIT_PERMIT

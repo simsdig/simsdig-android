@@ -4,6 +4,7 @@ import com.android.core.common.Resource
 import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.SyncSessionUseCase
+import com.android.core.common.time.SchoolTimeZone
 import com.android.core.common.user.UserRepository
 import com.android.feature.letter.FakeLetterRepository
 import com.android.feature.letter.FakeOutgoingLetterRepository
@@ -45,6 +46,7 @@ class LetterListViewModelDocumentsTest {
     private val repository = FakeLetterRepository()
     private val outgoing = FakeOutgoingLetterRepository()
     private val users: UserRepository = mockk(relaxed = true)
+    private val schoolTimeZone = SchoolTimeZone(school = { null })
     private val session: SessionRepository = mockk(relaxed = true) {
         every { getAbilityFlow() } returns MutableStateFlow(Ability.EMPTY)
     }
@@ -65,6 +67,7 @@ class LetterListViewModelDocumentsTest {
         getSharedDocumentsUseCase = GetSharedDocumentsUseCase(outgoing),
         getLetterApprovalsUseCase = GetLetterApprovalsUseCase(repository),
         getOutgoingRolesUseCase = GetOutgoingRolesUseCase(outgoing),
+        schoolTimeZone = schoolTimeZone,
     )
 
     private fun shared(
@@ -124,6 +127,22 @@ class LetterListViewModelDocumentsTest {
         assertEquals(listOf("shared:ol-2", "request:l-1", "shared:ol-1", "request:l-2"), documents.map { it.key })
         assertEquals(DocumentSource.REQUEST, documents[1].source)
         assertEquals(DocumentSource.SHARED, documents[0].source)
+    }
+
+    @Test
+    fun `both kinds of document are dated by the school's day`() = runTest {
+        // 15:30Z is 00:30 of the next day in WIT, and still 23:30 of the same day in WITA.
+        schoolTimeZone.onSchoolZone("Asia/Jayapura")
+        repository.lettersAnswer = { Resource.Success(listOf(ownDone("l-1", updatedAt = "2026-11-21T15:30:00.000Z"))) }
+        outgoing.sharedAnswer = { page(listOf(shared("ol-1").copy(number = null, letterDate = "2026-11-19T15:30:00.000Z"))) }
+        val vm = viewModel()
+        vm.selectTab(LetterListTab.DOCUMENTS)
+        advanceUntilIdle()
+
+        assertEquals(
+            mapOf("request:l-1" to "22 Nov 2026", "shared:ol-1" to "20 Nov 2026"),
+            vm.uiState.value.documents.associate { it.key to it.detail },
+        )
     }
 
     @Test

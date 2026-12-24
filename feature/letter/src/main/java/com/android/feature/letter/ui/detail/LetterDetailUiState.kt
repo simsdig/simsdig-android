@@ -1,11 +1,15 @@
 package com.android.feature.letter.ui.detail
 
+import com.android.core.common.time.SchoolTimeZone
 import com.android.feature.letter.domain.model.LetterDetail
+import java.time.ZoneId
 
 data class LetterDetailUiState(
     val isLoading: Boolean = false,
     val isRefreshing: Boolean = false,
     val letter: LetterDetail? = null,
+    /** The zone the letter's dates are read in. */
+    val schoolZone: ZoneId = SchoolTimeZone.FALLBACK,
     val error: String? = null,
     val canDeleteLetter: Boolean = false,
     val isDeleteDialogVisible: Boolean = false,

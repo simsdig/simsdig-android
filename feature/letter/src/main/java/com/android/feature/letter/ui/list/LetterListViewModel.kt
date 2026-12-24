@@ -7,6 +7,7 @@ import com.android.core.common.Resource
 import com.android.core.common.access.AccessCatalog
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.SyncSessionUseCase
+import com.android.core.common.time.SchoolTimeZone
 import com.android.core.common.user.model.UserType
 import com.android.feature.letter.domain.usecase.GetLetterApprovalsUseCase
 import com.android.feature.letter.domain.usecase.GetUserLettersUseCase
@@ -31,7 +32,8 @@ class LetterListViewModel(
     private val syncSessionUseCase: SyncSessionUseCase,
     private val getSharedDocumentsUseCase: GetSharedDocumentsUseCase,
     private val getLetterApprovalsUseCase: GetLetterApprovalsUseCase,
-    private val getOutgoingRolesUseCase: GetOutgoingRolesUseCase
+    private val getOutgoingRolesUseCase: GetOutgoingRolesUseCase,
+    private val schoolTimeZone: SchoolTimeZone
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LetterListUiState())
@@ -240,7 +242,7 @@ class LetterListViewModel(
             when (result) {
                 is Resource.Success -> {
                     val data = result.data
-                    val rows = data?.items.orEmpty().map { LetterUiMapper.toDocument(it) }
+                    val rows = data?.items.orEmpty().map { LetterUiMapper.toDocument(it, schoolTimeZone.zone()) }
                     _uiState.update {
                         val kept = if (page == 1) emptyList() else it.shared.rows
                         it.copy(
@@ -302,7 +304,8 @@ class LetterListViewModel(
                         }
                     }
                     is Resource.Success -> {
-                        val letterList = resource.data?.map { LetterUiMapper.toUiModel(it) } ?: emptyList()
+                        val zone = schoolTimeZone.zone()
+                        val letterList = resource.data?.map { LetterUiMapper.toUiModel(it, zone) } ?: emptyList()
                         _uiState.update {
                             it.copy(
                                 isLoading = false,

@@ -32,7 +32,7 @@ fun RequestFormState.toFieldValues(): Map<String, RequestFieldValue> {
 fun RequestFormState.toAttachments(): List<LetterAttachment> =
     attachments.map { LetterAttachment(type = it.type, key = it.key, requirement = it.requirement) }
 
-/** `...T00:00:00.000Z`, the wall-clock convention the detail screen reads by; blank stays blank. */
+/** `...T00:00:00.000Z`, which is this same day in WIB, WITA and WIT; blank stays blank. */
 fun isoDate(date: String): String = if (date.isBlank()) "" else "${date}T00:00:00.000Z"
 
 fun RequestFormState.toHours(): Hours? =

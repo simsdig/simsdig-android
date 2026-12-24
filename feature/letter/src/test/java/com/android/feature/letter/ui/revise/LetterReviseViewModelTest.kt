@@ -2,6 +2,7 @@ package com.android.feature.letter.ui.revise
 
 import com.android.core.common.FieldError
 import com.android.core.common.Resource
+import com.android.core.common.time.SchoolTimeZone
 import com.android.feature.letter.FakeAttachmentUploader
 import com.android.feature.letter.FakeLetterRepository
 import com.android.feature.letter.data.mapper.LetterMapper
@@ -53,6 +54,7 @@ class LetterReviseViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeLetterRepository()
     private val uploader = FakeAttachmentUploader()
+    private val schoolTimeZone = SchoolTimeZone(school = { null })
     private val gson = com.google.gson.GsonBuilder()
         .registerTypeAdapterFactory(com.android.core.common.user.remote.serializer.PatchableTypeAdapterFactory())
         .create()
@@ -76,6 +78,7 @@ class LetterReviseViewModelTest {
         updateLetterUseCase = UpdateLetterUseCase(repository),
         getListrecipientsUseCase = GetListrecipientsUseCase(repository),
         uploader = uploader,
+        schoolTimeZone = schoolTimeZone,
     )
 
     private val revisionEntry = History(
@@ -119,6 +122,10 @@ class LetterReviseViewModelTest {
         history = listOf(revisionEntry),
         type = dispensationType(),
     ).copy(hours = Hours("07:00", "09:30"))
+
+    /** Filed on the web: the days are the school's midnights, so 26 Nov in WITA is stored as 16:00Z of the 25th. */
+    private fun webDetail(begin: String, end: String): LetterDetail =
+        datedDetail().copy(beginDate = begin, endDate = end, hours = null)
 
     private fun legacyDetail(): LetterDetail = letterDetail(
         subject = "Izin Sakit",
@@ -415,6 +422,91 @@ class LetterReviseViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf("letter-1"), repository.detailCalls)
+    }
+
+    // ---- a letter filed on the web ----
+
+    @Test
+    fun `a letter filed on the web opens with the days picked there, in every school zone`() = runTest {
+        listOf("Asia/Jakarta" to "17", "Asia/Makassar" to "16", "Asia/Jayapura" to "15").forEach { (zone, hour) ->
+            schoolTimeZone.onSchoolZone(zone)
+            repository.detailAnswer = {
+                Resource.Success(webDetail("2026-11-25T$hour:00:00.000Z", "2026-11-26T$hour:00:00.000Z"))
+            }
+
+            val form = loaded().uiState.value.form
+
+            assertEquals(zone, "2026-11-26", form.beginDate)
+            assertEquals(zone, "2026-11-27", form.endDate)
+        }
+    }
+
+    @Test
+    fun `dates left alone go back exactly as the web stored them`() = runTest {
+        repository.detailAnswer = {
+            Resource.Success(webDetail("2026-11-25T22:45:00.000Z", "2026-11-26T16:00:00.000Z"))
+        }
+        val vm = loaded()
+        assertEquals("2026-11-26", vm.uiState.value.form.beginDate)
+        // The school's zone arrives while the form is open: what it shows was read in the old one.
+        schoolTimeZone.onSchoolZone("Asia/Jakarta")
+
+        vm.submit()
+        advanceUntilIdle()
+
+        val sent = repository.updated.single().second
+        assertEquals("2026-11-25T22:45:00.000Z", sent.beginDate)
+        assertEquals("2026-11-26T16:00:00.000Z", sent.endDate)
+    }
+
+    @Test
+    fun `a new end date beside a kept web begin date is sent as the day picked`() = runTest {
+        repository.detailAnswer = {
+            Resource.Success(webDetail("2026-11-25T16:00:00.000Z", "2026-11-26T16:00:00.000Z"))
+        }
+        val vm = loaded()
+        vm.editor.onEndDate("2026-11-28")
+
+        vm.submit()
+        advanceUntilIdle()
+
+        val sent = repository.updated.single().second
+        assertEquals("2026-11-25T16:00:00.000Z", sent.beginDate)
+        assertEquals("2026-11-28T00:00:00.000Z", sent.endDate)
+    }
+
+    @Test
+    fun `a begin date moved onto a kept web end date does not send a reversed range`() = runTest {
+        // 26 to 27 Nov shortened to the 27th alone: next to the web's 26T16:00Z a new 27T00:00Z would come after it.
+        repository.detailAnswer = {
+            Resource.Success(webDetail("2026-11-25T16:00:00.000Z", "2026-11-26T16:00:00.000Z"))
+        }
+        val vm = loaded()
+        vm.editor.onBeginDate("2026-11-27")
+
+        vm.submit()
+        advanceUntilIdle()
+
+        val sent = repository.updated.single().second
+        assertEquals("2026-11-27T00:00:00.000Z", sent.beginDate)
+        assertEquals("2026-11-27T00:00:00.000Z", sent.endDate)
+    }
+
+    @Test
+    fun `ninety days beside a kept web begin date stay within the server's limit`() = runTest {
+        // 26 Nov plus 90 days is 24 Feb. From the web's midnight, eight hours earlier, it would be more than 90.
+        repository.detailAnswer = {
+            Resource.Success(webDetail("2026-11-25T16:00:00.000Z", "2026-11-26T16:00:00.000Z"))
+        }
+        val vm = loaded()
+        vm.editor.onEndDate("2027-02-24")
+
+        vm.submit()
+        advanceUntilIdle()
+
+        val sent = repository.updated.single().second
+        assertEquals("2026-11-26T00:00:00.000Z", sent.beginDate)
+        assertEquals("2027-02-24T00:00:00.000Z", sent.endDate)
     }
 
     // ---- a letter of the older contract ----

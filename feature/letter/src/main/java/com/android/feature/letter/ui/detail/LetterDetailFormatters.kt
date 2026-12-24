@@ -2,6 +2,7 @@ package com.android.feature.letter.ui.detail
 
 import com.android.feature.letter.domain.model.LetterType
 import com.android.feature.letter.domain.model.request.Appointment
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -14,45 +15,47 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// Not DateUtils: in formatDate and formatTime the trailing `Z` is a literal and no zone is set, so
-// the wall clock of a period date never shifts. LetterReviseViewModel relies on the same convention
-// to round-trip dates. formatTimestamp is the exception: a history entry is a moment, so its `Z` is
-// read as UTC with java.time and shown on the phone's clock.
+// Not DateUtils: a letter's date is a day on the school's calendar, so formatDate reads a stored moment in the
+// school's zone, as Core and the web do. formatTimestamp shows a history entry on the phone's clock, and in
+// formatTime the trailing `Z` is still a literal.
 
 internal fun mapLetterType(type: String?): LetterType = LetterType.fromApiKey(type)
 
 private val INDONESIA_LOCALE = Locale.forLanguageTag("id-ID")
 
-// Non-lenient so `2026-13-45` is refused, not rolled into 2027; unparseable input is returned unchanged.
-internal fun formatDate(dateString: String?): String {
+private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", INDONESIA_LOCALE)
+
+// Unparseable input is returned unchanged.
+internal fun formatDate(dateString: String?, zone: ZoneId): String {
     if (dateString.isNullOrBlank()) return "-"
-
-    val inputFormats = listOf(
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", INDONESIA_LOCALE),
-        SimpleDateFormat("yyyy-MM-dd", INDONESIA_LOCALE),
-        SimpleDateFormat("dd/MM/yyyy", INDONESIA_LOCALE),
-        SimpleDateFormat("dd-MM-yyyy", INDONESIA_LOCALE)
-    )
-
-    val outputFormat = SimpleDateFormat("d MMM yyyy", INDONESIA_LOCALE)
-
-    for (format in inputFormats) {
-        try {
-            format.isLenient = false
-            val date = format.parse(dateString)
-            if (date != null) {
-                return outputFormat.format(date)
-            }
-        } catch (_: Exception) {
-            continue
-        }
-    }
-
-    return dateString
+    return schoolDay(dateString, zone)?.format(DAY) ?: dateString
 }
+
+/**
+ * The day a stored date stands for at a school in [zone]. The web stores the school's midnight, so 26 Nov in WITA is
+ * `2026-11-25T16:00:00.000Z`, and the app stores `2026-11-26T00:00:00.000Z`: read in the zone, both are 26 Nov.
+ * A value without a zone keeps the day it is written with. Null when it is no date.
+ */
+internal fun schoolDay(value: String?, zone: ZoneId): LocalDate? {
+    if (value.isNullOrBlank()) return null
+    momentOf(value)?.let { return it.atZone(zone).toLocalDate() }
+    val day = value.take(DAY_LENGTH)
+    return PLAIN_DAYS.firstNotNullOfOrNull { format -> runCatching { LocalDate.parse(day, format) }.getOrNull() }
+}
+
+/** The moment a timestamp with `Z` or an offset names, null for anything else. */
+internal fun momentOf(value: String): Instant? = TIMESTAMP_WITH_ZONE.firstNotNullOfOrNull { format ->
+    runCatching { OffsetDateTime.parse(value, format).toInstant() }.getOrNull()
+}
+
+private const val DAY_LENGTH = 10
+
+// Strict, so `2026-02-30` is refused, not rolled into March.
+private val PLAIN_DAYS: List<DateTimeFormatter> = listOf(
+    DateTimeFormatter.ISO_LOCAL_DATE,
+    DateTimeFormatter.ofPattern("dd/MM/uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT),
+    DateTimeFormatter.ofPattern("dd-MM-uuuu", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT),
+)
 
 // Blank is "" (not "-"): the timeline hides the line.
 // A history entry is a moment, so a timestamp with `Z` or an offset is shown on the phone's clock: a
@@ -63,9 +66,7 @@ internal fun formatDate(dateString: String?): String {
 internal fun formatTimestamp(timestamp: String?): String {
     if (timestamp.isNullOrBlank()) return ""
 
-    val moment = TIMESTAMP_WITH_ZONE.firstNotNullOfOrNull { format ->
-        runCatching { OffsetDateTime.parse(timestamp, format).toInstant() }.getOrNull()
-    } ?: TIMESTAMP_WITHOUT_ZONE.firstNotNullOfOrNull { format ->
+    val moment = momentOf(timestamp) ?: TIMESTAMP_WITHOUT_ZONE.firstNotNullOfOrNull { format ->
         runCatching { LocalDateTime.parse(timestamp, format).atZone(ZoneId.systemDefault()) }
             .getOrNull()
             ?.toInstant()

@@ -3,6 +3,7 @@ package com.android.feature.letter.ui.detail
 import com.android.core.common.Resource
 import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
+import com.android.core.common.time.SchoolTimeZone
 import com.android.core.common.user.GetCurrentUserUseCase
 import com.android.feature.letter.FakeLetterRepository
 import com.android.feature.letter.domain.model.LetterRequestCan
@@ -45,6 +46,7 @@ class LetterDetailViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeLetterRepository()
     private val users = com.android.feature.letter.FakeUserRepository()
+    private val schoolTimeZone = SchoolTimeZone(school = { null })
 
     /** The one thing the screen reads off the session; the rest of that interface is inert here. */
     private val ability = MutableStateFlow(Ability.EMPTY)
@@ -64,6 +66,7 @@ class LetterDetailViewModelTest {
         sessionRepository = session,
         decideLetterRequestUseCase = DecideLetterRequestUseCase(repository),
         getCurrentUserUseCase = GetCurrentUserUseCase(users),
+        schoolTimeZone = schoolTimeZone,
     )
 
     private fun grant(vararg permissions: String) {
@@ -101,6 +104,44 @@ class LetterDetailViewModelTest {
 
         assertEquals("PROCESS", vm.uiState.value.letter?.status)
         assertTrue(vm.uiState.value.changed)
+    }
+
+    // ---- the school's calendar ----
+
+    @Test
+    fun `a letter filed on the web shows the picked dates, for the filer and for the approver`() = runTest {
+        // 26 and 27 Nov picked on the web at a school in WIT, stored as that school's midnights.
+        schoolTimeZone.onSchoolZone("Asia/Jayapura")
+        repository.detailAnswer = {
+            Resource.Success(
+                letterDetail(beginDate = "2026-11-25T15:00:00.000Z", endDate = "2026-11-26T15:00:00.000Z")
+            )
+        }
+
+        listOf("user-1", "user-9").forEach { reader ->
+            users.answer = { Resource.Success(com.android.feature.letter.currentUser(id = reader, name = "Sri")) }
+            val vm = viewModel()
+            vm.loadDetail("letter-1")
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(reader, "26 Nov 2026", formatDate(state.letter?.beginDate, state.schoolZone))
+            assertEquals(reader, "27 Nov 2026", formatDate(state.letter?.endDate, state.schoolZone))
+        }
+    }
+
+    @Test
+    fun `a refresh reads the dates in the zone heard meanwhile`() = runTest {
+        val vm = viewModel()
+        vm.loadDetail("letter-1")
+        advanceUntilIdle()
+        assertEquals(SchoolTimeZone.FALLBACK, vm.uiState.value.schoolZone)
+
+        schoolTimeZone.onSchoolZone("Asia/Jayapura")
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals("Asia/Jayapura", vm.uiState.value.schoolZone.id)
     }
 
     // ---- loading ----

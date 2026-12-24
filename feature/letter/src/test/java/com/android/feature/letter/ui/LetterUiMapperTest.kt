@@ -3,6 +3,7 @@ package com.android.feature.letter.ui
 import com.android.feature.letter.WITA
 import com.android.feature.letter.domain.model.Letter
 import com.android.feature.letter.domain.model.LetterType
+import com.android.feature.letter.domain.model.outgoing.SharedDocument
 import com.android.feature.letter.domain.model.request.Fulfillment
 import com.android.feature.letter.letter
 import com.android.feature.letter.domain.model.request.ApprovalStatus
@@ -15,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
+import java.time.ZoneId
 import java.util.TimeZone
 
 /**
@@ -35,9 +37,13 @@ class LetterUiMapperTest {
     @After
     fun restoreZone() = TimeZone.setDefault(systemZone)
 
+    private val witaSchool: ZoneId = ZoneId.of("Asia/Makassar")
+
+    private fun uiModel(letter: Letter, zone: ZoneId = witaSchool) = LetterUiMapper.toUiModel(letter, zone)
+
     @Test
     fun `a fully populated letter maps field for field`() {
-        val ui = LetterUiMapper.toUiModel(letter())
+        val ui = uiModel(letter())
 
         assertEquals("letter-1", ui.id)
         assertEquals("Permohonan Dispensasi", ui.title)
@@ -49,7 +55,7 @@ class LetterUiMapperTest {
 
     @Test
     fun `a letter that is null everywhere still renders a complete card`() {
-        val ui = LetterUiMapper.toUiModel(Letter())
+        val ui = uiModel(Letter())
 
         assertEquals("", ui.id)
         assertEquals("Tanpa Judul", ui.title)
@@ -63,17 +69,16 @@ class LetterUiMapperTest {
     fun `a letter with no createdAt is labelled with today rather than a dash`() {
         // `parseIsoToMillis` answers `System.currentTimeMillis()` for null, blank *and*
         // unparseable input, so nothing downstream can tell "no date" from "filed just now".
-        val ui = LetterUiMapper.toUiModel(letter(createdAt = null))
+        val ui = uiModel(letter(createdAt = null))
 
         assertEquals(DateUtils.formatDate(System.currentTimeMillis()), ui.formattedDate)
     }
 
     @Test
     fun `the card's date is the UTC instant read in the device zone`() {
-        // 20:00Z is already past midnight in WITA, so the list card says the 28th — while the
-        // detail screen, which treats the trailing Z as a literal, says the 27th for the same
-        // string. See LetterDetailFormattersTest for the other half of that disagreement.
-        val ui = LetterUiMapper.toUiModel(letter(createdAt = "2026-08-27T20:00:00.000Z"))
+        // 20:00Z is already past midnight in WITA, so the list card says the 28th, as the detail
+        // screen does for a school in WITA. See LetterDetailFormattersTest for that half.
+        val ui = uiModel(letter(createdAt = "2026-08-27T20:00:00.000Z"))
 
         assertEquals("28 Agu 2026", ui.formattedDate)
     }
@@ -92,12 +97,12 @@ class LetterUiMapperTest {
             letter(status = "CANCELLED") to RequestStage.CANCELLED,
             letter(status = "ESCALATED") to RequestStage.SUBMITTED,
         )
-        expected.forEach { (letter, stage) -> assertEquals(stage, LetterUiMapper.toUiModel(letter).stage) }
+        expected.forEach { (letter, stage) -> assertEquals(stage, uiModel(letter).stage) }
     }
 
     @Test
     fun `a booked visit shows as a schedule line and a scheduled stage`() {
-        val ui = LetterUiMapper.toUiModel(
+        val ui = uiModel(
             letter(
                 status = "PROCESS",
                 appointment = Appointment("2026-11-20", "08:00", "11:00", "Ijazah asli"),
@@ -110,12 +115,12 @@ class LetterUiMapperTest {
 
     @Test
     fun `no appointment means no schedule line`() {
-        assertNull(LetterUiMapper.toUiModel(letter()).appointmentLabel)
+        assertNull(uiModel(letter()).appointmentLabel)
     }
 
     @Test
     fun `the type's own name replaces the older kind's label`() {
-        val ui = LetterUiMapper.toUiModel(letter(letterType = "CUSTOM", typeName = "Legalisir Ijazah"))
+        val ui = uiModel(letter(letterType = "CUSTOM", typeName = "Legalisir Ijazah"))
 
         assertEquals("Legalisir Ijazah", ui.typeLabel)
     }
@@ -124,10 +129,10 @@ class LetterUiMapperTest {
 
     @Test
     fun `a finished request that ends in a letter is a document without the list carrying the pdf`() {
-        assertNull(LetterUiMapper.toUiModel(letter(status = "PROCESS")).document)
-        assertNull(LetterUiMapper.toUiModel(letter(status = "REJECTED")).document)
+        assertNull(uiModel(letter(status = "PROCESS")).document)
+        assertNull(uiModel(letter(status = "REJECTED")).document)
 
-        val document = LetterUiMapper.toUiModel(
+        val document = uiModel(
             letter(status = "APPROVED", updatedAt = "2026-11-20T03:00:00.000Z")
         ).document!!
 
@@ -138,17 +143,43 @@ class LetterUiMapperTest {
     }
 
     @Test
+    fun `a request finished before 08 00 WITA is a document of that day, not of the day before`() {
+        // 23:30Z on the 19th is 07:30 on the 20th in WITA and 06:30 in WIB, whatever zone the phone is in.
+        val finished = letter(status = "APPROVED", updatedAt = "2026-11-19T23:30:00.000Z")
+        TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"))
+
+        assertEquals("20 Nov 2026", uiModel(finished).document?.detail)
+        assertEquals("20 Nov 2026", uiModel(finished, ZoneId.of("Asia/Jakarta")).document?.detail)
+    }
+
+    @Test
+    fun `a shared letter is dated by the school's day next to its number`() {
+        fun detail(number: String?, letterDate: String?, zone: ZoneId = witaSchool) = LetterUiMapper.toDocument(
+            SharedDocument(
+                id = "ol-1", subject = "Undangan", number = number, letterDate = letterDate, typeName = "Surat Undangan",
+                signedFileKey = "outgoing/ol-1.pdf", validity = null, completedAt = null,
+            ),
+            zone,
+        ).detail
+
+        assertEquals("421/7 \u00b7 20 Nov 2026", detail("421/7", "2026-11-19T22:45:00.000Z"))
+        assertEquals("20 Nov 2026", detail(null, "2026-11-19T15:00:00.000Z", ZoneId.of("Asia/Jayapura")))
+        assertEquals("20 Nov 2026", detail(null, "2026-11-20"))
+        assertEquals("421/7", detail("421/7", null))
+    }
+
+    @Test
     fun `a request that produces no letter is no document, a review letter is`() {
         listOf(Fulfillment.APPOINTMENT, Fulfillment.SERVICE, Fulfillment.APPROVAL).forEach {
-            assertNull(it.name, LetterUiMapper.toUiModel(letter(status = "APPROVED", fulfillment = it)).document)
+            assertNull(it.name, uiModel(letter(status = "APPROVED", fulfillment = it)).document)
         }
         assertEquals(
             "request:letter-1",
-            LetterUiMapper.toUiModel(letter(status = "APPROVED", fulfillment = Fulfillment.REVIEW)).document?.key,
+            uiModel(letter(status = "APPROVED", fulfillment = Fulfillment.REVIEW)).document?.key,
         )
         assertEquals(
             "request:letter-1",
-            LetterUiMapper.toUiModel(letter(status = "APPROVED", fulfillment = null)).document?.key,
+            uiModel(letter(status = "APPROVED", fulfillment = null)).document?.key,
         )
     }
 
@@ -186,7 +217,7 @@ class LetterUiMapperTest {
 
     @Test
     fun `an unknown type reads as Kustomisasi Surat on the card when it has no type name`() {
-        val ui = LetterUiMapper.toUiModel(letter(letterType = "SURAT_SAKTI"))
+        val ui = uiModel(letter(letterType = "SURAT_SAKTI"))
 
         assertEquals("Kustomisasi Surat", ui.typeLabel)
     }

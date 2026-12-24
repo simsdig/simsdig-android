@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.core.common.error.ApiErrorCode
 import com.android.core.common.files.PickedFile
+import com.android.core.common.time.SchoolTimeZone
 import com.android.feature.letter.data.repository.LetterErrorCodes
 import com.android.feature.letter.domain.model.LetterActions
 import com.android.feature.letter.domain.model.LetterDetail
@@ -14,11 +15,14 @@ import com.android.feature.letter.domain.usecase.GetLetterDetailUseCase
 import com.android.feature.letter.domain.usecase.GetListrecipientsUseCase
 import com.android.feature.letter.domain.usecase.UpdateLetterUseCase
 import com.android.feature.letter.ui.components.DropdownOption
+import com.android.feature.letter.ui.detail.momentOf
+import com.android.feature.letter.ui.detail.schoolDay
 import com.android.feature.letter.ui.recipientQueries
 import com.android.feature.letter.ui.request.form.FormAttachment
 import com.android.feature.letter.ui.request.form.FormApplicant
 import com.android.feature.letter.ui.request.form.RequestFormEditor
 import com.android.feature.letter.ui.request.form.RequestFormState
+import com.android.feature.letter.ui.request.form.RequestFormValidator
 import com.android.feature.letter.ui.request.form.answersFrom
 import com.android.feature.letter.ui.request.form.inlineRevisionNotes
 import com.android.feature.letter.ui.request.form.isoDate
@@ -38,13 +42,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import java.time.Duration
+import java.time.ZoneId
 
 class LetterReviseViewModel(
     private val getLetterDetailUseCase: GetLetterDetailUseCase,
     private val updateLetterUseCase: UpdateLetterUseCase,
     private val getListrecipientsUseCase: GetListrecipientsUseCase,
     uploader: AttachmentUploader,
+    private val schoolTimeZone: SchoolTimeZone,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LetterReviseUiState())
@@ -58,6 +64,8 @@ class LetterReviseViewModel(
     // An older letter keeps the exact stamps it had when its dates are left alone, times of day included.
     private var originalBegin: String? = null
     private var originalEnd: String? = null
+    // The zone the form's days were read in: one that arrives later must not restamp a date left alone.
+    private var formZone: ZoneId = SchoolTimeZone.FALLBACK
     private var hadHours = false
 
     private val recipientSearch = MutableStateFlow("")
@@ -122,6 +130,7 @@ class LetterReviseViewModel(
                 requirement = it.requirement?.takeIf { requirement -> requirement.isNotBlank() },
             )
         }
+        formZone = schoolTimeZone.zone()
         val beginDate = datePart(letter.beginDate)
         val endDate = datePart(letter.endDate)
         originalBegin = letter.beginDate
@@ -192,9 +201,10 @@ class LetterReviseViewModel(
         }
 
         val type = form.type
+        val (beginDate, endDate) = if (form.datesRequired) stampsFor(form) else "" to ""
         val request = LetterActions(
-            beginDate = if (form.datesRequired) stampFor(form.beginDate, originalBegin) else "",
-            endDate = if (form.datesRequired) stampFor(form.endDate, originalEnd) else "",
+            beginDate = beginDate,
+            endDate = endDate,
             reason = form.reason.trim(),
             recipientIds = recipientIdsFor(form),
             attachments = form.toAttachments(),
@@ -238,13 +248,25 @@ class LetterReviseViewModel(
             (listOfNotNull(_uiState.value.applicant?.id) + form.recipients.map { it.value }).distinct()
         }
 
+    // A stamp that is kept has a time of its own, so next to a new date the range can come out reversed or past the
+    // server's limit although the days are fine. Both dates then go out as a new letter's do.
+    private fun stampsFor(form: RequestFormState): Pair<String, String> {
+        val begin = stampFor(form.beginDate, originalBegin)
+        val end = stampFor(form.endDate, originalEnd)
+        return if (isAccepted(begin, end)) begin to end else isoDate(form.beginDate) to isoDate(form.endDate)
+    }
+
+    private fun isAccepted(begin: String, end: String): Boolean {
+        val from = momentOf(begin) ?: return true
+        val until = momentOf(end) ?: return true
+        return !until.isBefore(from) &&
+            Duration.between(from, until) <= Duration.ofDays(RequestFormValidator.MAX_RANGE_DAYS)
+    }
+
     private fun stampFor(date: String, original: String?): String =
         if (original != null && datePart(original) == date) original else isoDate(date)
 
-    private fun datePart(iso: String?): String {
-        val head = iso?.take(DATE_LENGTH).orEmpty()
-        return if (runCatching { LocalDate.parse(head) }.isSuccess) head else ""
-    }
+    private fun datePart(iso: String?): String = schoolDay(iso, formZone)?.toString().orEmpty()
 
     // Waits for the letter: its type decides who may be named (Dispensasi lists students only, SG-221),
     // and its applicant is kept out of the options.
@@ -281,6 +303,5 @@ class LetterReviseViewModel(
     private companion object {
         const val REVISION = "REVISION"
         const val RESUBMIT = "RESUBMIT"
-        const val DATE_LENGTH = 10
     }
 }

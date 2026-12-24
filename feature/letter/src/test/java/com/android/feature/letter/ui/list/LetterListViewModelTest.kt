@@ -4,6 +4,7 @@ import com.android.core.common.Resource
 import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
 import com.android.core.common.session.SyncSessionUseCase
+import com.android.core.common.time.SchoolTimeZone
 import com.android.core.common.user.UserRepository
 import com.android.core.common.user.model.CurrentUser
 import com.android.core.common.user.model.SessionAccess
@@ -86,6 +87,7 @@ class LetterListViewModelTest {
         getSharedDocumentsUseCase = GetSharedDocumentsUseCase(outgoing),
         getLetterApprovalsUseCase = GetLetterApprovalsUseCase(repository),
         getOutgoingRolesUseCase = GetOutgoingRolesUseCase(outgoing),
+        schoolTimeZone = SchoolTimeZone(school = { null }),
     )
 
     private fun currentUser() = CurrentUser(
