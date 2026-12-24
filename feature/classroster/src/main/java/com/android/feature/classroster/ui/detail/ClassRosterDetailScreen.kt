@@ -50,7 +50,6 @@ fun ClassRosterDetailScreen(
         onConfirmMove = viewModel::confirmMove,
         onOpenUnassignDialog = viewModel::openUnassignDialog,
         onDismissUnassignDialog = viewModel::dismissUnassignDialog,
-        onUnassignStatusChange = viewModel::setUnassignStatus,
         onConfirmUnassign = viewModel::confirmUnassign,
         modifier = modifier,
     )

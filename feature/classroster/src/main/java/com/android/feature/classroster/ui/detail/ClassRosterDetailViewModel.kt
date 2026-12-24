@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
 import com.android.feature.classroster.domain.model.AvailableStudent
-import com.android.feature.classroster.domain.model.UnassignStudentStatus
 import com.android.feature.classroster.domain.usecase.AssignStudentsToClassUseCase
 import com.android.feature.classroster.domain.usecase.GetAvailableStudentsUseCase
 import com.android.feature.classroster.domain.usecase.GetClassDetailUseCase
@@ -184,23 +183,18 @@ class ClassRosterDetailViewModel(
 
     fun openUnassignDialog() {
         if (!_uiState.value.hasSelection) return
-        _uiState.update { it.copy(showUnassignDialog = true, unassignStatus = null) }
+        _uiState.update { it.copy(showUnassignDialog = true) }
     }
 
     fun dismissUnassignDialog() {
         _uiState.update { it.copy(showUnassignDialog = false) }
     }
 
-    fun setUnassignStatus(status: UnassignStudentStatus?) {
-        _uiState.update { it.copy(unassignStatus = status) }
-    }
-
     fun confirmUnassign() {
-        val state = _uiState.value
-        val studentIds = state.selectedStudentIds.toList()
+        val studentIds = _uiState.value.selectedStudentIds.toList()
         if (studentIds.isEmpty()) return
         viewModelScope.launch {
-            unassignStudentsFromClass(classId, studentIds, state.unassignStatus).collect { result ->
+            unassignStudentsFromClass(classId, studentIds).collect { result ->
                 when (result) {
                     is Resource.Loading -> _uiState.update { it.copy(unassigning = true) }
 

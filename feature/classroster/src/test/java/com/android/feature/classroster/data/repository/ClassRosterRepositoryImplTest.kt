@@ -16,10 +16,11 @@ import com.android.feature.classroster.data.remote.dto.MoveStudentsResultDto
 import com.android.feature.classroster.data.remote.dto.RosterStudentDto
 import com.android.feature.classroster.data.remote.dto.UnassignStudentsRequestDto
 import com.android.feature.classroster.data.remote.dto.UnassignStudentsResultDto
-import com.android.feature.classroster.domain.model.UnassignStudentStatus
+import com.google.gson.GsonBuilder
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
+import io.mockk.slot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.toList
@@ -206,23 +207,28 @@ class ClassRosterRepositoryImplTest {
     // ---- unassignStudents ----
 
     @Test
-    fun `the chosen post-unassign status is posted by name`() = runTest {
+    fun `a removal posts exactly the ids it was given`() = runTest {
         coEvery { api.unassignStudents(any(), any()) } returns
             Response.success(ClassRosterObjectResponse(result = UnassignStudentsResultDto()))
 
-        repository.unassignStudents("class-1", listOf("s1"), UnassignStudentStatus.TRANSFERRED).emissions()
+        repository.unassignStudents("class-1", listOf("s1")).emissions()
 
-        coVerify { api.unassignStudents("class-1", UnassignStudentsRequestDto(listOf("s1"), "TRANSFERRED")) }
+        coVerify { api.unassignStudents("class-1", UnassignStudentsRequestDto(listOf("s1"))) }
     }
 
+    /** Core reads `studentIds` alone here and drops anything else without an error, which hid SG-761. */
     @Test
-    fun `no chosen status leaves the field out so Core keeps the enrolment active`() = runTest {
-        coEvery { api.unassignStudents(any(), any()) } returns
+    fun `the body of a removal holds the students and nothing else, not even an empty field`() = runTest {
+        val body = slot<UnassignStudentsRequestDto>()
+        coEvery { api.unassignStudents(any(), capture(body)) } returns
             Response.success(ClassRosterObjectResponse(result = UnassignStudentsResultDto()))
 
-        repository.unassignStudents("class-1", listOf("s1"), null).emissions()
+        repository.unassignStudents("class-1", listOf("s1", "s2")).emissions()
 
-        coVerify { api.unassignStudents("class-1", UnassignStudentsRequestDto(listOf("s1"), null)) }
+        assertEquals(
+            """{"studentIds":["s1","s2"]}""",
+            GsonBuilder().serializeNulls().create().toJson(body.captured),
+        )
     }
 
     // ---- failures ----
@@ -353,7 +359,7 @@ class ClassRosterRepositoryImplTest {
 
         assertEquals(
             "Terjadi kesalahan server",
-            repository.unassignStudents("class-1", listOf("s1"), null).error().message,
+            repository.unassignStudents("class-1", listOf("s1")).error().message,
         )
     }
 

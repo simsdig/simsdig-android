@@ -1,16 +1,13 @@
 package com.android.feature.classroster.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -19,22 +16,11 @@ import com.android.core.designsystem.theme.CustomFontFamily
 import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
-import com.android.feature.classroster.domain.model.UnassignStudentStatus
-
-private data class StatusOption(val label: String, val status: UnassignStudentStatus?)
-
-private val statusOptions = listOf(
-    StatusOption("Tidak diubah (tetap aktif)", null),
-    StatusOption("Pindah sekolah", UnassignStudentStatus.TRANSFERRED),
-    StatusOption("Keluar / putus sekolah", UnassignStudentStatus.DROPPED_OUT),
-)
 
 @Composable
 fun UnassignConfirmDialog(
     selectedCount: Int,
-    status: UnassignStudentStatus?,
     unassigning: Boolean,
-    onStatusChange: (UnassignStudentStatus?) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -50,7 +36,10 @@ fun UnassignConfirmDialog(
             )
         },
         text = {
-            Column {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
                     text = "$selectedCount siswa akan dikeluarkan dari kelas ini dan course AKTIF/DRAFT-nya. " +
                         "Course yang sudah diarsipkan tetap menyimpan riwayat.",
@@ -58,21 +47,13 @@ fun UnassignConfirmDialog(
                     fontSize = 13.sp,
                     color = TextSecondaryLight,
                 )
-                statusOptions.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .selectable(
-                                selected = status == option.status,
-                                onClick = { onStatusChange(option.status) },
-                            )
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = status == option.status, onClick = { onStatusChange(option.status) })
-                        Text(text = option.label, fontFamily = CustomFontFamily, fontSize = 13.sp, color = TextPrimaryLight)
-                    }
-                }
+                Text(
+                    text = "Status siswa di sekolah tidak berubah. Untuk mencatat siswa yang keluar dari sekolah, " +
+                        "ubah statusnya di web SIMSDIG.",
+                    fontFamily = CustomFontFamily,
+                    fontSize = 13.sp,
+                    color = TextSecondaryLight,
+                )
             }
         },
         confirmButton = {

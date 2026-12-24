@@ -4,7 +4,6 @@ import com.android.core.common.Resource
 import com.android.feature.classroster.domain.model.AvailableStudent
 import com.android.feature.classroster.domain.model.ClassDetail
 import com.android.feature.classroster.domain.model.SchoolClass
-import com.android.feature.classroster.domain.model.UnassignStudentStatus
 import kotlinx.coroutines.flow.Flow
 
 interface ClassRosterRepository {
@@ -25,9 +24,5 @@ interface ClassRosterRepository {
 
     fun moveStudents(classId: String, targetClassId: String, studentIds: List<String>): Flow<Resource<Int>>
 
-    fun unassignStudents(
-        classId: String,
-        studentIds: List<String>,
-        studentStatus: UnassignStudentStatus? = null,
-    ): Flow<Resource<Unit>>
+    fun unassignStudents(classId: String, studentIds: List<String>): Flow<Resource<Unit>>
 }

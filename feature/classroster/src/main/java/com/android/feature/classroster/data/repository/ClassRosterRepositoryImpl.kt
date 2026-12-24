@@ -11,7 +11,6 @@ import com.android.feature.classroster.data.remote.dto.UnassignStudentsRequestDt
 import com.android.feature.classroster.domain.model.AvailableStudent
 import com.android.feature.classroster.domain.model.ClassDetail
 import com.android.feature.classroster.domain.model.SchoolClass
-import com.android.feature.classroster.domain.model.UnassignStudentStatus
 import com.android.feature.classroster.domain.repository.ClassRosterRepository
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
@@ -54,13 +53,9 @@ class ClassRosterRepositoryImpl(
             require = { it.result?.moved },
         )
 
-    override fun unassignStudents(
-        classId: String,
-        studentIds: List<String>,
-        studentStatus: UnassignStudentStatus?,
-    ): Flow<Resource<Unit>> =
+    override fun unassignStudents(classId: String, studentIds: List<String>): Flow<Resource<Unit>> =
         apiObjectFlow(
-            call = { api.unassignStudents(classId, UnassignStudentsRequestDto(studentIds, studentStatus?.name)) },
+            call = { api.unassignStudents(classId, UnassignStudentsRequestDto(studentIds)) },
             require = { Unit },
         )
 
