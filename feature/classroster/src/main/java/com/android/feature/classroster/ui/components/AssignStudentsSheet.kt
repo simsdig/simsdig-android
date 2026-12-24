@@ -16,6 +16,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,10 +28,12 @@ import androidx.compose.ui.unit.sp
 import com.android.core.designsystem.components.CoreSearchBar
 import com.android.core.designsystem.theme.BackgroundBodySolid
 import com.android.core.designsystem.theme.CustomFontFamily
+import com.android.core.designsystem.theme.Error
 import com.android.core.designsystem.theme.Primary
 import com.android.core.designsystem.theme.TextPrimaryLight
 import com.android.core.designsystem.theme.TextSecondaryLight
 import com.android.feature.classroster.domain.model.AvailableStudent
+import com.android.feature.classroster.ui.detail.AVAILABLE_STUDENTS_LIMIT
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,10 +41,13 @@ fun AssignStudentsSheet(
     className: String,
     query: String,
     loading: Boolean,
+    error: String?,
+    showLimitHint: Boolean,
     students: List<AvailableStudent>,
     selectedIds: Set<String>,
     assigning: Boolean,
     onQueryChange: (String) -> Unit,
+    onRetry: () -> Unit,
     onToggle: (String) -> Unit,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -72,20 +78,37 @@ fun AssignStudentsSheet(
                 CoreSearchBar(
                     query = query,
                     onQueryChange = onQueryChange,
-                    placeholder = "Cari nama, NISN, atau NIPD",
+                    placeholder = "Cari nama siswa",
                     modifier = Modifier.padding(vertical = 12.dp),
                 )
             }
 
+            if (error != null) {
+                item { SearchFailedRow(message = error, onRetry = onRetry) }
+            }
+
+            if (showLimitHint) {
+                item {
+                    Text(
+                        text = "Menampilkan $AVAILABLE_STUDENTS_LIMIT siswa pertama. " +
+                            "Ketik nama untuk mencari siswa lain.",
+                        fontFamily = CustomFontFamily,
+                        fontSize = 12.sp,
+                        color = TextSecondaryLight,
+                        modifier = Modifier.padding(bottom = 12.dp),
+                    )
+                }
+            }
+
             when {
-                loading -> item {
+                loading && students.isEmpty() -> item {
                     Box(
                         modifier = Modifier.fillMaxWidth().padding(24.dp),
                         contentAlignment = Alignment.Center,
                     ) { CircularProgressIndicator(color = Primary) }
                 }
 
-                students.isEmpty() -> item {
+                error == null && students.isEmpty() -> item {
                     Text(
                         text = if (query.isBlank()) {
                             "Tidak ada siswa yang bisa ditambahkan."
@@ -131,6 +154,25 @@ fun AssignStudentsSheet(
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun SearchFailedRow(message: String, onRetry: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Gagal memuat siswa. $message",
+            fontFamily = CustomFontFamily,
+            fontSize = 13.sp,
+            color = Error,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(onClick = onRetry) {
+            Text(text = "Coba lagi", fontFamily = CustomFontFamily, color = Primary)
         }
     }
 }

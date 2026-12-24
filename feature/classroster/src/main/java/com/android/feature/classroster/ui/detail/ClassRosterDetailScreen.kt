@@ -40,6 +40,7 @@ fun ClassRosterDetailScreen(
         onOpenAssignSheet = viewModel::openAssignSheet,
         onDismissAssignSheet = viewModel::dismissAssignSheet,
         onAvailableStudentsQueryChange = viewModel::onAvailableStudentsQueryChange,
+        onRetryAvailableStudents = viewModel::retryAvailableStudents,
         onToggleAvailableStudent = viewModel::toggleAvailableStudentSelection,
         onConfirmAssign = viewModel::confirmAssign,
         onOpenMoveSheet = viewModel::openMoveSheet,
