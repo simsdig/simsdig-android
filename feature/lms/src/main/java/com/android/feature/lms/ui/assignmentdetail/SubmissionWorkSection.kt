@@ -265,7 +265,8 @@ private fun AddAttachmentSheet(
             AttachmentOption(
                 icon = Icons.Filled.Description,
                 label = "Dokumen",
-                sublabel = "${SubmissionFileType.LABEL} (maks. ${SubmissionFileType.MAX_SIZE_LABEL})",
+                sublabel = "${SubmissionFileType.LABEL}. Maks. ${SubmissionFileType.MAX_SIZE_LABEL}, " +
+                    "audio ${SubmissionFileType.MAX_AUDIO_SIZE_LABEL}.",
                 accent = Info,
                 onClick = onPickFile,
             )

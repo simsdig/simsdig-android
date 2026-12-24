@@ -570,6 +570,44 @@ class AssignmentDetailViewModelTest {
     }
 
     @Test
+    fun `a file is sent with the server's type, not the one the phone reported`() = runTest {
+        val vm = loaded()
+
+        vm.pickFile(PickedFile.Read("tugas.docx", "application/octet-stream", ByteArray(8)))
+        vm.pickFile(PickedFile.Read("nilai.csv", "text/comma-separated-values", ByteArray(8)))
+        vm.pickFile(PickedFile.Read("tugas.pdf", null, ByteArray(8)))
+        advanceUntilIdle()
+
+        assertEquals(
+            listOf(
+                "tugas.docx" to "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "nilai.csv" to "text/csv",
+                "tugas.pdf" to "application/pdf",
+            ),
+            repository.addedFiles.map { it.fileName to it.mimeType },
+        )
+    }
+
+    /** The reader stops at the general limit, so a recording between the two arrives whole. */
+    @Test
+    fun `audio has its own, lower limit`() = runTest {
+        val vm = loaded()
+        val effects = record(vm.effect)
+        val limit = SubmissionFileType.MAX_AUDIO_SIZE_BYTES.toInt()
+
+        vm.pickFile(PickedFile.Read("rekaman.m4a", "audio/mpeg", ByteArray(limit + 1)))
+        vm.pickFile(PickedFile.TooLarge("rekaman.mp3", "audio/mpeg"))
+        advanceUntilIdle()
+        assertEquals(List(2) { AssignmentDetailEffect.ShowToast("Ukuran audio melebihi 10MB.") }, effects)
+        assertTrue(repository.addedFiles.isEmpty())
+
+        vm.pickFile(PickedFile.Read("rekaman.m4a", "audio/mpeg", ByteArray(limit)))
+        vm.pickFile(PickedFile.Read("video.mp4", "video/mp4", ByteArray(limit + 1)))
+        advanceUntilIdle()
+        assertEquals(listOf("audio/mp4", "video/mp4"), repository.addedFiles.map { it.mimeType })
+    }
+
+    @Test
     fun `a link is trimmed before it is sent`() = runTest {
         val vm = loaded()
 

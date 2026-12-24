@@ -806,6 +806,9 @@ class FakeLmsRepository : LmsRepository {
     /** The answer text as the ViewModel sent it, in order — what the autosave assertions read. */
     val savedTexts = mutableListOf<String>()
 
+    /** The files as the ViewModel sent them, in order. */
+    val addedFiles = mutableListOf<UploadFile>()
+
     /** Each quiz autosave payload with the flag set that rode along with it. */
     val savedQuizAnswers = mutableListOf<Pair<Map<String, AnswerResponse>, Set<String>>>()
 
@@ -857,6 +860,7 @@ class FakeLmsRepository : LmsRepository {
 
     override suspend fun addSubmissionFile(submissionId: String, file: UploadFile): Resource<LmsAttachment> {
         calls += "addSubmissionFile"
+        addedFiles += file
         writeGate?.await()
         return addFileAnswer()
     }

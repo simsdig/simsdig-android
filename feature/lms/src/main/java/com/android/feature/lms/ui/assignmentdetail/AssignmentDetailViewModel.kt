@@ -93,18 +93,22 @@ class AssignmentDetailViewModel(
     }
 
     fun pickFile(picked: PickedFile) {
-        val normalized = SubmissionFileType.normalize(picked.mimeType ?: "application/octet-stream")
+        val type = SubmissionFileType.resolve(picked.mimeType, picked.name)
+        val isAudio = type != null && SubmissionFileType.isAudio(type)
+        val maxBytes = if (isAudio) SubmissionFileType.MAX_AUDIO_SIZE_BYTES else SubmissionFileType.MAX_SIZE_BYTES
         when {
             picked is PickedFile.Unreadable ->
                 toast("File tidak bisa dibaca. Pastikan file tersedia di perangkat, lalu coba lagi.")
 
-            !SubmissionFileType.isAllowed(normalized) ->
+            type == null ->
                 toast("Format file tidak didukung. Unggah ${SubmissionFileType.LABEL}.")
 
-            picked !is PickedFile.Read || picked.bytes.size > SubmissionFileType.MAX_SIZE_BYTES ->
-                toast("Ukuran file melebihi ${SubmissionFileType.MAX_SIZE_LABEL}.")
+            picked !is PickedFile.Read || picked.bytes.size > maxBytes -> toast(
+                if (isAudio) "Ukuran audio melebihi ${SubmissionFileType.MAX_AUDIO_SIZE_LABEL}."
+                else "Ukuran file melebihi ${SubmissionFileType.MAX_SIZE_LABEL}.",
+            )
 
-            else -> uploadAttachment(UploadFile(picked.bytes, picked.name ?: "jawaban", normalized))
+            else -> uploadAttachment(UploadFile(picked.bytes, picked.name ?: "jawaban", type))
         }
     }
 
