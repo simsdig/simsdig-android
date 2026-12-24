@@ -120,7 +120,8 @@ class FakeClassRosterRepository : ClassRosterRepository {
     var classesAnswer: () -> Resource<List<SchoolClass>> = { Resource.Success(emptyList()) }
     var academicYearsAnswer: () -> Resource<List<String>> = { Resource.Success(emptyList()) }
     var detailAnswer: () -> Resource<ClassDetail> = { Resource.Success(classDetail()) }
-    var availableStudentsAnswer: () -> Resource<List<AvailableStudent>> = { Resource.Success(emptyList()) }
+    var availableStudentsAnswer: suspend (search: String?) -> Resource<List<AvailableStudent>> =
+        { Resource.Success(emptyList()) }
     var assignAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
     var moveAnswer: () -> Resource<Int> = { Resource.Success(0) }
     var unassignAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
@@ -151,7 +152,7 @@ class FakeClassRosterRepository : ClassRosterRepository {
         flow {
             availableStudentsCalls += AvailableStudentsCall(classId, search)
             emit(Resource.Loading())
-            emit(availableStudentsAnswer())
+            emit(availableStudentsAnswer(search))
         }
 
     override fun assignStudents(classId: String, studentIds: List<String>): Flow<Resource<Unit>> = flow {

@@ -197,11 +197,11 @@ class ClassRosterDetailViewModelTest {
     }
 
     /**
-     * The server's own `search` on this route matches names only, so the sheet filters the fetched
-     * list itself. Typing must therefore cost no request at all.
+     * The server's own `search` on this route matches names only, so a NISN or NIPD is matched among
+     * the students already fetched, and at once. What is typed is sent as well: [AssignStudentsSearchTest].
      */
     @Test
-    fun `typing in the assign sheet filters in memory across name, NISN and NIPD`() = runTest {
+    fun `typing in the assign sheet filters the fetched students at once across name, NISN and NIPD`() = runTest {
         repository.availableStudentsAnswer = {
             Resource.Success(
                 listOf(
@@ -227,7 +227,11 @@ class ClassRosterDetailViewModelTest {
         assertEquals(listOf("a1", "a2"), vm.uiState.value.visibleAvailableStudents.map { it.id })
 
         advanceUntilIdle()
-        assertEquals("filtering is client-side; no keystroke may reach the network", 1, repository.availableStudentsCalls.size)
+        assertEquals(
+            "a text that was replaced before the pause is never sent, and the emptied field reads the list again",
+            listOf(null, null),
+            repository.availableStudentsCalls.map { it.search },
+        )
     }
 
     @Test

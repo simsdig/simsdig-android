@@ -5,6 +5,9 @@ import com.android.feature.classroster.domain.model.ClassDetail
 import com.android.feature.classroster.domain.model.SchoolClass
 import com.android.feature.classroster.domain.model.UnassignStudentStatus
 
+/** The server returns no more students than this per search, and has no next page. */
+const val AVAILABLE_STUDENTS_LIMIT = 50
+
 data class ClassRosterDetailUiState(
     val loading: Boolean = false,
     val refreshing: Boolean = false,
@@ -15,7 +18,11 @@ data class ClassRosterDetailUiState(
 
     val showAssignSheet: Boolean = false,
     val availableStudentsLoading: Boolean = false,
+    val availableStudentsError: String? = null,
+    /** Everybody the searches of this sheet brought in, so a NISN or NIPD can be matched among them. */
     val availableStudents: List<AvailableStudent> = emptyList(),
+    /** The last answer was full, so there may be students that are not in it. */
+    val availableStudentsCutOff: Boolean = false,
     val availableStudentsQuery: String = "",
     val selectedAvailableStudentIds: Set<String> = emptySet(),
     val assigning: Boolean = false,
@@ -48,6 +55,15 @@ data class ClassRosterDetailUiState(
                 }
             }
         }
+
+    /** The students shown are from an earlier answer, and the server is still being asked for the rest. */
+    val showSearchingMoreStudents: Boolean
+        get() = availableStudentsLoading && visibleAvailableStudents.isNotEmpty()
+
+    /** Not while loading: until then [availableStudentsCutOff] is about the text before. */
+    val showAvailableStudentsHint: Boolean
+        get() = availableStudentsCutOff && !availableStudentsLoading && availableStudentsError == null &&
+            visibleAvailableStudents.isNotEmpty()
 }
 
 sealed interface ClassRosterDetailEffect {

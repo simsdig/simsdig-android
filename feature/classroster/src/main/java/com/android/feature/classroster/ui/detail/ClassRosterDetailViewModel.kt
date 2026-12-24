@@ -3,6 +3,7 @@ package com.android.feature.classroster.ui.detail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
+import com.android.feature.classroster.domain.model.AvailableStudent
 import com.android.feature.classroster.domain.model.UnassignStudentStatus
 import com.android.feature.classroster.domain.usecase.AssignStudentsToClassUseCase
 import com.android.feature.classroster.domain.usecase.GetAvailableStudentsUseCase
@@ -66,19 +67,31 @@ class ClassRosterDetailViewModel(
 
     fun openAssignSheet() {
         _uiState.update {
-            it.copy(showAssignSheet = true, availableStudentsQuery = "", selectedAvailableStudentIds = emptySet())
+            it.copy(
+                showAssignSheet = true,
+                availableStudentsQuery = "",
+                selectedAvailableStudentIds = emptySet(),
+                // Whoever was just added to a class would be offered again.
+                availableStudents = emptyList(),
+                availableStudentsCutOff = false,
+            )
         }
-        availableStudentsJob?.cancel()
-        availableStudentsJob = viewModelScope.launch { loadAvailableStudentsNow() }
+        searchAvailableStudents()
     }
 
     fun dismissAssignSheet() {
+        availableStudentsJob?.cancel()
         _uiState.update { it.copy(showAssignSheet = false) }
     }
 
     fun onAvailableStudentsQueryChange(query: String) {
+        val searched = _uiState.value.availableStudentsQuery.trim()
         _uiState.update { it.copy(availableStudentsQuery = query) }
+        if (query.trim() == searched) return
+        searchAvailableStudents(debounceMillis = if (query.isBlank()) 0L else SEARCH_DEBOUNCE_MILLIS)
     }
+
+    fun retryAvailableStudents() = searchAvailableStudents()
 
     fun toggleAvailableStudentSelection(studentId: String) {
         _uiState.update {
@@ -97,6 +110,7 @@ class ClassRosterDetailViewModel(
                     is Resource.Loading -> _uiState.update { it.copy(assigning = true) }
 
                     is Resource.Success -> {
+                        availableStudentsJob?.cancel()
                         _uiState.update { it.copy(assigning = false, showAssignSheet = false) }
                         _effect.trySend(ClassRosterDetailEffect.ShowToast("${studentIds.size} siswa ditambahkan ke kelas"))
                         loadDetail(refresh = true)
@@ -232,25 +246,47 @@ class ClassRosterDetailViewModel(
         }
     }
 
-    private suspend fun loadAvailableStudentsNow() {
-        getAvailableStudents(classId, null).collect { result ->
-            when (result) {
-                is Resource.Loading -> _uiState.update { it.copy(availableStudentsLoading = true) }
+    /** Loading starts before the debounce, so nobody is said to be missing while the search is still to be sent. */
+    private fun searchAvailableStudents(debounceMillis: Long = 0L) {
+        val query = _uiState.value.availableStudentsQuery.trim()
+        _uiState.update { it.copy(availableStudentsLoading = true, availableStudentsError = null) }
+        availableStudentsJob?.cancel()
+        availableStudentsJob = viewModelScope.launch {
+            delay(debounceMillis)
+            getAvailableStudents(classId, query.ifEmpty { null }).collect { result ->
+                when (result) {
+                    is Resource.Success -> _uiState.update { it.withAvailableStudents(query, result.data.orEmpty()) }
 
-                is Resource.Success -> _uiState.update {
-                    it.copy(availableStudentsLoading = false, availableStudents = result.data.orEmpty())
+                    is Resource.Error -> {
+                        val message = result.message ?: "Gagal memuat siswa tersedia"
+                        _uiState.update { it.copy(availableStudentsLoading = false, availableStudentsError = message) }
+                        _effect.trySend(ClassRosterDetailEffect.ShowToast(message))
+                    }
+
+                    else -> Unit
                 }
-
-                is Resource.Error -> {
-                    _uiState.update { it.copy(availableStudentsLoading = false) }
-                    _effect.trySend(
-                        ClassRosterDetailEffect.ShowToast(result.message ?: "Gagal memuat siswa tersedia")
-                    )
-                }
-
-                else -> Unit
             }
         }
+    }
+
+    /**
+     * Without a search text the list is the server's first students again, and whoever is ticked. A complete answer
+     * has everybody of that name who is still without a class, so anybody else of that name was added elsewhere.
+     */
+    private fun ClassRosterDetailUiState.withAvailableStudents(
+        query: String,
+        answer: List<AvailableStudent>,
+    ): ClassRosterDetailUiState {
+        val cutOff = answer.size >= AVAILABLE_STUDENTS_LIMIT
+        val kept = availableStudents.filter {
+            it.id in selectedAvailableStudentIds ||
+                query.isNotEmpty() && (cutOff || !it.name.contains(query, ignoreCase = true))
+        }
+        return copy(
+            availableStudentsLoading = false,
+            availableStudents = (answer + kept).distinctBy { it.id }.sortedBy { it.name.lowercase() },
+            availableStudentsCutOff = cutOff,
+        )
     }
 
     private suspend fun loadMoveTargetsNow() {
