@@ -7,7 +7,9 @@ import com.android.feature.roombooking.bookingListResponse
 import com.android.feature.roombooking.data.remote.RoomBookingApiService
 import com.android.feature.roombooking.data.remote.dto.BookingActionRequest
 import com.android.feature.roombooking.data.remote.dto.BookingActionResponse
+import com.android.feature.roombooking.data.remote.dto.BookingDto
 import com.android.feature.roombooking.data.remote.dto.BookingListResponse
+import com.android.feature.roombooking.data.remote.dto.BookingUserRefDto
 import com.android.feature.roombooking.data.remote.dto.CreateBookingRequest
 import com.android.feature.roombooking.data.remote.dto.FacilityMetaDto
 import com.android.feature.roombooking.data.remote.dto.RoomListResponse
@@ -53,7 +55,10 @@ class RoomBookingRepositoryImplTest {
     private val api = mockk<RoomBookingApiService>()
 
     /** Typed as the interface so the `forceRefresh = false` default is the one under test. */
-    private val repository: RoomBookingRepository = RoomBookingRepositoryImpl(api)
+    private val repository: RoomBookingRepository = RoomBookingRepositoryImpl(api, currentUserId = { userId })
+
+    /** The signed-in account, which is also who [bookingDto] says asked. */
+    private var userId: String? = "user-1"
 
     private val systemZone: TimeZone = TimeZone.getDefault()
 
@@ -81,26 +86,25 @@ class RoomBookingRepositoryImplTest {
 
     @Test
     fun `my bookings are asked for mine only, newest first`() = runTest {
-        coEvery { api.getMyBookings(any(), any(), any(), any()) } returns
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } returns
             Response.success(bookingListResponse(bookingDto()))
 
         repository.getMyBookings()
 
         coVerify(exactly = 1) {
-            api.getMyBookings(mine = true, limit = 100, sortBy = "createdAt", sortOrder = "desc")
+            api.getMyBookings(mine = true, page = 1, limit = 1000, sortBy = "createdAt", sortOrder = "desc")
         }
     }
 
     /**
-     * Neither read sends a `page`, so both are page one forever — AND-84's shape. `FacilityMetaDto`
-     * is parsed and then never read, so nothing in the app can even notice there were more than a
-     * hundred. Pinned as it stands: this ticket adds no behaviour, and a call site that starts
-     * passing values explicitly should have to change this line first.
+     * The rooms read sends no `page`, so it is page one forever — AND-84's shape — and nothing notices
+     * there were more than a hundred. Pinned as it stands. The bookings read does page: other people's
+     * rows share its list, so the reader's own can sit behind a full first page.
      */
     @Test
-    fun `neither read carries a page parameter at all`() {
+    fun `the bookings read carries a page parameter, the rooms read none`() {
         assertEquals(listOf("bookable", "limit", "sortBy", "sortOrder"), queryNames("getRooms"))
-        assertEquals(listOf("mine", "limit", "sortBy", "sortOrder"), queryNames("getMyBookings"))
+        assertEquals(listOf("mine", "page", "limit", "sortBy", "sortOrder"), queryNames("getMyBookings"))
     }
 
     @Test
@@ -117,6 +121,95 @@ class RoomBookingRepositoryImplTest {
 
         assertEquals(listOf("room-1", "room-2"), rooms.map { it.id })
         coVerify(exactly = 1) { api.getRooms(any(), any(), any(), any()) }
+    }
+
+    // ---------- whose bookings ----------
+
+    /**
+     * Core honours `mine` for `manage:facility` alone. Anybody else also gets every approved booking,
+     * with who asked and why blanked out, and every booking of a room they are in charge of, in full.
+     */
+    @Test
+    fun `only the reader's own bookings are listed, in the order the server gave`() = runTest {
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } returns Response.success(
+            bookingListResponse(
+                bookingDto(id = "redacted", status = "APPROVED", purpose = null, requestedBy = null),
+                bookingDto(id = "own-approved", status = "APPROVED"),
+                bookingDto(id = "in-charge", requestedBy = other),
+                bookingDto(id = "own-rejected", status = "REJECTED"),
+                bookingDto(id = "no-id", requestedBy = BookingUserRefDto(name = "Tanpa Id")),
+                bookingDto(id = "own-pending"),
+            ),
+        )
+
+        assertEquals(
+            listOf("own-approved", "own-rejected", "own-pending"),
+            repository.getMyBookings().success().map { it.id },
+        )
+    }
+
+    @Test
+    fun `a list holding nothing of the reader is empty, not somebody else's`() = runTest {
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } returns
+            Response.success(bookingListResponse(bookingDto(requestedBy = other), bookingDto(id = "b", requestedBy = null)))
+
+        assertEquals(emptyList<String>(), repository.getMyBookings().success().map { it.id })
+    }
+
+    @Test
+    fun `an own booking behind a page of other people's is still found`() = runTest {
+        pages(
+            listOf(bookingDto(id = "theirs-1", requestedBy = null), bookingDto(id = "theirs-2", requestedBy = other)),
+            listOf(bookingDto(id = "own-old")),
+        )
+
+        assertEquals(listOf("own-old"), repository.getMyBookings().success().map { it.id })
+        coVerify(exactly = 1) { api.getMyBookings(true, 1, any(), any(), any()) }
+        coVerify(exactly = 1) { api.getMyBookings(true, 2, any(), any(), any()) }
+        coVerify(exactly = 2) { api.getMyBookings(any(), any(), any(), any(), any()) }
+    }
+
+    /** A booking made between two pages pushes the last row of the first one onto the second. */
+    @Test
+    fun `a booking that arrives on two pages is listed once`() = runTest {
+        pages(listOf(bookingDto(id = "own-1"), bookingDto(id = "own-2")), listOf(bookingDto(id = "own-2")))
+
+        assertEquals(listOf("own-1", "own-2"), repository.getMyBookings().success().map { it.id })
+    }
+
+    @Test
+    fun `a page with nothing on it ends the read, whatever the total says`() = runTest {
+        pages(listOf(bookingDto(id = "own-1")), emptyList(), total = 5)
+
+        assertEquals(listOf("own-1"), repository.getMyBookings().success().map { it.id })
+        coVerify(exactly = 2) { api.getMyBookings(any(), any(), any(), any(), any()) }
+    }
+
+    /** Half a list would hide bookings without a word, and the cache would keep hiding them. */
+    @Test
+    fun `a later page that fails is an error and is not cached`() = runTest {
+        pages(listOf(bookingDto(id = "own-1")), listOf(bookingDto(id = "own-2")))
+        coEvery { api.getMyBookings(any(), 2, any(), any(), any()) } returns errorResponse(500, "<html>gateway</html>")
+
+        assertEquals("Terjadi kesalahan: 500", repository.getMyBookings().error().message)
+
+        pages(listOf(bookingDto(id = "own-1")), listOf(bookingDto(id = "own-2")))
+        assertEquals(listOf("own-1", "own-2"), repository.getMyBookings().success().map { it.id })
+    }
+
+    @Test
+    fun `without a known account the read is an error, not an empty list`() = runTest {
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } returns
+            Response.success(bookingListResponse(bookingDto()))
+        userId = null
+
+        assertEquals(
+            "Gagal memuat data pengguna, peminjaman tidak dapat ditampilkan",
+            repository.getMyBookings().error().message,
+        )
+
+        userId = "user-1"
+        assertEquals(listOf("booking-1"), repository.getMyBookings().success().map { it.id })
     }
 
     // ---------- the caches ----------
@@ -144,15 +237,15 @@ class RoomBookingRepositoryImplTest {
 
     @Test
     fun `the bookings list caches and refreshes the same way`() = runTest {
-        coEvery { api.getMyBookings(any(), any(), any(), any()) } returns
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } returns
             Response.success(bookingListResponse(bookingDto()))
 
         repository.getMyBookings()
         repository.getMyBookings()
-        coVerify(exactly = 1) { api.getMyBookings(any(), any(), any(), any()) }
+        coVerify(exactly = 1) { api.getMyBookings(any(), any(), any(), any(), any()) }
 
         repository.getMyBookings(forceRefresh = true)
-        coVerify(exactly = 2) { api.getMyBookings(any(), any(), any(), any()) }
+        coVerify(exactly = 2) { api.getMyBookings(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -178,7 +271,7 @@ class RoomBookingRepositoryImplTest {
         repository.createBooking("room-1", "Rapat OSIS", listOf(slot()))
 
         repository.getMyBookings()
-        coVerify(exactly = 2) { api.getMyBookings(any(), any(), any(), any()) }
+        coVerify(exactly = 2) { api.getMyBookings(any(), any(), any(), any(), any()) }
 
         repository.getBookableRooms()
         coVerify(exactly = 1) { api.getRooms(any(), any(), any(), any()) }
@@ -193,7 +286,7 @@ class RoomBookingRepositoryImplTest {
         repository.cancelBooking("booking-1")
 
         repository.getMyBookings()
-        coVerify(exactly = 2) { api.getMyBookings(any(), any(), any(), any()) }
+        coVerify(exactly = 2) { api.getMyBookings(any(), any(), any(), any(), any()) }
 
         repository.getBookableRooms()
         coVerify(exactly = 1) { api.getRooms(any(), any(), any(), any()) }
@@ -263,7 +356,7 @@ class RoomBookingRepositoryImplTest {
 
     @Test
     fun `a refused bookings read says the same`() = runTest {
-        coEvery { api.getMyBookings(any(), any(), any(), any()) } returns errorResponse(
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } returns errorResponse(
             code = 403,
             body = envelope("_root" to ("E-100011" to "Akses ditolak")),
         )
@@ -279,7 +372,7 @@ class RoomBookingRepositoryImplTest {
         coEvery { api.getRooms(any(), any(), any(), any()) } returns Response.success<RoomListResponse>(null)
         assertEquals("Data tidak ditemukan", repository.getBookableRooms().error().message)
 
-        coEvery { api.getMyBookings(any(), any(), any(), any()) } returns Response.success<BookingListResponse>(null)
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } returns Response.success<BookingListResponse>(null)
         assertEquals("Data tidak ditemukan", repository.getMyBookings().error().message)
     }
 
@@ -289,7 +382,7 @@ class RoomBookingRepositoryImplTest {
             Response.success(roomListResponse(success = false, message = "Gagal memuat ruangan"))
         assertEquals("Gagal memuat ruangan", repository.getBookableRooms().error().message)
 
-        coEvery { api.getMyBookings(any(), any(), any(), any()) } returns
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } returns
             Response.success(bookingListResponse(success = false, message = null))
         assertEquals("Terjadi kesalahan tidak terduga", repository.getMyBookings().error().message)
     }
@@ -300,7 +393,7 @@ class RoomBookingRepositoryImplTest {
             HttpException(errorResponse<Unit>(503, "unavailable"))
         assertEquals("Terjadi kesalahan server", repository.getBookableRooms().error().message)
 
-        coEvery { api.getMyBookings(any(), any(), any(), any()) } throws IllegalStateException("gson blew up")
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } throws IllegalStateException("gson blew up")
         assertEquals("gson blew up", repository.getMyBookings().error().message)
 
         coEvery { api.getRooms(any(), any(), any(), any()) } throws NullPointerException()
@@ -309,15 +402,15 @@ class RoomBookingRepositoryImplTest {
 
     @Test
     fun `the bookings read reports the very same failures the rooms read does`() = runTest {
-        coEvery { api.getMyBookings(any(), any(), any(), any()) } throws IOException("unreachable")
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } throws IOException("unreachable")
         assertEquals("Masalah koneksi internet", repository.getMyBookings().error().message)
-        coVerify(exactly = 3) { api.getMyBookings(any(), any(), any(), any()) }
+        coVerify(exactly = 3) { api.getMyBookings(any(), any(), any(), any(), any()) }
 
-        coEvery { api.getMyBookings(any(), any(), any(), any()) } throws
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } throws
             HttpException(errorResponse<Unit>(503, "unavailable"))
         assertEquals("Terjadi kesalahan server", repository.getMyBookings().error().message)
 
-        coEvery { api.getMyBookings(any(), any(), any(), any()) } throws NullPointerException()
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } throws NullPointerException()
         assertEquals("Terjadi kesalahan tidak terduga", repository.getMyBookings().error().message)
     }
 
@@ -617,9 +710,19 @@ class RoomBookingRepositoryImplTest {
 
     // ---------- helpers ----------
 
+    private val other = BookingUserRefDto(id = "user-2", name = "Pemohon Lain")
+
+    private fun pages(vararg pages: List<BookingDto>, total: Int = pages.sumOf { it.size }) {
+        pages.forEachIndexed { index, rows ->
+            coEvery { api.getMyBookings(any(), index + 1, any(), any(), any()) } returns Response.success(
+                bookingListResponse(*rows.toTypedArray(), meta = FacilityMetaDto(page = index + 1, total = total)),
+            )
+        }
+    }
+
     private suspend fun primeBothCaches() {
         coEvery { api.getRooms(any(), any(), any(), any()) } returns Response.success(roomListResponse(roomDto()))
-        coEvery { api.getMyBookings(any(), any(), any(), any()) } returns
+        coEvery { api.getMyBookings(any(), any(), any(), any(), any()) } returns
             Response.success(bookingListResponse(bookingDto()))
         repository.getBookableRooms()
         repository.getMyBookings()

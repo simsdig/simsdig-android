@@ -5,6 +5,7 @@ import com.android.core.common.cache.SessionScopedValue
 import com.android.feature.roombooking.data.mapper.RoomMappers
 import com.android.feature.roombooking.data.remote.RoomBookingApiService
 import com.android.feature.roombooking.data.remote.dto.BookingActionRequest
+import com.android.feature.roombooking.data.remote.dto.BookingDto
 import com.android.feature.roombooking.data.remote.dto.CreateBookingRequest
 import com.android.feature.roombooking.domain.model.BookingSlot
 import com.android.feature.roombooking.domain.model.Room
@@ -15,6 +16,7 @@ import java.io.IOException
 
 class RoomBookingRepositoryImpl(
     private val apiService: RoomBookingApiService,
+    private val currentUserId: suspend () -> String?,
 ) : RoomBookingRepository {
 
     // Writes (create/cancel) invalidate the bookings cache.
@@ -53,17 +55,29 @@ class RoomBookingRepositoryImpl(
             bookingsCache.get()?.let { return Resource.Success(it) }
         }
         return try {
-            val response = retryWithBackoff { apiService.getMyBookings() }
-            if (!response.isSuccessful) {
-                return Resource.Error(
-                    RoomBookingErrors.httpErrorWithDetail(response.code(), response.errorBody()?.string())
-                )
-            }
-            val body = response.body() ?: return Resource.Error(RoomBookingErrors.EMPTY_RESPONSE)
-            if (body.success != true) {
-                return Resource.Error(body.message ?: RoomBookingErrors.UNEXPECTED_ERROR)
-            }
-            val bookings = RoomMappers.toBookingList(body)
+            val userId = currentUserId() ?: return Resource.Error(RoomBookingErrors.USER_UNKNOWN)
+            // Other people's rows are mixed in, so an own booking can sit on any page.
+            val rows = mutableListOf<BookingDto>()
+            var page = 1
+            do {
+                val response = retryWithBackoff { apiService.getMyBookings(page = page) }
+                if (!response.isSuccessful) {
+                    return Resource.Error(
+                        RoomBookingErrors.httpErrorWithDetail(response.code(), response.errorBody()?.string())
+                    )
+                }
+                val body = response.body() ?: return Resource.Error(RoomBookingErrors.EMPTY_RESPONSE)
+                if (body.success != true) {
+                    return Resource.Error(body.message ?: RoomBookingErrors.UNEXPECTED_ERROR)
+                }
+                val pageRows = body.result.orEmpty()
+                rows += pageRows
+                page++
+            } while (pageRows.isNotEmpty() && rows.size < (body.meta?.total ?: 0))
+            val bookings = rows
+                .filter { it.requestedBy?.id == userId }
+                .distinctBy { it.id }
+                .mapNotNull(RoomMappers::toBooking)
             bookingsCache.put(bookings)
             Resource.Success(bookings)
         } catch (e: IOException) {
