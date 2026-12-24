@@ -58,6 +58,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -767,7 +768,7 @@ class FakeLmsRepository : LmsRepository {
     var materialDetailAnswer: () -> Resource<MaterialDetail> = { Resource.Success(materialDetail()) }
     var markCompleteAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
     var assignmentDetailAnswer: () -> Resource<AssignmentDetail> = { Resource.Success(assignmentDetail()) }
-    var reorderAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
+    var reorderAnswer: (List<ReorderClassworkEntry>) -> Resource<Unit> = { Resource.Success(Unit) }
 
     var locationReportAnswer: () -> Resource<Unit> = { Resource.Success(Unit) }
 
@@ -809,6 +810,9 @@ class FakeLmsRepository : LmsRepository {
     /** The files as the ViewModel sent them, in order. */
     val addedFiles = mutableListOf<UploadFile>()
 
+    /** What each save of the classwork order sent, in order. */
+    val reorders = mutableListOf<List<ReorderClassworkEntry>>()
+
     /** Each quiz autosave payload with the flag set that rode along with it. */
     val savedQuizAnswers = mutableListOf<Pair<Map<String, AnswerResponse>, Set<String>>>()
 
@@ -830,8 +834,10 @@ class FakeLmsRepository : LmsRepository {
     override fun getCourseTopics(courseId: String): Flow<Resource<List<Topic>>> =
         stream("getCourseTopics", topicsAnswer)
 
-    override fun reorderClasswork(courseId: String, items: List<ReorderClassworkEntry>): Flow<Resource<Unit>> =
-        stream("reorderClasswork", reorderAnswer)
+    override fun reorderClasswork(courseId: String, items: List<ReorderClassworkEntry>): Flow<Resource<Unit>> = flow {
+        reorders += items
+        emitAll(stream("reorderClasswork") { reorderAnswer(items) })
+    }
 
     override fun getMaterialDetail(courseId: String, materialId: String): Flow<Resource<MaterialDetail>> =
         stream("getMaterialDetail", materialDetailAnswer)

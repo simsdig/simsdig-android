@@ -43,10 +43,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +71,7 @@ import com.android.feature.lms.ui.components.LmsColors
 import com.android.feature.lms.ui.components.formatDate
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private fun MaterialType.rowIcon(): ImageVector = when (this) {
@@ -172,13 +173,14 @@ internal fun ClassworkSectionCard(
     }
 }
 
-private val SettleAnimationSpec = tween<Float>(220)
+private const val SETTLE_MILLIS = 220
+private val SettleAnimationSpec = tween<Float>(SETTLE_MILLIS)
 private val DragLiftAnimationSpec = tween<Float>(120)
 
 /**
  * Long-press drag-to-reorder for a plain `Column` (no `animateItem()` there, so displaced items
- * reflow with a hand-rolled FLIP animation). [onReorder] fires once per completed drag; the caller
- * persists it and reverts on failure. The edge callbacks end the drag session and hand the item to
+ * reflow with a hand-rolled FLIP animation). [onReorder] fires once per drag that changed the order; the
+ * caller persists it and reverts on failure. The edge callbacks end the drag session and hand the item to
  * a different column.
  */
 @Composable
@@ -191,32 +193,40 @@ internal fun <T : Any> DragReorderColumn(
     onDragPastBottomEdge: ((T) -> Unit)? = null,
     itemContent: @Composable (item: T, index: Int, scope: DragScope) -> Unit,
 ) {
-    var order by remember(items.map(keySelector)) { mutableStateOf(items) }
-    LaunchedEffect(items) {
-        // Re-seed only when the item set changes, so an in-flight drag is not stomped.
-        if (items.map(keySelector).toSet() != order.map(keySelector).toSet()) order = items
+    val state = remember { DragReorderState(items, keySelector) }
+    // In composition, as rememberUpdatedState does it, so a new list is on screen in the same frame.
+    state.sync(items)
+    val currentOnReorder by rememberUpdatedState(onReorder)
+    val currentOnPastTop by rememberUpdatedState(onDragPastTopEdge)
+    val currentOnPastBottom by rememberUpdatedState(onDragPastBottomEdge)
+    LaunchedEffect(state.draggedKey) {
+        if (state.draggedKey != null) return@LaunchedEffect
+        delay(SETTLE_MILLIS.toLong())
+        state.settle()
     }
 
-    val itemHeights = remember { mutableStateMapOf<Any, Int>() }
-    var draggedKey by remember { mutableStateOf<Any?>(null) }
-    val liveDragOffset = remember { mutableFloatStateOf(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
 
     Column(modifier = modifier) {
-        order.forEachIndexed { index, item ->
+        state.order.forEachIndexed { index, item ->
             val itemKey = keySelector(item)
-            val isDragged = itemKey == draggedKey
+            val isDragged = itemKey == state.draggedKey
             // Keyed by item, not index: otherwise the first swap rebinds the slot and cancels the running drag gesture.
             key(itemKey) {
                 val settleOffset = remember { Animatable(0f) }
                 var lastPositionY by remember { mutableFloatStateOf(Float.NaN) }
-                // Stops a past-edge hand-off firing twice: a stray onDrag can land before this item leaves `order`.
-                var edgeHandled by remember { mutableStateOf(false) }
+
+                fun settleFrom(released: Float) {
+                    scope.launch {
+                        settleOffset.snapTo(released)
+                        settleOffset.animateTo(0f, SettleAnimationSpec)
+                    }
+                }
 
                 val rootModifier = Modifier
                     .onGloballyPositioned { coords ->
-                        itemHeights[itemKey] = coords.size.height
+                        state.measured(itemKey, coords.size.height)
                         val newY = coords.positionInParent().y
                         if (!isDragged && !lastPositionY.isNaN() && lastPositionY != newY) {
                             val jump = lastPositionY - newY
@@ -229,70 +239,42 @@ internal fun <T : Any> DragReorderColumn(
                     }
                     .zIndex(if (isDragged) 1f else 0f)
                     .graphicsLayer {
-                        translationY = if (isDragged) liveDragOffset.floatValue else settleOffset.value
+                        translationY = if (isDragged) state.dragOffset else settleOffset.value
                     }
 
+                // Runs from the row's first touch until the row is gone, so it may only use what stays current:
+                // [state] and the callbacks above.
                 val dragHandleModifier = Modifier.pointerInput(itemKey) {
                     detectDragGesturesAfterLongPress(
                         onDragStart = {
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                            draggedKey = itemKey
-                            liveDragOffset.floatValue = 0f
-                            edgeHandled = false
+                            state.start(itemKey)
                         },
                         onDragEnd = {
-                            // Handed off already: onReorder(order) would re-persist the stale pre-move order.
-                            if (edgeHandled) return@detectDragGesturesAfterLongPress
-                            val released = liveDragOffset.floatValue
-                            draggedKey = null
-                            onReorder(order)
-                            scope.launch {
-                                settleOffset.snapTo(released)
-                                settleOffset.animateTo(0f, SettleAnimationSpec)
-                            }
+                            // Handed off already.
+                            if (state.draggedKey != itemKey) return@detectDragGesturesAfterLongPress
+                            val released = state.dragOffset
+                            state.drop(itemKey)?.let { currentOnReorder(it) }
+                            settleFrom(released)
                         },
                         onDragCancel = {
-                            if (edgeHandled) return@detectDragGesturesAfterLongPress
-                            val released = liveDragOffset.floatValue
-                            draggedKey = null
-                            scope.launch {
-                                settleOffset.snapTo(released)
-                                settleOffset.animateTo(0f, SettleAnimationSpec)
-                            }
+                            if (state.draggedKey != itemKey) return@detectDragGesturesAfterLongPress
+                            val released = state.dragOffset
+                            state.cancel(itemKey)
+                            settleFrom(released)
                         },
                         onDrag = { change, dragAmount ->
                             change.consume()
-                            if (edgeHandled) return@detectDragGesturesAfterLongPress
-                            liveDragOffset.floatValue += dragAmount.y
-                            val currentIndex = order.indexOfFirst { keySelector(it) == itemKey }
-                            val ownHeight = itemHeights[itemKey] ?: return@detectDragGesturesAfterLongPress
-                            if (liveDragOffset.floatValue > ownHeight / 2f) {
-                                if (currentIndex < order.lastIndex) {
-                                    val nextKey = keySelector(order[currentIndex + 1])
-                                    val nextHeight = itemHeights[nextKey] ?: ownHeight
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    order = order.toMutableList().also { it.add(currentIndex + 1, it.removeAt(currentIndex)) }
-                                    liveDragOffset.floatValue -= nextHeight
-                                } else if (onDragPastBottomEdge != null) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    edgeHandled = true
-                                    draggedKey = null
-                                    onDragPastBottomEdge(item)
-                                }
-                            } else if (liveDragOffset.floatValue < -ownHeight / 2f) {
-                                if (currentIndex > 0) {
-                                    val prevKey = keySelector(order[currentIndex - 1])
-                                    val prevHeight = itemHeights[prevKey] ?: ownHeight
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    order = order.toMutableList().also { it.add(currentIndex - 1, it.removeAt(currentIndex)) }
-                                    liveDragOffset.floatValue += prevHeight
-                                } else if (onDragPastTopEdge != null) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    edgeHandled = true
-                                    draggedKey = null
-                                    onDragPastTopEdge(item)
-                                }
+                            val step = state.drag(itemKey, dragAmount.y)
+                            val takeOver = when (step) {
+                                DragStep.PAST_TOP -> currentOnPastTop
+                                DragStep.PAST_BOTTOM -> currentOnPastBottom
+                                else -> null
                             }
+                            if (step == DragStep.SWAPPED || takeOver != null) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            }
+                            if (takeOver != null) state.handOff(itemKey)?.let(takeOver)
                         },
                     )
                 }
@@ -379,9 +361,9 @@ internal fun ClassworkSectionList(
     isTeacher: Boolean = false,
     canReorderItems: Boolean = false,
     canReorderSections: Boolean = false,
-    onReorderItems: (ClassworkSection, List<ClassworkItem>) -> Unit = { _, _ -> },
-    onReorderSections: (List<ClassworkSection>) -> Unit = {},
-    onMoveItemToSection: (ClassworkItem, ClassworkSection, ClassworkSection, Boolean) -> Unit = { _, _, _, _ -> },
+    onReorderItems: (sectionId: String, itemIds: List<String>) -> Unit = { _, _ -> },
+    onReorderSections: (sectionIds: List<String>) -> Unit = {},
+    onMoveItemToSection: (itemId: String, toSectionId: String, toFront: Boolean) -> Unit = { _, _, _ -> },
     onRequestMoveToTopic: (ClassworkItem, ClassworkSection) -> Unit = { _, _ -> },
 ) {
     val untopiced = sections.firstOrNull { it.id == "untopiced" }
@@ -394,10 +376,6 @@ internal fun ClassworkSectionList(
         return orderedSections.getOrNull(at - 1) to orderedSections.getOrNull(at + 1)
     }
 
-    fun moveItem(item: ClassworkItem, from: ClassworkSection, to: ClassworkSection, toFront: Boolean) {
-        onMoveItemToSection(item, from, to, toFront)
-    }
-
     Column(modifier = modifier.fillMaxWidth()) {
         untopiced?.let { section ->
             val (_, next) = neighborsOf(section)
@@ -408,8 +386,8 @@ internal fun ClassworkSectionList(
                 onOpenQuiz = onOpenQuiz,
                 isTeacher = isTeacher,
                 canReorder = canReorderItems,
-                onReorder = { newOrder -> onReorderItems(section, newOrder) },
-                onMoveItemDown = next?.let { n -> { item: ClassworkItem -> moveItem(item, section, n, toFront = true) } },
+                onReorder = { newOrder -> onReorderItems(section.id, newOrder.map { it.id }) },
+                onMoveItemDown = next?.let { n -> { item: ClassworkItem -> onMoveItemToSection(item.id, n.id, true) } },
                 onRequestMove = { item -> onRequestMoveToTopic(item, section) },
             )
             if (topicSections.isNotEmpty()) Spacer(Modifier.height(16.dp))
@@ -419,7 +397,7 @@ internal fun ClassworkSectionList(
             DragReorderColumn(
                 items = topicSections,
                 keySelector = { it.id },
-                onReorder = onReorderSections,
+                onReorder = { newOrder -> onReorderSections(newOrder.map { it.id }) },
             ) { section, index, drag ->
                 if (index > 0) Spacer(Modifier.height(16.dp))
                 val elevation by animateDpAsState(if (drag.isDragged) 8.dp else 0.dp, label = "sectionElevation")
@@ -441,7 +419,7 @@ internal fun ClassworkSectionList(
                         onOpenQuiz = onOpenQuiz,
                         isTeacher = isTeacher,
                         canReorder = canReorderItems,
-                        onReorder = { newOrder -> onReorderItems(section, newOrder) },
+                        onReorder = { newOrder -> onReorderItems(section.id, newOrder.map { it.id }) },
                         sectionDragHandle = {
                             Box(
                                 modifier = Modifier.size(44.dp).then(drag.dragHandleModifier),
@@ -455,8 +433,8 @@ internal fun ClassworkSectionList(
                                 )
                             }
                         },
-                        onMoveItemUp = prev?.let { p -> { item: ClassworkItem -> moveItem(item, section, p, toFront = false) } },
-                        onMoveItemDown = next?.let { n -> { item: ClassworkItem -> moveItem(item, section, n, toFront = true) } },
+                        onMoveItemUp = prev?.let { p -> { item: ClassworkItem -> onMoveItemToSection(item.id, p.id, false) } },
+                        onMoveItemDown = next?.let { n -> { item: ClassworkItem -> onMoveItemToSection(item.id, n.id, true) } },
                         onRequestMove = { item -> onRequestMoveToTopic(item, section) },
                     )
                 }
@@ -472,9 +450,9 @@ internal fun ClassworkSectionList(
                     onOpenQuiz = onOpenQuiz,
                     isTeacher = isTeacher,
                     canReorder = canReorderItems,
-                    onMoveItemUp = prev?.let { p -> { item: ClassworkItem -> moveItem(item, section, p, toFront = false) } },
-                    onMoveItemDown = next?.let { n -> { item: ClassworkItem -> moveItem(item, section, n, toFront = true) } },
-                    onReorder = { newOrder -> onReorderItems(section, newOrder) },
+                    onMoveItemUp = prev?.let { p -> { item: ClassworkItem -> onMoveItemToSection(item.id, p.id, false) } },
+                    onMoveItemDown = next?.let { n -> { item: ClassworkItem -> onMoveItemToSection(item.id, n.id, true) } },
+                    onReorder = { newOrder -> onReorderItems(section.id, newOrder.map { it.id }) },
                     onRequestMove = { item -> onRequestMoveToTopic(item, section) },
                 )
             }

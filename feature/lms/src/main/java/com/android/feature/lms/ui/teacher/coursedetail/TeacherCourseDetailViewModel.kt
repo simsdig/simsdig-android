@@ -3,8 +3,6 @@ package com.android.feature.lms.ui.teacher.coursedetail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.android.core.common.Resource
-import com.android.feature.lms.domain.model.ClassworkKind
-import com.android.feature.lms.domain.model.ReorderClassworkEntry
 import com.android.feature.lms.domain.model.ReportKind
 import com.android.feature.lms.domain.usecase.ExportCourseReportUseCase
 import com.android.feature.lms.domain.usecase.GetCourseAssignmentsUseCase
@@ -18,12 +16,16 @@ import com.android.feature.lms.domain.usecase.GetTeacherCourseDetailUseCase
 import com.android.feature.lms.domain.usecase.ReorderClassworkUseCase
 import com.android.feature.lms.ui.coursedetail.ClassworkItem
 import com.android.feature.lms.ui.coursedetail.ClassworkSection
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class TeacherCourseDetailViewModel(
     private val getCourseDetailUseCase: GetTeacherCourseDetailUseCase,
@@ -41,10 +43,17 @@ class TeacherCourseDetailViewModel(
     private val _uiState = MutableStateFlow(TeacherCourseDetailUiState())
     val uiState = _uiState.asStateFlow()
 
-    private val _effect = Channel<TeacherCourseDetailEffect>()
+    // Buffered: a save can fail while the settings screen covers this one.
+    private val _effect = Channel<TeacherCourseDetailEffect>(Channel.BUFFERED)
     val effect = _effect.receiveAsFlow()
 
     private var courseId: String = ""
+
+    private var isSavingOrder = false
+    private var reloadAfterSave = false
+
+    // Counts the changes of the order and the ends of saving, which is when a list read earlier is out of date.
+    private var orderVersion = 0
 
     fun load(courseId: String) {
         if (this.courseId == courseId && _uiState.value.course != null) return
@@ -80,12 +89,7 @@ class TeacherCourseDetailViewModel(
         when (_uiState.value.selectedTab) {
             TeacherCourseTab.SUMMARY -> loadHeader()
             TeacherCourseTab.MEMBERS -> loadMembers()
-            TeacherCourseTab.MATERIALS -> {
-                loadTopics()
-                loadMaterials()
-                loadAssignments()
-                loadQuizzes()
-            }
+            TeacherCourseTab.MATERIALS -> loadClassworkLists()
             TeacherCourseTab.GRADES -> {
                 loadGradebook()
                 loadProgress()
@@ -120,157 +124,89 @@ class TeacherCourseDetailViewModel(
         }
     }
 
-    // Optimistic; reverts to the pre-drag snapshot on failure (the server returns no rows to reconcile).
-    fun reorderSection(section: ClassworkSection, newOrder: List<ClassworkItem>) {
-        val previousMaterials = _uiState.value.materials
-        val previousAssignments = _uiState.value.assignments
-        val previousQuizzes = _uiState.value.quizzes
-        val topicId = section.id.takeIf { it != "untopiced" }
-        val orderById = newOrder.withIndex().associate { (index, item) -> item.id to index }
-
-        _uiState.update { state ->
-            state.copy(
-                materials = state.materials.copy(
-                    data = state.materials.data?.map { material ->
-                        orderById["m-${material.id}"]?.let { material.copy(order = it, topicId = topicId) } ?: material
-                    },
-                ),
-                assignments = state.assignments.copy(
-                    data = state.assignments.data?.map { assignment ->
-                        orderById["a-${assignment.id}"]?.let { assignment.copy(order = it, topicId = topicId) } ?: assignment
-                    },
-                ),
-                quizzes = state.quizzes.copy(
-                    data = state.quizzes.data?.map { quiz ->
-                        orderById["q-${quiz.id}"]?.let { quiz.copy(order = it, topicId = topicId) } ?: quiz
-                    },
-                ),
-            )
-        }
-
-        val payload = newOrder.withIndex().map { (index, item) -> item.toReorderEntry(index, topicId) }
-
-        viewModelScope.launch {
-            reorderClassworkUseCase(courseId, payload).collect { resource ->
-                if (resource is Resource.Error) {
-                    _uiState.update {
-                        it.copy(
-                            materials = previousMaterials,
-                            assignments = previousAssignments,
-                            quizzes = previousQuizzes,
-                        )
-                    }
-                    _effect.trySend(TeacherCourseDetailEffect.ShowToast(resource.message ?: "Gagal menyimpan urutan"))
-                }
-            }
-        }
+    fun reorderSection(sectionId: String, itemIds: List<String>) = changeOrder { order ->
+        val topicId = topicIdOf(sectionId)
+        val current = order.itemsIn(topicId)
+        order.withItems(topicId, itemIds.filter { it in current } + current.filterNot { it in itemIds })
     }
 
-    // One atomic update and payload for both sections: two [reorderSection] calls could revert only half
-    // of a move on error.
-    fun moveClasswork(item: ClassworkItem, from: ClassworkSection, to: ClassworkSection, toFront: Boolean) {
-        val previousMaterials = _uiState.value.materials
-        val previousAssignments = _uiState.value.assignments
-        val previousQuizzes = _uiState.value.quizzes
-
-        val remaining = from.items.filterNot { it.id == item.id }
-        val target = if (toFront) listOf(item) + to.items else to.items + item
-        val fromTopicId = from.id.takeIf { it != "untopiced" }
-        val toTopicId = to.id.takeIf { it != "untopiced" }
-
-        val placement = buildMap {
-            remaining.withIndex().forEach { (index, entry) -> put(entry.id, index to fromTopicId) }
-            target.withIndex().forEach { (index, entry) -> put(entry.id, index to toTopicId) }
-        }
-
-        _uiState.update { state ->
-            state.copy(
-                materials = state.materials.copy(
-                    data = state.materials.data?.map { material ->
-                        placement["m-${material.id}"]?.let { (index, topicId) -> material.copy(order = index, topicId = topicId) } ?: material
-                    },
-                ),
-                assignments = state.assignments.copy(
-                    data = state.assignments.data?.map { assignment ->
-                        placement["a-${assignment.id}"]?.let { (index, topicId) -> assignment.copy(order = index, topicId = topicId) } ?: assignment
-                    },
-                ),
-                quizzes = state.quizzes.copy(
-                    data = state.quizzes.data?.map { quiz ->
-                        placement["q-${quiz.id}"]?.let { (index, topicId) -> quiz.copy(order = index, topicId = topicId) } ?: quiz
-                    },
-                ),
-            )
-        }
-
-        val payload = remaining.withIndex().map { (index, entry) -> entry.toReorderEntry(index, fromTopicId) } +
-            target.withIndex().map { (index, entry) -> entry.toReorderEntry(index, toTopicId) }
-
-        viewModelScope.launch {
-            reorderClassworkUseCase(courseId, payload).collect { resource ->
-                if (resource is Resource.Error) {
-                    _uiState.update {
-                        it.copy(
-                            materials = previousMaterials,
-                            assignments = previousAssignments,
-                            quizzes = previousQuizzes,
-                        )
-                    }
-                    _effect.trySend(TeacherCourseDetailEffect.ShowToast(resource.message ?: "Gagal memindahkan ke topik lain"))
-                }
-            }
-        }
-    }
-
-    private fun ClassworkItem.toReorderEntry(order: Int, topicId: String?): ReorderClassworkEntry = when (this) {
-        is ClassworkItem.MaterialWork -> ReorderClassworkEntry(ClassworkKind.MATERIAL, material.id, order, topicId)
-        is ClassworkItem.AssignmentWork -> ReorderClassworkEntry(ClassworkKind.ASSIGNMENT, assignment.id, order, topicId)
-        is ClassworkItem.QuizWork -> ReorderClassworkEntry(ClassworkKind.QUIZ, quiz.id, order, topicId)
+    fun moveClasswork(itemId: String, toSectionId: String, toFront: Boolean) = changeOrder { order ->
+        val from = order.items[itemId]?.topicId
+        val to = topicIdOf(toSectionId)
+        if (itemId !in order.items || from == to) return@changeOrder order
+        val target = order.itemsIn(to)
+        order.withItems(from, order.itemsIn(from) - itemId)
+            .withItems(to, if (toFront) listOf(itemId) + target else target + itemId)
     }
 
     fun requestMoveToTopic(item: ClassworkItem, from: ClassworkSection) {
+        if (!_uiState.value.isClassworkComplete) {
+            _effect.trySend(
+                TeacherCourseDetailEffect.ShowToast("Daftar pembelajaran belum dimuat lengkap. Muat ulang, lalu coba lagi."),
+            )
+            return
+        }
         _uiState.update { it.copy(moveSheetTarget = MoveClassworkTarget(item, from)) }
     }
 
     fun dismissMoveSheet() = _uiState.update { it.copy(moveSheetTarget = null) }
 
-    // A topic with zero items has no ClassworkSection yet, so an empty one is synthesized below.
-    fun confirmMoveToTopic(topicId: String, title: String) {
+    fun confirmMoveToTopic(topicId: String) {
         val target = _uiState.value.moveSheetTarget ?: return
         dismissMoveSheet()
-        val to = _uiState.value.classworkSections.find { it.id == topicId }
-            ?: ClassworkSection(id = topicId, title = title, items = emptyList())
-        moveClasswork(target.item, target.from, to, toFront = false)
+        moveClasswork(target.item.id, topicId, toFront = false)
     }
 
-    // TOPIC entries carry order only; the server ignores topicId for them.
-    fun reorderSections(newOrder: List<ClassworkSection>) {
-        val previousTopics = _uiState.value.topics
-        val orderById = newOrder.withIndex().associate { (index, section) -> section.id to index }
+    fun reorderSections(topicIds: List<String>) = changeOrder { order ->
+        order.withTopics(topicIds.filter { it in order.topics })
+    }
 
-        _uiState.update { state ->
-            state.copy(
-                topics = state.topics.copy(
-                    data = state.topics.data?.map { topic ->
-                        orderById[topic.id]?.let { topic.copy(order = it) } ?: topic
-                    },
-                ),
-            )
-        }
+    // Always applied to the order on screen now, never to the lists the gesture started with (SG-760).
+    private fun changeOrder(change: (ClassworkOrder) -> ClassworkOrder) {
+        val current = _uiState.value.classworkOrder
+        val changed = change(current)
+        if (changed == current) return
+        orderVersion++
+        _uiState.update { it.withOrder(changed) }
+        if (!isSavingOrder) saveOrder(onServer = current)
+    }
 
-        val payload = newOrder.withIndex().map { (index, section) ->
-            ReorderClassworkEntry(ClassworkKind.TOPIC, section.id, index, topicId = null)
-        }
-
+    // One save at a time: the server keeps what arrives last, so two at once can end in the older order. What
+    // changes meanwhile goes out next, as it is by then. Leaving the class does not drop a save.
+    private fun saveOrder(onServer: ClassworkOrder) {
+        isSavingOrder = true
         viewModelScope.launch {
-            reorderClassworkUseCase(courseId, payload).collect { resource ->
-                if (resource is Resource.Error) {
-                    _uiState.update { it.copy(topics = previousTopics) }
-                    _effect.trySend(TeacherCourseDetailEffect.ShowToast(resource.message ?: "Gagal menyimpan urutan topik"))
+            withContext(NonCancellable) {
+                var saved = onServer
+                while (true) {
+                    val sent = _uiState.value.classworkOrder
+                    val changes = sent.changesSince(saved)
+                    if (changes.isEmpty()) break
+                    val failure = reorderClassworkUseCase(courseId, changes).firstOrNull { it is Resource.Error }
+                    if (failure == null) {
+                        saved = sent
+                        continue
+                    }
+                    // The answer may have been lost after the server saved, so its own lists have the last word.
+                    reloadAfterSave = true
+                    if (_uiState.value.classworkOrder == sent) {
+                        _uiState.update { it.withOrder(saved) }
+                        _effect.trySend(TeacherCourseDetailEffect.ShowToast(failure.message ?: "Gagal menyimpan urutan"))
+                        break
+                    }
+                    // Failed with something newer on screen: the next round carries both.
+                }
+                isSavingOrder = false
+                orderVersion++
+                if (reloadAfterSave) {
+                    reloadAfterSave = false
+                    loadClassworkLists()
                 }
             }
         }
     }
+
+    private fun topicIdOf(sectionId: String): String? = sectionId.takeIf { it != "untopiced" }
 
     private fun loadHeader() {
         viewModelScope.launch {
@@ -309,34 +245,41 @@ class TeacherCourseDetailViewModel(
         }
     }
 
-    private fun loadTopics() {
-        viewModelScope.launch {
-            getCourseTopicsUseCase(courseId).collect { resource ->
-                _uiState.update { it.copy(topics = it.topics.reduce(resource), isRefreshing = it.isRefreshing && resource is Resource.Loading) }
-            }
-        }
+    private fun loadClassworkLists() {
+        loadTopics()
+        loadMaterials()
+        loadAssignments()
+        loadQuizzes()
     }
 
-    private fun loadMaterials() {
-        viewModelScope.launch {
-            getCourseMaterialsUseCase(courseId).collect { resource ->
-                _uiState.update { it.copy(materials = it.materials.reduce(resource), isRefreshing = it.isRefreshing && resource is Resource.Loading) }
-            }
-        }
-    }
+    private fun loadTopics(): Unit =
+        loadOrdered({ getCourseTopicsUseCase(courseId) }) { copy(topics = topics.reduce(it)) }
 
-    private fun loadAssignments() {
-        viewModelScope.launch {
-            getCourseAssignmentsUseCase(courseId).collect { resource ->
-                _uiState.update { it.copy(assignments = it.assignments.reduce(resource), isRefreshing = it.isRefreshing && resource is Resource.Loading) }
-            }
-        }
-    }
+    private fun loadMaterials(): Unit =
+        loadOrdered({ getCourseMaterialsUseCase(courseId) }) { copy(materials = materials.reduce(it)) }
 
-    private fun loadQuizzes() {
+    private fun loadAssignments(): Unit =
+        loadOrdered({ getCourseAssignmentsUseCase(courseId) }) { copy(assignments = assignments.reduce(it)) }
+
+    private fun loadQuizzes(): Unit =
+        loadOrdered({ getCourseQuizzesUseCase(courseId) }) { copy(quizzes = quizzes.reduce(it)) }
+
+    // A list asked for before or during a save can still have the old order, so it is asked for again instead.
+    private fun <T> loadOrdered(
+        read: () -> Flow<Resource<T>>,
+        show: TeacherCourseDetailUiState.(Resource<T>) -> TeacherCourseDetailUiState,
+    ) {
+        val version = orderVersion
         viewModelScope.launch {
-            getCourseQuizzesUseCase(courseId).collect { resource ->
-                _uiState.update { it.copy(quizzes = it.quizzes.reduce(resource), isRefreshing = it.isRefreshing && resource is Resource.Loading) }
+            read().collect { resource ->
+                val isOutdated = resource is Resource.Success && (isSavingOrder || version != orderVersion)
+                when {
+                    !isOutdated -> _uiState.update {
+                        it.show(resource).copy(isRefreshing = it.isRefreshing && resource is Resource.Loading)
+                    }
+                    isSavingOrder -> reloadAfterSave = true
+                    else -> loadOrdered(read, show)
+                }
             }
         }
     }
