@@ -63,6 +63,7 @@ import com.android.core.question.model.Question
 import com.android.core.question.model.QuestionType
 import com.android.feature.cbt.ui.components.CbtErrorState
 import com.android.core.question.ui.QuestionRichText
+import com.android.core.question.ui.RichNode
 import com.android.core.question.ui.QuestionRichContent
 import com.android.core.question.ui.AnswerVerdictIcon
 import com.android.core.question.ui.color
@@ -335,6 +336,9 @@ private fun QuestionResultCard(
             if (chosenOptions != null) {
                 chosenOptions.forEach { option ->
                     QuestionRichText(html = option.text, style = MaterialTheme.typography.bodyMedium)
+                    // A paragraph ends in an empty line, a list does not.
+                    val endsInList = QuestionRichContent.parse(option.text).lastOrNull() is RichNode.ItemList
+                    if (endsInList) Spacer(Modifier.height(24.dp))
                 }
             } else {
                 Text(
