@@ -38,9 +38,9 @@ import java.time.ZoneId
  * The loads `init` fires, which fail independently — and only some of which have anywhere to put
  * their failure.
  *
- * `collectTodayAttendance()` writes `attendanceError`, and the timetable read `isScheduleFailed`
- * (SG-206, for the agenda's failure line). The announcement and school-setting reads each only
- * `Log.e` and drop their loading flag. `refreshAll()` adds to it: the
+ * `collectTodayAttendance()` writes `attendanceError`, the timetable read `isScheduleFailed`
+ * (SG-206, for the agenda's failure line) and the announcement read `announcementsError` (SG-763).
+ * The school-setting read only does `Log.e`. `refreshAll()` adds to it: the
  * pull-to-refresh spinner is lowered the moment attendance answers, while everything else is still
  * in flight.
  */
@@ -262,17 +262,151 @@ class HomeLoadsTest {
             assertFalse(vm.uiState.value.isScheduleLoading)
             assertTrue(vm.uiState.value.isScheduleFailed)
             assertTrue(vm.uiState.value.todaySchedule.isEmpty())
+            assertTrue(vm.uiState.value.showScheduleError)
             assertNull(vm.uiState.value.attendanceError)
         }
 
     @Test
-    fun `a failed announcement read only lowers its flag`() = harness.homeTest {
-        harness.announcementAnswer = { flowOf(Resource.Loading(), Resource.Error("500")) }
+    fun `a day without lessons is no failed agenda, until a refresh fails`() = harness.homeTest {
+        val vm = startHome(harness)
+
+        assertTrue(vm.uiState.value.todaySchedule.isEmpty())
+        assertFalse(vm.uiState.value.showScheduleError)
+
+        harness.scheduleAnswer = { flowOf(Resource.Loading(), Resource.Error("500")) }
+        vm.onEvent(HomeEvent.Refresh)
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.showScheduleError)
+    }
+
+    @Test
+    fun `a failed announcement read lowers its flag and says why, apart from a school without posts`() =
+        harness.homeTest {
+            harness.announcementAnswer = { flowOf(Resource.Loading(), Resource.Error("500")) }
+            val failed = startHome(harness)
+
+            assertFalse(failed.uiState.value.isAnnouncementsLoading)
+            assertTrue(failed.uiState.value.announcements.isEmpty())
+            assertEquals("500", failed.uiState.value.shownAnnouncementsError)
+            assertTrue("the section says it, no toast does", harness.effects.none { it is HomeEffect.ShowToast })
+
+            harness.announcementAnswer = { flowOf(Resource.Loading(), Resource.Success(emptyList())) }
+            val empty = startHome(harness)
+
+            assertTrue(empty.uiState.value.announcements.isEmpty())
+            assertNull(empty.uiState.value.shownAnnouncementsError)
+
+            harness.announcementAnswer = { flowOf(Resource.Loading(), Resource.Error("500")) }
+            empty.onEvent(HomeEvent.Refresh)
+            advanceUntilIdle()
+
+            assertEquals("a refresh that fails replaces a known empty list", "500", empty.uiState.value.shownAnnouncementsError)
+        }
+
+    @Test
+    fun `a refused session shows its reason in the section and is not asked again by itself`() = harness.homeTest {
+        harness.announcementAnswer = {
+            flowOf(Resource.Loading(), Resource.Error("Sesi berakhir", isUnauthorized = true))
+        }
 
         val vm = startHome(harness)
 
+        assertEquals("Sesi berakhir", vm.uiState.value.shownAnnouncementsError)
+        assertEquals(1, harness.announcementCalls.size)
+    }
+
+    @Test
+    fun `while a failed section is read again it is loading, not failed`() = harness.homeTest {
+        harness.announcementAnswer = { flowOf(Resource.Loading(), Resource.Error("500")) }
+        harness.scheduleAnswer = { flowOf(Resource.Loading(), Resource.Error("500")) }
+        val vm = startHome(harness)
+
+        val gate = CompletableDeferred<Unit>()
+        harness.announcementAnswer = { flow { emit(Resource.Loading()); gate.await(); emit(Resource.Error("500")) } }
+        harness.scheduleAnswer = { flow { emit(Resource.Loading()); gate.await(); emit(Resource.Error("500")) } }
+        vm.onEvent(HomeEvent.Refresh)
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.isAnnouncementsLoading)
+        assertNull(vm.uiState.value.shownAnnouncementsError)
+        assertTrue(vm.uiState.value.isScheduleLoading)
+        assertFalse(vm.uiState.value.showScheduleError)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("500", vm.uiState.value.shownAnnouncementsError)
+        assertTrue(vm.uiState.value.showScheduleError)
+    }
+
+    @Test
+    fun `a slow first read that fails cannot cover the empty answer that came after it`() = harness.homeTest {
+        val gate = CompletableDeferred<Unit>()
+        harness.announcementAnswer = { flow { emit(Resource.Loading()); gate.await(); emit(Resource.Error("500")) } }
+        harness.scheduleAnswer = { flow { emit(Resource.Loading()); gate.await(); emit(Resource.Error("500")) } }
+        val vm = startHome(harness)
+
+        harness.announcementAnswer = { flowOf(Resource.Loading(), Resource.Success(emptyList())) }
+        harness.scheduleAnswer = { flowOf(Resource.Loading(), Resource.Success(emptyList())) }
+        vm.onEvent(HomeEvent.Refresh)
+        advanceUntilIdle()
+        gate.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(vm.uiState.value.announcementsError)
         assertFalse(vm.uiState.value.isAnnouncementsLoading)
-        assertTrue(vm.uiState.value.announcements.isEmpty())
+        assertFalse(vm.uiState.value.isScheduleFailed)
+        assertFalse(vm.uiState.value.isScheduleLoading)
+    }
+
+    @Test
+    fun `Coba Lagi reads an agenda that failed again too`() = harness.homeTest {
+        pinToday(rabu)
+        harness.announcementAnswer = { flowOf(Resource.Loading(), Resource.Error("500")) }
+        harness.scheduleAnswer = { flowOf(Resource.Loading(), Resource.Error("500")) }
+        val vm = startHome(harness)
+
+        harness.scheduleAnswer = {
+            flowOf(Resource.Loading(), Resource.Success(listOf(scheduleEntry(id = "rabu", dayOfWeek = 3))))
+        }
+        vm.onEvent(HomeEvent.RetryAnnouncements)
+        advanceUntilIdle()
+
+        assertEquals(listOf(false, true), harness.scheduleCalls)
+        assertEquals(listOf("rabu"), vm.uiState.value.todaySchedule.map { it.id })
+        assertFalse(vm.uiState.value.showScheduleError)
+    }
+
+    @Test
+    fun `Coba Lagi reads the announcements past the cache and leaves a loaded agenda alone`() = harness.homeTest {
+        harness.announcementAnswer = { flowOf(Resource.Loading(), Resource.Error("500")) }
+        val vm = startHome(harness)
+
+        harness.announcementAnswer = {
+            flowOf(Resource.Loading(), Resource.Success(listOf(announcement(id = "post-1"))))
+        }
+        vm.onEvent(HomeEvent.RetryAnnouncements)
+        advanceUntilIdle()
+
+        assertEquals(listOf(false, true), harness.announcementRefreshes)
+        assertEquals(listOf(false), harness.scheduleCalls)
+        assertEquals(1, harness.attendanceCalls.size)
+        assertEquals(listOf("post-1"), vm.uiState.value.announcements.map { it.id })
+        assertNull(vm.uiState.value.shownAnnouncementsError)
+    }
+
+    @Test
+    fun `announcements on screen stay when a refresh fails`() = harness.homeTest {
+        harness.announcementAnswer = {
+            flowOf(Resource.Loading(), Resource.Success(listOf(announcement(id = "post-1"))))
+        }
+        val vm = startHome(harness)
+
+        harness.announcementAnswer = { flowOf(Resource.Loading(), Resource.Error("500")) }
+        vm.onEvent(HomeEvent.Refresh)
+        advanceUntilIdle()
+
+        assertEquals(listOf("post-1"), vm.uiState.value.announcements.map { it.id })
+        assertNull(vm.uiState.value.shownAnnouncementsError)
     }
 
     @Test

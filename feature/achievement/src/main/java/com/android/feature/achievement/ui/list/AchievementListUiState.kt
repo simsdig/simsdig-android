@@ -21,6 +21,9 @@ data class AchievementListUiState(
             achievements.filter { it.type.label == selectedFilter }
         }
 
+    /** Why the list is empty when it could not be read. A filter without a match is no failure. */
+    val loadError: String? get() = error?.takeIf { !isLoading && achievements.isEmpty() }
+
     /** A verifier's list is the school's, so "yours" and "create one" do not apply to it. */
     val emptyDescription: String
         get() = when {

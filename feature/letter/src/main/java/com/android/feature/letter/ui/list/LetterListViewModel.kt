@@ -132,6 +132,7 @@ class LetterListViewModel(
     private var approvalsJob: Job? = null
     private var approvalsGeneration = 0
 
+    // The last error stays until a read lands, or an empty tab would say there is nothing while it asks again.
     private fun loadApprovals(page: Int, isRefresh: Boolean) {
         if (page == 1) approvalsJob?.cancel()
         val generation = ++approvalsGeneration
@@ -142,7 +143,6 @@ class LetterListViewModel(
                     isLoading = page == 1 && !isRefresh,
                     isRefreshing = page == 1 && isRefresh,
                     isLoadingMore = page > 1,
-                    error = null,
                 )
             )
         }
@@ -163,6 +163,7 @@ class LetterListViewModel(
                                 isLoadingMore = false,
                                 page = data?.page ?: page,
                                 hasMore = data?.hasMore == true,
+                                error = null,
                             )
                         )
                     }
@@ -201,7 +202,11 @@ class LetterListViewModel(
         }
     }
 
-    fun retryDocuments() = loadShared(page = 1, isRefresh = false)
+    /** Dokumen also shows my own finished requests, so a retry reads them again when they never arrived. */
+    fun retryDocuments() {
+        if (_uiState.value.loadError != null) loadLetters(forceRefresh = true)
+        loadShared(page = 1, isRefresh = false)
+    }
 
     /** Asks for the next page when the list reaches its end; one request at a time. */
     fun loadMoreDocuments() {
@@ -232,7 +237,6 @@ class LetterListViewModel(
                     isLoading = page == 1 && !isRefresh,
                     isRefreshing = page == 1 && isRefresh,
                     isLoadingMore = page > 1,
-                    error = null,
                 )
             )
         }
@@ -254,6 +258,7 @@ class LetterListViewModel(
                                 isLoadingMore = false,
                                 page = data?.page ?: page,
                                 hasMore = data?.hasMore == true,
+                                error = null,
                             )
                         )
                     }
@@ -291,10 +296,10 @@ class LetterListViewModel(
     // Only the newest read may write the list: a slow first read must not land over the reload a create asked for.
     private var lettersJob: Job? = null
 
-    private fun loadLetters(isRefresh: Boolean = false) {
+    private fun loadLetters(isRefresh: Boolean = false, forceRefresh: Boolean = isRefresh) {
         lettersJob?.cancel()
         lettersJob = viewModelScope.launch {
-            getUserLettersUseCase(forceRefresh = isRefresh).collect { resource ->
+            getUserLettersUseCase(forceRefresh = forceRefresh).collect { resource ->
                 when (resource) {
                     is Resource.Loading -> {
                         if (isRefresh) {

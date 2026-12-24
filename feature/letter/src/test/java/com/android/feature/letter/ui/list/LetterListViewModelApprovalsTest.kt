@@ -180,6 +180,29 @@ class LetterListViewModelApprovalsTest {
     }
 
     @Test
+    fun `a failed Persetujuan keeps its error while a pull to refresh asks again`() = runTest {
+        outgoing.rolesAnswer = { Resource.Success(outgoingRoles(principal = true)) }
+        repository.approvalsAnswer = { Resource.Error("offline") }
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.selectTab(LetterListTab.APPROVALS)
+        advanceUntilIdle()
+
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        repository.approvalsGate = gate
+        repository.approvalsAnswer = { approvals(0) }
+        vm.refreshApprovals()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.approvals.isRefreshing)
+        assertEquals("offline", vm.uiState.value.approvals.error)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.approvals.error)
+        assertTrue(vm.uiState.value.approvals.rows.isEmpty())
+    }
+
+    @Test
     fun `Persetujuan rows carry the card parts, and the next page loads on demand`() = runTest {
         // The probe is also page 1, so the tab opens without a second read.
         repository.approvalsAnswer = { approvals(3, "r-1", "r-2", number = 1, hasMore = true) }

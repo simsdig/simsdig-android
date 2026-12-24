@@ -134,6 +134,7 @@ fun HomeContent(
                         SchedulePreviewCard(
                             entries = uiState.todaySchedule,
                             isLoading = uiState.isScheduleLoading,
+                            isFailed = uiState.showScheduleError,
                             onClick = { onEvent(HomeEvent.OnMenuClick("jadwal")) },
                             modifier = Modifier.weight(1f)
                         )
@@ -173,6 +174,8 @@ fun HomeContent(
                     AnnouncementSection(
                         announcements = uiState.announcements,
                         isLoading = uiState.isAnnouncementsLoading,
+                        error = uiState.shownAnnouncementsError,
+                        onRetry = { onEvent(HomeEvent.RetryAnnouncements) },
                         onSeeAll = { onEvent(HomeEvent.OnSeeAllAnnouncements) },
                         onAnnouncementClick = { slug ->
                             onEvent(HomeEvent.OnAnnouncementClick(slug))

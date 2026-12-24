@@ -43,7 +43,6 @@ import com.android.feature.letter.R
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.runtime.LaunchedEffect
@@ -57,8 +56,8 @@ import com.android.feature.letter.ui.components.LetterDocumentRow
 import com.android.feature.letter.ui.components.EmptyLetterState
 import com.android.feature.letter.ui.components.LetterCard
 import com.android.feature.letter.ui.components.LetterCardShimmer
-import com.android.feature.letter.ui.components.LetterErrorState
 import com.android.core.designsystem.components.CoreSearchBar
+import com.android.core.designsystem.components.LoadErrorState
 import com.android.core.designsystem.theme.BackgroundDefaultLight
 import com.android.core.designsystem.theme.BackgroundPaperLight
 import com.android.core.designsystem.theme.CustomFontFamily
@@ -255,6 +254,14 @@ fun LetterListContent(
                                 LetterCardShimmer()
                             }
                         }
+                    } else if (uiState.loadError != null) {
+                        LoadErrorState(
+                            message = uiState.loadError.orEmpty(),
+                            onRetry = onRefresh,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                        )
                     } else if (uiState.filteredLetters.isEmpty()) {
                         EmptyLetterState(
                             modifier = Modifier
@@ -333,23 +340,13 @@ private fun DocumentsPane(
             }
 
             documentsError != null -> {
-                Column(
+                LoadErrorState(
+                    message = documentsError,
+                    onRetry = onRetry,
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(32.dp)
                         .verticalScroll(rememberScrollState()),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Text(
-                        text = documentsError,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    OutlinedButton(onClick = onRetry) { Text("Coba Lagi") }
-                }
+                )
             }
 
             documents.isEmpty() -> {
@@ -442,7 +439,7 @@ private fun ApprovalsPane(
             }
 
             state.error != null && state.rows.isEmpty() -> {
-                LetterErrorState(
+                LoadErrorState(
                     message = state.error,
                     onRetry = onRetry,
                     modifier = Modifier

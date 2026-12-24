@@ -46,6 +46,7 @@ import java.util.Locale
 fun SchedulePreviewCard(
     entries: List<ScheduleEntry>,
     isLoading: Boolean,
+    isFailed: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -57,7 +58,7 @@ fun SchedulePreviewCard(
             when {
                 isLoading && entries.isEmpty() -> ScheduleLoading()
                 entries.isEmpty() -> Text(
-                    text = "Tidak ada agenda",
+                    text = if (isFailed) "Gagal memuat agenda" else "Tidak ada agenda",
                     fontFamily = CustomFontFamily,
                     fontSize = 12.sp,
                     color = TextSecondaryLight

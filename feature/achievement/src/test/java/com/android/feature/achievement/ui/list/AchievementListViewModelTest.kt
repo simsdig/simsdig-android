@@ -4,6 +4,8 @@ import android.util.Log
 import com.android.core.common.Resource
 import com.android.core.common.access.Ability
 import com.android.core.common.session.SessionRepository
+import com.android.feature.achievement.domain.model.Achievement
+import com.android.feature.achievement.domain.repository.AchievementRepository
 import com.android.feature.achievement.domain.usecase.GetAchievementsUseCase
 import com.android.feature.achievement.ui.components.AchievementStatusFilter
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,6 +18,7 @@ import com.android.feature.achievement.ui.components.FILTER_ALL
 import io.mockk.every
 import io.mockk.mockkStatic
 import io.mockk.unmockkStatic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -343,6 +346,101 @@ class AchievementListViewModelTest {
 
         assertNull(vm.uiState.value.error)
         assertEquals(3, vm.uiState.value.filteredAchievements.size)
+    }
+
+    @Test
+    fun `prestasi that could not be read are a failed page, and Coba Lagi loads them`() = runTest {
+        repository.listResult = Resource.Error("Masalah koneksi internet")
+        val vm = viewModel()
+        advanceUntilIdle()
+        assertEquals("Masalah koneksi internet", vm.uiState.value.loadError)
+
+        val gate = CompletableDeferred<Unit>()
+        repository.listGate = gate
+        repository.listResult = Resource.Success(stored())
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals("the failure stays until the answer is there", "Masalah koneksi internet", vm.uiState.value.loadError)
+
+        gate.complete(Unit)
+        advanceUntilIdle()
+        assertNull(vm.uiState.value.loadError)
+        assertEquals(3, vm.uiState.value.filteredAchievements.size)
+    }
+
+    @Test
+    fun `a verifier's school-wide list that could not be read is a failed page too`() = runTest {
+        grantVerifier()
+        repository.allResult = Resource.Error("Masalah koneksi internet")
+        val vm = viewModel()
+
+        advanceUntilIdle()
+
+        assertEquals("Masalah koneksi internet", vm.uiState.value.loadError)
+    }
+
+    @Test
+    fun `an account with no prestasi is no failed page, until a refresh fails`() = runTest {
+        val vm = viewModel()
+
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.filteredAchievements.isEmpty())
+        assertNull(vm.uiState.value.loadError)
+
+        repository.listResult = Resource.Error("Masalah koneksi internet")
+        vm.refresh()
+        advanceUntilIdle()
+
+        assertEquals("Masalah koneksi internet", vm.uiState.value.loadError)
+    }
+
+    /** The real repository answers a cancelled read with an error of its own, which must not become the page. */
+    @Test
+    fun `a status chosen while the first list loads does not leave the cancelled read's error`() = runTest {
+        grantVerifier()
+        val never = CompletableDeferred<Unit>()
+        val catching = object : AchievementRepository by repository {
+            override suspend fun getAchievements(status: String?): Resource<List<Achievement>> {
+                if (status != null) return Resource.Success(emptyList())
+                return try {
+                    never.await()
+                    Resource.Success(emptyList())
+                } catch (e: CancellationException) {
+                    Resource.Error("Job was cancelled")
+                }
+            }
+        }
+        val vm = AchievementListViewModel(
+            getMyAchievementsUseCase = GetMyAchievementsUseCase(catching),
+            getAchievementsUseCase = GetAchievementsUseCase(catching),
+            sessionRepository = session
+        )
+        advanceUntilIdle()
+
+        vm.selectStatus(AchievementStatusFilter.PENDING)
+        advanceUntilIdle()
+
+        assertFalse(vm.uiState.value.isLoading)
+        assertNull(vm.uiState.value.error)
+        assertNull(vm.uiState.value.loadError)
+    }
+
+    @Test
+    fun `rows stay when a refresh fails, and a chip without a match is no failure`() = runTest {
+        repository.listResult = Resource.Success(stored())
+        val vm = viewModel()
+        advanceUntilIdle()
+
+        repository.listResult = Resource.Error("Masalah koneksi internet")
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(3, vm.uiState.value.filteredAchievements.size)
+        assertNull(vm.uiState.value.loadError)
+
+        vm.selectFilter("Lainnya")
+        assertTrue(vm.uiState.value.filteredAchievements.isEmpty())
+        assertNull(vm.uiState.value.loadError)
     }
 
     // ---- the verifier's view ----

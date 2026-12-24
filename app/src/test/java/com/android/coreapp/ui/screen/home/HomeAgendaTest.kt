@@ -187,6 +187,7 @@ class HomeAgendaTest {
 
         val state = vm.uiState.value
         assertTrue(state.isScheduleFailed)
+        assertFalse("the lessons are still on the card", state.showScheduleError)
         assertTrue(state.isEventsFailed)
         assertEquals(1, state.todaySchedule.size)
         assertEquals(1, state.todayEvents.size)
