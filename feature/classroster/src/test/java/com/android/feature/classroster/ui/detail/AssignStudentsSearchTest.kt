@@ -229,6 +229,52 @@ class AssignStudentsSearchTest {
     }
 
     @Test
+    fun `while a search runs over students already shown, the sheet says so and the old hint is gone`() = runTest {
+        val vm = sheetOpen()
+        search(vm, name(120))
+        assertFalse(vm.uiState.value.showSearchingMoreStudents)
+
+        vm.onAvailableStudentsQueryChange("Siswa Uji 1")
+        assertEquals("only what was loaded before", listOf(id(120)), vm.shownIds())
+        assertTrue(vm.uiState.value.showSearchingMoreStudents)
+        advanceUntilIdle()
+        assertEquals((100..120).map(::id), vm.shownIds())
+        assertFalse(vm.uiState.value.showSearchingMoreStudents)
+
+        search(vm, "")
+        assertTrue(vm.uiState.value.showAvailableStudentsHint)
+        vm.onAvailableStudentsQueryChange("Siswa Uji 04")
+        assertEquals((40..49).map(::id), vm.shownIds())
+        assertFalse("the full answer was for the text before", vm.uiState.value.showAvailableStudentsHint)
+    }
+
+    @Test
+    fun `whoever a complete answer no longer has is not offered, unless ticked`() = runTest {
+        val vm = sheetOpen()
+        search(vm, "Siswa Uji 11")
+        vm.toggleAvailableStudentSelection(id(113))
+        // Somebody else adds these two to another class.
+        repository.availableStudentsAnswer = { search ->
+            Resource.Success(found(search).filterNot { it.id == id(113) || it.id == id(114) })
+        }
+
+        search(vm, "Siswa Uji 1")
+
+        assertEquals((100..120).map(::id) - id(114), vm.shownIds())
+        assertEquals(setOf(id(113)), vm.uiState.value.selectedAvailableStudentIds)
+    }
+
+    @Test
+    fun `a loaded student is still found by NISN, which the server answers with nobody`() = runTest {
+        val vm = sheetOpen()
+
+        search(vm, school[6].nisn)
+
+        assertEquals(listOf(null, school[6].nisn), searches())
+        assertEquals(listOf(id(7)), vm.shownIds())
+    }
+
+    @Test
     fun `a space around the same text asks nothing new`() = runTest {
         val vm = sheetOpen()
         search(vm, name(120))

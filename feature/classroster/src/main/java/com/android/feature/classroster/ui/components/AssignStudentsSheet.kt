@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Checkbox
@@ -42,6 +43,7 @@ fun AssignStudentsSheet(
     query: String,
     loading: Boolean,
     error: String?,
+    showSearchingMore: Boolean,
     showLimitHint: Boolean,
     students: List<AvailableStudent>,
     selectedIds: Set<String>,
@@ -85,6 +87,10 @@ fun AssignStudentsSheet(
 
             if (error != null) {
                 item { SearchFailedRow(message = error, onRetry = onRetry) }
+            }
+
+            if (showSearchingMore) {
+                item { SearchingMoreRow() }
             }
 
             if (showLimitHint) {
@@ -155,6 +161,23 @@ fun AssignStudentsSheet(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun SearchingMoreRow() {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CircularProgressIndicator(color = Primary, strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+        Text(
+            text = "Mencari siswa lain…",
+            fontFamily = CustomFontFamily,
+            fontSize = 12.sp,
+            color = TextSecondaryLight,
+            modifier = Modifier.padding(start = 8.dp),
+        )
     }
 }
 

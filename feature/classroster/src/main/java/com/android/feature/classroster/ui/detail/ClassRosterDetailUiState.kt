@@ -56,8 +56,14 @@ data class ClassRosterDetailUiState(
             }
         }
 
+    /** The students shown are from an earlier answer, and the server is still being asked for the rest. */
+    val showSearchingMoreStudents: Boolean
+        get() = availableStudentsLoading && visibleAvailableStudents.isNotEmpty()
+
+    /** Not while loading: until then [availableStudentsCutOff] is about the text before. */
     val showAvailableStudentsHint: Boolean
-        get() = availableStudentsCutOff && availableStudentsError == null && visibleAvailableStudents.isNotEmpty()
+        get() = availableStudentsCutOff && !availableStudentsLoading && availableStudentsError == null &&
+            visibleAvailableStudents.isNotEmpty()
 }
 
 sealed interface ClassRosterDetailEffect {

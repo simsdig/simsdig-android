@@ -180,6 +180,7 @@ fun ClassRosterDetailContent(
             query = uiState.availableStudentsQuery,
             loading = uiState.availableStudentsLoading,
             error = uiState.availableStudentsError,
+            showSearchingMore = uiState.showSearchingMoreStudents,
             showLimitHint = uiState.showAvailableStudentsHint,
             students = uiState.visibleAvailableStudents,
             selectedIds = uiState.selectedAvailableStudentIds,

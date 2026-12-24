@@ -269,16 +269,23 @@ class ClassRosterDetailViewModel(
         }
     }
 
-    /** Without a search text the list is the server's first students again, and whoever is ticked. */
+    /**
+     * Without a search text the list is the server's first students again, and whoever is ticked. A complete answer
+     * has everybody of that name who is still without a class, so anybody else of that name was added elsewhere.
+     */
     private fun ClassRosterDetailUiState.withAvailableStudents(
         query: String,
         answer: List<AvailableStudent>,
     ): ClassRosterDetailUiState {
-        val kept = availableStudents.filter { query.isNotEmpty() || it.id in selectedAvailableStudentIds }
+        val cutOff = answer.size >= AVAILABLE_STUDENTS_LIMIT
+        val kept = availableStudents.filter {
+            it.id in selectedAvailableStudentIds ||
+                query.isNotEmpty() && (cutOff || !it.name.contains(query, ignoreCase = true))
+        }
         return copy(
             availableStudentsLoading = false,
             availableStudents = (answer + kept).distinctBy { it.id }.sortedBy { it.name.lowercase() },
-            availableStudentsCutOff = answer.size >= AVAILABLE_STUDENTS_LIMIT,
+            availableStudentsCutOff = cutOff,
         )
     }
 
